@@ -1,0 +1,245 @@
+{
+  "driver": "scripts/review_rounded_box.py",
+  "cli_sha256": "9adf4a411a2cffcb65cc88d874f3f0bf905dacafd8c92ef65a8eed195ae1be71",
+  "size": [
+    4,
+    2.5,
+    1.5
+  ],
+  "segments": 4,
+  "radii": [
+    0.25,
+    0.4375
+  ],
+  "identical_meshes": true,
+  "reports": {
+    "reference": {
+      "executor": "explicit-reference",
+      "initial": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 14.164897988778739
+      },
+      "revised": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 13.296587522561172
+      },
+      "pocket_depth": 0.125,
+      "floor_bounds": {
+        "min": [
+          -1.25,
+          -0.625,
+          0.625
+        ],
+        "max": [
+          1.25,
+          0.625,
+          0.625
+        ]
+      },
+      "floor_positions_unchanged": true,
+      "native_roundtrip_exact": true,
+      "editable_after_reopen": true,
+      "out_of_bounds_pocket_rejection": {
+        "diagnostic": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "code": "invalid_geometry",
+            "condition": "profile loops cross or touch",
+            "operation": {
+              "kind": "profile_pocket",
+              "parameters": {
+                "face": 1508,
+                "params": {
+                  "anchor": [
+                    0.0,
+                    0.0,
+                    0.75
+                  ],
+                  "name": "access_panel",
+                  "profile": {
+                    "center": [
+                      0.0,
+                      0.0
+                    ],
+                    "kind": "rounded_rectangle",
+                    "radius": 0.125,
+                    "segments": 3,
+                    "size": [
+                      2.5,
+                      1.25
+                    ]
+                  },
+                  "tangent": [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  "termination": {
+                    "depth": 0.125,
+                    "kind": "blind"
+                  }
+                }
+              }
+            },
+            "operation_index": 0
+          },
+          "code": "program_failed",
+          "condition": "step_execution_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "panel"
+        },
+        "error": "construction program Some(\"panel\"): step_execution_failed",
+        "ok": false,
+        "revision": 2
+      }
+    },
+    "wgpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "initial": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 14.164897988778739
+      },
+      "revised": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 13.296587522561172
+      },
+      "pocket_depth": 0.125,
+      "floor_bounds": {
+        "min": [
+          -1.25,
+          -0.625,
+          0.625
+        ],
+        "max": [
+          1.25,
+          0.625,
+          0.625
+        ]
+      },
+      "floor_positions_unchanged": true,
+      "native_roundtrip_exact": true,
+      "editable_after_reopen": true,
+      "out_of_bounds_pocket_rejection": {
+        "diagnostic": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "code": "invalid_geometry",
+            "condition": "profile loops cross or touch",
+            "operation": {
+              "kind": "profile_pocket",
+              "parameters": {
+                "face": 1508,
+                "params": {
+                  "anchor": [
+                    0.0,
+                    0.0,
+                    0.75
+                  ],
+                  "name": "access_panel",
+                  "profile": {
+                    "center": [
+                      0.0,
+                      0.0
+                    ],
+                    "kind": "rounded_rectangle",
+                    "radius": 0.125,
+                    "segments": 3,
+                    "size": [
+                      2.5,
+                      1.25
+                    ]
+                  },
+                  "tangent": [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  "termination": {
+                    "depth": 0.125,
+                    "kind": "blind"
+                  }
+                }
+              }
+            },
+            "operation_index": 0
+          },
+          "code": "program_failed",
+          "condition": "step_execution_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "panel"
+        },
+        "error": "construction program Some(\"panel\"): step_execution_failed",
+        "ok": false,
+        "revision": 2
+      }
+    }
+  }
+}

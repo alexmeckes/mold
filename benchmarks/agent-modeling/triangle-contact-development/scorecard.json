@@ -1,0 +1,73 @@
+{
+  "scope": "Disclosed workflows with shared triangle checker. User interrupted original Blender cargo build before completion; no valid three-pair median.",
+  "development_gate_met": false,
+  "median_paired_reduction_percent": null,
+  "cases": [
+    {
+      "case": "c03",
+      "kernel": {
+        "physically_and_natively_accepted": [
+          true,
+          true
+        ],
+        "build_seconds": 76.259,
+        "edit_seconds": 62.347,
+        "total_seconds": 138.606
+      },
+      "blender": {
+        "physically_and_natively_accepted": [
+          true,
+          true
+        ],
+        "build_seconds": 65.858,
+        "edit_seconds": 54.41,
+        "total_seconds": 120.268
+      },
+      "paired_reduction_percent": -15.247613662819703
+    },
+    {
+      "case": "c05",
+      "kernel": {
+        "physically_and_natively_accepted": [
+          true,
+          true
+        ],
+        "build_seconds": 85.784,
+        "edit_seconds": 43.778,
+        "total_seconds": 129.562
+      },
+      "blender": {
+        "physically_and_natively_accepted": [
+          true,
+          true
+        ],
+        "build_seconds": 94.067,
+        "edit_seconds": 52.962,
+        "total_seconds": 147.029
+      },
+      "paired_reduction_percent": 11.879969257765467
+    },
+    {
+      "case": "c01",
+      "kernel": {
+        "physically_and_natively_accepted": [
+          true,
+          true
+        ],
+        "build_seconds": 28.354,
+        "edit_seconds": 21.348,
+        "total_seconds": 49.702
+      },
+      "blender": {
+        "physically_and_natively_accepted": [
+          true,
+          true
+        ],
+        "build_seconds": null,
+        "edit_seconds": 52.949,
+        "total_seconds": null
+      },
+      "paired_reduction_percent": null
+    }
+  ]
+}

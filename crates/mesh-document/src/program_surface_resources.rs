@@ -60,6 +60,19 @@ fn sin_cos(degrees: f64) -> (f64, f64) {
 fn shape(s: &ProfileShape, p: &Program) -> Result<Vec<[f64; 2]>> {
     let bad = || failure(None, "invalid authored profile shape or sampling bounds");
     let points = match s {
+        ProfileShape::Superellipse {
+            center,
+            width,
+            height,
+            exponent,
+            segments,
+        } => model(mesh_model::profile::sample_superellipse(
+            values(center, p)?,
+            width.evaluate_f64(p)?,
+            height.evaluate_f64(p)?,
+            exponent.evaluate_f64(p)?,
+            *segments,
+        ))?,
         ProfileShape::Polygon { points } => {
             if !(3..=64).contains(&points.len()) {
                 return Err(bad());

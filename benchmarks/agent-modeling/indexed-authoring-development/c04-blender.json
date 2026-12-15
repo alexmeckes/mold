@@ -1,0 +1,219 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T18:22:50.389Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 139550,
+        "cached_input_tokens": 135168,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2575,
+        "reasoning_output_tokens": 300,
+        "total_tokens": 142125
+      },
+      "submitted_utc": "2026-11-05T18:23:56.395Z",
+      "elapsed_seconds": 66.234,
+      "tool_wait_seconds": 16.517
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 66.234,
+    "grade": {
+      "case": "c04",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 36,
+        "triangles": 68,
+        "euler": 2,
+        "volume_m3": 0.09391097653333336,
+        "surface_area_m2": 1.9319471091793925
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1723272043856556e-16,
+        "target_to_export": 1.1071979152531192e-16
+      },
+      "surface_probe_counts": [
+        1557,
+        1559
+      ],
+      "occupancy_probes": 606
+    },
+    "native_reexport_grade": {
+      "case": "c04",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 36,
+        "triangles": 68,
+        "euler": 2,
+        "volume_m3": 0.09391097653333336,
+        "surface_area_m2": 1.9319471091793925
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1723272043856556e-16,
+        "target_to_export": 1.1071979152531192e-16
+      },
+      "surface_probe_counts": [
+        1557,
+        1559
+      ],
+      "occupancy_probes": 606,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "0fcdc2ad93165c5e7d71cf5c598453f28dc75fb8d6996e124f358b3b69e8c072",
+      "model.obj": "9e891c8b49d9d5e731d8fb3c97b9a09d1bca10e4c1fd87e4b4e054436ccc3487",
+      "initial-reopened.obj": "9e891c8b49d9d5e731d8fb3c97b9a09d1bca10e4c1fd87e4b4e054436ccc3487"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T18:24:14.832Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 158899,
+        "cached_input_tokens": 156544,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2069,
+        "reasoning_output_tokens": 30,
+        "total_tokens": 160968
+      },
+      "submitted_utc": "2026-11-05T18:25:08.202Z",
+      "elapsed_seconds": 53.374,
+      "tool_wait_seconds": 15.62
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 53.374,
+    "grade": {
+      "case": "c04",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 36,
+        "triangles": 68,
+        "euler": 2,
+        "volume_m3": 0.08693780480000002,
+        "surface_area_m2": 2.1571862101999573
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.4219190024976485e-16,
+        "target_to_export": 1.674194954553683e-16
+      },
+      "surface_probe_counts": [
+        1692,
+        1695
+      ],
+      "occupancy_probes": 573
+    },
+    "native_reexport_grade": {
+      "case": "c04",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 36,
+        "triangles": 68,
+        "euler": 2,
+        "volume_m3": 0.08693780480000002,
+        "surface_area_m2": 2.1571862101999573
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.4219190024976485e-16,
+        "target_to_export": 1.674194954553683e-16
+      },
+      "surface_probe_counts": [
+        1692,
+        1695
+      ],
+      "occupancy_probes": 573,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "78e533f89a3aceb41e623bc809ffbf424256f567d8446a94acd5ae022d3b86a1",
+      "revised.obj": "164dd6dfae932751ab92b5d95a4d168900b19029b0ccdaf50e98b815c2f8a4d2",
+      "revised-reopened.obj": "164dd6dfae932751ab92b5d95a4d168900b19029b0ccdaf50e98b815c2f8a4d2"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "GuardShield": {
+          "vertices": 36,
+          "polygons": 29,
+          "connectivity": "32fca2c01c1eb795ce66cf877026efb0c2d36f955c0574b21fbdd319b16daffc",
+          "positions": "97398d77698707a0592de8e8e2dc125446946489435e8ef2a8d37f071bd95009",
+          "data": "GuardShieldMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 36,
+            "polygons": 29,
+            "connectivity": "32fca2c01c1eb795ce66cf877026efb0c2d36f955c0574b21fbdd319b16daffc",
+            "positions": "97398d77698707a0592de8e8e2dc125446946489435e8ef2a8d37f071bd95009"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "asset_identity": "'faceted-guard-shield-c04'",
+            "construction": "'Four corresponding silhouette rings; planar quad strips; filled flat back and boss.'",
+            "center_z_m": "0.65",
+            "ridge_scale": "0.86",
+            "boss_scale": "0.26",
+            "silhouette_xz_m": "'[[0, 0], [0.34, 0.24], [0.45, 0.82], [0.45, 1.08], [0.28, 1.2], [-0.28, 1.2], [-0.45, 1.08], [-0.45, 0.82], [-0.34, 0.24]]'"
+          }
+        }
+      },
+      {
+        "GuardShield": {
+          "vertices": 36,
+          "polygons": 29,
+          "connectivity": "32fca2c01c1eb795ce66cf877026efb0c2d36f955c0574b21fbdd319b16daffc",
+          "positions": "3b3accba386f9ff96d4efea550d3303e2c216d0fa88b6d23dfce51965909e5c1",
+          "data": "GuardShieldMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 36,
+            "polygons": 29,
+            "connectivity": "32fca2c01c1eb795ce66cf877026efb0c2d36f955c0574b21fbdd319b16daffc",
+            "positions": "3b3accba386f9ff96d4efea550d3303e2c216d0fa88b6d23dfce51965909e5c1"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "asset_identity": "'faceted-guard-shield-c04'",
+            "construction": "'Four corresponding silhouette rings; planar quad strips; filled flat back and boss.'",
+            "center_z_m": "0.65",
+            "ridge_scale": "0.86",
+            "boss_scale": "0.26",
+            "silhouette_xz_m": "'[[0, 0], [0.34, 0.24], [0.55, 0.82], [0.55, 1.08], [0.28, 1.2], [-0.28, 1.2], [-0.55, 1.08], [-0.55, 0.82], [-0.34, 0.24]]'",
+            "revision": "'Broadened upper side silhouette to +/-0.55 m; boss plane set to Y=-0.12 m. Original mesh and polygon indices retained.'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

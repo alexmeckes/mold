@@ -1,0 +1,321 @@
+{
+  "task": "field recorder enclosure",
+  "pairs": 1,
+  "executor": {
+    "kernel": "mesh-cli run --reference",
+    "blender": "Blender 5.1.1 headless Python/BMesh"
+  },
+  "limits_seconds": {
+    "initial": 600,
+    "revised": 360
+  },
+  "budget": "matched reasoning, model and context limit, wall-time caps; no cumulative token cap",
+  "kernel_binary_sha256": "089c11a349b560dc420cfec24132c5c83b06d67351fcb0d8422cd94e8695ca47",
+  "freeze_sha256": {
+    "brief.md": "2899e67ebd7a7ca30c584440923202d9021ccb2688758b498aa2416e03511f5c",
+    "revision.md": "7d6fea889f25aa8e1fe99e0a506a1c5351580e4c67e7f7f3f54206bd5d8d114e",
+    "grader.py": "a826dc64d3057d2cfd9429733c81287d0eef2bcce279296d0d69ae4e6f352b21",
+    "test_grader.py": "7addd2835be5fd5c65bab7651f08480251369e3e230d7108a26da2898a930110"
+  },
+  "controls_passed": 8,
+  "arms": {
+    "kernel": {
+      "stages": {
+        "initial": {
+          "started_utc": "2026-11-05T05:44:45.790Z",
+          "tool_calls": 34,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 2084613,
+            "cached_input_tokens": 2026368,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 7357,
+            "reasoning_output_tokens": 1999,
+            "total_tokens": 2091970
+          },
+          "submitted_utc": "2026-11-05T05:48:44.687Z",
+          "elapsed_seconds": 238.947,
+          "tool_wait_seconds": 21.785,
+          "passed": true,
+          "submitted_obj_grade": {
+            "stage": "initial",
+            "passed": true,
+            "parts": {
+              "body": {
+                "triangles": 1642,
+                "volume_mm3": 30622.033023517055,
+                "bounds_mm": [
+                  [
+                    -50.0,
+                    -32.0,
+                    0.0
+                  ],
+                  [
+                    50.0,
+                    32.0,
+                    30.0
+                  ]
+                ]
+              },
+              "lid": {
+                "triangles": 96,
+                "volume_mm3": 12272.0,
+                "bounds_mm": [
+                  [
+                    -50.0,
+                    -32.0,
+                    30.0
+                  ],
+                  [
+                    50.0,
+                    32.0,
+                    32.0
+                  ]
+                ]
+              }
+            },
+            "errors": [],
+            "total_triangles": 1738
+          },
+          "reopened_native_grade_passed": true,
+          "reopened_triangles_match": true,
+          "native_max_vertex_deviation_mm": 6.560684845234118e-11
+        },
+        "revised": {
+          "started_utc": "2026-11-05T05:49:02.801Z",
+          "tool_calls": 11,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 927315,
+            "cached_input_tokens": 918912,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3199,
+            "reasoning_output_tokens": 570,
+            "total_tokens": 930514
+          },
+          "submitted_utc": "2026-11-05T05:50:34.071Z",
+          "elapsed_seconds": 91.268,
+          "tool_wait_seconds": 7.057,
+          "passed": true,
+          "submitted_obj_grade": {
+            "stage": "revised",
+            "passed": true,
+            "parts": {
+              "body": {
+                "triangles": 1756,
+                "volume_mm3": 35422.033023338976,
+                "bounds_mm": [
+                  [
+                    -60.0,
+                    -32.0,
+                    0.0
+                  ],
+                  [
+                    60.0,
+                    32.0,
+                    30.0
+                  ]
+                ]
+              },
+              "lid": {
+                "triangles": 96,
+                "volume_mm3": 14832.0,
+                "bounds_mm": [
+                  [
+                    -60.0,
+                    -32.0,
+                    30.0
+                  ],
+                  [
+                    60.0,
+                    32.0,
+                    32.0
+                  ]
+                ]
+              }
+            },
+            "errors": [],
+            "total_triangles": 1852
+          },
+          "reopened_native_grade_passed": true,
+          "reopened_triangles_match": true,
+          "native_max_vertex_deviation_mm": 6.721851528677573e-11
+        }
+      },
+      "autonomous_build_and_revise": true,
+      "initial_files_preserved": true,
+      "false_declared_finishes": 0,
+      "totals": {
+        "wall_seconds": 330.215,
+        "tool_calls": 45,
+        "tool_wait_seconds": 28.842,
+        "input_tokens": 3011928,
+        "cached_input_tokens": 2945280,
+        "generated_tokens": 10556
+      }
+    },
+    "blender": {
+      "stages": {
+        "initial": {
+          "started_utc": "2026-11-05T05:44:55.205Z",
+          "tool_calls": 5,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 148932,
+            "cached_input_tokens": 144512,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2281,
+            "reasoning_output_tokens": 399,
+            "total_tokens": 151213
+          },
+          "submitted_utc": "2026-11-05T05:45:58.225Z",
+          "elapsed_seconds": 63.063,
+          "tool_wait_seconds": 2.237,
+          "passed": true,
+          "submitted_obj_grade": {
+            "stage": "initial",
+            "passed": true,
+            "parts": {
+              "body": {
+                "triangles": 560,
+                "volume_mm3": 30620.118951924156,
+                "bounds_mm": [
+                  [
+                    -50.0000007,
+                    -32.0000015,
+                    0.0
+                  ],
+                  [
+                    50.0000007,
+                    32.0000015,
+                    30.0000012
+                  ]
+                ]
+              },
+              "lid": {
+                "triangles": 72,
+                "volume_mm3": 12272.002594400146,
+                "bounds_mm": [
+                  [
+                    -50.0000007,
+                    -32.0000015,
+                    30.0000012
+                  ],
+                  [
+                    50.0000007,
+                    32.0000015,
+                    32.0000015
+                  ]
+                ]
+              }
+            },
+            "errors": [],
+            "total_triangles": 632
+          },
+          "reopened_native_grade_passed": true,
+          "reopened_triangles_match": true,
+          "native_max_vertex_deviation_mm": 5.516713152885269e-08
+        },
+        "revised": {
+          "started_utc": "2026-11-05T05:49:08.529Z",
+          "tool_calls": 4,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 142215,
+            "cached_input_tokens": 140160,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 1540,
+            "reasoning_output_tokens": 81,
+            "total_tokens": 143755
+          },
+          "submitted_utc": "2026-11-05T05:49:47.327Z",
+          "elapsed_seconds": 38.797,
+          "tool_wait_seconds": 0.836,
+          "passed": true,
+          "submitted_obj_grade": {
+            "stage": "revised",
+            "passed": true,
+            "parts": {
+              "body": {
+                "triangles": 560,
+                "volume_mm3": 35420.12043992428,
+                "bounds_mm": [
+                  [
+                    -60.0000024,
+                    -32.0000015,
+                    0.0
+                  ],
+                  [
+                    60.0000024,
+                    32.0000015,
+                    30.0000012
+                  ]
+                ]
+              },
+              "lid": {
+                "triangles": 72,
+                "volume_mm3": 14832.003533600255,
+                "bounds_mm": [
+                  [
+                    -60.0000024,
+                    -32.0000015,
+                    30.0000012
+                  ],
+                  [
+                    60.0000024,
+                    32.0000015,
+                    32.0000015
+                  ]
+                ]
+              }
+            },
+            "errors": [],
+            "total_triangles": 632
+          },
+          "reopened_native_grade_passed": true,
+          "reopened_triangles_match": true,
+          "native_max_vertex_deviation_mm": 5.516713152885269e-08
+        }
+      },
+      "autonomous_build_and_revise": true,
+      "initial_files_preserved": true,
+      "false_declared_finishes": 0,
+      "totals": {
+        "wall_seconds": 101.86,
+        "tool_calls": 9,
+        "tool_wait_seconds": 3.073,
+        "input_tokens": 291147,
+        "cached_input_tokens": 284672,
+        "generated_tokens": 3821
+      }
+    }
+  },
+  "agents_received_grading_feedback": false,
+  "human_interventions": 0,
+  "blind_visual_review": {
+    "reviewer": "fresh Sol 6.1 reviewer, anonymized neutral images",
+    "mapping": {
+      "initial": [
+        "blender",
+        "kernel"
+      ],
+      "revised": [
+        "blender",
+        "kernel"
+      ]
+    },
+    "initial": "tie",
+    "revised": "tie",
+    "observations": "No preferred silhouette, slot clarity or visible surface finish on either sheet. The walls occlude two of the four floor holes in this view; dimensions and hidden geometry were checked separately."
+  },
+  "paired_outcomes": {
+    "both_passed": 1,
+    "kernel_only": 0,
+    "blender_only": 0,
+    "neither": 0
+  }
+}

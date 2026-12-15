@@ -1,0 +1,214 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T19:49:52.969Z",
+      "tool_calls": 9,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 289049,
+        "cached_input_tokens": 282496,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 4631,
+        "reasoning_output_tokens": 901,
+        "total_tokens": 293680
+      },
+      "submitted_utc": "2026-11-05T19:51:28.507Z",
+      "elapsed_seconds": 95.678,
+      "tool_wait_seconds": 16.438
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 95.678,
+    "grade": {
+      "case": "c01",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 40,
+        "triangles": 76,
+        "euler": 2,
+        "volume_m3": 0.94176,
+        "surface_area_m2": 8.7312
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        5824,
+        5824
+      ],
+      "occupancy_probes": 556
+    },
+    "native_reexport_grade": {
+      "case": "c01",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 40,
+        "triangles": 76,
+        "euler": 2,
+        "volume_m3": 0.94176,
+        "surface_area_m2": 8.7312
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        5824,
+        5824
+      ],
+      "occupancy_probes": 556
+    },
+    "hashes": {
+      "native.blend": "3d77ad0255ece15fd71778fe91c5fb3b7f6a06549782b34f10fd0b1dc8497722",
+      "model.obj": "c442ca3f34eca213aaa552de32619becfd30fb6ee6e849dd8069cb080a3cc154",
+      "initial-reopened.obj": "fd1e17bfb793c190697e63a9850db8bb7cf9f6b81f3ca94b404e4058cbe8baf7"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T19:51:34.968Z",
+      "tool_calls": 3,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 140284,
+        "cached_input_tokens": 137728,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2224,
+        "reasoning_output_tokens": 185,
+        "total_tokens": 142508
+      },
+      "submitted_utc": "2026-11-05T19:52:15.186Z",
+      "elapsed_seconds": 40.218,
+      "tool_wait_seconds": 4.194
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 40.218,
+    "grade": {
+      "case": "c01",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 40,
+        "triangles": 76,
+        "euler": 2,
+        "volume_m3": 1.0065600000000001,
+        "surface_area_m2": 9.415199999999999
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        6256,
+        6256
+      ],
+      "occupancy_probes": 548
+    },
+    "native_reexport_grade": {
+      "case": "c01",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 40,
+        "triangles": 76,
+        "euler": 2,
+        "volume_m3": 1.0065600000000001,
+        "surface_area_m2": 9.415199999999999
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        6256,
+        6256
+      ],
+      "occupancy_probes": 548
+    },
+    "hashes": {
+      "revised-native.blend": "a5137281b5326ee41c1834020a03487813f4002ee2208e1cb6cc3097bd617a54",
+      "revised.obj": "46ac4baca9395748651871eaa3af7e52ddec12afe684e6eacc39479b85406a3b",
+      "revised-reopened.obj": "17d9aad8d3609b9d08938fcc9924c280a54d160e828e4bd24bb68d99322104a4"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "Parapet": {
+          "vertices": 40,
+          "polygons": 38,
+          "connectivity": "c84a2c4b67d43e92497015256773927d7e142019d3030891a94fe0f7e76e5132",
+          "positions": "20005d52b44ad0e3320eb981c3d7432aed6459dd8f9132b53065e019075fefc6",
+          "data": "ParapetBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 40,
+            "polygons": 38,
+            "connectivity": "c84a2c4b67d43e92497015256773927d7e142019d3030891a94fe0f7e76e5132",
+            "positions": "20005d52b44ad0e3320eb981c3d7432aed6459dd8f9132b53065e019075fefc6"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "model_identity": "'parapet-c01-retained-source-v1'",
+            "source_text": "'Parapet procedural source.py'",
+            "profile_spec": "'{\"x_bounds\": [-1.5, 1.5], \"y_bounds\": [-0.18, 0.18], \"base_z\": [0, 0.72], \"battlements\": [[-1.5, -1.1, 1.1], [-0.4, 0, 1.1], [0.7, 1.1, 1.1]]}'",
+            "source_vertex_count": "40",
+            "source_grid": "'{\"x\": [-1.5, -1.1, -0.4, 0, 0.7, 1.1, 1.5], \"z\": [0, 0.72, 1.1], \"occupied_cells\": [[0, 0], [0, 1], [1, 0], [2, 0], [2, 1], [3, 0], [4, 0], [4, 1], [5, 0]]}'"
+          }
+        }
+      },
+      {
+        "Parapet": {
+          "vertices": 40,
+          "polygons": 38,
+          "connectivity": "c84a2c4b67d43e92497015256773927d7e142019d3030891a94fe0f7e76e5132",
+          "positions": "4ed46d3516facf2e2d8686c628964fbcd584e9a16e4ce6c6ad8cb7511c70ee55",
+          "data": "ParapetBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 40,
+            "polygons": 38,
+            "connectivity": "c84a2c4b67d43e92497015256773927d7e142019d3030891a94fe0f7e76e5132",
+            "positions": "4ed46d3516facf2e2d8686c628964fbcd584e9a16e4ce6c6ad8cb7511c70ee55"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "model_identity": "'parapet-c01-retained-source-v1'",
+            "source_text": "'Parapet procedural source.py'",
+            "profile_spec": "'{\"x_bounds\": [-1.5, 1.5], \"y_bounds\": [-0.18, 0.18], \"base_z\": [0, 0.72], \"battlements\": [[-1.5, -1.1, 1.25], [-0.4, 0, 1.25], [0.7, 1.1, 1.25]]}'",
+            "source_vertex_count": "40",
+            "source_grid": "'{\"x\": [-1.5, -1.1, -0.4, 0, 0.7, 1.1, 1.5], \"z\": [0, 0.72, 1.25], \"occupied_cells\": [[0, 0], [0, 1], [1, 0], [2, 0], [2, 1], [3, 0], [4, 0], [4, 1], [5, 0]]}'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "reference/default/132.5": {
+    "executor": "explicit-reference",
+    "outer_walls": {
+      "maximum_distance_to_ideal_plane": 0.006540294736623764,
+      "maximum_radius_error": 3.037678916739672e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    },
+    "hole_walls.bore": {
+      "maximum_distance_to_ideal_plane": 0.004578206222504377,
+      "maximum_radius_error": 3.551435186210927e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    }
+  },
+  "reference/default/-132.5": {
+    "executor": "explicit-reference",
+    "outer_walls": {
+      "maximum_distance_to_ideal_plane": 0.006540294736623764,
+      "maximum_radius_error": 3.4626261899428634e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    },
+    "hole_walls.bore": {
+      "maximum_distance_to_ideal_plane": 0.004578206222504377,
+      "maximum_radius_error": 3.551435186210927e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    }
+  },
+  "reference/analytic_arc/132.5": {
+    "executor": "explicit-reference",
+    "outer_walls": {
+      "maximum_distance_to_ideal_plane": 2.0196202966948906e-08,
+      "maximum_radius_error": 3.37277931139468e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    },
+    "hole_walls.bore": {
+      "maximum_distance_to_ideal_plane": 2.040563546953922e-08,
+      "maximum_radius_error": 3.551435186210927e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    }
+  },
+  "reference/analytic_arc/-132.5": {
+    "executor": "explicit-reference",
+    "outer_walls": {
+      "maximum_distance_to_ideal_plane": 2.0196202966948906e-08,
+      "maximum_radius_error": 3.5153399538523367e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    },
+    "hole_walls.bore": {
+      "maximum_distance_to_ideal_plane": 2.040563546953922e-08,
+      "maximum_radius_error": 3.551435186210927e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    }
+  },
+  "reference/prior_reader_rejection": "unknown variant `analytic_arc`, expected `analytic_clothoid` at line 62958 column 15",
+  "gpu/default/132.5": {
+    "executor": "wgpu recipe construction + CPU logical planning/validation",
+    "outer_walls": {
+      "maximum_distance_to_ideal_plane": 0.006540294736623764,
+      "maximum_radius_error": 3.037678916739672e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    },
+    "hole_walls.bore": {
+      "maximum_distance_to_ideal_plane": 0.004578206222504377,
+      "maximum_radius_error": 3.551435186210927e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    }
+  },
+  "gpu/default/-132.5": {
+    "executor": "wgpu recipe construction + CPU logical planning/validation",
+    "outer_walls": {
+      "maximum_distance_to_ideal_plane": 0.006540294736623764,
+      "maximum_radius_error": 3.4626261899428634e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    },
+    "hole_walls.bore": {
+      "maximum_distance_to_ideal_plane": 0.004578206222504377,
+      "maximum_radius_error": 3.551435186210927e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    }
+  },
+  "gpu/analytic_arc/132.5": {
+    "executor": "wgpu recipe construction + CPU logical planning/validation",
+    "outer_walls": {
+      "maximum_distance_to_ideal_plane": 2.0196202966948906e-08,
+      "maximum_radius_error": 3.37277931139468e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    },
+    "hole_walls.bore": {
+      "maximum_distance_to_ideal_plane": 2.040563546953922e-08,
+      "maximum_radius_error": 3.551435186210927e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    }
+  },
+  "gpu/analytic_arc/-132.5": {
+    "executor": "wgpu recipe construction + CPU logical planning/validation",
+    "outer_walls": {
+      "maximum_distance_to_ideal_plane": 2.0196202966948906e-08,
+      "maximum_radius_error": 3.5153399538523367e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    },
+    "hole_walls.bore": {
+      "maximum_distance_to_ideal_plane": 2.040563546953922e-08,
+      "maximum_radius_error": 3.551435186210927e-08,
+      "rings": 19,
+      "vertices_checked": 304
+    }
+  },
+  "gpu/prior_reader_rejection": "unknown variant `analytic_arc`, expected `analytic_clothoid` at line 62958 column 15"
+}

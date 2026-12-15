@@ -2,7 +2,7 @@
 
 These interfaces help controllers discover, select, assess, preview and publish
 bounded edits. They retain the existing geometry contracts, configured executor,
-precision limits and atomic publication rules. Optimization remains paused.
+precision limits and atomic publication rules.
 This guide covers ordinary documents. For the separate opt-in f64 document and
 its explicit `precise_*` inspections and transactions, start with the
 [interface chooser](agent-guide.md#choose-an-interface) and [precise guide](precise-modeling.md).
@@ -16,11 +16,27 @@ subdivision operations also publish their inspection report schemas. A program
 edit belongs inside an `edit` action with a `target`; it is not a direct operation.
 The direct example remains illustrative: generated IDs require current resolution.
 
+Start a known ordinary edit with compact discovery when the example and its
+contract are enough. For example, `{"command":"describe_operation","operation":"define_arc","detail":"compact"}`
+returns the arc controls, units, supported ranges and a link to the path inspector.
+`example_fields` describes the example shape. Follow `full_description` for
+the complete typed syntax, including other forms and optional fields.
+
 `{"command":"describe_command","command_name":"resolve_target"}` returns the
 focused JSONL request schema and, where published, the result payload schema and
 its field within the success result. It does not claim a complete response schema
 when that field is null. `schema` includes targets, goals, reports, receipts and
 structured model diagnostics. `capabilities.agent_workflow` lists commands and limits.
+
+For an ordinary edit, ask `describe_command` for `set_parameters` or `check_goals`
+directly. The result identifies the surrounding `prepare` or `apply` request
+and the location of the edit inside its `commands` array. Both lookups include
+a runnable example for a box with an editable width. When a name has two forms,
+such as `select_normal`, the default lookup returns the top-level request. Use
+`client.describe_command("select_normal", scope="transaction")` for the nested form.
+For a short field list, request `client.describe_command("prepare", detail="compact")`.
+It describes required fields and links to related commands. Follow the returned
+`full_description` to get the complete typed contract, including nested inputs.
 
 ## Resolve a count-checked target
 
@@ -87,6 +103,8 @@ the existing allocator may still reserve IDs used while preparing a candidate.
 | `pinned_vertices` | Base-resolved vertices still exist and stay within authored displacement, including exact zero |
 | `topology` | Exact candidate vertex/edge/face counts and edge-connected component/closed-component counts |
 | `preserve_attributes` | Base-selected face UV0/UV1/colors/material/shading/topology fields or edge seam/crease fields; vertex targets cover their base incident faces |
+| `preserve_face_boundary` | Resolve one count-checked face on each side of an edit and require its outer loop and each named hole to retain the same oriented sequence of positions, allowing a different starting corner |
+| `preserve_face_attributes` | Preserve the same oriented face boundary, material index, shading mode, and UV0, UV1 and RGBA values at corresponding corners |
 | `sampled_gap` | Named, exactly-one-face finite subdivision samples have distances within the authored interval |
 | `finite_bending_improvement` | Same selected face connectivity reduces the existing finite subdivision bending measure by the required absolute normalized amount |
 
@@ -98,7 +116,73 @@ At most 128 goals are accepted. `goal_failed` includes the result for each evalu
 goal. Successful previews and receipts carry the report. Native receipts/history
 require `guarded_transactions_v1`, including abandoned request receipts after undo.
 
+Use `preserve_face_boundary` to protect a named pocket floor while editing the
+surrounding housing. Regenerating a program can assign new face and vertex IDs.
+For this goal, supply a semantic face target with `min_count` and `max_count`
+both equal to one. The comparison uses exact represented coordinates. The five
+measurements are the base and candidate ring counts, the base and candidate
+corner counts, and the number of matching rings. Native checkpoints that retain
+commands using this goal require `preserve_face_boundary_v1`.
+The [battery housing workflow](../benchmarks/agent-modeling/spring-discovery-development/battery-boundary.json)
+compares the regenerated floor before publication, including an edit that changes
+corners while preserving their overall bounds.
+
+Use `preserve_face_attributes` with the same target when a game asset edit must
+also keep the authored surface finish. The guard compares the UV and color bits
+at each corresponding corner, including corners of named holes. Adding or removing
+a UV1 or color channel fails the check. Its nine measurements start with the two
+ring counts, two corner counts, and number of rings with matching geometry and
+corner attributes. The remaining flags indicate equality of the material index,
+shading mode, UV1 presence and color presence, in that order.
+Native history containing this goal requires `preserve_face_attributes_v1`.
+
+For example, to protect the battery program's `panel.floor` output during a
+radius edit, use its producing step and role together.
+
+```python
+floor = output_target("panel", "floor", "face", count=1)
+goal = {"kind": "preserve_face_attributes", "target": floor}
+change = {"command": "set_parameters", "values": {"corner_radius": 0.4375}}
+with client.prepare([change], goals=[goal], detail="compact") as preview:
+    if preview.result["goals"]["passed"]:
+        receipt = preview.commit()
+```
+
+The [authored finish workflow](../benchmarks/agent-modeling/spring-discovery-development/battery-finish.json)
+checks the regenerated floor on both executors and records which changes the
+guard rejected before publication.
+
 ## Inspect and visualize the private candidate
+
+`inspect_face` reads one complete semantically targeted ordinary polygon. Supply
+`expected_document_id`, `expected_revision` and a face target with
+`min_count=max_count=1`. Add a live preview `token` to read the private candidate;
+omit it to read published content. The target resolves only in that requested
+source, so candidate-only output roles work without a corresponding base face.
+`max_corners` defaults to 256 and must be in 1–256. The entire outer boundary and
+all holes must fit; oversize faces reject rather than returning truncated evidence.
+
+The result retains the stored ring order, winding and cyclic starts. Its first
+ring has `hole_name:null`; later rings retain their authored hole names. Every
+corner contains its u64 `vertex_id`, represented `position`, `uv0`, and explicit
+`uv1`/`rgba` values or null. The face includes its ID, material, shading label,
+corner count and `uv1_present`/`rgba_present` flags. Preserve IDs losslessly.
+`entity_scope` distinguishes published from unpublished candidate IDs; `revision`
+is the published revision or the candidate's guarded base revision, and `token`
+is echoed for candidate content. These are stored fields, not derived normals,
+textures, interpolation guarantees or a preservation assertion.
+
+```python
+face = preview.inspect_face(floor_target, expected_document_id=loaded["document_id"])
+assert face["entity_scope"] == "unpublished_candidate"
+assert face["face"]["corner_count"] == 16
+```
+
+Use `client.inspect_face(target, expected_document_id=..., expected_revision=...)`
+for the published counterpart. Both helpers issue one read-only request. Inspecting
+a face does not rerun geometry, change history or consume a preview token. Identity,
+revision, token lifetime and ordinary-session checks still apply. Discover the
+complete typed request and result with `describe_command("inspect_face")`.
 
 `inspect_region` takes `expected_revision`, `target` and `detail_limit` (0–256).
 It returns counts, represented bounds and a bounded entity list without a mesh dump.
@@ -106,8 +190,22 @@ It returns counts, represented bounds and a bounded entity list without a mesh d
 opaque `token`, optional `target`, and detail limit to inspect changed counts,
 displacements, attributes and output roles. Region differences resolve the target
 in both base and candidate; a changed cardinality can reject that inspection.
-The existing `prepare` response still includes its detailed candidate mesh snapshot;
-the new focused reads do not yet make preparation a compact-response interface.
+Ordinary `prepare` and `commit` each accept `"detail":"compact"`. Omit the field
+for the existing full response. Compact preparation returns the same live token,
+the base revision, candidate entity counts, named role sizes, provenance count
+and guard measurements. Its difference reports how many entities were created,
+removed or moved and how many output roles changed. Compact commit returns the
+current revision, receipt identity, executor and guard results. Both cap lists
+of roles, goals and measurements per goal at 64 and report totals and truncation.
+Inspect the token for displacements, attribute changes or entity-level detail.
+The goal's overall pass flag covers every submitted goal, including omitted rows.
+
+The guarded coolant-elbow edit exercises both response modes on the reference
+and wgpu executors. Reproduce the wire-size and saved-state comparison with
+`python3 scripts/benchmark_compact_responses.py` using a current release build.
+See the [elbow measurements](../benchmarks/agent-modeling/compact-elbow-development/elbow-parity.json)
+and the [four-agent development pilot](../benchmarks/agent-modeling/compact-elbow-development/agent-pilot.json).
+
 Global difference detail lists clamp the requested limit to 256; region inspection
 rejects limits above 256. Newly created output roles can be visualized on the
 candidate, but cannot name a difference region unless they also resolve in the base.
@@ -131,6 +229,42 @@ without historical snapshots or replay receipts in the file. Live history and
 prepared candidates remain valid. After reopening, inspect the saved revision and
 history base. A consumed old request ID returns `request_retired`; inspect current
 content before deciding whether a new request is appropriate.
+
+To resume a saved ordinary program, send `load` with the revision of the document
+currently open in the session. For example, in a new ordinary session:
+
+```json
+{"command":"load","expected_revision":0,"path":"elbow.mesh.json","detail":"compact"}
+```
+
+Read the returned `document_id` and `revision` before editing. A saved program
+exposes its editable controls by name in `program.parameters`, with each control's
+current `value`, `min` and `max`. A document without a program returns
+`"program":null`. The summary includes stored mesh counts, undo/redo availability
+and the checkpoint's history base. A successful load replaces the document and
+clears its pending previews. Use `inspect` for the full program steps, selections
+and mesh details. The [elbow reopen measurements](../benchmarks/agent-modeling/compact-elbow-development/load-parity.json)
+record response sizes, reference timings and the subsequent guarded edit on both executors.
+
+To find a published path by name after reopening, list the program steps and
+look for `resource_kind` equal to `"path"`. The coolant elbow has one path.
+Pin both reads to the identity and revision from the load response.
+
+```python
+doc = ProgramDocument(client)
+opened = doc.load("elbow.mesh.json", detail="compact")
+source = {"document_id": opened["document_id"], "revision": opened["revision"]}
+steps = doc.inspect_program(**source)["program"]["steps"]
+bend, = [step["name"] for step in steps if step["resource_kind"] == "path"]
+path = doc.inspect_path(bend, **source, distances=[0.0])
+points = path["report"]["points"]
+```
+
+`inspect_document_path` evaluates the published program on the CPU. It returns
+the same path report as `inspect_program_path`, which takes an explicit program
+and can be used to assess a prospective design before publishing it.
+Use `doc.inspect_program(**source, detail="full")` for the complete authored
+definition when you need to review step arguments or body-local resources.
 
 ## Python client and task baseline
 

@@ -318,3 +318,116 @@ fn broadphase_pair_budget_rejects_explicitly_instead_of_unbounded_enumeration() 
         Err(ModelError::Unsupported(_))
     ));
 }
+
+#[test]
+fn scoped_audit_reuse_preserves_contact_and_structural_rejections() {
+    let clean = separate(
+        [[0., 0., 0.], [2., 0., 0.], [0., 2., 0.]],
+        [[0., 0., 2.], [2., 0., 2.], [0., 2., 2.]],
+    );
+    let mut contact = clean.clone();
+    for id in 4..=6 {
+        contact.vertices.get_mut(&VertexId(id)).unwrap()[2] = 0.;
+    }
+    let expected = check_intersections(&contact).unwrap();
+    assert!(!expected.is_empty());
+    with_intersection_audit_reuse(|| {
+        assert!(check_intersections(&clean).unwrap().is_empty());
+        assert!(check_intersections(&clean).unwrap().is_empty());
+        assert_eq!(check_intersections(&contact).unwrap(), expected);
+        assert!(matches!(
+            reject_intersections(&contact),
+            Err(ModelError::Intersection { .. })
+        ));
+        let mut invalid = clean.clone();
+        invalid.faces.values_mut().next().unwrap().corner_uvs.pop();
+        assert!(check_intersections(&invalid).is_err());
+        let mut invalid = clean.clone();
+        invalid.edges.values_mut().next().unwrap().vertices[0] = VertexId(u64::MAX);
+        assert!(check_intersections(&invalid).is_err());
+    });
+    assert!(check_intersections(&clean).unwrap().is_empty());
+}
+
+#[test]
+fn owned_index_contacts_match_fresh_checks_and_the_diagnostic_cap() {
+    let triangle = [[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]];
+    let clean = separate(triangle, triangle.map(|p| [p[0], p[1], 2.]));
+    let coplanar = separate(triangle, triangle);
+    let crossing = separate(
+        triangle,
+        [[0.25, 0.25, -1.], [0.25, 0.25, 1.], [0.75, 0.25, 0.]],
+    );
+    let adjacent = mesh(
+        vec![[0., 0., 0.], [2., 0., 0.], [0., 2., 0.], [1., 0.5, 0.]],
+        vec![[0, 1, 2], [1, 0, 3]],
+    );
+    let mut points = vec![];
+    let mut triangles = vec![];
+    for _ in 0..13 {
+        let start = points.len();
+        points.extend(triangle);
+        triangles.push([start, start + 1, start + 2]);
+    }
+    let capped = mesh(points, triangles);
+    // The retained closed source also covers ordinary polygon-hole triangles.
+    let holed: PolyMesh = serde_json::from_str(include_str!(
+        "fixtures/plane-trim-mixed-components.mesh.json"
+    ))
+    .unwrap();
+    for source in [&clean, &coplanar, &crossing, &adjacent, &capped, &holed] {
+        let index = SpatialIndex::new(source).unwrap();
+        let expected = check_intersections(source).unwrap();
+        assert_eq!(index.intersections().unwrap(), expected);
+        // Other queries do not consume or reorder the exact contact traversal.
+        index.nearest([0.125, 0.125, 3.]).unwrap();
+        index.ray_cast([0.125, 0.125, 3.], [0., 0., -1.]).unwrap();
+        assert_eq!(index.intersections().unwrap(), expected);
+        with_intersection_audit_reuse(|| {
+            assert_eq!(index.intersections().unwrap(), expected);
+            assert_eq!(check_intersections(source).unwrap(), expected);
+            assert_eq!(index.intersections().unwrap(), expected);
+        });
+    }
+    let index = SpatialIndex::new(&capped).unwrap();
+    let diagnostics = index.intersections().unwrap();
+    assert_eq!(diagnostics.len(), MAX_DIAGNOSTICS);
+    assert!(
+        diagnostics
+            .iter()
+            .all(|d| d.kind == IntersectionKind::CoplanarContact)
+    );
+    assert!(
+        diagnostics
+            .windows(2)
+            .all(|pair| pair[0].triangles < pair[1].triangles)
+    );
+    assert!(
+        SpatialIndex::new(&holed)
+            .unwrap()
+            .intersections()
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn contact_queries_remain_bound_to_the_owned_snapshot() {
+    let a = [[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]];
+    let mut source = separate(a, a);
+    let index = SpatialIndex::new(&source).unwrap();
+    let expected = check_intersections(&source).unwrap();
+    assert!(!expected.is_empty());
+    for id in 4..=6 {
+        source.vertices.get_mut(&VertexId(id)).unwrap()[2] = 1.;
+    }
+    assert!(check_intersections(&source).unwrap().is_empty());
+    assert_eq!(index.intersections().unwrap(), expected);
+    assert!(
+        SpatialIndex::new(&source)
+            .unwrap()
+            .intersections()
+            .unwrap()
+            .is_empty()
+    );
+}

@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Bounded attribute and visual review</title>
+<style>body{font:14px system-ui;background:#14181e;color:#dce2e8;margin:20px}button{padding:10px;margin-right:8px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}iframe{width:100%;height:650px;border:1px solid #465566}h3{font-size:14px}a{color:#b6d8ff}</style>
+<h1>Two-asset quality review</h1><p>Exact protected fields, sampled shape/fidelity and visual appearance are independent outcomes.
+Visual review starts pending. UV checker displays UV0; audit covers authored UV1 and colors too.
+Fixed source camera, same viewport dimensions, unchanged studio lighting; topology overlay off.</p>
+<p><a href="summary.json">Complete machine summary</a> · <a href="visual-review.json">Independent visual review record</a></p>
+<nav><button data-mode="clay">Clay</button><button data-mode="normals">Normals</button><button data-mode="uv">UV checker</button></nav>
+<section><h2>curved_pod</h2><div class="pair">
+        <article><h3>Source</h3><iframe title="curved_pod source" src="curved_pod/source.html"></iframe></article>
+        <article><h3>Reduced candidate (recorded 75% target)</h3><iframe title="curved_pod candidate" src="curved_pod/candidate.html"></iframe></article>
+        </div></section>
+<section><h2>hard_surface_housing</h2><div class="pair">
+        <article><h3>Source</h3><iframe title="hard_surface_housing source" src="hard_surface_housing/source.html"></iframe></article>
+        <article><h3>Reduced candidate (recorded 75% target)</h3><iframe title="hard_surface_housing candidate" src="hard_surface_housing/candidate.html"></iframe></article>
+        </div></section><script>
+window.reviewMode = 'clay';
+window.setReviewMode = mode => { window.reviewMode=mode; for(const f of document.querySelectorAll('iframe')) f.contentWindow.setAttributeReviewMode(mode); };
+for(const b of document.querySelectorAll('[data-mode]')) b.onclick=()=>window.setReviewMode(b.dataset.mode);
+for(const f of document.querySelectorAll('iframe')) f.onload=()=>f.contentWindow.setAttributeReviewMode(window.reviewMode);
+</script></html>

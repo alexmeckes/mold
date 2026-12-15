@@ -1,0 +1,13 @@
+{
+  "case": "c02",
+  "title": "Four-leg tavern chair",
+  "family": "Furniture prop",
+  "unit": "metre",
+  "axis": "Z-up",
+  "closed_material_boundary": true,
+  "connected_meshes": 1,
+  "triangle_limit": 4000,
+  "surface_tolerance_m": 0.003,
+  "initial_seconds": 720,
+  "revision_seconds": 360
+}

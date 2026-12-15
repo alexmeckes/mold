@@ -1,0 +1,37 @@
+{
+  "purpose": "Development re-test using two previously disclosed cases. These comparisons cannot establish held-out advantage.",
+  "case_selection": "First two missed revision deadlines in confirmation v1 case order.",
+  "cases": [
+    "c06",
+    "c04"
+  ],
+  "first_arm": {
+    "c06": "kernel",
+    "c04": "blender"
+  },
+  "model": "gpt-6.1-sol",
+  "reasoning": "medium",
+  "kernel_executor": "reference",
+  "blender": "5.1.1",
+  "caps_seconds": [
+    720,
+    360
+  ],
+  "interface_files": {
+    "blender.md": "3ed2b098b78f5e45a27f1cebe051ba8ac77fcc2c2c294f34d0c01a6c7a9b8ddf",
+    "sdk/README.md": "c2ff59a7a3190341ef64c6832367aa274b2c361582e92787992be9238f5f5905",
+    "sdk/delivery.md": "7831939d973fa04649078e904293df9b38256322c2ebc59ba371fe64b3139b14",
+    "sdk/mesh_delivery.py": "2eb7a11c4dde694d8dc07e0f54eb2cf297d579ccd15fdc1066a34a9d0c9dec47",
+    "sdk/mesh_kernel.py": "26af51a9bbae3190ed456ed7a322daf8872731126a29cf2505bae642c5fc8519",
+    "sdk/mesh_layout.py": "2707e68edb2e444b71328a0e9a6623c68ef79f653d77f2d91373cb2ef304d006",
+    "sdk/mesh_polygon.py": "a07c4008ad69964703ba9e63539151a33d11481bf63f54837e51dae5eca1a4a8",
+    "sdk/mesh_profile.py": "43152a5ed68ea745daec0d5b6768f93b81932dba0d126917eddccb4490851910",
+    "sdk/mesh_program.py": "934b0e8a5fdc17580955f144e23cd034196850bc574ae6c6995b9ac6d1f281ab",
+    "sdk/mesh_surface.py": "55b74ea042f432e9ece65a2193417b17b5a0b02fdf95b1dc6f23dae820b984d5",
+    "sdk/polygons.md": "c3b272d968b7a705f2d71ce51d20bb22b22118e5b52b18add61fd563d74edfac",
+    "sdk/profiles.md": "83e9f135b4f5f22adfcf78d3071aa5e260691bb7c20e1ab598caa50363517445",
+    "sdk/programs.md": "aff319f58da31af305f9f9e6ce1d79a7fa21bce6df0e1fa4eb4a4d95eee55d96",
+    "sdk/surfaces.md": "bb5b038396cb6087cf73a7163d7eee86dd58a19ffad40f33c163d73ec18ecb51"
+  },
+  "binary_sha256": "db463861cf9bce005f8809e62583325b689419ecd9fa53ca79b31a3162147795"
+}

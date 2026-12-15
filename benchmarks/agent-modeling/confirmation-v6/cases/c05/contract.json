@@ -1,0 +1,14 @@
+{
+  "case": "c05",
+  "title": "Three-toed robot foot",
+  "family": "Robotic character part",
+  "unit": "metre",
+  "axis": "Z-up",
+  "closed_material_boundary": true,
+  "connected_meshes": 1,
+  "expected_euler": 2,
+  "triangle_limit": 4000,
+  "surface_tolerance_m": 0.003,
+  "initial_seconds": 720,
+  "revision_seconds": 360
+}

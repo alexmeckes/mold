@@ -11,8 +11,10 @@ texture or inferring anatomy.
 
 The target of an edge is the arithmetic mean of its endpoint values. Edges longer
 than `4/3` of that target are split; edges shorter than `0.8` are candidates for
-link-condition collapse. There is no automatic quad retopology, density painting,
-curvature estimation, or guarantee that every density transition is achievable.
+link-condition collapse. The optional [quality policy](character-remesh.md) adds
+guarded angle-improving flips and sampled-reference curvature sizing. There is no
+automatic quad retopology, density painting, or guarantee that every density
+transition is achievable.
 
 Direct `Operation::RemeshDensity` takes `faces`, `pins`, a `reference`, and
 `DensityRemeshParams`. Its `target_lengths` contains exactly one
@@ -26,7 +28,7 @@ regeneration. Obtain the authoritative wrapper shapes with
 
 The bounds and protections from uniform remeshing apply: an edge-connected patch
 of 1..512 ordinary triangle faces, at most 1536 authored field samples, 1024 distinct
-patch pins, 1..16 passes, 1..256 total accepted splits/collapses, relaxation in
+patch pins, 1..16 passes, 1..256 total accepted splits/collapses/optional flips, relaxation in
 `[0,1]`, explicit sampled reference and full mesh validation. Fixed patch boundaries,
 seams, crease edges, shading/material transitions and UV0/UV1/color discontinuities
 retain their endpoints and edges. User pins retain their positions and identities.
@@ -60,3 +62,17 @@ Resolve named outputs from the actual publication before continuing an edit.
 This is the CPU topology planner followed by the configured recipe executor and
 publication validation. An inspection report does not certify GPU execution. The
 existing uniform `remesh_triangles` serialization and algorithm remain available.
+
+`DensityRemeshParams.quality` uses the same optional `RemeshQuality` object as
+uniform remeshing. Omission preserves the existing density algorithm and wire
+shape. Curvature settings are fixed numerical controls in program edits; authored
+group lengths retain their Scalar controls. The effective target is always the
+minimum of the carried authored field and the sampled curvature suggestion. The
+curvature minimum does not raise an authored value below it. Split/collapse values
+start with endpoint means and may refine at their projected positions; relaxation
+can refine the carried value without coarsening it. Curvature uses only the frozen
+explicitly selected reference domain. The report's `target_lengths` and violating
+edge thresholds use these effective values, and `remesh.quality` separately records
+flips and minimum-angle measurements. Accepted flips share the 256-edit cap with
+splits/collapses; `converged` continues to describe edge lengths alone. See the
+[uniform guide](character-remesh.md) for exact bounds and limitations.

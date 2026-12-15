@@ -1,0 +1,3821 @@
+{
+  "status": "passed_raw_wire_equality",
+  "executor": "explicit-reference",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "script_sha256": "a0b0a88bf5bf5e18786866399767a9b79b1b704264e855e21e1d817d06631322",
+  "fixture_sha256": "f1ee17243125e3456ea200a176749721a92231f51353b6b8f56367b53d0fc338",
+  "binaries": {
+    "baseline": {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/precise-verified-before-cli",
+      "sha256": "107779d50d8dc9289c6a5ccc7252a50646f663acb8f4632466984839fe5f3c2c",
+      "bytes": 114153456
+    },
+    "candidate": {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/borrowed-operation-contracts-cli",
+      "sha256": "5abd446cb04cc30c9398609ccc45016e70624bb0e91f28b16b9ca5c9fee39537",
+      "bytes": 114138848
+    }
+  },
+  "build_settings": {
+    "profile": "release",
+    "locked": true,
+    "release_lto": "off",
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "cli": "mesh-cli run --reference",
+    "cargo_lock_sha256": "42792a05a328cbd7354cf70f4dd88cc631486362d1111d72d6647f6ab7a9e230"
+  },
+  "build_settings_sha256": "e974c55cf74f5e86a9799e1d4adcce03132d2508ab9a0129c69959cbe8e5b5d6",
+  "scope": "six read-only retained ordinary discovery requests; transport, execution and JSON decode; no modeling or GPU claim",
+  "method": "fresh process per binary/pair/mode; cold first request includes startup; warm has one unmeasured identical trace; raw hashing/file IO/RSS excluded from request timers; AB/BA order alternates",
+  "pairs": 7,
+  "warm_repeats": 2,
+  "samples": [
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 0,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17642959,
+            1475792,
+            1315083,
+            1346542,
+            1283291,
+            234042
+          ],
+          "request_sum_ns": 23297709,
+          "trace_wall_ns": 23299875,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36544
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37519360,
+        "raw_units": "bytes",
+        "kib": 36640.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 0,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17593334,
+            192375,
+            155500,
+            121042,
+            120500,
+            180333
+          ],
+          "request_sum_ns": 18363084,
+          "trace_wall_ns": 18364875,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36032
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 36995072,
+        "raw_units": "bytes",
+        "kib": 36128.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 1,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17258292,
+            173791,
+            152708,
+            131334,
+            120750,
+            174917
+          ],
+          "request_sum_ns": 18011792,
+          "trace_wall_ns": 18013917,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 35936
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 36896768,
+        "raw_units": "bytes",
+        "kib": 36032.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 1,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17699500,
+            1411583,
+            1375791,
+            1363459,
+            1304209,
+            260625
+          ],
+          "request_sum_ns": 23415167,
+          "trace_wall_ns": 23417417,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36656
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37634048,
+        "raw_units": "bytes",
+        "kib": 36752.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 2,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17755041,
+            1362709,
+            1257916,
+            1315042,
+            1187458,
+            267167
+          ],
+          "request_sum_ns": 23145333,
+          "trace_wall_ns": 23147375,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36624
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37601280,
+        "raw_units": "bytes",
+        "kib": 36720.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 2,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17641750,
+            177542,
+            164250,
+            126167,
+            128917,
+            185000
+          ],
+          "request_sum_ns": 18423626,
+          "trace_wall_ns": 18425625,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38176
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 39190528,
+        "raw_units": "bytes",
+        "kib": 38272.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 3,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17439791,
+            187625,
+            159292,
+            133750,
+            122791,
+            179209
+          ],
+          "request_sum_ns": 18222458,
+          "trace_wall_ns": 18224291,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38176
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 39190528,
+        "raw_units": "bytes",
+        "kib": 38272.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 3,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17940625,
+            1390292,
+            1352667,
+            1267666,
+            1257500,
+            269000
+          ],
+          "request_sum_ns": 23477750,
+          "trace_wall_ns": 23479834,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36560
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37535744,
+        "raw_units": "bytes",
+        "kib": 36656.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 4,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17905334,
+            1435625,
+            1328000,
+            1292834,
+            1236292,
+            280334
+          ],
+          "request_sum_ns": 23478419,
+          "trace_wall_ns": 23481000,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36640
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37617664,
+        "raw_units": "bytes",
+        "kib": 36736.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 4,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17750041,
+            181500,
+            157458,
+            126834,
+            123500,
+            360209
+          ],
+          "request_sum_ns": 18699542,
+          "trace_wall_ns": 18701125,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 35984
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 36945920,
+        "raw_units": "bytes",
+        "kib": 36080.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 5,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17535208,
+            204458,
+            153250,
+            131667,
+            121166,
+            177625
+          ],
+          "request_sum_ns": 18323374,
+          "trace_wall_ns": 18326291,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36032
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 36995072,
+        "raw_units": "bytes",
+        "kib": 36128.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 5,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17664292,
+            1339916,
+            1258000,
+            1308583,
+            1233166,
+            302000
+          ],
+          "request_sum_ns": 23105957,
+          "trace_wall_ns": 23108250,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38080
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 39092224,
+        "raw_units": "bytes",
+        "kib": 38176.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 6,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            17977833,
+            1449042,
+            1377792,
+            1243791,
+            1342542,
+            276625
+          ],
+          "request_sum_ns": 23667625,
+          "trace_wall_ns": 23671375,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36704
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37683200,
+        "raw_units": "bytes",
+        "kib": 36800.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "cold",
+      "pair": 6,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            18000708,
+            177750,
+            142916,
+            104917,
+            113208,
+            168417
+          ],
+          "request_sum_ns": 18707916,
+          "trace_wall_ns": 18710000,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36048
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37011456,
+        "raw_units": "bytes",
+        "kib": 36144.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 0,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17850667,
+          1469208,
+          1336583,
+          1439625,
+          1322583,
+          285333
+        ],
+        "request_sum_ns": 23703999,
+        "trace_wall_ns": 23708375,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 36688
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1643416,
+            1378084,
+            1336417,
+            1324167,
+            1374500,
+            272666
+          ],
+          "request_sum_ns": 7329250,
+          "trace_wall_ns": 7331542,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36720
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1667708,
+            1334791,
+            1303042,
+            1262500,
+            1294625,
+            272292
+          ],
+          "request_sum_ns": 7134958,
+          "trace_wall_ns": 7137833,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36720
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37699584,
+        "raw_units": "bytes",
+        "kib": 36816.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 0,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17338208,
+          192916,
+          141792,
+          120250,
+          123750,
+          189417
+        ],
+        "request_sum_ns": 18106333,
+        "trace_wall_ns": 18108333,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 35952
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            282709,
+            105666,
+            109333,
+            88250,
+            91250,
+            153625
+          ],
+          "request_sum_ns": 830833,
+          "trace_wall_ns": 832375,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36000
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            262833,
+            105666,
+            103542,
+            86750,
+            90666,
+            139875
+          ],
+          "request_sum_ns": 789332,
+          "trace_wall_ns": 790458,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36000
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 36962304,
+        "raw_units": "bytes",
+        "kib": 36096.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 1,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17318541,
+          188334,
+          139500,
+          110417,
+          108166,
+          172625
+        ],
+        "request_sum_ns": 18037583,
+        "trace_wall_ns": 18039792,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 35920
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            414000,
+            439083,
+            203250,
+            162208,
+            150167,
+            220208
+          ],
+          "request_sum_ns": 1588916,
+          "trace_wall_ns": 1590875,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 35936
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            360375,
+            162250,
+            193500,
+            139459,
+            131125,
+            216917
+          ],
+          "request_sum_ns": 1203626,
+          "trace_wall_ns": 1206041,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 35968
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 36929536,
+        "raw_units": "bytes",
+        "kib": 36064.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 1,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17718917,
+          1419750,
+          1289292,
+          1325000,
+          1208250,
+          272625
+        ],
+        "request_sum_ns": 23233834,
+        "trace_wall_ns": 23236083,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 36656
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1464000,
+            1215750,
+            1222666,
+            1194708,
+            1326834,
+            269875
+          ],
+          "request_sum_ns": 6693833,
+          "trace_wall_ns": 6695458,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36688
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1506167,
+            1288375,
+            1254250,
+            1212500,
+            1199417,
+            251625
+          ],
+          "request_sum_ns": 6712334,
+          "trace_wall_ns": 6714041,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36688
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37666816,
+        "raw_units": "bytes",
+        "kib": 36784.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 2,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17718917,
+          1388584,
+          1341917,
+          1262875,
+          1306500,
+          281125
+        ],
+        "request_sum_ns": 23299918,
+        "trace_wall_ns": 23303375,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 38000
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1495834,
+            1262833,
+            1177291,
+            1216000,
+            1179667,
+            247041
+          ],
+          "request_sum_ns": 6578666,
+          "trace_wall_ns": 6580416,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38064
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1414125,
+            1281208,
+            1226500,
+            1190333,
+            1160708,
+            243458
+          ],
+          "request_sum_ns": 6516332,
+          "trace_wall_ns": 6518000,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38064
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 39075840,
+        "raw_units": "bytes",
+        "kib": 38160.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 2,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          18002834,
+          172833,
+          162375,
+          123500,
+          128208,
+          197834
+        ],
+        "request_sum_ns": 18787584,
+        "trace_wall_ns": 18790166,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 38224
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            286625,
+            115792,
+            108500,
+            89958,
+            94333,
+            151375
+          ],
+          "request_sum_ns": 846583,
+          "trace_wall_ns": 847875,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38240
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            296875,
+            114250,
+            108792,
+            93250,
+            92792,
+            151083
+          ],
+          "request_sum_ns": 857042,
+          "trace_wall_ns": 858208,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38256
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 39272448,
+        "raw_units": "bytes",
+        "kib": 38352.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 3,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17331375,
+          194666,
+          143583,
+          127459,
+          119791,
+          181875
+        ],
+        "request_sum_ns": 18098749,
+        "trace_wall_ns": 18101458,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 38176
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            280500,
+            104625,
+            106750,
+            94708,
+            89000,
+            152834
+          ],
+          "request_sum_ns": 828417,
+          "trace_wall_ns": 829791,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38192
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            265875,
+            114666,
+            107000,
+            92792,
+            88708,
+            146208
+          ],
+          "request_sum_ns": 815249,
+          "trace_wall_ns": 816584,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38192
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 39206912,
+        "raw_units": "bytes",
+        "kib": 38288.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 3,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17604459,
+          1384291,
+          1356625,
+          1245667,
+          1247750,
+          292083
+        ],
+        "request_sum_ns": 23130875,
+        "trace_wall_ns": 23133708,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 38016
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1419958,
+            1277875,
+            1192750,
+            1209459,
+            1169958,
+            242250
+          ],
+          "request_sum_ns": 6512250,
+          "trace_wall_ns": 6514042,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38080
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1375709,
+            1174666,
+            1157000,
+            1286583,
+            1171916,
+            254334
+          ],
+          "request_sum_ns": 6420208,
+          "trace_wall_ns": 6421958,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38080
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 39092224,
+        "raw_units": "bytes",
+        "kib": 38176.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 4,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17979625,
+          1396792,
+          1386625,
+          1253833,
+          1338250,
+          276917
+        ],
+        "request_sum_ns": 23632042,
+        "trace_wall_ns": 23635291,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 36608
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1440208,
+            1261333,
+            1212750,
+            1256166,
+            1187000,
+            251750
+          ],
+          "request_sum_ns": 6609207,
+          "trace_wall_ns": 6611334,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36640
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1447584,
+            1271834,
+            1195917,
+            1190458,
+            1148458,
+            241750
+          ],
+          "request_sum_ns": 6496001,
+          "trace_wall_ns": 6497959,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36640
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37617664,
+        "raw_units": "bytes",
+        "kib": 36736.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 4,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17697875,
+          183375,
+          171166,
+          127041,
+          122958,
+          188083
+        ],
+        "request_sum_ns": 18490498,
+        "trace_wall_ns": 18492459,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 36016
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            295625,
+            120083,
+            111083,
+            90625,
+            92625,
+            151417
+          ],
+          "request_sum_ns": 861458,
+          "trace_wall_ns": 862875,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36032
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            287041,
+            109417,
+            108041,
+            93625,
+            90666,
+            144334
+          ],
+          "request_sum_ns": 833124,
+          "trace_wall_ns": 834542,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36032
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 36995072,
+        "raw_units": "bytes",
+        "kib": 36128.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 5,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17306166,
+          181417,
+          157917,
+          126583,
+          124250,
+          182250
+        ],
+        "request_sum_ns": 18078583,
+        "trace_wall_ns": 18082208,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 35952
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            283959,
+            107833,
+            104708,
+            90542,
+            88000,
+            150875
+          ],
+          "request_sum_ns": 825917,
+          "trace_wall_ns": 827292,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36000
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            257459,
+            102125,
+            100958,
+            90792,
+            93000,
+            143333
+          ],
+          "request_sum_ns": 787667,
+          "trace_wall_ns": 789042,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36000
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 36962304,
+        "raw_units": "bytes",
+        "kib": 36096.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 5,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17819875,
+          1415000,
+          1333667,
+          1275542,
+          1257500,
+          265084
+        ],
+        "request_sum_ns": 23366668,
+        "trace_wall_ns": 23369708,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 36656
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1542666,
+            1303000,
+            1208917,
+            1277542,
+            1194333,
+            250000
+          ],
+          "request_sum_ns": 6776458,
+          "trace_wall_ns": 6778875,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36688
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1398666,
+            1218834,
+            1172167,
+            1160709,
+            1143000,
+            252416
+          ],
+          "request_sum_ns": 6345792,
+          "trace_wall_ns": 6347666,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 36688
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 37666816,
+        "raw_units": "bytes",
+        "kib": 36784.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 6,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17743208,
+          1382584,
+          1289125,
+          1257375,
+          1199541,
+          291667
+        ],
+        "request_sum_ns": 23163500,
+        "trace_wall_ns": 23167375,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 38144
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1393042,
+            1254166,
+            1202375,
+            1187750,
+            1144208,
+            242792
+          ],
+          "request_sum_ns": 6424333,
+          "trace_wall_ns": 6426375,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38192
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1413042,
+            1167791,
+            1171417,
+            1157459,
+            1163917,
+            255333
+          ],
+          "request_sum_ns": 6328959,
+          "trace_wall_ns": 6331334,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 38192
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 39206912,
+        "raw_units": "bytes",
+        "kib": 38288.0
+      }
+    },
+    {
+      "detail": "full",
+      "mode": "warm",
+      "pair": 6,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          17331833,
+          187709,
+          152125,
+          129667,
+          121125,
+          182542
+        ],
+        "request_sum_ns": 18105001,
+        "trace_wall_ns": 18107000,
+        "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+        "response_bytes": 41449,
+        "per_response_sha256": [
+          "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+          "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+          "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+          "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+          "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+          "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+        ],
+        "rss_kib": 35952
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            275917,
+            103667,
+            103542,
+            91625,
+            88917,
+            146792
+          ],
+          "request_sum_ns": 810460,
+          "trace_wall_ns": 811959,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 35984
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            272583,
+            124916,
+            109292,
+            93500,
+            90666,
+            145625
+          ],
+          "request_sum_ns": 836582,
+          "trace_wall_ns": 837917,
+          "response_sha256": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+          "response_bytes": 41449,
+          "per_response_sha256": [
+            "7b040206412ef05235df539bc7a5ea224b6d0fcd48f966876efaaa190b06da5a",
+            "7449a847bcfbbd411afe6d0a0b4da25103fc0eedf9ad223927d3d476d3fde0d5",
+            "431f8b9fa2a653de9d8c1825ccf14b5ebb8e01d4ef072fd92bbf8d9cd2ec71f9",
+            "e3f6e0c0494b3a859bada255483802befa7d0efeebcdd87b3635ed05fc06d9f5",
+            "8ec418d02a0b187a13e3a71ab13b699ae8e1b8b20a03c714f880c02465451b7c",
+            "e65f0ea6b5c70cd23448f2f18499f4a7d2383923c8f5590823f3b52d47644e37"
+          ],
+          "rss_kib": 35984
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 36945920,
+        "raw_units": "bytes",
+        "kib": 36080.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 0,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4625375,
+            1132625,
+            1209583,
+            1159292,
+            1106750,
+            1112125
+          ],
+          "request_sum_ns": 10345750,
+          "trace_wall_ns": 10349041,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13632
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14090240,
+        "raw_units": "bytes",
+        "kib": 13760.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 0,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4380041,
+            37292,
+            50334,
+            39000,
+            34084,
+            35834
+          ],
+          "request_sum_ns": 4576585,
+          "trace_wall_ns": 4578708,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13680
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14123008,
+        "raw_units": "bytes",
+        "kib": 13792.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 1,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4396000,
+            42458,
+            50542,
+            45916,
+            37041,
+            41834
+          ],
+          "request_sum_ns": 4613791,
+          "trace_wall_ns": 4617083,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13632
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14073856,
+        "raw_units": "bytes",
+        "kib": 13744.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 1,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4596834,
+            1257542,
+            1175250,
+            1202708,
+            1102958,
+            1097375
+          ],
+          "request_sum_ns": 10432667,
+          "trace_wall_ns": 10436334,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13760
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14221312,
+        "raw_units": "bytes",
+        "kib": 13888.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 2,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4576250,
+            1219250,
+            1223292,
+            1154625,
+            1138583,
+            1107166
+          ],
+          "request_sum_ns": 10419166,
+          "trace_wall_ns": 10422458,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13728
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14188544,
+        "raw_units": "bytes",
+        "kib": 13856.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 2,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4259125,
+            45791,
+            39000,
+            43750,
+            35000,
+            37291
+          ],
+          "request_sum_ns": 4459957,
+          "trace_wall_ns": 4463500,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13680
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14123008,
+        "raw_units": "bytes",
+        "kib": 13792.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 3,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4346333,
+            50917,
+            46542,
+            53375,
+            36000,
+            37458
+          ],
+          "request_sum_ns": 4570625,
+          "trace_wall_ns": 4573375,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13664
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14106624,
+        "raw_units": "bytes",
+        "kib": 13776.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 3,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4598667,
+            1209791,
+            1158208,
+            1100083,
+            1234084,
+            1084416
+          ],
+          "request_sum_ns": 10385249,
+          "trace_wall_ns": 10388750,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13680
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14139392,
+        "raw_units": "bytes",
+        "kib": 13808.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 4,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4542125,
+            1196416,
+            1207250,
+            1135000,
+            1136000,
+            1095875
+          ],
+          "request_sum_ns": 10312666,
+          "trace_wall_ns": 10314625,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13712
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14172160,
+        "raw_units": "bytes",
+        "kib": 13840.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 4,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4223792,
+            44042,
+            44541,
+            37958,
+            34291,
+            35708
+          ],
+          "request_sum_ns": 4420332,
+          "trace_wall_ns": 4422750,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13664
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14106624,
+        "raw_units": "bytes",
+        "kib": 13776.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 5,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4279209,
+            42333,
+            37791,
+            46208,
+            34875,
+            40208
+          ],
+          "request_sum_ns": 4480624,
+          "trace_wall_ns": 4483459,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13632
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14073856,
+        "raw_units": "bytes",
+        "kib": 13744.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 5,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4523417,
+            1179834,
+            1108417,
+            1207125,
+            1145375,
+            1088959
+          ],
+          "request_sum_ns": 10253127,
+          "trace_wall_ns": 10256584,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13712
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14172160,
+        "raw_units": "bytes",
+        "kib": 13840.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 6,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4443667,
+            1163833,
+            1132750,
+            1186209,
+            1126959,
+            1106333
+          ],
+          "request_sum_ns": 10159751,
+          "trace_wall_ns": 10163542,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13744
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14204928,
+        "raw_units": "bytes",
+        "kib": 13872.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "cold",
+      "pair": 6,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": null,
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            4221125,
+            41750,
+            48792,
+            36958,
+            34875,
+            37792
+          ],
+          "request_sum_ns": 4421292,
+          "trace_wall_ns": 4424208,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13680
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14123008,
+        "raw_units": "bytes",
+        "kib": 13792.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 0,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4684792,
+          1245708,
+          1219166,
+          1120000,
+          1166333,
+          1110208
+        ],
+        "request_sum_ns": 10546207,
+        "trace_wall_ns": 10550708,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13648
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1262333,
+            1065583,
+            1094416,
+            1063750,
+            1069375,
+            1075208
+          ],
+          "request_sum_ns": 6630665,
+          "trace_wall_ns": 6632875,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13728
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1283042,
+            1066291,
+            1116917,
+            1060708,
+            1045083,
+            1054250
+          ],
+          "request_sum_ns": 6626291,
+          "trace_wall_ns": 6628083,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13808
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14270464,
+        "raw_units": "bytes",
+        "kib": 13936.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 0,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4041292,
+          40333,
+          49334,
+          39000,
+          33958,
+          39208
+        ],
+        "request_sum_ns": 4243125,
+        "trace_wall_ns": 4245333,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13664
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            85959,
+            37167,
+            35416,
+            23334,
+            28292,
+            32208
+          ],
+          "request_sum_ns": 242376,
+          "trace_wall_ns": 243458,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13680
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            85500,
+            33583,
+            35709,
+            26875,
+            28375,
+            36500
+          ],
+          "request_sum_ns": 246542,
+          "trace_wall_ns": 247834,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13712
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14155776,
+        "raw_units": "bytes",
+        "kib": 13824.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 1,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4269667,
+          41791,
+          42417,
+          38334,
+          31834,
+          36875
+        ],
+        "request_sum_ns": 4460918,
+        "trace_wall_ns": 4462834,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13664
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            70750,
+            30500,
+            34375,
+            22208,
+            22291,
+            32166
+          ],
+          "request_sum_ns": 212290,
+          "trace_wall_ns": 213542,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13696
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            69291,
+            30625,
+            31625,
+            25458,
+            21542,
+            31208
+          ],
+          "request_sum_ns": 209749,
+          "trace_wall_ns": 210625,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13712
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14155776,
+        "raw_units": "bytes",
+        "kib": 13824.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 1,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4536208,
+          1174625,
+          1112250,
+          1222375,
+          1160916,
+          1096125
+        ],
+        "request_sum_ns": 10302499,
+        "trace_wall_ns": 10305250,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13712
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1196584,
+            1061917,
+            1077542,
+            1108750,
+            1188584,
+            1064292
+          ],
+          "request_sum_ns": 6697669,
+          "trace_wall_ns": 6699333,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13808
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1192834,
+            1069792,
+            1119166,
+            1063041,
+            1089625,
+            1096125
+          ],
+          "request_sum_ns": 6630583,
+          "trace_wall_ns": 6632500,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13856
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14319616,
+        "raw_units": "bytes",
+        "kib": 13984.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 2,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4668167,
+          1155167,
+          1213708,
+          1148666,
+          1130667,
+          1116250
+        ],
+        "request_sum_ns": 10432625,
+        "trace_wall_ns": 10435917,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13712
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1165209,
+            1080875,
+            1208584,
+            1107375,
+            1076917,
+            1045458
+          ],
+          "request_sum_ns": 6684418,
+          "trace_wall_ns": 6686583,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13808
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1263709,
+            1061458,
+            1175542,
+            1035167,
+            1035709,
+            1046792
+          ],
+          "request_sum_ns": 6618377,
+          "trace_wall_ns": 6620458,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13856
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14319616,
+        "raw_units": "bytes",
+        "kib": 13984.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 2,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4244541,
+          40208,
+          50750,
+          42250,
+          34875,
+          40792
+        ],
+        "request_sum_ns": 4453416,
+        "trace_wall_ns": 4455917,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13664
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            75167,
+            33500,
+            32833,
+            24250,
+            22084,
+            37416
+          ],
+          "request_sum_ns": 225250,
+          "trace_wall_ns": 226583,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13680
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            81834,
+            40000,
+            36500,
+            33500,
+            32125,
+            44709
+          ],
+          "request_sum_ns": 268668,
+          "trace_wall_ns": 269875,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13712
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14155776,
+        "raw_units": "bytes",
+        "kib": 13824.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 3,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4172208,
+          50250,
+          48750,
+          38333,
+          38875,
+          40958
+        ],
+        "request_sum_ns": 4389374,
+        "trace_wall_ns": 4391167,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13680
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            75541,
+            34875,
+            33500,
+            25709,
+            27791,
+            32042
+          ],
+          "request_sum_ns": 229458,
+          "trace_wall_ns": 230792,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13696
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            80875,
+            36375,
+            36375,
+            32625,
+            28125,
+            36416
+          ],
+          "request_sum_ns": 250791,
+          "trace_wall_ns": 252000,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13760
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14204928,
+        "raw_units": "bytes",
+        "kib": 13872.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 3,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4576750,
+          1149833,
+          1192417,
+          1237000,
+          1146208,
+          1093500
+        ],
+        "request_sum_ns": 10395708,
+        "trace_wall_ns": 10398333,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13680
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1098458,
+            1196125,
+            1097042,
+            1177667,
+            1085375,
+            1063833
+          ],
+          "request_sum_ns": 6718500,
+          "trace_wall_ns": 6720583,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13712
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1194750,
+            1048666,
+            1065917,
+            1063500,
+            1043791,
+            1085458
+          ],
+          "request_sum_ns": 6502082,
+          "trace_wall_ns": 6503834,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13792
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14254080,
+        "raw_units": "bytes",
+        "kib": 13920.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 4,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4429333,
+          1174875,
+          1200833,
+          1118125,
+          1170375,
+          1134000
+        ],
+        "request_sum_ns": 10227541,
+        "trace_wall_ns": 10230584,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13712
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1188208,
+            1162792,
+            1122292,
+            1076875,
+            1081125,
+            1051833
+          ],
+          "request_sum_ns": 6683125,
+          "trace_wall_ns": 6685125,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13808
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1121625,
+            1070791,
+            1042917,
+            1020917,
+            1072875,
+            1055917
+          ],
+          "request_sum_ns": 6385042,
+          "trace_wall_ns": 6387167,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13856
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14319616,
+        "raw_units": "bytes",
+        "kib": 13984.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 4,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4209667,
+          40958,
+          45334,
+          37208,
+          36959,
+          35625
+        ],
+        "request_sum_ns": 4405751,
+        "trace_wall_ns": 4408542,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13632
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            74167,
+            36625,
+            37375,
+            31416,
+            28083,
+            31875
+          ],
+          "request_sum_ns": 239541,
+          "trace_wall_ns": 240875,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13648
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            76125,
+            37792,
+            36834,
+            30834,
+            30583,
+            35167
+          ],
+          "request_sum_ns": 247335,
+          "trace_wall_ns": 248500,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13680
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14123008,
+        "raw_units": "bytes",
+        "kib": 13792.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 5,
+      "binary": "candidate",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4241458,
+          43791,
+          44834,
+          37833,
+          36458,
+          37584
+        ],
+        "request_sum_ns": 4441958,
+        "trace_wall_ns": 4443500,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13680
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            79292,
+            35584,
+            36792,
+            29209,
+            29125,
+            32042
+          ],
+          "request_sum_ns": 242044,
+          "trace_wall_ns": 243209,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13696
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            85125,
+            40375,
+            37583,
+            32333,
+            30542,
+            36375
+          ],
+          "request_sum_ns": 262333,
+          "trace_wall_ns": 263625,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13728
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14172160,
+        "raw_units": "bytes",
+        "kib": 13840.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 5,
+      "binary": "baseline",
+      "execution_order": [
+        "candidate",
+        "baseline"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4385208,
+          1192208,
+          1219125,
+          1131792,
+          1151250,
+          1104333
+        ],
+        "request_sum_ns": 10183916,
+        "trace_wall_ns": 10186542,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13632
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1147833,
+            1180917,
+            1076083,
+            1115333,
+            1083208,
+            1094959
+          ],
+          "request_sum_ns": 6698333,
+          "trace_wall_ns": 6700000,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13680
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1153667,
+            1077041,
+            1068292,
+            1061292,
+            1067333,
+            1084875
+          ],
+          "request_sum_ns": 6512500,
+          "trace_wall_ns": 6513958,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13776
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14237696,
+        "raw_units": "bytes",
+        "kib": 13904.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 6,
+      "binary": "baseline",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4380500,
+          1151125,
+          1204917,
+          1170541,
+          1102542,
+          1082000
+        ],
+        "request_sum_ns": 10091625,
+        "trace_wall_ns": 10094000,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13712
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            1108459,
+            1039625,
+            1170833,
+            1011750,
+            1028458,
+            1049458
+          ],
+          "request_sum_ns": 6408583,
+          "trace_wall_ns": 6410375,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13760
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            1242333,
+            1051208,
+            1028250,
+            1057208,
+            1175625,
+            1037084
+          ],
+          "request_sum_ns": 6591708,
+          "trace_wall_ns": 6593625,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13840
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14303232,
+        "raw_units": "bytes",
+        "kib": 13968.0
+      }
+    },
+    {
+      "detail": "compact",
+      "mode": "warm",
+      "pair": 6,
+      "binary": "candidate",
+      "execution_order": [
+        "baseline",
+        "candidate"
+      ],
+      "warmup": {
+        "label": "warmup",
+        "request_ns": [
+          4329500,
+          41958,
+          45666,
+          35250,
+          35250,
+          37083
+        ],
+        "request_sum_ns": 4524707,
+        "trace_wall_ns": 4527667,
+        "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+        "response_bytes": 10127,
+        "per_response_sha256": [
+          "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+          "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+          "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+          "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+          "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+          "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+        ],
+        "rss_kib": 13680
+      },
+      "measured": [
+        {
+          "label": "measured-0",
+          "request_ns": [
+            77666,
+            34583,
+            32792,
+            27375,
+            27583,
+            30750
+          ],
+          "request_sum_ns": 230749,
+          "trace_wall_ns": 231875,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13696
+        },
+        {
+          "label": "measured-1",
+          "request_ns": [
+            87084,
+            37000,
+            38166,
+            24917,
+            22625,
+            36917
+          ],
+          "request_sum_ns": 246709,
+          "trace_wall_ns": 247958,
+          "response_sha256": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6",
+          "response_bytes": 10127,
+          "per_response_sha256": [
+            "d38aadb605452c0613d10f84378ab262e5e58c018e795d5911a634b3e06e1064",
+            "853c5728d5aaf7507737e47e58c82e7763d886af616135301da0e785314cb526",
+            "1824e1074a6f1e7b3c24f8d2056771fe50156a0d4a285808a09147044e4ec248",
+            "4a1a8cc821738d773343da153e73fb6c2b01e3e88b8f9b06857f1b96da936a06",
+            "61744acdcb3bafbf4a43c23f62492a193088e5ee1033767190fd5ac1f0f8db7b",
+            "713d22e3d06f6548c267538648e30f2766cc95a9122826f732a3dba71de99f72"
+          ],
+          "rss_kib": 13728
+        }
+      ],
+      "process_peak_rss": {
+        "raw": 14172160,
+        "raw_units": "bytes",
+        "kib": 13840.0
+      }
+    }
+  ],
+  "summary": {
+    "full_cold": {
+      "baseline": {
+        "median_request_sum_ns": 23415167,
+        "median_peak_rss_kib": 36736.0,
+        "peak_rss_kib": [
+          36640.0,
+          36752.0,
+          36720.0,
+          36656.0,
+          36736.0,
+          38176.0,
+          36800.0
+        ]
+      },
+      "candidate": {
+        "median_request_sum_ns": 18363084,
+        "median_peak_rss_kib": 36128.0,
+        "peak_rss_kib": [
+          36128.0,
+          36032.0,
+          38272.0,
+          38272.0,
+          36080.0,
+          36128.0,
+          36144.0
+        ]
+      }
+    },
+    "full_warm": {
+      "baseline": {
+        "median_request_sum_ns": 6547499.0,
+        "median_peak_rss_kib": 36816.0,
+        "peak_rss_kib": [
+          36816.0,
+          36784.0,
+          38160.0,
+          38176.0,
+          36736.0,
+          36784.0,
+          38288.0
+        ]
+      },
+      "candidate": {
+        "median_request_sum_ns": 831978.5,
+        "median_peak_rss_kib": 36096.0,
+        "peak_rss_kib": [
+          36096.0,
+          36064.0,
+          38352.0,
+          38288.0,
+          36128.0,
+          36096.0,
+          36080.0
+        ]
+      }
+    },
+    "compact_cold": {
+      "baseline": {
+        "median_request_sum_ns": 10345750,
+        "median_peak_rss_kib": 13840.0,
+        "peak_rss_kib": [
+          13760.0,
+          13888.0,
+          13856.0,
+          13808.0,
+          13840.0,
+          13840.0,
+          13872.0
+        ]
+      },
+      "candidate": {
+        "median_request_sum_ns": 4480624,
+        "median_peak_rss_kib": 13776.0,
+        "peak_rss_kib": [
+          13792.0,
+          13744.0,
+          13792.0,
+          13776.0,
+          13776.0,
+          13744.0,
+          13792.0
+        ]
+      }
+    },
+    "compact_warm": {
+      "baseline": {
+        "median_request_sum_ns": 6628437.0,
+        "median_peak_rss_kib": 13968.0,
+        "peak_rss_kib": [
+          13936.0,
+          13984.0,
+          13984.0,
+          13920.0,
+          13984.0,
+          13904.0,
+          13968.0
+        ]
+      },
+      "candidate": {
+        "median_request_sum_ns": 242210.0,
+        "median_peak_rss_kib": 13824.0,
+        "peak_rss_kib": [
+          13824.0,
+          13824.0,
+          13824.0,
+          13872.0,
+          13792.0,
+          13840.0,
+          13840.0
+        ]
+      }
+    }
+  },
+  "expected_trace_sha256": {
+    "full": "1a6c17755f5107860d4f648db2c8c754aafd19bf468bc1a2bd3bf9fd95e6270a",
+    "compact": "ce68e818d727bad4480f911cd42bc6f24c30da2de175ab14bddb157c770fe6c6"
+  },
+  "memory_acceptance": "raw and peak RSS recorded; no implicit memory threshold or tolerance relaxation"
+}

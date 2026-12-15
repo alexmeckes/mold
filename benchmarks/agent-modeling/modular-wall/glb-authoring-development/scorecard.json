@@ -1,0 +1,31 @@
+{
+  "case": "Modular corridor wall",
+  "classification": "Development repeat. Shared Mac, one fresh Sol 6.1 medium per arm, staged hidden revision. Same frozen wall grader.",
+  "arms": {
+    "kernel": {
+      "build_seconds": 66.776,
+      "edit_seconds": 43.54,
+      "passed_geometry_and_reopen": [
+        true,
+        true
+      ],
+      "previous_total_seconds": 128.896,
+      "native_edit": "Same asset ID; one revision, same nine named parts. Entire retained binding and control definition matches apart from door_width 1.6 to 2.0.",
+      "native_edit_passed": true,
+      "total_seconds": 110.316
+    },
+    "blender": {
+      "build_seconds": 56.499,
+      "edit_seconds": 50.761,
+      "passed_geometry_and_reopen": [
+        true,
+        true
+      ],
+      "previous_total_seconds": 64.605,
+      "native_edit": "The same nine Blender objects, mesh datablock names and polygon connectivity remain. Only the eight infills and facing panels changed; edit script directly transforms the original objects.",
+      "native_edit_passed": true,
+      "total_seconds": 107.26
+    }
+  },
+  "kernel_time_reduction_percent": -2.849
+}

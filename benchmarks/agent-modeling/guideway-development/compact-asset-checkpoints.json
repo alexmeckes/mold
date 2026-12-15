@@ -1,0 +1,223 @@
+{
+  "passed": true,
+  "rounds": 4,
+  "warmups": 1,
+  "cpu_reference": true,
+  "method": "Same CPU reference. Complete native history/receipts, not a current-state-only checkpoint. Exact raw requests and response hashes; correctness wires gzip retained. Save/load wall starts before write/flush and ends after complete response line, JSON decoding excluded. Startup and preceding setup load excluded. Warm OS cache, one excluded warmup then alternating order. No engine policy changes.",
+  "binaries": {
+    "baseline": {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/scoped-asset-wire-5brskzvw/scoped-cli",
+      "sha256": "bd21a2f00ba70a50272a78f44f9cf6327d5b7588c67554634e6dc21d36863af8"
+    },
+    "candidate": {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/focused-asset-source-final-BP17FkiM/checked-cli",
+      "sha256": "dd4842c3617f07ec49c887e084e6cfbc5c8f6f1feb60389587a2a7d1873f2964"
+    }
+  },
+  "cases": {
+    "mount_seed": {
+      "source": {
+        "name": "mount_seed",
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/mount-author-pair-46q445d6/private/input.asset.json",
+        "bytes": 4079153,
+        "sha256": "e0a5af253f8c9d234b412f03a45e9ffd293b50a537ecea315fbf98fa33f4efac",
+        "documents": 2,
+        "records": 1
+      },
+      "full_bytes": 4079153,
+      "compact_bytes": 870524,
+      "reduction_percent": 78.65919714215181,
+      "full_old_new_exact_bytes": true,
+      "compact_decoded_envelope_and_checksum_exact": true,
+      "cross_version_restore_count": 6,
+      "undo_redo_replay_mesh_and_rollback_passed": true,
+      "timings": {
+        "old-full": {
+          "save_ms": [
+            44.684583,
+            44.979208,
+            45.059083,
+            45.9125
+          ],
+          "load_ms": [
+            58.95275,
+            59.055708,
+            59.72525,
+            59.616625
+          ],
+          "median_save_ms": 45.0191455,
+          "median_load_ms": 59.336166500000004
+        },
+        "new-full": {
+          "save_ms": [
+            43.58525,
+            44.341875,
+            44.596333,
+            44.946084
+          ],
+          "load_ms": [
+            58.525583,
+            59.0325,
+            59.220042,
+            57.867458
+          ],
+          "median_save_ms": 44.469104,
+          "median_load_ms": 58.7790415
+        },
+        "new-compact": {
+          "save_ms": [
+            38.722166,
+            38.766083,
+            39.475041,
+            38.790542
+          ],
+          "load_ms": [
+            57.161125,
+            57.704792,
+            56.712542,
+            57.583042
+          ],
+          "median_save_ms": 38.7783125,
+          "median_load_ms": 57.3720835
+        }
+      }
+    },
+    "native_driven_revision": {
+      "source": {
+        "name": "native_driven_revision",
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/native-mount-prospective-pair-DazWUASv/private/independent-final-after/withheld-0.asset.json",
+        "bytes": 10804619,
+        "sha256": "8a0940259e11b98b398361851a5e49efd01bf14f3a53747c0721582ee212178c",
+        "documents": 3,
+        "records": 3
+      },
+      "full_bytes": 10804619,
+      "compact_bytes": 2321353,
+      "reduction_percent": 78.51517948018343,
+      "full_old_new_exact_bytes": true,
+      "compact_decoded_envelope_and_checksum_exact": true,
+      "cross_version_restore_count": 6,
+      "undo_redo_replay_mesh_and_rollback_passed": true,
+      "timings": {
+        "old-full": {
+          "save_ms": [
+            113.879125,
+            120.372958,
+            115.053583,
+            112.805667
+          ],
+          "load_ms": [
+            138.135417,
+            138.145542,
+            138.079792,
+            137.213166
+          ],
+          "median_save_ms": 114.466354,
+          "median_load_ms": 138.10760449999998
+        },
+        "new-full": {
+          "save_ms": [
+            113.302375,
+            114.424375,
+            113.375208,
+            111.975458
+          ],
+          "load_ms": [
+            139.164375,
+            137.607,
+            136.864083,
+            138.968875
+          ],
+          "median_save_ms": 113.3387915,
+          "median_load_ms": 138.2879375
+        },
+        "new-compact": {
+          "save_ms": [
+            104.972708,
+            101.925292,
+            102.830208,
+            101.644667
+          ],
+          "load_ms": [
+            133.935917,
+            133.796125,
+            133.83175,
+            133.682458
+          ],
+          "median_save_ms": 102.37774999999999,
+          "median_load_ms": 133.8139375
+        }
+      }
+    },
+    "building_assembly": {
+      "source": {
+        "name": "building_assembly",
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/local-parts-4ldu6142/building-continuation/building/final.native.json",
+        "bytes": 3078216,
+        "sha256": "19c83ac0d957cd628dc2bd84119e0a0203c51acd8f04c99609367708b7d8d4f0",
+        "documents": 14,
+        "records": 2
+      },
+      "full_bytes": 3090088,
+      "compact_bytes": 651431,
+      "reduction_percent": 78.91869098873559,
+      "full_old_new_exact_bytes": true,
+      "compact_decoded_envelope_and_checksum_exact": true,
+      "cross_version_restore_count": 6,
+      "undo_redo_replay_mesh_and_rollback_passed": true,
+      "timings": {
+        "old-full": {
+          "save_ms": [
+            38.07325,
+            37.395583,
+            37.043917,
+            37.106291
+          ],
+          "load_ms": [
+            72.455292,
+            71.7435,
+            70.101541,
+            70.961917
+          ],
+          "median_save_ms": 37.250937,
+          "median_load_ms": 71.3527085
+        },
+        "new-full": {
+          "save_ms": [
+            37.1995,
+            36.376875,
+            37.10775,
+            37.692375
+          ],
+          "load_ms": [
+            70.504208,
+            70.577666,
+            69.472292,
+            70.839416
+          ],
+          "median_save_ms": 37.153625000000005,
+          "median_load_ms": 70.540937
+        },
+        "new-compact": {
+          "save_ms": [
+            33.825333,
+            32.086584,
+            32.216292,
+            31.953375
+          ],
+          "load_ms": [
+            71.042333,
+            70.033125,
+            70.032667,
+            70.59725
+          ],
+          "median_save_ms": 32.151438,
+          "median_load_ms": 70.31518750000001
+        }
+      }
+    }
+  },
+  "limits": "Three fixed real assets; four warm paired rounds, local RPC elapsed observations only. Startup/setup/Python decode excluded; file serialization/write/load validation and full response IO included. No cold-disk or isolated-kernel claim; no quality changes.",
+  "replay_archive": "compact-asset-checkpoints.tar.gz",
+  "guide": "README.md#complete-asset-checkpoints"
+}

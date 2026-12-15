@@ -1,0 +1,195 @@
+{
+  "driver": "scripts/review_keyed_sweep_socket.py",
+  "cli_sha256": "84a24b02accdded519af5811ace09ea2f2bb3c4340394d9d4533fae7cdf9c7cb",
+  "tolerance": 3e-07,
+  "results": {
+    "reference": {
+      "executor": "explicit-reference",
+      "cases": {
+        "90": {
+          "caps": [
+            {
+              "role": "start_cap",
+              "maximum_plane_distance": 0.0,
+              "outward_normal_dot": 1.0,
+              "named_corner_errors": {
+                "key_0": 2.3879546707607503e-08,
+                "key_1": 2.3879546707607503e-08,
+                "key_2": 2.384604851566976e-08,
+                "key_3": 2.146232819133773e-08,
+                "key_4": 2.1753653957792705e-08,
+                "key_5": 2.410858682989063e-08,
+                "bore_0": 1.1925642799199543e-08,
+                "bore_1": 9.54263487866797e-09,
+                "bore_2": 9.54263487866797e-09,
+                "bore_3": 1.1925642799199543e-08
+              }
+            },
+            {
+              "role": "end_cap",
+              "maximum_plane_distance": 5.204749042365526e-17,
+              "outward_normal_dot": 1.0,
+              "named_corner_errors": {
+                "key_0": 2.3879546707607503e-08,
+                "key_1": 2.3879546707607503e-08,
+                "key_2": 2.384604851566976e-08,
+                "key_3": 2.146232819133773e-08,
+                "key_4": 2.1753653957792705e-08,
+                "key_5": 2.410858682989063e-08,
+                "bore_0": 1.1925642799199543e-08,
+                "bore_1": 9.54263487866797e-09,
+                "bore_2": 9.54263487866797e-09,
+                "bore_3": 1.1925642799199543e-08
+              }
+            }
+          ],
+          "probes": {
+            "sampled_bore_segments_clear": 14,
+            "positive_socket_wall_probes": 2
+          }
+        },
+        "135": {
+          "caps": [
+            {
+              "role": "start_cap",
+              "maximum_plane_distance": 0.0,
+              "outward_normal_dot": 1.0,
+              "named_corner_errors": {
+                "key_0": 2.3879546707607503e-08,
+                "key_1": 2.3879546707607503e-08,
+                "key_2": 2.384604851566976e-08,
+                "key_3": 2.146232819133773e-08,
+                "key_4": 2.1753653957792705e-08,
+                "key_5": 2.410858682989063e-08,
+                "bore_0": 1.1925642799199543e-08,
+                "bore_1": 9.54263487866797e-09,
+                "bore_2": 9.54263487866797e-09,
+                "bore_3": 1.1925642799199543e-08
+              }
+            },
+            {
+              "role": "end_cap",
+              "maximum_plane_distance": 9.020562075079397e-17,
+              "outward_normal_dot": 1.0,
+              "named_corner_errors": {
+                "key_0": 6.09234263378131e-08,
+                "key_1": 4.9074767973659664e-08,
+                "key_2": 4.905847664287386e-08,
+                "key_3": 6.2665389954541126e-09,
+                "key_4": 7.201349880699235e-09,
+                "key_5": 6.101356475991636e-08,
+                "bore_0": 4.7410081230773235e-08,
+                "bore_1": 1.9753187374634654e-08,
+                "bore_2": 1.9753187374634654e-08,
+                "bore_3": 4.7410081230773235e-08
+              }
+            }
+          ],
+          "probes": {
+            "sampled_bore_segments_clear": 20,
+            "positive_socket_wall_probes": 2
+          }
+        }
+      },
+      "wrong_clocking_control_rejected": true,
+      "clocking_reset_exact": true,
+      "native_roundtrip_exact": true,
+      "reedit_baseline_exact": true,
+      "scope": "Named keyed outer and off-center bore vertices, exact authored cap planes/clocking within stated represented tolerance, sampled bore/wall probes; no analytic wall-surface or global self-intersection proof."
+    },
+    "gpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "cases": {
+        "90": {
+          "caps": [
+            {
+              "role": "start_cap",
+              "maximum_plane_distance": 0.0,
+              "outward_normal_dot": 1.0,
+              "named_corner_errors": {
+                "key_0": 2.3879546707607503e-08,
+                "key_1": 2.3879546707607503e-08,
+                "key_2": 2.384604851566976e-08,
+                "key_3": 2.146232819133773e-08,
+                "key_4": 2.1753653957792705e-08,
+                "key_5": 2.410858682989063e-08,
+                "bore_0": 1.1925642799199543e-08,
+                "bore_1": 9.54263487866797e-09,
+                "bore_2": 9.54263487866797e-09,
+                "bore_3": 1.1925642799199543e-08
+              }
+            },
+            {
+              "role": "end_cap",
+              "maximum_plane_distance": 5.204749042365526e-17,
+              "outward_normal_dot": 1.0,
+              "named_corner_errors": {
+                "key_0": 2.3879546707607503e-08,
+                "key_1": 2.3879546707607503e-08,
+                "key_2": 2.384604851566976e-08,
+                "key_3": 2.146232819133773e-08,
+                "key_4": 2.1753653957792705e-08,
+                "key_5": 2.410858682989063e-08,
+                "bore_0": 1.1925642799199543e-08,
+                "bore_1": 9.54263487866797e-09,
+                "bore_2": 9.54263487866797e-09,
+                "bore_3": 1.1925642799199543e-08
+              }
+            }
+          ],
+          "probes": {
+            "sampled_bore_segments_clear": 14,
+            "positive_socket_wall_probes": 2
+          }
+        },
+        "135": {
+          "caps": [
+            {
+              "role": "start_cap",
+              "maximum_plane_distance": 0.0,
+              "outward_normal_dot": 1.0,
+              "named_corner_errors": {
+                "key_0": 2.3879546707607503e-08,
+                "key_1": 2.3879546707607503e-08,
+                "key_2": 2.384604851566976e-08,
+                "key_3": 2.146232819133773e-08,
+                "key_4": 2.1753653957792705e-08,
+                "key_5": 2.410858682989063e-08,
+                "bore_0": 1.1925642799199543e-08,
+                "bore_1": 9.54263487866797e-09,
+                "bore_2": 9.54263487866797e-09,
+                "bore_3": 1.1925642799199543e-08
+              }
+            },
+            {
+              "role": "end_cap",
+              "maximum_plane_distance": 9.020562075079397e-17,
+              "outward_normal_dot": 1.0,
+              "named_corner_errors": {
+                "key_0": 6.09234263378131e-08,
+                "key_1": 4.9074767973659664e-08,
+                "key_2": 4.905847664287386e-08,
+                "key_3": 6.2665389954541126e-09,
+                "key_4": 7.201349880699235e-09,
+                "key_5": 6.101356475991636e-08,
+                "bore_0": 4.7410081230773235e-08,
+                "bore_1": 1.9753187374634654e-08,
+                "bore_2": 1.9753187374634654e-08,
+                "bore_3": 4.7410081230773235e-08
+              }
+            }
+          ],
+          "probes": {
+            "sampled_bore_segments_clear": 20,
+            "positive_socket_wall_probes": 2
+          }
+        }
+      },
+      "wrong_clocking_control_rejected": true,
+      "clocking_reset_exact": true,
+      "native_roundtrip_exact": true,
+      "reedit_baseline_exact": true,
+      "scope": "Named keyed outer and off-center bore vertices, exact authored cap planes/clocking within stated represented tolerance, sampled bore/wall probes; no analytic wall-surface or global self-intersection proof."
+    }
+  }
+}

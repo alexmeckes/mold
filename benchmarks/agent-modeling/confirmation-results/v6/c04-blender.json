@@ -1,0 +1,263 @@
+{
+  "initial": {
+    "process": {
+      "started_utc": "2026-11-05T22:44:13.364685+00:00",
+      "native_path": "c04/blender/initial/native.blend",
+      "native_sha256": "6310dac1dcdfb67ebec5e36b3a35b0a2e0826a648e1a43176d9beddcc1b914af",
+      "submitted_sha256": "4b8a25aa04ce8e56adf2bcc858fba418ba1c761c6cf5abc2a89ee821b9ae2d14",
+      "reviewer": "/root",
+      "pid": 14346,
+      "exit_status": 0,
+      "arguments": [
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+        "-b",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/c04/blender/initial/native.blend",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/reopen_blender.py",
+        "--",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/c04/blender/initial-reopened.obj"
+      ],
+      "stdin": null,
+      "transcript": "c04/blender/initial-reopen.log",
+      "transcript_sha256": "86fd45ead30cdb4d4a7a45ef62c2a54303976d7d173c6a4c74ad4bee4e388fb4",
+      "finished_utc": "2026-11-05T22:44:14.431581+00:00",
+      "export_path": "c04/blender/initial-reopened.obj",
+      "export_sha256": "40eca2650489e468368990fd653f8eefbc7e1295096f84583e6051e2614edc20"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T22:42:58.839Z",
+      "tool_calls": 6,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 197651,
+        "cached_input_tokens": 192640,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 4082,
+        "reasoning_output_tokens": 600,
+        "total_tokens": 201733
+      },
+      "submitted_utc": "2026-11-05T22:44:10.172Z",
+      "elapsed_seconds": 71.393,
+      "tool_wait_seconds": 5.124
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 71.393,
+    "grade": {
+      "case": "c04",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 17,
+        "triangles": 30,
+        "euler": 2,
+        "volume_m3": 0.2845598333333334,
+        "surface_area_m2": 2.436855009969924
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.0947857307511353e-16,
+        "target_to_export": 1.602953540750754e-16
+      },
+      "surface_probe_counts": [
+        1676,
+        1677
+      ],
+      "occupancy_probes": 666
+    },
+    "native_reexport_grade": {
+      "case": "c04",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 17,
+        "triangles": 30,
+        "euler": 2,
+        "volume_m3": 0.2845598333333334,
+        "surface_area_m2": 2.436855009969924
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.0947857307511353e-16,
+        "target_to_export": 1.602953540750754e-16
+      },
+      "surface_probe_counts": [
+        1676,
+        1677
+      ],
+      "occupancy_probes": 666
+    },
+    "hashes": {
+      "native.blend": "6310dac1dcdfb67ebec5e36b3a35b0a2e0826a648e1a43176d9beddcc1b914af",
+      "model.obj": "4b8a25aa04ce8e56adf2bcc858fba418ba1c761c6cf5abc2a89ee821b9ae2d14",
+      "initial-reopened.obj": "40eca2650489e468368990fd653f8eefbc7e1295096f84583e6051e2614edc20"
+    }
+  },
+  "revised": {
+    "process": {
+      "started_utc": "2026-11-05T22:45:24.201023+00:00",
+      "native_path": "c04/blender/edit/revised-native.blend",
+      "native_sha256": "b77b86c6b7225c31f3a34f8aa071c1ae13dd4139c49c692aeda9156b4fd7ea15",
+      "submitted_sha256": "e020d8d3d2b7eba20bc9dafb3843a10d990f8676937f97eced7e6b5c4910fd0b",
+      "reviewer": "/root",
+      "pid": 17646,
+      "exit_status": 0,
+      "arguments": [
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+        "-b",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/c04/blender/edit/revised-native.blend",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/reopen_blender.py",
+        "--",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/c04/blender/revised-reopened.obj"
+      ],
+      "stdin": null,
+      "transcript": "c04/blender/revised-reopen.log",
+      "transcript_sha256": "4da1fa3f7fe94623ef25c760eb3b2f6bc156f076b35fd5b4030c1fdb087c02c4",
+      "finished_utc": "2026-11-05T22:45:25.213953+00:00",
+      "export_path": "c04/blender/revised-reopened.obj",
+      "export_sha256": "0f08e7bbf899fe1b52d011c7f10a3683496f0db20dca5f64632a2bea2424bc46"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T22:44:18.163Z",
+      "tool_calls": 5,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 208165,
+        "cached_input_tokens": 204672,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3448,
+        "reasoning_output_tokens": 170,
+        "total_tokens": 211613
+      },
+      "submitted_utc": "2026-11-05T22:45:20.081Z",
+      "elapsed_seconds": 61.917,
+      "tool_wait_seconds": 6.201
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 61.917,
+    "grade": {
+      "case": "c04",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 17,
+        "triangles": 30,
+        "euler": 2,
+        "volume_m3": 0.2826018333333334,
+        "surface_area_m2": 2.4371786740767525
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1246486028408638e-16,
+        "target_to_export": 1.6869729042612958e-16
+      },
+      "surface_probe_counts": [
+        1676,
+        1677
+      ],
+      "occupancy_probes": 668
+    },
+    "native_reexport_grade": {
+      "case": "c04",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 17,
+        "triangles": 30,
+        "euler": 2,
+        "volume_m3": 0.2826018333333334,
+        "surface_area_m2": 2.4371786740767525
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1246486028408638e-16,
+        "target_to_export": 1.6869729042612958e-16
+      },
+      "surface_probe_counts": [
+        1676,
+        1677
+      ],
+      "occupancy_probes": 668
+    },
+    "hashes": {
+      "revised-native.blend": "b77b86c6b7225c31f3a34f8aa071c1ae13dd4139c49c692aeda9156b4fd7ea15",
+      "revised.obj": "e020d8d3d2b7eba20bc9dafb3843a10d990f8676937f97eced7e6b5c4910fd0b",
+      "revised-reopened.obj": "0f08e7bbf899fe1b52d011c7f10a3683496f0db20dca5f64632a2bea2424bc46"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "AngularFieldBoulder": {
+          "vertices": 17,
+          "polygons": 17,
+          "connectivity": "2b483105cc82478ec4e497a1551a6bd3ad5f2cec2c559b4125eef7bfcccb341e",
+          "positions": "1d33feab7b520ef60b852411ba6b836c6370231c6c526c9f60c7162dfc14360a",
+          "data": "BoulderBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 17,
+            "polygons": 17,
+            "connectivity": "2b483105cc82478ec4e497a1551a6bd3ad5f2cec2c559b4125eef7bfcccb341e",
+            "positions": "1d33feab7b520ef60b852411ba6b836c6370231c6c526c9f60c7162dfc14360a"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'P0..P7 bottom; P0..P7 unequal upper rim; summit. Native polygon mesh.'",
+            "summit_vertex_index": "16",
+            "units": "'metres, right-handed, Z-up; identity world transform'"
+          }
+        }
+      },
+      {
+        "AngularFieldBoulder": {
+          "vertices": 17,
+          "polygons": 17,
+          "connectivity": "2b483105cc82478ec4e497a1551a6bd3ad5f2cec2c559b4125eef7bfcccb341e",
+          "positions": "f9b137fae5389e693b0ed36c8a99b0c7868564ae080a4bb1bbcfda47e83a1e19",
+          "data": "BoulderBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 17,
+            "polygons": 17,
+            "connectivity": "2b483105cc82478ec4e497a1551a6bd3ad5f2cec2c559b4125eef7bfcccb341e",
+            "positions": "f9b137fae5389e693b0ed36c8a99b0c7868564ae080a4bb1bbcfda47e83a1e19"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'P0..P7 bottom; P0..P7 unequal upper rim; summit. Native polygon mesh.'",
+            "summit_vertex_index": "16",
+            "units": "'metres, right-handed, Z-up; identity world transform'",
+            "revision_note": "'Retained native mesh: changed only summit vertex 16 X from 0.03 to 0.15 metres.'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

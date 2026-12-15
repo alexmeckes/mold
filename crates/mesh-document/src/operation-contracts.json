@@ -1,4 +1,79 @@
 {
+  "sampled_surface": {
+    "native_capability": "sampled_surface_expressions_v1",
+    "selection": "append an explicitly sampled rectangular parameter domain",
+    "constraints": [
+      "position is three finite math trees with u/v inputs and scalar leaves; add/sub/mul/div/sin/cos/exp only",
+      "256 total nodes, depth 32; finite increasing domains; 1..256 segments per open axis, 3..256 per periodic axis",
+      "16384 evaluations of position including seam endpoints; 2000000 node evaluations per constructor and across a program",
+      "100000 total vertices/faces and existing derived triangle budget; strict ordinary mesh validation, no repair",
+      "all intermediates finite; zero division rejects; authored f64 to f32 with positive coordinate_bound and nonnegative max_rounding_error; underflow rejects",
+      "expressions and seams are checked at declared grid samples; no analytic or continuous between-sample regularity guarantee",
+      "open endpoints exact in authored f64; periodic endpoints audited against canonical seam sample under max_rounding_error then use shared vertex IDs",
+      "triangles only; orientation u_cross_v or v_cross_u; normalized corner UVs preserve seam 0/1; material on every new face",
+      "native Scalar leaves, domain and precision controls resolve in f64 on every regeneration; requires sampled_surface_expressions_v1"
+    ],
+    "face_roles": [
+      "faces",
+      "surface"
+    ],
+    "edge_roles": [
+      "boundary",
+      "u_start",
+      "u_end",
+      "v_start",
+      "v_end"
+    ],
+    "vertex_roles": [
+      "created",
+      "border",
+      "samples",
+      "u_start",
+      "u_end",
+      "v_start",
+      "v_end"
+    ],
+    "attributes": "existing geometry unchanged; new triangles use material, normalized corner UVs and default flat shading; periodic axis omits its start/end boundary roles",
+    "example": {
+      "kind": "sampled_surface",
+      "parameters": {
+        "params": {
+          "u": {
+            "range": [
+              0,
+              1
+            ],
+            "segments": 2,
+            "periodic": false
+          },
+          "v": {
+            "range": [
+              0,
+              1
+            ],
+            "segments": 2,
+            "periodic": false
+          },
+          "position": [
+            {
+              "op": "u"
+            },
+            {
+              "op": "v"
+            },
+            {
+              "op": "scalar",
+              "value": 0
+            }
+          ],
+          "orientation": "u_cross_v",
+          "coordinate_bound": 10,
+          "max_rounding_error": 1e-06,
+          "material": 0
+        }
+      }
+    }
+  },
   "inset_region": {
     "selection": "connected coplanar faces",
     "constraints": [
@@ -283,7 +358,9 @@
       "parallel transport frames",
       "explicit sampling",
       "at most 90 degrees twist per interval",
-      "global surface intersection validation"
+      "global surface intersection validation",
+      "Optional start_tangent and end_tangent independently override the first or last ring tangent. Each is a finite nonzero direction with positive dot against its adjacent forward path chord; normalization is scale-invariant. Omit either control to keep its chord-derived endpoint. Interior bisectors, transported frames, authored twist, topology, precision, intersection and attribute guards remain unchanged; no implicit resampling or closed-sweep support.",
+      "Optional station_tangents is one finite nonzero XYZ forward direction for EVERY stored path station, including endpoints. It conflicts with either explicit endpoint tangent. Every interior axis must have strict positive dot with both adjacent forward chords; endpoint axes with their adjacent chord. Existing near-reversal/frame, topology/precision/intersection and field guards remain unchanged. Directions are normalized, projected up initializes the frame, and minimal-rotation transport follows authored station axes. Omission preserves legacy endpoint/chord/bisector behavior. Persisted explicit station arrays require sweep_station_tangents_v1; not a cubic multi_sweep control."
     ],
     "face_roles": [
       "faces",
@@ -318,7 +395,14 @@
         "twist_degrees": 0
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "optional_native_capability": "sampled_open_sweep_tangents_v1",
+    "endpoint_controls": {
+      "start_tangent": "optional XYZ direction; ordinary direct and selection requests use represented f32",
+      "end_tangent": "optional XYZ direction; ordinary direct and selection requests use represented f32",
+      "native_capability_when_present": "sampled_open_sweep_tangents_v1",
+      "program_form": "sweep_path_resources action for named sampled paths; edit kind sweep for an existing profile face"
+    }
   },
   "closed_sweep": {
     "selection": "one isolated XY profile with named holes",
@@ -1628,6 +1712,44 @@
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
   },
+  "set_vertex_positions": {
+    "selection": "1..100000 unique existing vertex IDs from the expected live revision",
+    "requires_ordinary_session": true,
+    "native_capability": "set_vertex_positions_v1",
+    "constraints": [
+      "Direct ordinary operation only; no selection operation or Scalar program action/edit.",
+      "Atomic absolute authored f64 targets; coordinate_bound and max_rounding_error are finite and nonnegative.",
+      "Each coordinate and its represented f32 value must fit coordinate_bound; absolute conversion error must not exceed max_rounding_error.",
+      "Individual components and targets may round to source positions within the error bound; a nonzero authored batch entirely erased by rounding rejects. Exact no-op batches are allowed.",
+      "All topology, planarity, explicit quad diagonals, orientation, intersection and resource validation policies remain unchanged."
+    ],
+    "limits": {
+      "updates": {
+        "min": 1,
+        "max": 100000
+      }
+    },
+    "attribute_policy": "Preserves vertex/edge/face IDs and topology, corner UV0/UV1 and colors, materials, shading, seam/crease metadata and explicit quad diagonals; complete represented result validates before publication.",
+    "face_roles": [],
+    "example": {
+      "kind": "set_vertex_positions",
+      "parameters": {
+        "updates": [
+          {
+            "vertex": 1,
+            "position": [
+              0.25,
+              0,
+              0
+            ]
+          }
+        ],
+        "coordinate_bound": 1000,
+        "max_rounding_error": 1e-07
+      }
+    },
+    "example_context": "Illustrative ID only. Query current mesh vertices, use lossless u64 IDs and apply with expected_revision. Prefer prepare/inspect/commit for review."
+  },
   "transform": {
     "selection": "vertices",
     "constraints": [
@@ -2150,8 +2272,9 @@
       "Offsets follow the selected normal policy; distance applies to pre-offset hit; deterministic nearest ties; f32 error<=2e-6*max(distance,abs(offset))",
       "Vertex sampling does not certify whole-edge or whole-face offset distance. Candidate topology/geometry/intersections validated; quad diagonals declared; attrs/IDs retained",
       "Selection/program target_selection resolves disjoint named target faces in current document; low-level independent target mesh need not be resident",
-      "Explicit normal_policy hit_triangle/interpolated_smooth; crease-aware split corner normals interpolated barycentrically",
-      "Near-feature barycentric threshold1e-5, selected-policy incident normal disagreement>1e-3 ambiguous; reject or canonical lowestface/triangle feature normal for either normal policy, actual hitpoint retained; inspector exposes candidates/disagreement"
+      "Explicit normal_policy hit_triangle/interpolated_smooth/logical_face. Existing hit_triangle and crease-aware barycentrically interpolated split normals keep their behavior. logical_face uses the normalized oriented area of the complete represented polygon boundary including named holes, independent of shading/smooth neighbors.",
+      "Near-feature barycentric threshold1e-5, selected-policy incident normal disagreement>1e-3 ambiguous; reject or canonical lowestface/triangle feature normal for the selected normal policy, actual hitpoint retained; inspector exposes candidates/disagreement",
+      "Opt-in normal_policy:\"logical_face\" retains existing projection hits, ambiguity Reject/Canonical and all geometry/precision/separation guards. The normal uses the entire represented logical face, including holes and accepted explicit warped quads; it need not equal any single physical-triangle normal. Degenerate or nonfinite aggregate normals reject. Persisted opt-in direct/selection/program use requires logical_face_normals_v1; other normal policies and defaults are unchanged."
     ],
     "face_roles": [],
     "example": {
@@ -2177,6 +2300,13 @@
         "normal_policy": "interpolated_smooth",
         "ambiguity": "reject"
       }
+    },
+    "logical_face_normals": {
+      "normal_policy": "logical_face",
+      "native_capability_when_retained": "logical_face_normals_v1",
+      "source": "normalized oriented whole represented polygon area including holes; shading independent",
+      "nonplanar_faces": "aggregate orientation on existing accepted logical faces, not the normal of every physical triangle",
+      "attribution": "existing face/triangle/barycentric hit and canonical ambiguity witnesses are retained; a normal-triangle witness alone does not describe the full polygon normal"
     }
   },
   "multi_sweep": {
@@ -2186,7 +2316,8 @@
       "2..128segments/span, <=512total,<=8192sampledvertices; sharedjoinrings, matchingendposition/scale/twist; tangent dot>=1-1e-6",
       "Positive cubic anisotropic scale, cubic twist radians<=32pi; sample tangentstep<90deg/twiststep<=pi/2; explicit sampling only",
       "UV0 perimeter times sampled arclength; caps optional; explicit warpedquad diagonals; full representedmesh validation, no unsampledcurve guarantee",
-      "Shared transported frames for outer and hole loops; annular caps and inward bore walls; sampled cross-section thickness only, no continuous wall-thickness guarantee"
+      "Shared transported frames for outer and hole loops; annular caps and inward bore walls; sampled cross-section thickness only, no continuous wall-thickness guarantee",
+      "side_v_policy defaults to chord_distance (omitted on serialization): sidewall UV0 V is cumulative sampled chord length divided by total. Opt-in station_index uses global sampled station index / total intervals across all spans, counting a shared join once. Only sidewall V changes; perimeter U, cap UVs, geometry, frames and roles remain unchanged. Persisted station_index requires station_index_sweep_uv_v1; default/explicit chord_distance remains compatible with older native capabilities."
     ],
     "face_roles": [
       "faces",
@@ -2384,7 +2515,8 @@
       "source_up maps onto explicit hit_triangle or interpolated_smooth normal; source_forward and target_forward are projected to their normal planes; degenerate frames reject",
       "normal_offset in document model units; positive follows oriented target normal; anchor is seated at actual hit plus offset",
       "Disjoint copies preserve UV0/UV1/colors, material, shading, diagonals and creases; no weld or collision avoidance; existing intersection rejection includes contact when enabled",
-      "Regeneration reprojects sample origins onto current named target; no baked contacts"
+      "Regeneration reprojects sample origins onto current named target; no baked contacts",
+      "Opt-in normal_policy:\"logical_face\" retains existing projection hits, ambiguity Reject/Canonical and all geometry/precision/separation guards. The normal uses the entire represented logical face, including holes and accepted explicit warped quads; it need not equal any single physical-triangle normal. Degenerate or nonfinite aggregate normals reject. Persisted opt-in direct/selection/program use requires logical_face_normals_v1; other normal policies and defaults are unchanged."
     ],
     "face_roles": [
       "faces",
@@ -2439,7 +2571,14 @@
         }
       }
     },
-    "example_context": "Illustrative disjoint complete source and target IDs"
+    "example_context": "Illustrative disjoint complete source and target IDs",
+    "logical_face_normals": {
+      "normal_policy": "logical_face",
+      "native_capability_when_retained": "logical_face_normals_v1",
+      "source": "normalized oriented whole represented polygon area including holes; shading independent",
+      "nonplanar_faces": "aggregate orientation on existing accepted logical faces, not the normal of every physical triangle",
+      "attribution": "existing face/triangle/barycentric hit and canonical ambiguity witnesses are retained; a normal-triangle witness alone does not describe the full polygon normal"
+    }
   },
   "prismatic_bevel": {
     "selection": "1..32 unique endpoint-disjoint interior edges on planar prismatic neighborhoods; source need not be convex",
@@ -2533,7 +2672,7 @@
       "Aligned rectangular outer cap and one rectangular hole; four full planar perpendicular uniform-depth bore walls; strictly positive remaining wall clearance and bore depth greater than width",
       "Source <=8192 vertices/faces; no protected creases touching opening corners; reject unsupported topology and all invalid candidates atomically",
       "Retained source charts interpolate represented source triangles; UV0 and UV1 explicit perimeter/profile distance on new strips, colors duplicate cap edge corners; optional channels must cover all five touched charts or none; generated chart boundaries are seams",
-      "Per-coordinate f64-to-f32 construction error <= width*1e-5; unresolved tiny widths or far-origin geometry reject"
+      "Per-coordinate rational-to-f32 construction error <= width*1e-5; unresolved tiny widths or far-origin geometry reject"
     ],
     "face_roles": [
       "faces",
@@ -2562,7 +2701,8 @@
       "Whole panel including rims vs SELECTED target triangles must pass minimum_separation certificates. <=2048 target triangles and <=2000000 panel-target triangle pairs. Approximate closest-feature axes only propose directions; outward-rounded f64 interval dot products, axis norm and division give conservative lower distance bounds. Uncertifiable cases reject, including equality at precision limit.",
       "clearance and thickness are sampled target-normal vertex offsets, not constant continuous-surface distances. minimum_separation certifies distance between represented triangle surfaces only; no guarantee on unsampled mathematical curvature, unselected target clearance, enclosed-solid membership or swept removal motion.",
       "Retained far/front UV0, optional UV1/colors, shading/material/IDs preserved. Near/back reverses each own corner chart/color order and diagonal. Generated straight rim UV0/UV1 charts per boundary edge use conformed edge length by thickness; colors duplicate owning boundary corners; seams mark all rim edges. No averaging unrelated charts.",
-      "Selection/program target_selection resolves named target face outputs. Program distance/clearance/separation/thickness and directional components accept bounded Scalars. inspect_fitted_panel computes same fully validated candidate without modifying revision/allocator and reports contact hits, achieved offsets/thickness, panel bounds and conservative distance bounds."
+      "Selection/program target_selection resolves named target face outputs. Program distance/clearance/separation/thickness and directional components accept bounded Scalars. inspect_fitted_panel computes same fully validated candidate without modifying revision/allocator and reports contact hits, achieved offsets/thickness, panel bounds and conservative distance bounds.",
+      "Opt-in normal_policy:\"logical_face\" retains existing projection hits, ambiguity Reject/Canonical and all geometry/precision/separation guards. The normal uses the entire represented logical face, including holes and accepted explicit warped quads; it need not equal any single physical-triangle normal. Degenerate or nonfinite aggregate normals reject. Persisted opt-in direct/selection/program use requires logical_face_normals_v1; other normal policies and defaults are unchanged."
     ],
     "face_roles": [
       "front",
@@ -2597,6 +2737,13 @@
           "material": 2
         }
       }
+    },
+    "logical_face_normals": {
+      "normal_policy": "logical_face",
+      "native_capability_when_retained": "logical_face_normals_v1",
+      "source": "normalized oriented whole represented polygon area including holes; shading independent",
+      "nonplanar_faces": "aggregate orientation on existing accepted logical faces, not the normal of every physical triangle",
+      "attribution": "existing face/triangle/barycentric hit and canonical ambiguity witnesses are retained; a normal-triangle witness alone does not describe the full polygon normal"
     }
   },
   "shaped_opening_rim": {
@@ -3309,6 +3456,206 @@
     },
     "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration."
   },
+  "split_surface_edges": {
+    "selection": "1..256 distinct live polygon edges; selection uses edges, Scalar program uses a count-checked edge target",
+    "constraints": [
+      "1..32 finite strictly increasing fractions with 0 < t < 1, directed from PolyEdge.vertices[0] to vertices[1]",
+      "Conform every incident face; affected explicit quads use their original stored physical triangles without bilinear smoothing or diagonal switching",
+      "Only affected faces are converted; original vertices and remote explicit quad policies remain unchanged",
+      "Preserve the represented triangle surface and independently sampled fields; dimension-relative f32 conversion and collapse guards apply",
+      "Whole source and candidate topology, attributes, triangulation and intersection validation precede publication"
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 1,
+        "max": 256
+      },
+      "fractions": {
+        "min": 1,
+        "max": 32
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "result_faces": 16384,
+      "result_vertices": 32768,
+      "result_edges": 49152,
+      "result_triangles": 32768
+    },
+    "face_roles": [
+      "faces",
+      "physical_triangles"
+    ],
+    "edge_roles": [
+      "descendants",
+      "diagonals"
+    ],
+    "vertex_roles": [
+      "inserted"
+    ],
+    "attribute_policy": "Original vertex IDs and coordinates survive exactly. Affected explicit quads are converted through their stored physical triangles, retaining original per-triangle UV0, independently present UV1 and RGBA fields, material and shading. Ordinary planar polygons retain the operation's existing field restrictions. Incident charts remain separate. Split boundary edges inherit seam/crease. New interior edges default to seam=false and crease=0. Remote faces and fields remain unchanged; descendants retain original face ancestry. Ordinary split polygon faces may remain polygons; physical_triangles lists final triangular descendants of affected explicit source faces only.",
+    "example": {
+      "kind": "split_surface_edges",
+      "parameters": {
+        "edges": [
+          6
+        ],
+        "fractions": [
+          0.5
+        ]
+      }
+    },
+    "example_context": "Illustrative revision-scoped IDs after a fresh size-[2,2] plane; prefer a count-checked semantic edge target.",
+    "native_capability": "surface_triangle_cutting_v1",
+    "requires_ordinary_session": true
+  },
+  "knife_surface_path": {
+    "selection": "1..128 distinct live faces carrying a simple explicitly authored path on their represented physical triangles",
+    "constraints": [
+      "2..65 finite world-space points; every segment lies on the selected physical surface",
+      "Explicitly author a bend at each physical fold, including a stored quad diagonal; no projection, smoothing, snapping or pathfinding",
+      "Exact source vertex contacts may be reused; reject self-crossings, overlaps, ambiguous contacts and dangling inserted interior ends",
+      "Cut edge intersections conform all incident faces, including unselected neighbors; only affected explicit faces convert to descendants of their original represented triangles",
+      "Preserve physical triangle geometry and per-triangle fields; whole-source and candidate validation before atomic publication"
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 128
+      },
+      "points": {
+        "min": 2,
+        "max": 65
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "result_faces": 8192,
+      "result_vertices": 32768,
+      "result_triangles": 32768,
+      "face_pieces": 1024,
+      "inserted_vertices": 1024
+    },
+    "face_roles": [
+      "faces",
+      "cut_faces"
+    ],
+    "edge_roles": [
+      "cut"
+    ],
+    "vertex_roles": [
+      "inserted",
+      "reused"
+    ],
+    "attribute_policy": "Original vertex IDs and coordinates survive exactly. Affected explicit quads are converted through their stored physical triangles, retaining original per-triangle UV0, independently present UV1 and RGBA fields, material and shading. Ordinary planar polygons retain the operation's existing field restrictions. Incident charts remain separate. Split boundary edges inherit seam/crease. New interior edges default to seam=false and crease=0. Remote faces and fields remain unchanged; descendants retain original face ancestry.",
+    "example": {
+      "kind": "knife_surface_path",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "points": [
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "example_context": "Illustrative fresh size-[2,2] plane. Use a count-checked face target in a program; authored folds need explicit on-surface bends.",
+    "native_capability": "surface_triangle_cutting_v1",
+    "requires_ordinary_session": true
+  },
+  "cut_surface_loop": {
+    "selection": "1..128 distinct live faces in one connected surface domain with a perimeter, carrying one internal closed cut",
+    "constraints": [
+      "4..65 finite world-space points, with the last exactly repeating the first; every segment lies on the selected physical surface",
+      "Explicitly author a bend at each physical fold, including a stored quad diagonal; no projection, smoothing, snapping or pathfinding",
+      "Exact source vertex contacts may be reused; reject self-crossings, overlaps, ambiguous contacts and dangling inserted interior ends",
+      "Cut edge intersections conform all incident faces, including unselected neighbors; only affected explicit faces convert to descendants of their original represented triangles",
+      "Preserve physical triangle geometry and per-triangle fields; whole-source and candidate validation before atomic publication",
+      "Cut must avoid the selected perimeter and divide the selected domain into exactly one inside and one outside component; closed source domains and ambiguous classification reject",
+      "inside and outside classify selected descendants; edges.boundary aliases the complete cut boundary; the cut does not remove or detach either side"
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 128
+      },
+      "points": {
+        "min": 4,
+        "max": 65
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "result_faces": 8192,
+      "result_vertices": 32768,
+      "result_triangles": 32768,
+      "face_pieces": 1024,
+      "inserted_vertices": 1024
+    },
+    "face_roles": [
+      "faces",
+      "cut_faces",
+      "inside",
+      "outside"
+    ],
+    "edge_roles": [
+      "cut",
+      "boundary"
+    ],
+    "vertex_roles": [
+      "inserted",
+      "reused"
+    ],
+    "attribute_policy": "Original vertex IDs and coordinates survive exactly. Affected explicit quads are converted through their stored physical triangles, retaining original per-triangle UV0, independently present UV1 and RGBA fields, material and shading. Ordinary planar polygons retain the operation's existing field restrictions. Incident charts remain separate. Split boundary edges inherit seam/crease. New interior edges default to seam=false and crease=0. Remote faces and fields remain unchanged; descendants retain original face ancestry.",
+    "example": {
+      "kind": "cut_surface_loop",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "points": [
+          [
+            -0.5,
+            -0.5,
+            0
+          ],
+          [
+            0.5,
+            -0.5,
+            0
+          ],
+          [
+            0.5,
+            0.5,
+            0
+          ],
+          [
+            -0.5,
+            0.5,
+            0
+          ],
+          [
+            -0.5,
+            -0.5,
+            0
+          ]
+        ]
+      }
+    },
+    "example_context": "Illustrative fresh size-[2,2] plane. Use a count-checked face target in a program; authored folds need explicit on-surface bends.",
+    "native_capability": "surface_triangle_cutting_v1",
+    "requires_ordinary_session": true
+  },
   "split_edges": {
     "selection": "1..256 distinct existing boundary or interior polygon edges; selection wrapper uses edge selection; program uses count-checked edge target",
     "constraints": [
@@ -3777,6 +4124,63 @@
     },
     "attribute_policy": "Preserve per-face material/shading, UV0 and independently present optional UV1/colors. Triangle children sample barycentric fields; quad children sample bilinear fields, intentionally reinterpreting nonaffine quad interiors. Conformed neighbors preserve retained corner samples and interpolate their own boundary fields linearly; their retriangulated nonaffine interiors may change. Shared geometric samples do not merge independent incident corner charts. Split source edge seam/crease policies are inherited; new internal edges default to seam=false and crease=0. Remote faces and attributes remain unchanged."
   },
+  "subdivide_surface_faces": {
+    "selection": "1..256 planar triangles/convex quads or explicitly triangulated bounded warped quads",
+    "constraints": [
+      "segments 2..32; ordinary planar triangles use barycentric lattices and ordinary planar quads bilinear grids; explicit quads refine their two original physical triangles into 2*segments^2 triangle children",
+      "selected faces have no holes; explicit quads retain their declared physical diagonal surface through triangle refinement; affected explicit neighbors become triangle children preserving both original physical triangles",
+      "shared boundary samples are inserted once and conformed into every incident neighbor",
+      "source and generated budgets checked before geometric allocation; result validation covers all source and generated geometry",
+      "ordinary selected planarity <=2e-7 times longest edge; explicit quads retain existing fold validity bounds; placement error <=2e-6 times local interval; ordinary conformed rings remain <=64 corners",
+      "ordinary quad UV/color fields are bilinear; explicit quad and explicit-neighbor children preserve original physical-triangle barycentric fields with no bilinear smoothing",
+      "ordinary conformed-neighbor interiors may retriangulate; explicit conformed neighbors preserve physical triangles and per-triangle fields"
+    ],
+    "face_roles": [
+      "faces",
+      "conformed",
+      "physical_triangles"
+    ],
+    "edge_roles": [
+      "descendants",
+      "interior"
+    ],
+    "vertex_roles": [
+      "inserted"
+    ],
+    "example": {
+      "kind": "subdivide_surface_faces",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "segments": 3
+      }
+    },
+    "example_context": "Same selection envelope as subdivide_faces; explicitly choose subdivide_surface_faces to refine selected/affected explicit quad surfaces. See docs/face-subdivision.md.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "source_edges": 32768,
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "segments": {
+        "min": 2,
+        "max": 32
+      },
+      "result_faces": 8192,
+      "result_vertices": 32768,
+      "result_triangles": 32768,
+      "neighbor_ring_corners": 64,
+      "relative_planarity": 2e-07,
+      "relative_placement_error": 2e-06
+    },
+    "attribute_policy": "Preserve per-face material/shading, UV0 and independently present optional UV1/colors. Triangle children sample barycentric fields; quad children sample bilinear fields, intentionally reinterpreting nonaffine quad interiors. Conformed neighbors preserve retained corner samples and interpolate their own boundary fields linearly; their retriangulated nonaffine interiors may change. Shared geometric samples do not merge independent incident corner charts. Split source edge seam/crease policies are inherited; new internal edges default to seam=false and crease=0. Remote faces and attributes remain unchanged. Explicit quads use source physical-triangle barycentric UV0/UV1/RGBA interpolation; physical_triangles and conformed include fresh explicit-neighbor child IDs and each child records the original face ancestry.",
+    "native_capability": "physical_triangle_refinement_v1",
+    "requires_ordinary_session": true
+  },
   "dissolve_vertices": {
     "selection": "1..256 distinct redundant vertices",
     "constraints": [
@@ -3964,6 +4368,141 @@
       "relative_plane_residual": 1e-08
     },
     "attribute_policy": "Cut children sample their affine source UV0/optional UV1/color fields and preserve owner material/shading. Every affected face, including an unselected conformed neighbor, must independently have affine authored fields so retriangulation preserves its interior. Optional channel presence is per face; separate incident charts remain separate. Conformed neighbors interpolate their own boundary fields linearly. Split source edge seam/crease metadata is inherited; generated interior cut edges default to false/zero. Remote faces and attributes remain unchanged; descendants record source-face ancestry."
+  },
+  "knife_vertex_path": {
+    "selection": "1..128 distinct ordinary planar faces carrying a simple surface path; exact existing vertices may be endpoints or crossings",
+    "constraints": [
+      "2..65 finite world-space points; a closed path repeats the first point and has at least four entries",
+      "path must lie on selected surfaces; noncoplanar transitions require an explicit point on their shared edge",
+      "exact existing source vertices may be open endpoints within the selected domain or transverse pass-throughs; reject boundary overlaps, tangencies, self-crossings and dangling inserted interior ends",
+      "open ends terminate on boundaries; wholly internal closed paths can create an island and holed remainder",
+      "shared edge intersections are inserted once and conform every incident face, including unselected neighbors",
+      "source budgets precede geometry validation; <=1024 face pieces and inserted vertices; result <=8192 faces,32768 vertices,32768 triangles",
+      "output rings <=64 corners and <=16 named holes; whole-candidate validation before publication",
+      "all affected face UV0/optional UV1/color charts, including unselected conformed neighbors, must be independently affine; separate incident charts are supported",
+      "plane residual <= 1e-8 times local face scale; dimension-relative placement and cell-clearance audits reject poorly represented cuts",
+      "existing vertex contacts require exact represented coordinates and connected unambiguous face fans; there is no snapping tolerance; near misses still reject"
+    ],
+    "face_roles": [
+      "faces",
+      "cut_faces"
+    ],
+    "edge_roles": [
+      "cut"
+    ],
+    "vertex_roles": [
+      "inserted",
+      "reused"
+    ],
+    "example": {
+      "kind": "knife_vertex_path",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "points": [
+          [
+            -1,
+            -1,
+            0
+          ],
+          [
+            1,
+            1,
+            0
+          ]
+        ]
+      }
+    },
+    "example_context": "On a fresh size-[2,2] plane, face 5 is cut corner-to-corner using its exact represented coordinates. Prefer count-checked face targets; see docs/knife-path.md.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "selected_faces": {
+        "min": 1,
+        "max": 128
+      },
+      "points": {
+        "min": 2,
+        "max": 65
+      },
+      "face_pieces": 1024,
+      "inserted_vertices": 1024,
+      "result_faces": 8192,
+      "result_vertices": 32768,
+      "result_triangles": 32768,
+      "corners_per_boundary": 64,
+      "holes": 16,
+      "relative_plane_residual": 1e-08
+    },
+    "attribute_policy": "Cut children sample their affine source UV0/optional UV1/color fields and preserve owner material/shading. Every affected face, including an unselected conformed neighbor, must independently have affine authored fields so retriangulation preserves its interior. Optional channel presence is per face; separate incident charts remain separate. Conformed neighbors interpolate their own boundary fields linearly. Split source edge seam/crease metadata is inherited; generated interior cut edges default to false/zero. Remote faces and attributes remain unchanged; descendants record source-face ancestry. Exact reused source vertex IDs and coordinates survive; vertices.reused is published when nonempty.",
+    "native_capability": "vertex_path_modeling_v1",
+    "requires_ordinary_session": true
+  },
+  "connect_vertex_path": {
+    "selection": "1..128 ordinary planar faces plus 2..65 ordered existing source vertices",
+    "constraints": [
+      "2..65 ordered live source VertexIds; repeat the first as the last for a closed path; other repeated IDs reject",
+      "path must lie on selected surfaces; noncoplanar transitions require an explicit point on their shared edge",
+      "exact existing source vertices may be open endpoints within the selected domain or transverse pass-throughs; reject boundary overlaps, tangencies, self-crossings and dangling inserted interior ends",
+      "open ends terminate on boundaries; wholly internal closed paths can create an island and holed remainder",
+      "shared edge intersections are inserted once and conform every incident face, including unselected neighbors",
+      "source budgets precede geometry validation; <=1024 face pieces and inserted vertices; result <=8192 faces,32768 vertices,32768 triangles",
+      "output rings <=64 corners and <=16 named holes; whole-candidate validation before publication",
+      "all affected face UV0/optional UV1/color charts, including unselected conformed neighbors, must be independently affine; separate incident charts are supported",
+      "plane residual <= 1e-8 times local face scale; dimension-relative placement and cell-clearance audits reject poorly represented cuts",
+      "existing vertex contacts require exact represented coordinates and connected unambiguous face fans; there is no snapping tolerance; near misses still reject",
+      "selection form vertices is an ordered list of singleton vertex-selection names; program vertices is an ordered list of semantic Target values, each entity_kind vertex and min_count=max_count=1; the primary target supplies the bounded face domain"
+    ],
+    "face_roles": [
+      "faces",
+      "cut_faces"
+    ],
+    "edge_roles": [
+      "cut"
+    ],
+    "vertex_roles": [
+      "inserted",
+      "reused"
+    ],
+    "example": {
+      "kind": "connect_vertex_path",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "vertices": [
+          1,
+          3
+        ]
+      }
+    },
+    "example_context": "On a fresh size-[2,2] plane with face 5, connect opposite source corners 1 and 3. IDs are illustrative only; see docs/examples/connect-vertex-path.jsonl for semantic per-vertex targets.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "selected_faces": {
+        "min": 1,
+        "max": 128
+      },
+      "face_pieces": 1024,
+      "inserted_vertices": 1024,
+      "result_faces": 8192,
+      "result_vertices": 32768,
+      "result_triangles": 32768,
+      "corners_per_boundary": 64,
+      "holes": 16,
+      "relative_plane_residual": 1e-08,
+      "vertices": {
+        "min": 2,
+        "max": 65
+      }
+    },
+    "attribute_policy": "Cut children sample their affine source UV0/optional UV1/color fields and preserve owner material/shading. Every affected face, including an unselected conformed neighbor, must independently have affine authored fields so retriangulation preserves its interior. Optional channel presence is per face; separate incident charts remain separate. Conformed neighbors interpolate their own boundary fields linearly. Split source edge seam/crease metadata is inherited; generated interior cut edges default to false/zero. Remote faces and attributes remain unchanged; descendants record source-face ancestry. Exact reused source vertex IDs and coordinates survive; vertices.reused is published when nonempty.",
+    "native_capability": "vertex_path_modeling_v1",
+    "requires_ordinary_session": true
   },
   "triangulate_faces": {
     "selection": "1..256 distinct live faces",
@@ -7664,7 +8203,7 @@
     "native_capability": "organic_character_tools_v1",
     "selection": "One connected patch of 1..512 triangle faces with optional pinned vertices",
     "constraints": [
-      "Deterministic split/collapse/relax iterations against explicit selected reference triangles; not automatic quad retopology.",
+      "Deterministic split/collapse/relax iterations against explicit selected reference triangles; not automatic quad retopology. Optional quality enables guarded edge flips and frozen-reference curvature sizing; requires remesh_quality_v1.",
       "Boundary edges, seam/crease/material/shading and corner-field discontinuities protected; pinned vertices remain fixed.",
       "Target length is a request, not a convergence guarantee. inspect_remesh exposes counts, constrained residual lengths and budget exhaustion.",
       "1..16 iterations, 1..256 topology edits, target_length positive finite, relaxation in [0,1]; bounded source and evolving patch, full validation."
@@ -8311,7 +8850,7 @@
     "constraints": [
       "An authored positive target length for every selected-patch vertex; field interpolates during split/collapse. Edge target is the endpoint mean.",
       "Boundary/pins/seams/creases/material/shading and corner-field discontinuities protected. Per-edge target violations and resulting field remain inspectable, including constrained failures to reach density.",
-      "Bounded triangle-only split/collapse/relax with explicit immutable reference surface, full topology/geometry validation. No automatic quad retopology or convergence guarantee."
+      "Bounded triangle-only split/collapse/relax with explicit immutable reference surface, full topology/geometry validation. Optional quality adds guarded flips and curvature refinement without coarsening authored density; requires remesh_quality_v1. No automatic quad retopology or convergence guarantee."
     ],
     "example": {
       "kind": "remesh_density",
@@ -10145,14 +10684,26 @@
   },
   "profile_quad_row": {
     "native_capability": "quad_support_rows_v1",
-    "selection": "3..33 distinct edges forming one connected simple open row; start_anchor uniquely chooses an endpoint",
+    "search_terms": [
+      "closed cuff profile",
+      "cyclic row spacing",
+      "eyelid support spacing"
+    ],
+    "selection": "3..33 distinct edges forming one connected simple open row, or an explicitly ordered cyclic row; at most 32 movable vertices",
+    "ordering": {
+      "open": "start_anchor uniquely chooses an endpoint; omit cyclic; endpoints are pinned automatically",
+      "cyclic": "omit start_anchor; supply cyclic.seam_anchor, cyclic.direction_anchor and cyclic.ordering_tolerance; exactly one ordering form required",
+      "precision": "cyclic ordering anchors/tolerance are f64 on native routes and authored Scalar f64 on programs, matched against exact represented source coordinates without f32 rounding; anchor_tolerance governs existing rail/pin matches only",
+      "native_capability_when_cyclic": "cyclic_profile_quad_row_v1"
+    },
     "constraints": [
       "Endpoints remain pinned automatically. Optional0..32 pin_anchors uniquely resolve distinct interior row landmarks. Explicit rails cover every unpinned interior row vertex exactly once and connect its vertex_anchor to an adjacent off-row toward_anchor. All anchors use positive finite anchor_tolerance.",
       "profile contains2..32 samples {at,distance}, strictly increasing at from0 to1 and physical nonnegative finite distance<=1e6. Source row arclength s_i fixes evaluation coordinate s_i/L. Piecewise linear interpolation uses f64 arithmetic on f32 controls.",
       "Effective physical advance is profile(s_i/L)*min(1,min_pinned|s_i-s_pin|/taper_length); taper_length=0 disables attenuation. taper_length is finite in[0,1e6]. Pins remain exact regardless sampled profile. Motion follows each frozen source rail vector with magnitude equal to effective advance, not a uniform fraction.",
       "Every effective advance must stay below rail_length*(1-1e-6); at least one represented vertex must move. Affected<=256 faces must remain simple eligible quads; ordinary quads remain planar. Original source triangle orientations must stay positive. Whole-mesh topology/intersection validation follows.",
       "Geometry positions only: IDs, connectivity, face diagonals, all corner fields, seam/crease metadata and material/shading remain exact. Unselected and pinned positions remain exact. Source and candidate local incident triangle-altitude/edge minima bound target f32 error2e-6 and conditioning1e8.",
-      "Positive finite max_distance<=1e6 certifies complete affected source/candidate triangle surfaces bidirectionally with the exact conservative quad_patch_replace audit; uncertifiable bounds reject atomically. Source budgets match solved_quad_strip_insert."
+      "Positive finite max_distance<=1e6 certifies complete affected source/candidate triangle surfaces bidirectionally with the exact conservative quad_patch_replace audit; uncertifiable bounds reject atomically. Source budgets match solved_quad_strip_insert.",
+      "Opt-in cyclic row: all selected vertices have exactly two selected neighbors; seam_anchor uniquely identifies one selected vertex, and direction_anchor uniquely identifies one of its two selected neighbors using positive finite ordering_tolerance. Profile distances at 0 and 1 agree exactly, checked on original f64 Scalar values before lowering. No implicit seam pin; up to 32 distinct explicit pins and 32 movable vertices/rails, so a 33-vertex cycle requires at least one pin. Frozen source circumference includes the closing edge; taper uses minimum cyclic arc distance to pins, and no pins means full profile weight. Outputs list each vertex once from the seam, with the closing edge last. All existing precision, geometry, resource, field and surface-distance guards remain. Omitted cyclic preserves legacy open ordering, endpoints, arithmetic and serialized fields."
     ],
     "attribute_policy": "All topology and attributes exact; only unpinned selected row positions may move. Provenance maps each affected face to itself.",
     "face_roles": [
@@ -16245,8 +16796,10 @@
     "native_capability": "path_shaping_v1",
     "constraints": [
       "2..64 finite path stations with nonzero chords. Appends a capped sweep of an owned profile with named holes. Existing sweep bounds, intersection and precision guards remain unchanged.",
-      "Initial_up projects to local profile Y. Interior ring tangents bisect neighboring unit chords. Twist is +/-3600 degrees with at most90 degrees per interval.",
-      "CPU scratch profile/topology/frame construction emits source-free recipes; configured executor constructs and full validation gates publication."
+      "Initial_up projects to local profile Y. By default, interior ring tangents bisect neighboring unit chords. Twist is +/-3600 degrees with at most90 degrees per interval.",
+      "CPU scratch profile/topology/frame construction emits source-free recipes; configured executor constructs and full validation gates publication.",
+      "Optional start_tangent and end_tangent independently override the first or last ring tangent. Each is a finite nonzero direction with positive dot against its adjacent forward path chord; normalization is scale-invariant. Omit either control to keep its chord-derived endpoint. Interior bisectors, transported frames, authored twist, topology, precision, intersection and attribute guards remain unchanged; no implicit resampling or closed-sweep support.",
+      "Optional station_tangents is one finite nonzero XYZ forward direction for EVERY stored path station, including endpoints. It conflicts with either explicit endpoint tangent. Every interior axis must have strict positive dot with both adjacent forward chords; endpoint axes with their adjacent chord. Existing near-reversal/frame, topology/precision/intersection and field guards remain unchanged. Directions are normalized, projected up initializes the frame, and minimal-rotation transport follows authored station axes. Omission preserves legacy endpoint/chord/bisector behavior. Persisted explicit station arrays require sweep_station_tangents_v1; not a cubic multi_sweep control."
     ],
     "face_roles": [
       "faces",
@@ -16295,7 +16848,14 @@
         "material": 0
       }
     },
-    "example_context": "Standalone appending constructor; valid on an empty mesh."
+    "example_context": "Standalone appending constructor; valid on an empty mesh.",
+    "optional_native_capability": "sampled_open_sweep_tangents_v1",
+    "endpoint_controls": {
+      "start_tangent": "optional XYZ direction; ordinary direct and selection requests use represented f32",
+      "end_tangent": "optional XYZ direction; ordinary direct and selection requests use represented f32",
+      "native_capability_when_present": "sampled_open_sweep_tangents_v1",
+      "program_form": "sweep_path_resources action for named sampled paths; edit kind sweep for an existing profile face"
+    }
   },
   "path_deform": {
     "selection": "count-checked complete face components; at most65536 selected faces",
@@ -16880,5 +17440,1599 @@
       }
     },
     "example_context": "Illustrative IDs only; select two compatible disjoint current open boundary chains with count-checked named targets."
+  },
+  "collapse_edge_to": {
+    "selection": "exactly one existing edge; endpoint target resolves a separate singleton vertex",
+    "requires_ordinary_session": true,
+    "native_capability": "local_topology_cleanup_v1",
+    "guide": "docs/local-topology-cleanup.md",
+    "constraints": [
+      "finite max_displacement >= 0 bounds movement of BOTH source endpoints to target; it is not a surface-error bound",
+      "target vertex must be an endpoint; position is explicit finite represented f32",
+      "shape-changing contraction; incident triangles may disappear and polygons shrink",
+      "oriented manifold source and result, link and boundary checks; incident holes reject",
+      "no seam/crease in either endpoint star, matching material/shading and exact shared per-vertex UV0/UV1/color samples",
+      "uniform optional-channel presence across endpoint star; no field averaging",
+      "complete candidate validation and dimension-relative precision guards"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "selected_edges": 1
+    },
+    "face_roles": [
+      "faces"
+    ],
+    "vertex_roles": [
+      "survivor"
+    ],
+    "edge_roles": [
+      "descendants"
+    ],
+    "attribute_policy": "Surviving endpoint corners copy the exact survivor sample; other corners retain their source samples. Endpoint target is survivor; position target uses minimum endpoint ID. Protected edges, field discontinuity and incompatible incident policies reject.",
+    "example": {
+      "kind": "collapse_edge_to",
+      "parameters": {
+        "edge": 1,
+        "target": {
+          "kind": "vertex",
+          "vertex": 2
+        },
+        "max_displacement": 0.5
+      }
+    },
+    "example_context": "Illustrative current IDs only: vertex must be one of the selected edge endpoints. Use named/count-checked semantic targets."
+  },
+  "rotate_triangle_edge": {
+    "selection": "exactly one edge shared by exactly two consistently oriented triangular faces",
+    "requires_ordinary_session": true,
+    "native_capability": "local_topology_cleanup_v1",
+    "guide": "docs/local-topology-cleanup.md",
+    "constraints": [
+      "explicit shape-changing rotation on two represented triangles; all source vertex positions remain exact",
+      "finite nonnegative max_deviation and finite max_normal_angle_degrees in [0,180]",
+      "strictly convex common projected chart with positive triangle orientation, acute source/result folds and absent replacement diagonal",
+      "conservative common-chart height-difference bound, not sampled surface-distance certification",
+      "all source/result normal pairs satisfy max_normal_angle_degrees",
+      "matching material/shading; bitwise agreement at shared UV0/UV1/color source corners with uniform optional-channel presence",
+      "seam/crease on removed edge reject; source and complete candidate validate"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "edge_roles": [
+      "rotated"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "selected_edges": 1
+    },
+    "attribute_policy": "Preserve exact source vertex coordinates, boundary edge IDs/policies and source corner samples. Shared source samples agree bitwise; optional channel presence must match. Interior field interpolation deliberately changes with the diagonal. New diagonal is unprotected; unrelated faces and fields remain unchanged.",
+    "example": {
+      "kind": "rotate_triangle_edge",
+      "parameters": {
+        "edge": 1,
+        "max_deviation": 0.05,
+        "max_normal_angle_degrees": 15
+      }
+    },
+    "example_context": "Illustrative current edge ID only: requires a compatible two-triangle patch and explicit shape-change bounds."
+  },
+  "indexed_surface": {
+    "search_terms": [
+      "indexed polygon mesh"
+    ],
+    "selection": "none; appends independent explicitly connected polygon topology",
+    "requires_ordinary_session": true,
+    "native_capability": "indexed_surface_v1",
+    "guide": "docs/indexed-surfaces.md",
+    "constraints": [
+      "Zero-based indexed single-boundary polygon loops; every supplied position is used and each face uses unique in-range indices. Authored winding is retained.",
+      "Ordinary represented polygon planarity and manifold/contact guards apply. Explicitly supply triangles for warped patches; no implicit welding, repair, hole inference or quad folds.",
+      "Finite positive coordinate_bound and finite nonnegative max_rounding_error audit f64 to f32 conversion; nonzero underflow rejects.",
+      "Groups use unique in-range recipe-local indices, never generated entity IDs; names are 1..64 ASCII letters/digits/underscores starting with a letter. Group roles re-resolve on regeneration."
+    ],
+    "limits": {
+      "positions": 16384,
+      "faces": 16384,
+      "corners_per_face": 64,
+      "total_corners": 65536,
+      "groups_per_domain": 64,
+      "total_group_memberships": 65536,
+      "combined_vertices": 100000,
+      "combined_faces": 100000
+    },
+    "face_roles": [
+      "faces",
+      "surface",
+      "group_NAME"
+    ],
+    "vertex_roles": [
+      "points",
+      "group_NAME",
+      "boundary"
+    ],
+    "edge_roles": [
+      "boundary"
+    ],
+    "attribute_policy": "Existing geometry and attributes remain exact. New faces use the supplied material and zero UV0 coordinates; new edges have default policies.",
+    "example": {
+      "kind": "indexed_surface",
+      "parameters": {
+        "params": {
+          "positions": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ],
+          "faces": [
+            [
+              0,
+              1,
+              2,
+              3
+            ]
+          ],
+          "face_groups": {
+            "panel": [
+              0
+            ]
+          },
+          "vertex_groups": {
+            "corner": [
+              0
+            ]
+          },
+          "coordinate_bound": 10.0,
+          "max_rounding_error": 1e-06,
+          "material": 0
+        }
+      }
+    }
+  },
+  "edge_path_sweep": {
+    "native_capability": "edge_path_sweep_v1",
+    "requires_ordinary_session": true,
+    "guide": "docs/edge-path-sweep.md",
+    "selection": "one connected boundary edge chain (1..63) or cycle (3..64); explicit vertex ordering anchors",
+    "search_terms": [
+      "hatch bead",
+      "source edge sweep",
+      "boundary cable"
+    ],
+    "constraints": [
+      "Uses existing selected source edge vertices in explicit order, never resamples, fits or copies authored guide coordinates. Open ordering selects an endpoint start. Closed ordering selects seam and its adjacent next vertex. Primary program edge target and every singleton vertex anchor target resolve and count-check again on regeneration.",
+      "section is one closed simple polygon of 3..32 authored f64 XY points with no holes; initial_up and twist_degrees also stay f64 through Scalar programs until checked ordinary lowering. Profile XY offsets encode physical placement/clearance. Existing open and closed sweep frame, orientation, precision and complete candidate contact guards remain in force.",
+      "Open guide has 1..63 edges / 2..64 stations; closed has 3..64 edges/stations and no duplicate endpoint. No silent downsampling, merging or closure. Only source boundary edges; disconnected, branching, interior, ambiguous/wrong-kind ordering or missing anchors reject atomically.",
+      "Preserves every existing source vertex coordinate, face, field and source edge policy exactly. Creates a separate sweep component; this does not weld, thicken, inset or replace the source guide. Positive section offset may be necessary to avoid source contact. Geometry and native recovery use ordinary guarded transactions; precise routes remain separate.",
+      "Authored f64 target and represented placement checks retain the reused sweep precision policies and full source/candidate topology, attribute and contact validation. No implicit tolerance relaxation. At most 2048 generated vertices, 4096 generated faces and 4096 generated physical triangles; final existing limits of 100000 vertices/faces and the spatial 1000000 triangle guard remain. ID capacity checks apply."
+    ],
+    "face_roles": [
+      "faces",
+      "sweep",
+      "outer_walls",
+      "start_cap",
+      "end_cap",
+      "surfaces.edge_I",
+      "interval_I"
+    ],
+    "vertex_roles": [
+      "created",
+      "guide",
+      "ring_I"
+    ],
+    "edge_roles": [
+      "guide",
+      "ring_I"
+    ],
+    "attribute_policy": "Existing source positions, faces, UV0/UV1/colors, material/shading and edge seam/crease remain exact. Generated geometry uses explicit material, flat shading, existing sweep UV0 side/cap charts and seam detection, no UV1/colors, and crease zero. Guide crease does not transfer. Wall/cap ancestry identifies the sole incident guide owner without copying its material/shading/optional channels. Section-indexed roles follow the normalized CCW polygon; a clockwise input is reversed first.",
+    "example_context": "Illustrative revision-scoped IDs only. Runnable ellipse hatch program uses boundary_edges(hatch.faces) and singleton named source vertex groups; no generated IDs or duplicated guide coordinates.",
+    "example": {
+      "kind": "edge_path_sweep",
+      "parameters": {
+        "edges": [
+          10,
+          11,
+          12,
+          13
+        ],
+        "params": {
+          "ordering": {
+            "kind": "closed",
+            "seam": 1,
+            "next": 2
+          },
+          "section": [
+            [
+              0.04,
+              0.08
+            ],
+            [
+              0,
+              0.12
+            ],
+            [
+              -0.04,
+              0.08
+            ],
+            [
+              0,
+              0.04
+            ]
+          ],
+          "initial_up": [
+            0,
+            0,
+            1
+          ],
+          "twist_degrees": 0,
+          "material": 3
+        }
+      }
+    }
+  },
+  "mirror_weld": {
+    "native_capability": "mirror_weld_v1",
+    "requires_ordinary_session": true,
+    "guide": "docs/mirror-weld.md",
+    "selection": "one complete edge-connected face component plus a separately resolved exact seam boundary cycle",
+    "search_terms": [
+      "mirror half housing",
+      "weld symmetry seam",
+      "mirror exact boundary"
+    ],
+    "constraints": [
+      "Main faces select one complete component; seam separately names its entire one-cycle open boundary, 3..64 edges. No holes in source faces; each has 3..64 corners. Boundary branches, multiple cycles, mixed/partial components, extra/missing seam edges and invalid topology reject.",
+      "axis is x, y or z; finite f64 offset defines the exact axis coordinate of every seam vertex. Programs evaluate Scalar offset in f64 without checked-f32 pre-rounding. Numerical exact equality is required; source coordinate bits including signed zero remain unchanged. No projection, tolerance, snapping or epsilon weld.",
+      "Every selected nonseam vertex lies strictly on the declared positive or negative side. Reflected source coordinates use authored f64 plane arithmetic, then checked ordinary representation. Original seam vertex and edge IDs are reused; every other mirrored vertex is new. Source positions/faces/fields remain unchanged.",
+      "Reflection reverses each copied face winding with the first corner fixed; ordinary polygons and supported explicit-diagonal quads retain represented triangles and own corner-field order. Existing full source/candidate geometry, orientation, manifold/contact, numerical and ID capacity checks remain; no silent relaxation.",
+      "Source caps: 4096 faces, 16384 vertices, 32768 edges, 16384 physical triangles. Result caps: 8192 faces, 32768 vertices, 65536 edges, 32768 physical triangles. Native ordinary/asset documents, history and abandoned requests require mirror_weld_v1. Legacy mirror keeps disjoint-copy semantics and does not weld."
+    ],
+    "face_roles": [
+      "faces",
+      "original",
+      "mirrored"
+    ],
+    "vertex_roles": [
+      "seam",
+      "created"
+    ],
+    "edge_roles": [
+      "seam",
+      "mirrored"
+    ],
+    "attribute_policy": "Every original position/face/material/shading/UV0/UV1/color and seam/crease stays exact. Copied faces retain their own source material, shading and corner fields with reflected winding order; no cross-chart averaging. Mirrored seam reuses source vertices/edges and exact edge policies; copied nonseam edge policies remain exact.",
+    "example_context": "Illustrative live IDs only. Runnable half-housing program uses count-checked half.faces and boundary_edges(half.faces) seam targets and a Scalar plane offset.",
+    "example": {
+      "kind": "mirror_weld",
+      "parameters": {
+        "faces": [
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "seam": [
+          18,
+          20,
+          21,
+          24
+        ],
+        "params": {
+          "axis": "x",
+          "offset": 0,
+          "side": "positive"
+        }
+      }
+    }
+  },
+  "cap_boundary_region": {
+    "native_capability": "cap_boundary_region_v1",
+    "selection": "One complete free outer boundary edge loop and an ordered list of up to eight separately named hole edge loops",
+    "guide": "docs/cap-boundary-region.md",
+    "search_terms": [
+      "cap holes multiport housing",
+      "planar holed boundary fill",
+      "close outer rim with named openings"
+    ],
+    "constraints": [
+      "Each rim has 3..64 distinct edges with exactly one incident face; one complete simple loop per target. Rings are vertex-disjoint, mutually nonintersecting, exactly coplanar in represented coordinates, with each named hole strictly inside the outer loop and no nested holes. No snapping, tolerance, coordinate projection or inferred nesting.",
+      "Hole names are unique 1..64-byte ASCII alphanumeric/_.- strings; input hole order is retained as face hole order. Existing directed incidence determines opposing cap winding, rotated to each ring smallest source vertex ID; caller array order does not define edge traversal.",
+      "Creates exactly one ordinary PolyFace with named holes and reused source vertices/edges; ordinary polygon triangulation and full candidate geometry/contact/orientation validation apply. Unsupported crossing, ambiguous or ill-conditioned input rejects atomically.",
+      "All existing vertex positions/IDs, face IDs/corner UV0/UV1/colors/material/shading/diagonals/hole names, and edge IDs/seam/crease bits remain unchanged. The cap is Flat with requested material and fixed normalized [0,1]^2 planar UV0 in deterministic dominant-axis projection over outer bounds; cap UV1/colors are absent. Normalized UV publication rejects any collapsed or reversed physical triangulation triangle.",
+      "Normal direct outer/holes edge IDs; selection uses primary outer edge selection plus named hole selection strings; program uses primary outer edge Target plus ordered {name,target} holes, each separately count-checked 3..64 edges. Scalar source dimension edits regenerate all rim dependencies; no generated numeric IDs in editable fixtures.",
+      "Source <=4096 faces,16384 vertices,32768 edges,16384 physical triangles; result adds one face and remains <=16384 physical triangles. Existing global resource, exact source/candidate contact, local precision and triangulation guards remain unchanged. All retained direct/selection/program/native asset state/history requires cap_boundary_region_v1."
+    ],
+    "face_roles": [
+      "faces",
+      "cap"
+    ],
+    "edge_roles": [
+      "outer",
+      "holes.<name>",
+      "rims"
+    ],
+    "vertex_roles": [
+      "outer",
+      "holes.<name>",
+      "rims"
+    ],
+    "example": {
+      "kind": "cap_boundary_region",
+      "parameters": {
+        "outer": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "holes": [
+          {
+            "name": "port",
+            "edges": [
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        ],
+        "params": {
+          "material": 3
+        }
+      }
+    },
+    "example_context": "Illustrative current-revision edge IDs only. Requires compatible disjoint coplanar outer/inner free boundary loops; use docs/examples/cap-boundary-region/program.json for a count-checked editable two-port housing."
+  },
+  "stitch_boundary_loops": {
+    "native_capability": "stitch_boundary_loops_v1",
+    "selection": "Two equal complete free boundary edge cycles on distinct face-connected components; fixed primary rim and separately anchored moving rim",
+    "guide": "docs/stitch-boundary-loops.md",
+    "search_terms": [
+      "stitch boundary loops",
+      "weld bellows collar",
+      "weld modular duct bellows collar",
+      "join existing open seams without bridge"
+    ],
+    "constraints": [
+      "Each rim contains 3..64 unique boundary edges with exactly one incident source face per edge; equal actual counts, vertex-disjoint cycles and distinct oriented manifold face-connected components. Other components are permitted. Both start vertices must belong to their own rims.",
+      "Primary traversal follows directed source owner incidence; moving traversal reverses owner incidence. Pair equal anchored indices. Edge array order does not choose correspondence; the traversal rule is fixed, with no next-anchor, nearest match, cyclic best fit or resampling.",
+      "max_displacement is finite authored f64 in [0,1e6]; Scalar programs evaluate_f64 with no f32 pre-rounding. Exact dyadic squared distance between each original moving/primary point must be <= bound squared. Equality still requires all ordinary target conditioning, orientation, planarity/manifold and contact guards; no epsilon or contact exception.",
+      "Only moving rim vertices and moving rim edge IDs retire. Primary coordinates/IDs and every nonmoving-rim coordinate/ID survive exactly. All face IDs/corner order/UV0/UV1/colors/material/shading/holes/physical diagonals remain; other edge endpoints remap in place, preserving edge IDs/policies. next_id is unchanged; no bridge, new face or new vertex.",
+      "Paired seam booleans and f32 crease bits must agree exactly, including signed-zero distinction. Primary edge policy survives; no OR/max merge. Any other mapped edge collision, repeated/collapsed face, inverted incident triangle, undeclared diagonal change, unresolved fan or whole-source/result intersection rejects atomically.",
+      "Direct primary/moving edge IDs and numeric start vertex IDs; selection primary edges plus moving selection and singleton named starts; program main primary Edge Target, separate moving Edge Target and exactly-one Vertex Target per start. Each edge target is separately count-checked3..64; all dependencies resolve on regeneration.",
+      "Source <=4096 faces,16384 vertices,32768 edges,16384 physical triangles; no result growth. Whole source/result ordinary precision, topology/contact and publication policies remain. Retained ordinary/asset history, nested definitions, abandoned requests and embedded documents require stitch_boundary_loops_v1."
+    ],
+    "face_roles": [
+      "faces",
+      "primary",
+      "moving"
+    ],
+    "edge_roles": [
+      "seam"
+    ],
+    "vertex_roles": [
+      "seam"
+    ],
+    "example": {
+      "kind": "stitch_boundary_loops",
+      "parameters": {
+        "primary": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "moving": [
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "params": {
+          "primary_start": 11,
+          "moving_start": 12,
+          "max_displacement": 0.125
+        }
+      }
+    },
+    "example_context": "Illustrative current-revision IDs only. Requires compatible separate free rims; use docs/examples/stitch-boundary-loops/program.json for semantic anchors and an editable asymmetric fine-collar attachment."
+  },
+  "plane_trim": {
+    "native_capability": "plane_trim_v1",
+    "selection": "1..2048 count-checked faces forming complete closed oriented components, each genuinely crossed by an authored f64 plane",
+    "guide": "docs/plane-trim.md",
+    "search_terms": [
+      "trim attributed housing",
+      "selected plane trim",
+      "clip declared quads UV1 colors",
+      "oblique through port housing cut"
+    ],
+    "constraints": [
+      "Ordinary selected operation, separate from legacy f32 plane_cut and precise sessions. Direct faces IDs, selection face set, or count-checked program main Face Target1..2048; no cutter operand or secondary target.",
+      "The entire source must pass ordinary validation and be an oriented manifold with connected vertex fans. Selected faces must be simple triangles/quads without holes/ngons and form complete closed oriented components, each genuinely split. Unrelated unselected components may contain ordinary ngons or named holes and may be open; their original records and fields stay exact. Exact selected-source vertex contact, coplanar facets, incomplete/open targets and ambiguous section topology reject.",
+      "Plane origin/normal and max_rounding_error are authored f64. Programs evaluate each of seven Scalar leaves once in f64; no normalization or f32 pre-rounding of controls. Plane finite with nonzero normal; keep positive or negative only, cap bool, explicit material.",
+      "Exact rational clipping reuses the existing physical-triangle field engine. Ordinary quadNone physical triangles are frozen only in a private working source. Surviving wholly uncut selected faces and unselected face/edge/vertex records retain original IDs, coordinate bits, corner fields and declared-or-omitted diagonals. Cut descendants alone become triangles with original parent provenance.",
+      "New positions choose nearest finite binary32 with ties-to-even. Exact L-infinity error from immutable rational targets must be <= finite nonnegative authored max_rounding_error, and independently <=2e-6 times conservative source/result feature scale, with coordinate ratio<=1e8. Exact-target collisions, collapsed or reversed triangles and contact reject even when caller error allowance is larger.",
+      "Cut fragments interpolate their own source physical triangle UV0, optional UV1/RGBA, material and shading. Caps are Flat/requested material with independent unit-triangle UV0 and optional matching UV1; cap boundary channel presence must be consistent and RGBA unambiguous. New cap chart edges are seams; retained whole edge records stay exact. max_rounding_error bounds positions; generated field conversion retains the shared kernel f32 interpolation policy.",
+      "Existing names: wholly retained faces/edges map identity-only; cut face names follow non-cap single-parent physical fragments. A cut edge maps only through proven original endpoint/intersection/source-owner lineage; no coordinate-only remap on protected components. Old vertex names retain surviving IDs and prune retired references; generated caps never inherit old surface names.",
+      "Whole source <=4096 faces, 16384 vertices and 32768 edges. Whole-source physical triangles <=8192, counting holes as n+2h-2; unrelated polygons are never reconstructed. Protected physical triangles still constrain global feature/precision and exact intended-cap plus published contact audits. Selected components <=2048 faces and <=2048 physical triangles. The intended cap is checked against unselected geometry before rounding, with a separate 4M cap/section-pair bound including disjoint pairs. Shared kernel4Mwork/4096bit rational/64section-loop/8192generated-face+vertex guards remain. Final result<=16384faces/32768vertices/49152edges/32768physicaltriangles plus unchanged normal publication/contact guards.",
+      "Retained direct/selection/program uses, nested bodies/booleans, history/abandoned requests and asset documents require plane_trim_v1. A zero caller error bound rejects nonrepresentable targets; no tolerance snapping, automatic repair, undeclared diagonal change or weaker precise publication policy."
+    ],
+    "face_roles": [
+      "faces",
+      "positive",
+      "negative",
+      "caps",
+      "walls",
+      "untouched"
+    ],
+    "edge_roles": [
+      "boundary"
+    ],
+    "vertex_roles": [
+      "created",
+      "border"
+    ],
+    "example": {
+      "kind": "plane_trim",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "params": {
+          "plane": {
+            "origin": [
+              0,
+              0,
+              0.125
+            ],
+            "normal": [
+              0,
+              0,
+              1
+            ]
+          },
+          "keep": "negative",
+          "cap": true,
+          "material": 9,
+          "max_rounding_error": 1e-07
+        }
+      }
+    },
+    "example_context": "Illustrative current-revision faces only; requires complete compatible closed triangle/quad source components. Use docs/examples/plane-trim/program.json for a declared-quad attributed through-port housing and editable f64 plane."
+  },
+  "extrude_section": {
+    "native_capability": "extrude_section_v1",
+    "selection": "1..2048 count-checked faces forming complete closed simple triangle/quad components, yielding exactly one transverse section region",
+    "guide": "docs/extrude-section.md",
+    "search_terms": [
+      "mating plate from port",
+      "associative section spacer",
+      "extrude section with bore",
+      "world plane gasket offset"
+    ],
+    "constraints": [
+      "Ordinary selected operation. Direct faces+params, same selection params or count-checked main program Face Target; no copied profile resource, second session or precise transition. Source/plane parameter edits recompute the section and detached solid.",
+      "Reuse ordinary inspect_section gates: whole ordinary oriented manifold source<=4096faces/16384vertices/32768edges/8192actualphysicaltriangles including protected holes; selected complete closed simple tri/quads<=2048faces and <=2048physicaltriangles, every component strictly split and no selected vertex on the plane. Exactly one section region; 3..64corners per rim, <=64totalcorners and <=16holes. Partial, missed, ambiguous, selected ngons/holes and multi-region sections reject.",
+      "Plane origin/normal, signed start_offset, strictly positive thickness, positive coordinate_bound and nonnegative max_rounding_error are authored f64. Program evaluates ten Scalar leaves once in f64; no f32 local-XY conversion. Unit plane normal defines world-unit offsets. Final world targets are report world rings plus unit_normal*start_offset or unit_normal*(start_offset+thickness).",
+      "coordinate_bound limits absolute final world coordinate components. Published binary32 positions must meet the explicit max_rounding_error against those authored final f64 targets. The section solver retains its source-feature-relative1e-12 world/report guards; conversion of new positions uses the explicit absolute caller bound, with separate coordinate, orientation, layer-order, bore and contact checks. No snapping, rounding of controls, automatic repair or weaker ordinary limits.",
+      "The new closed solid must be conservatively detached from ALL used source vertices by a strict separating interval on at least one world coordinate axis or the section-plane normal. Certify both intended f64 targets and published f32 geometry, with no epsilon. Embedded solids, exact contact, overlap and gaps that disappear under publication reject. Some geometrically disjoint cases reject when all four interval directions overlap.",
+      "Source face/vertex/edge IDs, literal coordinate bits, fields, holes, declared-or-omitted diagonals, seams/creases and stored endpoint order remain exact; isolated source vertices reject under ordinary preflight. Append semantics keep existing source names on their original entities; generated faces do not fan out old source names. Full program regeneration may rekey IDs while retaining geometry/fields.",
+      "Generated caps are triangles; each rim edge contributes one logical wall quad with explicit zero_two physical diagonal. New faces are Flat/material authored, no UV1/RGBA. Uniform cap UV0 uses S=max(section-chart width,height): top((x-xmin)/S,(y-ymin)/S), bottom((xmax-x)/S,(y-ymin)/S). Each rim wall independently uses U=cumulative world length/perimeter, V=0bottom/1top; closing station uses U=1. Charts intentionally may overlap and have different densities, not an atlas. All2N cap/wall rim edges plus one vertical wrap edge per rim are seam=true; internal cap diagonals/other vertical joins seam=false, crease0. Every generated physical UV triangle must stay strictly positive after f32 conversion. All source fields stay exact.",
+      "Generated<=128vertices, <=410edges, <=252logicalfaces and <=316physicaltriangles; final<=32768vertices/49152edges/16384faces/32768physicaltriangles. Shared exact section4096-bit/4Mwork/8192polygon/32768input-corner and complete ordinary publication guards remain. Existing 64totalcorner/16hole limits are not increased.",
+      "Canonical face groups faces,bottom,top,walls,outer_walls,hole_0... in stable report hole order, section_sources for exactly the original region.source_faces and untouched for ALL previous faces. bottom is the start-offset layer, top is start_offset+thickness, including negative start offsets. Four outer plus four hole corners yield bottom8,top8,walls8,outer_walls4,hole_0=4,faces24.",
+      "Retained direct/selection/program uses, nested Body/Boolean actions, complete history/requests including abandoned branches, and embedded asset documents require extrude_section_v1. Ordinary saves retain the standard full current prefix; its requirement predicate checks retained usage. Asset outer flags are conditional on retained embedded usage. No native format/version change."
+    ],
+    "face_roles": [
+      "faces",
+      "bottom",
+      "top",
+      "walls",
+      "outer_walls",
+      "hole_0",
+      "section_sources",
+      "untouched"
+    ],
+    "example": {
+      "kind": "extrude_section",
+      "parameters": {
+        "faces": [],
+        "params": {
+          "plane": {
+            "origin": [
+              0,
+              0,
+              0.5
+            ],
+            "normal": [
+              -0.75,
+              0,
+              1
+            ]
+          },
+          "start_offset": 6.25,
+          "thickness": 0.3125,
+          "material": 71,
+          "coordinate_bound": 32,
+          "max_rounding_error": 0
+        }
+      }
+    },
+    "example_context": "Direct syntax template: populate faces from a count-checked target at the current revision; empty faces is not executable. Use docs/examples/extrude-section/program.json for a complete source-derived tilted, tapered port and editable detached spacer with canonical output roles.",
+    "program_edit_example": {
+      "kind": "edit",
+      "target": {
+        "source": {
+          "kind": "output",
+          "step": "port",
+          "role": "faces"
+        },
+        "entity_kind": "face",
+        "min_count": 16,
+        "max_count": 16
+      },
+      "operation": {
+        "kind": "extrude_section",
+        "params": {
+          "plane": {
+            "origin": [
+              0,
+              0,
+              0.5
+            ],
+            "normal": [
+              -0.75,
+              0,
+              1
+            ]
+          },
+          "start_offset": 6.25,
+          "thickness": 0.3125,
+          "material": 71,
+          "coordinate_bound": 32,
+          "max_rounding_error": 0
+        }
+      }
+    }
+  },
+  "shell_holed_sheet": {
+    "native_capability": "shell_holed_sheet_v1",
+    "selection": "1..8192 count-checked faces forming complete open sheet components; logical named polygon holes remain stored on front/back faces",
+    "guide": "docs/shell-holed-sheet.md",
+    "search_terms": [
+      "shell holed service panel",
+      "thicken logical polygon holes",
+      "rounded rim two port plate",
+      "keep named apertures shell"
+    ],
+    "constraints": [
+      "Explicit opt-in operation; existing shell_finish JSON/Rust params, rejection of polygon holes, outputs and geometry path remain unchanged. Reuse existing unboxed shell_finish::ShellParams and program_detail::ShellFinish; direct/selection f32 thickness/rim width, program Scalar affine arithmetic then existing checked finite/nonunderflow f32 lowering. This is the represented ordinary f32 shell interface, not new authored-f64 placement controls.",
+      "Select complete open oriented sheet components, 1..8192 unique existing faces; positive finite thickness goes inward along averaged physical source face normals. All ordinary validation, connected fans, consistent incidence, closed boundary loops, miter and full intersection checks remain. Every selected component must be open; no general self-intersection repair.",
+      "Each declared named-hole ring must independently remain wholly exposed: every original ring edge has selected incidence1 and belongs to its closed boundary traversal. Shared/filled/partial named-hole boundaries or contradictory geometry reject. Per-face ordinary names stay unique; the same name on distinct source faces groups all corresponding complete rims. No global unique-name rule or invented name cap, no inferred one-outer-boundary requirement.",
+      "Zero declared holes is supported. hole_rims is the union of rim faces from declared named holes; hole_rims.NAME groups all those faces by exact source name. other_rims contains every remaining rim, including exterior edges and unnamed triangulated apertures. They partition rim; no unnamed loop receives an invented hole name.",
+      "Straight/chamfer/sampled quarter-round profiles retain existing bounds: positive width<=half thickness for nonstraight profiles, round segments1..16, miter dot>=0.15, no collapse/reversal of source physical triangles. Intended and published physical front/back/rim checks plus ordinary topology/contact validation apply; no inset guard is relaxed.",
+      "New-operation full intended-mesh contact validation runs before publication alongside whole published-mesh validation. Rounding cannot hide intended front/back/rim contact with selected or protected geometry; a published gap alone does not make the authored shell admissible. Legacy shell_finish validation/output path is unchanged.",
+      "Front face and vertex IDs remain. Front corner payload, hole_starts, hole_names, material/shading stay exact; source boundary coordinates may move inward in-plane by profile width. Back faces reverse EACH ring independently, retaining hole grouping/names and matching UV0/UV1/RGBA corner permutation. No broad concatenated-ring reversal or reconstructed triangulated cap storage.",
+      "Generated rims use authored material/Flat shading, owning source-edge endpoint colors without averaging, physical edge-length by profile-arclength UV0; UV1 receives that generated chart when the source owner has UV1. Front/back retain own source material/shading/channels. Rim-adjacent edges are seams; copied back edge seam/crease follows the existing shell policy. Unselected components retain their source records.",
+      "Logical holed fronts/backs remain ordinary faces, while physical triangulation validates all rings and preserves triangle count/orientation. Closed incidence and full intended/published collapse/orientation/contact checks reject atomically. This sampled profiled shell has no guaranteed constant normal wall thickness on arbitrary curved sheets.",
+      "Existing limits remain: selected<=8192faces, <=100000output vertices/faces, ordinary per-face<=16holes and each ring3..64corners, total<=1024corners/face; existing global spatial/native/document-output limits apply. Same-name grouping does not increase these ceilings.",
+      "Roles front/back/rim/faces/untouched plus hole_rims, hole_rims.NAME, other_rims. Default8x5/twoport panel at thickness1/4,width1/16 has2 logical holed faces. Straight/chamfer/round3 produce14/38/86logicalfaces and52/100/196physicaltriangles; rim12/36/84, named-hole-rims8/24/56, other4/12/28.",
+      "Retained direct/selection/program uses, nested Body/Boolean, current/history/abandoned requests and embedded asset documents require shell_holed_sheet_v1. Append after extrude_section_v1 in ordinary ordered prefix; asset outer flag conditional on all retained embedded usage. Existing native schema/version and all legacy shell entry points remain unchanged."
+    ],
+    "face_roles": [
+      "front",
+      "back",
+      "rim",
+      "faces",
+      "hole_rims",
+      "hole_rims.NAME",
+      "other_rims",
+      "untouched"
+    ],
+    "example": {
+      "kind": "shell_holed_sheet",
+      "parameters": {
+        "faces": [],
+        "params": {
+          "thickness": 0.25,
+          "material": 7,
+          "rim": {
+            "kind": "round",
+            "width": 0.0625,
+            "segments": 3
+          }
+        }
+      }
+    },
+    "example_context": "Direct syntax template; resolve current source IDs from a count-checked target. Empty faces is not executable. Use docs/examples/shell-holed-sheet/program.json for the exact retained dual-aperture profile and editable thickness/round rim.",
+    "program_edit_example": {
+      "kind": "edit",
+      "target": {
+        "source": {
+          "kind": "output",
+          "step": "panel",
+          "role": "faces"
+        },
+        "entity_kind": "face",
+        "min_count": 1,
+        "max_count": 1
+      },
+      "operation": {
+        "kind": "shell_holed_sheet",
+        "params": {
+          "thickness": 0.25,
+          "material": 7,
+          "rim": {
+            "kind": "round",
+            "width": 0.0625,
+            "segments": 3
+          }
+        }
+      }
+    }
+  },
+  "parting_cut": {
+    "native_capability": "parting_cut_v1",
+    "selection": "count-checked1..2048 simple triangle/quad faces forming complete closed components; every component split strictly by both kerf planes",
+    "guide": "docs/parting-cut.md",
+    "search_terms": [
+      "parting cut kerf",
+      "split housing two mating halves",
+      "finite width saw cut",
+      "retain both plane cut halves"
+    ],
+    "constraints": [
+      "Ordinary opt-in selected edit. Direct PartingCut{faces,params:Box<parting_cut::Params>} and selected params use authored f64 plane origin/normal, positive physical kerf_width, negative_material, positive_material and required finite nonnegative max_rounding_error. Program generic Params<Scalar> evaluates exactly eight numeric controls once in f64. No source translation or f32 plane narrowing.",
+      "Keep the original finite nonzero plane normal; construct two origins by opposite shifts only along its deterministic largest-absolute component, using width/2 times the scaled-normal length. Exact squared arithmetic independently certifies BOTH physical offsets from the authored center against half-width AND total represented separation against width, each with relative1e-12 bound. Unresolved origins or widths reject. Normal reversal swaps physical halves and cap-material assignments.",
+      "Discard the finite middle strip; keep closed capped negative and positive halves in original source coordinates. Every selected face-connected component must be complete, oriented, closed, simple triangle/quad and strictly crossed by BOTH planes. Missed components, partial/open selections, exact source-vertex contacts/coplanarity, invalid or ambiguous sections reject. No holes/ngons in selected faces; unrelated validated ordinary polygons/holes may remain protected.",
+      "Whole source ordinary validation, connected vertex fans and manifold checks remain. Surviving used source positions/IDs, whole uncut face and edge records and unselected geometry remain exact including hole/corner fields, endpoint order and signed zero. The ordinary source preflight rejects orphan vertices. Private physical quad diagonals freeze actual source triangles; cut descendants interpolate their own physical source UV0/UV1/RGBA/material/shading.",
+      "Caps use negative_material or positive_material only on corresponding halves, Flat shading, existing independent unit-triangle UV0 and UV1 if boundary channel is present; boundary RGBA must be unambiguous. Source fragments retain source fields/material. Generated cap seam policy and proven shortened-edge seam/crease transfer reuse the ordinary trim kernel.",
+      "Rational intersection coordinates publish nearest finite binary32 ties-even with exact absolute L-infinity error<=authored max_rounding_error. Joint rational-to-f64 and rational-to-f32 feature/range checks use the smaller feature across original source, BOTH results, protected geometry AND kerf; independently accepted single trims do not establish acceptance. Exact targets may not collapse; actual halves must remain strictly separated.",
+      "Actual projected gap must be positive and differ from constructed physical width by at most2*L1(unit_normal)*actual_max_Linfinity_position_error. Intended exact cap/protected-triangle contacts and final published-mesh contacts both reject. max_rounding_error cannot authorize overlaps, collapse, wrong-side output or loosen geometry/conditioning bounds.",
+      "Named source faces follow only retained identity or their own noncap single-parent fragments on BOTH sides; caps never inherit old face names. A source edge spanning both planes can have two surviving descendants. Each shortened descendant must prove its original kept endpoint, exact source-edge intersection, audited published endpoint and original owner incidence; neither cap/ring edge is a descendant. Removed protected entities never remap by same-position matching; surviving vertex IDs retain names.",
+      "Canonical face roles faces,negative,positive,negative_caps,positive_caps,caps,untouched. faces is negative union positive; caps union both cap groups; untouched all unselected source faces. Count-check downstream targets after name fan-out. Frozen annular housing16sourcequads ->48vertices136edges88logicalfaces96physicaltriangles,44faces/48triangles each retained half,16captriangles per side.",
+      "Bounds: source4096faces/16384vertices/32768edges/8192actual physical triangles (including protected holes); selected1..2048faces and<=2048actual triangles. Final whole16384faces/32768vertices/49152edges/32768physicaltriangles. Existing per-cut4M exact work/4096bit rational/64loop/8192generatedface-position limits remain; one shared4M intended-cap pair bound covers BOTH planes before bounding-box filtering. Edge ancestry has one joint4M candidate-pair preflight across both planes. Full native/document/spatial limits unchanged.",
+      "Retained direct/selected/program uses, nested Body/Boolean, current/history/abandoned requests and embedded asset documents require parting_cut_v1 after shell_holed_sheet_v1. Ordinary saves emit existing full ordered prefix; asset outer flag is conditional on all retained embedded use. No schema-version change or legacy plane_cut/plane_trim envelope change."
+    ],
+    "face_roles": [
+      "faces",
+      "negative",
+      "positive",
+      "negative_caps",
+      "positive_caps",
+      "caps",
+      "untouched"
+    ],
+    "example": {
+      "kind": "parting_cut",
+      "parameters": {
+        "faces": [],
+        "params": {
+          "plane": {
+            "origin": [
+              0,
+              0,
+              1
+            ],
+            "normal": [
+              -0.75,
+              0,
+              1
+            ]
+          },
+          "kerf_width": 0.625,
+          "negative_material": 81,
+          "positive_material": 82,
+          "max_rounding_error": 0
+        }
+      }
+    },
+    "example_context": "Direct syntax template: empty faces is not executable. Resolve current IDs through a count-checked Face Target. The editable program fixture retains original source dimensions, varying UV1/RGBA and independently measured two-plane manual controls.",
+    "program_edit_example": {
+      "kind": "edit",
+      "target": {
+        "source": {
+          "kind": "output",
+          "step": "port",
+          "role": "faces"
+        },
+        "entity_kind": "face",
+        "min_count": 16,
+        "max_count": 16
+      },
+      "operation": {
+        "kind": "parting_cut",
+        "params": {
+          "plane": {
+            "origin": [
+              0,
+              0,
+              1
+            ],
+            "normal": [
+              -0.75,
+              0,
+              1
+            ]
+          },
+          "kerf_width": 0.625,
+          "negative_material": 81,
+          "positive_material": 82,
+          "max_rounding_error": 0
+        }
+      }
+    }
+  },
+  "extrude_perforated_region": {
+    "native_capability": "extrude_perforated_region_v1",
+    "selection": "1..1024 connected simple triangle/quad patch faces; exactly one projected outer cycle and1..16 explicit exact-count named inner-rim edge targets",
+    "guide": "docs/extrude-perforated-region.md",
+    "search_terms": [
+      "extrude perforated curved patch",
+      "annular curved vent bezel",
+      "raise armor vent rim",
+      "warped panel hole extrusion"
+    ],
+    "constraints": [
+      "Distinct ordinary opt-in ExtrudePerforatedRegion{faces,holes:Vec<NamedHole{name,edges}>,params:Box<curved_region_extrude::Params>}. Reuse existing represented-f32 curved frame/offset/scale/twist/pivot/tangent controls and its15-leaf Scalar compiler; no new authored-f64 placement/error interface. Legacy extrude_curved_region and extrude_normal_region disk semantics/outputs/wire stay unchanged.",
+      "Primary Face Target is count-checked1..1024 unique simple triangles/quads without per-face holes. The selected patch must be edge connected and consistently oriented manifold with connected selected vertex fans and Euler1-hole_count. All whole-source ordinary validation, contact and closed-source solid-orientation checks remain.",
+      "Require1..16 separately named inner rims. Direct holes explicitly supply distinct live Edge IDs. Selection holes{name,selection,expected_count} require exact authored expected_count3..64 and only live edges. Program holes{name,target} require Edge Target min_count==max_count in3..64 and resolve/bind again on regeneration. Names are unique1..64 ASCII alphanumeric/_.- bytes; edge sets must equal complete disjoint selected boundary cycles. One and only one remaining boundary is the outer cycle; each rim3..64vertices, total<=1088.",
+      "Every physical source triangle must face the normalized authored direction with existing cosine>1e-7 AND retain strict matching exact orientation in the cyclic world-axis projection obtained by dropping the largest-absolute direction component. The simple outer boundary, opposite disjoint inner boundaries and strict containment are checked without snapping. This conservative projected-graph domain rejects folds/collapse and mislabeled outer cycles.",
+      "Direction/tangent finite nonzero and perpendicular under existing residual tolerance1e-7; scales positive; offset has nonzero normal component; segments1..64; total abs twist<=360deg and per-segment<=45deg. Existing minimum selected edge/height-per-segment/final-scale feature, target error<=scale*2e-6 and coordinate/pivot/offset magnitude<=scale*1e8 remain. No inset guard or legacy limit changes.",
+      "All source used coordinates and protected face/corner records remain. Selected faceIDs/corner order/material/shading/UV0/UV1/RGBA remain as the transformed cap; whole physical source quad diagonals are frozen before placement. Only source vertices no longer used may retire; no resampling/rebuilt cap or closure across a declared hole. Each segment transforms the frozen selected boundary; final cap transforms all selected vertices using the existing local-frame interpolation.",
+      "New-only intended f64 positions supplement actual published geometry: every affected physical quad is unfolded with its stored diagonal; physical triangles must remain nondegenerate and preserve intended-to-published normal cosine>0.25. Full intended-f64 and actual-f32 mesh contact checks both apply, including protected ordinary polygons/holes. Both use existing bounded spatial policies, with no pair-limit relaxation. New operation uses literal represented positions.",
+      "Each wall inherits its selected boundary owner material/shading and exact source-edge endpoint RGBA samples. Unit-square UV0 is per generated quad; UV1 uses the same chart if its owner has UV1. Selected cap corner payload stays exact. Complete generated wall perimeters are seams; mapped cap edges inherit source seam/crease then acquire chart seams where necessary, other mapped rings inherit source crease. Protected root-edge crease and unrelated edge records remain.",
+      "Roles: cap/top retained selectedfaceIDs; sides/side_faces new walls; faces=cap+sides; outer_walls; hole_walls.NAME; untouched allunselectedfaces. Edge roles root/top aggregates and root.NAME/top.NAME for each named inner rim. Vertex roles top and ring_N for each generated boundary layer. Old selected face names stay cap IDs and do not fan out to new walls. Use inspect.outputs for any empty roles, because resolve rejects empty targets.",
+      "Source bounds remain4096faces/16384vertices/16384actual physical triangles including protected hole correction. Generated boundary_count*segments<=16384walls and selected_unique_vertices+boundary_count*(segments-1)<=65536vertices; overall100000vertex/face, global spatial/native/document-name/output limits remain. Limits may reject large or ill-conditioned combinations before allocation.",
+      "Frozen saddle housing from actual earlier baked-source rejection:16V32E16F32physicaltri, four annular roof quads z=warp*x*y/4. Old curved/normal disk extrusion rejects exactly one oriented disk boundary. Default liftZ1/2 adds8vertices/8walls, yielding24V48E24F48tri, one closed genus-one component and volume30 fromsource24. Lift3/4 gives33; sourcewarp remains an actual Scalar binding.",
+      "Retained direct/selected/program uses, nested Body/Boolean, current/history/abandoned requests and embedded assets require extrude_perforated_region_v1 after parting_cut_v1. Ordinary saves retain full ordered prefix with historical use guards; asset outer requirements are conditional on all retained embedded use, including unreferenced docs. No native schema/version change."
+    ],
+    "face_roles": [
+      "faces",
+      "cap",
+      "top",
+      "sides",
+      "side_faces",
+      "outer_walls",
+      "hole_walls.NAME",
+      "untouched"
+    ],
+    "edge_roles": [
+      "root",
+      "top",
+      "root.NAME",
+      "top.NAME"
+    ],
+    "vertex_roles": [
+      "top",
+      "ring_N"
+    ],
+    "example": {
+      "kind": "extrude_perforated_region",
+      "parameters": {
+        "faces": [],
+        "holes": [
+          {
+            "name": "vent",
+            "edges": []
+          }
+        ],
+        "params": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "offset": [
+            0,
+            0,
+            0.5
+          ],
+          "scale": [
+            1,
+            1
+          ],
+          "twist_degrees": 0,
+          "segments": 1,
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "tangent": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "example_context": "Direct syntax template only: empty faces/edges are not executable. Resolve live IDs from separately count-checked semantic targets. The editable saddle-bezel program uses an exact four-edge intersection target for the existing vent and actual Scalar warp/lift controls.",
+    "program_edit_example": {
+      "kind": "edit",
+      "target": {
+        "source": {
+          "kind": "output",
+          "step": "patch",
+          "role": "faces"
+        },
+        "entity_kind": "face",
+        "min_count": 4,
+        "max_count": 4
+      },
+      "operation": {
+        "kind": "extrude_perforated_region",
+        "holes": [
+          {
+            "name": "vent",
+            "target": {
+              "source": {
+                "kind": "intersection",
+                "targets": [
+                  {
+                    "source": {
+                      "kind": "edges",
+                      "target": {
+                        "source": {
+                          "kind": "output",
+                          "step": "patch",
+                          "role": "faces"
+                        },
+                        "entity_kind": "face",
+                        "min_count": 4,
+                        "max_count": 4
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 12,
+                    "max_count": 12
+                  },
+                  {
+                    "source": {
+                      "kind": "edges",
+                      "target": {
+                        "source": {
+                          "kind": "output",
+                          "step": "source",
+                          "role": "group_inner_walls"
+                        },
+                        "entity_kind": "face",
+                        "min_count": 4,
+                        "max_count": 4
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 12,
+                    "max_count": 12
+                  }
+                ]
+              },
+              "entity_kind": "edge",
+              "min_count": 4,
+              "max_count": 4
+            }
+          }
+        ],
+        "params": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "offset": [
+            0,
+            0,
+            0.5
+          ],
+          "scale": [
+            1,
+            1
+          ],
+          "twist_degrees": 0,
+          "segments": 1,
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "tangent": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "inset_perforated_surface_region": {
+    "native_capability": "inset_perforated_surface_region_v1",
+    "selection": "2..32 connected simple triangle/quad patch faces; 1..16 explicitly named exact-count inner-rim Edge Targets",
+    "guide": "docs/inset-perforated-surface-region.md",
+    "search_terms": [
+      "curved perforated inset",
+      "two port armor panel inset",
+      "intrinsic hole rim band",
+      "surface traced vent rim"
+    ],
+    "constraints": [
+      "Distinct opt-in InsetPerforatedSurfaceRegion { faces, holes, params }. Existing disk inset_surface_region wire, defaults, geometry and outputs remain unchanged.",
+      "Params contain explicit represented-f32 direction and 1..4 rings { width, depth }. Scalar leaves use existing checked finite/non-underflow f32 lowering. Widths are positive and strictly increasing; signed depth is finite. Width is an intrinsic local tangent/triangle trace, not a global projected distance.",
+      "Primary Face Target: 2..32. Each of 1..16 named inner rims requires an exact 3..64 Edge Target (min_count == max_count); selection edits require name, selection and expected_count. Names are unique 1..64 ASCII alphanumeric/_.- bytes. Targets must equal complete distinct inner boundary cycles, leaving one unnamed outer cycle.",
+      "Source and final physical graphs must be connected oriented selected manifolds with valid vertex fans, Euler characteristic 1-h, physical triangle facing cosine > 1e-7, and a strict dominant-axis graph. Outer and inner projections are simple, opposite, strictly contained, pairwise disjoint and nonnested. Every affected intended-f64 triangle also retains positive exact orientation in that same chart.",
+      "Each boundary root uses frozen selected-face area normals and local tangent supporting-line miters bounded to 8 widths. Source-triangle/hinge traces allow at most 128 crossings. Distinct ambiguous traces, exits and adjacent triangle normal dot < 0.25 reject. Each rim iterates independently. Guide fields are sampled barycentrically before normal depth.",
+      "Each absolute width/depth is at most 20% of the shortest source edge. Total boundary vertices: 4..64. Generated guides (boundary_count * ring_count + cap_interior_count) and faces (boundary_count * ring_count + selected_faces) are each at most 64. Source plus guides <= 16,384 vertices; source plus generated faces <= 4,096; source edges <= 32,768; actual source physical triangles <= 16,384.",
+      "Uniform selected material/shading, all-or-none UV1/RGBA, and identical shared-vertex corner fields are required. Interior seams and nonzero creases cannot retire. Root coordinates, protected faces/fields and surviving edge records remain. Unattached selected interior vertices may retire. New cap IDs retain source connectivity and stored physical diagonals.",
+      "Full intended-f64 and published-f32 contact, winding, physical triangle feature and precision audits remain. Coordinates <= local_feature * 1e8 and rounding error <= local_feature * 2e-6; source edges, width gaps, depth changes and generated altitudes constrain that feature. Literal publication preserves accepted represented bits. Unsupported placements reject atomically.",
+      "Face roles: cap, band, band_N (one-based), faces, outer_bands, hole_bands.NAME, untouched. Edge/vertex loop_i (zero-based root 0), loop_i.outer, loop_i.holes.NAME. Legacy outer/inner aggregates mean root/final across all rims. Every generated face has all selected sources as ancestry; use the new roles for individual bands.",
+      "Native inset_perforated_surface_region_v1 follows extrude_perforated_region_v1 with an independent usage guard for direct, selection, program, nested body/Boolean, history and abandoned requests. Asset requirements scan all retained embedded use, including unreferenced documents. No native version change."
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 2,
+        "max": 32
+      },
+      "rings": {
+        "min": 1,
+        "max": 4
+      },
+      "boundary_vertices": {
+        "min": 4,
+        "max": 64
+      },
+      "generated_guides": 64,
+      "source_vertices_plus_generated_guides": 16384,
+      "source_edges": 32768,
+      "source_represented_triangles": 16384,
+      "max_width_shortest_edge_ratio": 0.2,
+      "max_absolute_depth_shortest_edge_ratio": 0.2,
+      "miter_width_multiple": 8,
+      "triangle_crossings_per_trace": 128,
+      "minimum_adjacent_source_triangle_normal_dot": 0.25,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06,
+      "generated_faces": 64,
+      "source_faces_plus_generated_faces": 4096
+    },
+    "face_roles": [
+      "faces",
+      "cap",
+      "band",
+      "band_N",
+      "outer_bands",
+      "hole_bands.NAME",
+      "untouched"
+    ],
+    "edge_roles": [
+      "outer",
+      "inner",
+      "loops",
+      "loop_i",
+      "loop_i.outer",
+      "loop_i.holes.NAME"
+    ],
+    "vertex_roles": [
+      "outer",
+      "inner",
+      "loop_i",
+      "loop_i.outer",
+      "loop_i.holes.NAME",
+      "created",
+      "border"
+    ],
+    "example": {
+      "kind": "inset_perforated_surface_region",
+      "parameters": {
+        "faces": [],
+        "holes": [
+          {
+            "name": "sensor",
+            "edges": []
+          }
+        ],
+        "params": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "rings": [
+            {
+              "width": 0.0625,
+              "depth": 0
+            }
+          ]
+        }
+      }
+    },
+    "example_context": "Direct syntax template only. Resolve2..32 live sourcefaces and complete separately named exact-count inner cycles; empty arrays are not executable. See real two-port program.",
+    "program_edit_example": {
+      "kind": "edit",
+      "target": {
+        "source": {
+          "kind": "output",
+          "step": "armor",
+          "role": "group_top"
+        },
+        "entity_kind": "face",
+        "min_count": 26,
+        "max_count": 26
+      },
+      "operation": {
+        "kind": "inset_perforated_surface_region",
+        "holes": [
+          {
+            "name": "sensor",
+            "target": {
+              "source": {
+                "kind": "intersection",
+                "targets": [
+                  {
+                    "source": {
+                      "kind": "edges",
+                      "target": {
+                        "source": {
+                          "kind": "output",
+                          "step": "armor",
+                          "role": "group_top"
+                        },
+                        "entity_kind": "face",
+                        "min_count": 26,
+                        "max_count": 26
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 51,
+                    "max_count": 51
+                  },
+                  {
+                    "source": {
+                      "kind": "edges",
+                      "target": {
+                        "source": {
+                          "kind": "output",
+                          "step": "armor",
+                          "role": "group_sensor_walls"
+                        },
+                        "entity_kind": "face",
+                        "min_count": 4,
+                        "max_count": 4
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 12,
+                    "max_count": 12
+                  }
+                ]
+              },
+              "entity_kind": "edge",
+              "min_count": 4,
+              "max_count": 4
+            }
+          },
+          {
+            "name": "coolant",
+            "target": {
+              "source": {
+                "kind": "intersection",
+                "targets": [
+                  {
+                    "source": {
+                      "kind": "edges",
+                      "target": {
+                        "source": {
+                          "kind": "output",
+                          "step": "armor",
+                          "role": "group_top"
+                        },
+                        "entity_kind": "face",
+                        "min_count": 26,
+                        "max_count": 26
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 51,
+                    "max_count": 51
+                  },
+                  {
+                    "source": {
+                      "kind": "edges",
+                      "target": {
+                        "source": {
+                          "kind": "output",
+                          "step": "armor",
+                          "role": "group_coolant_walls"
+                        },
+                        "entity_kind": "face",
+                        "min_count": 4,
+                        "max_count": 4
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 12,
+                    "max_count": 12
+                  }
+                ]
+              },
+              "entity_kind": "edge",
+              "min_count": 4,
+              "max_count": 4
+            }
+          }
+        ],
+        "params": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "rings": [
+            {
+              "width": {
+                "parameter": "width"
+              },
+              "depth": {
+                "parameter": "depth"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "attributed_boolean_solid": {
+    "selection": "whole closed outward source and operand",
+    "constraints": [
+      "orientation-certified concave or convex operand <=2048 vertices/faces/triangles",
+      "concave source <=2048 vertices/faces/triangles",
+      "4000000 clipping work",
+      "exact same-origin same-plane fragment reconstruction",
+      "exact rational BSP",
+      "4096 output polygons",
+      "identical-coordinate audited f32 quotient, no epsilon weld",
+      "retain valid original fragment representation; one exact reconstruction attempt on validation rejection, sharing the same work budget",
+      "Both inputs allow concavity and nested closed shells; 2048 vertices/faces/triangles each. Legacy boolean remains convex-only. Shared exact clipping budget and output checks unchanged.",
+      "Opt-in attributed field transfer. Legacy boolean_solid and boolean_body retain their existing constant-channel policy. See the guide for supported source charts and exact field guards.",
+      "UV1 and RGBA presence is independent per originating source/tool face. Complete corner channels required. Varying optional fields require exactly planar originating faces and exactly affine charts over all corners; non-affine fields reject.",
+      "New channel samples use true rational BSP positions, exact affine evaluation and nearest-f32 conversion. Authored surviving corner bits and bit-constant fields are preserved. No cross-origin averaging. Distinct rational vertices requiring f32 coalescing reject when optional fields are present.",
+      "The existing shared 4,000,000 work budget charges chart validation, sampling and conversions too. Existing 4,096-bit exact arithmetic, 8,192 intermediate-fragment and 4,096 output polygon/exact-vertex bounds remain. No uncharged retry or relaxed geometry guard.",
+      "Program attributed_boolean_body has the same fields as legacy boolean_body (mode, earlier body, matrix, offset, optional material). Placement uses existing represented-f32 Scalar lowering. No selection/edit form. Capabilities, native recovery and ordinary/asset retained use require attributed_boolean_solid_v1."
+    ],
+    "face_roles": [
+      "faces",
+      "source_surfaces",
+      "operand_surfaces",
+      "cut_surfaces",
+      "operand.<role>"
+    ],
+    "example": {
+      "kind": "attributed_boolean_solid",
+      "parameters": {
+        "kind": "difference",
+        "operand": {
+          "edges": {
+            "15": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                1,
+                2
+              ]
+            },
+            "16": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                1,
+                4
+              ]
+            },
+            "17": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                1,
+                5
+              ]
+            },
+            "18": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                2,
+                3
+              ]
+            },
+            "19": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                2,
+                6
+              ]
+            },
+            "20": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                3,
+                4
+              ]
+            },
+            "21": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                3,
+                7
+              ]
+            },
+            "22": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                4,
+                8
+              ]
+            },
+            "23": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                5,
+                6
+              ]
+            },
+            "24": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                5,
+                8
+              ]
+            },
+            "25": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                6,
+                7
+              ]
+            },
+            "26": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                7,
+                8
+              ]
+            }
+          },
+          "faces": {
+            "10": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                5,
+                6,
+                7,
+                8
+              ]
+            },
+            "11": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                1,
+                2,
+                6,
+                5
+              ]
+            },
+            "12": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                2,
+                3,
+                7,
+                6
+              ]
+            },
+            "13": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                3,
+                4,
+                8,
+                7
+              ]
+            },
+            "14": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                4,
+                1,
+                5,
+                8
+              ]
+            },
+            "9": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                1,
+                4,
+                3,
+                2
+              ]
+            }
+          },
+          "next_id": 27,
+          "vertices": {
+            "1": [
+              -1.0,
+              -1.0,
+              -1.0
+            ],
+            "2": [
+              1.0,
+              -1.0,
+              -1.0
+            ],
+            "3": [
+              1.0,
+              1.0,
+              -1.0
+            ],
+            "4": [
+              -1.0,
+              1.0,
+              -1.0
+            ],
+            "5": [
+              -1.0,
+              -1.0,
+              1.0
+            ],
+            "6": [
+              1.0,
+              -1.0,
+              1.0
+            ],
+            "7": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "8": [
+              -1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "native_capability": "attributed_boolean_solid_v1",
+    "guide": "docs/attributed-boolean-solid.md",
+    "search_terms": [
+      "attributed boolean pocket",
+      "lightmap boolean",
+      "painted cutter",
+      "varying UV1 solid difference"
+    ],
+    "program_action": "attributed_boolean_body"
+  },
+  "copy_face_region": {
+    "native_capability": "copy_face_region_v1",
+    "guide": "docs/copy-face-region.md",
+    "selection": "1..1024 connected open faces; at most 2048 selected physical triangles",
+    "search_terms": [
+      "copy curved skin",
+      "detached service cover",
+      "duplicate selected patch",
+      "two port cover skin"
+    ],
+    "constraints": [
+      "Distinct opt-in CopyFaceRegion { faces, offset:[f32;3] }. Existing linear_array retains its complete-component selection and attribute policies. Program Edit and SelectionOperation use the same offset field; program Scalars lower through existing checked f32 values.",
+      "Primary count-checked Face Target in 1..1024. Selected faces must form one edge-connected oriented open manifold patch with connected vertex fans and nonempty closed simple boundary cycles. Closed, disconnected or pinched selections reject. Ordinary polygon holes and stored physical quad diagonals are retained.",
+      "At most 2048 actual selected physical triangles. Whole source <=4096 faces/16384 vertices/32768 edges/8192 physical triangles; result <=8192 faces/32768 vertices/65536 edges/16384 physical triangles. All physical triangle counts include polygon holes. Selected faces have at most64 total corners each.",
+      "Every original vertex/face/edge ID, coordinate component, stored endpoint order and optional field is unchanged. New copied faces clone exact rings, hole names, material/shading, UV0/UV1/RGBA and stored physical diagonal with fresh vertex references. Only actually selected face edges are copied, with original seam/crease bits.",
+      "Each exact represented source-coordinate + represented offset sum must be exactly representable in binary64. A nonzero error-free-sum residual rejects before intended contact auditing (e.g. 2^-90 + 1). Accepted intended positions equal that exact translation. Zero offset components preserve source coordinate bits. Each nonzero component must remain physically resolved under the existing local feature*2e-6 rounding and feature*1e8 coordinate limits. The same physical triangle index sets must survive translation.",
+      "Both complete intended-f64 and published-f32 meshes undergo existing contact validation, with the same bounded two-million pair policy. No contact exception or automatic snapping. Copies are separate topology; no new wall, bridge, weld or cap is inferred.",
+      "Face roles faces=copies, copies, source(selected originals), untouched(other originals). Edge/vertex copies include all new copied entities and rim includes only copied selected-boundary entities. Existing source names stay on original identities. Revision-scoped named references and existing output budgets apply.",
+      "Independent copy_face_region_v1 suffix follows attributed_boolean_solid_v1. Typed guards cover direct/selected/program/nested body/Boolean/historical and abandoned use. Conditional asset flags cover retained and unreferenced embedded documents. Native versions and old operations remain unchanged."
+    ],
+    "face_roles": [
+      "faces",
+      "copies",
+      "source",
+      "untouched"
+    ],
+    "edge_roles": [
+      "copies",
+      "rim"
+    ],
+    "vertex_roles": [
+      "copies",
+      "rim"
+    ],
+    "example": {
+      "kind": "copy_face_region",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "offset": [
+          0,
+          0,
+          0.5
+        ]
+      }
+    },
+    "program_edit_example": {
+      "kind": "copy_face_region",
+      "offset": [
+        0,
+        0,
+        {
+          "parameter": "lift"
+        }
+      ]
+    },
+    "example_context": "Illustrative direct IDs only; use an existing revision-scoped face domain or count-checked program target.",
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "selected_physical_triangles": 2048,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_physical_triangles": 8192,
+      "result_faces": 8192,
+      "result_vertices": 32768,
+      "result_edges": 65536,
+      "result_physical_triangles": 16384,
+      "max_selected_face_corners": 64,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    }
   }
 }

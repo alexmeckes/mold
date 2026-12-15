@@ -21,6 +21,14 @@ pub enum Goal {
     PreserveAttributes {
         target: program::Target,
     },
+    /// Preserve represented boundary and authored face/corner channels across regeneration.
+    PreserveFaceAttributes {
+        target: program::Target,
+    },
+    /// Preserve one semantic face's represented oriented boundary across regeneration.
+    PreserveFaceBoundary {
+        target: program::Target,
+    },
     SampledGap {
         pairs: Vec<[program_surface_control::Sample<program::Target, f32>; 2]>,
         min: f64,
@@ -95,6 +103,131 @@ fn attributes_equal(a: &PolyMesh, b: &PolyMesh, e: EntityRef) -> bool {
         }
     }
 }
+type FaceRings<T> = std::collections::BTreeMap<Option<String>, Vec<T>>;
+
+fn selected_face<'a>(
+    content: &'a Content,
+    target: &program::Target,
+) -> Result<(FaceId, &'a mesh_model::PolyFace)> {
+    let selection = target.resolve(content, "preserve_face")?;
+    match selection.entities.as_slice() {
+        [EntityRef::Face(id)] => content.mesh.faces.get(id).map(|face| (*id, face)),
+        _ => None,
+    }
+    .ok_or_else(|| {
+        DocumentError::Invalid("face preservation target requires exactly one face".into())
+    })
+}
+
+/// Existing face bounds cap traversal at 16 holes and 1024 corners.
+fn face_rings<T>(
+    face: &mesh_model::PolyFace,
+    mut corner: impl FnMut(usize) -> Result<T>,
+) -> Result<FaceRings<T>> {
+    let mut rings = FaceRings::new();
+    for (index, range) in model(face.ring_ranges())?.into_iter().enumerate() {
+        let key = if index == 0 {
+            None
+        } else {
+            Some(face.hole_names[index - 1].clone())
+        };
+        rings.insert(key, range.map(&mut corner).collect::<Result<Vec<_>>>()?);
+    }
+    Ok(rings)
+}
+fn corner_position(
+    content: &Content,
+    face: &mesh_model::PolyFace,
+    corner: usize,
+) -> Result<[f32; 3]> {
+    let point = content
+        .mesh
+        .vertices
+        .get(&face.vertices[corner])
+        .copied()
+        .ok_or_else(|| {
+            DocumentError::Invalid("face boundary references a missing vertex".into())
+        })?;
+    if point.iter().any(|value| !value.is_finite()) {
+        return Err(DocumentError::Invalid(
+            "face boundary positions must be finite".into(),
+        ));
+    }
+    Ok(point)
+}
+fn face_boundary(content: &Content, target: &program::Target) -> Result<FaceRings<[f32; 3]>> {
+    let (_, face) = selected_face(content, target)?;
+    face_rings(face, |corner| corner_position(content, face, corner))
+}
+
+/// Exact winding-preserving equality modulo cyclic start, including repeated points.
+/// Each ring has at most 64 corners, bounding comparison at 64 squared pairs.
+fn same_oriented_ring<T: PartialEq>(base: &[T], candidate: &[T]) -> bool {
+    base.len() == candidate.len()
+        && candidate.iter().enumerate().any(|(start, point)| {
+            *point == base[0]
+                && base
+                    .iter()
+                    .enumerate()
+                    .all(|(offset, point)| *point == candidate[(start + offset) % candidate.len()])
+        })
+}
+
+#[derive(PartialEq)]
+struct AuthoredCorner {
+    position: [f32; 3],
+    uv0_bits: [u32; 2],
+    uv1_bits: Option<[u32; 2]>,
+    rgba_bits: Option<[u32; 4]>,
+}
+struct FaceAttributes {
+    rings: FaceRings<AuthoredCorner>,
+    material: u32,
+    shading: mesh_model::FaceShading,
+    uv1_present: bool,
+    rgba_present: bool,
+}
+fn face_attributes(content: &Content, target: &program::Target) -> Result<FaceAttributes> {
+    let (id, face) = selected_face(content, target)?;
+    let uv1 = content.mesh.game_attributes.uv1.get(&id);
+    let rgba = content.mesh.game_attributes.colors.get(&id);
+    if face.corner_uvs.len() != face.vertices.len()
+        || face
+            .corner_uvs
+            .iter()
+            .flatten()
+            .any(|value| !value.is_finite())
+        || uv1.is_some_and(|values| {
+            values.len() != face.vertices.len()
+                || values.iter().flatten().any(|value| !value.is_finite())
+        })
+        || rgba.is_some_and(|values| {
+            values.len() != face.vertices.len()
+                || values
+                    .iter()
+                    .flatten()
+                    .any(|value| !value.is_finite() || !(0.0..=1.0).contains(value))
+        })
+    {
+        return Err(DocumentError::Invalid("face attributes require one finite UV0/optional UV1/RGBA value per corner, with RGBA in 0..1".into()));
+    }
+    let rings = face_rings(face, |corner| {
+        Ok(AuthoredCorner {
+            position: corner_position(content, face, corner)?,
+            uv0_bits: face.corner_uvs[corner].map(f32::to_bits),
+            uv1_bits: uv1.map(|values| values[corner].map(f32::to_bits)),
+            rgba_bits: rgba.map(|values| values[corner].map(f32::to_bits)),
+        })
+    })?;
+    Ok(FaceAttributes {
+        rings,
+        material: face.material,
+        shading: face.shading,
+        uv1_present: uv1.is_some(),
+        rgba_present: rgba.is_some(),
+    })
+}
+
 /// Validate authored scalar/resource bounds before running transaction geometry.
 pub fn validate(goals: &[Goal]) -> Result<()> {
     if goals.len() > 128 {
@@ -105,6 +238,17 @@ pub fn validate(goals: &[Goal]) -> Result<()> {
             Goal::PinnedVertices {
                 max_displacement, ..
             } => bound(*max_displacement)?,
+            Goal::PreserveFaceBoundary { target } | Goal::PreserveFaceAttributes { target } => {
+                if target.entity_kind != EntityKind::Face
+                    || target.min_count != 1
+                    || target.max_count != 1
+                {
+                    return Err(DocumentError::Invalid(
+                        "face preservation requires a face target with min_count=max_count=1"
+                            .into(),
+                    ));
+                }
+            }
             Goal::FiniteBendingImprovement { min_reduction, .. } => bound(*min_reduction)?,
             Goal::SampledGap { pairs, min, max } => {
                 bound(*min)?;
@@ -135,7 +279,8 @@ pub fn validate(goals: &[Goal]) -> Result<()> {
     }
     Ok(())
 }
-/// Targets resolve against the transaction base. Missing candidate entities fail assertions.
+/// Existing goals resolve base targets; semantic face goals resolve independently on both states.
+/// Missing candidate entities fail assertions.
 pub fn evaluate(before: &Content, after: &Content, goals: &[Goal]) -> Result<GuardReport> {
     validate(goals)?;
     let mut results = vec![];
@@ -184,6 +329,60 @@ pub fn evaluate(before: &Content, after: &Content, goals: &[Goal]) -> Result<Gua
                     t == [*vertices, *edges, *faces, *components, *closed_components],
                     t.map(|x| x as f64).to_vec(),
                     "candidate whole-mesh topology".into(),
+                )
+            }
+            Goal::PreserveFaceBoundary { target } => {
+                let base = face_boundary(before, target)?;
+                let candidate = face_boundary(after, target)?;
+                let matched = base
+                    .iter()
+                    .filter(|(name, points)| {
+                        candidate
+                            .get(*name)
+                            .is_some_and(|other| same_oriented_ring(points, other))
+                    })
+                    .count();
+                let base_corners: usize = base.values().map(Vec::len).sum();
+                let candidate_corners: usize = candidate.values().map(Vec::len).sum();
+                (
+                    base.len() == candidate.len() && matched == base.len(),
+                    vec![base.len() as f64, candidate.len() as f64, base_corners as f64, candidate_corners as f64, matched as f64],
+                    "exact represented oriented face boundaries; independently resolved semantic targets; measured base/candidate ring counts, base/candidate corner counts, matched rings; no ID preservation claim".into(),
+                )
+            }
+            Goal::PreserveFaceAttributes { target } => {
+                let base = face_attributes(before, target)?;
+                let candidate = face_attributes(after, target)?;
+                let matched = base
+                    .rings
+                    .iter()
+                    .filter(|(name, corners)| {
+                        candidate
+                            .rings
+                            .get(*name)
+                            .is_some_and(|other| same_oriented_ring(corners, other))
+                    })
+                    .count();
+                let material = base.material == candidate.material;
+                let shading = base.shading == candidate.shading;
+                let uv1 = base.uv1_present == candidate.uv1_present;
+                let rgba = base.rgba_present == candidate.rgba_present;
+                let rings_match = matched == base.rings.len() && matched == candidate.rings.len();
+                let measured = vec![
+                    base.rings.len() as f64,
+                    candidate.rings.len() as f64,
+                    base.rings.values().map(Vec::len).sum::<usize>() as f64,
+                    candidate.rings.values().map(Vec::len).sum::<usize>() as f64,
+                    matched as f64,
+                    f64::from(material),
+                    f64::from(shading),
+                    f64::from(uv1),
+                    f64::from(rgba),
+                ];
+                (
+                    rings_match && material && shading && uv1 && rgba,
+                    measured,
+                    "oriented face rings with exact corner positions and bitwise UV0/UV1/RGBA, material and shading".into(),
                 )
             }
             Goal::PreserveAttributes { target } => {

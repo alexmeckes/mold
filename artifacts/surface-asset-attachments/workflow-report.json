@@ -1,0 +1,1394 @@
+{
+  "status": "pass",
+  "optimization": "paused",
+  "checks": {
+    "baseline_geometry": {
+      "authored_intervals": 12,
+      "authored_stations": 13,
+      "fasteners": 6,
+      "source_errors": {
+        "cover": 1.1226833462885111e-07,
+        "fastener": 1.4901161138336505e-09,
+        "bracket": 2.980232241545089e-09
+      },
+      "volume_errors": {
+        "cover": 4.480221427183295e-08,
+        "fastener": 4.291534467203151e-11,
+        "bracket": 8.058548099654228e-11
+      },
+      "contact_checks": {
+        "fasteners[0]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 2.9976021664879227e-15,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 4.340373616074089e-09,
+          "authored_normal_error": 5.802601937832108e-08,
+          "face": 129,
+          "contact_vertices": [
+            8,
+            5,
+            9
+          ],
+          "normal_vertices": [
+            8,
+            5,
+            9
+          ]
+        },
+        "fasteners[1]": {
+          "barycentric_error": 5.551115123125783e-17,
+          "reconstruction_error": 1.1102230246251565e-16,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 4.340373616074089e-09,
+          "authored_normal_error": 5.802601937832108e-08,
+          "face": 130,
+          "contact_vertices": [
+            8,
+            9,
+            12
+          ],
+          "normal_vertices": [
+            8,
+            9,
+            12
+          ]
+        },
+        "fasteners[2]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 3.219646771412954e-15,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 1.4676464821228308e-08,
+          "authored_normal_error": 3.281417136624665e-08,
+          "face": 137,
+          "contact_vertices": [
+            24,
+            21,
+            25
+          ],
+          "normal_vertices": [
+            24,
+            21,
+            25
+          ]
+        },
+        "fasteners[3]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 2.220446049250313e-16,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 1.4676464599183703e-08,
+          "authored_normal_error": 3.281417136624665e-08,
+          "face": 138,
+          "contact_vertices": [
+            24,
+            25,
+            28
+          ],
+          "normal_vertices": [
+            24,
+            25,
+            28
+          ]
+        },
+        "fasteners[4]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 1.887379141862766e-15,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 8.639612247840489e-09,
+          "authored_normal_error": 8.19789963690809e-08,
+          "face": 145,
+          "contact_vertices": [
+            40,
+            37,
+            41
+          ],
+          "normal_vertices": [
+            40,
+            37,
+            41
+          ]
+        },
+        "fasteners[5]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 1.6653345369377348e-16,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 8.63961180375128e-09,
+          "authored_normal_error": 8.19789963690809e-08,
+          "face": 146,
+          "contact_vertices": [
+            40,
+            41,
+            44
+          ],
+          "normal_vertices": [
+            40,
+            41,
+            44
+          ]
+        },
+        "mount": {
+          "barycentric_error": 1.1102230246251565e-16,
+          "reconstruction_error": 1.1102230246251565e-16,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 2.745008331750398e-09,
+          "authored_normal_error": 6.118656600828665e-08,
+          "face": 142,
+          "contact_vertices": [
+            32,
+            33,
+            36
+          ],
+          "normal_vertices": [
+            32,
+            33,
+            36
+          ]
+        }
+      },
+      "world_corner_errors": {
+        "fasteners[0]": 6.356324910861133e-08,
+        "fasteners[1]": 6.356324910861133e-08,
+        "fasteners[2]": 2.5182962382075402e-08,
+        "fasteners[3]": 2.5182962382075402e-08,
+        "fasteners[4]": 6.837783361746119e-08,
+        "fasteners[5]": 6.837783361746119e-08,
+        "bracket": 3.430326811493245e-08
+      },
+      "world_bound_errors": {
+        "fasteners[0]": 6.319961398659757e-08,
+        "fasteners[1]": 6.319961398659757e-08,
+        "fasteners[2]": 2.5182962382075402e-08,
+        "fasteners[3]": 2.5182962382075402e-08,
+        "fasteners[4]": 6.226356008554035e-08,
+        "fasteners[5]": 6.226356008554035e-08,
+        "bracket": 3.411701926525623e-08
+      },
+      "independent_facet_footprint_margins": {
+        "fasteners[0]": {
+          "facet": 1,
+          "x_margin": 0.11793490992885025,
+          "footprint_half_x": 0.056637645704179396
+        },
+        "fasteners[1]": {
+          "facet": 1,
+          "x_margin": 0.11793490992885025,
+          "footprint_half_x": 0.056637645704179396
+        },
+        "fasteners[2]": {
+          "facet": 5,
+          "x_margin": 0.17,
+          "footprint_half_x": 0.0599616679010186
+        },
+        "fasteners[3]": {
+          "facet": 5,
+          "x_margin": 0.17,
+          "footprint_half_x": 0.0599616679010186
+        },
+        "fasteners[4]": {
+          "facet": 9,
+          "x_margin": 0.13380562932789752,
+          "footprint_half_x": 0.058028535218807756
+        },
+        "fasteners[5]": {
+          "facet": 9,
+          "x_margin": 0.13380562932789752,
+          "footprint_half_x": 0.058028535218807756
+        },
+        "bracket": {
+          "facet": 7,
+          "x_margin": 0.16759598549273963,
+          "footprint_half_x": 0.07953623107740547
+        }
+      },
+      "part_audits": {
+        "cover": {
+          "counts": [
+            52,
+            148,
+            98
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.6612010992089653
+        },
+        "fastener": {
+          "counts": [
+            8,
+            12,
+            6
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.0014399999570846554
+        },
+        "bracket": {
+          "counts": [
+            8,
+            12,
+            6
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.004223999919414519
+        }
+      },
+      "expected_selected_gaps": [
+        0.06,
+        0.1
+      ],
+      "overall_bounds": [
+        [
+          -2.0163116455078125,
+          -1.0,
+          -0.03652295842766762
+        ],
+        [
+          2.0163116455078125,
+          1.0,
+          0.6865983309338103
+        ]
+      ]
+    },
+    "baseline_glb": {
+      "bytes": 23312,
+      "meshes": 3,
+      "sha256": "23c4e7c4ab6440645afa2e431de2ab8fb46a0c0183d8318fb6fb4445e996d8e4",
+      "shared_fastener_mesh": 2,
+      "fastener_nodes": 6,
+      "source_position_errors": {
+        "bracket": 0.0,
+        "cover": 0.0,
+        "fastener": 0.0
+      }
+    },
+    "baseline_selected_clearance": {
+      "asset_id": "5b6bf0b396d82202589ee292943bfe8f",
+      "instance_sources": {
+        "bracket": {
+          "document_id": "812a7e9dd358b2099ef084ea0b361a14",
+          "part": "bracket",
+          "part_revision": 1
+        },
+        "cover": {
+          "document_id": "77cdf2ab0f5bc9fbc80385feeb7380e9",
+          "part": "cover",
+          "part_revision": 1
+        },
+        "fasteners[0]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[1]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[2]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[3]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[4]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[5]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        }
+      },
+      "report": {
+        "all_clear": true,
+        "containment_triangle_tests": 1424,
+        "executor": "cpu_diagnostic",
+        "pairs": [
+          {
+            "classification": "separated",
+            "clearance_pass": true,
+            "comparison_guard": 5.730702370976282e-14,
+            "contact_kind": null,
+            "diagnostic": "approximate finite surface distance; threshold within comparison guard remains indeterminate",
+            "distance_approximate": true,
+            "first": "cover",
+            "first_inside_second": false,
+            "minimum_clearance": 0.05,
+            "minimum_surface_distance": 0.05999998769894979,
+            "second": "fasteners[0]",
+            "second_inside_first": false,
+            "witnesses": [
+              {
+                "face": 129,
+                "instance": "cover",
+                "triangle": 78
+              },
+              {
+                "face": 10,
+                "instance": "fasteners[0]",
+                "triangle": 2
+              }
+            ]
+          },
+          {
+            "classification": "separated",
+            "clearance_pass": true,
+            "comparison_guard": 5.730702370976282e-14,
+            "contact_kind": null,
+            "diagnostic": "approximate finite surface distance; threshold within comparison guard remains indeterminate",
+            "distance_approximate": true,
+            "first": "cover",
+            "first_inside_second": false,
+            "minimum_clearance": 0.09,
+            "minimum_surface_distance": 0.09999999456697006,
+            "second": "bracket",
+            "second_inside_first": false,
+            "witnesses": [
+              {
+                "face": 141,
+                "instance": "cover",
+                "triangle": 90
+              },
+              {
+                "face": 9,
+                "instance": "bracket",
+                "triangle": 0
+              }
+            ]
+          }
+        ],
+        "triangle_pairs_tested": 2400
+      },
+      "revision": 1
+    },
+    "curvature_preview_no_publication": {
+      "asset_id": "5b6bf0b396d82202589ee292943bfe8f",
+      "backend": "explicit-reference",
+      "changes": {
+        "added_instances": [],
+        "affected_parts": [
+          "cover"
+        ],
+        "changed_sockets": [
+          "cover.mount"
+        ],
+        "moved_instances": [
+          "fasteners[0]",
+          "fasteners[1]",
+          "fasteners[2]",
+          "fasteners[3]",
+          "fasteners[4]",
+          "fasteners[5]",
+          "bracket"
+        ],
+        "path_patterns": {},
+        "removed_instances": [],
+        "socket_changes": [
+          {
+            "part": "cover",
+            "socket": "mount"
+          }
+        ],
+        "surface_patterns": {
+          "fasteners": {
+            "asset_id": "5b6bf0b396d82202589ee292943bfe8f",
+            "coordinate_space": "target_part_local",
+            "entity_scope": "unpublished_asset_candidate",
+            "instance_document_id": "107d9afe01985164364ce5d7a6123f79",
+            "instance_part": "fastener",
+            "instance_revision": 1,
+            "pattern": "fasteners",
+            "revision": 2,
+            "samples": [
+              {
+                "contact": {
+                  "ambiguous": false,
+                  "barycentric": [
+                    0.17500000000000127,
+                    0.16737369903287092,
+                    0.6576263009671278
+                  ],
+                  "face": 427,
+                  "feature_candidates": 0,
+                  "feature_vertices": [],
+                  "normal": [
+                    -0.5034780580293694,
+                    0.0,
+                    0.864008012163646
+                  ],
+                  "normal_disagreement": 0.0,
+                  "normal_face": 427,
+                  "normal_triangle": 74,
+                  "point": [
+                    -1.5,
+                    -0.65,
+                    0.3873481284703222
+                  ],
+                  "triangle": 74
+                },
+                "contact_vertices": [
+                  306,
+                  303,
+                  307
+                ],
+                "coordinate_space": "target_part_local",
+                "frame": {
+                  "rotation": [
+                    [
+                      0.8640080094337463,
+                      0.0,
+                      -0.5034780502319336
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      0.5034780502319336,
+                      0.0,
+                      0.8640080094337463
+                    ]
+                  ],
+                  "translation": [
+                    -1.530208706855774,
+                    -0.6499999761581421,
+                    0.4391885995864868
+                  ]
+                },
+                "frame_space": "asset",
+                "index": 0,
+                "instance": "fasteners[0]",
+                "normal_vertices": [
+                  306,
+                  303,
+                  307
+                ],
+                "origin": [
+                  -1.5,
+                  -0.65,
+                  2.0
+                ]
+              },
+              {
+                "contact": {
+                  "ambiguous": false,
+                  "barycentric": [
+                    0.34237369903287185,
+                    0.175,
+                    0.4826263009671281
+                  ],
+                  "face": 428,
+                  "feature_candidates": 0,
+                  "feature_vertices": [],
+                  "normal": [
+                    -0.5034780580293694,
+                    0.0,
+                    0.864008012163646
+                  ],
+                  "normal_disagreement": 0.0,
+                  "normal_face": 428,
+                  "normal_triangle": 75,
+                  "point": [
+                    -1.5,
+                    0.65,
+                    0.3873481284703222
+                  ],
+                  "triangle": 75
+                },
+                "contact_vertices": [
+                  306,
+                  307,
+                  310
+                ],
+                "coordinate_space": "target_part_local",
+                "frame": {
+                  "rotation": [
+                    [
+                      0.8640080094337463,
+                      0.0,
+                      -0.5034780502319336
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      0.5034780502319336,
+                      0.0,
+                      0.8640080094337463
+                    ]
+                  ],
+                  "translation": [
+                    -1.530208706855774,
+                    0.6499999761581421,
+                    0.4391885995864868
+                  ]
+                },
+                "frame_space": "asset",
+                "index": 1,
+                "instance": "fasteners[1]",
+                "normal_vertices": [
+                  306,
+                  307,
+                  310
+                ],
+                "origin": [
+                  -1.5,
+                  0.65,
+                  2.0
+                ]
+              },
+              {
+                "contact": {
+                  "ambiguous": false,
+                  "barycentric": [
+                    0.17499999999999938,
+                    0.3048423791183616,
+                    0.520157620881639
+                  ],
+                  "face": 435,
+                  "feature_candidates": 0,
+                  "feature_vertices": [],
+                  "normal": [
+                    -0.0594962011963784,
+                    0.0,
+                    0.9982285319721131
+                  ],
+                  "normal_disagreement": 0.0,
+                  "normal_face": 435,
+                  "normal_triangle": 82,
+                  "point": [
+                    -0.17,
+                    -0.65,
+                    0.7798677182030234
+                  ],
+                  "triangle": 82
+                },
+                "contact_vertices": [
+                  322,
+                  319,
+                  323
+                ],
+                "coordinate_space": "target_part_local",
+                "frame": {
+                  "rotation": [
+                    [
+                      0.9982285499572754,
+                      0.0,
+                      -0.0594962015748024
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      0.0594962015748024,
+                      0.0,
+                      0.9982285499572754
+                    ]
+                  ],
+                  "translation": [
+                    -0.17356976866722107,
+                    -0.6499999761581421,
+                    0.8397614359855652
+                  ]
+                },
+                "frame_space": "asset",
+                "index": 2,
+                "instance": "fasteners[2]",
+                "normal_vertices": [
+                  322,
+                  319,
+                  323
+                ],
+                "origin": [
+                  -0.17,
+                  -0.65,
+                  2.0
+                ]
+              },
+              {
+                "contact": {
+                  "ambiguous": false,
+                  "barycentric": [
+                    0.47984237911836247,
+                    0.17499999999999996,
+                    0.3451576208816376
+                  ],
+                  "face": 436,
+                  "feature_candidates": 0,
+                  "feature_vertices": [],
+                  "normal": [
+                    -0.0594962011963784,
+                    0.0,
+                    0.9982285319721131
+                  ],
+                  "normal_disagreement": 0.0,
+                  "normal_face": 436,
+                  "normal_triangle": 83,
+                  "point": [
+                    -0.17,
+                    0.65,
+                    0.7798677182030234
+                  ],
+                  "triangle": 83
+                },
+                "contact_vertices": [
+                  322,
+                  323,
+                  326
+                ],
+                "coordinate_space": "target_part_local",
+                "frame": {
+                  "rotation": [
+                    [
+                      0.9982285499572754,
+                      0.0,
+                      -0.0594962015748024
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      0.0594962015748024,
+                      0.0,
+                      0.9982285499572754
+                    ]
+                  ],
+                  "translation": [
+                    -0.17356976866722107,
+                    0.6499999761581421,
+                    0.8397614359855652
+                  ]
+                },
+                "frame_space": "asset",
+                "index": 3,
+                "instance": "fasteners[3]",
+                "normal_vertices": [
+                  322,
+                  323,
+                  326
+                ],
+                "origin": [
+                  -0.17,
+                  0.65,
+                  2.0
+                ]
+              },
+              {
+                "contact": {
+                  "ambiguous": false,
+                  "barycentric": [
+                    0.17500000000000082,
+                    0.4434858058442911,
+                    0.3815141941557081
+                  ],
+                  "face": 443,
+                  "feature_candidates": 0,
+                  "feature_vertices": [],
+                  "normal": [
+                    0.4012811276037962,
+                    0.0,
+                    0.9159549424666181
+                  ],
+                  "normal_disagreement": 0.0,
+                  "normal_face": 443,
+                  "normal_triangle": 90,
+                  "point": [
+                    1.18,
+                    -0.65,
+                    0.5436666154770333
+                  ],
+                  "triangle": 90
+                },
+                "contact_vertices": [
+                  338,
+                  335,
+                  339
+                ],
+                "coordinate_space": "target_part_local",
+                "frame": {
+                  "rotation": [
+                    [
+                      0.9159549474716187,
+                      0.0,
+                      0.40128111839294434
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      -0.40128111839294434,
+                      0.0,
+                      0.9159549474716187
+                    ]
+                  ],
+                  "translation": [
+                    1.204076886177063,
+                    -0.6499999761581421,
+                    0.5986239314079285
+                  ]
+                },
+                "frame_space": "asset",
+                "index": 4,
+                "instance": "fasteners[4]",
+                "normal_vertices": [
+                  338,
+                  335,
+                  339
+                ],
+                "origin": [
+                  1.18,
+                  -0.65,
+                  2.0
+                ]
+              },
+              {
+                "contact": {
+                  "ambiguous": false,
+                  "barycentric": [
+                    0.6184858058442906,
+                    0.17500000000000002,
+                    0.2065141941557095
+                  ],
+                  "face": 444,
+                  "feature_candidates": 0,
+                  "feature_vertices": [],
+                  "normal": [
+                    0.4012811276037962,
+                    0.0,
+                    0.9159549424666181
+                  ],
+                  "normal_disagreement": 0.0,
+                  "normal_face": 444,
+                  "normal_triangle": 91,
+                  "point": [
+                    1.18,
+                    0.65,
+                    0.5436666154770331
+                  ],
+                  "triangle": 91
+                },
+                "contact_vertices": [
+                  338,
+                  339,
+                  342
+                ],
+                "coordinate_space": "target_part_local",
+                "frame": {
+                  "rotation": [
+                    [
+                      0.9159549474716187,
+                      0.0,
+                      0.40128111839294434
+                    ],
+                    [
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      -0.40128111839294434,
+                      0.0,
+                      0.9159549474716187
+                    ]
+                  ],
+                  "translation": [
+                    1.204076886177063,
+                    0.6499999761581421,
+                    0.5986239314079285
+                  ]
+                },
+                "frame_space": "asset",
+                "index": 5,
+                "instance": "fasteners[5]",
+                "normal_vertices": [
+                  338,
+                  339,
+                  342
+                ],
+                "origin": [
+                  1.18,
+                  0.65,
+                  2.0
+                ]
+              }
+            ],
+            "source_document_id": "77cdf2ab0f5bc9fbc80385feeb7380e9",
+            "source_revision": 2,
+            "target": {
+              "frame": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "part": "cover",
+              "target": {
+                "entity_kind": "face",
+                "max_count": 96,
+                "min_count": 96,
+                "source": {
+                  "kind": "output",
+                  "role": "outer_walls",
+                  "step": "cover"
+                }
+              }
+            }
+          }
+        },
+        "surface_sockets": [
+          {
+            "contact": {
+              "ambiguous": false,
+              "barycentric": [
+                0.5284320947481338,
+                0.43499999999999994,
+                0.03656790525186629
+              ],
+              "face": 440,
+              "feature_candidates": 0,
+              "feature_vertices": [],
+              "normal": [
+                0.17737936591773373,
+                0.0,
+                0.9841425509277721
+              ],
+              "normal_disagreement": 0.0,
+              "normal_face": 440,
+              "normal_triangle": 87,
+              "point": [
+                0.52,
+                0.13,
+                0.7390157100493631
+              ],
+              "triangle": 87
+            },
+            "contact_vertices": [
+              330,
+              331,
+              334
+            ],
+            "coordinate_space": "target_part_local",
+            "definition": {
+              "ambiguity": "reject",
+              "forward": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "max_distance": 3.0,
+              "name": "mount",
+              "normal_offset": {
+                "kind": "literal",
+                "value": 0.08
+              },
+              "normal_policy": "hit_triangle",
+              "part": "cover",
+              "projection": {
+                "direction": [
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                "kind": "directional"
+              },
+              "roll": {
+                "kind": "literal",
+                "value": 0.0
+              },
+              "sample": [
+                0.52,
+                0.13,
+                2.0
+              ],
+              "target": {
+                "entity_kind": "face",
+                "max_count": 96,
+                "min_count": 96,
+                "source": {
+                  "kind": "output",
+                  "role": "outer_walls",
+                  "step": "cover"
+                }
+              },
+              "tolerance": 1e-05
+            },
+            "entity_scope": "unpublished_asset_candidate",
+            "frame": {
+              "rotation": [
+                [
+                  0.984142541885376,
+                  0.0,
+                  0.17737936973571777
+                ],
+                [
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                [
+                  -0.17737936973571777,
+                  0.0,
+                  0.984142541885376
+                ]
+              ],
+              "translation": [
+                0.5341903567314148,
+                0.12999999523162842,
+                0.8177471160888672
+              ]
+            },
+            "frame_space": "part_local",
+            "normal_vertices": [
+              330,
+              331,
+              334
+            ],
+            "source_document_id": "77cdf2ab0f5bc9fbc80385feeb7380e9",
+            "source_revision": 2
+          }
+        ]
+      },
+      "diagnostic": null,
+      "revision": 1,
+      "valid": true
+    },
+    "edited_geometry": {
+      "authored_intervals": 12,
+      "authored_stations": 13,
+      "fasteners": 6,
+      "source_errors": {
+        "cover": 6.491258375262987e-08,
+        "fastener": 1.4901161138336505e-09,
+        "bracket": 2.980232241545089e-09
+      },
+      "volume_errors": {
+        "cover": 4.4369372620423064e-08,
+        "fastener": 4.291534467203151e-11,
+        "bracket": 8.058548099654228e-11
+      },
+      "contact_checks": {
+        "fasteners[0]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 2.55351295663786e-15,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 1.786000114467612e-08,
+          "authored_normal_error": 6.76872143889895e-08,
+          "face": 427,
+          "contact_vertices": [
+            306,
+            303,
+            307
+          ],
+          "normal_vertices": [
+            306,
+            303,
+            307
+          ]
+        },
+        "fasteners[1]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 1.1102230246251565e-16,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 1.786000114467612e-08,
+          "authored_normal_error": 6.76872143889895e-08,
+          "face": 428,
+          "contact_vertices": [
+            306,
+            307,
+            310
+          ],
+          "normal_vertices": [
+            306,
+            307,
+            310
+          ]
+        },
+        "fasteners[2]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 1.2212453270876722e-15,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 1.3725636516248585e-08,
+          "authored_normal_error": 4.524127797389532e-08,
+          "face": 435,
+          "contact_vertices": [
+            322,
+            319,
+            323
+          ],
+          "normal_vertices": [
+            322,
+            319,
+            323
+          ]
+        },
+        "fasteners[3]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 1.1102230246251565e-16,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 1.3725636516248585e-08,
+          "authored_normal_error": 4.524127797389532e-08,
+          "face": 436,
+          "contact_vertices": [
+            322,
+            323,
+            326
+          ],
+          "normal_vertices": [
+            322,
+            323,
+            326
+          ]
+        },
+        "fasteners[4]": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 1.6653345369377348e-15,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 1.436077134986391e-08,
+          "authored_normal_error": 4.025301497678768e-08,
+          "face": 443,
+          "contact_vertices": [
+            338,
+            335,
+            339
+          ],
+          "normal_vertices": [
+            338,
+            335,
+            339
+          ]
+        },
+        "fasteners[5]": {
+          "barycentric_error": 1.1102230246251565e-16,
+          "reconstruction_error": 2.220446049250313e-16,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 1.4360771571908515e-08,
+          "authored_normal_error": 4.025301497678768e-08,
+          "face": 444,
+          "contact_vertices": [
+            338,
+            339,
+            342
+          ],
+          "normal_vertices": [
+            338,
+            339,
+            342
+          ]
+        },
+        "mount": {
+          "barycentric_error": 0.0,
+          "reconstruction_error": 1.3877787807814457e-16,
+          "represented_normal_error": 0.0,
+          "authored_contact_error": 1.7319118139624834e-08,
+          "authored_normal_error": 5.792888330136137e-08,
+          "face": 440,
+          "contact_vertices": [
+            330,
+            331,
+            334
+          ],
+          "normal_vertices": [
+            330,
+            331,
+            334
+          ]
+        }
+      },
+      "world_corner_errors": {
+        "fasteners[0]": 3.0311373577784906e-08,
+        "fasteners[1]": 3.0311373577784906e-08,
+        "fasteners[2]": 2.5182962382075402e-08,
+        "fasteners[3]": 2.5182962382075402e-08,
+        "fasteners[4]": 2.662437337264123e-08,
+        "fasteners[5]": 2.662437337264123e-08,
+        "bracket": 2.772085427871218e-08
+      },
+      "world_bound_errors": {
+        "fasteners[0]": 2.535259557845393e-08,
+        "fasteners[1]": 2.535259557845393e-08,
+        "fasteners[2]": 2.5182962382075402e-08,
+        "fasteners[3]": 2.5182962382075402e-08,
+        "fasteners[4]": 2.5182962382075402e-08,
+        "fasteners[5]": 2.5182962382075402e-08,
+        "bracket": 2.652648634082766e-08
+      },
+      "independent_facet_footprint_margins": {
+        "fasteners[0]": {
+          "facet": 1,
+          "x_margin": 0.1115044059479322,
+          "footprint_half_x": 0.05184047836324138
+        },
+        "fasteners[1]": {
+          "facet": 1,
+          "x_margin": 0.1115044059479322,
+          "footprint_half_x": 0.05184047836324138
+        },
+        "fasteners[2]": {
+          "facet": 5,
+          "x_margin": 0.16999999999999998,
+          "footprint_half_x": 0.05989371208011438
+        },
+        "fasteners[3]": {
+          "facet": 5,
+          "x_margin": 0.16999999999999998,
+          "footprint_half_x": 0.05989371208011438
+        },
+        "fasteners[4]": {
+          "facet": 9,
+          "x_margin": 0.12861090976972567,
+          "footprint_half_x": 0.05495729760609112
+        },
+        "fasteners[5]": {
+          "facet": 9,
+          "x_margin": 0.12861090976972567,
+          "footprint_half_x": 0.05495729760609112
+        },
+        "bracket": {
+          "facet": 7,
+          "x_margin": 0.16571701078209045,
+          "footprint_half_x": 0.07873140323894519
+        }
+      },
+      "part_audits": {
+        "cover": {
+          "counts": [
+            52,
+            148,
+            98
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.6961643197671201
+        },
+        "fastener": {
+          "counts": [
+            8,
+            12,
+            6
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.0014399999570846554
+        },
+        "bracket": {
+          "counts": [
+            8,
+            12,
+            6
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.004223999919414519
+        }
+      },
+      "expected_selected_gaps": [
+        0.06,
+        0.1
+      ],
+      "overall_bounds": [
+        [
+          -2.0238840579986572,
+          -1.0,
+          -0.03208664059638977
+        ],
+        [
+          2.0238840579986572,
+          1.0,
+          0.969717423973826
+        ]
+      ]
+    },
+    "edited_glb": {
+      "bytes": 23296,
+      "meshes": 3,
+      "sha256": "1ff4480359a98d02b86bd67b184d93b1ce3645842f7c05f7b16f0a69f11e052b",
+      "shared_fastener_mesh": 2,
+      "fastener_nodes": 6,
+      "source_position_errors": {
+        "bracket": 0.0,
+        "cover": 0.0,
+        "fastener": 0.0
+      }
+    },
+    "edited_selected_clearance": {
+      "asset_id": "5b6bf0b396d82202589ee292943bfe8f",
+      "instance_sources": {
+        "bracket": {
+          "document_id": "812a7e9dd358b2099ef084ea0b361a14",
+          "part": "bracket",
+          "part_revision": 1
+        },
+        "cover": {
+          "document_id": "77cdf2ab0f5bc9fbc80385feeb7380e9",
+          "part": "cover",
+          "part_revision": 2
+        },
+        "fasteners[0]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[1]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[2]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[3]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[4]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        },
+        "fasteners[5]": {
+          "document_id": "107d9afe01985164364ce5d7a6123f79",
+          "part": "fastener",
+          "part_revision": 1
+        }
+      },
+      "report": {
+        "all_clear": true,
+        "containment_triangle_tests": 1424,
+        "executor": "cpu_diagnostic",
+        "pairs": [
+          {
+            "classification": "separated",
+            "clearance_pass": true,
+            "comparison_guard": 5.752224461726477e-14,
+            "contact_kind": null,
+            "diagnostic": "approximate finite surface distance; threshold within comparison guard remains indeterminate",
+            "distance_approximate": true,
+            "first": "cover",
+            "first_inside_second": false,
+            "minimum_clearance": 0.05,
+            "minimum_surface_distance": 0.06000000314027168,
+            "second": "fasteners[0]",
+            "second_inside_first": false,
+            "witnesses": [
+              {
+                "face": 427,
+                "instance": "cover",
+                "triangle": 78
+              },
+              {
+                "face": 10,
+                "instance": "fasteners[0]",
+                "triangle": 2
+              }
+            ]
+          },
+          {
+            "classification": "separated",
+            "clearance_pass": true,
+            "comparison_guard": 5.752224461726477e-14,
+            "contact_kind": null,
+            "diagnostic": "approximate finite surface distance; threshold within comparison guard remains indeterminate",
+            "distance_approximate": true,
+            "first": "cover",
+            "first_inside_second": false,
+            "minimum_clearance": 0.09,
+            "minimum_surface_distance": 0.10000000625463233,
+            "second": "bracket",
+            "second_inside_first": false,
+            "witnesses": [
+              {
+                "face": 440,
+                "instance": "cover",
+                "triangle": 91
+              },
+              {
+                "face": 10,
+                "instance": "bracket",
+                "triangle": 2
+              }
+            ]
+          }
+        ],
+        "triangle_pairs_tested": 2400
+      },
+      "revision": 2
+    },
+    "unchanged_fastener_bracket_sources_mesh_ids_revision_exact": true,
+    "surface_projection_and_derived_socket_follow_curvature": true,
+    "one_undo_redo_exact": true,
+    "one_reopen_same_edit_exact": true
+  },
+  "binary_sha256": "a4101a900d97790ead346ef1de36db071a5c7617865d500ff5b3a7fb904ad91b",
+  "fixture_sha256": "9906e3c5072dc364a9434334663832662f1829284b77d7b683f2510d290526a6",
+  "driver_sha256": "9cf8f20c2d543bf22e70e845112db03485df115c32f2444643a2dc5bd70b8389",
+  "gates": {
+    "position_tolerance": 1e-05,
+    "barycentric_tolerance": 1e-12,
+    "volume_tolerance": 1e-06
+  },
+  "backend": {
+    "name": "explicit-reference",
+    "adapter": null
+  },
+  "limitations": [
+    "One capped faceted planar-arch cover; no analytic smooth-surface attachment or generic armor claim.",
+    "Six explicit directional samples, hit-triangle normals, zero roll, positive .06/.10 gaps; no welded/contact joints.",
+    "Two selected static clearance pairs only; no all-pairs, mechanical-fit or swept-motion certificate.",
+    "Explicit CPU reference construction and CPU inspection/clearance diagnostics; no GPU, performance or visual acceptance."
+  ],
+  "commands": 90,
+  "binary_unchanged": true
+}

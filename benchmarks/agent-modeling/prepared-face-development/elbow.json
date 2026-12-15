@@ -1,0 +1,151 @@
+{
+  "driver": "scripts/review_inspect_face_elbow.py",
+  "cli_sha256": "3a2e62d395dfeaf4233a74862fb44e9167cfdd2841964e6c57a539eb1a6f895f",
+  "tolerance": 2e-07,
+  "results": {
+    "reference": {
+      "executor": "explicit-reference",
+      "initial_revision": 1,
+      "published_revision": 2,
+      "initial_caps": {
+        "start_cap": {
+          "maximum_plane_distance": 0.0,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        },
+        "end_cap": {
+          "maximum_plane_distance": 3.6739405434313346e-17,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        }
+      },
+      "private_caps": {
+        "start_cap": {
+          "maximum_plane_distance": 0.0,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        },
+        "end_cap": {
+          "maximum_plane_distance": 4.85722573273506e-17,
+          "maximum_outer_radius_error": 2.370444780741554e-08,
+          "maximum_bore_radius_error": 2.3374938970532888e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 3.674849206352117e-08,
+          "maximum_analytic_bore_corner_error": 3.1463207529509616e-08,
+          "measured_vertices": 32
+        }
+      },
+      "published_caps_equal_private": true,
+      "private_reads_before_commit": 2,
+      "private_token_echo_exact": true,
+      "wrong_tangent_private_caps": {
+        "start_cap": {
+          "maximum_plane_distance": 0.0,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        },
+        "end_cap": {
+          "maximum_plane_distance": 0.008715588950416318,
+          "maximum_outer_radius_error": 1.4329313458016912e-08,
+          "maximum_bore_radius_error": 1.7251188449973753e-08,
+          "outward_normal_dot": 0.9961946943225766,
+          "maximum_analytic_outer_corner_error": 0.0087238924450736,
+          "maximum_analytic_bore_corner_error": 0.006106716586033249,
+          "measured_vertices": 32
+        }
+      },
+      "wrong_tangent_detected_and_discarded": true,
+      "published_revision_unchanged_after_discard": true,
+      "route": "compact prepare -> two bounded SDK inspect_face calls -> compact commit -> published face parity; no whole mesh/full preview",
+      "scope": "Stored annular cap corners, analytic planes/radii/station sets and outward normals; no interpolated wall or analytic-surface certification."
+    },
+    "gpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "initial_revision": 1,
+      "published_revision": 2,
+      "initial_caps": {
+        "start_cap": {
+          "maximum_plane_distance": 0.0,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        },
+        "end_cap": {
+          "maximum_plane_distance": 3.6739405434313346e-17,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        }
+      },
+      "private_caps": {
+        "start_cap": {
+          "maximum_plane_distance": 0.0,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        },
+        "end_cap": {
+          "maximum_plane_distance": 4.85722573273506e-17,
+          "maximum_outer_radius_error": 2.370444780741554e-08,
+          "maximum_bore_radius_error": 2.3374938970532888e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 3.674849206352117e-08,
+          "maximum_analytic_bore_corner_error": 3.1463207529509616e-08,
+          "measured_vertices": 32
+        }
+      },
+      "published_caps_equal_private": true,
+      "private_reads_before_commit": 2,
+      "private_token_echo_exact": true,
+      "wrong_tangent_private_caps": {
+        "start_cap": {
+          "maximum_plane_distance": 0.0,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        },
+        "end_cap": {
+          "maximum_plane_distance": 0.008715588950416318,
+          "maximum_outer_radius_error": 1.4329313458016912e-08,
+          "maximum_bore_radius_error": 1.7251188449973753e-08,
+          "outward_normal_dot": 0.9961946943225766,
+          "maximum_analytic_outer_corner_error": 0.0087238924450736,
+          "maximum_analytic_bore_corner_error": 0.006106716586033249,
+          "measured_vertices": 32
+        }
+      },
+      "wrong_tangent_detected_and_discarded": true,
+      "published_revision_unchanged_after_discard": true,
+      "route": "compact prepare -> two bounded SDK inspect_face calls -> compact commit -> published face parity; no whole mesh/full preview",
+      "scope": "Stored annular cap corners, analytic planes/radii/station sets and outward normals; no interpolated wall or analytic-surface certification."
+    }
+  }
+}

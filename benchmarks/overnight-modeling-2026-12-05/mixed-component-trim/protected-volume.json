@@ -1,0 +1,16 @@
+{
+  "explicit-reference": {
+    "protected_caps": 2,
+    "protected_volume": 4.94140625,
+    "initial_volume": 25.244140625000014,
+    "expected_volume": 13.98699951171875,
+    "actual_volume": 13.986999609220625
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "protected_caps": 2,
+    "protected_volume": 4.94140625,
+    "initial_volume": 25.244140625000014,
+    "expected_volume": 13.98699951171875,
+    "actual_volume": 13.986999609220625
+  }
+}

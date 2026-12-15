@@ -1,5 +1,7 @@
 //! Reusable parts and rigid socket placement, independent of modeling history.
 use super::*;
+mod translation_precision;
+pub use translation_precision::{OffsetTranslation, validate_offset_translation};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Frame {
@@ -69,6 +71,120 @@ impl Frame {
         }
     }
 }
+/// Convert authored f64 frame components once, with an explicit absolute
+/// per-component conversion bound. Rotation validity remains independently guarded.
+pub fn checked_frame(
+    translation: [f64; 3],
+    rotation: [[f64; 3]; 3],
+    tolerance: f64,
+) -> Result<Frame, ModelError> {
+    if !tolerance.is_finite() || tolerance < 0. {
+        return Err(invalid(
+            "frame conversion tolerance must be finite and nonnegative",
+        ));
+    }
+    let convert = |x: f64| -> Result<f32, ModelError> {
+        let y = x as f32;
+        if !x.is_finite()
+            || !y.is_finite()
+            || (x != 0. && y == 0.)
+            || (f64::from(y) - x).abs() > tolerance
+        {
+            return Err(invalid(
+                "frame f64-to-f32 conversion exceeds authored tolerance or representable range",
+            ));
+        }
+        Ok(y)
+    };
+    let mut frame = Frame::default();
+    for i in 0..3 {
+        frame.translation[i] = convert(translation[i])?;
+        for j in 0..3 {
+            frame.rotation[i][j] = convert(rotation[i][j])?;
+        }
+    }
+    frame.validate()?;
+    Ok(frame)
+}
+
+/// Rotate a represented immutable base frame in world coordinates about an
+/// authored f64 pivot and unit axis. Angles are radians; axes are never normalized.
+pub fn pivoted_frame(
+    base: &Frame,
+    pivot: [f64; 3],
+    axis: [f64; 3],
+    angle: f64,
+    tolerance: f64,
+) -> Result<Frame, ModelError> {
+    base.validate()?;
+    let (translation, rotation) = pivoted_components(
+        base.translation.map(f64::from),
+        base.rotation.map(|r| r.map(f64::from)),
+        pivot,
+        axis,
+        angle,
+    )?;
+    checked_frame(translation, rotation, tolerance)
+}
+
+/// Authored f64 rigid-frame components, before ordinary frame conversion.
+pub type FrameComponents = ([f64; 3], [[f64; 3]; 3]);
+/// Apply an absolute pivoted rotation without prematurely rounding intermediate
+/// positions. Call `checked_frame` once after all authored arithmetic.
+pub fn pivoted_components(
+    base_translation: [f64; 3],
+    base_rotation: [[f64; 3]; 3],
+    pivot: [f64; 3],
+    axis: [f64; 3],
+    angle: f64,
+) -> Result<FrameComponents, ModelError> {
+    if base_translation
+        .iter()
+        .chain(base_rotation.iter().flatten())
+        .any(|v| !v.is_finite())
+        || pivot.iter().chain(axis.iter()).any(|v| !v.is_finite())
+        || !angle.is_finite()
+        || (dot(axis, axis) - 1.).abs() > 1e-10
+    {
+        return Err(invalid(
+            "pivoted frame requires finite pivot/angle and unit axis within 1e-10 squared-length error",
+        ));
+    }
+    if angle == 0. {
+        return Ok((base_translation, base_rotation));
+    }
+    let (s, c) = angle.sin_cos();
+    let skew = [
+        [0., -axis[2], axis[1]],
+        [axis[2], 0., -axis[0]],
+        [-axis[1], axis[0], 0.],
+    ];
+    let r: [[f64; 3]; 3] = std::array::from_fn(|i| {
+        std::array::from_fn(|j| {
+            c * if i == j { 1. } else { 0. } + (1. - c) * axis[i] * axis[j] + s * skew[i][j]
+        })
+    });
+    let translation = std::array::from_fn(|i| {
+        pivot[i]
+            + (0..3)
+                .map(|j| r[i][j] * (base_translation[j] - pivot[j]))
+                .sum::<f64>()
+    });
+    let rotation = std::array::from_fn(|i| {
+        std::array::from_fn(|j| (0..3).map(|k| r[i][k] * base_rotation[k][j]).sum())
+    });
+    if translation
+        .iter()
+        .chain(rotation.iter().flatten())
+        .any(|v| !v.is_finite())
+    {
+        return Err(invalid(
+            "pivoted frame arithmetic produced nonfinite components",
+        ));
+    }
+    Ok((translation, rotation))
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Part {
@@ -120,6 +236,64 @@ pub struct ResolvedInstance {
 pub struct Output {
     pub parts: BTreeMap<String, ResolvedPart>,
     pub instances: Vec<ResolvedInstance>,
+}
+/// An immutable assembly whose source meshes and placements have been validated.
+/// The owned payload cannot be mutated through this proof, including after clone.
+#[derive(Clone, Debug)]
+pub struct PreparedOutput(std::sync::Arc<Output>);
+impl PreparedOutput {
+    /// Validate arbitrary resolved input, including an empty prototype assembly.
+    pub fn new(output: Output) -> Result<Self, ModelError> {
+        crate::subassemblies::validate_flat(&output)?;
+        Ok(Self(std::sync::Arc::new(output)))
+    }
+    /// Resolve arbitrary part-local meshes and placements with the full source
+    /// and placement checks, retaining the validated result as an immutable proof.
+    pub fn resolve_parts(
+        parts: BTreeMap<String, ResolvedPart>,
+        instances: &[Instance],
+    ) -> Result<Self, ModelError> {
+        let output = resolve_parts(parts, instances)?;
+        Ok(Self(std::sync::Arc::new(output)))
+    }
+    pub fn output(&self) -> &Output {
+        &self.0
+    }
+    /// Replace socket metadata and resolve ordered placements while retaining
+    /// exactly this proof's source meshes and pivots. Every source part must have
+    /// an entry in `sockets`, including parts with no sockets. The caller cannot
+    /// supply or mutate source geometry through this replacement.
+    pub fn replace_bindings(
+        &self,
+        sockets: BTreeMap<String, BTreeMap<String, Frame>>,
+        instances: &[Instance],
+    ) -> Result<Self, ModelError> {
+        if !self.0.parts.keys().eq(sockets.keys()) {
+            return Err(invalid("prepared socket maps must match source parts"));
+        }
+        let mut parts = self.0.parts.clone();
+        for (part, sockets) in sockets {
+            parts.get_mut(&part).unwrap().sockets = sockets;
+        }
+        let output = if instances.is_empty() {
+            // Staging permits an empty prototype list, with the same metadata
+            // checks as validate_flat. Meshes/pivots are retained from this proof.
+            for (name, part) in &parts {
+                crate::subassemblies::validate_staged_part_metadata(
+                    name,
+                    part.pivot,
+                    &part.sockets,
+                )?;
+            }
+            Output {
+                parts,
+                instances: vec![],
+            }
+        } else {
+            resolve_parts_internal(parts, instances, true)?
+        };
+        Ok(Self(std::sync::Arc::new(output)))
+    }
 }
 fn name(n: &str) -> Result<(), ModelError> {
     if n.is_empty() || n.len() > 128 || n.chars().any(|c| c.is_control()) {
@@ -185,7 +359,41 @@ pub fn resolve(source: &PolyMesh, spec: &Spec) -> Result<Output, ModelError> {
             },
         );
     }
-    for i in &spec.instances {
+    resolve_parts(out.parts, &spec.instances)
+}
+
+/// Resolve placements over independent part-local meshes, without joining their
+/// validation domains. `ResolvedPart::mesh` is already local: its informational
+/// pivot is not subtracted again. Parts may share IDs and local coordinates.
+pub fn resolve_parts(
+    parts: BTreeMap<String, ResolvedPart>,
+    instances: &[Instance],
+) -> Result<Output, ModelError> {
+    resolve_parts_internal(parts, instances, false)
+}
+
+// `sources_prepared` is available only to this module's immutable proof method;
+// public arbitrary-mesh entry points always audit every source mesh.
+fn resolve_parts_internal(
+    parts: BTreeMap<String, ResolvedPart>,
+    instances: &[Instance],
+    sources_prepared: bool,
+) -> Result<Output, ModelError> {
+    if parts.is_empty() || parts.len() > 128 || instances.is_empty() || instances.len() > 1024 {
+        return Err(invalid(
+            "assembly requires 1..128 parts and 1..1024 instances",
+        ));
+    }
+    // Validate socket frames before using inverse/compose. Full individual mesh
+    // validation and placed-position checks still run before returning output.
+    for (n, p) in &parts {
+        validate_part_metadata(n, p)?;
+    }
+    let mut out = Output {
+        parts,
+        instances: vec![],
+    };
+    for i in instances {
         name(&i.name)?;
         if out.instances.iter().any(|j| j.name == i.name) {
             return Err(invalid("duplicate assembly instance"));
@@ -227,9 +435,26 @@ pub fn resolve(source: &PolyMesh, spec: &Spec) -> Result<Output, ModelError> {
             frame,
         });
     }
-    validate_output(&out)?;
+    if sources_prepared {
+        validate_placements(&out, |_| false)?;
+    } else {
+        validate_output(&out)?;
+    }
     Ok(out)
 }
+
+fn validate_part_metadata(n: &str, p: &ResolvedPart) -> Result<(), ModelError> {
+    name(n)?;
+    if p.pivot.iter().any(|x| !x.is_finite()) || p.sockets.len() > 128 {
+        return Err(invalid("invalid part pivot/socket budget"));
+    }
+    for (n, f) in &p.sockets {
+        name(n)?;
+        f.validate()?;
+    }
+    Ok(())
+}
+
 /// Validate a resolved assembly supplied by a Rust caller before export.
 pub fn validate_output(out: &Output) -> Result<(), ModelError> {
     if out.parts.is_empty()
@@ -240,24 +465,29 @@ pub fn validate_output(out: &Output) -> Result<(), ModelError> {
         return Err(invalid("assembly output budget exceeded"));
     }
     for (n, p) in &out.parts {
-        name(n)?;
+        validate_part_metadata(n, p)?;
         validate(&p.mesh)?;
         if p.mesh.faces.is_empty() {
             return Err(invalid("assembly parts require a nonempty surface"));
         }
-        if p.pivot.iter().any(|x| !x.is_finite()) || p.sockets.len() > 128 {
-            return Err(invalid("invalid part pivot/socket budget"));
-        }
-        for (n, f) in &p.sockets {
-            name(n)?;
-            f.validate()?;
-        }
     }
+    validate_placements(out, |_| false)
+}
+
+// Only immutable prepared sources may reach this helper without a source audit.
+// Reused placements have already passed these exact checks against those sources.
+pub(crate) fn validate_placements(
+    out: &Output,
+    reused: impl Fn(usize) -> bool,
+) -> Result<(), ModelError> {
     let mut names = BTreeSet::new();
-    for i in &out.instances {
+    for (index, i) in out.instances.iter().enumerate() {
         name(&i.name)?;
         if !names.insert(&i.name) || !out.parts.contains_key(&i.part) {
             return Err(invalid("duplicate instance or missing part"));
+        }
+        if reused(index) {
+            continue;
         }
         i.frame.validate()?;
         for socket in out.parts[&i.part].sockets.values() {

@@ -1,0 +1,127 @@
+{
+  "parameters": {
+    "corner_radius": {
+      "max": 0.75,
+      "min": 0.125,
+      "value": 0.4375
+    }
+  },
+  "steps": [
+    {
+      "action": {
+        "kind": "game_surface",
+        "material": 0,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "surface": {
+          "kind": "rounded_box",
+          "radius": {
+            "offset": 0.0,
+            "parameter": "corner_radius",
+            "scale": 1.0
+          },
+          "segments": 4,
+          "size": [
+            4.0,
+            2.5,
+            1.5
+          ]
+        }
+      },
+      "name": "housing"
+    },
+    {
+      "action": {
+        "kind": "edit",
+        "operation": {
+          "kind": "profile_pocket",
+          "params": {
+            "anchor": [
+              0.0,
+              0.0,
+              0.75
+            ],
+            "name": "access_panel",
+            "profile": {
+              "center": [
+                0.0,
+                0.0
+              ],
+              "kind": "rounded_rectangle",
+              "radius": 0.125,
+              "segments": 3,
+              "size": [
+                2.5,
+                1.25
+              ]
+            },
+            "tangent": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "termination": {
+              "depth": 0.125,
+              "kind": "blind"
+            }
+          }
+        },
+        "target": {
+          "entity_kind": "face",
+          "max_count": 1,
+          "min_count": 1,
+          "source": {
+            "kind": "output",
+            "role": "top",
+            "step": "housing"
+          }
+        }
+      },
+      "name": "panel"
+    },
+    {
+      "action": {
+        "kind": "edit",
+        "operation": {
+          "kind": "set_material",
+          "material": 1
+        },
+        "target": {
+          "entity_kind": "face",
+          "max_count": 16,
+          "min_count": 16,
+          "source": {
+            "kind": "output",
+            "role": "walls",
+            "step": "panel"
+          }
+        }
+      },
+      "name": "paint_walls"
+    },
+    {
+      "action": {
+        "kind": "edit",
+        "operation": {
+          "kind": "set_material",
+          "material": 2
+        },
+        "target": {
+          "entity_kind": "face",
+          "max_count": 1,
+          "min_count": 1,
+          "source": {
+            "kind": "output",
+            "role": "floor",
+            "step": "panel"
+          }
+        }
+      },
+      "name": "paint_floor"
+    }
+  ],
+  "version": 1
+}

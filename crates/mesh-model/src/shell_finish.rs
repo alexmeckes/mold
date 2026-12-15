@@ -65,7 +65,36 @@ pub fn finish(
     faces: &[FaceId],
     params: &ShellParams,
 ) -> Result<ShellResult, ModelError> {
-    finish_internal(source, faces, params, None)
+    finish_internal(source, faces, params, None, false)
+}
+/// Preserve logical holed front faces and classify every wholly exposed named
+/// hole independently. Repeated names group complete loops across source faces.
+/// `other_rims` is the complement; no planar outside/inside inference is used.
+pub fn finish_holed_sheet(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &ShellParams,
+) -> Result<ShellResult, ModelError> {
+    finish_internal(source, faces, params, None, true)
+}
+fn holed_position(
+    p: [f32; 3],
+    n: [f64; 3],
+    inward: [f64; 3],
+    depth: f64,
+    inset: f64,
+) -> Result<([f32; 3], [f64; 3]), ModelError> {
+    let mut represented = position(p, n, inward, depth, inset)?;
+    let intended = std::array::from_fn(|k| p[k] as f64 - n[k] * depth + inward[k] * inset);
+    for k in 0..3 {
+        if intended[k] == f64::from(p[k]) && represented[k] == p[k] {
+            represented[k] = p[k];
+        }
+    }
+    Ok((represented, intended))
+}
+fn difference(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|k| a[k] - b[k])
 }
 /// Same straight-rim topology with explicitly supplied per-vertex inward frames.
 /// Used by fitted panels so both skins follow target contact normals.
@@ -75,13 +104,14 @@ pub(crate) fn finish_with_normals(
     params: &ShellParams,
     normals: &BTreeMap<VertexId, [f64; 3]>,
 ) -> Result<ShellResult, ModelError> {
-    finish_internal(source, faces, params, Some(normals))
+    finish_internal(source, faces, params, Some(normals), false)
 }
 fn finish_internal(
     source: &PolyMesh,
     faces: &[FaceId],
     params: &ShellParams,
     supplied_normals: Option<&BTreeMap<VertexId, [f64; 3]>>,
+    preserve_holes: bool,
 ) -> Result<ShellResult, ModelError> {
     validate(source)?;
     let selected = faces.iter().copied().collect::<BTreeSet<_>>();
@@ -123,9 +153,10 @@ fn finish_internal(
     }
     let mut incidence = BTreeMap::<[VertexId; 2], Vec<(FaceId, usize, usize)>>::new();
     let mut normals = BTreeMap::<VertexId, [f64; 3]>::new();
+    let mut face_normals = BTreeMap::new();
     for &id in faces {
         let f = &source.faces[&id];
-        if !f.hole_starts.is_empty() {
+        if !preserve_holes && !f.hole_starts.is_empty() {
             return Err(unsupported(
                 "shell requires faces without polygon holes; triangulate holes first",
             ));
@@ -142,6 +173,9 @@ fn finish_internal(
             }
         }
         let n = unit(n)?;
+        if preserve_holes {
+            face_normals.insert(id, n);
+        }
         for &v in &f.vertices {
             let sum = normals.entry(v).or_default();
             for k in 0..3 {
@@ -225,6 +259,40 @@ fn finish_internal(
     if boundary.is_empty() || next.keys().any(|v| !previous.contains_key(v)) {
         return Err(unsupported("shell needs closed boundary loops"));
     }
+    let mut named_edges = BTreeMap::<[VertexId; 2], &str>::new();
+    if preserve_holes {
+        for &id in faces {
+            let f = &source.faces[&id];
+            for (ring, range) in f.ring_ranges()?.iter().enumerate().skip(1) {
+                let name = f.hole_names[ring - 1].as_str();
+                for i in range.clone() {
+                    let j = if i + 1 == range.end {
+                        range.start
+                    } else {
+                        i + 1
+                    };
+                    let (a, b) = (f.vertices[i], f.vertices[j]);
+                    let pair = key([a, b]);
+                    if incidence[&pair].as_slice() != [(id, i, j)]
+                        || next.get(&a) != Some(&b)
+                        || previous.get(&b) != Some(&a)
+                    {
+                        return Err(unsupported(
+                            "shell_holed_sheet requires every declared named-hole edge to remain wholly exposed",
+                        ));
+                    }
+                    if named_edges
+                        .insert(pair, name)
+                        .is_some_and(|old| old != name)
+                    {
+                        return Err(unsupported(
+                            "shell_holed_sheet named-hole edge labels are ambiguous",
+                        ));
+                    }
+                }
+            }
+        }
+    }
     let mut inward = BTreeMap::new();
     if w > 0. {
         for (&v, &b) in &next {
@@ -244,14 +312,27 @@ fn finish_internal(
     }
     let mut mesh = source.clone();
     let mut backmap = BTreeMap::new();
+    let mut intended_positions = BTreeMap::new();
     for &v in &vs {
         let dir = inward.get(&v).copied().unwrap_or([0.; 3]);
-        mesh.vertices
-            .insert(v, position(source.vertices[&v], normals[&v], dir, 0., w)?);
-        let b = add_vertex(
-            &mut mesh,
-            position(source.vertices[&v], normals[&v], dir, t, w)?,
-        )?;
+        let front = if preserve_holes {
+            let (q, intended) = holed_position(source.vertices[&v], normals[&v], dir, 0., w)?;
+            intended_positions.insert(v, intended);
+            q
+        } else {
+            position(source.vertices[&v], normals[&v], dir, 0., w)?
+        };
+        mesh.vertices.insert(v, front);
+        let (q, intended) = if preserve_holes {
+            let (q, intended) = holed_position(source.vertices[&v], normals[&v], dir, t, w)?;
+            (q, Some(intended))
+        } else {
+            (position(source.vertices[&v], normals[&v], dir, t, w)?, None)
+        };
+        let b = add_vertex(&mut mesh, q)?;
+        if let Some(intended) = intended {
+            intended_positions.insert(b, intended);
+        }
         backmap.insert(v, b);
     }
     let mut back = vec![];
@@ -268,22 +349,54 @@ fn finish_internal(
                 QuadDiagonal::OneThree
             });
         }
-        f.vertices = f.vertices.iter().rev().map(|v| backmap[v]).collect();
-        f.corner_uvs.reverse();
+        let order = if preserve_holes {
+            f.ring_ranges()?
+                .iter()
+                .flat_map(|r| r.clone().rev())
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        if preserve_holes {
+            f.vertices = order
+                .iter()
+                .map(|&i| backmap[&source.faces[&id].vertices[i]])
+                .collect();
+            f.corner_uvs = order
+                .iter()
+                .map(|&i| source.faces[&id].corner_uvs[i])
+                .collect();
+        } else {
+            f.vertices = f.vertices.iter().rev().map(|v| backmap[v]).collect();
+            f.corner_uvs.reverse();
+        }
         f.quad_diagonal = f.quad_diagonal.map(|d| match d {
             QuadDiagonal::ZeroTwo => QuadDiagonal::OneThree,
             QuadDiagonal::OneThree => QuadDiagonal::ZeroTwo,
         });
         let child = FaceId(alloc(&mut mesh)?);
         mesh.faces.insert(child, f);
-        let n = source.faces[&id].vertices.len();
-        crate::attribute_transfer::corners(
-            source,
-            &mut mesh,
-            id,
-            child,
-            &(0..n).rev().map(|i| vec![(i, 1.)]).collect::<Vec<_>>(),
-        );
+        if preserve_holes {
+            if let Some(values) = source.game_attributes.uv1.get(&id) {
+                mesh.game_attributes
+                    .uv1
+                    .insert(child, order.iter().map(|&i| values[i]).collect());
+            }
+            if let Some(values) = source.game_attributes.colors.get(&id) {
+                mesh.game_attributes
+                    .colors
+                    .insert(child, order.iter().map(|&i| values[i]).collect());
+            }
+        } else {
+            let n = source.faces[&id].vertices.len();
+            crate::attribute_transfer::corners(
+                source,
+                &mut mesh,
+                id,
+                child,
+                &(0..n).rev().map(|i| vec![(i, 1.)]).collect::<Vec<_>>(),
+            );
+        }
         provenance.insert(child, vec![id]);
         back.push(child);
     }
@@ -317,18 +430,29 @@ fn finish_internal(
     for &(depth, inset) in profile.iter().skip(1).take(profile.len() - 2) {
         let mut ring = BTreeMap::new();
         for &v in next.keys() {
-            ring.insert(
-                v,
-                add_vertex(
-                    &mut mesh,
+            let (q, intended) = if preserve_holes {
+                let (q, intended) =
+                    holed_position(source.vertices[&v], normals[&v], inward[&v], depth, inset)?;
+                (q, Some(intended))
+            } else {
+                (
                     position(source.vertices[&v], normals[&v], inward[&v], depth, inset)?,
-                )?,
-            );
+                    None,
+                )
+            };
+            let id = add_vertex(&mut mesh, q)?;
+            if let Some(intended) = intended {
+                intended_positions.insert(id, intended);
+            }
+            ring.insert(v, id);
         }
         rings.push(ring);
     }
     rings.push(next.keys().map(|&v| (v, backmap[&v])).collect());
     let mut rim = vec![];
+    let mut hole_rims = Vec::new();
+    let mut other_rims = Vec::new();
+    let mut by_name = BTreeMap::<&str, Vec<FaceId>>::new();
     let mut arc = 0.;
     for (strip, pair) in rings.windows(2).enumerate() {
         let ds = profile[strip + 1].0 - profile[strip].0;
@@ -352,13 +476,21 @@ fn finish_internal(
                 params.material,
             )?;
             mesh.faces.get_mut(&child).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
-            crate::attribute_transfer::corners(
-                source,
-                &mut mesh,
-                parent,
-                child,
-                &[vec![(j, 1.)], vec![(i, 1.)], vec![(i, 1.)], vec![(j, 1.)]],
-            );
+            if preserve_holes {
+                if let Some(values) = source.game_attributes.colors.get(&parent) {
+                    mesh.game_attributes
+                        .colors
+                        .insert(child, vec![values[j], values[i], values[i], values[j]]);
+                }
+            } else {
+                crate::attribute_transfer::corners(
+                    source,
+                    &mut mesh,
+                    parent,
+                    child,
+                    &[vec![(j, 1.)], vec![(i, 1.)], vec![(i, 1.)], vec![(j, 1.)]],
+                );
+            }
             if source.game_attributes.uv1.contains_key(&parent) {
                 mesh.game_attributes
                     .uv1
@@ -366,6 +498,14 @@ fn finish_internal(
             }
             provenance.insert(child, vec![parent]);
             rim.push(child);
+            if preserve_holes {
+                if let Some(&name) = named_edges.get(&key([a, b])) {
+                    hole_rims.push(child);
+                    by_name.entry(name).or_default().push(child);
+                } else {
+                    other_rims.push(child);
+                }
+            }
         }
         arc = end;
     }
@@ -423,6 +563,19 @@ fn finish_internal(
                         mesh.vertices[&v]
                     }
                 });
+                if preserve_holes {
+                    let intended =
+                        ids.map(|v| intended_positions[&if map { backmap[&v] } else { v }]);
+                    let n = cross(
+                        difference(intended[1], intended[0]),
+                        difference(intended[2], intended[0]),
+                    );
+                    if dot(old, n) <= dot(old, old) * 1e-8 {
+                        return Err(unsupported(
+                            "shell intended thickness or rim width collapses or reverses a source triangle",
+                        ));
+                    }
+                }
                 let new = cross(sub(q[1], q[0]), sub(q[2], q[0]));
                 if dot(old, new) <= dot(old, old) * 1e-8 {
                     return Err(unsupported(
@@ -445,13 +598,76 @@ fn finish_internal(
             }
         }
     }
+    if preserve_holes {
+        for (slot, &id) in faces.iter().enumerate() {
+            let expected = face_triangles(source, &source.faces[&id])?.len();
+            for (target, sign) in [(id, 1.), (back[slot], -1.)] {
+                let f = &mesh.faces[&target];
+                let actual = face_triangles(&mesh, f)?;
+                if actual.len() != expected {
+                    return Err(unsupported(
+                        "shell_holed_sheet physical front/back triangle count changed",
+                    ));
+                }
+                for t in actual {
+                    let q = t.map(|i| mesh.vertices[&f.vertices[i]]);
+                    let n = cross(sub(q[1], q[0]), sub(q[2], q[0]));
+                    if sign * dot(face_normals[&id], n) <= 0. {
+                        return Err(unsupported(
+                            "shell_holed_sheet physical front/back winding is unresolved",
+                        ));
+                    }
+                }
+            }
+        }
+        for id in &rim {
+            let f = &mesh.faces[id];
+            for t in face_triangles(&mesh, f)? {
+                let ids = t.map(|i| f.vertices[i]);
+                let intended = ids.map(|v| intended_positions[&v]);
+                let actual = ids.map(|v| mesh.vertices[&v]);
+                let a = cross(
+                    difference(intended[1], intended[0]),
+                    difference(intended[2], intended[0]),
+                );
+                let b = cross(sub(actual[1], actual[0]), sub(actual[2], actual[0]));
+                if dot(a, b) <= dot(a, a) * 1e-8 {
+                    return Err(unsupported(
+                        "shell_holed_sheet intended rim facet collapses or reverses under rounding",
+                    ));
+                }
+            }
+        }
+    }
     validate(&mesh)?;
-    let roles = BTreeMap::from([
+    if preserve_holes {
+        // A rounded skin can clear an obstacle that intersects the intended
+        // offset. Bound the contact check using the same published topology
+        // and the unrounded positions on both skins and every rim layer.
+        spatial::reject_intersections_with_positions(&mesh, &intended_positions)?;
+    }
+    let mut roles = BTreeMap::from([
         ("front".into(), faces.to_vec()),
         ("back".into(), back),
         ("rim".into(), rim),
         ("faces".into(), shellfaces),
     ]);
+    if preserve_holes {
+        roles.insert("hole_rims".into(), hole_rims);
+        roles.insert("other_rims".into(), other_rims);
+        roles.insert(
+            "untouched".into(),
+            source
+                .faces
+                .keys()
+                .filter(|id| !selected.contains(id))
+                .copied()
+                .collect(),
+        );
+        for (name, ids) in by_name {
+            roles.insert(format!("hole_rims.{name}"), ids);
+        }
+    }
     Ok(ShellResult {
         mesh,
         roles,

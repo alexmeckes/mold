@@ -1,0 +1,81 @@
+{
+  "scope": "Compact ordinary apply on an unchanged 1376-quad head, including backend dispatch and validation. Frozen checkpoint reload, full source and published mesh comparisons outside timing. Every face material changes; all vertices, edge IDs/metadata, corner fields and face definitions otherwise retained.",
+  "fixture": "artifacts/subdivision-topology-tools/head-final/reference/head-smooth-level-2.native.json",
+  "source_sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+  "role": "head_smooth_2.quads",
+  "faces": 1376,
+  "pairs": 7,
+  "excluded_warmups": 1,
+  "release_sha256": [
+    "219438e71ba0f98bc1548ef613564a377c90820c02053f91a9596712b7860bc2",
+    "58bb321f951dbd5885fefa15518df211cb702b27f2345fdcb508828981c2585e"
+  ],
+  "executors": {
+    "explicit-reference": {
+      "samples_ms": [
+        [
+          93.26075,
+          94.031042,
+          93.906708,
+          93.500291,
+          93.151208,
+          93.94125,
+          94.438791
+        ],
+        [
+          90.535,
+          84.605084,
+          84.527125,
+          84.623334,
+          85.234291,
+          84.869916,
+          85.342833
+        ]
+      ],
+      "median_ms": [
+        93.906708,
+        84.869916
+      ],
+      "matches": {
+        "receipt": "07194b4ff29354be78bbd021d51f6e734cee4be8d8d1986af377baa36f9fad58",
+        "mesh": "f2f85724545274a3adee5bfe2a87462b895f26a0d9aea3724b3378847955b8ea",
+        "replay": "f9d2f7ce3a91738dc6bb614acbb5c79570e6f390f20dd6bcb5707be80dee4824",
+        "count_reject": "c52ea7dc34a545bc7a1eacf8e20aeb72eb5cc618e5f0b739236431543cc113e1",
+        "checkpoint": "40f881e7e3d7f0619418917ca3cf7a697fc103b80330e3f664b2634e4a6e209c"
+      }
+    },
+    "wgpu recipe construction + CPU logical planning/validation": {
+      "samples_ms": [
+        [
+          95.203,
+          96.235917,
+          94.744208,
+          95.642042,
+          94.37625,
+          97.385875,
+          94.827291
+        ],
+        [
+          87.387541,
+          86.38825,
+          87.88725,
+          86.548375,
+          87.586583,
+          86.517875,
+          87.547125
+        ]
+      ],
+      "median_ms": [
+        95.203,
+        87.387541
+      ],
+      "matches": {
+        "receipt": "f865c7795632c4375e7499450d4e613e402922986bcf1c809cbbb7c3891d38a5",
+        "mesh": "f2f85724545274a3adee5bfe2a87462b895f26a0d9aea3724b3378847955b8ea",
+        "replay": "d797c6425b808aef21a4ad77b76001c13da7e3e5b88d2187a583b193a466b010",
+        "count_reject": "c52ea7dc34a545bc7a1eacf8e20aeb72eb5cc618e5f0b739236431543cc113e1",
+        "checkpoint": "40f881e7e3d7f0619418917ca3cf7a697fc103b80330e3f664b2634e4a6e209c"
+      }
+    }
+  }
+}

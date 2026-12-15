@@ -177,17 +177,17 @@ pub(crate) fn two_rail(
     let right = authored_path::Path {
         points: p.right_rail.clone(),
     };
-    authored_path::validate(&left)?;
-    authored_path::validate(&right)?;
+    let left = authored_path::ValidatedPath::new(&left)?;
+    let right = authored_path::ValidatedPath::new(&right)?;
     let l = p
         .stations
         .iter()
-        .map(|s| authored_path::sample(&left, s[0]).map(|s| s.position))
+        .map(|s| left.sample(s[0]).map(|s| s.position))
         .collect::<Result<Vec<_>, _>>()?;
     let r = p
         .stations
         .iter()
-        .map(|s| authored_path::sample(&right, s[1]).map(|s| s.position))
+        .map(|s| right.sample(s[1]).map(|s| s.position))
         .collect::<Result<Vec<_>, _>>()?;
     let lt = tangents(&l)?;
     let rt = tangents(&r)?;
@@ -421,6 +421,41 @@ mod tests {
             topology: SurfaceTopology::Triangles,
             material: 7,
         }
+    }
+    #[test]
+    fn validated_sample_two_rail_knot_geometry() {
+        let mut params = rails();
+        params.left_rail = vec![[0., 0., 0.], [0., 1., 0.], [0., 3., 1.]];
+        params.right_rail = vec![[2., 0., 0.], [2., 1., 0.], [2., 3., 1.]];
+        let length = 1. + 5f64.sqrt();
+        params.stations = vec![[0., 0.], [1., 1.], [2., 2.], [length, length]];
+        let plan = two_rail(&PolyMesh::default(), &params).unwrap();
+        let mesh = evaluate_reference(&plan).unwrap();
+        let expected = [
+            [0., 0., 0.],
+            [0., 1., 0.],
+            [0., 1. + 2. / 5f64.sqrt(), 1. / 5f64.sqrt()],
+            [0., 3., 1.],
+        ];
+        for (i, expected) in expected.into_iter().enumerate() {
+            assert_eq!(
+                mesh.vertices[&plan.vertex_roles["left"][i]],
+                expected.map(|v| v as f32)
+            );
+            assert_eq!(
+                mesh.vertices[&plan.vertex_roles["right"][i]],
+                [2., expected[1] as f32, expected[2] as f32]
+            );
+        }
+        // Both geometries validate before any distance query (legacy error precedence).
+        params.stations[0][0] = -1.;
+        params.right_rail[1] = params.right_rail[0];
+        assert!(
+            two_rail(&PolyMesh::default(), &params)
+                .unwrap_err()
+                .to_string()
+                .contains("collapsed direction")
+        );
     }
     fn area(m: &PolyMesh) -> f64 {
         m.faces

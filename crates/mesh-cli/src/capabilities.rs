@@ -3,6 +3,54 @@ use crate::{Backend, MAX_LINE, MAX_PENDING};
 use mesh_document::{Document, Executor};
 use serde_json::{Value, json};
 
+fn full_history_checkpoint() -> Value {
+    json!({
+        "default_command": "save", "compact_command": "save_compact",
+        "history_policy": "full", "historical_replay_retained": true,
+        "compact_encoding": "JSON without indentation; identical schema, payload and checksum",
+        "live_document_unchanged": true, "checkpoint_bytes": 67108864,
+        "load_command": "load", "new_native_capability_required": false
+    })
+}
+
+pub(super) fn compact(session: &crate::Session) -> Value {
+    let mode = session.session_mode();
+    let mut facts = json!({
+        "session_mode": mode,
+        "backend": session.backend.backend_name(),
+        "adapter": session.backend.adapter_info()
+    });
+    if mode == "ordinary" {
+        facts["full_history_checkpoint"] = full_history_checkpoint();
+    }
+    facts
+}
+
+pub(super) fn detail_contract() -> Value {
+    json!({
+        "default":"full",
+        "full":"Complete capability catalog for the active session.",
+        "compact":"Returns session_mode (ordinary, asset or precise), backend and adapter. Only ordinary sessions include full_history_checkpoint."
+    })
+}
+
+pub(super) fn dimension_target() -> Value {
+    json!({
+        "save_command":"save_with_dimension_target", "read_command":"read_dimension_target",
+        "session":"ordinary", "target_type":"object",
+        "kinds":mesh_document::DIMENSION_TARGET_KINDS,
+        "maximum_serialized_bytes":mesh_document::MAX_DIMENSION_TARGET_BYTES,
+        "maximum_depth":mesh_document::MAX_DIMENSION_TARGET_DEPTH,
+        "maximum_nodes":mesh_document::MAX_DIMENSION_TARGET_NODES,
+        "revision_policy":"saved copy stamps current revision; edits and undo/redo retain old stamp as stale data",
+        "history_policy":"full", "live_document_unchanged":true,
+        "execution":"data only; never interpreted or executed; SDK validates full dimension policy",
+        "checksum_covered":true, "new_native_capability_required":false,
+        "depth_convention":"root object is depth zero; every nested value adds one",
+        "legacy_loaders":"older loaders reject checkpoints containing the new attachment field; checkpoints without attachments retain their old bytes and checksum"
+    })
+}
+
 // Preserve established catalog presentation while new typed variants appear automatically.
 const LEGACY_OPERATION_ORDER: &[&str] = &[
     "append_profile",
@@ -43,9 +91,11 @@ const LEGACY_OPERATION_ORDER: &[&str] = &[
     "chamfer_network",
     "deform",
     "boolean_solid",
+    "attributed_boolean_solid",
     "loft",
     "mirror",
     "linear_array",
+    "copy_face_region",
     "radial_array",
     "boolean",
     "subdivide",
@@ -123,6 +173,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
     let modeling_primitives = json!({
         "profiles": [
             "rounded_rectangle",
+            "superellipse",
             "slot",
             "regular_polygon"
         ],
@@ -146,6 +197,42 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "quad_output": ["two_rail_sweep", "open_section_sweep", "variable_open_sweep"],
             "native_capability": "connected_surface_modeling_v1",
             "scope": "Explicit quad cells, changing open sections at physical path stations, and welded equal-count open-chain connections; legacy omitted topology remains triangles"
+        },
+        "plane_capped_profile": {
+            "program_actions":["plane_capped_profile"], "native_capability":"plane_capped_profile_v1",
+            "cap_triangulation": {"default":"legacy_first_ear", "options":["legacy_first_ear","quality_ears_v1"], "quality_native_capability":"plane_capped_profile_quality_ears_v1"},
+            "scope":"Retained arbitrary simple CCW XY outer and up to eight named CW polygon holes, affine lower/upper planes in f64; exact authored validity and ordinary native precision/topology guards"
+        },
+        "separable_height_grid": {
+            "program_actions": ["separable_height_grid"],
+            "native_capability": "separable_height_grid_v1",
+            "scope": "Retained Scalar separable upper heights (base+f[i])+g[j], 2..33 increasing stations per axis; closed planar indexed quads with ordinary precision and topology guards"
+        },
+        "sampled_surface_expressions": {
+
+            "operations": ["sampled_surface"],
+            "program_actions": ["sampled_surface"],
+            "native_capability": "sampled_surface_expressions_v1",
+            "scope": "Bounded finite f64 expressions over rectangular u/v grids; native Scalar parameters; checked f32 triangles with explicit orientation, precision and periodic seam audits"
+        },
+        "catenary_paths": {
+            "program_actions":["define_catenary"],"inspection":"inspect_program_path",
+            "native_capability":"catenary_paths_v1","segments":[2,512],
+            "scope":"Finite f64 anchors, gravity direction and ideal length; bounded sag solve with uniform horizontal samples and exact authored endpoints; explicit absolute chord-deficit budget and ordinary represented sag/chord checks. Reports retain actual sampled chord length; consumers keep their existing station budgets."
+        },
+        "circular_arc_paths": {
+            "program_actions": ["define_arc"],
+            "inspection": "inspect_program_path",
+            "native_capability": "circular_arc_paths_v1",
+            "inspection_parameterization": "ideal_arc_arclength (opt-in); omitted inspection retains sampled chord distances",
+            "sweep_station_frames": "analytic_arc (opt-in); direct define_arc uses analytic axes at every original angular station, including fractional endpoint; requires analytic_arc_station_frames_v1",
+            "scope": "Scalar-authored open circular arcs in an explicit plane; f64 samples with checked ordinary coordinates and unchanged path consumer budgets"
+        },
+        "helix_paths": {
+            "program_actions": ["define_helix"],
+            "inspection": "inspect_program_path",
+            "native_capability": "helix_paths_v1",
+            "scope": "Scalar-authored open sampled helix around local +Z with f64 origin; existing path consumers retain their station budgets"
         },
         "path_shaping": {
             "program_actions": ["define_path", "sample_curve_path", "derive_path", "join_paths", "sweep_path_resources"],
@@ -174,6 +261,8 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
         "execution": "CPU profile/frame/deformation setup and validation; GPU literal or affine construction"
     });
     let composable = json!({
+        "copy_face_region": {"guide":"docs/copy-face-region.md","native_capability":"copy_face_region_v1"},
+        "attributed_boolean_solid": {"guide":"docs/attributed-boolean-solid.md","program_action":"attributed_boolean_body","native_capability":"attributed_boolean_solid_v1"},
         "boolean_solid": "closed concave source and operand with exact shell nesting; union/difference/intersection",
         "rounding": "identical f32 coordinate groups only; local connectivity/Euler, closed-edge, shell topology and full geometry checks; no epsilon weld",
         "named_bodies": "program body definitions with isolated configured-executor steps and named face outputs; boolean_body references earlier bodies",
@@ -221,9 +310,154 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
         "spatial_overlap_pairs": mesh_model::spatial::MAX_PAIRS,
         "intersection_diagnostics": mesh_model::spatial::MAX_DIAGNOSTICS
     });
+    let agent_workflow = json!({
+        "version": 1,
+        "command_discovery": {"command":"describe_command","scopes":["top_level","transaction"],"default":"top-level match first, otherwise ordinary apply/prepare.commands","transaction_example":{"command":"describe_command","command_name":"set_parameters","scope":"transaction"}},
+        "commands": ["describe_command", "search_operations", "resolve_target", "preflight", "inspect_face", "inspect_section", "inspect_region", "inspect_preview", "view_preview"],
+        "document_commands": ["select_target", "apply_to_target", "check_goals"],
+        "preflight": "actual CPU planner and reference candidate validation for direct operations; no configured-executor proof or publication",
+        "detailed_patch_support": ["subdivision_joint_fit", "subdivision_constrained_fair", "subdivision_curve_brush", "subdivision_contour_spacing"],
+        "operation_search":{"request":{"command":"search_operations","query":"circle","limit":6},"scope":"canonical ordinary direct/resource contracts and typed profile shapes","read_only":true,"query_bytes":64,"maximum_results":8,"maximum_response_bytes":8192,"nested_forms":"circle is a nested profile kind, not a global operation"},
+        "ordinary_apply_detail":{"default":"full","compact":"bounded receipt/counts/goals summary, same as compact commit; difference:null","replay":"unchanged command/request identity; current_revision is current, receipt.revision may be historical"},
+        "ordinary_status":{"request":{"command":"inspect","detail":"compact"},"default":"omitted/full inspect unchanged","shape":"same as compact load","identity":"document_id and revision; pass both explicitly to identity-guarded reads","work":"stored counts/controls, no triangulation or file I/O"},
+        "goal_timing": "original transaction base compared to final private candidate; all goals pass before publication",
+        "preserve_face_boundary":{"kind":"preserve_face_boundary","target":"one semantic face, min_count=max_count=1; resolve independently on base and final candidate","comparison":"exact represented oriented positions modulo cyclic start; named holes paired bijectively by name; no ID preservation","limits":{"holes":16,"corners_per_ring":64,"total_corners":1024},"native_capability":"preserve_face_boundary_v1"},
+        "preserve_face_attributes":{"kind":"preserve_face_attributes","target":"one semantic face, min_count=max_count=1; independently resolve base/final candidate","comparison":"numeric exact oriented positions; bit-exact UV0/optional UV1/RGBA under the same cyclic corner alignment; named holes bijective; exact material/shading labels and optional channel presence","limits":{"holes":16,"corners_per_ring":64,"total_corners":1024},"excludes":["IDs","derived normals","textures","interpolation","quad diagonal parity"],"native_capability":"preserve_face_attributes_v1"},
+        "target_limits": {"depth":16,"nodes":256,"set_operands":32,"adjacency_hops":16},
+        "inspect_face":{"command":"inspect_face","source":"published ordinary document or optional live private token","target":"exactly one count-checked semantic face","max_corners":256,"complete":true,"truncation":"reject oversized whole faces","channels":["position","UV0","optional UV1","optional RGBA","material","shading"],"read_only":true,"native_capability_required":false},
+        "inspect_section":{"command":"inspect_section","source":"published ordinary content or optional live session-scoped token","target":"count-checked complete closed face components","controls":"authored f64 plane origin/normal","result":"f64 world rings, plane frame, local profile and scoped source_faces","read_only":true,"document_changed":false,"native_capability_required":false,"guide":"docs/inspect-section.md"},
+        "detail_limit":256,
+        "preview_overlays": "up to 16 named groups and 4096 entities; candidate-scoped, no automatic inferred offending region",
+        "automatic_retry": false,
+        "automatic_tolerance_relaxation": false
+    });
     json!({
+        "uv_quality": uv_quality(),
+        "attribute_preservation": {
+            "command":"inspect_attribute_preservation",
+            "read_only":true,
+            "published":false,
+            "executor":"cpu_diagnostic",
+            "requires_ordinary_session":true,
+            "candidate_scope":["prepared","provided","current_document"],
+            "prepared_candidate":"token selects exact retained preview mesh; mutually exclusive with candidate; revision guarded",
+            "scope":"exact authored attributes with numeric-ID correspondence; not geometric fidelity",
+            "guide":"docs/attribute-preservation.md",
+            "hotspot_limit":[1,64]
+        },
+        "quality_lod_export_verification": {
+            "command":"verify_quality_lod_export",
+            "read_only":true,
+            "document_changed":false,
+            "writes_file":false,
+            "executor":"cpu_asset_derivation",
+            "requires_ordinary_session":true,
+            "revision_guard":"expected_revision checked before any file I/O",
+            "input":"existing regular GLB bounded to 64 MiB; explicit texture_files only; no implicit URI fetch",
+            "uv_quality":"optional options.uv_quality checks all faces of the final LOD before saved-byte fidelity checks","acceptance":"pipeline accepted, requested UV limits passed and saved GLB geometry/count and owned attribute/material/texture/layout fidelity checks passed",
+            "request_ledger":"unchanged",
+            "quality_scope":"sampled_not_certified",
+            "guide":"docs/quality-lod-export.md"
+        },
+        "quality_lod_export": {
+            "command":"export_quality_lod",
+            "document_changed":false,
+            "writes_file":true,
+            "executor":"cpu_asset_derivation",
+            "requires_ordinary_session":true,
+            "revision_guard":"expected_revision must equal current ordinary revision",
+            "publication":"atomic no-clobber single GLB; no sidecars",
+            "uv_quality":"optional options.uv_quality checks all faces of the final LOD before encoding","acceptance":"pipeline accepted, requested UV limits passed, GLB geometry/count check and owned attribute/material/layout fidelity check passed",
+            "export_fidelity":"typed report compares POSITION, NORMAL, TANGENT, TEXCOORD_0, TEXCOORD_1, COLOR_0 f32 bits, per-material tangent compatibility markers, authored PBR factors/alpha semantics and exact texture URI references/UV sets (rejects added sampler/transform/render properties), material assignment and owned single-scene layout; tangent expectations share the encoder MikkTSpace reference algorithm; explicit texture_files embeds validated static PNGs and checks exact image bytes and packaging; external URI mode excludes texture contents",
+            "texture_files":"optional exact authored URI to local PNG path map; no automatic URI fetch; 16 inputs, 8 MiB each, 32 MiB total; 4096 pixels per side and 33554432 decoded pixels total; exact used URI set",
+            "quality_scope":"sampled_not_certified",
+            "triangle_repair":"options.pipeline.triangle_repair opts into bounded flips before source repair; exact pipeline limits and original-source final checks",
+            "guide":"docs/quality-lod-export.md"
+        },
+        "quality_lod_pipeline": {
+            "command":"derive_quality_lod",
+            "read_only":true,
+            "published":false,
+            "executor":"cpu_asset_derivation",
+            "requires_ordinary_session":true,
+            "revision_guard":"expected_revision must equal current ordinary revision",
+            "quality_scope":"sampled_not_certified",
+            "evaluation_budget":"limits.max_evaluations per stage, default 128, range 1..4096; excludes preflights and final original-source inspection",
+            "triangle_repair":{"option":"options.triangle_repair","default":"omitted preserves legacy","max_flips":{"default":32,"range":[0,256]},"max_attempts":{"default":256,"range":[0,4096]},"limits":"exact pipeline limits inherited; no nested limits","continuation":"best-effort mesh feeds source repair regardless of triangle-stage success","final_reference":"original source"},
+            "guide":"docs/quality-lod-pipeline.md"
+        },
+        "triangle_quality_repair": {
+            "command":"repair_triangle_quality",
+            "read_only":true,
+            "published":false,
+            "executor":"cpu_asset_derivation",
+            "requires_ordinary_session":true,
+            "revision_guard":"expected_revision must equal current ordinary revision",
+            "scope":"count-preserving exact planar two-triangle charts; exact affine UV/color gates",
+            "quality_scope":"sampled_not_certified",
+            "guide":"docs/triangle-quality-repair.md"
+        },
+        "quality_repair": {
+            "command":"repair_mesh_quality",
+            "read_only":true,
+            "published":false,
+            "executor":"cpu_asset_derivation",
+            "requires_ordinary_session":true,
+            "revision_guard":"expected_revision must equal current ordinary revision",
+            "quality_scope":"sampled_not_certified",
+            "guide":"docs/quality-repair.md"
+        },
+        "mesh_quality": {
+            "command":"inspect_mesh_quality",
+            "read_only":true,
+            "executor":"cpu_diagnostic",
+            "requires_ordinary_session":true,
+            "reference_scope":"sampled_not_certified",
+            "guide":"docs/mesh-quality.md",
+            "limits":{
+                "triangles_per_mesh":mesh_model::quality::MAX_TRIANGLES,
+                "vertices_per_mesh":mesh_model::quality::MAX_VERTICES,
+                "edges_per_mesh":mesh_model::quality::MAX_EDGES,
+                "samples_per_direction":mesh_model::quality::MAX_SAMPLES,
+                "triangle_tests":mesh_model::quality::MAX_TRIANGLE_TESTS,
+                "hotspots":mesh_model::quality::MAX_HOTSPOTS
+            }
+        },
+        "surface_topology_primitives": {
+            "operations": ["knife_vertex_path", "connect_vertex_path", "subdivide_surface_faces", "split_surface_edges", "knife_surface_path", "cut_surface_loop"],
+            "requires_ordinary_session": true,
+            "vertex_path_native_capability": "vertex_path_modeling_v1",
+            "surface_refinement_native_capability": "physical_triangle_refinement_v1",
+            "surface_cutting_native_capability": "surface_triangle_cutting_v1",
+            "legacy_operations": ["knife_path", "subdivide_faces"],
+            "scope": "Explicit vertex-aware planar cuts, physical-triangle refinement, edge splits and authored cuts on represented surfaces; ordinary direct, selection and Scalar-program forms only"
+        },
+        "local_topology_cleanup": {
+            "operations": ["collapse_edge_to", "rotate_triangle_edge"],
+            "requires_ordinary_session": true,
+            "native_capability": "local_topology_cleanup_v1",
+            "guide": "docs/local-topology-cleanup.md",
+            "scope": "Explicit shape-changing endpoint collapse with endpoint displacement bound; bounded rotation of two represented triangles with conservative common-chart height and normal-angle bounds",
+            "legacy_operations": ["edge_collapse", "edge_flip", "merge_vertices"]
+        },
+        "vertex_position_batches": {
+            "operation": "set_vertex_positions",
+            "requires_ordinary_session": true,
+            "native_capability": "set_vertex_positions_v1",
+            "max_updates": 100000,
+            "scope": "Direct atomic absolute f64 targets for unique existing live-revision vertices, checked f32 conversion with authored coordinate/error bounds, unchanged topology and attribute validation"
+        },
+        "extrude_section": {"operation":"extrude_section","native_capability":"extrude_section_v1","source":"complete closed simple triangle/quad Face Target; one region with optional holes","placement":"world f64 plane plus signed start_offset and positive thickness; strict axis-or-normal detachment certificate on intended and published positions","fields":"Flat/material, uniform cap UV0 and per-rim cumulative wall strips/seams; no new UV1/RGBA; every source record retained","roles":["faces","bottom","top","walls","outer_walls","hole_0...","section_sources","untouched"],"guide":"docs/extrude-section.md"},
+        "extrude_perforated_region": {"operation":"extrude_perforated_region","native_capability":"extrude_perforated_region_v1","source":"one connected curved triangle/quad patch; explicit exact-count named inner rims","params":"existing represented-f32 curved-region frame/offset/scale/twist controls","selection_holes":"name, selection and required expected_count; program holes use exact min/max Edge Targets","guide":"docs/extrude-perforated-region.md"},
+        "inset_perforated_surface_region": {"operation":"inset_perforated_surface_region","native_capability":"inset_perforated_surface_region_v1","source":"2..32 physical triangle/quad patch faces with separately exact-count named inner rims","params":"represented-f32 explicit direction and local tangent traced width/depth rings","guide":"docs/inset-perforated-surface-region.md"},
+        "parting_cut": {"operation":"parting_cut","native_capability":"parting_cut_v1","source":"complete closed simple triangle/quad Face Target; unrelated ordinary ngons/holes retained","plane":"authored f64 normal retained; physical positive kerf_width; bounded dominant-axis plane construction","conversion":"joint source/both-results/protected/kerf feature checks plus authored L-infinity bound and strict published separation","roles":["faces","negative","positive","negative_caps","positive_caps","caps","untouched"],"guide":"docs/parting-cut.md"},
+        "plane_trim": {"operation":"plane_trim","native_capability":"plane_trim_v1","source":"count-checked complete closed triangle/quad components; unrelated validated ordinary ngons/holes retained exactly","plane":"authored f64 origin and normal; positive/negative keep only","conversion":"exact rational clipping with explicit L-infinity max_rounding_error plus unchanged geometry/precision/contact guards","guide":"docs/plane-trim.md"},
+        "stitch_boundary_loops": {"operation":"stitch_boundary_loops","native_capability":"stitch_boundary_loops_v1","source":"two distinct oriented manifold components with equal complete free boundary cycles","limits":{"rim_edges":[3,64],"max_displacement":[0,1000000]},"anchors":"one separately count-checked source vertex on each rim; primary owner-forward and moving owner-reverse","placement":"fixed primary IDs/coordinates; exact authored f64 squared displacement bound, no inferred match or bridge","guide":"docs/stitch-boundary-loops.md"},
+        "mirror_weld": {"operation":"mirror_weld","native_capability":"mirror_weld_v1","source":"one complete half component and exact boundary seam cycle","plane":"axis x/y/z and authored f64 offset; no seam projection/tolerance","guide":"docs/mirror-weld.md"},
+        "edge_path_sweep": {"operation":"edge_path_sweep","native_capability":"edge_path_sweep_v1","source":"ordered source boundary edges; explicit singleton vertex anchors; no guide resampling","limits":{"open_edges":[1,63],"closed_edges":[3,64],"section_points":[3,32]},"guide":"docs/edge-path-sweep.md"},
         "character_modeling": {
-            "mutation_operations": ["bevel_quad_chain_controlled", "bevel_quad_corner", "inset_surface_region", "bevel_quad_chain", "subdivision_curve_brush", "subdivision_contour_spacing", "subdivision_joint_fit", "subdivision_constrained_fair", "extrude_normal_region", "extrude_curved_region", "quad_region_inset", "inset_curved_region", "fit_loop_curve", "fit_edge_chain", "fit_patch_boundary", "quad_patch_replace", "quad_inset_band", "quad_strip_remove", "partial_quad_strip_remove", "solved_partial_quad_strip_remove", "partial_quad_strip_insert", "solved_partial_quad_strip_insert", "solved_quad_strip_insert", "profile_quad_row", "subdivision_directional_handles", "subdivision_frame_fit", "subdivision_view_contour_fit", "subdivision_surface_handles", "subdivision_contour_fit", "subdivision_patch_fit", "subdivision_patch_fair", "surface_offset_band", "irregular_quad_fill", "guided_irregular_quad_fill", "adaptive_quad_bridge", "remesh_density", "volume_arap", "character_shape", "quad_rotate_edge", "quad_pole_relocate", "quad_pole_route", "retopo_draw_quad", "retopo_extrude_quad", "retopo_relax", "surface_trace", "curve_sculpt", "arap_deform", "quad_junction", "solved_quad_junction", "retopo_strip", "retopo_bridge", "retopo_patch", "remesh_triangles"],
+            "cyclic_quad_row": {"operation":"profile_quad_row","opt_in":"cyclic seam_anchor, direction_anchor and ordering_tolerance; omit start_anchor","native_capability":"cyclic_profile_quad_row_v1","scope":"periodic frozen-circumference physical rail profile, explicit pins and wrapped taper; at most32 movable vertices; all topology/attributes preserved"},
+            "mutation_operations": ["bevel_quad_chain_controlled", "bevel_quad_corner", "inset_surface_region", "inset_perforated_surface_region", "bevel_quad_chain", "subdivision_curve_brush", "subdivision_contour_spacing", "subdivision_joint_fit", "subdivision_constrained_fair", "extrude_normal_region", "extrude_curved_region", "quad_region_inset", "inset_curved_region", "fit_loop_curve", "fit_edge_chain", "fit_patch_boundary", "quad_patch_replace", "quad_inset_band", "quad_strip_remove", "partial_quad_strip_remove", "solved_partial_quad_strip_remove", "partial_quad_strip_insert", "solved_partial_quad_strip_insert", "solved_quad_strip_insert", "profile_quad_row", "subdivision_directional_handles", "subdivision_frame_fit", "subdivision_view_contour_fit", "subdivision_surface_handles", "subdivision_contour_fit", "subdivision_patch_fit", "subdivision_patch_fair", "surface_offset_band", "irregular_quad_fill", "guided_irregular_quad_fill", "adaptive_quad_bridge", "remesh_density", "volume_arap", "character_shape", "quad_rotate_edge", "quad_pole_relocate", "quad_pole_route", "retopo_draw_quad", "retopo_extrude_quad", "retopo_relax", "surface_trace", "curve_sculpt", "arap_deform", "quad_junction", "solved_quad_junction", "retopo_strip", "retopo_bridge", "retopo_patch", "remesh_triangles"],
             "derived_commands": ["character", "character_surface"],
             "subdivision_surface_read_only": ["inspect_subdivision_curve_brush", "inspect_subdivision_contour_spacing", "inspect_subdivision_joint_fit", "inspect_subdivision_constrained_fair", "sample_subdivision_frames", "inspect_subdivision_directional_handles", "inspect_subdivision_frame_fit", "inspect_subdivision_view_contour_fit", "sample_subdivision_surface", "inspect_subdivision_surface_handles", "inspect_subdivision_contour_fit", "inspect_subdivision_patch_fit"],
             "state": "native cage/program plus explicit revision-scoped character definition and multires hierarchy JSON",
@@ -240,9 +474,26 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
         "mechanical_modeling": mesh_document::schema::contracts(),
         "game_assets": {
             "contracts": mesh_document::schema::game_contracts(),
+            "lod_diagnostics": {
+                "preflight":"inspect_lod_feasibility",
+                "assessment":"generate_lods.assessment",
+                "read_only":true,
+                "executor":"cpu_asset_derivation",
+                "quality_scope":"sampled_not_certified",
+                "missing_thresholds":"omitted checks; empty policy rejects",
+                "independent_outcomes":["target_reached","geometry_valid","sampled_quality"],
+                "guide":"docs/lod-diagnostics.md"
+            },
             "read_commands": [
+                "verify_quality_lod_export",
+                "derive_quality_lod",
+                "repair_mesh_quality",
+                "repair_triangle_quality",
+                "inspect_mesh_quality",
+                "inspect_attribute_preservation",
                 "get_mesh",
                 "shading_frames",
+                "inspect_lod_feasibility",
                 "generate_lods",
                 "collision_proxies",
                 "assemble",
@@ -256,6 +507,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
                 "inspect_surface_attachments",
                 "inspect_fitted_panel",
                 "uv_diagnostics",
+                "assess_uv_quality",
                 "pose_assembly",
                 "sample_assembly_clip"
             ],
@@ -268,12 +520,14 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "surface_requires_empty_mesh": false,
             "execution": "CPU topology/sampling/attributes; GPU position and UV0 recipe materialization; CPU LOD/collision/export"
         },
+        "full_history_checkpoint": full_history_checkpoint(),
         "current_state_checkpoint": {
             "command": "save_current", "history_policy": "current_state",
             "live_document_unchanged": true, "preserves_current_ids_and_revision": true,
             "historical_replay_retained": false, "retired_ids_reject": true,
             "checkpoint_bytes": 67108864, "native_capability": "current_state_checkpoint_v1"
         },
+        "dimension_target": dimension_target(),
         "site_access": {
             "operations": ["terrain_corridor", "terrain_earthwork", "retaining_wall", "stairs"],
             "native_capability": "site_access_v1",
@@ -287,6 +541,35 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "authored_controls": "f64; ordinary represented mesh positions remain f32",
             "execution": "CPU exact clipping and topology planning; configured position/UV recipe executor; CPU publication validation",
             "network_scope": "one open chain or one T/Y junction; sampled circular turns and piecewise linear transverse profile"
+        },
+        "spherical_cap": {
+            "surface": "spherical_cap",
+            "native_capability": "spherical_cap_v1",
+            "rim_diameter": "finite positive; rim centered at origin",
+            "rise": "finite positive and at most rim_diameter / 2; apex along +Z",
+            "segments": [3,64],
+            "rings": [1,32],
+            "face_roles": ["faces", "dome", "base"],
+            "edge_roles": ["rim"],
+            "vertex_roles": ["rim", "apex"],
+            "authored_controls": "Scalar inputs; ordinary represented mesh positions f32",
+            "execution": "CPU planning; configured recipe executor; CPU publication validation"
+        },
+        "quad_sphere": {
+            "surface": "quad_sphere",
+            "native_capability": "quad_sphere_v1",
+            "divisions_per_cube_edge": [1,16],
+            "face_roles": ["faces", "front", "back", "left", "right", "top", "bottom"],
+            "direction_roles": {"front": "-Y", "back": "+Y", "left": "-X", "right": "+X", "top": "+Z", "bottom": "-Z"},
+            "authored_controls": "Scalar f64 inputs; ordinary represented mesh positions f32",
+            "execution": "CPU planning; configured recipe executor; CPU publication validation"
+        },
+        "rounded_box": {
+            "surface": "rounded_box",
+            "native_capability": "rounded_box_v1",
+            "segments_per_quarter_arc": [1,16],
+            "face_roles": ["faces", "top", "bottom", "side_faces", "edge_bands", "corner_patches"],
+            "execution": "CPU planning; configured recipe executor; CPU publication validation"
         },
         "terrain_modeling": {
             "heightfield_divisions_per_axis": [1,32],
@@ -319,6 +602,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "semantics": "Live edge-connected face component from an output/query seed; resolve and enforce seed/component counts against current topology after edits; no recursive component seeds"
         },
         "operations": operation_names(),
+        "task_discovery": crate::agent_api::task_catalog(),
         "precise_only_operations": precise_only_operations,
         "queries": [
             "vertex_bounds",
@@ -331,6 +615,8 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "boundary_loops",
             "sharp_edges",
             "face_bounds",
+            "verify_export",
+            "measure_geometry",
             "ray_cast",
             "nearest",
             "intersections"
@@ -339,6 +625,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "obj"
         ],
         "shell_finishing": {
+            "shell_holed_sheet": {"operation":"shell_holed_sheet","native_capability":"shell_holed_sheet_v1","source":"complete open sheets retaining logical named holes","controls":"existing f32 shell thickness/rim profile","roles":["front","back","rim","faces","hole_rims","hole_rims.NAME","other_rims","untouched"],"guide":"docs/shell-holed-sheet.md"},
             "shell_finish": "complete open sheets; inward thickness, straight/chamfer/round rims including apertures; attribute preservation; bounded and fully validated",
             "solidify": "legacy geometry and UV0 charts retained; optional UV1/colors transferred",
             "multi_sweep_holes": "0..16 named profile holes; shared transported rings, annular caps and inward bore walls; sampled cross-section thickness only",
@@ -347,6 +634,14 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
         "fitted_panels": {
             "fitted_panel": "atomic complete open sheet fitting; explicit projection and normals; same-normal thickness; sampled clearance plus independently certified minimum represented-triangle separation; full document intersections",
             "inspect_fitted_panel": "read-only candidate validation; source to hit contacts, near/far positions, achieved offsets, bounds and whole-panel separation bounds"
+        },
+        "logical_face_normals": {
+            "normal_policy":"logical_face","native_capability":"logical_face_normals_v1",
+            "operations":["conform_surface","surface_attach","fitted_panel"],
+            "read_only_inspection":"inspect_projection","asset_sources":["surface patterns","surface sockets","embedded ordinary parts"],
+            "semantics":"normalized oriented area of the entire represented polygon boundary including holes, independent of shading; existing accepted warped polygons retain aggregate orientation and are not reinterpreted as planar",
+            "ambiguity":"existing selected-policy feature disagreement and Reject/Canonical attribution remain unchanged",
+            "witnesses":"face/triangle hit and normal attribution stay revision-scoped; the logical normal uses more than the normal triangle's three vertices"
         },
         "surface_detailing": {
             "surface_region": "connected curved disk cap and border; bounded tangent-travel inset and area-weighted normal depth",
@@ -410,9 +705,11 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
                 "circle",
                 "polygon",
                 "rounded_rectangle",
+                "superellipse",
                 "slot",
                 "regular_polygon"
             ],
+            "superellipse": {"segments":"4_to_64_divisible_by_four","exponent":"2_to_8","dimensions":"positive_full_width_and_height","native_capability":"superellipse_profiles_v1"},
             "circle_representation": "regular_inscribed_polygon",
             "holes": "named_nonintersecting_strictly_interior_boundaries",
             "extrusion": "isolated_face_positive_height_along_normal",
@@ -451,19 +748,8 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
         ],
         "max_input_bytes": MAX_LINE,
         "max_pending_previews": MAX_PENDING,
-        "agent_workflow": {
-            "version": 1,
-            "commands": ["describe_command", "resolve_target", "preflight", "inspect_region", "inspect_preview", "view_preview"],
-            "document_commands": ["select_target", "apply_to_target", "check_goals"],
-            "preflight": "actual CPU planner and reference candidate validation for direct operations; no configured-executor proof or publication",
-            "detailed_patch_support": ["subdivision_joint_fit", "subdivision_constrained_fair", "subdivision_curve_brush", "subdivision_contour_spacing"],
-            "goal_timing": "original transaction base compared to final private candidate; all goals pass before publication",
-            "target_limits": {"depth":16,"nodes":256,"set_operands":32,"adjacency_hops":16},
-            "detail_limit":256,
-            "preview_overlays": "up to 16 named groups and 4096 entities; candidate-scoped, no automatic inferred offending region",
-            "automatic_retry": false,
-            "automatic_tolerance_relaxation": false
-        },
+        "local_parts": crate::local_parts_session::metadata(false),
+        "agent_workflow": agent_workflow,
         "execution": "CPU logical planning and triangulation; GPU construction; readback and CPU validation. Reference execution only when explicitly requested.",
         "limits": limits
     })
@@ -478,4 +764,9 @@ mod tests {
             assert_eq!(names.iter().filter(|name| name.as_str() == kind).count(), 1);
         }
     }
+}
+
+/// Ordinary, immutable, explicitly policy-gated UV assessment.
+pub(crate) fn uv_quality() -> Value {
+    json!({"command":"assess_uv_quality","read_only":true,"document_changed":false,"executor":"cpu-uv-quality","requires_ordinary_session":true,"revision_guard":"expected_revision checked before token lookup and named face selection resolution; prepared token base revision must match current revision","selection":"named faces resolved in selected current or prepared content","prepared_candidate":"optional token selects exact retained ordinary prepared content; response echoes token and candidate_scope:prepared; omitted token preserves current-document response","options":"explicit channel, texture_size and nonempty limits; hotspot_limit defaults to 16","missing_thresholds":"omitted checks; empty policy rejects","policy":"all supplied limits must pass","source_attributes":"unchanged; missing requested UV channels reject","history":"unchanged","request_ledger":"unchanged","guide":"docs/uv-quality.md"})
 }

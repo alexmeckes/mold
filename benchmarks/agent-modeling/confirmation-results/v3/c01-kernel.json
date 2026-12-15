@@ -1,0 +1,229 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T19:49:57.735Z",
+      "tool_calls": 6,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 246136,
+        "cached_input_tokens": 228864,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2778,
+        "reasoning_output_tokens": 687,
+        "total_tokens": 248914
+      },
+      "submitted_utc": "2026-11-05T19:50:54.879Z",
+      "elapsed_seconds": 57.219,
+      "tool_wait_seconds": 5.741
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 57.219,
+    "grade": {
+      "case": "c01",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 28,
+        "triangles": 52,
+        "euler": 2,
+        "volume_m3": 0.9417600687074673,
+        "surface_area_m2": 8.731200323152542
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 3.446777401886941e-08,
+        "target_to_export": 3.72421725667718e-08
+      },
+      "surface_probe_counts": [
+        5718,
+        5824
+      ],
+      "occupancy_probes": 556
+    },
+    "native_reexport_grade": {
+      "case": "c01",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 28,
+        "triangles": 52,
+        "euler": 2,
+        "volume_m3": 0.9417600687074673,
+        "surface_area_m2": 8.731200323152542
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 3.446777401886941e-08,
+        "target_to_export": 3.72421725667718e-08
+      },
+      "surface_probe_counts": [
+        5718,
+        5824
+      ],
+      "occupancy_probes": 556,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.mesh.json": "e701ad00ed3d60958aa3a7ae3765c51bccbc7bb1928e8fad1236c01d02ceaa6b",
+      "model.obj": "e54621dea0b5ba7b8f52456f20c8b899977c71bb2dfc2406105d85e876082c2a",
+      "initial-reopened.obj": "e54621dea0b5ba7b8f52456f20c8b899977c71bb2dfc2406105d85e876082c2a"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T19:51:38.374Z",
+      "tool_calls": 5,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 279517,
+        "cached_input_tokens": 273792,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2328,
+        "reasoning_output_tokens": 390,
+        "total_tokens": 281845
+      },
+      "submitted_utc": "2026-11-05T19:52:24.925Z",
+      "elapsed_seconds": 46.55,
+      "tool_wait_seconds": 4.257
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 46.55,
+    "grade": {
+      "case": "c01",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 28,
+        "triangles": 52,
+        "euler": 2,
+        "volume_m3": 1.0065600619483002,
+        "surface_area_m2": 9.415200232672689
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.9490749569828047e-08,
+        "target_to_export": 3.72421725667718e-08
+      },
+      "surface_probe_counts": [
+        6150,
+        6256
+      ],
+      "occupancy_probes": 548
+    },
+    "native_reexport_grade": {
+      "case": "c01",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 28,
+        "triangles": 52,
+        "euler": 2,
+        "volume_m3": 1.0065600619483002,
+        "surface_area_m2": 9.415200232672689
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.9490749569828047e-08,
+        "target_to_export": 3.72421725667718e-08
+      },
+      "surface_probe_counts": [
+        6150,
+        6256
+      ],
+      "occupancy_probes": 548,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.mesh.json": "0f2b1310febc3f324bf5eaf499e61cdc17af19795df41d3b259f2d9bed0d8cf8",
+      "revised.obj": "2f7a5c8dbd275fd36a7089a28b38793056b4d8bbb05cd360cb40234e8af03928",
+      "revised-reopened.obj": "2f7a5c8dbd275fd36a7089a28b38793056b4d8bbb05cd360cb40234e8af03928"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "same_document": true,
+    "revision_increment": 1,
+    "same_vertex_domain": false,
+    "same_faces": false,
+    "same_edges": false,
+    "vertices_changed": 28,
+    "program_edit": {
+      "same_base": true,
+      "same_step_names_and_kinds": true,
+      "changed_path_count": 3,
+      "changed_paths": [
+        [
+          "parameters",
+          "battlement_1_top",
+          "value"
+        ],
+        [
+          "parameters",
+          "battlement_2_top",
+          "value"
+        ],
+        [
+          "parameters",
+          "battlement_3_top",
+          "value"
+        ]
+      ],
+      "parameter_changes": {
+        "battlement_1_top": [
+          {
+            "max": 2.0,
+            "min": 1.01,
+            "value": 1.1
+          },
+          {
+            "max": 2.0,
+            "min": 1.01,
+            "value": 1.25
+          }
+        ],
+        "battlement_2_top": [
+          {
+            "max": 2.0,
+            "min": 1.01,
+            "value": 1.1
+          },
+          {
+            "max": 2.0,
+            "min": 1.01,
+            "value": 1.25
+          }
+        ],
+        "battlement_3_top": [
+          {
+            "max": 2.0,
+            "min": 1.01,
+            "value": 1.1
+          },
+          {
+            "max": 2.0,
+            "min": 1.01,
+            "value": 1.25
+          }
+        ]
+      }
+    }
+  }
+}

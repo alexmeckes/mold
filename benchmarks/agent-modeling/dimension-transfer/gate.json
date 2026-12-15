@@ -1,0 +1,35 @@
+{
+  "purpose": "Development gate for deciding whether to expose the still-unseen confirmation v5. Preregistered on disclosed tasks. These timings never enter a held-out score.",
+  "case_order": [
+    {
+      "suite": "confirmation-v3",
+      "case": "c06",
+      "title": "Octagonal energy crystal",
+      "construction": "multi-section faceted solid",
+      "start": "kernel",
+      "brief_sha256": "cf3dbd0c46c862a52ac60cec3cf4279090e450ba4235b41b6fde1b31eee22aec",
+      "revision_sha256": "4b991f5e33d598bd51ada9837d3c0bdf94ca9378fe6d5a13973a6df53c2320e2"
+    },
+    {
+      "suite": "confirmation-v4",
+      "case": "c05",
+      "title": "Triple-slot drainage grate",
+      "construction": "extrusion with through-openings",
+      "start": "blender",
+      "brief_sha256": "fbb2dc42dbe54cb11876d158e4d8da3bb1a2adbe734ea6deffbad7962ba7d753",
+      "revision_sha256": "0a6f2832e46773648dc28defe73aa9a29051721446bdb30a0fdf710763a0f2c5"
+    },
+    {
+      "suite": "confirmation-v3",
+      "case": "c02",
+      "title": "Open utility shelf",
+      "construction": "fused orthogonal solid",
+      "start": "kernel",
+      "brief_sha256": "45527715369cd8f371cd707b21ac916e584452b7cc67722e74407549fb79bfe1",
+      "revision_sha256": "9e92e0f5d53406d0dc308f128c13c686feeb5192368d41f4dbb513ad637b4565"
+    }
+  ],
+  "rule": "Run all three pairs from scratch for the same frozen candidate. Require full native and geometry acceptance on all twelve stages, at least two kernel paired time wins and median paired build-plus-edit time reduction >=25% before spending v5. If the criterion fails, keep v5 sealed; retain this complete result and require a material candidate change before further development testing.",
+  "timing": "One independent fresh Sol 6.1 medium per brief/arm; same shared Mac; CPU reference kernel vs headless native Blender. Frozen original inputs precede hidden revisions. Existing external grader, fresh native re-export and manual original-edit check. Charge 720/360 seconds per failed or timed-out stage. Exclude inter-stage wait and external grading.",
+  "confirmation_v5_freeze_sha256": "71fd94268947b8587bc3a454ce61f34d0de9ffd86bb5796ecf4342d00d78bb99"
+}

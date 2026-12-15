@@ -21,7 +21,7 @@ The model operation uses `{ "kind": "fitted_panel", "parameters": { "faces": [..
 }
 ```
 
-Every source vertex must hit within `max_distance`. `nearest` and forward `directional` projections are explicit alternatives. Normals use the existing `hit_triangle` or crease-aware `interpolated_smooth` policies; feature ambiguity uses `reject` or deterministic `canonical`. No missed vertex is retained and no alternate projection is tried. A folded, grazing, or oppositely wound projected triangle rejects the entire edit.
+Every source vertex must hit within `max_distance`. `nearest` and forward `directional` projections are explicit alternatives. Choose `hit_triangle` for the intersected facet, `interpolated_smooth` for the crease-aware shading normal, or `logical_face` for the area-weighted polygon normal. Feature ambiguity uses `reject` or deterministic `canonical`. No missed vertex is retained and no alternate projection is tried. A folded, grazing, or oppositely wound projected triangle rejects the entire edit.
 
 At each sampled source vertex, the near skin is `hit + clearance * target_normal`, and the far skin is `hit + (clearance + thickness) * target_normal`, subject to audited f32 reconstruction. After construction, each near/hit, far/hit, and far/near vector must match its requested offset within `1e-5 * min(clearance, thickness)`. A conservative f64 arithmetic error budget consumes that tolerance; insufficient precision rejects. A large `max_distance` never relaxes local thickness or clearance accuracy. The far skin retains the source vertex and face IDs. Both skins use the same contact normal. This reuses the straight shell constructor with supplied target frames, avoiding an unrelated averaged source-face direction.
 

@@ -1,7 +1,7 @@
 //! Opt-in, versioned precise dimensional document. Never exposes a rounded mesh.
 use super::*;
 use mesh_model::precise::{self, PreciseMeshV1, PreciseOperationPlanV1};
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 pub trait PreciseExecutor {
     fn backend_name(&self) -> &str;
@@ -42,10 +42,10 @@ struct State {
     source: PolyMesh,
     initial: PreciseContentV1,
     content: PreciseContentV1,
-    history: Vec<PreciseEntryV1>,
+    history: Vec<Arc<PreciseEntryV1>>,
     cursor: usize,
     #[serde(deserialize_with = "unique_names")]
-    requests: BTreeMap<String, PreciseEntryV1>,
+    requests: BTreeMap<String, Arc<PreciseEntryV1>>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -80,7 +80,7 @@ pub struct SurfaceFitConflictReport {
 pub struct PrecisePreparedV1 {
     owner: u64,
     revision: u64,
-    entry: PreciseEntryV1,
+    entry: Arc<PreciseEntryV1>,
     replay: bool,
 }
 impl PrecisePreparedV1 {
@@ -106,6 +106,32 @@ fn entities(m: &PreciseMeshV1) -> BTreeSet<EntityRef> {
         .chain(m.edges.keys().copied().map(EntityRef::Edge))
         .collect()
 }
+// Empty/sparse names avoid indexing every live entity. At most E typed
+// probes cost O(E log E), no more than the old mandatory index setup. Repeated
+// dense names retain the original merge-friendly subset route instead of
+// multiplying typed lookup work. There is one local index at most, no cache.
+fn content_membership_index(mesh: &PreciseMeshV1, members: usize) -> Option<BTreeSet<EntityRef>> {
+    let count = mesh
+        .vertices
+        .len()
+        .saturating_add(mesh.faces.len())
+        .saturating_add(mesh.edges.len());
+    (members > count).then(|| entities(mesh))
+}
+fn content_membership_contains(
+    mesh: &PreciseMeshV1,
+    selection: &BTreeSet<EntityRef>,
+    index: Option<&BTreeSet<EntityRef>>,
+) -> bool {
+    if let Some(index) = index {
+        return selection.is_subset(index);
+    }
+    selection.iter().all(|entity| match entity {
+        EntityRef::Vertex(id) => mesh.vertices.contains_key(id),
+        EntityRef::Face(id) => mesh.faces.contains_key(id),
+        EntityRef::Edge(id) => mesh.edges.contains_key(id),
+    })
+}
 pub(crate) fn check_content(c: &PreciseContentV1) -> Result<()> {
     if c.selections.len() > 4096 || c.outputs.len() > 4096 {
         return Err(invalid("precise named selection/output budget exceeds4096"));
@@ -114,10 +140,18 @@ pub(crate) fn check_content(c: &PreciseContentV1) -> Result<()> {
         stack.check()?;
     }
     model(precise::validate(&c.mesh))?;
-    let all = entities(&c.mesh);
+    let members = c
+        .selections
+        .values()
+        .chain(c.outputs.values())
+        .fold(0usize, |n, s| n.saturating_add(s.entities.len()));
+    let index = content_membership_index(&c.mesh, members);
     for (name, s) in c.selections.iter().chain(&c.outputs) {
         let unique: BTreeSet<_> = s.entities.iter().copied().collect();
-        if !valid_name(name) || unique.len() != s.entities.len() || !unique.is_subset(&all) {
+        if !valid_name(name)
+            || unique.len() != s.entities.len()
+            || !content_membership_contains(&c.mesh, &unique, index.as_ref())
+        {
             return Err(invalid("invalid precise selection/output"));
         }
     }
@@ -605,23 +639,31 @@ impl PreciseDocumentV1 {
                     output_roles: BTreeMap::new(),
                     face_ancestry: BTreeMap::new(),
                 });
-                let mut state = self.state.clone();
-                state.content = source;
-                state.requests.clear();
-                state.history.clear();
-                state.cursor = 0;
+                // Stack commands replay from the frozen source. The private
+                // transaction begins with empty history and an empty request ledger.
                 let mut private = Self {
                     identity: self.identity,
-                    state,
+                    state: State {
+                        document_id: self.state.document_id.clone(),
+                        capability: self.state.capability.clone(),
+                        required_capabilities: self.state.required_capabilities.clone(),
+                        revision: self.state.revision,
+                        next_id: self.state.next_id,
+                        source: self.state.source.clone(),
+                        initial: self.state.initial.clone(),
+                        content: source,
+                        history: Vec::new(),
+                        cursor: 0,
+                        requests: BTreeMap::new(),
+                    },
                 };
                 let result = private.prepare(id.clone(), stack.commands(), executor);
                 // Even failed or discarded private work must never reuse allocated IDs.
                 self.state.next_id = self.state.next_id.max(private.state.next_id);
-                let regenerated = result?;
-                c = regenerated.entry.after;
+                let regenerated = Arc::unwrap_or_clone(result?.entry);
+                c = regenerated.after;
                 c.feature_stack = Some(stack.clone());
                 for (mut p, feature) in regenerated
-                    .entry
                     .receipt
                     .provenance
                     .into_iter()
@@ -631,7 +673,7 @@ impl PreciseDocumentV1 {
                     p.program_step = Some(feature.name.clone());
                     provenance.push(p);
                 }
-                plans.extend(regenerated.entry.plans);
+                plans.extend(regenerated.plans);
                 check_content(&c)?;
                 continue;
             }
@@ -1015,13 +1057,13 @@ impl PreciseDocumentV1 {
         Ok(PrecisePreparedV1 {
             owner: self.identity,
             revision: self.revision(),
-            entry: PreciseEntryV1 {
+            entry: Arc::new(PreciseEntryV1 {
                 before,
                 after: c,
                 commands,
                 receipt,
                 plans,
-            },
+            }),
             replay: false,
         })
     }
@@ -1030,22 +1072,22 @@ impl PreciseDocumentV1 {
             return Err(DocumentError::Stale);
         }
         if p.replay {
-            let mut r = p.entry.receipt;
+            let mut r = p.entry.receipt.clone();
             r.replayed = true;
             return Ok(r);
         }
-        check_content(&p.entry.after)?;
+        // Every accepted command validates its resulting content during prepare.
+        // The consumed token owns that content and exposes only a shared preview.
         self.state.history.truncate(self.state.cursor);
         self.state.history.push(p.entry.clone());
         self.state.cursor += 1;
         self.state.content = p.entry.after.clone();
         self.state.next_id = self.state.next_id.max(self.state.content.mesh.next_id);
         self.state.revision = p.entry.receipt.revision;
-        self.state
-            .requests
-            .insert(p.entry.receipt.request_id.clone(), p.entry.clone());
+        let receipt = p.entry.receipt.clone();
+        self.state.requests.insert(receipt.request_id.clone(), p.entry);
         self.state.required_capabilities = required_capabilities(&self.state);
-        Ok(p.entry.receipt)
+        Ok(receipt)
     }
     pub fn apply(
         &mut self,
@@ -1113,6 +1155,7 @@ impl PreciseDocumentV1 {
         }
         let mut previous = &self.state.initial;
         let mut previous_revision = 0;
+        let mut verified_requests = BTreeSet::new();
         for e in &self.state.history {
             if !same_content(previous, &e.before)
                 || e.before.mesh.next_id < previous.mesh.next_id
@@ -1124,11 +1167,19 @@ impl PreciseDocumentV1 {
                 .state
                 .requests
                 .get(&e.receipt.request_id)
-                .is_none_or(|saved| !exact(saved, e))
+                .is_none_or(|saved| !Arc::ptr_eq(saved, e) && !exact(saved, e))
             {
                 return Err(invalid("precise history absent from request registry"));
             }
-            self.check_entry(e)?;
+            // same_content already proved every field except the allocation counter
+            // matches the validated initial state or the preceding validated result.
+            if e.before.mesh.next_id != previous.mesh.next_id {
+                check_content(&e.before)?;
+            }
+            self.check_entry_after_and_replay(e)?;
+            // This request record is byte-equal to the entry just replayed.
+            // Its earlier parent is the previous verified entry (or the initial state).
+            verified_requests.insert(e.receipt.request_id.as_str());
             previous = &e.after;
             previous_revision = e.receipt.revision;
         }
@@ -1156,7 +1207,12 @@ impl PreciseDocumentV1 {
             {
                 return Err(invalid("precise request registry/high-water mismatch"));
             }
-            self.check_entry(e)?;
+            if verified_requests.contains(id.as_str()) {
+                continue;
+            }
+            // An abandoned branch has no validated predecessor at this point.
+            check_content(&e.before)?;
+            self.check_entry_after_and_replay(e)?;
             if !same_content(&e.before, &self.state.initial)
                 && !self.state.requests.values().any(|parent| {
                     parent.receipt.revision < e.receipt.revision
@@ -1176,8 +1232,7 @@ impl PreciseDocumentV1 {
         }
         Ok(())
     }
-    fn check_entry(&self, e: &PreciseEntryV1) -> Result<()> {
-        check_content(&e.before)?;
+    fn check_entry_after_and_replay(&self, e: &PreciseEntryV1) -> Result<()> {
         check_content(&e.after)?;
         if e.commands.is_empty()
             || e.receipt.revision == 0
@@ -1218,18 +1273,19 @@ impl PreciseDocumentV1 {
                 requests: BTreeMap::new(),
             },
         };
-        let mut rebuilt = tmp.prepare(
+        let rebuilt = tmp.prepare(
             e.receipt.request_id.clone(),
             e.commands.clone(),
             &mut Reference,
         )?;
-        rebuilt.entry.receipt.backend = e.receipt.backend.clone();
-        for p in &mut rebuilt.entry.receipt.provenance {
+        let mut rebuilt = Arc::unwrap_or_clone(rebuilt.entry);
+        rebuilt.receipt.backend = e.receipt.backend.clone();
+        for p in &mut rebuilt.receipt.provenance {
             p.backend = e.receipt.backend.clone();
         }
-        if !exact(&rebuilt.entry.after, &e.after)
-            || !exact(&rebuilt.entry.plans, &e.plans)
-            || rebuilt.entry.receipt != e.receipt
+        if !exact(&rebuilt.after, &e.after)
+            || !exact(&rebuilt.plans, &e.plans)
+            || rebuilt.receipt != e.receipt
         {
             return Err(invalid("precise checkpoint command/recipe replay mismatch"));
         }
@@ -1238,12 +1294,21 @@ impl PreciseDocumentV1 {
     }
     pub fn to_json(&self) -> Result<String> {
         self.check()?;
-        let checksum = digest(&self.state)?;
+        // The checksum and typed writer can share the same compact serialization.
+        // Keep the established Value reader as a fallback for unusual shapes
+        // rejected by the text reader (for example, its parser depth limit).
+        let bytes = serde_json::to_vec(&self.state)?;
+        let checksum = checksum_bytes(&bytes);
+        let payload = match serde_json::from_slice(&bytes) {
+            Ok(state) => state,
+            Err(_) => serde_json::from_value(serde_json::to_value(&self.state)?)?,
+        };
+        drop(bytes);
         encode_checkpoint(
             &Envelope {
                 precise_schema: 1,
                 checksum,
-                payload: serde_json::from_value(serde_json::to_value(&self.state)?)?,
+                payload,
             },
             MAX_FILE_BYTES,
         )
@@ -1256,11 +1321,15 @@ impl PreciseDocumentV1 {
         if e.precise_schema != 1 || e.checksum != digest(&e.payload)? {
             return Err(invalid("precise checkpoint integrity/schema mismatch"));
         }
-        let d = Self {
+        let mut d = Self {
             identity: NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed),
             state: e.payload,
         };
         d.check()?;
+        // Native files carry both tables. Equality was verified before sharing.
+        for entry in &mut d.state.history {
+            *entry = Arc::clone(&d.state.requests[&entry.receipt.request_id]);
+        }
         Ok(d)
     }
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
@@ -1579,14 +1648,47 @@ fn required_capabilities(s: &State) -> Vec<String> {
 }
 
 fn digest(s: &State) -> Result<String> {
-    let bytes = serde_json::to_vec(s)?;
+    Ok(checksum_bytes(&serde_json::to_vec(s)?))
+}
+
+fn checksum_bytes(bytes: &[u8]) -> String {
     let h = bytes.iter().fold(0xcbf29ce484222325u64, |h, b| {
         (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
     });
-    Ok(format!("fnv1a64:{h:016x}"))
+    format!("fnv1a64:{h:016x}")
 }
 
 fn same_content(a: &PreciseContentV1, b: &PreciseContentV1) -> bool {
+    // Keep the old canonical serializer on nonfinite/unsupported payloads: it
+    // can serialize them as null, so bit comparison would change its semantics.
+    let PreciseContentV1 {
+        mesh: a_mesh,
+        selections: a_selections,
+        outputs: a_outputs,
+        feature_stack: a_stack,
+    } = a;
+    let PreciseContentV1 {
+        mesh: b_mesh,
+        selections: b_selections,
+        outputs: b_outputs,
+        feature_stack: b_stack,
+    } = b;
+    if let Some(mesh_equal) = precise::finite_bits_equal_ignoring_allocator(a_mesh, b_mesh) {
+        return mesh_equal
+            && a_selections == b_selections
+            && a_outputs == b_outputs
+            && match (a_stack, b_stack) {
+                (None, None) => true,
+                (Some(a), Some(b)) => exact(a, b),
+                _ => false,
+            };
+    }
+    same_content_serialized(a, b)
+}
+fn same_content_serialized(a: &PreciseContentV1, b: &PreciseContentV1) -> bool {
+    if a.mesh.next_id == b.mesh.next_id {
+        return exact(a, b);
+    }
     let mut a = a.clone();
     a.mesh.next_id = b.mesh.next_id;
     exact(&a, b)
@@ -2071,6 +2173,46 @@ mod tests {
         );
     }
     #[test]
+    fn precise_writer_matches_the_value_roundtrip_on_float_and_id_boundaries() {
+        let plan = mesh_model::plan(
+            &PolyMesh::default(),
+            &Operation::Primitive(mesh_model::Primitive::Box { size: [2.; 3] }),
+        )
+        .unwrap();
+        let mut source = mesh_model::evaluate_reference(&plan).unwrap();
+        let face = *source.faces.keys().next().unwrap();
+        source.faces.get_mut(&face).unwrap().corner_uvs[0] = [-0., f32::from_bits(1)];
+        source.next_id = 9_007_199_254_740_993;
+        let ordinary = Document::new(source).unwrap();
+        let mut doc = PreciseDocumentV1::from_legacy(ordinary.content()).unwrap();
+        doc.apply("keep".into(), select("empty"), &mut Reference).unwrap();
+        let historical = Envelope {
+            precise_schema: 1,
+            checksum: digest(&doc.state).unwrap(),
+            payload: serde_json::from_value(serde_json::to_value(&doc.state).unwrap()).unwrap(),
+        };
+        let encoded = doc.to_json().unwrap();
+        assert_eq!(encoded, encode_checkpoint(&historical, MAX_FILE_BYTES).unwrap());
+        let restored = PreciseDocumentV1::from_json(&encoded).unwrap();
+        assert_eq!(restored.next_id(), 9_007_199_254_740_993);
+        assert_eq!(restored.content().mesh.faces[&face].corner_uvs[0].map(f32::to_bits), [0x8000_0000, 1]);
+    }
+
+    #[test]
+    fn precise_history_rechecks_the_starting_content_of_an_abandoned_branch() {
+        let mut doc = new();
+        doc.apply("kept".into(), select("first"), &mut Reference).unwrap();
+        doc.apply("abandoned".into(), select("second"), &mut Reference).unwrap();
+        doc.undo().unwrap();
+        doc.apply("fork".into(), select("third"), &mut Reference).unwrap();
+        // This detached request is outside the visible verified chain.
+        let entry = Arc::make_mut(doc.state.requests.get_mut("abandoned").unwrap());
+        entry.before.selections.insert("dangling".into(), Selection::faces([FaceId(u64::MAX)]));
+        let error = doc.to_json().unwrap_err();
+        assert!(error.to_string().contains("invalid precise selection/output"), "{error}");
+    }
+
+    #[test]
     fn allocator_highwater_and_cross_session_previews_are_retained() {
         let mut d = new();
         d.state.next_id = 9_007_199_254_740_993;
@@ -2170,9 +2312,17 @@ mod feature_tests;
 mod connection_tests;
 
 #[cfg(test)]
+#[path = "precise_membership_tests.rs"]
+mod content_membership_tests;
+
+#[cfg(test)]
 #[path = "precise_cutting_tests.rs"]
 mod cutting_tests;
 
 #[cfg(test)]
 #[path = "precise_union_tests.rs"]
 mod union_tests;
+
+#[cfg(test)]
+#[path = "precise_content_equality_tests.rs"]
+mod content_equality_tests;

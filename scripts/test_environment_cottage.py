@@ -1,8 +1,11 @@
 """Independent regressions for environment placement and architectural probes."""
 import copy
 import unittest
+import json
+import tempfile
+from pathlib import Path
 
-from verify_environment_cottage import fixture, opened, rotate, scene_checks, segment_hits
+from verify_environment_cottage import fixture, opened, placed_snapshot, rotate, scene_checks, segment_hits, write_view
 
 
 def panel(name='cottage_door', y=-2.2):
@@ -44,6 +47,45 @@ class SegmentTests(unittest.TestCase):
 
 
 class PlacementTests(unittest.TestCase):
+    def test_placement_preserves_authored_corner_uvs_and_legacy_absence(self):
+        source = dict(document='source', revision='8', backend='reference',
+                      positions=[[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+                      triangles=[[0, 1, 2], [2, 1, 0]], triangle_faces=['9', '10'],
+                      corner_normals=[[[0, 0, 1]] * 3] * 2,
+                      corner_uvs=[[[0, 0], [1, 0], [0, 1]],
+                                  [[4, 5], [6, 7], [8, 9]]],
+                      faces=[dict(id='9', material=0), dict(id='10', material=1)],
+                      edges=[[0, 1]])
+        resolved = dict(parts=dict(part=dict(mesh=dict(faces=['9', '10']), pivot=[0, 0, 0])),
+                        instances=[dict(name='placed', part='part', frame=dict(
+                            rotation=[[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+                            translation=[2, 3, 4]))])
+        source['viewer'] = dict(
+            textures=dict(texture_0='data:image/png;base64,fixture'),
+            material_properties={'0': dict(base_color_texture='texture_0', roughness=0.7)})
+        original = copy.deepcopy(source)
+        result = placed_snapshot(source, resolved)
+        self.assertEqual(result['corner_uvs'], source['corner_uvs'])
+        self.assertEqual(result['triangle_faces'], ['placed:9', 'placed:10'])
+        self.assertEqual(result['positions'][1], [2, 4, 4])
+        self.assertEqual(result['viewer'], source['viewer'])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'assembly.html'
+            write_view(path, result, {0: dict(base_color=[0.2, 0.3, 0.4, 1], metallic=0.5)})
+            data = path.read_text().split('id="mesh-data">', 1)[1].split('</script>', 1)[0]
+            displayed = json.loads(data)['viewer']
+            self.assertEqual(displayed['textures'], source['viewer']['textures'])
+            self.assertEqual(displayed['material_properties']['0'], dict(
+                base_color_texture='texture_0', roughness=0.7,
+                base_color=[0.2, 0.3, 0.4, 1], metallic=0.5))
+        result['corner_uvs'][0][0][0] = 99
+        self.assertEqual(source, original)
+        del source['corner_uvs']
+        del source['viewer']
+        legacy = placed_snapshot(source, resolved)
+        self.assertNotIn('corner_uvs', legacy)
+        self.assertNotIn('viewer', legacy)
+
     def test_opening_changes_only_door_rotation_and_does_not_mutate_input(self):
         assembly = fixture()['assembly']
         original = copy.deepcopy(assembly)

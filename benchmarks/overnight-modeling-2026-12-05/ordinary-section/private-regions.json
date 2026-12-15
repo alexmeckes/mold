@@ -1,0 +1,22 @@
+{
+  "explicit-reference": {
+    "regions": 2,
+    "contributing_face_count": 20,
+    "section_area": 8.691940887809293,
+    "preview_section_area": 8.691940887809295,
+    "exact_projected_area": "2143/256",
+    "box_lateral_shift": 0.75,
+    "native_identical_across_queries": true,
+    "preview_matches_commit": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "regions": 2,
+    "contributing_face_count": 20,
+    "section_area": 8.691940887809293,
+    "preview_section_area": 8.691940887809295,
+    "exact_projected_area": "2143/256",
+    "box_lateral_shift": 0.75,
+    "native_identical_across_queries": true,
+    "preview_matches_commit": true
+  }
+}

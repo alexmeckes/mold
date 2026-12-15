@@ -15,9 +15,20 @@ use std::{
 mod agent_api;
 mod capabilities;
 mod character;
+mod compact_command_catalog;
+mod compact_response;
+mod export_checks;
+mod export_textures;
+mod face_inspection;
 mod inspect;
+mod local_parts_session;
+mod operation_search;
 mod precise_session;
 mod protocol;
+mod quality_export;
+mod quality_verify;
+mod section_inspection;
+mod view_textures;
 use protocol::{Request, diagnostic, read_request};
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const MAX_LINE: usize = 1024 * 1024;
@@ -76,6 +87,9 @@ impl Executor for Backend {
     }
 }
 struct Session {
+    asset: Option<mesh_document::local_parts::AssetDocument>,
+    asset_pending: Option<(String, mesh_document::local_parts::PreparedAsset)>,
+    asset_committed: BTreeMap<String, (String, Value)>,
     fit_job: Option<precise_session::FitJob>,
     next_fit_job: u64,
     #[cfg(test)]
@@ -86,11 +100,18 @@ struct Session {
     backend: Backend,
     pending: BTreeMap<String, PreparedTransaction>,
     next_token: u64,
+    asset_token_namespace: String,
 }
 impl Session {
     fn new(reference: bool) -> Result<Self> {
+        let document = Document::new(PolyMesh::default())?;
+        let asset_token_namespace = document.id().to_owned();
         Ok(Self {
-            document: Document::new(PolyMesh::default())?,
+            asset_token_namespace,
+            asset: None,
+            asset_pending: None,
+            asset_committed: BTreeMap::new(),
+            document,
             precise: None,
             fit_job: None,
             next_fit_job: 0,
@@ -101,6 +122,15 @@ impl Session {
             pending: BTreeMap::new(),
             next_token: 0,
         })
+    }
+    fn session_mode(&self) -> &'static str {
+        if self.asset.is_some() {
+            "asset"
+        } else if self.precise.is_some() {
+            "precise"
+        } else {
+            "ordinary"
+        }
     }
     fn guard(&self, expected: u64) -> Result<()> {
         if expected != self.document.revision() {
@@ -118,22 +148,55 @@ impl Session {
         self.guard(expected)
     }
     fn execute(&mut self, request: Request) -> Result<Value> {
-        if self.precise.is_some()
-            && !precise_session::is_precise(&request)
-            && !matches!(
-                &request,
-                Request::Capabilities {}
-                    | Request::Schema {}
-                    | Request::DescribeOperation { .. }
-                    | Request::DescribeCommand { .. }
-            )
-        {
+        if let Request::VerifyExport { request } = request {
+            return export_checks::execute(request);
+        }
+        let discovery = matches!(
+            &request,
+            Request::Capabilities { .. }
+                | Request::Schema {}
+                | Request::DescribeOperation { .. }
+                | Request::DescribeTask { .. }
+                | Request::SearchOperations { .. }
+                | Request::DescribeCommand { .. }
+        );
+        if self.asset.is_some() && !local_parts_session::is_asset(&request) && !discovery {
+            return Err("asset document active; use explicit asset_* commands".into());
+        }
+        if self.precise.is_some() && !precise_session::is_precise(&request) && !discovery {
             return Err("precise document active; use explicit precise_* commands".into());
+        }
+        if local_parts_session::is_asset(&request) {
+            return local_parts_session::execute(self, request);
         }
         if precise_session::is_precise(&request) {
             return precise_session::execute(self, request);
         }
         Ok(match request {
+            Request::AssetBegin { .. }
+            | Request::AssetInspect { .. }
+            | Request::AssetInspectSubassemblies { .. }
+            | Request::AssetApply { .. }
+            | Request::AssetPreview { .. }
+            | Request::AssetPrepare { .. }
+            | Request::AssetCommit { .. }
+            | Request::AssetDiscard { .. }
+            | Request::AssetInspectPartProgram { .. }
+            | Request::AssetInspectPartPath { .. }
+            | Request::AssetGetMesh { .. }
+            | Request::AssetResolveTarget { .. }
+            | Request::AssetAssemble {}
+            | Request::AssetInspectPathPattern { .. }
+            | Request::AssetInspectClosedPathPattern { .. }
+            | Request::AssetInspectSurfacePattern { .. }
+            | Request::AssetInspectSurfaceSockets { .. }
+            | Request::AssetInspectClearance { .. }
+            | Request::AssetExportGlb { .. }
+            | Request::AssetSave { .. }
+            | Request::AssetSaveCompact { .. }
+            | Request::AssetLoad { .. }
+            | Request::AssetUndo { .. }
+            | Request::AssetRedo { .. } => unreachable!("handled above"),
             Request::PreciseBegin { .. }
             | Request::PreciseInspectFairing { .. }
             | Request::PreciseInspectSurfaceFit { .. }
@@ -169,6 +232,61 @@ impl Session {
             } => {
                 self.guard(expected_revision)?;
                 agent_api::preflight(&self.document, *request)?
+            }
+            Request::InspectFace {
+                expected_document_id,
+                expected_revision,
+                token,
+                target,
+                max_corners,
+            } => {
+                if expected_document_id != self.document.id() {
+                    return Err(mesh_document::DocumentError::Invalid(
+                        "face inspection belongs to another document".into(),
+                    )
+                    .into());
+                }
+                self.guard(expected_revision)?;
+                let content = match token.as_ref() {
+                    Some(token) => {
+                        let pending = self.pending.get(token).ok_or("unknown preview token")?;
+                        self.guard(pending.base_revision())?;
+                        pending.preview()
+                    }
+                    None => self.document.content(),
+                };
+                serde_json::to_value(face_inspection::inspect(
+                    content,
+                    &target,
+                    max_corners,
+                    self.document.id(),
+                    self.document.revision(),
+                    token.as_deref(),
+                )?)?
+            }
+            Request::InspectSection {
+                expected_revision,
+                target,
+                plane,
+                token,
+            } => {
+                self.guard(expected_revision)?;
+                let content = match token.as_ref() {
+                    Some(token) => {
+                        let pending = self.pending.get(token).ok_or("unknown preview token")?;
+                        self.guard(pending.base_revision())?;
+                        pending.preview()
+                    }
+                    None => self.document.content(),
+                };
+                serde_json::to_value(section_inspection::inspect(
+                    content,
+                    &target,
+                    &plane,
+                    self.document.id(),
+                    self.document.revision(),
+                    token.as_deref(),
+                )?)?
             }
             Request::InspectRegion {
                 expected_revision,
@@ -221,9 +339,11 @@ impl Session {
                 json!({"base_revision":p.base_revision(),"entity_scope":"unpublished_candidate","replayed":p.replayed(),"difference":difference,"region":region,"goals":p.goals()})
             }
             Request::ViewPreview {
+                compact_normals,
                 token,
                 path,
                 overlays,
+                materials,
             } => {
                 let p = self.pending.get(&token).ok_or("unknown preview token")?;
                 self.guard(p.base_revision())?;
@@ -235,11 +355,62 @@ impl Session {
                     self.backend.backend_name(),
                     &path,
                     Some(overlay),
+                    inspect::ViewOptions {
+                        materials: &materials,
+                        compact_normals,
+                    },
                 )?;
                 json!({"path":path,"base_revision":p.base_revision(),"entity_scope":"unpublished_candidate"})
             }
-            Request::DescribeCommand { command_name } => {
-                agent_api::describe_command(&command_name)?
+            Request::SearchOperations { query, limit } => {
+                let mut result = operation_search::search(&query, limit)?;
+                result["session_mode"] = json!(self.session_mode());
+                result["applicable"] = json!(self.asset.is_none() && self.precise.is_none());
+                result
+            }
+            Request::DescribeTask { task } => {
+                let mut description = agent_api::describe_task(&task)?;
+                description["session_mode"] = json!(self.session_mode());
+                description["applicable"] = json!(self.asset.is_none() && self.precise.is_none());
+                description
+            }
+            Request::DescribeCommand {
+                command_name,
+                scope,
+                detail,
+            } => {
+                let mut description = if detail == protocol::ResponseDetail::Compact {
+                    agent_api::describe_command_compact(&command_name, scope)?
+                } else {
+                    match scope {
+                        None => agent_api::describe_command(&command_name)?,
+                        Some(scope) => {
+                            agent_api::describe_command_scoped(&command_name, Some(scope))?
+                        }
+                    }
+                };
+                if description["scope"] == "transaction" {
+                    description["applicable"] =
+                        json!(self.precise.is_none() && self.asset.is_none());
+                }
+                if self.asset.is_some() {
+                    let permitted = command_name.starts_with("asset_")
+                        || matches!(
+                            command_name.as_str(),
+                            "capabilities"
+                                | "schema"
+                                | "describe_command"
+                                | "describe_operation"
+                                | "describe_task"
+                                | "search_operations"
+                                | "verify_export"
+                        );
+                    description["asset_scope"] = json!({"active":true,"permitted":permitted,"routing":"active assets accept explicit asset_* commands and discovery; use asset_preview for private validated candidates"});
+                    if command_name.starts_with("asset_") {
+                        description["execution"]["active"] = json!(true);
+                    }
+                }
+                description
             }
             Request::Character {
                 expected_revision,
@@ -259,16 +430,50 @@ impl Session {
                 let result = mesh_model::queries::evaluate(self.document.mesh(), &query)?;
                 json!({"document_id":self.document.id(),"revision":self.document.revision(),"selection":result})
             }
+            Request::VerifyExport { .. } => unreachable!("handled above"),
+            Request::MeasureGeometry {
+                expected_document_id,
+                expected_revision,
+                specification,
+                metres_per_model_unit,
+                sample_order,
+            } => {
+                if expected_document_id != self.document.id()
+                    || expected_revision != self.document.revision()
+                {
+                    return Err("Measurement: snapshot belongs to another document/revision".into());
+                }
+                let snapshot = inspect::measurement_snapshot(&self.document)?;
+                mesh_model::export_checks::measure(
+                    &snapshot,
+                    &specification,
+                    metres_per_model_unit,
+                    sample_order.as_ref(),
+                    |query| {
+                        let request = serde_json::from_value::<Request>(query)
+                            .map_err(|error| error.to_string())?;
+                        if !matches!(request, Request::RayCast { .. } | Request::Nearest { .. }) {
+                            return Err("measurement query must be ray_cast or nearest".into());
+                        }
+                        self.execute(request).map_err(|error| error.to_string())
+                    },
+                )?
+            }
             Request::RayCast { origin, direction } => {
-                let index = mesh_model::spatial::SpatialIndex::new(self.document.mesh())?;
+                let index = self.document.spatial_index()?;
                 json!({"document_id":self.document.id(),"revision":self.document.revision(),"hit":index.ray_cast(origin,direction)?})
             }
             Request::Nearest { point } => {
-                let index = mesh_model::spatial::SpatialIndex::new(self.document.mesh())?;
+                let index = self.document.spatial_index()?;
                 json!({"document_id":self.document.id(),"revision":self.document.revision(),"hit":index.nearest(point)?})
             }
             Request::Intersections {} => {
-                json!({"document_id":self.document.id(),"revision":self.document.revision(),"intersections":mesh_model::spatial::check_intersections(self.document.mesh())?})
+                let intersections = {
+                    // Include a cold index build, as before; encode after timing.
+                    let _timing = mesh_model::stage_timing::Stage::new("exact_intersections");
+                    self.document.spatial_index()?.intersections()?
+                };
+                json!({"document_id":self.document.id(),"revision":self.document.revision(),"intersections":intersections})
             }
             Request::ImportObj {
                 path,
@@ -293,6 +498,44 @@ impl Session {
             }
             Request::Schema {} => {
                 let mut bundle = mesh_document::schema::bundle();
+                bundle["schemas"]["quality_lod_export_options"] = serde_json::to_value(
+                    schemars::schema_for!(mesh_model::game::derived::QualityLodExportOptions),
+                )?;
+                bundle["schemas"]["quality_lod_export_result"] = serde_json::to_value(
+                    schemars::schema_for!(agent_api::QualityLodExportResponse),
+                )?;
+                bundle["schemas"]["quality_lod_export_verification"] = serde_json::to_value(
+                    schemars::schema_for!(agent_api::QualityLodExportVerificationResponse),
+                )?;
+                bundle["schemas"]["quality_lod_pipeline_options"] = serde_json::to_value(
+                    schemars::schema_for!(mesh_model::game::derived::QualityLodPipelineOptions),
+                )?;
+                bundle["schemas"]["quality_lod_pipeline_result"] = serde_json::to_value(
+                    schemars::schema_for!(agent_api::QualityLodPipelineResponse),
+                )?;
+                bundle["schemas"]["triangle_quality_repair_options"] = serde_json::to_value(
+                    schemars::schema_for!(mesh_model::game::derived::TriangleQualityRepairOptions),
+                )?;
+                bundle["schemas"]["triangle_quality_repair_result"] = serde_json::to_value(
+                    schemars::schema_for!(agent_api::TriangleQualityRepairResponse),
+                )?;
+                bundle["schemas"]["quality_repair_options"] = serde_json::to_value(
+                    schemars::schema_for!(mesh_model::game::derived::QualityRepairOptions),
+                )?;
+                bundle["schemas"]["quality_repair_result"] =
+                    serde_json::to_value(schemars::schema_for!(agent_api::QualityRepairResponse))?;
+                bundle["schemas"]["uv_quality_options"] = serde_json::to_value(
+                    schemars::schema_for!(mesh_model::game::uv_quality::Options),
+                )?;
+                bundle["schemas"]["uv_quality_assessment"] = serde_json::to_value(
+                    schemars::schema_for!(mesh_model::game::uv_quality::Assessment),
+                )?;
+                bundle["schemas"]["uv_quality_result"] =
+                    serde_json::to_value(schemars::schema_for!(agent_api::UvQualityResponse))?;
+                bundle["schemas"]["mesh_quality_options"] =
+                    serde_json::to_value(schemars::schema_for!(mesh_model::quality::Options))?;
+                bundle["schemas"]["mesh_quality_report"] =
+                    serde_json::to_value(schemars::schema_for!(mesh_model::quality::Report))?;
                 bundle["schemas"]["precise_mesh_v1"] = serde_json::to_value(
                     schemars::schema_for!(mesh_model::precise::PreciseMeshV1),
                 )?;
@@ -311,9 +554,45 @@ impl Session {
                     serde_json::to_value(schemars::schema_for!(Request))?;
                 bundle
             }
-            Request::Capabilities {} => precise_session::capabilities(self),
-            Request::DescribeOperation { operation } => {
-                precise_session::describe_operation(self, &operation)?
+            Request::Capabilities {
+                detail: protocol::ResponseDetail::Compact,
+            } => capabilities::compact(self),
+            Request::Capabilities {
+                detail: protocol::ResponseDetail::Full,
+            } => {
+                if self.asset.is_some() {
+                    local_parts_session::capabilities(self)
+                } else {
+                    let mut metadata = precise_session::capabilities(self);
+                    metadata["local_parts"] = local_parts_session::metadata(false);
+                    metadata
+                }
+            }
+            Request::DescribeOperation { operation, detail } => {
+                if self.asset.is_some() {
+                    let mut description = if matches!(detail, protocol::ResponseDetail::Compact) {
+                        agent_api::describe_operation_compact(&operation)?
+                    } else {
+                        mesh_document::schema::describe_operation(&operation)?
+                    };
+                    description["asset_scope"] = json!({"geometry":"ordinary_part_local","commands":"asset_apply define_part/edit_part","target_resolution":"asset_resolve_target requires explicit part; IDs belong to that part document"});
+                    description
+                } else {
+                    if matches!(detail, protocol::ResponseDetail::Compact) {
+                        if self.precise.is_some()
+                            || operation.starts_with("precise_")
+                            || operation == "subdivision_surface_fit"
+                        {
+                            agent_api::compact_description(precise_session::describe_operation(
+                                self, &operation,
+                            )?)
+                        } else {
+                            agent_api::describe_operation_compact(&operation)?
+                        }
+                    } else {
+                        precise_session::describe_operation(self, &operation)?
+                    }
+                }
             }
             Request::InspectProgramProfile { program, name } => {
                 json!({"published":false,"executor":"cpu_diagnostic","profile":name,
@@ -323,23 +602,99 @@ impl Session {
                 json!({"published":false,"executor":"cpu_diagnostic","section":name,
                     "report":program.inspect_open_section(&name)?})
             }
+            Request::InspectProgram {
+                expected_document_id,
+                expected_revision,
+                detail,
+            } => json!(compact_response::inspect_program(
+                &self.document,
+                &expected_document_id,
+                expected_revision,
+                detail,
+            )?),
+            Request::InspectDocumentPath {
+                expected_document_id,
+                expected_revision,
+                name,
+                distances,
+                parameterization,
+            } => {
+                let report = self.document.inspect_document_path_with_parameterization(
+                    &expected_document_id,
+                    expected_revision,
+                    &name,
+                    &distances,
+                    parameterization,
+                )?;
+                json!({"published":false,"executor":"cpu_diagnostic",
+                    "document_id":self.document.id(),"revision":self.document.revision(),
+                    "path":name,"report":report})
+            }
             Request::InspectProgramPath {
                 program,
                 name,
                 distances,
+                parameterization,
             } => {
                 json!({"published": false, "executor": "cpu_diagnostic", "path": name,
-                    "report": program.inspect_path(&name, &distances)?})
+                    "report": program.inspect_path_with_parameterization(&name, &distances, parameterization)?})
             }
             Request::InspectProgramCurve { program, name } => {
                 json!({"published": false, "executor": "cpu_diagnostic", "curve": name,
                     "report": program.inspect_curve(&name)?})
             }
-            Request::Inspect {} => inspect::document(&self.document)?,
+            Request::Inspect { detail } => {
+                if detail == protocol::ResponseDetail::Compact {
+                    compact_response::status(&self.document)
+                } else {
+                    inspect::document(&self.document)?
+                }
+            }
+            Request::InspectMeshQuality {
+                expected_revision,
+                reference,
+                options,
+            } => {
+                self.guard(expected_revision)?;
+                let report = mesh_model::quality::inspect(
+                    self.document.mesh(),
+                    reference.as_ref(),
+                    &options,
+                )?;
+                json!({"report":report,"document_id":self.document.id(),"revision":self.document.revision(),"executor":"cpu_diagnostic","read_only":true,"published":false})
+            }
+            Request::InspectAttributePreservation {
+                expected_revision,
+                reference,
+                candidate,
+                options,
+                token,
+            } => {
+                self.guard(expected_revision)?;
+                if candidate.is_some() && token.is_some() {
+                    return Err("candidate and token are mutually exclusive".into());
+                }
+                let (candidate_mesh, candidate_scope) = if let Some(token) = &token {
+                    let pending = self.pending.get(token).ok_or("unknown preview token")?;
+                    self.guard(pending.base_revision())?;
+                    (&pending.preview().mesh, "prepared")
+                } else if let Some(candidate) = &candidate {
+                    (candidate, "provided")
+                } else {
+                    (self.document.mesh(), "current_document")
+                };
+                let report = mesh_model::attribute_preservation::inspect(
+                    &reference,
+                    candidate_mesh,
+                    &options,
+                )?;
+                json!({"report":report,"document_id":self.document.id(),"revision":self.document.revision(),"candidate_scope":candidate_scope,"token":token,"executor":"cpu_diagnostic","read_only":true,"published":false})
+            }
             Request::History {} => {
                 json!({"revision":self.document.revision(),"cursor":self.document.history_cursor(),"entries":self.document.history(),"can_undo":self.document.can_undo(),"can_redo":self.document.can_redo()})
             }
             Request::Apply {
+                detail,
                 request_id,
                 expected_revision,
                 commands,
@@ -348,9 +703,14 @@ impl Session {
                 let receipt =
                     self.document
                         .apply_commands(request_id, commands, &mut self.backend)?;
-                json!({"receipt":receipt,"current_revision":self.document.revision()})
+                if detail == protocol::ResponseDetail::Compact {
+                    compact_response::commit(&receipt, self.document.revision(), Value::Null)
+                } else {
+                    json!({"receipt":receipt,"current_revision":self.document.revision()})
+                }
             }
             Request::Prepare {
+                detail,
                 request_id,
                 expected_revision,
                 commands,
@@ -365,7 +725,8 @@ impl Session {
                     .document
                     .prepare_commands(request_id, commands, &mut self.backend)?;
                 let token = format!(
-                    "{}:{}:{}",
+                    "{}:{}:{}:{}",
+                    self.asset_token_namespace,
                     self.document.id(),
                     p.base_revision(),
                     self.next_token
@@ -374,13 +735,27 @@ impl Session {
                     .next_token
                     .checked_add(1)
                     .ok_or("preview token counter exhausted")?;
-                let result = json!({"token":token,"base_revision":p.base_revision(),"replayed":p.replayed(),"preview":inspect::mesh(&p.preview().mesh)?,"outputs":p.preview().outputs,"program":p.preview().program.as_ref().map(|p| &p.definition),"provenance":p.provenance(),"goals":p.goals(),"difference":mesh_document::guards::difference(self.document.content(),p.preview(),64)});
+                if detail == protocol::ResponseDetail::Compact {
+                    let result = compact_response::prepare(&token, self.document.content(), &p);
+                    self.pending.insert(token, p);
+                    return Ok(result);
+                }
+                let preview = inspect::mesh(&p.preview().mesh)?;
+                let mut result = json!({"token":token,"base_revision":p.base_revision(),"replayed":p.replayed(),"outputs":p.preview().outputs,"program":p.preview().program.as_ref().map(|p| &p.definition),"provenance":p.provenance(),"goals":p.goals(),"difference":mesh_document::guards::difference(self.document.content(),p.preview(),64)});
+                result["preview"] = preview;
                 self.pending.insert(token, p);
                 result
             }
-            Request::Commit { token } => {
+            Request::Commit { token, detail } => {
                 let p = self.pending.remove(&token).ok_or("unknown preview token")?;
-                json!({"receipt":self.document.commit(p)?,"current_revision":self.document.revision()})
+                let difference = (detail == protocol::ResponseDetail::Compact)
+                    .then(|| compact_response::change(self.document.content(), p.preview()));
+                let receipt = self.document.commit(p)?;
+                if let Some(difference) = difference {
+                    compact_response::commit(&receipt, self.document.revision(), difference)
+                } else {
+                    json!({"receipt":receipt,"current_revision":self.document.revision()})
+                }
             }
             Request::Discard { token } => {
                 if self.pending.remove(&token).is_none() {
@@ -426,6 +801,24 @@ impl Session {
                 self.document.save(&path)?;
                 json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision()})
             }
+            Request::SaveCompact { path } => {
+                self.document.save_compact(&path)?;
+                json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision(),"encoding":"compact_json","history_policy":"full","historical_replay_retained":true})
+            }
+            Request::SaveWithDimensionTarget {
+                path,
+                expected_revision,
+                target,
+            } => {
+                self.guard(expected_revision)?;
+                self.document
+                    .save_with_dimension_target(&path, expected_revision, target)?;
+                json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision(),"encoding":"compact_json","history_policy":"full","historical_replay_retained":true})
+            }
+            Request::ReadDimensionTarget {} => {
+                let attachment = self.document.dimension_target();
+                json!({"document_id":self.document.id(),"revision":self.document.revision(),"target_revision":attachment.map(|v|v.revision),"target":attachment.map(|v|&v.target)})
+            }
             Request::SaveCurrent { path } => {
                 let report = self.document.save_current(&path)?;
                 json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision(),"report":report})
@@ -433,12 +826,17 @@ impl Session {
             Request::Load {
                 path,
                 expected_revision,
+                detail,
             } => {
                 self.guard(expected_revision)?;
                 let loaded = Document::load(path)?;
                 self.document = loaded;
                 self.pending.clear();
-                inspect::document(&self.document)?
+                if detail == protocol::ResponseDetail::Compact {
+                    compact_response::load(&self.document)
+                } else {
+                    inspect::document(&self.document)?
+                }
             }
             Request::ExtractRegion { selection, cap } => {
                 let faces = self.document.resolve_faces(&selection)?;
@@ -506,6 +904,34 @@ impl Session {
                 let report =
                     mesh_model::surface_support::inspect(self.document.mesh(), &faces, &params)?;
                 json!({"report":report,"document_id":self.document.id(),"revision":self.document.revision()})
+            }
+            Request::AssessUvQuality {
+                expected_revision,
+                token,
+                selection,
+                options,
+            } => {
+                self.guard(expected_revision)?;
+                let content = if let Some(token) = &token {
+                    let pending = self.pending.get(token).ok_or("unknown preview token")?;
+                    self.guard(pending.base_revision())?;
+                    pending.preview()
+                } else {
+                    self.document.content()
+                };
+                let faces = content.resolve_faces(&selection)?;
+                let report = mesh_model::game::uv_quality::assess(&content.mesh, &faces, &options)?;
+                serde_json::to_value(agent_api::UvQualityResponse {
+                    backend: "cpu-uv-quality".into(),
+                    document_id: self.document.id().into(),
+                    revision: self.document.revision(),
+                    read_only: true,
+                    document_changed: false,
+                    candidate_scope: token.as_ref().map(|_| "prepared".into()),
+                    token,
+                    selection,
+                    report,
+                })?
             }
             Request::UvDiagnostics {
                 selection,
@@ -588,21 +1014,208 @@ impl Session {
             Request::ShadingFrames {} => {
                 json!({"normals":mesh_model::shading::corner_normals(self.document.mesh())?, "tangents":mesh_model::game::export::tangents(self.document.mesh())?, "triangle_faces":mesh_model::triangulate(self.document.mesh())?.triangle_faces})
             }
-            Request::GenerateLods { targets, max_error } => {
-                json!({"backend":"cpu-asset-derivation", "lods":mesh_model::game::derived::lod_chain(self.document.mesh(), &targets, max_error)?})
+            Request::ExportQualityLod {
+                texture_files,
+                expected_revision,
+                path,
+                options,
+            } => {
+                self.guard(expected_revision)?;
+                let textures = export_textures::load(&texture_files)?;
+                let result = mesh_model::game::derived::export_quality_lod_with_textures(
+                    self.document.mesh(),
+                    &options,
+                    &textures,
+                )?;
+                let bytes_written = if result.ready {
+                    let bytes = result.bytes.as_deref().ok_or("ready export has no bytes")?;
+                    quality_export::write_new(Path::new(&path), bytes)?;
+                    bytes.len()
+                } else {
+                    0
+                };
+                serde_json::to_value(agent_api::QualityLodExportResponse {
+                    backend: "cpu-asset-derivation".into(),
+                    document_id: self.document.id().into(),
+                    revision: self.document.revision(),
+                    document_changed: false,
+                    exported: result.ready,
+                    path: result.ready.then_some(path),
+                    bytes_written,
+                    result,
+                })?
+            }
+            Request::VerifyQualityLodExport {
+                texture_files,
+                expected_revision,
+                path,
+                options,
+            } => {
+                self.guard(expected_revision)?;
+                let bytes = quality_verify::load(Path::new(&path))?;
+                let textures = export_textures::load(&texture_files)?;
+                let result = mesh_model::game::derived::verify_quality_lod_export(
+                    self.document.mesh(),
+                    &options,
+                    &bytes,
+                    &textures,
+                )?;
+                serde_json::to_value(agent_api::QualityLodExportVerificationResponse {
+                    backend: "cpu-asset-derivation".into(),
+                    document_id: self.document.id().into(),
+                    revision: self.document.revision(),
+                    document_changed: false,
+                    read_only: true,
+                    verified: result.verified,
+                    path,
+                    bytes_read: bytes.len(),
+                    result,
+                })?
+            }
+            Request::DeriveQualityLod {
+                expected_revision,
+                options,
+            } => {
+                self.guard(expected_revision)?;
+                let result =
+                    mesh_model::game::derived::derive_quality_lod(self.document.mesh(), &options)?;
+                serde_json::to_value(agent_api::QualityLodPipelineResponse {
+                    backend: "cpu-asset-derivation".into(),
+                    document_id: self.document.id().into(),
+                    revision: self.document.revision(),
+                    read_only: true,
+                    published: false,
+                    result,
+                })?
+            }
+            Request::RepairTriangleQuality {
+                expected_revision,
+                options,
+            } => {
+                self.guard(expected_revision)?;
+                let result = mesh_model::game::derived::repair_triangle_quality(
+                    self.document.mesh(),
+                    &options,
+                )?;
+                serde_json::to_value(agent_api::TriangleQualityRepairResponse {
+                    backend: "cpu-asset-derivation".into(),
+                    document_id: self.document.id().into(),
+                    revision: self.document.revision(),
+                    read_only: true,
+                    published: false,
+                    result,
+                })?
+            }
+            Request::RepairMeshQuality {
+                expected_revision,
+                options,
+            } => {
+                self.guard(expected_revision)?;
+                let derived =
+                    mesh_model::game::derived::repair_mesh_quality(self.document.mesh(), &options)?;
+                serde_json::to_value(agent_api::quality_repair_response(&self.document, derived))?
+            }
+            Request::InspectLodFeasibility {
+                targets,
+                method,
+                max_error,
+            } => {
+                json!({"backend":"cpu-asset-derivation", "document_id":self.document.id(), "revision":self.document.revision(), "report":mesh_model::game::derived::inspect_lod_feasibility_with_max_error(self.document.mesh(), &targets, method, max_error)?})
+            }
+            Request::GenerateLods {
+                targets,
+                max_error,
+                options,
+                assessment,
+            } => {
+                if let Some(assessment) = assessment {
+                    let options = options.unwrap_or_default();
+                    // Inspect the immutable source before any reduction work. A
+                    // conservative feasibility warning does not skip derivation.
+                    let feasibility = mesh_model::game::derived::inspect_lod_feasibility(
+                        self.document.mesh(),
+                        &targets,
+                        options.method,
+                    )?;
+                    let lods = mesh_model::game::derived::lod_chain_with_options(
+                        self.document.mesh(),
+                        &targets,
+                        max_error,
+                        &options,
+                    )?;
+                    let assessments = mesh_model::game::derived::assess_lods(
+                        self.document.mesh(),
+                        &lods,
+                        &assessment,
+                    )?;
+                    json!({"backend":"cpu-asset-derivation", "document_id":self.document.id(), "revision":self.document.revision(), "error_semantics":"maximum_original_cluster_vertex_displacement_not_surface_distance", "lods":lods, "feasibility":feasibility, "assessments":assessments})
+                } else if let Some(options) = options {
+                    json!({"backend":"cpu-asset-derivation", "error_semantics":"maximum_original_cluster_vertex_displacement_not_surface_distance", "lods":mesh_model::game::derived::lod_chain_with_options(self.document.mesh(), &targets, max_error, &options)?})
+                } else {
+                    json!({"backend":"cpu-asset-derivation", "lods":mesh_model::game::derived::lod_chain(self.document.mesh(), &targets, max_error)?})
+                }
             }
             Request::CollisionProxies { min_thickness } => {
                 json!({"backend":"cpu-asset-derivation", "kind":"component_aabb", "meshes":mesh_model::game::derived::collision_boxes(self.document.mesh(), min_thickness)?})
             }
-            Request::ExportObj { path } => {
-                inspect::write_obj(self.document.mesh(), &path)?;
-                json!({"exported":path,"revision":self.document.revision()})
+            Request::ExportObj {
+                path,
+                triangulated,
+                units,
+                metres_per_model_unit,
+            } => {
+                inspect::write_obj_with_options(
+                    self.document.mesh(),
+                    &path,
+                    triangulated,
+                    units,
+                    metres_per_model_unit,
+                )?;
+                if !triangulated && matches!(units, protocol::ObjUnits::Model) {
+                    json!({"exported":path,"revision":self.document.revision()})
+                } else {
+                    json!({"exported":path,"revision":self.document.revision(),"triangulated":triangulated,"units":units,"metres_per_model_unit":metres_per_model_unit})
+                }
             }
-            Request::View { path } => {
-                inspect::write_view(&self.document, self.backend.backend_name(), &path)?;
+            Request::View {
+                path,
+                materials,
+                compact_normals,
+            } => {
+                inspect::write_mesh_view(
+                    self.document.mesh(),
+                    self.document.id(),
+                    self.document.revision(),
+                    self.backend.backend_name(),
+                    &path,
+                    None,
+                    inspect::ViewOptions {
+                        materials: &materials,
+                        compact_normals,
+                    },
+                )?;
                 json!({"viewer":path,"revision":self.document.revision()})
             }
         })
+    }
+}
+fn parse_session_request(line: &[u8]) -> Result<Request> {
+    let request: Request = serde_json::from_slice(line)?;
+    if matches!(
+        &request,
+        Request::VerifyExport { .. }
+            | Request::MeasureGeometry { .. }
+            | Request::RepairMeshQuality { .. }
+            | Request::RepairTriangleQuality { .. }
+            | Request::ExportQualityLod { .. }
+            | Request::VerifyQualityLodExport { .. }
+            | Request::DeriveQualityLod { .. }
+    ) {
+        let checked =
+            mesh_model::export_checks::json_input::parse_lossless(std::str::from_utf8(line)?)?;
+        Ok(serde_json::from_value(checked)?)
+    } else {
+        Ok(request)
     }
 }
 fn run(reference: bool) -> Result<()> {
@@ -618,14 +1231,12 @@ fn run(reference: bool) -> Result<()> {
         let result: Result<Value> = if oversized {
             Err("request exceeds 1 MiB; line drained".into())
         } else {
-            serde_json::from_slice::<Request>(&line)
-                .map_err(Into::into)
-                .and_then(|r| session.execute(r))
+            parse_session_request(&line).and_then(|r| session.execute(r))
         };
         let value = match result {
-            Ok(value) => json!({"ok":true,"result":value}),
+            Ok(value) => protocol::success_response(value),
             Err(e) => {
-                json!({"ok":false,"error":e.to_string(),"diagnostic":diagnostic(e.as_ref()),"revision":session.precise.as_ref().map_or_else(||session.document.revision(),|d|d.revision())})
+                json!({"ok":false,"error":e.to_string(),"diagnostic":diagnostic(e.as_ref()),"revision":session.asset.as_ref().map_or_else(||session.precise.as_ref().map_or_else(||session.document.revision(),|d|d.revision()),|d|d.revision())})
             }
         };
         serde_json::to_writer(&mut output, &value)?;
@@ -740,9 +1351,42 @@ fn demo(out: &Path, reference: bool) -> Result<Value> {
 fn usage() -> &'static str {
     "usage: mesh-cli run [--reference]\n       mesh-cli demo --out DIRECTORY [--reference]"
 }
+const HELP: &str = "\
+Mesh modeling kernel
+
+Run an ordinary JSONL session:
+  mesh-cli verify-export              Read one bounded artifact-check JSON request (CPU)
+  mesh-cli run [--reference]           Read one request per line on stdin
+  mesh-cli demo --out DIR [--reference]
+  GPU is the default. --reference selects the CPU reference executor.
+
+In a session, use capabilities for available operations, describe_operation
+for geometry and describe_command for request envelopes.
+
+Use the optional Python SDK to build from contours, sections or dimensions.
+List drawing constructors and their edits from either SDK layout:
+  PYTHONPATH=sdk/python python3 -m mesh describe-drawing   # repository
+  PYTHONPATH=sdk python3 -m mesh describe-drawing          # standalone bundle
+With the same PYTHONPATH, add a drawing kind for its fields and example.
+Use python3 -m mesh compare-revisions --help to inspect a saved edit.";
+
 fn entry() -> Result<()> {
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
     let command = args.next().ok_or(usage())?;
+    if matches!(command.as_str(), "--help" | "-h" | "help") && args.len() == 0 {
+        println!("{HELP}");
+        return Ok(());
+    }
+    if matches!(command.as_str(), "run" | "demo")
+        && args.len() == 1
+        && matches!(args.peek().map(String::as_str), Some("--help" | "-h"))
+    {
+        println!("{HELP}");
+        return Ok(());
+    }
+    if command == "verify-export" && args.len() == 0 {
+        return export_checks::standalone();
+    }
     let mut reference = false;
     let mut out = None;
     while let Some(arg) = args.next() {
@@ -784,6 +1428,7 @@ mod resource_discovery_tests {
             let report = session
                 .execute(Request::DescribeOperation {
                     operation: kind.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             let operation: mesh_model::Operation =
@@ -801,6 +1446,7 @@ mod resource_discovery_tests {
         let report = session
             .execute(Request::DescribeOperation {
                 operation: "variable_open_sweep_resources".into(),
+                detail: Default::default(),
             })
             .unwrap();
         assert!(report["schemas"]["operation"].is_null());
@@ -816,6 +1462,7 @@ mod resource_discovery_tests {
             let report = session
                 .execute(Request::DescribeOperation {
                     operation: kind.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             let mut wire = report["contract"]["example"].clone();
@@ -888,6 +1535,7 @@ mod resource_discovery_tests {
             let r = session
                 .execute(Request::DescribeOperation {
                     operation: kind.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             assert_eq!(r["preflight_supported"], false);
@@ -910,6 +1558,7 @@ mod resource_discovery_tests {
             let r = session
                 .execute(Request::DescribeOperation {
                     operation: kind.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             let operation =
@@ -939,6 +1588,7 @@ mod resource_discovery_tests {
                 program: program.clone(),
                 name: "path".into(),
                 distances: vec![0., 2., 3., 4.],
+                parameterization: None,
             })
             .unwrap();
         assert_eq!(result["published"], false);
@@ -953,7 +1603,8 @@ mod resource_discovery_tests {
                 .execute(Request::InspectProgramPath {
                     program,
                     name: "path".into(),
-                    distances: vec![4.1]
+                    distances: vec![4.1],
+                    parameterization: None,
                 })
                 .is_err()
         );
@@ -963,6 +1614,8 @@ mod resource_discovery_tests {
         assert!(command["result_payload_schema"]["properties"]["samples"].is_object());
         for kind in [
             "define_path",
+            "define_arc",
+            "define_helix",
             "sample_curve_path",
             "derive_path",
             "join_paths",
@@ -973,6 +1626,7 @@ mod resource_discovery_tests {
             let r = session
                 .execute(Request::DescribeOperation {
                     operation: kind.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             assert_eq!(r["preflight_supported"], false);
@@ -1001,6 +1655,7 @@ mod resource_discovery_tests {
             let r = session
                 .execute(Request::DescribeOperation {
                     operation: kind.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             serde_json::from_value::<mesh_model::Operation>(r["contract"]["example"].clone())
@@ -1051,6 +1706,7 @@ mod resource_discovery_tests {
             let description = session
                 .execute(Request::DescribeOperation {
                     operation: kind.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             assert!(description["schemas"]["operation"].is_null());
@@ -1095,6 +1751,7 @@ mod resource_discovery_tests {
             let r = session
                 .execute(Request::DescribeOperation {
                     operation: kind.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             assert_eq!(r["preflight_supported"], false);
@@ -1120,6 +1777,7 @@ mod resource_discovery_tests {
         let direct = session
             .execute(Request::DescribeOperation {
                 operation: "closed_curve_sweep".into(),
+                detail: Default::default(),
             })
             .unwrap();
         serde_json::from_value::<mesh_model::Operation>(

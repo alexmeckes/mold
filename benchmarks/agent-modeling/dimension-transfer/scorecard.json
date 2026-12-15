@@ -1,0 +1,96 @@
+{
+  "cases": [
+    {
+      "case": "c06",
+      "title": "Octagonal energy crystal",
+      "suite": "confirmation-v3",
+      "kernel": {
+        "build_seconds": 34.383,
+        "edit_seconds": 26.543,
+        "total_seconds": 60.926,
+        "stages_passed": [
+          true,
+          true
+        ],
+        "native_review": "Inspected actual native payloads and construction/edit scripts. Four aligned 8-vertex rings with 24 trapezoids and two flat octagon caps. Same document ID, revision 1 to 2, same program base and complete definition except ring_3_height value 0.45 to 0.58. Direct coordinate comparison confirms all lower positions and top XY exactly unchanged. Regenerated entity IDs change, consistent with permitted retained procedural parameter regeneration. Raw stage trace SHA256, gpt-6.1-sol/medium contexts, terminal completion events, reported usage and archive member identities verified; all frozen initial and revised submitted/reopened grader outcomes pass. Exact oriented triangle-coordinate multisets match supervisor fresh native exports at both stages (60 triangles each). Original native hashes remain frozen and edit input is identical. Timing caveat: both initial attempts shared the Mac with a release compiler until 21:32:00 UTC; development timings are confounded, not held-out evidence."
+      },
+      "blender": {
+        "build_seconds": 45.459,
+        "edit_seconds": 32.58,
+        "total_seconds": 78.039,
+        "stages_passed": [
+          true,
+          true
+        ],
+        "native_review": "Inspected construction/edit/reopen scripts, full before/after coordinate evidence, and supervisor actual reopened native summaries. Same OctagonalEnergyCrystal object, CrystalFourRingMesh data, identity UUID and transform; 32 vertices/26 polygons, unchanged connectivity and no modifiers. Edit mutates only retained vertices 24..31 Z to 0.58, preserving lower coordinates and top XY. Reopened source/evaluated position hashes agree in each file; revised hash differs as expected. Raw stage trace SHA256, gpt-6.1-sol/medium contexts, terminal completion events, reported usage and archive member identities verified; all frozen initial and revised submitted/reopened grader outcomes pass. Exact oriented triangle-coordinate multisets match supervisor fresh native exports at both stages (60 triangles each). Original native hashes remain frozen and edit input is identical. Timing caveat: both initial attempts shared the Mac with a release compiler until 21:32:00 UTC; development timings are confounded, not held-out evidence."
+      },
+      "kernel_time_reduction_percent": 21.928779200143524
+    },
+    {
+      "case": "c05",
+      "title": "Triple-slot drainage grate",
+      "suite": "confirmation-v4",
+      "kernel": {
+        "build_seconds": 49.821,
+        "edit_seconds": 28.421,
+        "total_seconds": 78.242,
+        "stages_passed": [
+          true,
+          true
+        ],
+        "native_review": "Inspected native program and mesh, build/revise source, and physical coordinate correspondence. Plate extrusion has three named rectangular through openings. Same document ID and retained base/steps; revision increments one. Complete program definition changes only center_width, left_width and right_width values 0.07 to 0.11. 32 vertices; 24 opening vertices move symmetrically in X, lower/upper Z, hole Y endpoints, centers and outer plate remain unchanged; regenerated IDs are allowed retained-program regeneration. 72 triangles each stage. Raw SHA256, gpt-6.1-sol medium contexts, completion events and clock records match reports; no timeout. Archive file hashes and frozen original/edit-input native identities verified. Both submitted and supervisor-reopened frozen grades pass. Exact oriented triangle-coordinate multiset equality holds for submitted versus supervisor native re-export at both stages."
+      },
+      "blender": {
+        "build_seconds": 80.637,
+        "edit_seconds": 61.197,
+        "total_seconds": 141.834,
+        "stages_passed": [
+          true,
+          true
+        ],
+        "native_review": "Inspected grid-cell boundary construction and in-place edit scripts, move evidence, actual reopened native summaries and OBJ coordinate correspondence. Same TripleSlotDrainageGrate object, DrainagePlateBoundary mesh, transform, 64 vertices/68 polygons and connectivity; no modifiers. Only 24 retained opening-mouth vertices move in X by 0.02 outward, giving symmetric 0.11-wide holes. Outer perimeter, thickness, centers and Y limits remain fixed; extra planar tessellation is permitted. Reopened native/evaluated hashes agree per stage, with expected changed position hash. 136 triangles each stage. Raw SHA256, gpt-6.1-sol medium contexts, completion events and clock records match reports; no timeout. Archive file hashes and frozen original/edit-input native identities verified. Both submitted and supervisor-reopened frozen grades pass. Exact oriented triangle-coordinate multiset equality holds for submitted versus supervisor native re-export at both stages."
+      },
+      "kernel_time_reduction_percent": 44.835511936489134
+    },
+    {
+      "case": "c02",
+      "title": "Open utility shelf",
+      "suite": "confirmation-v3",
+      "kernel": {
+        "build_seconds": 50.404,
+        "edit_seconds": 29.708,
+        "total_seconds": 80.112,
+        "stages_passed": [
+          true,
+          true
+        ],
+        "native_review": "Inspected native mesh/program and build/revise scripts. One fused boundary of base/back/two sides and single shelf. Same document and program base/steps, revision +1; complete program definition changes only shelf_bottom value 0.60 to 0.72, with retained thickness offset 0.06. Actual coordinate correspondence confirms only former Z planes 0.60/0.66 become 0.72/0.78; XY and remaining Z remain unchanged. Procedural regeneration changes entity IDs as permitted; base/back/side dimensions and open front/top preserved. Frozen native and copied edit input SHA identities and all arm archive members match. Raw trace SHA, gpt-6.1-sol/medium contexts, task completion events, reported usage/clock records and lack of timeout verified. Submitted and supervisor-reopened frozen graders pass both stages. Exact oriented triangle-coordinate multisets match supervisor native re-export, 116 triangles per stage."
+      },
+      "blender": {
+        "build_seconds": 66.503,
+        "edit_seconds": 44.371,
+        "total_seconds": 110.874,
+        "stages_passed": [
+          true,
+          true
+        ],
+        "native_review": "Inspected retained boundary construction, edit script, native move evidence and supervisor actual native source summaries. Same Open utility shelf object, Shelf material boundary mesh, identity and transform; unchanged 60 vertices/58 polygons/connectivity and no modifiers. Direct retained vertex edits move former shelf Z planes 0.60/0.66 to 0.72/0.78 and update shelf_bottom; XY, all other coordinates and authored parameters/source preserved. Planar side/back tessellation stations move with these planes without changing their surfaces/dimensions. Reopened native/evaluated hashes agree per stage and position hashes change as expected. Frozen native and copied edit input SHA identities and all arm archive members match. Raw trace SHA, gpt-6.1-sol/medium contexts, task completion events, reported usage/clock records and lack of timeout verified. Submitted and supervisor-reopened frozen graders pass both stages. Exact oriented triangle-coordinate multisets match supervisor native re-export, 116 triangles per stage."
+      },
+      "kernel_time_reduction_percent": 27.74500784674495
+    }
+  ],
+  "host_activity": {
+    "affected_case": "c06",
+    "affected_stage": "initial",
+    "activity": "A redundant cargo release build occupied compiler CPU for approximately 21:31:10\u201321:32:00 UTC. It was stopped. The tested and frozen executable was unchanged.",
+    "overlap_seconds_approximate": {
+      "kernel": 33.6,
+      "blender": 15.6
+    },
+    "policy": "All observed elapsed times retained without adjustment or exclusion."
+  },
+  "all_quality_and_native_gates_passed": true,
+  "kernel_wins": 3,
+  "median_paired_time_reduction_percent": 27.74500784674495,
+  "development_gate_met": true
+}

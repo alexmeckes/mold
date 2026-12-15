@@ -1,0 +1,211 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T21:31:44.353Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 137509,
+        "cached_input_tokens": 133120,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2435,
+        "reasoning_output_tokens": 215,
+        "total_tokens": 139944
+      },
+      "submitted_utc": "2026-11-05T21:32:29.666Z",
+      "elapsed_seconds": 45.459,
+      "tool_wait_seconds": 4.395
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 45.459,
+    "grade": {
+      "case": "c06",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 32,
+        "triangles": 60,
+        "euler": 2,
+        "volume_m3": 0.13858171039999997,
+        "surface_area_m2": 1.417924182405796
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.005,
+      "sampled_surface_max_m": {
+        "export_to_target": 4.0662229334260755e-07,
+        "target_to_export": 4.4530845318980236e-07
+      },
+      "surface_probe_counts": [
+        1186,
+        1187
+      ],
+      "occupancy_probes": 638
+    },
+    "native_reexport_grade": {
+      "case": "c06",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 32,
+        "triangles": 60,
+        "euler": 2,
+        "volume_m3": 0.13858171039999997,
+        "surface_area_m2": 1.417924182405796
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.005,
+      "sampled_surface_max_m": {
+        "export_to_target": 4.0662229334260755e-07,
+        "target_to_export": 4.4530845318980236e-07
+      },
+      "surface_probe_counts": [
+        1186,
+        1187
+      ],
+      "occupancy_probes": 638
+    },
+    "hashes": {
+      "native.blend": "117856a875f7707b9734d35b8cd1f8a12f906be949573d1cecca6b6727cef614",
+      "model.obj": "fe45a116c36c8c2062451b3851cbdf443af0590c020035111c664a4ca47a3307",
+      "initial-reopened.obj": "75b2dc10c72db2a6230fc36dc3ef99cfdcc936affd3f7b008756e73a1af74f37"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T21:32:39.140Z",
+      "tool_calls": 2,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 94094,
+        "cached_input_tokens": 91776,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1920,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 96014
+      },
+      "submitted_utc": "2026-11-05T21:33:11.721Z",
+      "elapsed_seconds": 32.58,
+      "tool_wait_seconds": 2.662
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 32.58,
+    "grade": {
+      "case": "c06",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 32,
+        "triangles": 60,
+        "euler": 2,
+        "volume_m3": 0.17490999200000001,
+        "surface_area_m2": 1.6109762142005764
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.005,
+      "sampled_surface_max_m": {
+        "export_to_target": 5.055711339431783e-07,
+        "target_to_export": 5.851198012090313e-07
+      },
+      "surface_probe_counts": [
+        1314,
+        1315
+      ],
+      "occupancy_probes": 644
+    },
+    "native_reexport_grade": {
+      "case": "c06",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 32,
+        "triangles": 60,
+        "euler": 2,
+        "volume_m3": 0.17490999200000001,
+        "surface_area_m2": 1.6109762142005764
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.005,
+      "sampled_surface_max_m": {
+        "export_to_target": 5.055711339431783e-07,
+        "target_to_export": 5.851198012090313e-07
+      },
+      "surface_probe_counts": [
+        1314,
+        1315
+      ],
+      "occupancy_probes": 644
+    },
+    "hashes": {
+      "revised-native.blend": "8dc3a64a1e6981bc28773831a9be4ad4936f0542aea582536250e5bc7de33581",
+      "revised.obj": "b4fd1db36606609e6d143e63a101f60e35359433bee6f39c3b341910be223105",
+      "revised-reopened.obj": "8de4f8d4fb7614c5cee53c73942c153e4f26392c4e3a686b7db6a298da8c5fa3"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "OctagonalEnergyCrystal": {
+          "vertices": 32,
+          "polygons": 26,
+          "connectivity": "a7c90ce63f91d0c50d7e28118278260bb4ab27feaa5dcbd9da7fb3fce0a5835a",
+          "positions": "14b2c300acec86f19cfadf92b4311888fcdc10f5473cd119797c7e4544b03bcb",
+          "data": "CrystalFourRingMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 32,
+            "polygons": 26,
+            "connectivity": "a7c90ce63f91d0c50d7e28118278260bb4ab27feaa5dcbd9da7fb3fce0a5835a",
+            "positions": "14b2c300acec86f19cfadf92b4311888fcdc10f5473cd119797c7e4544b03bcb"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "model_identity": "'17e5d0d1-acee-4d10-836e-0a8214bd5a22'",
+            "description": "'Four aligned regular octagonal rings, planar trapezoidal sides, flat octagonal end caps.'",
+            "ring_vertex_indices": "'Ring k: vertices 8*k through 8*k+7; i increases counterclockwise from +X.'"
+          }
+        }
+      },
+      {
+        "OctagonalEnergyCrystal": {
+          "vertices": 32,
+          "polygons": 26,
+          "connectivity": "a7c90ce63f91d0c50d7e28118278260bb4ab27feaa5dcbd9da7fb3fce0a5835a",
+          "positions": "fdf036e01629887b0371ae3782f12415609447b88d08b0f280cc19ac67395c54",
+          "data": "CrystalFourRingMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 32,
+            "polygons": 26,
+            "connectivity": "a7c90ce63f91d0c50d7e28118278260bb4ab27feaa5dcbd9da7fb3fce0a5835a",
+            "positions": "fdf036e01629887b0371ae3782f12415609447b88d08b0f280cc19ac67395c54"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "model_identity": "'17e5d0d1-acee-4d10-836e-0a8214bd5a22'",
+            "description": "'Four aligned regular octagonal rings, planar trapezoidal sides, flat octagonal end caps.'",
+            "ring_vertex_indices": "'Ring k: vertices 8*k through 8*k+7; i increases counterclockwise from +X.'",
+            "revision_note": "'Raised retained top ring vertices 24..31 from Z 0.45 to Z 0.58; all other coordinates and topology preserved.'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

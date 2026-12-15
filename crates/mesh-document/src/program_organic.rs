@@ -57,6 +57,8 @@ pub struct Remesh {
     pub iterations: u32,
     pub max_edits: u32,
     pub relaxation: Scalar,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<mesh_model::character_remesh::RemeshQuality>,
 }
 impl Remesh {
     pub(crate) fn compile(
@@ -68,6 +70,7 @@ impl Remesh {
             iterations: self.iterations,
             max_edits: self.max_edits,
             relaxation: self.relaxation.evaluate(p)?,
+            quality: self.quality.clone(),
         })
     }
 }

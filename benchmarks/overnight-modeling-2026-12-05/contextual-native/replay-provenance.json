@@ -1,0 +1,7 @@
+{
+  "quad_assay": "../quad-fold/quad_assay.py",
+  "quad_assay_sha256": "5ccfc16c5bc74d5398cd9b093b40b87fd9942f5429559f72dac70cb799509c66",
+  "fixtures_manifest_sha256": "b831f2780a486cf4ce780aebb9a67a1187a5a7fc2bb7db36447b10a2ec1c699a",
+  "profiled_head_quads": 1376,
+  "profiled_head_entries": 27
+}

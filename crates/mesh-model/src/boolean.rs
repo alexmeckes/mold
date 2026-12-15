@@ -3,6 +3,7 @@
 use super::*;
 use num_bigint::BigInt;
 use num_rational::BigRational as R;
+mod attributed;
 pub const MAX_INPUT_TRIANGLES: usize = 256;
 pub const MAX_SOURCE_TRIANGLES: usize = 2048;
 pub const MAX_OUTPUT_POLYGONS: usize = 4096;
@@ -819,6 +820,7 @@ pub(crate) fn apply(
         operand,
         &BTreeMap::new(),
         true,
+        false,
         recipes,
         provenance,
     )
@@ -840,6 +842,29 @@ pub(crate) fn apply_solid(
         operand,
         operand_roles,
         false,
+        false,
+        recipes,
+        provenance,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_attributed_solid(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    kind: BooleanKind,
+    operand: &PolyMesh,
+    operand_roles: &BTreeMap<String, Vec<FaceId>>,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<BooleanOutput, ModelError> {
+    apply_impl(
+        source,
+        out,
+        kind,
+        operand,
+        operand_roles,
+        false,
+        true,
         recipes,
         provenance,
     )
@@ -852,6 +877,7 @@ fn apply_impl(
     operand: &PolyMesh,
     operand_roles: &BTreeMap<String, Vec<FaceId>>,
     convex_source: bool,
+    with_attributes: bool,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<BooleanOutput, ModelError> {
@@ -888,6 +914,7 @@ fn apply_impl(
         input(operand, false, convex_source, !convex_source)?,
         &mut budget,
     )?;
+    let mut charts = with_attributes.then(|| attributed::Charts::new(source, operand));
     match kind {
         BooleanKind::Union => {
             a.clip_to(&b, &mut budget)?;
@@ -930,6 +957,7 @@ fn apply_impl(
             operand,
             operand_roles,
             polygons,
+            charts.as_mut(),
             &mut budget,
             recipes,
             provenance,
@@ -944,6 +972,9 @@ fn apply_impl(
     let mut candidate_provenance = BTreeMap::new();
     let mut original = polygons.clone();
     let first = (|| {
+        if let Some(charts) = &charts {
+            charts.reject_coalescing(&original, &mut budget)?;
+        }
         coalesce_rounding(&mut original)?;
         let roles = materialize(
             source,
@@ -952,6 +983,7 @@ fn apply_impl(
             operand,
             operand_roles,
             original,
+            charts.as_mut(),
             &mut budget,
             &mut candidate_recipes,
             &mut candidate_provenance,
@@ -968,7 +1000,14 @@ fn apply_impl(
             *provenance = candidate_provenance;
             return Ok(roles);
         }
-        Err(e) if budget.work > budget.limit => return Err(e),
+        Err(e)
+            if budget.work > budget.limit
+                || charts
+                    .as_ref()
+                    .is_some_and(attributed::Charts::invalid_chart) =>
+        {
+            return Err(e);
+        }
         Err(_) => {}
     }
     // Preserve protected attribute endpoints while removing only exact UV-affine
@@ -983,6 +1022,9 @@ fn apply_impl(
         .collect();
     reconstruct_planar(&mut polygons, &authored, &mut budget)?;
     conform(&mut polygons, &mut budget)?;
+    if let Some(charts) = &charts {
+        charts.reject_coalescing(&polygons, &mut budget)?;
+    }
     coalesce_rounding(&mut polygons)?;
     // Internal attempts never publish IDs, but keep allocation monotonic anyway.
     out.next_id = out.next_id.max(candidate.next_id);
@@ -993,6 +1035,7 @@ fn apply_impl(
         operand,
         operand_roles,
         polygons,
+        charts.as_mut(),
         &mut budget,
         recipes,
         provenance,
@@ -1011,6 +1054,7 @@ fn materialize(
     operand: &PolyMesh,
     operand_roles: &BTreeMap<String, Vec<FaceId>>,
     polygons: Vec<Polygon>,
+    mut charts: Option<&mut attributed::Charts<'_>>,
     budget: &mut Budget,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
@@ -1065,14 +1109,21 @@ fn materialize(
         out.faces.get_mut(&face).unwrap().shading = polygon.shading;
         roles.get_mut("faces").unwrap().push(face);
         face_origin.insert(face, matches!(polygon.origin, Origin::Source(_)));
+        if let Some(charts) = &mut charts {
+            charts.transfer(&polygon, out, face, budget)?;
+        }
         match polygon.origin {
             Origin::Source(id) => {
-                attribute_transfer::boolean_face(source, out, id, face)?;
+                if charts.is_none() {
+                    attribute_transfer::boolean_face(source, out, id, face)?;
+                }
                 provenance.insert(face, vec![id]);
                 roles.get_mut("source_surfaces").unwrap().push(face);
             }
             Origin::Operand(parent) => {
-                attribute_transfer::boolean_face(operand, out, parent, face)?;
+                if charts.is_none() {
+                    attribute_transfer::boolean_face(operand, out, parent, face)?;
+                }
                 for (name, parents) in operand_roles {
                     if parents.contains(&parent) {
                         roles
@@ -1452,6 +1503,7 @@ pub(crate) fn cut(
             &PolyMesh::default(),
             &BTreeMap::new(),
             polygons,
+            None,
             &mut budget,
             &mut pr,
             &mut pv,

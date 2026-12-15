@@ -1,12 +1,12 @@
 use super::*;
-fn channel(c: u32) -> Result<(), ModelError> {
+pub(super) fn channel(c: u32) -> Result<(), ModelError> {
     if c > 1 {
         Err(unsupported("UV channels are 0 and 1"))
     } else {
         Ok(())
     }
 }
-fn get(m: &PolyMesh, id: FaceId, c: u32) -> Result<Vec<[f32; 2]>, ModelError> {
+pub(super) fn get(m: &PolyMesh, id: FaceId, c: u32) -> Result<Vec<[f32; 2]>, ModelError> {
     if c == 0 {
         Ok(m.faces[&id].corner_uvs.clone())
     } else {
@@ -17,7 +17,7 @@ fn get(m: &PolyMesh, id: FaceId, c: u32) -> Result<Vec<[f32; 2]>, ModelError> {
             .ok_or_else(|| invalid("selected face has no UV1"))
     }
 }
-fn set(m: &mut PolyMesh, id: FaceId, c: u32, uv: Vec<[f32; 2]>) {
+pub(super) fn set(m: &mut PolyMesh, id: FaceId, c: u32, uv: Vec<[f32; 2]>) {
     if c == 0 {
         m.faces.get_mut(&id).unwrap().corner_uvs = uv;
     } else {
@@ -409,6 +409,194 @@ pub(super) fn texel_density(
         updates.push((id, uv));
     }
     for (id, uv) in updates {
+        set(m, id, c, uv);
+    }
+    Ok(())
+}
+
+/// Reproject one existing planar chart without packing or changing seam metadata.
+/// Boundary rings (including polygon holes) use the mesh's retained triangulation.
+pub(super) fn straighten_planar(
+    m: &mut PolyMesh,
+    fs: &[FaceId],
+    c: u32,
+    texture_size: [u32; 2],
+    pixels_per_unit: f64,
+    direction_edge: [[f64; 3]; 2],
+    anchor: [f64; 3],
+) -> Result<(), ModelError> {
+    channel(c)?;
+    if !pixels_per_unit.is_finite()
+        || pixels_per_unit <= 0.
+        || texture_size.iter().any(|&s| s == 0 || s > 65536)
+        || direction_edge
+            .iter()
+            .flatten()
+            .chain(anchor.iter())
+            .any(|x| !x.is_finite())
+    {
+        return Err(invalid(
+            "finite controls, positive density and texture dimensions 1..65536 required",
+        ));
+    }
+    // The game edit dispatcher has already checked that the selected faces exist.
+    if fs
+        .iter()
+        .map(|id| m.faces[id].vertices.len())
+        .sum::<usize>()
+        > 16384
+    {
+        return Err(unsupported(
+            "straighten_planar_uv exceeds 16384 selected corners",
+        ));
+    }
+    let charts = curved_uv::charts(m, fs, Some(c))?;
+    if charts.len() != 1 {
+        return Err(invalid(
+            "straighten_planar_uv requires one connected existing UV chart",
+        ));
+    }
+    let chart = &charts[0];
+    let mut old = BTreeMap::<VertexId, [f32; 2]>::new();
+    let mut incidence = BTreeMap::<[VertexId; 2], usize>::new();
+    for &id in fs {
+        let f = &m.faces[&id];
+        let uv = get(m, id, c)?;
+        for (i, &v) in f.vertices.iter().enumerate() {
+            if let Some(prior) = old.insert(v, uv[i])
+                && prior.map(f32::to_bits) != uv[i].map(f32::to_bits)
+            {
+                return Err(invalid("selected chart has ambiguous vertex UVs"));
+            }
+        }
+        for (i, j) in f.boundary_corner_pairs()? {
+            *incidence
+                .entry(key([f.vertices[i], f.vertices[j]]))
+                .or_default() += 1;
+        }
+    }
+    if m.edges
+        .values()
+        .any(|e| e.seam && incidence.get(&key(e.vertices)) == Some(&2))
+    {
+        return Err(invalid("selected chart contains an interior seam"));
+    }
+    let resolve = |p: [f64; 3]| -> Result<VertexId, ModelError> {
+        let matches = old
+            .keys()
+            .copied()
+            .filter(|v| m.vertices[v].map(f64::from) == p)
+            .collect::<Vec<_>>();
+        if matches.len() != 1 {
+            return Err(invalid(
+                "authored position must identify exactly one selected vertex",
+            ));
+        }
+        Ok(matches[0])
+    };
+    let a = resolve(direction_edge[0])?;
+    let b = resolve(direction_edge[1])?;
+    let anchor_id = resolve(anchor)?;
+    if a == b || !incidence.contains_key(&key([a, b])) {
+        return Err(invalid(
+            "direction_edge must identify an edge of a selected face",
+        ));
+    }
+    let anchor_uv = old[&anchor_id];
+    let n = normal(m, &m.faces[&chart.faces[0]])?;
+    let u = unit(std::array::from_fn(|k| {
+        direction_edge[1][k] - direction_edge[0][k]
+    }))?;
+    if dot(u, n).abs() > 1e-8 {
+        return Err(invalid("direction edge is outside chart plane"));
+    }
+    let v = unit(cross(n, u))?;
+    let mut mapped = BTreeMap::new();
+    for &id in old.keys() {
+        let d = std::array::from_fn(|k| f64::from(m.vertices[&id][k]) - anchor[k]);
+        if dot(d, n).abs() > 1e-6 * (1. + dot(d, d).sqrt()) {
+            return Err(invalid("straighten_planar_uv requires planar geometry"));
+        }
+        let exact = [
+            f64::from(anchor_uv[0]) + dot(d, u) * pixels_per_unit / f64::from(texture_size[0]),
+            f64::from(anchor_uv[1]) + dot(d, v) * pixels_per_unit / f64::from(texture_size[1]),
+        ];
+        let uv = if id == anchor_id {
+            anchor_uv
+        } else {
+            exact.map(|x| x as f32)
+        };
+        if uv.iter().any(|x| !x.is_finite())
+            || (0..2)
+                .any(|k| (f64::from(uv[k]) - exact[k]).abs() * f64::from(texture_size[k]) > 1e-4)
+        {
+            return Err(invalid(
+                "straighten_planar_uv target is not representable within 0.0001 pixel",
+            ));
+        }
+        mapped.insert(id, uv);
+    }
+    let mut old_sign = 0.;
+    for &id in fs {
+        let f = &m.faces[&id];
+        for t in face_triangles(m, f)? {
+            let ids = t.map(|i| f.vertices[i]);
+            let p = ids.map(|i| m.vertices[&i]);
+            let area = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+            let length = dot(area, area).sqrt();
+            if length <= 0. || dot(area, n) < length * (1. - 1e-8) {
+                return Err(invalid(
+                    "straighten_planar_uv rejects folded or inconsistently oriented geometry",
+                ));
+            }
+            let signed = |q: [[f32; 2]; 3]| {
+                let d = |i: usize, k: usize| f64::from(q[i][k]) - f64::from(q[0][k]);
+                d(1, 0) * d(2, 1) - d(1, 1) * d(2, 0)
+            };
+            let prior = signed(ids.map(|i| old[&i]));
+            if !prior.is_finite() || prior == 0. || old_sign * prior < 0. {
+                return Err(invalid(
+                    "straighten_planar_uv rejects degenerate or folded existing UVs",
+                ));
+            }
+            old_sign = prior.signum();
+            let output = ids.map(|i| mapped[&i]);
+            if signed(output) <= 0. {
+                return Err(invalid(
+                    "straighten_planar_uv target collapses or folds after f32 conversion",
+                ));
+            }
+            // A small absolute roundoff can dominate an entire subpixel triangle.
+            // Compare the represented pixel gradient with the requested frame.
+            let gradient_column = |j: usize| {
+                let world_edge = sub(p[j], p[0]);
+                let ideal = [dot(world_edge, u), dot(world_edge, v)].map(|x| x * pixels_per_unit);
+                let residual: [f64; 2] = std::array::from_fn(|k| {
+                    (f64::from(output[j][k]) - f64::from(output[0][k])) * f64::from(texture_size[k])
+                        - ideal[k]
+                });
+                (ideal, residual)
+            };
+            let (x, dx) = gradient_column(1);
+            let (y, dy) = gradient_column(2);
+            let det = x[0] * y[1] - x[1] * y[0];
+            // Frobenius norm of [dx dy] * inverse([x y]) bounds relative
+            // distortion in every direction, including for narrow triangles.
+            let mut relative_error = 0.0_f64;
+            for k in 0..2 {
+                relative_error = relative_error
+                    .hypot((dx[k] * y[1] - dy[k] * x[1]) / det)
+                    .hypot((dy[k] * x[0] - dx[k] * y[0]) / det);
+            }
+            if !relative_error.is_finite() || relative_error > 1e-4 {
+                return Err(unsupported(
+                    "represented UV gradient exceeds relative tolerance 1e-4",
+                ));
+            }
+        }
+    }
+    for &id in fs {
+        let uv = m.faces[&id].vertices.iter().map(|v| mapped[v]).collect();
         set(m, id, c, uv);
     }
     Ok(())

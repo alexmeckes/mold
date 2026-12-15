@@ -77,10 +77,41 @@ pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
 }
 /// Same bounded exact shell certificate in the original binary64 coordinate domain.
 pub(crate) fn certify_precise(m: &precise::PreciseMeshV1) -> Result<(), ModelError> {
+    // All shells must share one exact unit for nesting. Only signs and
+    // barycentric comparisons enter the certificate, so a uniform positive
+    // scale leaves ray decisions, volume signs and work accounting unchanged.
+    let shift = spatial::common_dyadic_shift64(m.vertices.values().flatten());
     certify_faces(&m.faces, |f| {
         Ok(precise::face_indices(m, f)?
             .into_iter()
-            .map(|t| t.map(|i| m.vertices[&f.vertices[i]].map(spatial::dyadic64)))
+            .map(|t| {
+                t.map(|i| m.vertices[&f.vertices[i]].map(|v| spatial::scaled_dyadic64(v, shift)))
+            })
+            .collect())
+    })
+}
+/// Certify the authored positions of an ordinary polygon mesh. The ordinary
+/// triangulation fixes each n-gon's physical triangles, including for the
+/// preceding authored-domain contact audit. Retain precise face checks for
+/// triangles and quads, where the precise interface supports them.
+pub(crate) fn certify_polygon_targets(
+    represented: &PolyMesh,
+    authored: &precise::PreciseMeshV1,
+) -> Result<(), ModelError> {
+    let shift = spatial::common_dyadic_shift64(authored.vertices.values().flatten());
+    certify_faces(&represented.faces, |face| {
+        let triangles = if face.vertices.len() <= 4 {
+            precise::face_indices(authored, face)?
+        } else {
+            face_triangles(represented, face)?
+        };
+        Ok(triangles
+            .into_iter()
+            .map(|t| {
+                t.map(|i| {
+                    authored.vertices[&face.vertices[i]].map(|v| spatial::scaled_dyadic64(v, shift))
+                })
+            })
             .collect())
     })
 }
@@ -146,4 +177,54 @@ fn certify_faces(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod scale_tests {
+    use super::*;
+
+    // Tetrahedra share a coordinate origin convention but distinct vertex IDs.
+    fn tetra(mesh: &mut PolyMesh, origin: f32, size: f32, reverse: bool) {
+        let vertices = [[0., 0., 0.], [size, 0., 0.], [0., size, 0.], [0., 0., size]]
+            .map(|p| add_vertex(mesh, p.map(|v| origin + v)).unwrap());
+        for mut t in [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]] {
+            if reverse {
+                t.swap(1, 2);
+            }
+            add_face(mesh, t.map(|i| vertices[i]).to_vec(), vec![[0.; 2]; 3], 0).unwrap();
+        }
+    }
+
+    #[test]
+    fn common_unit_preserves_precise_nested_shells_and_wrong_winding() {
+        for reverse in [true, false] {
+            let mut input = PolyMesh::default();
+            tetra(&mut input, 0., 8., false);
+            tetra(&mut input, 1., 1., reverse);
+            rebuild_edges(&mut input).unwrap();
+            for (scale, translate) in [
+                (1.0_f64, 0.),
+                (2.0_f64.powi(-250), 0.),
+                (0.125, 2.0_f64.powi(40)),
+            ] {
+                let mut mesh = precise::PreciseMeshV1::from(&input);
+                for p in mesh.vertices.values_mut() {
+                    *p = p.map(|v| v * scale + translate);
+                }
+                let fixed = certify_faces(&mesh.faces, |f| {
+                    Ok(precise::face_indices(&mesh, f)?
+                        .into_iter()
+                        .map(|t| t.map(|i| mesh.vertices[&f.vertices[i]].map(spatial::dyadic64)))
+                        .collect())
+                });
+                assert_eq!(fixed.is_ok(), reverse);
+                let message = |r: Result<(), ModelError>| r.map_err(|e| e.to_string());
+                assert_eq!(message(certify_precise(&mesh)), message(fixed));
+                assert_eq!(
+                    message(certify_polygon_targets(&input, &mesh)),
+                    message(certify_precise(&mesh))
+                );
+            }
+        }
+    }
 }

@@ -3,7 +3,7 @@
 //! GPU evaluates position recipes and emits polygon rings/corner attributes;
 //! extrusion caps and walls use compact source-face/source-edge instructions.
 use crate::{GpuContext, GpuError};
-use mesh_model::{CornerRecipe, FaceConstruction, OperationPlan, PolyFace, PolyMesh, VertexId};
+use mesh_model::{CornerRecipe, FaceConstruction, OperationPlan, PolyMesh, VertexId};
 use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, Default)]
 pub struct ModelingStats {
@@ -31,8 +31,6 @@ pub struct ModelCandidate {
     plan: wgpu::Buffer,
     output: wgpu::Buffer,
     topology: PolyMesh,
-    nv: usize,
-    nf: usize,
     nc: usize,
     stats: ModelingStats,
 }
@@ -62,9 +60,6 @@ fn model_error(e: mesh_model::ModelError) -> GpuError {
 }
 fn id_words(id: u64) -> [u32; 2] {
     [id as u32, (id >> 32) as u32]
-}
-fn decode_id(w: &[u32]) -> u64 {
-    u64::from(w[0]) | (u64::from(w[1]) << 32)
 }
 fn pack_source(mesh: &PolyMesh) -> Result<Vec<u32>, GpuError> {
     let indices: BTreeMap<_, _> = mesh
@@ -409,6 +404,11 @@ impl GpuModelExecutor {
         }
         for (i, r) in positions.iter().enumerate() {
             let p = 12 + i * 16;
+            if operation.literal_positions && !r.is_literal() {
+                return Err(invalid(
+                    "literal positions require finite offsets and unmodified constant recipes",
+                ));
+            }
             if r.terms.len() > 64
                 || r.matrix
                     .iter()
@@ -453,7 +453,7 @@ impl GpuModelExecutor {
             // Runtime bit mask for shader f32 materialization. Must remain zero:
             // it preserves every value bit while forbidding multiply/add contraction.
             0,
-            0,
+            u32::from(operation.literal_positions),
             source_face_offset as u32,
             out_face as u32,
             out_corner as u32,
@@ -520,8 +520,6 @@ impl GpuModelExecutor {
             plan: packed,
             output,
             topology: operation.topology.clone(),
-            nv,
-            nf,
             nc,
             stats,
         })
@@ -538,84 +536,8 @@ impl ModelCandidate {
         }
         let bytes = ctx.read(&self.output, self.output.size())?;
         self.stats.geometry_readback_bytes = bytes.len() as u64;
-        let w: Vec<u32> = bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|x| u32::from_le_bytes(*x))
-            .collect();
-        let mut mesh = self.topology.clone();
-        mesh.vertices.clear();
-        mesh.faces.clear();
-        let mut ids = Vec::with_capacity(self.nv);
-        for i in 0..self.nv {
-            let v = &w[i * 5..];
-            let id = VertexId(decode_id(v));
-            if mesh
-                .vertices
-                .insert(id, std::array::from_fn(|k| f32::from_bits(v[2 + k])))
-                .is_some()
-            {
-                return Err(invalid("GPU emitted duplicate vertex ID"));
-            }
-            ids.push(id);
-        }
-        let face_start = self.nv * 5;
-        let corner_start = face_start + self.nf * 5;
-        for i in 0..self.nf {
-            let f = &w[face_start + i * 5..];
-            let id = mesh_model::FaceId(decode_id(f));
-            let start = f[3] as usize;
-            let count = f[4] as usize;
-            if !(3..=1024).contains(&count)
-                || start.checked_add(count).is_none_or(|end| end > self.nc)
-            {
-                return Err(invalid("GPU emitted invalid face range"));
-            }
-            let mut vertices = Vec::new();
-            let mut corner_uvs = Vec::new();
-            for k in start..start + count {
-                let c = &w[corner_start + k * 3..];
-                vertices.push(
-                    *ids.get(c[0] as usize)
-                        .ok_or_else(|| invalid("GPU emitted invalid vertex reference"))?,
-                );
-                corner_uvs.push([f32::from_bits(c[1]), f32::from_bits(c[2])]);
-            }
-            if mesh
-                .faces
-                .insert(
-                    id,
-                    PolyFace {
-                        quad_diagonal: self.topology.faces[&id].quad_diagonal,
-                        shading: self.topology.faces[&id].shading,
-                        vertices,
-                        corner_uvs,
-                        material: f[2],
-                        // Loop boundaries are checked CPU logical-plan metadata;
-                        // all flattened indices and UVs above are GPU output.
-                        hole_starts: self
-                            .topology
-                            .faces
-                            .get(&id)
-                            .ok_or_else(|| invalid("GPU emitted unknown face ID"))?
-                            .hole_starts
-                            .clone(),
-                        hole_names: self.topology.faces[&id].hole_names.clone(),
-                    },
-                )
-                .is_some()
-            {
-                return Err(invalid("GPU emitted duplicate face ID"));
-            }
-        }
-        if mesh.faces != self.topology.faces
-            || mesh.vertices.keys().ne(self.topology.vertices.keys())
-        {
-            return Err(invalid(
-                "GPU construction differs from planned logical IDs/corners",
-            ));
-        }
+        let mut mesh = self.topology;
+        decode_model_output(&mut mesh, &bytes, self.nc)?;
         mesh_model::validate(&mesh).map_err(model_error)?;
         // Source and plan stay alive until readback + validation completes.
         drop((self.source, self.plan));
@@ -625,5 +547,122 @@ impl ModelCandidate {
             mesh,
             stats: self.stats,
         })
+    }
+}
+
+/// The shader emits one record per submitted row in persistent-ID order. Validate
+/// each GPU row against its corresponding logical row before publishing the mesh.
+fn decode_model_output(
+    mesh: &mut PolyMesh,
+    bytes: &[u8],
+    corner_count: usize,
+) -> Result<(), GpuError> {
+    let vertex_count = mesh.vertices.len();
+    let face_count = mesh.faces.len();
+    let face_start = vertex_count * 5;
+    let corner_start = face_start + face_count * 5;
+    let (words, trailing) = bytes.as_chunks::<4>();
+    if !trailing.is_empty() || words.len() < corner_start + corner_count * 3 {
+        return Err(invalid("GPU emitted an incomplete polygon buffer"));
+    }
+    let word = |i: usize| u32::from_le_bytes(words[i]);
+    let id = |i| u64::from(word(i)) | (u64::from(word(i + 1)) << 32);
+    let mut ids = Vec::with_capacity(vertex_count);
+    for (i, (&vertex, position)) in mesh.vertices.iter_mut().enumerate() {
+        let row = i * 5;
+        if id(row) != vertex.0 {
+            return Err(invalid("GPU vertex ID differs from planned output"));
+        }
+        *position = std::array::from_fn(|k| f32::from_bits(word(row + 2 + k)));
+        ids.push(vertex);
+    }
+    for (i, (&face, logical)) in mesh.faces.iter_mut().enumerate() {
+        let row = face_start + i * 5;
+        let start = word(row + 3) as usize;
+        let count = word(row + 4) as usize;
+        if id(row) != face.0 || word(row + 2) != logical.material {
+            return Err(invalid(
+                "GPU face ID or material differs from planned output",
+            ));
+        }
+        if !(3..=1024).contains(&count)
+            || count != logical.vertices.len()
+            || count != logical.corner_uvs.len()
+            || start
+                .checked_add(count)
+                .is_none_or(|end| end > corner_count)
+        {
+            return Err(invalid("GPU emitted invalid face range"));
+        }
+        for k in 0..count {
+            let offset = corner_start + (start + k) * 3;
+            let vertex = ids
+                .get(word(offset) as usize)
+                .ok_or_else(|| invalid("GPU emitted invalid vertex reference"))?;
+            let uv = [
+                f32::from_bits(word(offset + 1)),
+                f32::from_bits(word(offset + 2)),
+            ];
+            if *vertex != logical.vertices[k] || uv != logical.corner_uvs[k] {
+                return Err(invalid(
+                    "GPU construction differs from planned logical IDs/corners",
+                ));
+            }
+            // Numeric equality permits opposite signs on zero. Publish actual
+            // device bits just as decoding into a new corner vector would.
+            logical.corner_uvs[k] = uv;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod decode_tests {
+    use super::*;
+
+    #[test]
+    fn decoded_geometry_uses_device_bits_and_checks_every_logical_record() {
+        let mesh = mesh_model::obj::import_obj(
+            "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+            &mesh_model::obj::ImportOptions::default(),
+            1,
+        )
+        .unwrap()
+        .mesh;
+        let mut words = pack_source(&mesh).unwrap();
+        // pack_source uses exactly the same layout as a materialized buffer.
+        let signed_zero = (-0_f32).to_bits();
+        words[2] = signed_zero;
+        words[21] = signed_zero;
+        let decode = |words: &[u32]| {
+            let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+            let mut output = mesh.clone();
+            decode_model_output(&mut output, &bytes, 3)?;
+            Ok::<_, GpuError>(output)
+        };
+        let actual = decode(&words).unwrap();
+        assert_eq!(
+            actual.vertices.first_key_value().unwrap().1[0].to_bits(),
+            signed_zero
+        );
+        assert_eq!(
+            actual.faces.first_key_value().unwrap().1.corner_uvs[0][0].to_bits(),
+            signed_zero
+        );
+        for (i, value) in [
+            (0, u32::MAX),
+            (15, u32::MAX),
+            (17, 9),
+            (18, u32::MAX),
+            (19, 2),
+            (20, u32::MAX),
+            (20, 1),
+            (21, 1f32.to_bits()),
+        ] {
+            let mut wrong = words.clone();
+            wrong[i] = value;
+            assert!(decode(&wrong).is_err(), "field {i}");
+        }
+        assert!(decode(&words[..words.len() - 1]).is_err());
     }
 }

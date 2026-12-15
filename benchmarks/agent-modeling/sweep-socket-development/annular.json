@@ -1,0 +1,321 @@
+{
+  "driver": "scripts/review_sweep_socket_frames.py",
+  "cli_sha256": "84a24b02accdded519af5811ace09ea2f2bb3c4340394d9d4533fae7cdf9c7cb",
+  "baseline_sha256": "cdefd50c0d3a8c4ba25cbb5bd3bceac527aead69820ed248e972dde410c6c6e5",
+  "default_matches_baseline": true,
+  "exact_cross_executor_meshes": true,
+  "reports": {
+    "default_reference": {
+      "executor": "explicit-reference",
+      "cases": [
+        {
+          "angle": 90,
+          "planes": [
+            {
+              "role": "start_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.006540294736623764,
+              "outward_normal_dot": 0.99785893526234
+            },
+            {
+              "role": "end_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.006540294736623758,
+              "outward_normal_dot": 0.99785893526234
+            }
+          ],
+          "geometry": {
+            "angle": 90,
+            "stations": 13,
+            "inlet": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "outlet": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "maximum_section_radius_error": {
+              "outer_walls": 3.037678916739672e-08,
+              "hole_walls.bore": 3.551435186210927e-08
+            }
+          },
+          "clear_bore": true
+        },
+        {
+          "angle": 135,
+          "planes": [
+            {
+              "role": "start_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.006540294736623764,
+              "outward_normal_dot": 0.99785893526234
+            },
+            {
+              "role": "end_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.0065403268784963095,
+              "outward_normal_dot": 0.9978589193769304
+            }
+          ],
+          "geometry": {
+            "angle": 135,
+            "stations": 19,
+            "inlet": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "outlet": [
+              -0.35355339059327373,
+              0.3535533905932738,
+              0.0
+            ],
+            "maximum_section_radius_error": {
+              "outer_walls": 3.037678916739672e-08,
+              "hole_walls.bore": 3.551435186210927e-08
+            }
+          },
+          "clear_bore": true
+        }
+      ],
+      "native_reopen_exact": true
+    },
+    "default_wgpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "cases": [
+        {
+          "angle": 90,
+          "planes": [
+            {
+              "role": "start_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.006540294736623764,
+              "outward_normal_dot": 0.99785893526234
+            },
+            {
+              "role": "end_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.006540294736623758,
+              "outward_normal_dot": 0.99785893526234
+            }
+          ],
+          "geometry": {
+            "angle": 90,
+            "stations": 13,
+            "inlet": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "outlet": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "maximum_section_radius_error": {
+              "outer_walls": 3.037678916739672e-08,
+              "hole_walls.bore": 3.551435186210927e-08
+            }
+          },
+          "clear_bore": true
+        },
+        {
+          "angle": 135,
+          "planes": [
+            {
+              "role": "start_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.006540294736623764,
+              "outward_normal_dot": 0.99785893526234
+            },
+            {
+              "role": "end_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.0065403268784963095,
+              "outward_normal_dot": 0.9978589193769304
+            }
+          ],
+          "geometry": {
+            "angle": 135,
+            "stations": 19,
+            "inlet": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "outlet": [
+              -0.35355339059327373,
+              0.3535533905932738,
+              0.0
+            ],
+            "maximum_section_radius_error": {
+              "outer_walls": 3.037678916739672e-08,
+              "hole_walls.bore": 3.551435186210927e-08
+            }
+          },
+          "clear_bore": true
+        }
+      ],
+      "native_reopen_exact": true
+    },
+    "socket_reference": {
+      "executor": "explicit-reference",
+      "cases": [
+        {
+          "angle": 90,
+          "planes": [
+            {
+              "role": "start_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.0,
+              "outward_normal_dot": 1.0
+            },
+            {
+              "role": "end_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 6.123235455629515e-18,
+              "outward_normal_dot": 1.0
+            }
+          ],
+          "geometry": {
+            "angle": 90,
+            "stations": 13,
+            "inlet": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "outlet": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "maximum_section_radius_error": {
+              "outer_walls": 2.8923837408489916e-08,
+              "hole_walls.bore": 3.551435186210927e-08
+            }
+          },
+          "clear_bore": true
+        },
+        {
+          "angle": 135,
+          "planes": [
+            {
+              "role": "start_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.0,
+              "outward_normal_dot": 1.0
+            },
+            {
+              "role": "end_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 4.85722573273506e-17,
+              "outward_normal_dot": 0.9999999999999999
+            }
+          ],
+          "geometry": {
+            "angle": 135,
+            "stations": 19,
+            "inlet": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "outlet": [
+              -0.35355339059327373,
+              0.3535533905932738,
+              0.0
+            ],
+            "maximum_section_radius_error": {
+              "outer_walls": 2.8923837408489916e-08,
+              "hole_walls.bore": 3.551435186210927e-08
+            }
+          },
+          "clear_bore": true
+        }
+      ],
+      "native_reopen_exact": true
+    },
+    "socket_wgpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "cases": [
+        {
+          "angle": 90,
+          "planes": [
+            {
+              "role": "start_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.0,
+              "outward_normal_dot": 1.0
+            },
+            {
+              "role": "end_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 6.123235455629515e-18,
+              "outward_normal_dot": 1.0
+            }
+          ],
+          "geometry": {
+            "angle": 90,
+            "stations": 13,
+            "inlet": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "outlet": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "maximum_section_radius_error": {
+              "outer_walls": 2.8923837408489916e-08,
+              "hole_walls.bore": 3.551435186210927e-08
+            }
+          },
+          "clear_bore": true
+        },
+        {
+          "angle": 135,
+          "planes": [
+            {
+              "role": "start_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 0.0,
+              "outward_normal_dot": 1.0
+            },
+            {
+              "role": "end_cap",
+              "measured_corners": 32,
+              "max_plane_distance": 4.85722573273506e-17,
+              "outward_normal_dot": 0.9999999999999999
+            }
+          ],
+          "geometry": {
+            "angle": 135,
+            "stations": 19,
+            "inlet": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "outlet": [
+              -0.35355339059327373,
+              0.3535533905932738,
+              0.0
+            ],
+            "maximum_section_radius_error": {
+              "outer_walls": 2.8923837408489916e-08,
+              "hole_walls.bore": 3.551435186210927e-08
+            }
+          },
+          "clear_bore": true
+        }
+      ],
+      "native_reopen_exact": true
+    }
+  }
+}

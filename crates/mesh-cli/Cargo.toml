@@ -12,6 +12,8 @@ mesh-document.workspace = true
 mesh-gpu.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+png = "0.18.1"
+base64 = "0.22.1"
 
 [[bin]]
 name = "mesh-cli"

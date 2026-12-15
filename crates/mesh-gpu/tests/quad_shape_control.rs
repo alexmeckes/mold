@@ -75,7 +75,8 @@ fn actual_gpu_profiles_physical_row_spacing_with_pin_tapers() {
     let source = evaluate_reference(&inserted).unwrap();
     let row = &inserted.vertex_roles["row"];
     let controls = profile_quad_row::Params {
-        start_anchor: source.vertices[&row[0]],
+        cyclic: None,
+        start_anchor: Some(source.vertices[&row[0]]),
         anchor_tolerance: 0.00001,
         pin_anchors: vec![source.vertices[&row[2]]],
         rails: row[1..5]

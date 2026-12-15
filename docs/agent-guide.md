@@ -1,7 +1,8 @@
 # Agent and client guide
 
 Use this guide to choose an interface, make a bounded edit and recover safely.
-Optimization is paused. First [choose an interface](#choose-an-interface), then
+Performance changes require explicit task authorization and unchanged quality policies.
+First [choose an interface](#choose-an-interface), then
 [discover an operation](#discover-before-constructing-requests),
 [run the reference example](#run-a-small-reference-session) and use
 [count-checked semantic selections](#select-semantically-and-check-cardinality).
@@ -17,10 +18,229 @@ For implementation, use the [layer map](#choose-the-layer),
 The long [task notes](#modeling-task-notes) are a reference: find the relevant
 feature in the [documentation index](README.md), rather than reading every note.
 
+## Choose a modeling shortcut
+
+| Task | Entry point |
+| --- | --- |
+| Build and resize a rounded housing with a grid of bores | [`mesh.model.box`](../sdk/python/intent.md) |
+| Start with width, height, footprint or ring controls | [`editable_box`, `editable_prism` and `editable_loft`](../sdk/python/editable.md) |
+| Discover controls and apply checked changes to saved indexed parts | [`mesh.describe_edits` and `mesh.edit_files`](../sdk/python/edit-files.md) |
+| Look up common indexed edits offline | [`mesh.help_surface()` or `python3 -m mesh help-surface`](../sdk/python/surface-edit.md#shortcuts-for-repeated-edits) |
+| Find, name or move vertices in an indexed program and retain the selection | [`doc.surface()` and `mesh.revise_surface`](../sdk/python/surface-edit.md) |
+| Keep a lid flush or center an attachment | [`Layout.flush_box` and `centered_span`](../sdk/python/layouts.md#center-and-attach-parts) |
+| Share an editable center across profiles | [`Circle.concentric`](../sdk/python/profiles.md) |
+| Try an inset on several surfaces or find the largest accepted width in a supplied set | [`assess_surfaces` and `probe_bevel`](../sdk/python/advice.md) |
+| Test multiple changes on a live program | [`probe_parameters`](../sdk/python/advice.md#test-alternative-dimensions-on-a-live-program) |
+| Review a candidate's silhouette, topology and materials | [`review_preview`](../sdk/python/visual-review.md) |
+| Diagnose a rejection or flag unexpected changes between native files | [`explain_failure` and `review_changes`](../sdk/python/advice.md) |
+
+The Python helpers send ordinary or assembly requests to the same Rust engine.
+Use direct target trials on ordinary geometry and parameter trials on an active program.
+
+## Find a canonical modeling operation
+
+Use `{"command":"search_operations","query":"circle"}` when the exact operation
+name or nesting is unclear. The read-only ordinary catalog searches actual direct
+and documented program forms plus typed profile-shape alternatives. A circle
+result identifies `define_profile` with `matched_field: "outer.kind"`; it does not
+invent a global `circle` operation. Nested hits include schema-derived
+`variant_required_fields`: a circle requires `center`, `radius`, `segments`, while
+a rectangle requires `center`, `size` (the `kind` discriminator is separate).
+Follow the returned compact `describe_operation` request for the enclosing form,
+then author the complete typed envelope.
+Some operations also advertise domain terms. Searching for `rail easement`
+or `signed curvature` returns the canonical `define_clothoid` program action with
+`match_kind: "domain_phrase"`. Follow its `next_request` to get the typed
+fields for start direction, plane, length and signed curvature. Use
+`define_clothoid` as the action tag when constructing the program. A search for
+`mesh` leads to `indexed_surface` for constructing a mesh from vertices and faces.
+
+Queries accept 1–64 ASCII bytes of words, digits, spaces, underscores and hyphens;
+`limit` defaults to 6 and must be 1–8. Responses are bounded to 8 KiB, report
+truncation, and never rewrite or execute a request. Exact unknown-name lookups
+still reject with `unknown_operation`, preserving task guidance while adding
+bounded `suggestions` and a `search_request`. `capabilities.operations` remains
+the direct-operation list, rather than a list of every program or nested form.
+
+## Read ordinary status without geometry
+
+`{"command":"inspect","detail":"compact"}` returns the same stored status as
+compact load: `document_id`, `revision`, mesh counts, program controls and
+`step_count`, history flags and named-object counts. It reads no checkpoint,
+triangulates no mesh and omits action payloads and entity arrays. Omitted or
+`"full"` detail retains the complete existing inspection. It is an ordinary
+session read; precise and asset sessions keep their explicit inspection commands.
+Use the returned identity and revision explicitly for `inspect_program`,
+`inspect_document_path` or `inspect_face`. Compact load already supplies both;
+retain them instead of downloading geometry to discover identity. Python
+`client.identity()` reuses observed ordinary identity or obtains compact status,
+and `identity(refresh=True)` requests a fresh read. Cached information does not
+replace the kernel's identity/revision guards.
+
+## Inspect an ordinary cross-section
+
+Use `describe_command` for `inspect_section`, then pass a count-checked complete
+closed face target, authored f64 plane and expected revision. An optional live
+preview token reads that candidate without publishing or consuming it. The
+[section guide](inspect-section.md) shows a live editable through-port housing,
+scoped source ancestry and a separate reusable gasket; no program bake is needed.
+Use [extrude_section](extrude-section.md) when a detached mating plate should
+recompute from its source and plane inside the same ordinary editable program.
+
+## Inspect a rendered material
+
+The ordinary `view` and `view_preview` commands accept optional display materials.
+Keys are material indices written as unsigned decimal strings. Supply linear RGB
+(or RGBA with alpha 1), metallic and roughness in the range 0 to 1. Each factor
+is optional. The viewer uses a palette for faces without a supplied base color.
+These settings belong to the exported HTML snapshot. Model edits and GLB exports
+use their own material settings.
+
+```json
+{"command":"view","path":"artifacts/local/my-demo/finish.html","materials":{"0":{"base_color":[0.44,0.49,0.55],"metallic":0.88,"roughness":0.32}}}
+```
+
+Create the output directory first. For a prepared ordinary edit, use
+`view_preview` with its token and the same `materials` object. Select **Normals**
+to inspect the unlit shading normals or **Frame selection** to orbit a picked face.
+
+To inspect an opaque textured surface, add `base_color_texture` to its material.
+Its `path` names a local static PNG, resolved relative to the mesh-cli working
+directory (or supply an absolute path). This example uses the retained doorway
+texture. Create `artifacts/local/my-demo/` before running it.
+
+```json
+{"command":"view","path":"artifacts/local/my-demo/textured.html","materials":{"0":{"base_color_texture":{"path":"artifacts/modular-game-assets/verified/panel.png"},"roughness":0.55}}}
+```
+
+The HTML embeds the image once even when several materials share it. Material
+mode interprets PNG RGB as sRGB, multiplies it by the linear base-color factor
+and repeats it on UV channel 0. A texture without an explicit factor uses white.
+The surface is opaque. Select **UV checker** for eight checks per UV tile to
+inspect scale, stretch and seams. Each triangle uses its authored corner UVs,
+so a shared vertex can carry distinct texture coordinates on either side of a
+seam. Older snapshots without UVs still support the other surface modes.
+
+For a smaller standalone file, pass `"compact_normals": true` to `view` or
+`view_preview`. The exporter compares the sizes of two JSON representations.
+When indexing saves space, the embedded `mesh-data.corner_normals` field is an
+object with `values` (unique XYZ vectors) and `indices` (three indices per
+triangle). Otherwise it is the usual array of three vectors per triangle.
+The viewer expands indexed normals into independent corner vectors before
+exposing `window.meshViewer.snapshot`. Tools that parse the HTML as plain JSON
+can omit the option to always receive nested arrays.
+
+Per snapshot, up to 64 material bindings may reference up to 16 distinct images.
+Each PNG is limited to 8 MiB and 4096 pixels per side, with 32 MiB of input
+across distinct paths and 32 megapixels (33,554,432 pixels) across unique
+images. A rejected image produces an export error before the output is written.
+
 ## Choose an interface
+
+For box assemblies with shared dimensions or offsets, start with the
+[Python layout builder](../sdk/python/layouts.md). For an ordinary extruded
+profile with named openings, see [editable profile solids](../sdk/python/profiles.md).
+For a revolved cross-section or matched loft, use [named sketch solids](../sdk/python/solids.md).
+For a parameterized surface formula and later dimension changes, use [native field programs](../sdk/python/fields.md).
+For a sampled patch or connected profile rows, use [surface constructors](../sdk/python/surfaces.md).
+For a coordinate formula on an existing ordinary mesh, `map_vertices` reads a
+single revision and submits all changed coordinates together. [Native mesh edits](../sdk/python/polygons.md)
+
+Choose the asset representation before adding parts. A mesh document validates
+contacts between all its surfaces: separate parts that intersect without shared
+topology reject even when the intended game asset should contain that overlap.
+For attached eyes, trim, handles or other deliberately separate pieces, prefer
+[local parts](local-parts.md): an `asset_*` session gives each named part an
+independent ordinary document, uses instances for placement and saves all source
+documents and assembly definitions together. Use `asset_load` or `asset_inspect`
+with `"detail":"compact"` for stored part identities, revisions and mesh counts.
+Use the returned asset identity and revision with `asset_inspect_part_program`
+to read one part's controls and resource names. Pass a path name to
+`asset_inspect_part_path` to read positions and tangents in that part's local
+coordinates. Full `asset_inspect` includes assembly-wide output roles.
+`asset_resolve_target` accepts an explicit part name. Instances
+sharing a source part update together; coupled part/placement edits use one atomic
+`asset_apply` batch. [Shared asset parameters](parametric-assets.md) retain explicit
+bindings to part dimensions, instance translations and sockets. `asset_preview`
+validates a private candidate and reports source/placement changes; check `valid`
+before applying the same commands with the expected revision. To publish the
+exact candidate you inspected, use [`asset_prepare` and `asset_commit`](local-parts.md#prepare-and-commit-an-edit).
+[Instance patterns and rotations](asset-patterns.md) retain repeated placements
+and index membership. Use `authored_instances` when replacing the authored list;
+use pattern controls to edit generated members. `asset_inspect_clearance` checks
+explicit pairs at the current revision and includes witness source identities.
+[Curve-following patterns](curve-asset-patterns.md) reference named resources in a
+part's active program, with an explicit resource-to-asset frame. Use
+`asset_inspect_path_pattern` for sampled distances, tangents, frames and both source
+document identities. A preview's path reports are unpublished candidate data;
+resolve them again after applying. Resources of kind `path` or `curve` use sampled
+polyline distances. For an open track with linearly changing curvature, select a
+direct `define_clothoid` with `resource.kind:"clothoid"` for ideal arclength and
+analytic tangents. Those placements follow the guide when its controls change.
+[Closed-loop patterns](closed-asset-patterns.md) use a separate `closed_path` kind
+for named closed cubics. Choose cyclic count or spacing with an explicit closing
+gap policy, a physical offset and a frame-seam policy. Use
+`asset_inspect_closed_path_pattern` for cyclic gaps, canonical station distances,
+seam diagnostics and both source identities at the current revision. Preview
+reports are unpublished candidate data; closed sampling includes the closing chord
+without creating a duplicate endpoint member.
+[Surface-driven instances and sockets](surface-asset-attachments.md) resolve
+count-checked face targets after part edits. Samples and contacts use target-part
+coordinates; an explicit target frame places generated instances in the asset.
+Derived sockets remain local to their own part and drive existing snap placements.
+Use `asset_inspect_surface_pattern` and `asset_inspect_surface_sockets` for source
+identities, contact vertex triples, normals and frames. Triangle indices refer to
+the selected target triangulation, not the full part mesh. Re-resolve all witness
+references after editing; candidate preview witnesses are unpublished.
+
+[Reusable subassemblies](subassemblies.md) collect instance and pattern prototypes
+under an authored origin, then place or pattern the whole group. Consumed
+prototypes do not also emit at the root. Use revision-guarded
+`asset_inspect_subassemblies` for resolved hierarchy paths, sockets and source
+identities; `asset_inspect.instances` remains the prototype list. Preview hierarchy
+is unpublished candidate data. Shared source edits update all copies atomically;
+GLB retains group nodes; each leaf node maps its structured path to the flat
+instance name used for clearance.
+
+[Group-pattern parameter updates](incremental-parameters.md) can also reuse current
+preparation when all other consumer values remain bitwise unchanged.
+[Instance/socket parameter updates](incremental-bindings.md) reuse immutable sources
+for translation, rotation and socket bindings in warm grouped assets, revalidating
+placements and rebuilding the full hierarchy. [Prototype-pattern parameter
+updates](incremental-patterns.md) also reuse immutable sources for linear, grid,
+radial, path, closed-path and surface patterns in warm grouped parameter-only
+batches. Only changed patterns regenerate member frames; every count, name and
+preflight check remains, and the full hierarchy is recomposed. Changed source or
+surface-socket consumers, cold or ungrouped assets and mixed command batches keep
+full regeneration. There is no separate fast-mode request; revision and atomicity
+contracts are unchanged.
+
+[Native loading retains current grouped preparation](deep-runtime-performance.md)
+after full validation and replay, so the first supported group edit after reopening
+can reuse it. Undo/redo invalidate preparation; ungrouped assets retain their full
+path. The runtime guide also covers indexed hierarchy/preview lookups, moving
+normalized JSON values into responses and retaining a fully validated assembly
+proof from the same resolution call. These changes preserve complete response,
+native, precision and geometry-validation contracts.
+
+The older [named assembly](modular-game-assets.md#named-parts-pivots-and-sockets)
+interface still selects disjoint source regions from one ordinary document.
+Its `assemble` / `export_assembly_glb` requests take a separate manifest; retain
+that manifest beside its native source. This older path still needs source staging
+when its component surfaces would otherwise intersect.
+
+For that older path, source staging is independent of final placement. Keep source
+parts near the origin where possible: large staging offsets can violate ordinary
+f32 precision guards on small features. Set each explicit pivot and instance transform so the
+final authored coordinates stay unchanged. Assemblies retain separate meshes and
+allow overlap; they do not weld, union or certify clearance. If one connected
+surface is required, use supported integrated features, boundary connections or
+Booleans and their geometry contracts. Do not shrink authored parts or loosen
+guards merely to bypass an intersection rejection.
 
 | Need | Use | Boundary |
 | --- | --- | --- |
+| Model and persist independent reusable parts | [Local `asset_*` sessions](local-parts.md) | Fresh session; ordinary local part documents with explicit rigid instances. Shared parameter bindings and read-only validated previews; no precise parts or automatic welds. |
 | Make ordinary mesh edits | JSONL `apply`/`prepare`, then `commit` or `discard` | A command list contains direct `operation` commands or semantic `apply_to_target` / `apply_to_selection` commands. Discover the matching operation schema. |
 | Keep ordinary construction parameterized | [Scalar programs](parameterized-modeling.md) | Programs regenerate from an immutable base with named actions and count-checked dependencies. Use a typed program action/edit from discovery or the full schema; a direct operation alone does not establish program support. |
 | Use the bounded f64 modeling path | [Precise documents](precise-modeling.md) | Prepare ordinary source selections and bake any ordinary program before `precise_begin`; use explicit `precise_*` transaction, inspection and recovery commands afterward. Entry widens stored f32 coordinates; it cannot recover earlier precision loss. |
@@ -73,6 +293,38 @@ live components again on each regeneration. Do not transplant an example between
 
 ## Discover before constructing requests
 
+For a compact ordinary-modeling starting point, send
+`{"command":"describe_task","task":"box"}`. The six tasks listed in
+`capabilities.task_discovery.tasks` cover `box`, `shell_cavity`,
+`profile_with_holes`, `through_cut`, `editable_program` and
+`triangulated_obj_export`. Each returns bounded guidance and exact
+`next_requests` for operation or command discovery, without downloading the full
+schema. Profile and program routes include typed examples; the export route
+shows `triangulated:true` and explicit metre conversion. Choose the conversion
+from the authored model units; the example assumes millimetres. Aliases include
+`cube`, `shell`, `cavity`, `profile`, `through_hole`, `program` and `obj`.
+Typed unknown operation and command lookup diagnostics matching these aliases
+preserve their error code and supply a read-only `diagnostic.next_request` for
+`describe_task`. Construction aliases for boxes, profiles with holes (including
+`profile_solid`) and editable programs (including `define_program`) also include
+`diagnostic.example_request`: a complete executable JSONL request, shared with
+the corresponding task description. `example_request_usage` labels it as example
+geometry for a fresh ordinary session at revision 0. It creates that example when
+submitted; it is not an automatic retry or a translation of the rejected request.
+Inspect and adapt geometry, request ID and revision for the intended edit. This
+fresh-session scope also applies when reading the diagnostic in a precise or asset
+session. Other aliases retain their discovery route; unrecognized names gain no
+guessed request.
+Discovery does not edit or select geometry. In precise or asset sessions the
+ordinary task remains readable but reports `applicable:false`; choose the
+appropriate explicit interface before modeling.
+
+The routes distinguish a sheet shell from an open-top profile cavity, require
+an explicit paired exit for through cuts, and show how differently named
+program actions fit inside `define_program`. Follow their exact next requests
+for current schemas and bounds. Syntax and examples do not establish that an
+arbitrary input satisfies the geometry contract.
+
 Use explicit reference execution for CPU-only discovery:
 
 ```sh
@@ -94,8 +346,28 @@ and an example for the supported form. Schema validity alone does not prove that
 input satisfies the geometry contract. Unknown operation names return `ok:false` without
 changing the revision.
 
+When the operation is known, add `"detail":"compact"` to request its contract
+and example fields. Follow the returned `full_description` for the typed schemas.
+Ordinary `prepare` and `commit` also accept compact detail for edits that can be
+decided from guard results and role counts. See the [agent workflow](agent-workflow.md).
+
 For a command envelope, use `{"command":"describe_command","command_name":"precise_inspect_features"}`
-(or the command you intend to send). The result supplies `request_schema` and,
+(or the command you intend to send). Use either `command_name` or its alias `name`
+for the lookup, for example `{"command":"describe_command","name":"save"}`.
+
+Nested asset commands use `scope:"asset_transaction"`, for example
+`{"command":"describe_command","command_name":"set_patterns","scope":"asset_transaction","detail":"compact"}`.
+These are payloads for `asset_apply.commands`, `asset_preview.commands` or
+`asset_prepare.commands`, never top-level executable aliases. Compact discovery
+links to its full typed schema. Omitted scope searches top-level requests first,
+then ordinary transaction commands, then asset commands; explicit scope admits
+only that typed namespace. `edit_part.commands` uses ordinary document commands,
+so discover its nested edits with `scope:"transaction"`. The compact and full
+`asset_apply` descriptions link directly to `set_patterns`, `set_instances` and
+`edit_part`; the `set_patterns` description links to published/private pattern
+inspection and includes the analytic clothoid resource contract.
+
+Supplying both fields is a duplicate-field error. The result supplies `request_schema` and,
 where supported, a typed result payload schema; it does not execute that command.
 For a precise operation, inspect `capabilities.precise_geometry` and the precise
 feature guide, then query `describe_operation` in the intended session mode.
@@ -127,7 +399,10 @@ stack actions are nested document commands. Discover their envelope with
 `describe_command` for `precise_apply` or `precise_prepare`, or use `schema`;
 `describe_command` does not accept `precise_feature_stack` as a top-level command.
 
-Use `capabilities` for the operation list, execution backend and budgets. Use `schema`
+Use `{"command":"capabilities","detail":"compact"}` for the current
+`session_mode`, `backend` and `adapter`. Ordinary sessions also report the
+full-history checkpoint policy. Omit `detail` for the operation list, budgets
+and full feature catalog. Use `schema`
 for the full bundle, including JSONL requests, document commands, program inputs,
 queries, game edits and semantic contracts. The backing metadata lives in
 [`schema.rs`](../crates/mesh-document/src/schema.rs),
@@ -166,6 +441,21 @@ segment indices; discover generated face/edge roles after every regeneration.
 [Composable plant constructors](composable-plants.md) expose named graph collars
 for explicit boundary connections. Stage joined graph/root/bridge faces through
 a live component selection; assembly contact alone does not weld meshes.
+Use `save_compact` for a complete ordinary checkpoint without JSON indentation,
+retaining undo/redo and historical request replay at the existing 64 MiB encoded
+file bound. Discover it with `describe_command`; reopen with ordinary `load`.
+Add `"detail":"compact"` to `load` when you need the saved revision and editable
+parameters. The [reopen example](agent-workflow.md#save-current-content-explicitly)
+shows how to resume a guarded edit.
+For solids specified by independent height curves or convex extreme points, the
+[Python construction table](../sdk/python/README.md#choose-a-construction-from-the-drawing)
+pairs each constructor with its guarded local edit and delivery checks.
+If an agent needs an independent drawing to check a later edit, use
+`save_with_dimension_target` with an expected revision to attach a bounded target
+to the saved copy. `read_dimension_target` returns the target and its revision.
+The SDK can validate the target against native geometry and the exported OBJ
+and reject reuse after an intervening revision. Older binaries can read ordinary
+checkpoints that omit this attachment. [Saving and reusing a dimension target](../sdk/python/dimension-policy.md#retain-a-target-in-the-native-checkpoint)
 Use [`save_current`](current-state-checkpoints.md) when you explicitly want a
 current-content snapshot without saved historical replay. The earlier tree authoring
 [Python controls recipe](tree-controls.md) remains available. [Native vegetation
@@ -223,6 +513,13 @@ reference other components or project edge/vertex targets. Programs can consume
 `{"kind":"component","name":"body"}` as a target source; keep both seed and final
 component counts bounded. See [component selection contracts](live-component-selections.md).
 
+Normal queries (`{"kind":"normal","direction":[x,y,z],"min_dot":0.999}`)
+accept any finite nonzero f64 direction magnitude. Squared norms that overflow,
+underflow or become subnormal use scale-safe normalization; well-scaled inputs
+keep their established arithmetic. Positive direction scaling does not change the
+angular intent. `min_dot` remains an explicit normalized-dot threshold in `[-1,1]`;
+zero/nonfinite directions reject and negative scaling reverses orientation.
+
 For interactive commands, resolve/query, verify entity kind and expected count in the
 controller, then submit the edit at that same revision. `select_normal` itself does
 not enforce a count. Programs enforce it inside each `Target`; for example:
@@ -237,7 +534,24 @@ sources and complete programs. Generated IDs change on regeneration; never persi
 those IDs as construction dependencies. Parse u64 IDs losslessly (including values
 above JavaScript's safe-integer range); mesh-map keys are decimal strings.
 
+For immediate publication, ordinary `apply` accepts `detail: "compact"` and
+returns the same bounded receipt summary as compact `commit`, with
+`difference: null`. It does not retain a before/after snapshot for reporting.
+Omitted or `"full"` detail keeps the complete existing receipt. Detail does not
+participate in request identity: replay can change response detail while retaining
+the same commands and request ID. After later edits, an old replay receipt still
+names its original revision; the top-level `current_revision` names live state.
+Python `Client.apply(..., detail="compact")` and
+`ProgramDocument.build(..., detail="compact")` expose that option. Their default
+calls keep the original protocol requests.
+
 ## Revisions, previews and recovery
+
+To audit two saved ordinary program checkpoints, use the Python SDK's
+[`compare-revisions`](../sdk/python/revision-compare.md). It reopens both sources
+and compares retained parameters, program fields and independent drawing targets.
+Check the changed paths and truncation counts before making a locality claim;
+target freshness and field equality do not establish geometric correctness.
 
 - Read the current revision with `inspect`. Successful published edits, selection
   changes, undo and redo advance it. Read-only queries and `prepare` do not.
@@ -251,7 +565,7 @@ above JavaScript's safe-integer range); mesh-map keys are decimal strings.
   resolve semantic selections again and prepare against the new revision. Commit
   consumes its token even if the candidate is stale; reprepare rather than reuse it.
 - For an unresolved transport response, drain it before sending another request;
-  the [Python client's `recover()`](../sdk/python/README.md) does this without
+  the [Python client's `recover()`](../sdk/python/transport.md) does this without
   resending. To recover a recorded mutation receipt by replay, send the exact same
   command list and `request_id`. Matching requests are deduplicated; changed commands with
   that ID conflict. A replay returns the original receipt without making a new edit,
@@ -433,7 +747,18 @@ independent inset panels and signed normal extrusion with area-centroid scaling.
 coplanar edge/face regions while preserving the documented corner fields.
 [Knife paths](knife-path.md) cut simple surface-space polylines with shared boundary
 samples; a noncoplanar transition requires an explicit path point on the shared
-edge. These are bounded atomic polygon operations, separate from triangle/candidate
+edge. Explicit `knife_vertex_path` permits exact source vertex endpoints and transverse
+crossings; `connect_vertex_path` uses an ordered list of independently count-checked
+vertex targets. `subdivide_surface_faces` refines explicit quad physical triangles
+without bilinear smoothing. Historical `knife_path` and `subdivide_faces` retain
+their earlier rejection contracts. Discover each ordinary operation separately;
+these are not precise feature-stack commands.
+For [physical surface cuts](surface-triangle-cutting.md), discover
+`split_surface_edges`, `knife_surface_path` or `cut_surface_loop`. Only affected
+explicit faces convert through their stored triangles; author bends at every
+physical fold. Closed loops publish `inside`, `outside` and
+`edges.boundary`. Native recovery requires `surface_triangle_cutting_v1`.
+These are bounded atomic polygon operations, separate from triangle/candidate
 experiments. Consume count-checked named outputs; individual source-indexed roles
 are ordered by the current source FaceIds and are revision scoped.
 
@@ -1023,6 +1348,31 @@ section X is a width fraction, while open-sweep section X is physical distance.
 without publication. Native recovery requires `rail_guided_surfaces_v1`.
 
 
+If the guide already exists as a mesh boundary, use `edge_path_sweep`. A program
+can select the rim through `boundary_edges` on a named face and retain a seam and
+direction through singleton vertex targets. Editing the face rebuilds the trim
+along its new boundary. [Ordering, controls and hatch example](edge-path-sweep.md)
+
+For a symmetric part modeled as one half, select the complete component and its
+single boundary loop. `mirror_weld` reuses the seam IDs, reverses copied face
+winding, and exposes the mirrored faces for subsequent edits. [Exact plane controls and closed housing example](mirror-weld.md)
+
+For a planar housing mouth with ports, use `cap_boundary_region`: one outer
+edge target and an ordered list of separately named, count-checked hole targets.
+It creates one holed polygon, retaining every rim coordinate and source field.
+[Two-port fixture, UV policy and recovery](cap-boundary-region.md)
+
+To join two already published open rims, use `stitch_boundary_loops` with a
+fixed primary rim, a separate moving rim, singleton semantic starts and an
+authored f64 displacement bound. It reuses the primary topology and preserves
+source corner fields. [Fine-collar fixture and exact pairing](stitch-boundary-loops.md)
+
+For a closed attributed triangle/quad component, use selected ordinary
+`plane_trim` with an authored f64 plane and explicit binary32 rounding-error bound.
+It preserves uncut records and interpolates clipped physical-triangle fields;
+[the supported domain, names and through-port fixture](plane-trim.md) define its
+strict contact and conversion rejections.
+
 ### Connected surface modeling
 
 Use [connected surface modeling](connected-surface-modeling.md) for opt-in quad
@@ -1036,3 +1386,32 @@ quad output require `connected_surface_modeling_v1`; legacy triangle defaults
 retain their existing serialized form. Preserve authored f64 values and consume
 named boundary roles. Shell feasibility and frozen canopy workflow acceptance
 remain separate from these bounded API contracts.
+
+Use [extrude_perforated_region](extrude-perforated-region.md) to raise a curved
+annular patch around existing openings. Supply each named inner rim as a separate
+exact-count Edge Target; selected edits require `expected_count` on every named
+rim selection. The retained cap keeps its fields and face IDs. The operation
+reuses the existing represented f32 curved-frame controls and rejects folded
+projections and intended or published contacts.
+
+Use [parting_cut](parting-cut.md) to discard a physical-width strip and retain
+both capped ordinary halves in their original coordinates. Its authored f64 plane,
+joint conversion/kerf guard and two-sided source ancestry differ from composing
+independent single-side trims. Count-check descendants after a named face or edge
+fans out; generated caps do not inherit old surface names.
+
+Use [shell_holed_sheet](shell-holed-sheet.md) for complete open sheets with
+logical named apertures and profiled inward rims. It reuses the existing f32
+shell parameters, retains front/back hole storage and exposes verified named
+port walls. Existing `shell_finish` retains its original source domain. Use
+`hole_rims.NAME` for declared ports and `other_rims` for all remaining boundaries;
+intended and published contact checks both apply.
+
+## Production geometry checks
+
+Use `describe_command` for `verify_export` (exported f64 OBJ diagnostics) and
+`measure_geometry` (identity/revision-guarded ordinary-document gates). The
+[verification boundary](rust-geometry-checks.md) documents the CPU-only standalone
+entry point and Python transport. Production acceptance uses Rust; the frozen
+Python implementations under `scripts/oracles/python_export_checks` are test
+oracles only. Python still authors intent and coordinates files.

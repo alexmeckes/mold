@@ -1,0 +1,319 @@
+{
+  "status": "pass",
+  "date": "2026-11-01",
+  "scope": "Warm exclusive SetAssetParameters when only evaluated group-pattern consumers change; all other changed consumer classes and mixed batches fully regenerate.",
+  "rust_toolchain": "1.98.1",
+  "release_lto": "off",
+  "review": "Sol 6.1 classifier/hierarchy/test execution and cross-review; root review, diagnostic baseline oracle, paired benchmark, CPU/Metal workflow.",
+  "paired": {
+    "status": "pass",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "repeats": 3,
+    "warmups": 1,
+    "scope": "Paired CPU spacing/count edits on shared native inputs with exact outputs.\n\nWarm medians exclude setup, checkpoint load, hashing and inspection; transport,\nexecution and JSON decoding are timed. Cold calls and load are recorded separately.\n",
+    "order": "alternating per repetition; cold calls reported separately",
+    "driver_sha256": "e9889cc2ea9dc407fd47a8a9cc305525c13858f57b8f82aa422d135a91255dd7",
+    "fixture_sha256": "bff13a8cff8496ceb20d2ec399a88cb7d7389eaa4b9bf2cb8e0fa90489804e2e",
+    "binaries": [
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/incremental-parameters-7nt48_ol/baseline-mesh-cli",
+        "sha256": "256fa78d90dc858da42ab7ca57a97505be86593c37324d4081297c327e95e57a"
+      },
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli",
+        "sha256": "8a1ddb603bdf54944c00a285fb4a0076ab5629075239081b2b7254b3c49e1677"
+      }
+    ],
+    "stages": [
+      {
+        "stage": "spacing",
+        "values": {
+          "row_spacing": 4.5
+        },
+        "input_checkpoint_sha256": "721ac30e12ff1c759be453be970d58a04a6e46a0dc2741a83d55cb6eb3a8b907",
+        "load_ms": [
+          1522.134917,
+          1526.009667
+        ],
+        "cold_apply_ms": [
+          268.953292,
+          256.786458
+        ],
+        "cold_preview_ms": [
+          534.369292,
+          539.933541
+        ],
+        "operations": [
+          {
+            "operation": "preview",
+            "milliseconds": [
+              [
+                282.5375,
+                279.984708,
+                294.933833
+              ],
+              [
+                44.900584,
+                63.359875,
+                28.903667
+              ]
+            ],
+            "median_ms": [
+              282.5375,
+              44.900584
+            ],
+            "speedup": 6.292512810078373,
+            "request_hash": "0bd5a2260aaf332a3cc0de1926e1dc1941f88bd0dd4b17620b39c94fc985e042",
+            "result_hash": "c0804c08e3674572a5f1e95451bb6bb24e1162e150065cd18b6fc2bd77282914",
+            "exact_result_match": true
+          },
+          {
+            "operation": "apply",
+            "milliseconds": [
+              [
+                245.154791,
+                236.222833,
+                249.798417
+              ],
+              [
+                1.983334,
+                1.940042,
+                2.014917
+              ]
+            ],
+            "median_ms": [
+              245.154791,
+              1.983334
+            ],
+            "speedup": 123.60741609834753,
+            "request_hash": "fe5ad04ebe949dda1a6648ebe48911fdb8750106d70880aba8eb2555ff295ffa",
+            "result_hash": "e7a3db025aaaf6d2d06001b0d5f070e8f25b1e40999c93179de5c3bce225371d",
+            "exact_result_match": true
+          }
+        ],
+        "geometry_checks": {
+          "changed_existing_nodes": 600,
+          "unchanged_nodes": 133,
+          "added_nodes": 0,
+          "removed_nodes": 0,
+          "source_meshes_attributes_and_identities_exact": true,
+          "unrelated_service_and_wall_exact": true,
+          "row_origins_independently_checked": true
+        },
+        "preview_checkpoint_exact": true,
+        "output_checkpoint_sha256": "5c51e285c7c4ed0f7dc7de6133a39d5fcadb8ea04834c3f5ae3ede06ca294765",
+        "source_native_documents_exact": true
+      },
+      {
+        "stage": "count",
+        "values": {
+          "row_count": 7
+        },
+        "input_checkpoint_sha256": "5c51e285c7c4ed0f7dc7de6133a39d5fcadb8ea04834c3f5ae3ede06ca294765",
+        "load_ms": [
+          2027.038833,
+          1983.88975
+        ],
+        "cold_apply_ms": [
+          236.508208,
+          240.524875
+        ],
+        "cold_preview_ms": [
+          511.767875,
+          512.787125
+        ],
+        "operations": [
+          {
+            "operation": "preview",
+            "milliseconds": [
+              [
+                279.460125,
+                292.40175,
+                271.794208
+              ],
+              [
+                31.120792,
+                29.788209,
+                27.672292
+              ]
+            ],
+            "median_ms": [
+              279.460125,
+              29.788209
+            ],
+            "speedup": 9.381568559559925,
+            "request_hash": "3f810caf7da4b702a57976d85f0574f2f2eb504383596adc8572d9e51326b9f3",
+            "result_hash": "31f770197c487d7a147e61c1d5a85d5fc38685a76111a54c47db598bc49e0687",
+            "exact_result_match": true
+          },
+          {
+            "operation": "apply",
+            "milliseconds": [
+              [
+                173.349542,
+                233.256,
+                270.159791
+              ],
+              [
+                2.679541,
+                3.953166,
+                3.834
+              ]
+            ],
+            "median_ms": [
+              233.256,
+              3.834
+            ],
+            "speedup": 60.83881064162754,
+            "request_hash": "27f7d3713f11366be7cd44cb5bb7d4227ec25b268ad8421e8545d336b7b5325e",
+            "result_hash": "0cd16b4f4b0850f42c6039c62121d5eac8a914e928aa80ef92d795ef3facbb29",
+            "exact_result_match": true
+          }
+        ],
+        "geometry_checks": {
+          "changed_existing_nodes": 0,
+          "unchanged_nodes": 733,
+          "added_nodes": 120,
+          "removed_nodes": 0,
+          "source_meshes_attributes_and_identities_exact": true,
+          "unrelated_service_and_wall_exact": true,
+          "row_origins_independently_checked": true
+        },
+        "preview_checkpoint_exact": true,
+        "output_checkpoint_sha256": "353dae2d9556dec0bba826f42ce7f498fcf15533c67485c9e0c1ce44b0af73f8",
+        "source_native_documents_exact": true
+      }
+    ],
+    "source_documents_hash": "56d24db95c09fd9a8ccb1fdc9a74282d8a8f7880f04ac76b6127426557461e2c",
+    "final_native_sha256": "c8bac52629162fd9e02f2c39fde728a7c26aae74c57075c595c345c54b42f7e7",
+    "subsequent_direct_placement_exact": true,
+    "undo_redo_native": true
+  },
+  "verification": {
+    "focused_tests": {
+      "exit_code": 0,
+      "passed": 79,
+      "failed": 0,
+      "ignored": 0,
+      "test_binaries": 18
+    },
+    "new_tests": 7,
+    "cpu_metal_smoke": {
+      "status": "pass",
+      "exact_cpu_metal_hierarchies": true,
+      "binary_sha256": "8a1ddb603bdf54944c00a285fb4a0076ab5629075239081b2b7254b3c49e1677"
+    },
+    "metal": {
+      "status": "pass",
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "requests": 22,
+      "source_exact": true,
+      "spacing_count_origins_checked": true,
+      "preview_private": true,
+      "undo_redo_native": true
+    },
+    "baseline_diagnostic_oracle": {
+      "status": "pass",
+      "exact_baseline_candidate_diagnostics": true,
+      "results": [
+        {
+          "warm": {
+            "code": "document_error",
+            "entity_scope": "unpublished_asset_candidate",
+            "message": "invalid document: duplicate or colliding group pattern name",
+            "part": null,
+            "source": {
+              "code": "document_error",
+              "condition": "duplicate or colliding group pattern name"
+            }
+          },
+          "full": {
+            "code": "document_error",
+            "entity_scope": "unpublished_asset_candidate",
+            "message": "invalid document: group root instance budget 1024 exceeded",
+            "part": null,
+            "source": {
+              "code": "document_error",
+              "condition": "group root instance budget 1024 exceeded"
+            }
+          }
+        },
+        {
+          "warm": {
+            "code": "document_error",
+            "entity_scope": "unpublished_asset_candidate",
+            "message": "invalid document: duplicate or colliding group pattern name",
+            "part": null,
+            "source": {
+              "code": "document_error",
+              "condition": "duplicate or colliding group pattern name"
+            }
+          },
+          "full": {
+            "code": "document_error",
+            "entity_scope": "unpublished_asset_candidate",
+            "message": "invalid document: group root instance budget 1024 exceeded",
+            "part": null,
+            "source": {
+              "code": "document_error",
+              "condition": "group root instance budget 1024 exceeded"
+            }
+          }
+        }
+      ]
+    },
+    "test_correction": {
+      "initial_new_tests": "6 pass, 1 invalid parity expectation failed",
+      "production_code_changed": false,
+      "correction": "Preserve distinct legacy diagnostic orders for warm placement and full regeneration; baseline/candidate oracle confirms both.",
+      "initial_log": "focused-tests-initial.log",
+      "oracle": "diagnostic-oracle/summary.json"
+    },
+    "format": {
+      "exit_code": 0,
+      "scope": "four changed Rust files",
+      "config": "skip_children=true,reorder_modules=false"
+    },
+    "full_workspace_tests": "not run",
+    "clippy": "not run",
+    "production_source_frozen": true,
+    "final_docs": {
+      "local_links_checked": 777,
+      "missing": [],
+      "diff_whitespace_exit_code": 0,
+      "source_binary_driver_freeze": "pass"
+    }
+  },
+  "changed_source_files": [
+    "crates/mesh-document/tests/incremental_parameters.rs",
+    "crates/mesh-document/src/local_parts.rs",
+    "crates/mesh-document/src/local_parts/parametric.rs",
+    "crates/mesh-document/src/local_parts/subassemblies.rs"
+  ],
+  "source_freeze_files": 883,
+  "limits": [
+    "Group-pattern consumers only; source geometry, prototype patterns, ordinary instance bindings and socket changes retain full regeneration.",
+    "Count changes can fully expand the hierarchy over prepared sources.",
+    "Warm apply uses identical untimed hierarchy inspection after reload for both executables.",
+    "Cold calls/load are single observations and essentially unchanged; no load-edit-save speedup claim.",
+    "Full output scans/cloning/JSON still scale with assembly size.",
+    "No GPU-throughput, peak-memory or general scaling measurement."
+  ],
+  "evidence_archive": "mesh-incremental-parameters-2026-11-01-evidence.tar.gz",
+  "retention": {
+    "archive_sha256": "9b8d37e7fdf4f0b0b1ebb8a7ce1101f330ad110a0c720f0e37761a87eb0defa2",
+    "archive_bytes": 1798339,
+    "verified_members": 63,
+    "raw_evidence_bytes": 39999463,
+    "baseline_binary_bytes": 103232176,
+    "archive_each_member_sha256_verified": true,
+    "scratch_directory_removed": true
+  }
+}

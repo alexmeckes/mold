@@ -13,6 +13,26 @@
       "faces"
     ]
   },
+  "spherical_cap": {
+    "category": "create",
+    "native_capability": "spherical_cap_v1",
+    "constraints": "Spherical dome with rim centered at origin in XY and apex along +Z; finite rim_diameter > 0, 0 < rise <= rim_diameter / 2, segments 3..64, rings 1..32. Optional planar base closes the rim. Ordinary f32 geometry remains subject to precision and whole-mesh validation.",
+    "face_roles": ["faces", "dome", "base"],
+    "edge_roles": ["rim"],
+    "vertex_roles": ["rim", "apex"]
+  },
+  "quad_sphere": {
+    "category": "create",
+    "native_capability": "quad_sphere_v1",
+    "constraints": "Closed shared-vertex cube-projected ellipsoid; finite positive XYZ radii, divisions 1..16 per cube edge. Centered at origin; ordinary f32 geometry remains subject to precision and whole-mesh validation. Direction roles identify source cube patches: front=-Y, back=+Y, left=-X, right=+X, top=+Z, bottom=-Z.",
+    "face_roles": ["faces", "front", "back", "left", "right", "top", "bottom"]
+  },
+  "rounded_box": {
+    "category": "create",
+    "native_capability": "rounded_box_v1",
+    "constraints": "Closed shared-vertex sampled rounded box; finite positive XYZ size, 0 < radius < half the minimum size, segments 1..16 per quarter arc. Centered at origin; outer extents equal size. Flat panels, cylindrical edge bands and spherical corner patches; represented ordinary f32 geometry remains subject to precision and whole-mesh validation.",
+    "face_roles": ["faces", "top", "bottom", "side_faces", "edge_bands", "corner_patches"]
+  },
   "disc": {
     "category": "create",
     "constraints": "Open XY triangle fan; positive radius, segments 3..128.",
@@ -258,6 +278,16 @@
     "face_roles": [
       "faces"
     ]
+  },
+  "straighten_planar_uv": {
+    "category": "edit",
+    "constraints": "One connected oriented planar UV0/1 chart, up to 2048 faces, 2048 triangles and 16384 selected corners. An existing directed edge of a selected face sets positive U. Its endpoints and an anchor vertex must uniquely match selected source positions exactly in f64. Preserve the anchor corner UV and scale by positive finite f64 pixels_per_unit using texture_size dimensions 1..65536. Holes are supported. Reject interior seams, degenerate or folded charts and unrepresentable targets. f32 corner error is bounded to 0.0001 pixel per component and relative pixel-gradient error to 0.0001. Only selected channel corners are written.",
+    "face_roles": ["faces"]
+  },
+  "unfold_uv_strip": {
+    "category": "edit",
+    "constraints": "Connected oriented developable quad strip or rectangular multi-row band, with rows:u32 default1 omitted when1 and seam_path:f64 positions default[] omitted when empty. Directed selection boundary start_edge setting positive U and an anchor source vertex on its seed face pinning the existing selected-channel UV. Exact f64 source coordinate matches; positive finite f64 pixels_per_unit and texture dimensions 1..65536. For rows1 preserve the legacy seam_edge contract: omit for open strips, require one selected internal hinge for closed cycles, and leave seam_path empty. For rows>1 require a rectangular band, omit seam_edge, use empty seam_path for open bands or one simple ordered internal path of rows+1 positions for closed bands. Independent unfolding paths must agree within fixed0.0001 pixel tolerance; conflicts reject. Unfold physical hinges at requested pixel density; preserve geometry, topology, other channel and unselected corners. Reject unsupported topology, inconsistent or degenerate faces, overlap and unrepresentable targets. Does not pack the chart into the unit tile.",
+    "face_roles": ["faces"]
   },
   "pack_uv_density": {
     "category": "edit",

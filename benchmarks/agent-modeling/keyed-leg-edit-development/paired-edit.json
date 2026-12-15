@@ -1,0 +1,84 @@
+{
+  "development_only": true,
+  "stage": "single topology- and finish-preserving native bend reedit",
+  "time_source": "Supervisor wall_ns captured at dispatch and final handoff. Cross-process monotonic deltas in original automated grades are invalid; originals retained.",
+  "arms": {
+    "baseline": {
+      "passed": true,
+      "observed_seconds": 128.004533,
+      "artifact_ready_seconds": 119.055751795,
+      "original_unusable_monotonic_seconds": -0.0025895,
+      "requests": 16,
+      "rejected": 0,
+      "response_bytes": 4357053,
+      "compact_apply_used": false,
+      "native": {
+        "seed": {
+          "document_id": "f05bcff33e294f0cb9cf32d6f7f374e1",
+          "revision": 1,
+          "can_undo": true,
+          "program_present": true
+        },
+        "final": {
+          "document_id": "f05bcff33e294f0cb9cf32d6f7f374e1",
+          "revision": 2,
+          "can_undo": true,
+          "program_present": true
+        }
+      },
+      "only_authored_change": "bend parameter value 0.6 to 1.0",
+      "independent_geometry": {
+        "passed": true,
+        "max_independent_corner_error": 1.1556024110711727e-07,
+        "vertex_count": 150,
+        "face_count": 146,
+        "edge_count": 294,
+        "euler": 2,
+        "signed_volume": 0.05636867683186827,
+        "section_dimension_error": 8.005187646098477e-08
+      },
+      "physical_triangles": 296,
+      "native_export_matches": true,
+      "finish_matches": true
+    },
+    "current": {
+      "passed": true,
+      "observed_seconds": 109.498026,
+      "artifact_ready_seconds": 102.212995647,
+      "original_unusable_monotonic_seconds": 0.005502459,
+      "requests": 18,
+      "rejected": 2,
+      "response_bytes": 3636696,
+      "compact_apply_used": false,
+      "native": {
+        "seed": {
+          "document_id": "f05bcff33e294f0cb9cf32d6f7f374e1",
+          "revision": 1,
+          "can_undo": true,
+          "program_present": true
+        },
+        "final": {
+          "document_id": "f05bcff33e294f0cb9cf32d6f7f374e1",
+          "revision": 2,
+          "can_undo": true,
+          "program_present": true
+        }
+      },
+      "only_authored_change": "bend parameter value 0.6 to 1.0",
+      "independent_geometry": {
+        "passed": true,
+        "max_independent_corner_error": 1.1556024110711727e-07,
+        "vertex_count": 150,
+        "face_count": 146,
+        "edge_count": 294,
+        "euler": 2,
+        "signed_volume": 0.05636867683186827,
+        "section_dimension_error": 8.005187646098477e-08
+      },
+      "physical_triangles": 296,
+      "native_export_matches": true,
+      "finish_matches": true
+    }
+  },
+  "archive_sha256": "fa56f5c0162a9c13cb417aa195ff139f6b379a230bb363f2eb0e2ac0e9bb25bd"
+}

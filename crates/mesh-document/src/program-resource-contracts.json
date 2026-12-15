@@ -1,4 +1,66 @@
 {
+  "profile": {
+    "scope": "program_action_only",
+    "native_capability": "profiles_with_holes_v1",
+    "guide": "docs/profiles-and-holes.md",
+    "requires_ordinary_session": true,
+    "constraints": [
+      "Complete program constructor action, not a direct operation, selection edit or program edit. Compiles to Primitive::Profile and requires an empty mesh; use append_profile for a profile on an existing mesh.",
+      "Creates one planar XY face at z=0. Each sampled outer/hole loop has 3..64 finite points and there are at most 16 named holes. Winding is normalized; holes must be strictly inside the outer ring and may not nest, overlap or touch. Existing triangulation and topology validation remain authoritative.",
+      "Continuous controls accept ordinary program Scalars with authored f64 evaluation and checked lowering to represented f32 geometry. This is not a precise feature-stack action.",
+      "Publishes faces, vertices.created and edges.boundary under the step name. The constructor supplies material 0 and UV0; no optional UV1/colors are invented. Regeneration replaces generated references; count-check named outputs."
+    ],
+    "example": {
+      "kind": "profile",
+      "outer": {
+        "kind": "rectangle",
+        "center": [
+          0,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      },
+      "holes": []
+    }
+  },
+  "game_surface": {
+    "scope": "program_action_only",
+    "native_capability": "game_assets_v1",
+    "guide": "docs/game-assets.md",
+    "requires_ordinary_session": true,
+    "constraints": [
+      "Complete program constructor action, not a direct operation, selection edit or program edit. Compiles to game/create with a typed surface, origin and material. Surface variants retain their own geometry, sampling and native-capability requirements; this entry grants no additional support.",
+      "Continuous surface and origin controls accept ordinary program Scalars; sampling counts and material are literal. Authored f64 evaluation lowers through existing checked ordinary f32 controls and whole-mesh validation. This is not a precise feature-stack action.",
+      "The segmented_box example requires three positive finite size dimensions and literal divisions 1..16 on each axis. Other surfaces have different bounds; inspect the reachable Surface schema and linked feature guides.",
+      "Appends geometry with UV0 and the requested material, publishing faces, vertices.created, vertices.border and edges.boundary plus applicable variant-specific roles under the step name. Existing optional channels are retained and no optional UV1/colors are invented for new faces.",
+      "Intersecting or touching separate components can reject whole-mesh validation. For intentionally overlapping asset parts, construct disjoint source parts and use named selections with assemble/export_assembly_glb to retain authored placements; assembly does not fuse parts or certify inter-part clearance."
+    ],
+    "example": {
+      "kind": "game_surface",
+      "surface": {
+        "kind": "segmented_box",
+        "size": [
+          2,
+          0.24,
+          3
+        ],
+        "divisions": [
+          1,
+          1,
+          1
+        ]
+      },
+      "origin": [
+        0,
+        0,
+        1.5
+      ],
+      "material": 0
+    }
+  },
   "define_curve": {
     "scope": "program_action_only",
     "native_capability": "reusable_resources_v1",
@@ -76,7 +138,8 @@
       "Curve Scalars and cubic sampling retain f64 authored arithmetic. Ordinary geometry consumers lower through the existing checked f32 input boundary; this is not precise modeling. No tolerance relaxation or adaptive resampling.",
       "One scale/twist entry per curve span. Reuses existing multi_sweep topology, sampling, precision, intersection and attribute guards without changing them. Projected up is initial profile X.",
       "Output roles follow multi_sweep: outer_side_faces, named hole side faces, start_cap and end_cap when capped.",
-      "Authored f64 scale controls must be positive, twist controls bounded by 32*pi, and adjacent shape endpoint controls must match exactly before f32 lowering."
+      "Authored f64 scale controls must be positive, twist controls bounded by 32*pi, and adjacent shape endpoint controls must match exactly before f32 lowering.",
+      "side_v_policy defaults to chord_distance (omitted on serialization): sidewall UV0 V is cumulative sampled chord length divided by total. Opt-in station_index uses global sampled station index / total intervals across all spans, counting a shared join once. Only sidewall V changes; perimeter U, cap UVs, geometry, frames and roles remain unchanged. Persisted station_index requires station_index_sweep_uv_v1; default/explicit chord_distance remains compatible with older native capabilities."
     ],
     "example": {
       "kind": "sweep_resources",
@@ -445,7 +508,9 @@
       "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
       "Trim and split use physical sampled distances; split selects before/after and requires an interior distance. Join source definitions with join_paths to retain both halves.",
       "Offset requires an explicit plane normal, signed left distance, miter limit or bevel joins, and butt or nonnegative tangent extensions. Inside bevel corners intersect supporting lines; outside corners emit a bevel. Collapse, reversal, miter overflow and crossing reject.",
-      "Fillet uses an explicit plane normal, positive circular radius and 2..128 intervals per corner. Incident segment cut distances must fit strictly; no automatic radius reduction. Sampled arc lengths are chord lengths."
+      "Fillet uses an explicit plane normal, positive circular radius and 2..128 intervals per corner. Incident segment cut distances must fit strictly; no automatic radius reduction. Sampled arc lengths are chord lengths.",
+      "Simplify is explicit opt-in: edit={kind:simplify,max_deviation:Scalar,max_stations:u32,preserve_endpoint_chords:false}. It keeps an ordered source-index subsequence of an earlier immutable open named path; mandatory source endpoints remain, and preserve_endpoint_chords also retains the first/last adjacent source stations. No curve fitting or resampling.",
+      "Simplify max_deviation is finite nonnegative in source units; max_stations is 2..513. The deterministic result must meet the requested budget or reject; no minimal station-count claim. Original f64 source versus simplified authored chords and separately checked ordinary f32 chords use the same authored bound, including source endpoints and monotone correspondence. A representability failure rejects even an unused definition and remains checked through further derived resources."
     ],
     "example": {
       "kind": "derive_path",
@@ -454,6 +519,19 @@
         "kind": "trim",
         "start": 0.5,
         "end": 2.5
+      }
+    },
+    "conditional_native_capabilities": {
+      "simplify": "path_simplification_v1"
+    },
+    "simplify_example": {
+      "kind": "derive_path",
+      "path": "source_path",
+      "edit": {
+        "kind": "simplify",
+        "max_deviation": 0.001,
+        "max_stations": 64,
+        "preserve_endpoint_chords": true
       }
     }
   },
@@ -476,10 +554,20 @@
     "scope": "program_action_only",
     "native_capability": "path_shaping_v1",
     "guide": "docs/path-shaping.md",
+    "path_station_limits": {
+      "minimum": 2,
+      "maximum": 64,
+      "unit": "stored_path_points",
+      "implicit_resampling": false
+    },
     "constraints": [
       "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
-      "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
-      "Owned profile and sampled path use open_path_sweep, retaining existing sweep topology, frame, precision, intersection and attribute guards. Projected up is local profile Y. Only capped:true is supported."
+      "Sweep accepts 2..64 stored stations including both endpoints. A sampled path may store up to 513 stations for other consumers. Distances measure represented polyline chords. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Owned profile and sampled path use open_path_sweep, retaining existing sweep topology, frame, precision, intersection and attribute guards. Projected up is local profile Y. Only capped:true is supported.",
+      "Optional start_tangent and end_tangent are three Scalar components each. Authored f64 expressions and parameter bounds are retained until checked ordinary f32 lowering. Each independently specifies a finite nonzero forward endpoint ring direction; omitted controls keep chord-derived endpoints. Controls do not change interior bisectors, parallel transport, twist, topology, precision or surface-intersection guards. They lower to open_path_sweep; this is not a closed-path or cubic-sweep control.",
+      "Optional endpoint_frames:\"analytic_arc\" derives both endpoint traversal tangents from the directly referenced define_arc using its current authored f64 parameters, signed sweep and exact fractional endpoint. It rejects either explicit tangent, derived/joined/sampled paths, helix or other resource kinds. Earlier-definition and body scope rules, original arc radius/chord precision preflight and checked ordinary f32 lowering remain required. Omitted policy preserves existing chord-derived or explicit endpoint behavior. The policy changes endpoint directions only; up, transported roll, interior frames, twist and geometry guards remain unchanged.",
+      "Optional station_frames:\"analytic_clothoid\" uses analytic unit forward directions at EVERY uniform physical arc-length station of the directly referenced same-scope define_clothoid, reevaluated from current authored f64 parameters on every native edit. Reject endpoint_frames, either explicit endpoint tangent, and derived/joined/sampled or other path sources. Checked ordinary f32 direction/path lowering, source precision, both-adjacent-chord forward tests, reversal, intersection, topology/field and existing frame transport guards remain required. No inferred source/proxy or resampling. Omission preserves existing frames. Requires sweep_station_tangents_v1 when persisted.",
+      "Optional station_frames:\"analytic_arc\" uses analytic unit traversal directions at EVERY authored angular station of a directly referenced same-scope define_arc, including its exact fractional final endpoint. Signed sweeps and arbitrary authored planes are supported. It preserves source points and independent source/ordinary precision guards, both-adjacent-chord forward tests, frame transport, topology and attributes. Reject endpoint_frames, either explicit endpoint tangent, and derived/joined/sampled or other source kinds; no inferred source or resampling. Requires analytic_arc_station_frames_v1 plus sweep_station_tangents_v1 when persisted."
     ],
     "example": {
       "kind": "sweep_path_resources",
@@ -492,6 +580,30 @@
       ],
       "capped": true,
       "material": 0
+    },
+    "optional_native_capability": "sampled_open_sweep_tangents_v1",
+    "endpoint_controls": {
+      "start_tangent": "optional [Scalar,Scalar,Scalar]",
+      "end_tangent": "optional [Scalar,Scalar,Scalar]",
+      "direct_form": "open_path_sweep.parameters.start_tangent/end_tangent",
+      "selection_form": "sweep parameters; use a count-checked profile face target for program edit kind sweep"
+    },
+    "analytic_native_capability": "analytic_arc_sweep_frames_v1",
+    "station_frames": {
+      "analytic_clothoid": "direct same-scope define_clothoid; uniform ideal-distance authored stations",
+      "analytic_arc": "direct same-scope define_arc; original angular grid and exact signed fractional endpoint",
+      "conflicts": ["endpoint_frames", "start_tangent", "end_tangent"],
+      "native_capability_when_arc": "analytic_arc_station_frames_v1",
+      "native_capability_when_present": "sweep_station_tangents_v1"
+    },
+    "endpoint_frames": {
+      "analytic_arc": "program action only; direct same-scope define_arc source; both signed analytic endpoint traversal tangents",
+      "conflicts": [
+        "start_tangent",
+        "end_tangent"
+      ],
+      "native_capability_when_present": "analytic_arc_sweep_frames_v1",
+      "direct_operation": "resolved OpenPathSweep uses existing explicit f32 start_tangent/end_tangent; no analytic provenance on raw point operations"
     }
   },
   "path_deform_resource": {
@@ -801,5 +913,365 @@
       "topology": "quads",
       "material": 0
     }
+  },
+  "separable_height_grid": {
+    "limits": {
+      "stations_per_axis_min": 2,
+      "stations_per_axis_max": 33,
+      "vertices_max": 2178,
+      "faces_max": 2176
+    },
+    "face_roles": [
+      "faces",
+      "surface",
+      "group_top",
+      "group_bottom",
+      "group_walls"
+    ],
+    "vertex_roles": [
+      "points",
+      "group_top",
+      "group_bottom"
+    ],
+    "attribute_policy": "Existing mesh attributes are preserved; new faces use supplied material and zero UV0, new edges use indexed_surface defaults.",
+    "scope": "program_action_only",
+    "native_capability": "separable_height_grid_v1",
+    "guide": "docs/parameterized-modeling.md",
+    "requires_ordinary_session": true,
+    "constraints": [
+      "Ordinary retained Program action only: {kind:\"separable_height_grid\",params:{x,y,f,g,base,bottom,coordinate_bound,max_rounding_error,material}}. All continuous controls accept Scalar values evaluated in f64. Not a precise feature action.",
+      "Each axis has 2..33 finite strictly increasing stations; f matches x and g matches y. Each absolute upper Z is evaluated strictly as (base+f[i])+g[j] and must be finite and strictly above bottom.",
+      "Compiles to IndexedSurface with row-major bottom then top vertices, alternating bottom/top cell quads and outward vertical perimeter quads. Ordinary represented f32 planarity, precision, nondegeneracy, contact and resource guards remain authoritative; no rounding, repair or triangulation bypass.",
+      "Outputs group_top, group_bottom, group_walls, vertices.group_top and vertices.group_bottom plus ordinary indexed roles. Re-resolve named roles after regeneration. Native capability scans active programs, nested Body/Boolean actions, history and retained receipts."
+    ],
+    "example": {
+      "kind": "separable_height_grid",
+      "params": {
+        "x": [
+          0,
+          1
+        ],
+        "y": [
+          0,
+          1
+        ],
+        "f": [
+          0,
+          0.25
+        ],
+        "g": [
+          0,
+          0.125
+        ],
+        "base": 1,
+        "bottom": 0,
+        "coordinate_bound": 100,
+        "max_rounding_error": 1e-05,
+        "material": 0
+      }
+    }
+  },
+  "plane_capped_profile": {
+    "scope": "program_action_only",
+    "native_capability": "plane_capped_profile_v1",
+    "optional_native_capabilities": {
+      "quality_ears_v1": "plane_capped_profile_quality_ears_v1"
+    },
+    "guide": "docs/plane-capped-profiles.md",
+    "requires_ordinary_session": true,
+    "limits": {
+      "points_per_loop_min": 3,
+      "points_per_loop_max": 64,
+      "holes_max": 8,
+      "vertices_max": 1152,
+      "faces_max": 1756,
+      "physical_triangles_max": 2332
+    },
+    "constraints": [
+      "Ordinary retained Program constructor only; params retains arbitrary XY outer, named polygon holes, lower/upper [intercept,x_slope,y_slope] planes, coordinate_bound, max_rounding_error and material. Continuous values accept Scalar references and resolve in f64.",
+      "Outer must be simple CCW; 0..8 strictly contained disjoint nonnested simple CW holes. Each loop has 3..64 authored points. Names are unique 1..48 ASCII letters/digits/underscores, starting with a letter; outer is reserved. No winding normalization, welding, resampling, source-index reordering or hole inference.",
+      "Exact dyadic authored loop predicates reject crossing/touching, wrong winding, overlapping/nested holes and conservatively reject collinear/repeated adjacent corners. Checked represented XY must also pass the owned native hole-aware profile triangulation; its triangles must remain positively oriented on exact authored XY.",
+      "At every authored point evaluate each plane strictly as (intercept+x_slope*x)+y_slope*y in f64. Every upper must be finite and strictly above lower. Source XY and planes remain retained. Ordinary indexed precision, polygon planarity, topology, contact, attributes and resource guards remain authoritative.",
+      "Cap triangles retain flattened original outer-then-hole indices; lower vertices precede upper vertices. Optional cap_triangulation defaults to legacy_first_ear (omitted on save), preserving legacy triangle and face order. quality_ears_v1 explicitly selects deterministic quality-ranked valid ears and requires plane_capped_profile_quality_ears_v1; it does not guarantee globally optimal triangles. Side walls are quads. No relaxed tolerance, silent repair or precise feature routing."
+    ],
+    "face_roles": [
+      "faces",
+      "surface",
+      "group_top",
+      "group_bottom",
+      "group_walls",
+      "group_outer",
+      "group_hole_NAME"
+    ],
+    "vertex_roles": [
+      "points",
+      "group_top",
+      "group_bottom",
+      "group_outer",
+      "group_hole_NAME"
+    ],
+    "attribute_policy": "Existing attributes preserved; supplied material and zero UV0 on new faces, indexed default edge policies.",
+    "example": {
+      "kind": "plane_capped_profile",
+      "params": {
+        "outer": [
+          [
+            0,
+            0
+          ],
+          [
+            8,
+            0
+          ],
+          [
+            8,
+            6
+          ],
+          [
+            5,
+            6
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            0,
+            4
+          ]
+        ],
+        "holes": [
+          {
+            "name": "square",
+            "points": [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                1
+              ]
+            ]
+          },
+          {
+            "name": "triangle",
+            "points": [
+              [
+                4,
+                1
+              ],
+              [
+                4,
+                2
+              ],
+              [
+                5,
+                1
+              ]
+            ]
+          }
+        ],
+        "lower": [
+          0,
+          0.125,
+          0
+        ],
+        "upper": [
+          2,
+          0.125,
+          0.25
+        ],
+        "coordinate_bound": 100,
+        "max_rounding_error": 1e-05,
+        "material": 0
+      }
+    }
+  },
+  "define_helix": {
+    "scope": "program_action_only",
+    "native_capability": "helix_paths_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "Defines an immutable local open sampled path; allocates no mesh IDs or output roles. All definitions validate even when unused. Scalar radius, pitch, turns and origin evaluate in f64 before checked ordinary f32 validation.",
+      "radius, pitch and turns must be finite and positive; segments_per_turn is 4..512, with at most 512 intervals in total. Stations use nominal angular steps and the authored final turn. Ordinary coordinates must retain positive station rise and transverse motion, with XY error <= 2e-6 * radius and Z error <= 2e-6 * pitch.",
+      "Starts at origin + [radius,0,0], winds around +Z, rises pitch per turn; left_handed defaults false and reverses angular direction. origin defaults [0,0,0].",
+      "Existing path consumers retain their independent station budgets and do not downsample. inspect_program_path reports sampled chord length and incoming station tangents, not analytic helix length or derivatives."
+    ],
+    "example": {
+      "kind": "define_helix",
+      "radius": 2,
+      "pitch": 1,
+      "turns": 2,
+      "segments_per_turn": 16,
+      "left_handed": false,
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "define_arc": {
+    "scope": "program_action_only",
+    "native_capability": "circular_arc_paths_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "Defines an immutable local open sampled path; no mesh IDs or output roles. Every definition validates even when unused. center, normal, start_direction, radius and sweep_degrees use Scalar f64 arithmetic before checked ordinary f32 lowering.",
+      "Finite positive radius and signed nonzero sweep with absolute value below 360 degrees; segments_per_quarter is a literal integer in 1..128 and total intervals are at most 512. Finite nonzero normal and start_direction must be perpendicular within normalized absolute dot tolerance 1e-12.",
+      "Starts at center + radius * normalized start_direction. Positive sweep follows the right-hand rule around normal. Stations follow nominal quarter-turn subdivision with the exact authored final endpoint.",
+      "Ordinary coordinates must retain local radius within relative 2e-6 Euclidean position error and chord vectors within relative 2e-5 error with positive direction agreement; path consumers keep independent budgets and never silently downsample. inspect_program_path reports f64 samples and polyline chord length. Explicit parameterization ideal_arc_arclength on inspect_program_path, inspect_document_path or asset_inspect_part_path instead reads direct-source ideal radius * abs(sweep_degrees).to_radians() distance with analytic signed traversal tangents and exact source endpoints; unchanged authored points, up to 513 finite distances in 0..=length, preserving arbitrary caller order and duplicates. Derived/joined/sampled and wrong-kind sources reject even with no distances. Omitted requests retain sampled reports; consumers remain unchanged."
+    ],
+    "example": {
+      "kind": "define_arc",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "start_direction": [
+        1,
+        0,
+        0
+      ],
+      "radius": 2,
+      "sweep_degrees": 90,
+      "segments_per_quarter": 8
+    }
+  },
+  "define_catenary": {
+    "scope": "program_action_only",
+    "native_capability": "catenary_paths_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "segments counts intervals. The path stores segments + 1 points. A sweep_path_resources consumer accepts at most 64 points, so it can use at most 63 catenary intervals. The declared chord-deficit limit still applies.",
+      "Immutable named path definition; allocates no mesh IDs or output roles. All definitions validate even when unused. References must precede consumers in the same program/body scope.",
+      "start/end/gravity_direction, length and max_chord_deficit use authored Scalar f64 evaluation. Anchors and gravity direction must be finite; direction nonzero; anchor separation nonzero. Require strictly longer ideal length than anchor chord, relative slack at least 1e-8, length/chord at most 2, and gravity-perpendicular horizontal span/chord at least 0.1. Taut, nearly taut, vertical and outside-domain cables reject.",
+      "segments is a literal integer 2..512; samples are uniformly spaced in gravity-horizontal span and retain exact authored endpoints. Positive max_chord_deficit is an absolute model-unit bound on ideal length minus sampled chord sum, including represented ordinary lowering. Sampling is explicit; no automatic segment increase or tolerance relaxation.",
+      "inspect_program_path/inspect_document_path report the actual authored sampled chord length, not the ideal length. Normal sweep/derive consumers retain their existing station limits; no implicit resampling. Authored and ordinary represented path geometry, local chords and sag must pass their precision guards.",
+      "This is not a closed path or an analytic_arc endpoint-frame source. Existing normal sweep endpoints use sampled chords unless explicit endpoint controls are authored."
+    ],
+    "example": {
+      "kind": "define_catenary",
+      "start": [
+        -1,
+        0,
+        0
+      ],
+      "end": [
+        1,
+        0,
+        0
+      ],
+      "gravity_direction": [
+        0,
+        0,
+        -1
+      ],
+      "length": 2.2,
+      "segments": 32,
+      "max_chord_deficit": 0.001
+    }
+  },
+  "define_clothoid": {
+    "scope": "program_action_only",
+    "native_capability": "clothoid_paths_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "Defines an immutable local open sampled path. All vector components, length and signed curvatures retain authored f64 Scalar evaluation; no mesh IDs or output roles are allocated. Every definition validates even when unused, including checked ordinary f32 publication.",
+      "The planar tangent turns with signed curvature varying linearly in ideal arclength from start_curvature to end_curvature. Use finite valid source parameters and explicit bounded segments; invalid frames, path geometry or unresolved represented geometry reject. No automatic tolerance relaxation or resampling.",
+      "inspect_program_path and inspect_document_path default to actual authored sampled chord length. Explicit parameterization:ideal_clothoid_arclength instead reads the direct same-scope source with ideal input length and analytic tangents, original authored points, at most513 distance queries, caller order and duplicates. Derived or other source kinds reject ideal inspection. Existing consumers retain their own bounds; this is not a precise feature or analytic_arc endpoint-frame source.",
+      "The shared clothoid ordinary validator checks original authored geometry against checked f32 stations; existing arc/catenary and general path topology/precision guards remain unchanged.",
+      "Numerical domain: 2..512 uniform ideal-arclength intervals; finite positive length; finite signed endpoint curvatures with abs(start_curvature*length),abs(end_curvature*length)<=2*pi and max(abs(k0*length),abs(k1*length))/segments<=pi/16. Normalized start_direction and normal must have absolute dot<=1e-12; accepted residual is projected out to form the plane basis.",
+      "Straight and constant-curvature limits use dedicated branches. Varying curvature uses an explicitly bounded Simpson quadrature with relative truncation budget 1e-12*length and at most 4096 integration subintervals; this is not a certificate of all floating-point roundoff.",
+      "Ordinary publication compares original authored target positions, local chord vectors and transverse curvature against f32 stations. Limits are 2e-6*length position error, 2e-5*authored chord-vector error and 2e-6*authored sag transverse error. Unresolved translated or tiny curved geometry rejects; no authored target is rounded to produce a pass."
+    ],
+    "example": {
+      "kind": "define_clothoid",
+      "start": [
+        0,
+        0,
+        0
+      ],
+      "start_direction": [
+        1,
+        0,
+        0
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "length": 2,
+      "start_curvature": 0,
+      "end_curvature": 0.5,
+      "segments": 32
+    },
+    "search_terms": [
+      "Euler spiral",
+      "rail easement",
+      "linear curvature",
+      "signed curvature transition"
+    ]
+  },
+  "attributed_boolean_body": {
+    "scope": "program_action_only",
+    "native_capability": "attributed_boolean_solid_v1",
+    "guide": "docs/attributed-boolean-solid.md",
+    "requires_ordinary_session": true,
+    "constraints": [
+      "Whole-body ordinary Scalar action. Reuses boolean_body named-body placement, optional material override and isolated configured-executor body construction, then calls the distinct attributed_boolean_solid operation.",
+      "The body must name an earlier body definition. Body definitions cannot nest body references. Matrix and offset use existing checked represented-f32 Scalar lowering, not a new precise-session path.",
+      "No selection operation or count-checked edit form: the current closed source and earlier named closed operand are the frozen domains. Source and operand output roles retain actual post-Boolean ancestry. Legacy boolean_body is unchanged."
+    ],
+    "example": {
+      "kind": "attributed_boolean_body",
+      "mode": "difference",
+      "body": "cutter",
+      "matrix": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ],
+      "offset": [
+        {
+          "parameter": "tool_x"
+        },
+        0,
+        1
+      ],
+      "material": 22
+    },
+    "search_terms": [
+      "attributed boolean pocket",
+      "lightmap cutter",
+      "painted boolean body"
+    ]
   }
 }

@@ -1,0 +1,70 @@
+{
+  "status": "pass",
+  "optimization": "paused",
+  "binary_sha256": "e1d231cd79ad8a2bfc9136aa624ef9a695db4b8a1ad738cc121caad185ee85db",
+  "tests": {
+    "unique_passed": 65,
+    "new": 13,
+    "cli": 17,
+    "document": 35,
+    "model": 13,
+    "executor": "CPU reference / CPU modeling and document checks",
+    "log": "evidence.tar.gz:focused-tests.log"
+  },
+  "workflow": {
+    "status": "pass",
+    "attempts": 1,
+    "requests": 82,
+    "executor": {
+      "name": "explicit-reference",
+      "adapter": null
+    },
+    "clips": [
+      8,
+      12
+    ],
+    "source_meshes": 3,
+    "shared_clip_mesh": true,
+    "clip_source_exact": true,
+    "gates": {
+      "position_tolerance": 1e-05,
+      "station_tolerance": 1e-12,
+      "volume_tolerance": 1e-06
+    },
+    "maximum_source_vertex_error": 9.429852432241148e-08,
+    "maximum_world_corner_error": 3.66802326290383e-08,
+    "maximum_station_error": 4.718447854656915e-16,
+    "maximum_volume_error": 2.2904580315730172e-08,
+    "archive_run": "runs/reference"
+  },
+  "legacy": {
+    "status": "pass",
+    "executor": "CPU native recovery; no geometry execution",
+    "source": "artifacts/surface-asset-attachments/evidence.tar.gz:runs/reference/baseline.native.json",
+    "byte_exact_resave": true,
+    "sha256": "264b393c839ac791fe3d234049e0d3ae003e11fcf5f613de83952e17f9d55f6c",
+    "parts": 3,
+    "asset_revision": 1
+  },
+  "guide_example": {
+    "status": "pass",
+    "executor": "explicit-reference",
+    "requests": 3,
+    "station_count": 4,
+    "seam": {
+      "corrected_closure_error": 0.0,
+      "policy": {
+        "kind": "distribute"
+      },
+      "raw_residual_roll": 0.0,
+      "tangent_seam_angle": 0.23968361582129719
+    }
+  },
+  "visual_review": "Root inspected actual decoded exported GLB geometry in both states at shared camera/scale; filled faceted plate, separate seal and 8/12 clips visible. Neutral shading only.",
+  "not_run": [
+    "actual GPU",
+    "full workspace suite",
+    "performance suite"
+  ],
+  "source_changes_after_build": []
+}

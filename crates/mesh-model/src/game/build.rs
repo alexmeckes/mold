@@ -43,6 +43,40 @@ pub(super) fn create(
     let mut roles = BTreeMap::new();
     let mut vertex_roles = BTreeMap::new();
     match s {
+        Surface::SphericalCap {
+            rim_diameter,
+            rise,
+            segments,
+            rings,
+            capped,
+        } => {
+            return spherical_cap::append(
+                m,
+                *rim_diameter,
+                *rise,
+                *segments,
+                *rings,
+                *capped,
+                mat,
+                origin,
+            );
+        }
+        Surface::QuadSphere { radii, divisions } => {
+            roles = quad_sphere::append(m, *radii, *divisions, mat, origin)?;
+            return Ok((roles, vertex_roles));
+        }
+        Surface::RoundedBox {
+            size,
+            radius,
+            segments,
+        } => {
+            roles = rounded_box::append(m, *size, *radius, *segments, mat, origin)?;
+            roles.insert(
+                "faces".into(),
+                m.faces.keys().filter(|f| f.0 >= start).copied().collect(),
+            );
+            return Ok((roles, vertex_roles));
+        }
         Surface::Heightfield {
             size,
             divisions,

@@ -1,0 +1,763 @@
+{
+  "stages": {
+    "initial": {
+      "elapsed_seconds": 79.576,
+      "passed": true,
+      "usage": {
+        "started_utc": "2026-11-05T20:33:02.141Z",
+        "tool_calls": 6,
+        "model": "gpt-6.1-sol",
+        "reasoning": "medium",
+        "tokens": {
+          "input_tokens": 198374,
+          "cached_input_tokens": 193792,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 4471,
+          "reasoning_output_tokens": 671,
+          "total_tokens": 202845
+        },
+        "submitted_utc": "2026-11-05T20:34:21.434Z",
+        "elapsed_seconds": 79.576,
+        "tool_wait_seconds": 5.98
+      },
+      "geometry": {
+        "passed": true,
+        "drawn_pieces": 7,
+        "triangles": 84
+      },
+      "reopened_geometry": {
+        "passed": true,
+        "drawn_pieces": 7,
+        "triangles": 84
+      },
+      "same_reopened_oriented_triangles": true,
+      "hashes": {
+        "model.blend": "a7130692498e027077ea278a140d83ad5eb3371bd929e81cd8b84318b6c3c4c6",
+        "model.glb": "e4aa285c2e908644f5ae2797d4921a320729473230026c4f10c9d255280c199b",
+        "initial-supervisor.glb": "be219122650a77f0bd50d4318798d9f49256b9059464a834177a548b50c1f647"
+      },
+      "charged_seconds": 79.576
+    },
+    "edit": {
+      "elapsed_seconds": 56.678,
+      "passed": true,
+      "usage": {
+        "started_utc": "2026-11-05T20:34:31.710Z",
+        "tool_calls": 6,
+        "model": "gpt-6.1-sol",
+        "reasoning": "medium",
+        "tokens": {
+          "input_tokens": 233937,
+          "cached_input_tokens": 231040,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 2837,
+          "reasoning_output_tokens": 72,
+          "total_tokens": 236774
+        },
+        "submitted_utc": "2026-11-05T20:35:28.388Z",
+        "elapsed_seconds": 56.678,
+        "tool_wait_seconds": 8.803
+      },
+      "geometry": {
+        "passed": true,
+        "drawn_pieces": 7,
+        "triangles": 84
+      },
+      "reopened_geometry": {
+        "passed": true,
+        "drawn_pieces": 7,
+        "triangles": 84
+      },
+      "same_reopened_oriented_triangles": true,
+      "hashes": {
+        "model.blend": "93499a4ae5cae4b7e7386ce9a8185d0cd56dc0e6f3319fec03ecde71450f7cf2",
+        "model.glb": "2ba5010038a2e08b8b322ada6c022f2cb24ff6b701a606f3d5693b59f2139f5d",
+        "edit-supervisor.glb": "b5117d6e50c629930576db8e59f92889bc69872b01a785d5f99af4b97d9c9a77"
+      },
+      "input_hash_preserved": true,
+      "charged_seconds": 56.678
+    }
+  },
+  "native_source_observations": [
+    {
+      "Trolley_Parameters": {
+        "type": "EMPTY",
+        "controls": {
+          "deck_width": "1.0",
+          "upper_deck_top": "0.85",
+          "instructions": "'Edit deck_width and upper_deck_top. All seven solid meshes update through native transform drivers.'"
+        }
+      },
+      "Lower_Deck": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Lower_Deck_Solid",
+        "transform": "af68e920b0ea518114cca24ecf67ccb44f1ebe27b82d45c7f94531e87834f16d",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "scale",
+            "index": 0,
+            "expression": "w",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Upper_Deck": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Upper_Deck_Solid",
+        "transform": "6ac4d8996b5a0e7cf1b466c0bfda420ca909dffac715df81becde184def65518",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "scale",
+            "index": 0,
+            "expression": "w",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h-0.02",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Post_Front_Left": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Post_Front_Left_Solid",
+        "transform": "e397536f24745a86402760a7589427e19f97799e6de4437ba5be6f1164197f5e",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "location",
+            "index": 0,
+            "expression": "-1*(w/2-0.05)",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h/2+0.06",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          },
+          {
+            "path": "scale",
+            "index": 2,
+            "expression": "h-0.20",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Post_Front_Right": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Post_Front_Right_Solid",
+        "transform": "e644383d9383b70ff108b6bb4627b7ad4d6e0182f20097b194d807fcb6e6209e",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "location",
+            "index": 0,
+            "expression": "1*(w/2-0.05)",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h/2+0.06",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          },
+          {
+            "path": "scale",
+            "index": 2,
+            "expression": "h-0.20",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Post_Rear_Left": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Post_Rear_Left_Solid",
+        "transform": "61fc3ba0c6549c7b686bbe8f1940b057c6ccac48b9c1be7cd57b9b85566b6b78",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "location",
+            "index": 0,
+            "expression": "-1*(w/2-0.05)",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h/2+0.06",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          },
+          {
+            "path": "scale",
+            "index": 2,
+            "expression": "h-0.20",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Post_Rear_Right": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Post_Rear_Right_Solid",
+        "transform": "2fd2cb8274bd7e9042d7f3a4b25c4d5242359364ca9fe7c0961aed5e1852acff",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "location",
+            "index": 0,
+            "expression": "1*(w/2-0.05)",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h/2+0.06",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          },
+          {
+            "path": "scale",
+            "index": 2,
+            "expression": "h-0.20",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Rear_Lip": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Rear_Lip_Solid",
+        "transform": "ca534bdb44245e978f8376f94559f7f403050fd48dcfa2aca96d32ef9da4d223",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "scale",
+            "index": 0,
+            "expression": "w",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h+0.045",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "Trolley_Parameters": {
+        "type": "EMPTY",
+        "controls": {
+          "deck_width": "1.24",
+          "upper_deck_top": "0.97",
+          "instructions": "'Edit deck_width and upper_deck_top. All seven solid meshes update through native transform drivers.'"
+        }
+      },
+      "Lower_Deck": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Lower_Deck_Solid",
+        "transform": "7b80707d0fd8e708ef3d11e4a014ac97814def933abd04b88b6082ad595ab6ca",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "scale",
+            "index": 0,
+            "expression": "w",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Upper_Deck": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Upper_Deck_Solid",
+        "transform": "a97a7febf4239b2273f5a224ffafa204aafcea04a70fbeea1437446364b4ea98",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "scale",
+            "index": 0,
+            "expression": "w",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h-0.02",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Post_Front_Left": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Post_Front_Left_Solid",
+        "transform": "6f71f187df8a0d0f6bc653dc3b857b25823710ea01533ebcfa64156f756a36f7",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "location",
+            "index": 0,
+            "expression": "-1*(w/2-0.05)",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h/2+0.06",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          },
+          {
+            "path": "scale",
+            "index": 2,
+            "expression": "h-0.20",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Post_Front_Right": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Post_Front_Right_Solid",
+        "transform": "b7186cc4bc36bb00eac965747145bdff82aa7ece9459a2d379cf8c8308e06c54",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "location",
+            "index": 0,
+            "expression": "1*(w/2-0.05)",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h/2+0.06",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          },
+          {
+            "path": "scale",
+            "index": 2,
+            "expression": "h-0.20",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Post_Rear_Left": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Post_Rear_Left_Solid",
+        "transform": "b43674b5e2cbac78d2f4157fce6315307aeb9c15fcd93dbe2f85eb6ad864d687",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "location",
+            "index": 0,
+            "expression": "-1*(w/2-0.05)",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h/2+0.06",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          },
+          {
+            "path": "scale",
+            "index": 2,
+            "expression": "h-0.20",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Post_Rear_Right": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Post_Rear_Right_Solid",
+        "transform": "afa3d6e50d55a3bc3ac660bc512f38386b6480cc0c2aafcd3fd4008ea8254aa1",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "location",
+            "index": 0,
+            "expression": "1*(w/2-0.05)",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h/2+0.06",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          },
+          {
+            "path": "scale",
+            "index": 2,
+            "expression": "h-0.20",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      },
+      "Rear_Lip": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+        "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d",
+        "data": "Rear_Lip_Solid",
+        "transform": "9e884c165c27246216059a305d7bddbdb9e62f775b220c0d6003179067066ece",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "3150a756416b17cc724cb60045fb3c60868bdc25e6a91f3a03a80e5bf972aafe",
+          "positions": "88125c46926f4d70b3b64140b774cdcf24d6ef119ed9c1900a8ce2c59359278d"
+        },
+        "modifiers": [],
+        "custom_parameters": {},
+        "drivers": [
+          {
+            "path": "scale",
+            "index": 0,
+            "expression": "w",
+            "targets": [
+              [
+                "w",
+                "Trolley_Parameters",
+                "[\"deck_width\"]"
+              ]
+            ]
+          },
+          {
+            "path": "location",
+            "index": 2,
+            "expression": "h+0.045",
+            "targets": [
+              [
+                "h",
+                "Trolley_Parameters",
+                "[\"upper_deck_top\"]"
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

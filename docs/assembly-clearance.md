@@ -4,6 +4,10 @@
 [assembly manifest](game-assets.md). It resolves named document face selections
 at the current revision and checks explicit pairs of named instances. It does not
 change source coordinates, document history, the manifest or native capabilities.
+In an active local-part asset, use `asset_inspect_clearance` with
+`expected_revision` and the same `params` instead of supplying a separate manifest.
+It includes generated pattern instances and returns asset/part revision scope for
+witnesses; see the [local asset interface](asset-patterns.md#selected-clearance-inspection).
 It uses the represented polygon triangulation and rigid instance placement;
 results are not analytic CAD or swept-motion certification.
 

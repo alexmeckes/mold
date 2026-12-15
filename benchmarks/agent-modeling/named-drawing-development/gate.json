@@ -1,0 +1,20 @@
+{
+  "kind": "Exploratory repeat of one disclosed robot-foot workflow after confirmation v6. Exclude from held-out comparisons. This single pair cannot authorize confirmation.",
+  "order": {
+    "order": [
+      {
+        "case": "c05",
+        "suite": "confirmation-v6",
+        "first_tool": "blender"
+      }
+    ]
+  },
+  "rule": "Both tools pass build and hidden edit, compare total time and whether agent uses checked drawing routes. Report the outcome regardless of direction. A reduction of at least 25% is the descriptive target on this pair.",
+  "files": {
+    "confirmation-v6/cases/c05/brief.md": "3a1e3f00f5873bd6339873e8a0075bbbfcd770ad428423a1169ba3048084d954",
+    "confirmation-v6/cases/c05/revision.md": "d90f227e0bb2271b9d174800188f29db8fcf2f731e700de2fd70e78743912c9e"
+  },
+  "grader_sha256": {
+    "confirmation-v6": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9"
+  }
+}

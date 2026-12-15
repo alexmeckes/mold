@@ -1,0 +1,54 @@
+{
+  "scope": "Untimed frozen candidate replay with literal station edit",
+  "binary_sha256": "751cf798dcc0508e7ee38e1a885d9d0e8cac5bdb7da1a1d65deccfd94edb9035",
+  "runs": {
+    "reference": [
+      {
+        "stage": "initial",
+        "passed_original_geometry_grader": true,
+        "matches_receipt": true,
+        "obj_sha256": "f8019696f7c0c3c7e3f484a1720206634ba5652c8ef4cee078af5c9fc99a61f5",
+        "triangles": 28,
+        "adapter": null
+      },
+      {
+        "stage": "revised",
+        "passed_original_geometry_grader": true,
+        "matches_receipt": true,
+        "obj_sha256": "c32187e70321987aab8b8b9426a4d3012eeb3e2da96decd132565a51b0dd1d02",
+        "triangles": 28,
+        "adapter": null
+      }
+    ],
+    "gpu": [
+      {
+        "stage": "initial",
+        "passed_original_geometry_grader": true,
+        "matches_receipt": true,
+        "obj_sha256": "f8019696f7c0c3c7e3f484a1720206634ba5652c8ef4cee078af5c9fc99a61f5",
+        "triangles": 28,
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        }
+      },
+      {
+        "stage": "revised",
+        "passed_original_geometry_grader": true,
+        "matches_receipt": true,
+        "obj_sha256": "c32187e70321987aab8b8b9426a4d3012eeb3e2da96decd132565a51b0dd1d02",
+        "triangles": 28,
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        }
+      }
+    ]
+  }
+}

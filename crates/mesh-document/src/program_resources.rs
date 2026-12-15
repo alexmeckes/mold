@@ -19,20 +19,39 @@ pub struct SweepShape {
     pub scale: [[Scalar; 2]; 4],
     pub twist: [Scalar; 4],
 }
+/// Resource category for a definition in its own lexical program scope.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ResourceKind {
+    Path,
+    Curve,
+    Profile,
+    OpenSection,
+}
+
+/// Classify typed actions without serializing their potentially large payloads.
+pub fn resource_kind(action: &Action) -> Option<ResourceKind> {
+    match action {
+        Action::ResampleProfile { .. } | Action::DefineProfile { .. } => {
+            Some(ResourceKind::Profile)
+        }
+        Action::DefineOpenSection { .. } => Some(ResourceKind::OpenSection),
+        Action::DefineClothoid { .. }
+        | Action::DefineCatenary { .. }
+        | Action::DefineArc { .. }
+        | Action::DefineHelix { .. }
+        | Action::DefinePath { .. }
+        | Action::SampleCurvePath { .. }
+        | Action::DerivePath { .. }
+        | Action::JoinPaths { .. } => Some(ResourceKind::Path),
+        Action::DefineCurve { .. }
+        | Action::DefineClosedCurve { .. }
+        | Action::DeriveCurve { .. } => Some(ResourceKind::Curve),
+        _ => None,
+    }
+}
 pub(crate) fn is_definition(action: &Action) -> bool {
-    matches!(
-        action,
-        Action::ResampleProfile { .. }
-            | Action::DefineOpenSection { .. }
-            | Action::DefinePath { .. }
-            | Action::SampleCurvePath { .. }
-            | Action::DerivePath { .. }
-            | Action::JoinPaths { .. }
-            | Action::DefineCurve { .. }
-            | Action::DefineClosedCurve { .. }
-            | Action::DeriveCurve { .. }
-            | Action::DefineProfile { .. }
-    )
+    resource_kind(action).is_some()
 }
 pub(crate) fn resolve<'a>(p: &'a Program, consumer: &str, name: &str) -> Result<&'a Action> {
     let consumer_index = p
@@ -184,6 +203,7 @@ pub(crate) fn sweep(
     up: &[Scalar; 3],
     capped: bool,
     material: u32,
+    side_v_policy: mesh_model::multi_sweep::SideVPolicy,
 ) -> Result<mesh_model::multi_sweep::Params> {
     let mut spans = curve(p, consumer, curve_name)?;
     if spans.len() != shapes.len() {
@@ -247,6 +267,7 @@ pub(crate) fn sweep(
         })
         .collect();
     Ok(mesh_model::multi_sweep::Params {
+        side_v_policy,
         profile: points,
         holes: profile.holes,
         spans,

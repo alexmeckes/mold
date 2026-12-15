@@ -1,0 +1,126 @@
+{
+  "schema": "confirmation-v7-unaffected-input-verification-1",
+  "passed": true,
+  "unaffected_reference_count": 11,
+  "references": [
+    {
+      "case": "c01",
+      "stage": "initial",
+      "original_full_run_exact_sha256": "0fb52891d9df74286b6864c37842a73148a2015cbb98b594bb113334d5e8557d",
+      "current_reference_sha256": "0fb52891d9df74286b6864c37842a73148a2015cbb98b594bb113334d5e8557d",
+      "unchanged": true
+    },
+    {
+      "case": "c01",
+      "stage": "revised",
+      "original_full_run_exact_sha256": "e8d02d796cb620d25112c6eece7d82f08e95cdf07387991d31a714775dfab802",
+      "current_reference_sha256": "e8d02d796cb620d25112c6eece7d82f08e95cdf07387991d31a714775dfab802",
+      "unchanged": true
+    },
+    {
+      "case": "c02",
+      "stage": "initial",
+      "original_full_run_exact_sha256": "68f6533f1e549c874ca01870823bedc5bf71783ca18dfb26f0edca16a0d74867",
+      "current_reference_sha256": "68f6533f1e549c874ca01870823bedc5bf71783ca18dfb26f0edca16a0d74867",
+      "unchanged": true
+    },
+    {
+      "case": "c02",
+      "stage": "revised",
+      "original_full_run_exact_sha256": "b35b4868bc412c29e0da31b7e9c4979b168dbc53d0524f072aaa128b6d727826",
+      "current_reference_sha256": "b35b4868bc412c29e0da31b7e9c4979b168dbc53d0524f072aaa128b6d727826",
+      "unchanged": true
+    },
+    {
+      "case": "c03",
+      "stage": "initial",
+      "original_full_run_exact_sha256": "076d115bf0723c2be749e8497d05e90e36e1652f5993839d69634e9430900e4d",
+      "current_reference_sha256": "076d115bf0723c2be749e8497d05e90e36e1652f5993839d69634e9430900e4d",
+      "unchanged": true
+    },
+    {
+      "case": "c03",
+      "stage": "revised",
+      "original_full_run_exact_sha256": "3f40a43f5b8aa7658a1e69c61e50ad596aae902315e5e20c0c9b13448a6c9495",
+      "current_reference_sha256": "3f40a43f5b8aa7658a1e69c61e50ad596aae902315e5e20c0c9b13448a6c9495",
+      "unchanged": true
+    },
+    {
+      "case": "c04",
+      "stage": "initial",
+      "original_full_run_exact_sha256": "0ff57fd0c6b864868d003c81a3f75a72645fb7150e2bee3e63dc8eb98a43e762",
+      "current_reference_sha256": "0ff57fd0c6b864868d003c81a3f75a72645fb7150e2bee3e63dc8eb98a43e762",
+      "unchanged": true
+    },
+    {
+      "case": "c05",
+      "stage": "initial",
+      "original_full_run_exact_sha256": "263d6d1f1cdac88fac39bfe5dba923b71fecf68f6067d5b8e2db12bd7be2c4ed",
+      "current_reference_sha256": "263d6d1f1cdac88fac39bfe5dba923b71fecf68f6067d5b8e2db12bd7be2c4ed",
+      "unchanged": true
+    },
+    {
+      "case": "c05",
+      "stage": "revised",
+      "original_full_run_exact_sha256": "04e26052e8cea97ba7bf0a581139909b38ce925a52295428472aaf91803c36d8",
+      "current_reference_sha256": "04e26052e8cea97ba7bf0a581139909b38ce925a52295428472aaf91803c36d8",
+      "unchanged": true
+    },
+    {
+      "case": "c06",
+      "stage": "initial",
+      "original_full_run_exact_sha256": "e7c74cec1d23339a89fa9b727dd3d61ce8a222f339bdcc373a3ab2aecc8d0a6e",
+      "current_reference_sha256": "e7c74cec1d23339a89fa9b727dd3d61ce8a222f339bdcc373a3ab2aecc8d0a6e",
+      "unchanged": true
+    },
+    {
+      "case": "c06",
+      "stage": "revised",
+      "original_full_run_exact_sha256": "ea39b02fba3b2a6b2062408d72fa7853b8b236c1f16adb18e5c29c6ba5a6e07d",
+      "current_reference_sha256": "ea39b02fba3b2a6b2062408d72fa7853b8b236c1f16adb18e5c29c6ba5a6e07d",
+      "unchanged": true
+    }
+  ],
+  "contracts": [
+    {
+      "case": "c01",
+      "original_authoring_expression_sha256": "7cd5986c0d6679f67541e897ce79a9f47aa46f1025263d0988e375152e492794",
+      "current_contract_sha256": "7cd5986c0d6679f67541e897ce79a9f47aa46f1025263d0988e375152e492794",
+      "unchanged": true
+    },
+    {
+      "case": "c02",
+      "original_authoring_expression_sha256": "d617b2df981e0a0aa37c2f10e190efd5ff91b72978212a4d8e7af7e956cf8676",
+      "current_contract_sha256": "d617b2df981e0a0aa37c2f10e190efd5ff91b72978212a4d8e7af7e956cf8676",
+      "unchanged": true
+    },
+    {
+      "case": "c03",
+      "original_authoring_expression_sha256": "daf610c30483dfee8d5d3d9ed37d7262c11548a18f328e6906aedde449c0f4cf",
+      "current_contract_sha256": "daf610c30483dfee8d5d3d9ed37d7262c11548a18f328e6906aedde449c0f4cf",
+      "unchanged": true
+    },
+    {
+      "case": "c04",
+      "original_authoring_expression_sha256": "539844ad535e08bc88f1225d0e22fd20288accfdd4be51376e20cd83cd3061f3",
+      "current_contract_sha256": "539844ad535e08bc88f1225d0e22fd20288accfdd4be51376e20cd83cd3061f3",
+      "unchanged": true
+    },
+    {
+      "case": "c05",
+      "original_authoring_expression_sha256": "9f2c469b9e72659348d079b13d65cfa07af5e7287acd5918f9f447b8d861acb1",
+      "current_contract_sha256": "9f2c469b9e72659348d079b13d65cfa07af5e7287acd5918f9f447b8d861acb1",
+      "unchanged": true
+    },
+    {
+      "case": "c06",
+      "original_authoring_expression_sha256": "a24027296e5e91e453dae61f02636765985ffd3272e5b1c93c55e97a5fbe47b2",
+      "current_contract_sha256": "a24027296e5e91e453dae61f02636765985ffd3272e5b1c93c55e97a5fbe47b2",
+      "unchanged": true
+    }
+  ],
+  "contract_baseline_note": "Contracts were written once before any checks and never edited. Exact original bytes are reconstructed from the unchanged authoring expression; no separate pre-run contract-hash manifest existed. Contracts are not read by grade.py. All eleven unaffected references have an independently retained pre-fix exact-control OBJ hash matching their final reference bytes.",
+  "physical_grader_sha256": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+  "v6_grader_sha256": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+  "tolerances_and_limits": "Unchanged since initial authoring, independently checked against all final contracts. No failure was resolved by moving a target coordinate, changing a tolerance or changing a physical check."
+}

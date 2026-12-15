@@ -1,0 +1,58 @@
+{
+  "explicit-reference/moving_first=True": {
+    "max_motion": 0.15625,
+    "lateral_motion": 0.09375,
+    "axial_motion": 0.125,
+    "section_vertices": 6,
+    "vertices": 24,
+    "faces": 20,
+    "edges": 42,
+    "volume": 5.810607910156251,
+    "predicted_volume": 5.81060791015625,
+    "preserved_all_standing_vertices": true,
+    "ulp_below_rejected": true,
+    "native_reopen_exact": true
+  },
+  "explicit-reference/moving_first=False": {
+    "max_motion": 0.15625,
+    "lateral_motion": 0.09375,
+    "axial_motion": 0.125,
+    "section_vertices": 6,
+    "vertices": 24,
+    "faces": 20,
+    "edges": 42,
+    "volume": 5.810607910156249,
+    "predicted_volume": 5.81060791015625,
+    "preserved_all_standing_vertices": true,
+    "ulp_below_rejected": true,
+    "native_reopen_exact": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation/moving_first=True": {
+    "max_motion": 0.15625,
+    "lateral_motion": 0.09375,
+    "axial_motion": 0.125,
+    "section_vertices": 6,
+    "vertices": 24,
+    "faces": 20,
+    "edges": 42,
+    "volume": 5.810607910156251,
+    "predicted_volume": 5.81060791015625,
+    "preserved_all_standing_vertices": true,
+    "ulp_below_rejected": true,
+    "native_reopen_exact": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation/moving_first=False": {
+    "max_motion": 0.15625,
+    "lateral_motion": 0.09375,
+    "axial_motion": 0.125,
+    "section_vertices": 6,
+    "vertices": 24,
+    "faces": 20,
+    "edges": 42,
+    "volume": 5.810607910156249,
+    "predicted_volume": 5.81060791015625,
+    "preserved_all_standing_vertices": true,
+    "ulp_below_rejected": true,
+    "native_reopen_exact": true
+  }
+}

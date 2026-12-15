@@ -1,0 +1,78 @@
+{
+  "cap": "slender",
+  "cli_sha256": "bafa5c1fef26a4388fc18fbe70669377f021407be768a7631b184dbcd3474e0f",
+  "oracle": "Independent circular formula and bijective swept corner matching",
+  "limits": {
+    "position_m": 2e-06,
+    "heading_rad": 5e-06
+  },
+  "executors": [
+    {
+      "backend": "explicit-reference",
+      "poses": [
+        {
+          "span_m": 6.0,
+          "bend_rad": 0.6000000000000001,
+          "post_count": 5,
+          "shared_post_meshes": 1,
+          "max_post_origin_error_m": 2.219272573326041e-07,
+          "max_post_heading_error_rad": 2.3832498567056018e-08,
+          "max_top_rail_alignment_error_m": 2.219272573326041e-07,
+          "max_deck_corner_error_m": 4.164001578680217e-07,
+          "max_rail_corner_error_m": 1.9132240175873865e-07,
+          "max_rail_width_axis_error_rad": 2.5004534822859897e-06,
+          "max_rail_up_axis_error_rad": 0.0
+        },
+        {
+          "span_m": 7.5,
+          "bend_rad": 0.75,
+          "post_count": 6,
+          "shared_post_meshes": 1,
+          "max_post_origin_error_m": 2.219272573326041e-07,
+          "max_post_heading_error_rad": 2.3832498567056018e-08,
+          "max_top_rail_alignment_error_m": 2.219272573326041e-07,
+          "max_deck_corner_error_m": 5.102519073353572e-07,
+          "max_rail_corner_error_m": 2.2548023289640284e-07,
+          "max_rail_width_axis_error_rad": 1.7283141727225252e-06,
+          "max_rail_up_axis_error_rad": 0.0
+        }
+      ],
+      "native_reload_undo_redo": true,
+      "post_identity_unchanged": true
+    },
+    {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "poses": [
+        {
+          "span_m": 6.0,
+          "bend_rad": 0.6000000000000001,
+          "post_count": 5,
+          "shared_post_meshes": 1,
+          "max_post_origin_error_m": 2.219272573326041e-07,
+          "max_post_heading_error_rad": 2.3832498567056018e-08,
+          "max_top_rail_alignment_error_m": 2.219272573326041e-07,
+          "max_deck_corner_error_m": 4.164001578680217e-07,
+          "max_rail_corner_error_m": 1.9132240175873865e-07,
+          "max_rail_width_axis_error_rad": 2.5004534822859897e-06,
+          "max_rail_up_axis_error_rad": 0.0
+        },
+        {
+          "span_m": 7.5,
+          "bend_rad": 0.75,
+          "post_count": 6,
+          "shared_post_meshes": 1,
+          "max_post_origin_error_m": 2.219272573326041e-07,
+          "max_post_heading_error_rad": 2.3832498567056018e-08,
+          "max_top_rail_alignment_error_m": 2.219272573326041e-07,
+          "max_deck_corner_error_m": 5.102519073353572e-07,
+          "max_rail_corner_error_m": 2.2548023289640284e-07,
+          "max_rail_width_axis_error_rad": 1.7283141727225252e-06,
+          "max_rail_up_axis_error_rad": 0.0
+        }
+      ],
+      "native_reload_undo_redo": true,
+      "post_identity_unchanged": true
+    }
+  ],
+  "reference_wgpu_equal": true
+}

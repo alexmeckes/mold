@@ -1,0 +1,1504 @@
+{
+  "version": 1,
+  "provenance": "Authored baseline from docs/examples/local-parts/building.json; shared controls and bindings preserve its baseline dimensions within original 1e-5 tolerance.",
+  "position_tolerance": 1e-05,
+  "parts": [
+    {
+      "name": "wall",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "wall_height": {
+            "value": 3,
+            "min": 2.8,
+            "max": 3.6
+          },
+          "wall_width": {
+            "value": 5,
+            "min": 3,
+            "max": 6.5
+          },
+          "window_width": {
+            "value": 1.2,
+            "min": -1,
+            "max": 3
+          }
+        },
+        "steps": [
+          {
+            "name": "wall_outline",
+            "action": {
+              "kind": "profile",
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    {
+                      "parameter": "wall_width",
+                      "scale": -0.5
+                    },
+                    0
+                  ],
+                  [
+                    -1.7,
+                    0
+                  ],
+                  [
+                    -1.7,
+                    2.1
+                  ],
+                  [
+                    -0.7,
+                    2.1
+                  ],
+                  [
+                    -0.7,
+                    0
+                  ],
+                  [
+                    {
+                      "parameter": "wall_width",
+                      "scale": 0.5
+                    },
+                    0
+                  ],
+                  [
+                    {
+                      "parameter": "wall_width",
+                      "scale": 0.5
+                    },
+                    {
+                      "parameter": "wall_height"
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "wall_width",
+                      "scale": -0.5
+                    },
+                    {
+                      "parameter": "wall_height"
+                    }
+                  ]
+                ]
+              },
+              "holes": [
+                {
+                  "name": "window",
+                  "shape": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        {
+                          "parameter": "window_width",
+                          "scale": -0.5,
+                          "offset": 1.2
+                        },
+                        1
+                      ],
+                      [
+                        {
+                          "parameter": "window_width",
+                          "scale": -0.5,
+                          "offset": 1.2
+                        },
+                        2.1
+                      ],
+                      [
+                        {
+                          "parameter": "window_width",
+                          "scale": 0.5,
+                          "offset": 1.2
+                        },
+                        2.1
+                      ],
+                      [
+                        {
+                          "parameter": "window_width",
+                          "scale": 0.5,
+                          "offset": 1.2
+                        },
+                        1
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "wall_solid",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "wall_outline",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "operation": {
+                "kind": "extrude_profile",
+                "height": 0.24
+              }
+            }
+          },
+          {
+            "name": "wall_upright",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "face_vertices",
+                  "query": {
+                    "kind": "material",
+                    "material": 0
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 24,
+                "max_count": 24
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ]
+                ],
+                "offset": [
+                  0,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "wall_part",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "material",
+                    "material": 0
+                  }
+                },
+                "entity_kind": "face",
+                "min_count": 14,
+                "max_count": 14
+              },
+              "operation": {
+                "kind": "game",
+                "edit": {
+                  "kind": "set_colors",
+                  "rgba": [
+                    1,
+                    1,
+                    1,
+                    1
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "sockets": {
+        "cornice_anchor": {
+          "translation": [
+            0,
+            -0.12,
+            2.94
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_leaf",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "door_leaf",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.9,
+                  0.1,
+                  2
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 1
+            }
+          },
+          {
+            "name": "door_panel_border",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "face_bounds",
+                    "min": [
+                      -0.46000000000000085,
+                      -0.05099999999999999,
+                      -1.01
+                    ],
+                    "max": [
+                      0.4599999999999991,
+                      -0.04899999999999999,
+                      1.01
+                    ],
+                    "mode": "contained"
+                  }
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "operation": {
+                "kind": "inset",
+                "distance": 0.1
+              }
+            }
+          },
+          {
+            "name": "door_panel_recess",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "door_panel_border",
+                  "role": "cap"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "operation": {
+                "kind": "extrude",
+                "offset": [
+                  0,
+                  0.025,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "door_part",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "material",
+                    "material": 1
+                  }
+                },
+                "entity_kind": "face",
+                "min_count": 14,
+                "max_count": 14
+              },
+              "operation": {
+                "kind": "game",
+                "edit": {
+                  "kind": "set_colors",
+                  "rgba": [
+                    1,
+                    1,
+                    1,
+                    1
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "door_left_jamb",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "door_left_jamb",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.1,
+                  0.1,
+                  2.16
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "door_right_jamb",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "door_right_jamb",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.1,
+                  0.1,
+                  2.16
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "door_header",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "door_header",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  1.2,
+                  0.1,
+                  0.12
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "door_handle",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "door_handle",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.055,
+                  0.1,
+                  0.12
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 3
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "window_left_jamb",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "window_left_jamb",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.08,
+                  0.1,
+                  1.1
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "window_right_jamb",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "window_right_jamb",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.08,
+                  0.1,
+                  1.1
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "window_mullion",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "window_mullion",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.08,
+                  0.1,
+                  1.1
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "window_top",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "width": {
+            "value": 1.36,
+            "min": 0.01,
+            "max": 3.2
+          }
+        },
+        "steps": [
+          {
+            "name": "window_top",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  {
+                    "parameter": "width"
+                  },
+                  0.1,
+                  0.08
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "window_bottom",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "width": {
+            "value": 1.36,
+            "min": 0.01,
+            "max": 3.2
+          }
+        },
+        "steps": [
+          {
+            "name": "window_bottom",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  {
+                    "parameter": "width"
+                  },
+                  0.1,
+                  0.08
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "window_sill",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "width": {
+            "value": 1.48,
+            "min": 0.01,
+            "max": 3.4
+          }
+        },
+        "steps": [
+          {
+            "name": "window_sill",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  {
+                    "parameter": "width"
+                  },
+                  0.42,
+                  0.1
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 4
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "cornice",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "width": {
+            "value": 5.12,
+            "min": 0.01,
+            "max": 6.8
+          }
+        },
+        "steps": [
+          {
+            "name": "cornice",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  {
+                    "parameter": "width"
+                  },
+                  0.36,
+                  0.12
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 4
+            }
+          }
+        ]
+      },
+      "sockets": {
+        "origin": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "wall",
+      "part": "wall",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_leaf",
+      "part": "door_leaf",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.2,
+            -0.13,
+            1.05
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_left_jamb",
+      "part": "door_left_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.75,
+            -0.27,
+            1.08
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_right_jamb",
+      "part": "door_right_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -0.65,
+            -0.27,
+            1.08
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_header",
+      "part": "door_header",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.2,
+            -0.27,
+            2.16
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_handle",
+      "part": "door_handle",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -0.87,
+            -0.225,
+            1.02
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_left_jamb",
+      "part": "window_left_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0.56,
+            -0.27,
+            1.55
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_right_jamb",
+      "part": "window_right_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.84,
+            -0.27,
+            1.55
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_mullion",
+      "part": "window_mullion",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.2,
+            -0.27,
+            1.55
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_top",
+      "part": "window_top",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.2,
+            -0.27,
+            2.14
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_bottom",
+      "part": "window_bottom",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.2,
+            -0.27,
+            0.96
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_sill",
+      "part": "window_sill",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.2,
+            -0.25,
+            0.9
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cornice",
+      "part": "cornice",
+      "placement": {
+        "kind": "snap",
+        "target_instance": "wall",
+        "target_socket": "cornice_anchor",
+        "source_socket": "origin"
+      }
+    }
+  ],
+  "materials": {
+    "0": {
+      "base_color": [
+        0.68,
+        0.64,
+        0.52,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8,
+      "double_sided": false
+    },
+    "1": {
+      "base_color": [
+        0.2,
+        0.31,
+        0.27,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8,
+      "double_sided": false
+    },
+    "2": {
+      "base_color": [
+        0.3,
+        0.16,
+        0.08,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8,
+      "double_sided": false
+    },
+    "3": {
+      "base_color": [
+        0.65,
+        0.52,
+        0.2,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8,
+      "double_sided": false
+    },
+    "4": {
+      "base_color": [
+        0.53,
+        0.55,
+        0.51,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8,
+      "double_sided": false
+    }
+  },
+  "edited_parameters": {
+    "wall_width": 5.6,
+    "wall_height": 3.3
+  },
+  "invalid_geometry_parameters": {
+    "wall_width": 3.0
+  },
+  "parametric": {
+    "parameters": {
+      "wall_width": {
+        "value": 5,
+        "min": 3,
+        "max": 6.5
+      },
+      "wall_height": {
+        "value": 3,
+        "min": 2.8,
+        "max": 3.6
+      }
+    },
+    "derived": {
+      "window_width": {
+        "kind": "subtract",
+        "left": {
+          "kind": "reference",
+          "name": "wall_width"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 3.8
+        }
+      },
+      "window_half_width": {
+        "kind": "multiply",
+        "left": {
+          "kind": "reference",
+          "name": "window_width"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0.5
+        }
+      },
+      "window_left_jamb_x": {
+        "kind": "subtract",
+        "left": {
+          "kind": "subtract",
+          "left": {
+            "kind": "literal",
+            "value": 1.2
+          },
+          "right": {
+            "kind": "reference",
+            "name": "window_half_width"
+          }
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0.04
+        }
+      },
+      "window_right_jamb_x": {
+        "kind": "add",
+        "left": {
+          "kind": "add",
+          "left": {
+            "kind": "literal",
+            "value": 1.2
+          },
+          "right": {
+            "kind": "reference",
+            "name": "window_half_width"
+          }
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0.04
+        }
+      },
+      "window_rail_width": {
+        "kind": "add",
+        "left": {
+          "kind": "reference",
+          "name": "window_width"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0.16
+        }
+      },
+      "window_sill_width": {
+        "kind": "add",
+        "left": {
+          "kind": "reference",
+          "name": "window_width"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0.28
+        }
+      },
+      "cornice_width": {
+        "kind": "add",
+        "left": {
+          "kind": "reference",
+          "name": "wall_width"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0.12
+        }
+      },
+      "cornice_z": {
+        "kind": "subtract",
+        "left": {
+          "kind": "reference",
+          "name": "wall_height"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0.06
+        }
+      }
+    },
+    "bindings": [
+      {
+        "kind": "part_parameter",
+        "part": "wall",
+        "parameter": "wall_width",
+        "value": {
+          "kind": "reference",
+          "name": "wall_width"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "wall",
+        "parameter": "wall_height",
+        "value": {
+          "kind": "reference",
+          "name": "wall_height"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "wall",
+        "parameter": "window_width",
+        "value": {
+          "kind": "reference",
+          "name": "window_width"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "window_top",
+        "parameter": "width",
+        "value": {
+          "kind": "reference",
+          "name": "window_rail_width"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "window_bottom",
+        "parameter": "width",
+        "value": {
+          "kind": "reference",
+          "name": "window_rail_width"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "window_sill",
+        "parameter": "width",
+        "value": {
+          "kind": "reference",
+          "name": "window_sill_width"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "cornice",
+        "parameter": "width",
+        "value": {
+          "kind": "reference",
+          "name": "cornice_width"
+        }
+      },
+      {
+        "kind": "instance_translation",
+        "instance": "window_left_jamb",
+        "value": [
+          {
+            "kind": "reference",
+            "name": "window_left_jamb_x"
+          },
+          {
+            "kind": "literal",
+            "value": -0.27
+          },
+          {
+            "kind": "literal",
+            "value": 1.55
+          }
+        ],
+        "tolerance": 1e-05
+      },
+      {
+        "kind": "instance_translation",
+        "instance": "window_right_jamb",
+        "value": [
+          {
+            "kind": "reference",
+            "name": "window_right_jamb_x"
+          },
+          {
+            "kind": "literal",
+            "value": -0.27
+          },
+          {
+            "kind": "literal",
+            "value": 1.55
+          }
+        ],
+        "tolerance": 1e-05
+      },
+      {
+        "kind": "socket_translation",
+        "part": "wall",
+        "socket": "cornice_anchor",
+        "value": [
+          {
+            "kind": "literal",
+            "value": 0
+          },
+          {
+            "kind": "literal",
+            "value": -0.12
+          },
+          {
+            "kind": "reference",
+            "name": "cornice_z"
+          }
+        ],
+        "tolerance": 1e-05
+      }
+    ]
+  }
+}

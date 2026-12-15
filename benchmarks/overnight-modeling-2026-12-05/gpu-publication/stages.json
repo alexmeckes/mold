@@ -1,0 +1,880 @@
+{
+  "method": "Four AB/BA process pairs per real mesh, one untimed + six timed repetitions per process. All planning, serialization/equality and file IO outside timers. Finish includes device completion, readback, decoding and validation.",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "cases": [
+    {
+      "mesh": "artifacts/agent-workflow/baseline/reference/scifi_doorway/grader-final.mesh.json",
+      "sha256": "3c83664ca5961f430b21f1bcb8299f6ed851096abe33a50f9e9f6cdad39fbd6b",
+      "blocks": [
+        [
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 70048,
+            "samples": [
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.5185,
+                "device_workflow_ms": 6.580291000000001,
+                "finish_ms": 3.6738750000000002,
+                "prepare_and_dispatch_ms": 2.906416
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.522417,
+                "device_workflow_ms": 6.44825,
+                "finish_ms": 3.474875,
+                "prepare_and_dispatch_ms": 2.973375
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.9555,
+                "device_workflow_ms": 6.5715,
+                "finish_ms": 3.5565,
+                "prepare_and_dispatch_ms": 3.0149999999999997
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.573625,
+                "device_workflow_ms": 6.4722919999999995,
+                "finish_ms": 3.419209,
+                "prepare_and_dispatch_ms": 3.053083
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.414208,
+                "device_workflow_ms": 6.230416,
+                "finish_ms": 3.3807910000000003,
+                "prepare_and_dispatch_ms": 2.849625
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.420166,
+                "device_workflow_ms": 6.395875,
+                "finish_ms": 3.535125,
+                "prepare_and_dispatch_ms": 2.86075
+              }
+            ],
+            "source_faces": 146,
+            "source_vertices": 160
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 70048,
+            "samples": [
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.499417,
+                "device_workflow_ms": 6.317041,
+                "finish_ms": 3.410875,
+                "prepare_and_dispatch_ms": 2.906166
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.417666,
+                "device_workflow_ms": 6.343084,
+                "finish_ms": 3.4919170000000004,
+                "prepare_and_dispatch_ms": 2.851167
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.471833,
+                "device_workflow_ms": 6.315208,
+                "finish_ms": 3.367417,
+                "prepare_and_dispatch_ms": 2.947791
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.39475,
+                "device_workflow_ms": 6.28875,
+                "finish_ms": 3.403958,
+                "prepare_and_dispatch_ms": 2.884792
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.400917,
+                "device_workflow_ms": 6.270250000000001,
+                "finish_ms": 3.307917,
+                "prepare_and_dispatch_ms": 2.962333
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.356375,
+                "device_workflow_ms": 6.100791,
+                "finish_ms": 3.3091660000000003,
+                "prepare_and_dispatch_ms": 2.791625
+              }
+            ],
+            "source_faces": 146,
+            "source_vertices": 160
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 70048,
+            "samples": [
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.386916,
+                "device_workflow_ms": 6.362833999999999,
+                "finish_ms": 3.519042,
+                "prepare_and_dispatch_ms": 2.843792
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.413666999999999,
+                "device_workflow_ms": 6.383625,
+                "finish_ms": 3.557916,
+                "prepare_and_dispatch_ms": 2.8257090000000002
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.56975,
+                "device_workflow_ms": 6.683208,
+                "finish_ms": 3.672583,
+                "prepare_and_dispatch_ms": 3.0106249999999997
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.541291999999999,
+                "device_workflow_ms": 6.8455829999999995,
+                "finish_ms": 3.9245829999999997,
+                "prepare_and_dispatch_ms": 2.921
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 6.052499999999999,
+                "device_workflow_ms": 6.827833,
+                "finish_ms": 3.681417,
+                "prepare_and_dispatch_ms": 3.146416
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.731791,
+                "device_workflow_ms": 6.59025,
+                "finish_ms": 3.528375,
+                "prepare_and_dispatch_ms": 3.061875
+              }
+            ],
+            "source_faces": 146,
+            "source_vertices": 160
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 70048,
+            "samples": [
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.3342909999999994,
+                "device_workflow_ms": 6.213082999999999,
+                "finish_ms": 3.3562499999999997,
+                "prepare_and_dispatch_ms": 2.856833
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.2989999999999995,
+                "device_workflow_ms": 6.430375,
+                "finish_ms": 3.541958,
+                "prepare_and_dispatch_ms": 2.888417
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.487167,
+                "device_workflow_ms": 6.266292,
+                "finish_ms": 3.38025,
+                "prepare_and_dispatch_ms": 2.886042
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.387125,
+                "device_workflow_ms": 6.548709000000001,
+                "finish_ms": 3.576334,
+                "prepare_and_dispatch_ms": 2.972375
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.48925,
+                "device_workflow_ms": 6.615583,
+                "finish_ms": 3.543292,
+                "prepare_and_dispatch_ms": 3.072291
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.619791,
+                "device_workflow_ms": 6.504542000000001,
+                "finish_ms": 3.4692920000000003,
+                "prepare_and_dispatch_ms": 3.03525
+              }
+            ],
+            "source_faces": 146,
+            "source_vertices": 160
+          }
+        ],
+        [
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 70048,
+            "samples": [
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.429959,
+                "device_workflow_ms": 6.218416,
+                "finish_ms": 3.3443750000000003,
+                "prepare_and_dispatch_ms": 2.874041
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.4102500000000004,
+                "device_workflow_ms": 6.723000000000001,
+                "finish_ms": 3.511375,
+                "prepare_and_dispatch_ms": 3.211625
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.5537920000000005,
+                "device_workflow_ms": 6.23475,
+                "finish_ms": 3.293334,
+                "prepare_and_dispatch_ms": 2.9414160000000003
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.3555,
+                "device_workflow_ms": 6.1605419999999995,
+                "finish_ms": 3.26125,
+                "prepare_and_dispatch_ms": 2.899292
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.330583,
+                "device_workflow_ms": 6.478834,
+                "finish_ms": 3.534084,
+                "prepare_and_dispatch_ms": 2.94475
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.512582999999999,
+                "device_workflow_ms": 6.303,
+                "finish_ms": 3.439375,
+                "prepare_and_dispatch_ms": 2.863625
+              }
+            ],
+            "source_faces": 146,
+            "source_vertices": 160
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 70048,
+            "samples": [
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.351958000000001,
+                "device_workflow_ms": 6.260292,
+                "finish_ms": 3.267875,
+                "prepare_and_dispatch_ms": 2.9924169999999997
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.58825,
+                "device_workflow_ms": 6.287208,
+                "finish_ms": 3.3016669999999997,
+                "prepare_and_dispatch_ms": 2.985541
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 6.188708,
+                "device_workflow_ms": 7.0125,
+                "finish_ms": 3.341167,
+                "prepare_and_dispatch_ms": 3.671333
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.541125,
+                "device_workflow_ms": 6.54725,
+                "finish_ms": 3.579333,
+                "prepare_and_dispatch_ms": 2.967917
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.460958,
+                "device_workflow_ms": 6.357584,
+                "finish_ms": 3.416042,
+                "prepare_and_dispatch_ms": 2.941542
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.389083,
+                "device_workflow_ms": 6.11875,
+                "finish_ms": 3.321666,
+                "prepare_and_dispatch_ms": 2.797084
+              }
+            ],
+            "source_faces": 146,
+            "source_vertices": 160
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 70048,
+            "samples": [
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.4355,
+                "device_workflow_ms": 6.185375,
+                "finish_ms": 3.310542,
+                "prepare_and_dispatch_ms": 2.8748329999999997
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.356040999999999,
+                "device_workflow_ms": 6.224417,
+                "finish_ms": 3.346042,
+                "prepare_and_dispatch_ms": 2.8783749999999997
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.432333,
+                "device_workflow_ms": 6.572833,
+                "finish_ms": 3.527833,
+                "prepare_and_dispatch_ms": 3.045
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.570917,
+                "device_workflow_ms": 6.499167,
+                "finish_ms": 3.5105,
+                "prepare_and_dispatch_ms": 2.988667
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.525583,
+                "device_workflow_ms": 6.297834,
+                "finish_ms": 3.3780419999999998,
+                "prepare_and_dispatch_ms": 2.919792
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.348834,
+                "device_workflow_ms": 6.111916,
+                "finish_ms": 3.287041,
+                "prepare_and_dispatch_ms": 2.824875
+              }
+            ],
+            "source_faces": 146,
+            "source_vertices": 160
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 70048,
+            "samples": [
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.53125,
+                "device_workflow_ms": 6.356958,
+                "finish_ms": 3.415708,
+                "prepare_and_dispatch_ms": 2.9412499999999997
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.384917000000001,
+                "device_workflow_ms": 6.267333,
+                "finish_ms": 3.4144579999999998,
+                "prepare_and_dispatch_ms": 2.852875
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.4488330000000005,
+                "device_workflow_ms": 6.239750000000001,
+                "finish_ms": 3.3461670000000003,
+                "prepare_and_dispatch_ms": 2.893583
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.377333,
+                "device_workflow_ms": 6.1399170000000005,
+                "finish_ms": 3.295458,
+                "prepare_and_dispatch_ms": 2.844459
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.336125,
+                "device_workflow_ms": 6.300084,
+                "finish_ms": 3.377542,
+                "prepare_and_dispatch_ms": 2.922542
+              },
+              {
+                "actual_readback_bytes": 13320,
+                "cpu_reference_ms": 5.409917,
+                "device_workflow_ms": 6.191792,
+                "finish_ms": 3.325292,
+                "prepare_and_dispatch_ms": 2.8665000000000003
+              }
+            ],
+            "source_faces": 146,
+            "source_vertices": 160
+          }
+        ]
+      ],
+      "result_sha256": "292b09d8147d34760839baee0006a5be214a04e7065c993031c9ec2576b56177",
+      "median_ms": {
+        "prepare_and_dispatch_ms": [
+          2.9137079999999997,
+          2.921167
+        ],
+        "finish_ms": [
+          3.5054795,
+          3.3461045
+        ],
+        "device_workflow_ms": [
+          6.413125,
+          6.2772705
+        ],
+        "cpu_reference_ms": [
+          5.4795,
+          5.431146
+        ]
+      }
+    },
+    {
+      "mesh": "artifacts/local/edge-path-sweep-rerun-jq13ry/results/reference/width-2.7.mesh.json",
+      "sha256": "c2b34c4793c3fe1c7bcad2fe823ac9b11fd1cdd6c8eb5157b8603a88ddd89177",
+      "blocks": [
+        [
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 116142,
+            "samples": [
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.887832999999999,
+                "device_workflow_ms": 17.168,
+                "finish_ms": 8.844584000000001,
+                "prepare_and_dispatch_ms": 8.323416
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 15.070458,
+                "device_workflow_ms": 16.016541,
+                "finish_ms": 8.263791,
+                "prepare_and_dispatch_ms": 7.75275
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.540083000000001,
+                "device_workflow_ms": 15.527750000000001,
+                "finish_ms": 8.041459000000001,
+                "prepare_and_dispatch_ms": 7.486291
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.798583,
+                "device_workflow_ms": 16.026374999999998,
+                "finish_ms": 8.353625,
+                "prepare_and_dispatch_ms": 7.67275
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.760625,
+                "device_workflow_ms": 15.612584000000002,
+                "finish_ms": 8.042250000000001,
+                "prepare_and_dispatch_ms": 7.570334
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 18.533875,
+                "device_workflow_ms": 17.094709,
+                "finish_ms": 8.317834,
+                "prepare_and_dispatch_ms": 8.776875
+              }
+            ],
+            "source_faces": 513,
+            "source_vertices": 288
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 116142,
+            "samples": [
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.578249999999999,
+                "device_workflow_ms": 15.607707999999999,
+                "finish_ms": 8.1345,
+                "prepare_and_dispatch_ms": 7.4732080000000005
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.452125,
+                "device_workflow_ms": 15.660374999999998,
+                "finish_ms": 8.28,
+                "prepare_and_dispatch_ms": 7.380375
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.540958,
+                "device_workflow_ms": 16.025875,
+                "finish_ms": 8.053125,
+                "prepare_and_dispatch_ms": 7.9727500000000004
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.7685,
+                "device_workflow_ms": 15.694374999999999,
+                "finish_ms": 8.021166,
+                "prepare_and_dispatch_ms": 7.673209
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.47975,
+                "device_workflow_ms": 15.60475,
+                "finish_ms": 8.112625,
+                "prepare_and_dispatch_ms": 7.492125
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.268792000000001,
+                "device_workflow_ms": 15.655249999999999,
+                "finish_ms": 8.131041999999999,
+                "prepare_and_dispatch_ms": 7.524208
+              }
+            ],
+            "source_faces": 513,
+            "source_vertices": 288
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 116142,
+            "samples": [
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.695708999999999,
+                "device_workflow_ms": 15.834166,
+                "finish_ms": 8.281708,
+                "prepare_and_dispatch_ms": 7.552458
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.727167,
+                "device_workflow_ms": 15.724625,
+                "finish_ms": 8.238042,
+                "prepare_and_dispatch_ms": 7.4865829999999995
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.412625,
+                "device_workflow_ms": 15.771457999999999,
+                "finish_ms": 8.290792,
+                "prepare_and_dispatch_ms": 7.480666
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.62225,
+                "device_workflow_ms": 15.930958000000002,
+                "finish_ms": 8.302375000000001,
+                "prepare_and_dispatch_ms": 7.628583000000001
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.594542,
+                "device_workflow_ms": 15.77025,
+                "finish_ms": 8.272125,
+                "prepare_and_dispatch_ms": 7.498125
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.556792000000002,
+                "device_workflow_ms": 15.891749999999998,
+                "finish_ms": 8.299292,
+                "prepare_and_dispatch_ms": 7.592458
+              }
+            ],
+            "source_faces": 513,
+            "source_vertices": 288
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 116142,
+            "samples": [
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.312167,
+                "device_workflow_ms": 15.437250000000002,
+                "finish_ms": 8.043375000000001,
+                "prepare_and_dispatch_ms": 7.393875
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.200833,
+                "device_workflow_ms": 15.711708,
+                "finish_ms": 8.208874999999999,
+                "prepare_and_dispatch_ms": 7.502833000000001
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.358208000000001,
+                "device_workflow_ms": 16.279792,
+                "finish_ms": 8.834375,
+                "prepare_and_dispatch_ms": 7.445417
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 15.429209,
+                "device_workflow_ms": 15.626916000000001,
+                "finish_ms": 8.233666000000001,
+                "prepare_and_dispatch_ms": 7.393249999999999
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.628667,
+                "device_workflow_ms": 15.574957999999999,
+                "finish_ms": 8.080499999999999,
+                "prepare_and_dispatch_ms": 7.494458
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.307958000000001,
+                "device_workflow_ms": 15.409875000000001,
+                "finish_ms": 8.048041000000001,
+                "prepare_and_dispatch_ms": 7.361834
+              }
+            ],
+            "source_faces": 513,
+            "source_vertices": 288
+          }
+        ],
+        [
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 116142,
+            "samples": [
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.6125,
+                "device_workflow_ms": 15.479958,
+                "finish_ms": 7.990707999999999,
+                "prepare_and_dispatch_ms": 7.48925
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.517792,
+                "device_workflow_ms": 17.549833999999997,
+                "finish_ms": 8.106625,
+                "prepare_and_dispatch_ms": 9.443209
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.734250000000001,
+                "device_workflow_ms": 16.07825,
+                "finish_ms": 8.358459,
+                "prepare_and_dispatch_ms": 7.719791
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 15.225917,
+                "device_workflow_ms": 15.747167000000001,
+                "finish_ms": 8.110334,
+                "prepare_and_dispatch_ms": 7.636833
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.597042,
+                "device_workflow_ms": 15.727375,
+                "finish_ms": 7.996958,
+                "prepare_and_dispatch_ms": 7.730417
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.515333,
+                "device_workflow_ms": 15.907041,
+                "finish_ms": 8.0055,
+                "prepare_and_dispatch_ms": 7.901541
+              }
+            ],
+            "source_faces": 513,
+            "source_vertices": 288
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 116142,
+            "samples": [
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 18.059167000000002,
+                "device_workflow_ms": 18.869875,
+                "finish_ms": 10.025915999999999,
+                "prepare_and_dispatch_ms": 8.843959
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 15.810542,
+                "device_workflow_ms": 16.453875,
+                "finish_ms": 8.465375,
+                "prepare_and_dispatch_ms": 7.988500000000001
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 15.062000000000001,
+                "device_workflow_ms": 15.726458999999998,
+                "finish_ms": 8.153459,
+                "prepare_and_dispatch_ms": 7.5729999999999995
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.572875000000002,
+                "device_workflow_ms": 15.910250000000001,
+                "finish_ms": 8.130917,
+                "prepare_and_dispatch_ms": 7.779333
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.781292,
+                "device_workflow_ms": 15.690417,
+                "finish_ms": 8.031459,
+                "prepare_and_dispatch_ms": 7.658958
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.471207999999999,
+                "device_workflow_ms": 15.621917,
+                "finish_ms": 8.102459,
+                "prepare_and_dispatch_ms": 7.519457999999999
+              }
+            ],
+            "source_faces": 513,
+            "source_vertices": 288
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 116142,
+            "samples": [
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.267415999999999,
+                "device_workflow_ms": 15.229583,
+                "finish_ms": 7.835875000000001,
+                "prepare_and_dispatch_ms": 7.393707999999999
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.305625000000001,
+                "device_workflow_ms": 15.252375,
+                "finish_ms": 7.8427500000000006,
+                "prepare_and_dispatch_ms": 7.409625
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 15.23925,
+                "device_workflow_ms": 15.37425,
+                "finish_ms": 7.874459,
+                "prepare_and_dispatch_ms": 7.499790999999999
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.538458,
+                "device_workflow_ms": 15.320042,
+                "finish_ms": 7.878209000000001,
+                "prepare_and_dispatch_ms": 7.441833
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 15.170667,
+                "device_workflow_ms": 15.431750000000001,
+                "finish_ms": 7.824041,
+                "prepare_and_dispatch_ms": 7.607709
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.240375,
+                "device_workflow_ms": 15.2625,
+                "finish_ms": 7.6921669999999995,
+                "prepare_and_dispatch_ms": 7.570333000000001
+              }
+            ],
+            "source_faces": 513,
+            "source_vertices": 288
+          },
+          {
+            "adapter": "Apple M5 Pro",
+            "backend": "Metal",
+            "mesh_bytes": 116142,
+            "samples": [
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.439584,
+                "device_workflow_ms": 15.378,
+                "finish_ms": 7.82375,
+                "prepare_and_dispatch_ms": 7.554250000000001
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.084917,
+                "device_workflow_ms": 15.259,
+                "finish_ms": 7.75,
+                "prepare_and_dispatch_ms": 7.509
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 16.475291,
+                "device_workflow_ms": 15.111833,
+                "finish_ms": 7.683375,
+                "prepare_and_dispatch_ms": 7.428458
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.682625,
+                "device_workflow_ms": 15.249208,
+                "finish_ms": 7.761042,
+                "prepare_and_dispatch_ms": 7.488166
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.214541,
+                "device_workflow_ms": 15.033417,
+                "finish_ms": 7.699,
+                "prepare_and_dispatch_ms": 7.334417
+              },
+              {
+                "actual_readback_bytes": 34836,
+                "cpu_reference_ms": 14.251417,
+                "device_workflow_ms": 15.186125,
+                "finish_ms": 7.807875,
+                "prepare_and_dispatch_ms": 7.37825
+              }
+            ],
+            "source_faces": 513,
+            "source_vertices": 288
+          }
+        ]
+      ],
+      "result_sha256": "283db53d12be4cd5eca6839ec9feb3c9163e11d964298e65545ace455018f8c5",
+      "median_ms": {
+        "prepare_and_dispatch_ms": [
+          7.500479,
+          7.562291500000001
+        ],
+        "finish_ms": [
+          8.235854,
+          7.9344585
+        ],
+        "device_workflow_ms": [
+          15.718166499999999,
+          15.455854
+        ],
+        "cpu_reference_ms": [
+          14.586396,
+          14.5849585
+        ]
+      }
+    }
+  ]
+}

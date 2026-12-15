@@ -1,0 +1,160 @@
+{
+  "pairs": 7,
+  "warmup_pairs": 1,
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "scope": "First capabilities includes process startup. Individual JSONL times include full transfer, excluding decoding and memory sampling.",
+  "wire_hash": {
+    "cold": "50650e928de338321723f022ec6e435a0e100fac5c780cb61a52c88fb62bf3ea",
+    "warm": "50650e928de338321723f022ec6e435a0e100fac5c780cb61a52c88fb62bf3ea",
+    "resource": "69bd979983931239219fde0627b3dcc7032e89e0811e2b1f94aeb035a0c17861"
+  },
+  "bytes": {
+    "cold": 692591,
+    "warm": 692591,
+    "resource": 3996
+  },
+  "samples": [
+    [
+      {
+        "cold": 11.452291,
+        "cold_rss_kib": 25664,
+        "warm": 7.501708,
+        "warm_rss_kib": 25920,
+        "resource": 1.2165,
+        "resource_rss_kib": 26400
+      },
+      {
+        "cold": 11.234625,
+        "cold_rss_kib": 25696,
+        "warm": 7.473667,
+        "warm_rss_kib": 25968,
+        "resource": 1.275542,
+        "resource_rss_kib": 26448
+      },
+      {
+        "cold": 11.939792,
+        "cold_rss_kib": 25696,
+        "warm": 7.9885,
+        "warm_rss_kib": 25968,
+        "resource": 1.266416,
+        "resource_rss_kib": 26448
+      },
+      {
+        "cold": 11.264542,
+        "cold_rss_kib": 25664,
+        "warm": 7.45875,
+        "warm_rss_kib": 25952,
+        "resource": 1.259,
+        "resource_rss_kib": 26448
+      },
+      {
+        "cold": 11.346375,
+        "cold_rss_kib": 25664,
+        "warm": 8.561125,
+        "warm_rss_kib": 25904,
+        "resource": 1.266458,
+        "resource_rss_kib": 26384
+      },
+      {
+        "cold": 11.1465,
+        "cold_rss_kib": 25664,
+        "warm": 7.379875,
+        "warm_rss_kib": 25968,
+        "resource": 1.197875,
+        "resource_rss_kib": 26448
+      },
+      {
+        "cold": 11.439417,
+        "cold_rss_kib": 25744,
+        "warm": 7.8135,
+        "warm_rss_kib": 25984,
+        "resource": 1.242209,
+        "resource_rss_kib": 26448
+      }
+    ],
+    [
+      {
+        "cold": 11.923625,
+        "cold_rss_kib": 28144,
+        "warm": 7.091542,
+        "warm_rss_kib": 28432,
+        "resource": 0.159333,
+        "resource_rss_kib": 28832
+      },
+      {
+        "cold": 11.835417,
+        "cold_rss_kib": 28128,
+        "warm": 7.484959,
+        "warm_rss_kib": 28496,
+        "resource": 0.168416,
+        "resource_rss_kib": 28896
+      },
+      {
+        "cold": 13.18325,
+        "cold_rss_kib": 28144,
+        "warm": 7.0485,
+        "warm_rss_kib": 28448,
+        "resource": 0.167708,
+        "resource_rss_kib": 28848
+      },
+      {
+        "cold": 11.686625,
+        "cold_rss_kib": 28112,
+        "warm": 7.306375,
+        "warm_rss_kib": 28400,
+        "resource": 0.16275,
+        "resource_rss_kib": 28816
+      },
+      {
+        "cold": 11.761834,
+        "cold_rss_kib": 28128,
+        "warm": 7.152292,
+        "warm_rss_kib": 28480,
+        "resource": 0.165375,
+        "resource_rss_kib": 28880
+      },
+      {
+        "cold": 11.806417,
+        "cold_rss_kib": 28144,
+        "warm": 7.161875,
+        "warm_rss_kib": 28448,
+        "resource": 0.160042,
+        "resource_rss_kib": 28848
+      },
+      {
+        "cold": 11.644708,
+        "cold_rss_kib": 28272,
+        "warm": 7.065,
+        "warm_rss_kib": 28592,
+        "resource": 0.16225,
+        "resource_rss_kib": 29008
+      }
+    ]
+  ],
+  "medians": {
+    "cold": [
+      11.346375,
+      11.806417
+    ],
+    "cold_rss_kib": [
+      25664,
+      28144
+    ],
+    "warm": [
+      7.501708,
+      7.152292
+    ],
+    "warm_rss_kib": [
+      25968,
+      28448
+    ],
+    "resource": [
+      1.259,
+      0.16275
+    ],
+    "resource_rss_kib": [
+      26448,
+      28848
+    ]
+  }
+}

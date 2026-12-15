@@ -1,0 +1,90 @@
+{
+  "scope": "Frozen stock/cutter drawing, box-face edit, and affine corner edit on three disclosed briefs. Same standalone utilities, fresh contestants and same quality policy for both arms. Separate from one-pair robot foot diagnostic.",
+  "cases": [
+    {
+      "case": "c03",
+      "title": "Wedge-depth oval mooring link",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 60.35,
+        "edit_seconds": 45.418,
+        "total_seconds": 105.768,
+        "tool_calls": 16,
+        "generated_tokens": 4849
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 65.134,
+        "edit_seconds": 46.962,
+        "total_seconds": 112.096,
+        "tool_calls": 12,
+        "generated_tokens": 5963
+      },
+      "kernel_reduction_percent": 5.645161290322587
+    },
+    {
+      "case": "c05",
+      "title": "Cross bored junction block",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 98.799,
+        "edit_seconds": 38.022,
+        "total_seconds": 136.821,
+        "tool_calls": 21,
+        "generated_tokens": 5916
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 65.802,
+        "edit_seconds": 40.51,
+        "total_seconds": 106.312,
+        "tool_calls": 10,
+        "generated_tokens": 5675
+      },
+      "kernel_reduction_percent": -28.69760704341937
+    },
+    {
+      "case": "c01",
+      "title": "Tapered cargo-pod hull",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 34.03,
+        "edit_seconds": 23.601,
+        "total_seconds": 57.631,
+        "tool_calls": 12,
+        "generated_tokens": 2192
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 57.728,
+        "edit_seconds": 36.827,
+        "total_seconds": 94.555,
+        "tool_calls": 11,
+        "generated_tokens": 4637
+      },
+      "kernel_reduction_percent": 39.050288192057536
+    }
+  ],
+  "equal_full_acceptance": true,
+  "kernel_wins": 2,
+  "median_paired_reduction_percent": 5.645161290322587,
+  "development_gate_met": false
+}

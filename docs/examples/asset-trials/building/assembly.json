@@ -1,0 +1,539 @@
+{
+  "parts": [
+    {
+      "name": "wall",
+      "selection": "wall_part.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "door_leaf",
+      "selection": "door_part.faces",
+      "pivot": [
+        16,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "door_left_jamb",
+      "selection": "door_left_jamb.faces",
+      "pivot": [
+        32,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "door_right_jamb",
+      "selection": "door_right_jamb.faces",
+      "pivot": [
+        48,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "door_header",
+      "selection": "door_header.faces",
+      "pivot": [
+        64,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "door_handle",
+      "selection": "door_handle.faces",
+      "pivot": [
+        80,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "window_left_jamb",
+      "selection": "window_left_jamb.faces",
+      "pivot": [
+        96,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "window_right_jamb",
+      "selection": "window_right_jamb.faces",
+      "pivot": [
+        112,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "window_mullion",
+      "selection": "window_mullion.faces",
+      "pivot": [
+        128,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "window_top",
+      "selection": "window_top.faces",
+      "pivot": [
+        144,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "window_bottom",
+      "selection": "window_bottom.faces",
+      "pivot": [
+        160,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "window_sill",
+      "selection": "window_sill.faces",
+      "pivot": [
+        176,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cornice",
+      "selection": "cornice.faces",
+      "pivot": [
+        192,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "wall",
+      "part": "wall",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_leaf",
+      "part": "door_leaf",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_left_jamb",
+      "part": "door_left_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_right_jamb",
+      "part": "door_right_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_header",
+      "part": "door_header",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_handle",
+      "part": "door_handle",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_left_jamb",
+      "part": "window_left_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_right_jamb",
+      "part": "window_right_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_mullion",
+      "part": "window_mullion",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_top",
+      "part": "window_top",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_bottom",
+      "part": "window_bottom",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "window_sill",
+      "part": "window_sill",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cornice",
+      "part": "cornice",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

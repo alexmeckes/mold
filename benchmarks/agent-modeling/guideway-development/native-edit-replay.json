@@ -1,0 +1,74 @@
+{
+  "method": "Alternating order across seven pairs on explicit CPU reference. Each fresh CLI loads its matched original native by compact status before the edit. Timed boundary is writing one JSONL edit through receipt of its full line. Independent validation/export runs outside timing. Excludes model thought and external generation of the submitted vertex array.",
+  "cli_sha256": "4e14ad5bdba1f45dc011eff209e7c2330a61112f8cc3df248e0f777de6fec08b",
+  "arms": {
+    "indexed": {
+      "request_bytes": 9712,
+      "native_sha256": "374cb51829105a189dbb7f00bdf70a79a62f750132c59ba2a32d9416ba6da343",
+      "timing_ms": [
+        113.091542,
+        110.299542,
+        115.3285,
+        112.006,
+        115.608833,
+        111.172125,
+        114.461667
+      ],
+      "response_bytes": [
+        2061,
+        2061,
+        2061,
+        2061,
+        2061,
+        2061,
+        2061
+      ],
+      "reopened_geometry": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 2.866147801900446e-08,
+        "max_width_error_m": 3.9329711459812344e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 2.54504056385052e-07,
+        "max_curvature_error_per_m": 5.111170042926272e-06,
+        "signed_volume_m3": 0.026249585640187277,
+        "triangles": 260
+      },
+      "median_edit_ms": 113.091542
+    },
+    "parametric": {
+      "request_bytes": 189,
+      "native_sha256": "95f09770d7b4a3542f0dfa130d7f0d9624cbf89758800fb1c98b44dea8d5df8d",
+      "timing_ms": [
+        120.856541,
+        118.907584,
+        120.190458,
+        121.059708,
+        119.880875,
+        118.284083,
+        120.16575
+      ],
+      "response_bytes": [
+        778,
+        778,
+        778,
+        778,
+        778,
+        778,
+        778
+      ],
+      "reopened_geometry": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 5.986397707873962e-08,
+        "max_width_error_m": 5.0231584836080145e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 5.692049190875181e-07,
+        "max_curvature_error_per_m": 8.984908670850444e-06,
+        "signed_volume_m3": 0.02624958635643428,
+        "triangles": 260
+      },
+      "median_edit_ms": 120.16575
+    }
+  }
+}

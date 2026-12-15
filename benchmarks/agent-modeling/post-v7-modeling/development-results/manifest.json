@@ -1,0 +1,23 @@
+{
+  "c02-kernel.json": "8c72ce807f5c683a4cee7ee9878ba6dc4715a05f552e1221ca50841e2bb33ba0",
+  "candidate-interface.tar.gz": "0f9b922799c9595315767e57fe2b1adaaa249cc928af9ff4202da0a88c15b18c",
+  "plan.json": "342b338d79bf4f307434d0482f61ede37fe2cb450079c159d9853461261487d6",
+  "c01-kernel.json": "730e30689a028208244e327c17be23c235a5dcbf8510f40901e174e9d131f541",
+  "c02-blender.json": "ab9309fc81eaab4857a40acebc5f6c108f843f821f2ef4ba26ad2cb28ebffb88",
+  "c05-blender.json": "117fbf33269912b774f1b283c74304e9b1ea9ba4e2a215cc78dd2e15abf9856a",
+  "supervisor.tar.gz": "0ed7a8b005a25bc863456f535a8ae6eeb115467bb66198e291c5f4dd697d8522",
+  "c01-blender.tar.gz": "5b0aeb5e84547cf60fe92872bcbb583ac1233852f30fb2acece11449ab98743a",
+  "followup-validation.json": "7c234898f3742ef203e2914cd888cb3981b1aec202e2b8cb393258eaed1c7d02",
+  "scorecard.json": "cf322865c2912766dceee87c40620aadd9dceabda385a8279b3f57e004f9a6a6",
+  "independent-evidence.tar.gz": "09609a53797c12a5e8e414d3f3e9258ce4f61a12c031e8a9e3f738f7a6410490",
+  "preparation.tar.gz": "ffb9b8211e511f427f01bfdb6c287dc2bcefbf7b747c2027891515bae0b6a75e",
+  "c01-blender.json": "8a2b30a420cf4e5919b0274c78e23c3bd1156d9583d84a49b0f2dcbd1c1d8a31",
+  "blender-export-followup.tar.gz": "681d14ec427fe0557573e61023bf03325f8221fdba860bbb66ed841a022b3204",
+  "c01-kernel.tar.gz": "df700fb8b8a252d0020ee9266c8abfcea1a1dcbea9ec853c82c30be63d862f9b",
+  "c05-kernel.tar.gz": "64490363e87d651e121dad3a1211b464283842a72997128914d16b396f89b69d",
+  "c05-blender.tar.gz": "00d3f144a8d878b37beaab4263da72c145bb770c384345ed25d79af23112e30c",
+  "c02-blender.tar.gz": "c020c8a30e8c86e57c89cec081c7b25d24d9fd3c948c2a89c9ac50ae4192f4c4",
+  "c02-kernel.tar.gz": "3b1c45ae36c39990408f0a490c540c8499b7754f9aaa7ad12706603cb07d34b9",
+  "kernel-units-followup.tar.gz": "1eb0897d218d30e5e88bf5acaefe1a97d570e28cc4aaf20b371d5eaf42b133bf",
+  "c05-kernel.json": "502065d6e619343bbb023417553bce2ff59f7c11b0d26b2f1d43fd5e708f91f3"
+}

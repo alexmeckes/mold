@@ -1,0 +1,264 @@
+{
+  "initial": {
+    "process": {
+      "started_utc": "2026-11-05T23:52:07.159910+00:00",
+      "native_path": "c03/blender/initial/native.blend",
+      "native_sha256": "118b34788eae846ef7a3840bcd4a5ca21525ee979f3411daddab7aeff3c045a9",
+      "submitted_sha256": "dc5656fce3356264625f820176c1b564f2798c525c9f16174d7fb022fa43a143",
+      "reviewer": "/root",
+      "pid": 14288,
+      "exit_status": 0,
+      "arguments": [
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+        "-b",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/material-probe-ex76kmov/c03/blender/initial/native.blend",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/material-probe-ex76kmov/reopen_blender.py",
+        "--",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/material-probe-ex76kmov/c03/blender/initial-reopened.obj"
+      ],
+      "stdin": null,
+      "transcript": "c03/blender/initial-reopen.log",
+      "transcript_sha256": "6f19f53fab66e81dcf511f8a47af3f2ff8b6414f15bad6d50a18a4ff2d449951",
+      "finished_utc": "2026-11-05T23:52:08.223136+00:00",
+      "export_path": "c03/blender/initial-reopened.obj",
+      "export_sha256": "58f7fd4e9bbc9727d87a9acd34d89f0a32f0fced329315d2491122bcfaa6bdfa"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T23:50:57.889Z",
+      "tool_calls": 10,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 316903,
+        "cached_input_tokens": 304128,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3332,
+        "reasoning_output_tokens": 276,
+        "total_tokens": 320235
+      },
+      "submitted_utc": "2026-11-05T23:52:04.098Z",
+      "elapsed_seconds": 66.247,
+      "tool_wait_seconds": 6.241
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 66.247,
+    "grade": {
+      "case": "c03",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 48,
+        "triangles": 96,
+        "euler": 0,
+        "volume_m3": 0.047339968574640005,
+        "surface_area_m2": 1.3395361833886992
+      },
+      "expected_euler": 0,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 3.980148760891352e-07,
+        "target_to_export": 3.981630124870217e-07
+      },
+      "surface_probe_counts": [
+        1324,
+        1316
+      ],
+      "occupancy_probes": 638
+    },
+    "native_reexport_grade": {
+      "case": "c03",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 48,
+        "triangles": 96,
+        "euler": 0,
+        "volume_m3": 0.047339968574640005,
+        "surface_area_m2": 1.3395361833886992
+      },
+      "expected_euler": 0,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 3.980148760891352e-07,
+        "target_to_export": 3.981630124870217e-07
+      },
+      "surface_probe_counts": [
+        1324,
+        1316
+      ],
+      "occupancy_probes": 638
+    },
+    "hashes": {
+      "native.blend": "118b34788eae846ef7a3840bcd4a5ca21525ee979f3411daddab7aeff3c045a9",
+      "model.obj": "dc5656fce3356264625f820176c1b564f2798c525c9f16174d7fb022fa43a143",
+      "initial-reopened.obj": "58f7fd4e9bbc9727d87a9acd34d89f0a32f0fced329315d2491122bcfaa6bdfa"
+    }
+  },
+  "revised": {
+    "process": {
+      "started_utc": "2026-11-05T23:53:15.699183+00:00",
+      "native_path": "c03/blender/edit/revised-native.blend",
+      "native_sha256": "628ad9a6665960f7182c24d60b0d5b1e525b6b4d74ec8d2e40595bad83709a7d",
+      "submitted_sha256": "3bd3761ea5166b0e30157ed35ad4bc04dd7cc2cb9dce5d8efd6a25d15ed97b4e",
+      "reviewer": "/root",
+      "pid": 16785,
+      "exit_status": 0,
+      "arguments": [
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+        "-b",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/material-probe-ex76kmov/c03/blender/edit/revised-native.blend",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/material-probe-ex76kmov/reopen_blender.py",
+        "--",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/material-probe-ex76kmov/c03/blender/revised-reopened.obj"
+      ],
+      "stdin": null,
+      "transcript": "c03/blender/revised-reopen.log",
+      "transcript_sha256": "1c59115d8fa3f2a0ba403e4be603ccc8696365561d794139ef12e7d7ea8b3ba1",
+      "finished_utc": "2026-11-05T23:53:16.724156+00:00",
+      "export_path": "c03/blender/revised-reopened.obj",
+      "export_sha256": "c970a8bffdc442284b5de49460456da1dd48e49a11a2ce354a5c5025fcd08677"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T23:52:17.710Z",
+      "tool_calls": 7,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 282712,
+        "cached_input_tokens": 278144,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2997,
+        "reasoning_output_tokens": 137,
+        "total_tokens": 285709
+      },
+      "submitted_utc": "2026-11-05T23:53:12.048Z",
+      "elapsed_seconds": 54.335,
+      "tool_wait_seconds": 4.465
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 54.335,
+    "grade": {
+      "case": "c03",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 48,
+        "triangles": 96,
+        "euler": 0,
+        "volume_m3": 0.051153311774640005,
+        "surface_area_m2": 1.4099718024068792
+      },
+      "expected_euler": 0,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 3.980148760891352e-07,
+        "target_to_export": 3.980947160776286e-07
+      },
+      "surface_probe_counts": [
+        1368,
+        1359
+      ],
+      "occupancy_probes": 650
+    },
+    "native_reexport_grade": {
+      "case": "c03",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 48,
+        "triangles": 96,
+        "euler": 0,
+        "volume_m3": 0.051153311774640005,
+        "surface_area_m2": 1.4099718024068792
+      },
+      "expected_euler": 0,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 3.980148760891352e-07,
+        "target_to_export": 3.980947160776286e-07
+      },
+      "surface_probe_counts": [
+        1368,
+        1359
+      ],
+      "occupancy_probes": 650
+    },
+    "hashes": {
+      "revised-native.blend": "628ad9a6665960f7182c24d60b0d5b1e525b6b4d74ec8d2e40595bad83709a7d",
+      "revised.obj": "3bd3761ea5166b0e30157ed35ad4bc04dd7cc2cb9dce5d8efd6a25d15ed97b4e",
+      "revised-reopened.obj": "c970a8bffdc442284b5de49460456da1dd48e49a11a2ce354a5c5025fcd08677"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "WedgeDepthMooringLink": {
+          "vertices": 48,
+          "polygons": 48,
+          "connectivity": "e7e0456e966df580fa7b05de168ca72f56d6e49b9278c6555ca3e82ad283417f",
+          "positions": "84b37688cf6b33d2ce2bf8324578efbdf7355d906e32946c2e2432654f7a0c23",
+          "data": "MooringLinkMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 48,
+            "polygons": 48,
+            "connectivity": "e7e0456e966df580fa7b05de168ca72f56d6e49b9278c6555ca3e82ad283417f",
+            "positions": "84b37688cf6b33d2ce2bf8324578efbdf7355d906e32946c2e2432654f7a0c23"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'12-sided polygon annulus; bottom Z=0; top Z=.12+.10*X'",
+            "top_intercept_m": "0.12",
+            "top_x_slope": "0.1"
+          }
+        }
+      },
+      {
+        "WedgeDepthMooringLink": {
+          "vertices": 48,
+          "polygons": 48,
+          "connectivity": "e7e0456e966df580fa7b05de168ca72f56d6e49b9278c6555ca3e82ad283417f",
+          "positions": "23e6a1c402a1990a8be2371587b2ae110e83de4249bdf953dfb8c6c7fa72157a",
+          "data": "MooringLinkMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 48,
+            "polygons": 48,
+            "connectivity": "e7e0456e966df580fa7b05de168ca72f56d6e49b9278c6555ca3e82ad283417f",
+            "positions": "23e6a1c402a1990a8be2371587b2ae110e83de4249bdf953dfb8c6c7fa72157a"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'12-sided polygon annulus; bottom Z=0; top Z=.12+.10*X'",
+            "top_intercept_m": "0.12",
+            "top_x_slope": "0.1",
+            "outer_angle_zero_x_m": "0.67",
+            "revision": "'Moved only angle-zero outer top and bottom boundary vertices to X=.67; top follows original inclined plane.'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

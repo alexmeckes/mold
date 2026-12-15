@@ -5,9 +5,50 @@ editable construction programs, and atomic edits with inspectable results. Rust 
 the geometry algorithms and document system; WGSL runs GPU computation. Blender and
 external geometry kernels are not runtime dependencies.
 
-**Current focus: core modeling capabilities. Optimization is paused.** Start with the
-reference session below, then use the [agent guide](docs/agent-guide.md) to choose an
-API, select geometry and recover edits. The [documentation index](docs/README.md)
+For a first editable part, use the [Python housing builder](sdk/python/intent.md).
+It turns a box, a wall thickness, corner radii and a hole pattern into one
+native program. [Test alternative dimensions](sdk/python/advice.md#test-alternative-dimensions-on-a-live-program)
+and [compare the preview](sdk/python/visual-review.md) before committing.
+For assemblies, [attach parts to named faces](sdk/python/layouts.md#center-and-attach-parts).
+For indexed geometry, [build a box, prism or loft with named dimensions](sdk/python/editable.md).
+For saved parts, [inspect their controls and revise several files at once](sdk/python/edit-files.md)
+with `mesh.describe_edits()` and `mesh.edit_files()`.
+Use `mesh.help_surface()` for examples. To [edit the same vertices across revisions](sdk/python/surface-edit.md),
+name them on the first move with `doc.surface().vertices(..., remember="rim")`.
+
+**Current focus: geometric fidelity and mesh quality.** Use
+[explicit quality limits](sdk/python/mesh-quality.md) to assess triangle shape
+and sampled surface fidelity. [LOD fidelity controls](docs/lod-fidelity.md) add
+normal/UV controls and optional whole-surface quality guards during reduction.
+[Count-preserving triangle repair](docs/triangle-quality-repair.md) improves
+planar triangle pairs through guarded edge flips without moving vertices.
+[Bounded source repair](docs/quality-repair.md) handles initially failing shape
+quality and reports success separately from its triangle floor. The
+[quality-gated LOD pipeline](docs/quality-lod-pipeline.md) combines repair and reduction
+with Rust acceptance checks against the original mesh. Opt-in `triangle_repair`
+tries count-preserving flips before collapse repair, including during GLB export.
+[Quality-gated GLB export](docs/quality-lod-export.md) writes an accepted LOD
+directly to a new game-asset file after checking encoded geometry, exact corner
+attributes, tangent frames and PBR material settings. Explicit `texture_files`
+embeds bounded PNGs and verifies their exact bytes before publication.
+`verify_quality_lod_export` checks an existing file against the same source,
+quality policy and explicit texture inputs without rewriting it. [Plane-capped profiles](sdk/python/plane-capped-profiles.md)
+offer an opt-in quality triangulation policy that preserves authored vertices.
+The read-only [UV quality assessment](docs/uv-quality.md) applies explicit stretch,
+texel-density, overlap and atlas limits to named faces, with bounded defect witnesses.
+Pass a prepared edit's token to assess its candidate before committing it.
+Use [planar UV straightening](docs/uv-quality.md#straighten-a-planar-uv-patch) to set a panel’s texel density and texture direction while pinning an existing UV corner.
+To carry a texture across support loops on a cuff, [unfold a multi-row quad band](docs/uv-quality.md#unfold-a-developable-uv-strip) at a chosen seam and texel density.
+Supply the same policy as `options.uv_quality` during [GLB export or saved-file verification](docs/quality-lod-export.md) to require acceptance across the final LOD.
+Use the [protected-attribute guard](sdk/python/attribute-preservation.md) before
+committing a prepared edit, and inspect the [two-asset visual review](artifacts/attribute-quality/README.md)
+for the distinction between preserved attributes and finished surface quality.
+The [overnight modeling benchmarks](benchmarks/overnight-modeling-2026-12-05/README.md) cover mounting plates, editable assemblies, spatial queries and exact profile construction. Earlier measurements are in the [runtime guide](docs/deep-runtime-performance.md).
+
+Start with the reference session below, then
+use the [agent guide](docs/agent-guide.md) to choose an API, select geometry and
+recover edits. For assets with multiple parts, [prepare and commit an edit](docs/local-parts.md#prepare-and-commit-an-edit)
+to publish the geometry you inspected. The [documentation index](docs/README.md)
 organizes feature contracts; [current status](docs/current-status.md) separates
 accepted workflows from open fidelity and precision gaps.
 
@@ -33,9 +74,64 @@ choose a fresh directory under ignored `artifacts/local/`:
 cargo run --locked --release -p mesh-cli -- demo --reference --out artifacts/local/my-demo
 ```
 
-Open `artifacts/local/my-demo/viewer.html`; the report names the actual executor.
+Open `artifacts/local/my-demo/viewer.html` in a WebGL 2 browser. **Material**
+uses supplied base color, metallic and roughness under studio lighting and can
+display an [embedded PNG on the authored UVs](docs/agent-guide.md#inspect-a-rendered-material).
+Use **UV checker** to see where a texture stretches or changes scale at a seam.
+Use **Clay** to inspect bevels and **Normals** to see the authored surface
+directions (X, Y and Z map to red, green and blue). **Topology** shows logical
+mesh edges. Click a face or assembly instance and choose **Frame selection** to
+orbit that detail. Shift-drag to pan and use **Fit** to frame the whole model.
+The standalone file works offline. See the [viewer interaction benchmark](docs/viewer-performance.md)
+for measured picking and orbit costs. The demo report names the geometry executor.
 Omit `--reference` for GPU execution. Session exports require existing parent
 directories; `demo --out` creates its directory.
+
+## Model from Python
+
+Production export checks and measurement gates run in Rust; Python supplies
+caller-authored expectations and file orchestration. The [verification boundary](docs/rust-geometry-checks.md)
+exposes the same checks through JSONL and a CPU-only standalone command.
+
+Use the standard-library [Python SDK](sdk/python/README.md) to drive the same
+kernel. Choose the model source according to the edit you expect to make.
+
+| Source you want to edit | Interface |
+| --- | --- |
+| Rounded character or helmet cage with directional quad patches | [Quad sphere with editable axis radii](docs/game-assets.md#quad-sphere-helmets) |
+| Dome with a fixed circular mount and editable rise | [Spherical cap](docs/game-assets.md#spherical-cap-sensors) |
+| Oval-to-rounded-square outline with fixed width and height | [Superellipse profile](docs/modeling-primitives.md#superellipse-sensor-bezels) |
+| Spring or coiled cable with editable pitch and turn count | [Helix path and swept wire](docs/path-shaping.md#helix-paths) |
+| Hollow pipe elbow, curved trim or arch with a fixed bend radius | [Circular arc path](docs/path-shaping.md#circular-arc-paths) |
+| Derive a detached service cover from an existing curved patch | [Face-region copy](docs/copy-face-region.md) |
+| Cut a service pocket while preserving independent lightmap charts | [Attributed solid Boolean](docs/attributed-boolean-solid.md) |
+| Inset local bands around multiple curved vents | [Perforated surface inset](docs/inset-perforated-surface-region.md) |
+| Raise a warped vent bezel while preserving its through-opening | [Perforated-region extrusion](docs/extrude-perforated-region.md) |
+| Cut two mating housing halves with a physical kerf | [Parting cut](docs/parting-cut.md) |
+| Thicken a logical sheet while retaining named ports and profiled rims | [Holed sheet shell](docs/shell-holed-sheet.md) |
+| Close a planar housing while keeping selected ports open | [Cap a boundary with named holes](docs/cap-boundary-region.md) |
+| Join an existing bellows and duct while keeping the duct rim fixed | [Stitch two anchored boundary loops](docs/stitch-boundary-loops.md) |
+| Trim a painted housing on an inclined plane and keep its through-port open | [Trim selected components](docs/plane-trim.md) |
+| Measure a through-port or derive a gasket profile from a prepared edit | [Inspect an ordinary cross-section](docs/inspect-section.md) |
+| Build a detached spacer that updates when its source bore changes | [Extrude a world-space section](docs/extrude-section.md) |
+| Symmetric housing modeled as one open half with a shared center seam | [Mirror and weld the boundary](docs/mirror-weld.md) |
+| Hatch bead or edge trim that follows edits to its source panel | [Sweep along selected boundary edges](docs/edge-path-sweep.md) |
+| Rounded housing with flat panels for later cuts | [Rounded box with editable dimensions and radius](docs/game-assets.md#rounded-box-housings) |
+| Cross-section, hole, extrusion, revolution or loft | [Named sketch solids](sdk/python/solids.md) |
+| Fused box faces, rectangular pockets or intersecting passages | [Edit literal planes together](sdk/python/boxes.md#edit-several-literal-box-planes) or [cut boxes from stock](sdk/python/boxes.md#cut-boxes-from-stock) |
+| Tapered solid defined by rectangular cross-sections | [Draw and edit section dimensions](sdk/python/drawings.md#rectangular-sections) |
+| Polygon footprint with holes and tilted top or bottom | [Plane-capped solids](sdk/python/plane-capped-profiles.md) |
+| Literal knots of a grid with additive X and Y height curves | [Separable height drawings](sdk/python/reliefs.md) |
+| Extreme XYZ points defining a convex polyhedron | [Convex solid construction and local edits](sdk/python/convex-solids.md) |
+| Dimensions in a surface formula | [Editable field programs](sdk/python/fields.md) |
+| Authored polygon cage with retained geometry checks and local coordinate edits | [Indexed cage drawings](sdk/python/drawings.md#authored-indexed-cages) |
+| Vertex coordinates or sampled profile rows | [Native vertex edits](sdk/python/polygons.md) and [surface constructors](sdk/python/surfaces.md) |
+| Sizes and placement of independent boxes | [Parametric layout and GLB checks](sdk/python/layouts.md) |
+
+For two saved ordinary program checkpoints, [compare retained revision fields](sdk/python/revision-compare.md)
+with `python3 -m mesh compare-revisions`. It reopens both files and reports source,
+parameter and saved drawing-target changes; use independent geometry checks to
+establish physical correctness.
 
 ## Discover before editing
 
@@ -43,11 +139,15 @@ In a fresh `target/release/mesh-cli run --reference` session, send:
 
 ```jsonl
 {"command":"capabilities"}
+{"command":"describe_task","task":"profile_with_holes"}
+{"command":"search_operations","query":"circle"}
 {"command":"describe_operation","operation":"extrude"}
 {"command":"describe_command","command_name":"prepare"}
 ```
 
-`capabilities` identifies the backend and available operations. `describe_operation`
+`capabilities` identifies the backend and available operations. `describe_task` gives a short construction route and exact
+follow-up requests for the tasks listed in `capabilities.task_discovery`.
+`describe_operation`
 returns geometry request shapes, limits and output roles. `describe_command`
 returns a JSONL command envelope; `{"command":"schema"}` returns the complete
 typed bundle. Read the feature guide for geometric semantics and
@@ -69,10 +169,36 @@ guarded client examples.
 | Model characters or finish assets | [Characters](docs/README.md#characters), [game assets](docs/README.md#game-assets-and-finishing) |
 | Build terrain, buildings or plants | [Environment tools and workflows](docs/README.md#game-assets-and-finishing) |
 | Keep construction editable | [Programs and named outputs](docs/parameterized-modeling.md), [reusable curves and profiles](docs/reusable-curves-profiles.md) |
-| Inspect, recover or export | [JSONL and native checkpoints](docs/modeling-foundation.md), [GLB and shading](docs/game-assets.md), [assembly clearance](docs/assembly-clearance.md) |
+| Compose reusable independent parts | [Local part documents](docs/local-parts.md), [reusable subassemblies](docs/subassemblies.md), [shared parameters](docs/parametric-assets.md), [patterns and rotations](docs/asset-patterns.md), [curve-following instances](docs/curve-asset-patterns.md), [closed-loop patterns](docs/closed-asset-patterns.md), [surface attachments and sockets](docs/surface-asset-attachments.md) |
+| Inspect, recover or export | [Mesh quality](docs/mesh-quality.md), [JSONL and native checkpoints](docs/modeling-foundation.md), [GLB, shading and LODs](docs/game-assets.md), [assembly clearance](docs/assembly-clearance.md) |
+
+The [curved balcony game example](docs/examples/curved-guardrail/README.md)
+combines two swept parts with shared upright instances. It includes an editable
+seed, a one-control revision, a downloadable GLB and a Blender import check.
+
+[Placement-only subassembly edits](docs/incremental-placement.md) can reuse
+validated sources and regenerate affected root subtrees, including
+[group-pattern parameter changes](docs/incremental-parameters.md).
+[Instance/socket parameter updates](docs/incremental-bindings.md) can also reuse
+validated sources in warm grouped assets, with complete hierarchy recomposition.
+[Prototype-pattern parameter updates](docs/incremental-patterns.md) extend that
+source reuse to linear, grid, radial, path, closed-path and surface patterns,
+regenerating changed pattern frames and rebuilding the complete hierarchy.
+Fully validated native loading retains current grouped preparation for the first
+supported edit after reopening; undo/redo invalidate it. See the
+[runtime guide](docs/deep-runtime-performance.md) for its lifetime and validation
+boundaries.
 
 Each operation has bounded topology, precision, attribute and resource contracts.
 Ordinary polygons must be planar; warped quads require explicit bounded folds.
+Opt-in [surface subdivision](docs/face-subdivision.md#explicit-quad-surfaces) preserves
+their physical triangles; [vertex paths](docs/knife-path.md#exact-existing-vertices-and-ordered-connections)
+connect exact source vertices within a bounded planar face domain.
+[Surface cuts](docs/surface-triangle-cutting.md) split edges and trace authored
+paths across stored physical triangles, including closed cuts with named inside
+and outside regions.
+[Local topology cleanup](docs/local-topology-cleanup.md) provides authored-target
+edge contraction and bounded curved triangle rotation with explicit shape changes.
 Booleans require closed oriented inputs. Sampled surfaces are not analytic limit
 surfaces, and bounded quad templates are not general automatic retopology.
 
@@ -113,7 +239,9 @@ fallback and no established general GPU scaling advantage.
 The [architecture](docs/architecture.md) distinguishes this implementation from the
 proposed resident document workflow. Separate [triangle/candidate experiments](docs/prototype-usage.md)
 do not establish polygon-modeling latency. “AI-first” describes the command and
-recovery interface; agent-success gains remain unmeasured. The [Blender comparison](docs/blender-comparison.md)
+recovery interface. The [agent modeling benchmarks](docs/agent-modeling-benchmark.md)
+measure independent builds and reopened revisions in the kernel and Blender. The
+[Blender comparison](docs/blender-comparison.md)
 checks bounded native BMesh behavior, without claiming Blender parity.
 
 ## Repository map

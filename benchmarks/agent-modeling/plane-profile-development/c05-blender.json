@@ -1,0 +1,288 @@
+{
+  "initial": {
+    "process": {
+      "started_utc": "2026-11-05T23:17:03.883815+00:00",
+      "native_path": "c05/blender/initial/native.blend",
+      "native_sha256": "d9e15ac2df9a6153ed0b66f1580c31864dcadbcfb111bed5072fce4748734c1c",
+      "submitted_sha256": "4bf867943efeb7cf3542234ae73d947db85308093e495d1b45b3c82bf202cdf2",
+      "reviewer": "/root",
+      "pid": 58064,
+      "exit_status": 0,
+      "arguments": [
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+        "-b",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/plane-profile-klii0ka6/c05/blender/initial/native.blend",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/plane-profile-klii0ka6/reopen_blender.py",
+        "--",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/plane-profile-klii0ka6/c05/blender/initial-reopened.obj"
+      ],
+      "stdin": null,
+      "transcript": "c05/blender/initial-reopen.log",
+      "transcript_sha256": "cda6ddf78560da8f952b7cee193ef707a4f902f02a2a2f5a1e64d4b690b997e1",
+      "finished_utc": "2026-11-05T23:17:04.366019+00:00",
+      "export_path": "c05/blender/initial-reopened.obj",
+      "export_sha256": "4bf867943efeb7cf3542234ae73d947db85308093e495d1b45b3c82bf202cdf2"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T23:15:53.601Z",
+      "tool_calls": 7,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 228556,
+        "cached_input_tokens": 222976,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3691,
+        "reasoning_output_tokens": 393,
+        "total_tokens": 232247
+      },
+      "submitted_utc": "2026-11-05T23:17:01.396Z",
+      "elapsed_seconds": 67.895,
+      "tool_wait_seconds": 5.038
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 67.895,
+    "grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.29499999999999993,
+        "surface_area_m2": 3.6599999999999997
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        2952,
+        2952
+      ],
+      "occupancy_probes": 612
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.29499999999999993,
+        "surface_area_m2": 3.6599999999999997
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        2952,
+        2952
+      ],
+      "occupancy_probes": 612
+    },
+    "hashes": {
+      "native.blend": "d9e15ac2df9a6153ed0b66f1580c31864dcadbcfb111bed5072fce4748734c1c",
+      "model.obj": "4bf867943efeb7cf3542234ae73d947db85308093e495d1b45b3c82bf202cdf2",
+      "initial-reopened.obj": "4bf867943efeb7cf3542234ae73d947db85308093e495d1b45b3c82bf202cdf2"
+    }
+  },
+  "revised": {
+    "process": {
+      "started_utc": "2026-11-05T23:17:56.913103+00:00",
+      "native_path": "c05/blender/edit/revised-native.blend",
+      "native_sha256": "89dc0fd58585c31a8a3c2578bb699696d8df9e809489b55e691f94aba01894c9",
+      "submitted_sha256": "e46f7eecc2132cbe28d3d55c6064ee9d86b16d3c68aadf8b78010124ccb403bf",
+      "reviewer": "/root",
+      "pid": 60144,
+      "exit_status": 0,
+      "arguments": [
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+        "-b",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/plane-profile-klii0ka6/c05/blender/edit/revised-native.blend",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/plane-profile-klii0ka6/reopen_blender.py",
+        "--",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/plane-profile-klii0ka6/c05/blender/revised-reopened.obj"
+      ],
+      "stdin": null,
+      "transcript": "c05/blender/revised-reopen.log",
+      "transcript_sha256": "da665346053a40c184091c9cd11fe3014e8290fec704946b68cdca809187833b",
+      "finished_utc": "2026-11-05T23:17:57.363726+00:00",
+      "export_path": "c05/blender/revised-reopened.obj",
+      "export_sha256": "e46f7eecc2132cbe28d3d55c6064ee9d86b16d3c68aadf8b78010124ccb403bf"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T23:17:07.916Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 167072,
+        "cached_input_tokens": 153728,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2515,
+        "reasoning_output_tokens": 101,
+        "total_tokens": 169587
+      },
+      "submitted_utc": "2026-11-05T23:17:53.209Z",
+      "elapsed_seconds": 45.291,
+      "tool_wait_seconds": 2.276
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 45.291,
+    "grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.2837199999999999,
+        "surface_area_m2": 3.676799999999999
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1188630228279524e-16,
+        "target_to_export": 1.1188630228279524e-16
+      },
+      "surface_probe_counts": [
+        2976,
+        2976
+      ],
+      "occupancy_probes": 610
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.2837199999999999,
+        "surface_area_m2": 3.676799999999999
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1188630228279524e-16,
+        "target_to_export": 1.1188630228279524e-16
+      },
+      "surface_probe_counts": [
+        2976,
+        2976
+      ],
+      "occupancy_probes": 610
+    },
+    "hashes": {
+      "revised-native.blend": "89dc0fd58585c31a8a3c2578bb699696d8df9e809489b55e691f94aba01894c9",
+      "revised.obj": "e46f7eecc2132cbe28d3d55c6064ee9d86b16d3c68aadf8b78010124ccb403bf",
+      "revised-reopened.obj": "e46f7eecc2132cbe28d3d55c6064ee9d86b16d3c68aadf8b78010124ccb403bf"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "JunctionBlock": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+          "positions": "5cb8adf93af880b8a310ba1e435a81f8688426b91754223338f06dd3404f4926",
+          "data": "JunctionBlockBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+            "positions": "5cb8adf93af880b8a310ba1e435a81f8688426b91754223338f06dd3404f4926"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "block_x_min": "-0.35",
+            "block_x_max": "0.35",
+            "block_y_min": "-0.35",
+            "block_y_max": "0.35",
+            "block_z_min": "0.0",
+            "block_z_max": "0.7",
+            "y_passage_x_min": "-0.1",
+            "y_passage_x_max": "0.1",
+            "x_passage_y_min": "-0.1",
+            "x_passage_y_max": "0.1",
+            "y_passage_z_min": "0.25",
+            "y_passage_z_max": "0.45",
+            "x_passage_z_min": "0.25",
+            "x_passage_z_max": "0.45",
+            "source_revision": "1",
+            "construction": "'Union of occupied rectangular cells; exposed boundary only'"
+          }
+        }
+      },
+      {
+        "JunctionBlock": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+          "positions": "27e2d617cf51c00a81ad2cd7ee8f1ffcbf9ce2ae6a38e39a47c4a479026647eb",
+          "data": "JunctionBlockBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+            "positions": "27e2d617cf51c00a81ad2cd7ee8f1ffcbf9ce2ae6a38e39a47c4a479026647eb"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "block_x_min": "-0.35",
+            "block_x_max": "0.35",
+            "block_y_min": "-0.35",
+            "block_y_max": "0.35",
+            "block_z_min": "0.0",
+            "block_z_max": "0.7",
+            "y_passage_x_min": "-0.13",
+            "y_passage_x_max": "0.13",
+            "x_passage_y_min": "-0.13",
+            "x_passage_y_max": "0.13",
+            "y_passage_z_min": "0.25",
+            "y_passage_z_max": "0.45",
+            "x_passage_z_min": "0.25",
+            "x_passage_z_max": "0.45",
+            "source_revision": "2",
+            "construction": "'Union of occupied rectangular cells; exposed boundary only'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

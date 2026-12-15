@@ -1,0 +1,160 @@
+{
+  "confirmation": "v1",
+  "measure": "fresh Sol 6.1 medium agent elapsed time in seconds (failed stages charged their cap)",
+  "cases": [
+    {
+      "case": "c02",
+      "title": "Hollow quarter-turn conduit",
+      "kernel": {
+        "passed_initial": true,
+        "passed_revised": true,
+        "passed_native": true,
+        "seconds": [
+          108.317,
+          222.442
+        ],
+        "total_seconds": 330.759
+      },
+      "blender": {
+        "passed_initial": true,
+        "passed_revised": true,
+        "passed_native": true,
+        "seconds": [
+          43.459,
+          29.789
+        ],
+        "total_seconds": 73.248
+      },
+      "fraction_less_time": -3.515604521625164
+    },
+    {
+      "case": "c03",
+      "title": "Stone archway module",
+      "kernel": {
+        "passed_initial": true,
+        "passed_revised": true,
+        "passed_native": true,
+        "seconds": [
+          80.009,
+          93.83
+        ],
+        "total_seconds": 173.839
+      },
+      "blender": {
+        "passed_initial": true,
+        "passed_revised": true,
+        "passed_native": true,
+        "seconds": [
+          63.287,
+          43.46
+        ],
+        "total_seconds": 106.747
+      },
+      "fraction_less_time": -0.62851415028057
+    },
+    {
+      "case": "c06",
+      "title": "Scalloped hanging cloth flag",
+      "kernel": {
+        "passed_initial": true,
+        "passed_revised": false,
+        "passed_native": false,
+        "seconds": [
+          83.41,
+          360
+        ],
+        "total_seconds": 443.41
+      },
+      "blender": {
+        "passed_initial": true,
+        "passed_revised": true,
+        "passed_native": true,
+        "seconds": [
+          59.429,
+          37.781
+        ],
+        "total_seconds": 97.21
+      },
+      "fraction_less_time": -3.5613619997942605
+    },
+    {
+      "case": "c04",
+      "title": "Twin hill terrain with gully",
+      "kernel": {
+        "passed_initial": true,
+        "passed_revised": false,
+        "passed_native": false,
+        "seconds": [
+          93.876,
+          360
+        ],
+        "total_seconds": 453.876
+      },
+      "blender": {
+        "passed_initial": true,
+        "passed_revised": true,
+        "passed_native": true,
+        "seconds": [
+          72.748,
+          44.752
+        ],
+        "total_seconds": 117.5
+      },
+      "fraction_less_time": -2.862774468085106
+    },
+    {
+      "case": "c05",
+      "title": "Rounded creature hood surface",
+      "kernel": {
+        "passed_initial": true,
+        "passed_revised": false,
+        "passed_native": false,
+        "seconds": [
+          151.774,
+          360
+        ],
+        "total_seconds": 511.774
+      },
+      "blender": {
+        "passed_initial": true,
+        "passed_revised": true,
+        "passed_native": true,
+        "seconds": [
+          58.005,
+          37.653
+        ],
+        "total_seconds": 95.658
+      },
+      "fraction_less_time": -4.3500386794622505
+    },
+    {
+      "case": "c01",
+      "title": "Mechanical cable spool",
+      "kernel": {
+        "passed_initial": true,
+        "passed_revised": true,
+        "passed_native": true,
+        "seconds": [
+          71.94,
+          64.101
+        ],
+        "total_seconds": 136.041
+      },
+      "blender": {
+        "passed_initial": true,
+        "passed_revised": true,
+        "passed_native": true,
+        "seconds": [
+          47.649,
+          44.518
+        ],
+        "total_seconds": 92.167
+      },
+      "fraction_less_time": -0.47602721147482274
+    }
+  ],
+  "kernel_wins": 0,
+  "median_paired_fraction_less_time": -3.1891894948551354,
+  "all_quality_gates": false,
+  "target_met": false
+}

@@ -1,0 +1,37 @@
+{
+  "scope": "Exploratory repeat of one disclosed robot-foot workflow after confirmation v6. Exclude from held-out comparisons. This single pair cannot authorize confirmation.",
+  "cases": [
+    {
+      "case": "c05",
+      "title": "Three-toed robot foot",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 45.792,
+        "edit_seconds": 24.872,
+        "total_seconds": 70.664,
+        "tool_calls": 14,
+        "generated_tokens": 3004
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 65.151,
+        "edit_seconds": 48.969,
+        "total_seconds": 114.12,
+        "tool_calls": 10,
+        "generated_tokens": 6025
+      },
+      "kernel_reduction_percent": 38.07921486154925
+    }
+  ],
+  "equal_full_acceptance": true,
+  "kernel_wins": 1,
+  "median_paired_reduction_percent": 38.07921486154925,
+  "single_pair_target_met": true,
+  "authorizes_new_confirmation": false
+}

@@ -1,0 +1,7 @@
+{"command":"describe_operation","operation":"connect_vertex_path"}
+{"command":"apply","request_id":"connect-path","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"height":{"value":2,"min":1,"max":3}},"steps":[{"name":"body","action":{"kind":"box","size":[2,2,{"parameter":"height"}]}},{"name":"cut","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"connect_vertex_path","vertices":[{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[-1,-1,0.5],"max":[-1,-1,2]}},"entity_kind":"vertex","min_count":1,"max_count":1},{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[1,1,0.5],"max":[1,1,2]}},"entity_kind":"vertex","min_count":1,"max_count":1}]}}}]}}]}
+{"command":"resolve","name":"cut.edges.cut"}
+{"command":"resolve","name":"cut.vertices.reused"}
+{"command":"apply","request_id":"resize","expected_revision":1,"commands":[{"command":"set_parameters","values":{"height":3}}]}
+{"command":"resolve","name":"cut.vertices.reused"}
+{"command":"inspect"}

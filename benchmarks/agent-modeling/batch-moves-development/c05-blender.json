@@ -1,0 +1,262 @@
+{
+  "initial": {
+    "process": {
+      "started_utc": "2026-11-05T22:57:00.160511+00:00",
+      "native_path": "c05/blender/initial/native.blend",
+      "native_sha256": "083ba225c50abd78a926ca572d3b9c674153a4d40cd50bd7fc444fb2ef065484",
+      "submitted_sha256": "51be9900aed6f03e0400a4484a7f776cf6680cad0b8bb993266bce367b543ef5",
+      "reviewer": "/root",
+      "pid": 38507,
+      "exit_status": 0,
+      "arguments": [
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+        "-b",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/batch-moves-5n4zmcsq/c05/blender/initial/native.blend",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/batch-moves-5n4zmcsq/reopen_blender.py",
+        "--",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/batch-moves-5n4zmcsq/c05/blender/initial-reopened.obj"
+      ],
+      "stdin": null,
+      "transcript": "c05/blender/initial-reopen.log",
+      "transcript_sha256": "14fc7a578124169f7df5a117ac11c866177e55e61f16763b882ef5b8226fc893",
+      "finished_utc": "2026-11-05T22:57:00.777567+00:00",
+      "export_path": "c05/blender/initial-reopened.obj",
+      "export_sha256": "3417c68fe0097b7e3ee2cc6d0b0116d16c3ac0f0d14d2f420a294456a6ccb93d"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T22:55:45.112Z",
+      "tool_calls": 9,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 284870,
+        "cached_input_tokens": 277888,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3732,
+        "reasoning_output_tokens": 480,
+        "total_tokens": 288602
+      },
+      "submitted_utc": "2026-11-05T22:56:57.564Z",
+      "elapsed_seconds": 72.533,
+      "tool_wait_seconds": 8.258
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 72.533,
+    "grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.29499999999999993,
+        "surface_area_m2": 3.6599999999999997
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        2952,
+        2952
+      ],
+      "occupancy_probes": 612
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.29499999999999993,
+        "surface_area_m2": 3.6599999999999997
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        2952,
+        2952
+      ],
+      "occupancy_probes": 612
+    },
+    "hashes": {
+      "native.blend": "083ba225c50abd78a926ca572d3b9c674153a4d40cd50bd7fc444fb2ef065484",
+      "model.obj": "51be9900aed6f03e0400a4484a7f776cf6680cad0b8bb993266bce367b543ef5",
+      "initial-reopened.obj": "3417c68fe0097b7e3ee2cc6d0b0116d16c3ac0f0d14d2f420a294456a6ccb93d"
+    }
+  },
+  "revised": {
+    "process": {
+      "started_utc": "2026-11-05T22:57:52.673305+00:00",
+      "native_path": "c05/blender/edit/revised-native.blend",
+      "native_sha256": "52871a97f8753af415ded498e551bf309a6438d7d0ea6cb293091f821cd21d3e",
+      "submitted_sha256": "44516dc1d711c8467de9d5b9fef2042e27be99da5a7702ebb3fb87a8415787c9",
+      "reviewer": "/root",
+      "pid": 40786,
+      "exit_status": 0,
+      "arguments": [
+        "/Applications/Blender.app/Contents/MacOS/Blender",
+        "-b",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/batch-moves-5n4zmcsq/c05/blender/edit/revised-native.blend",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/batch-moves-5n4zmcsq/reopen_blender.py",
+        "--",
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/batch-moves-5n4zmcsq/c05/blender/revised-reopened.obj"
+      ],
+      "stdin": null,
+      "transcript": "c05/blender/revised-reopen.log",
+      "transcript_sha256": "7ff8ddd36526a5ebba9c4f1b9c8ad63834f87b5675fa3958a7e05553b25c2bb5",
+      "finished_utc": "2026-11-05T22:57:53.287237+00:00",
+      "export_path": "c05/blender/revised-reopened.obj",
+      "export_sha256": "6853cc298b8dc4c5b046d701b86521ca642ca046468a4f193669b9c62c34cc34"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T22:57:05.025Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 166507,
+        "cached_input_tokens": 164224,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2458,
+        "reasoning_output_tokens": 169,
+        "total_tokens": 168965
+      },
+      "submitted_utc": "2026-11-05T22:57:49.315Z",
+      "elapsed_seconds": 44.288,
+      "tool_wait_seconds": 3.686
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 44.288,
+    "grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.2837199999999999,
+        "surface_area_m2": 3.676799999999999
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1188630228279524e-16,
+        "target_to_export": 1.1188630228279524e-16
+      },
+      "surface_probe_counts": [
+        2976,
+        2976
+      ],
+      "occupancy_probes": 610
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.2837199999999999,
+        "surface_area_m2": 3.676799999999999
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1188630228279524e-16,
+        "target_to_export": 1.1188630228279524e-16
+      },
+      "surface_probe_counts": [
+        2976,
+        2976
+      ],
+      "occupancy_probes": 610
+    },
+    "hashes": {
+      "revised-native.blend": "52871a97f8753af415ded498e551bf309a6438d7d0ea6cb293091f821cd21d3e",
+      "revised.obj": "44516dc1d711c8467de9d5b9fef2042e27be99da5a7702ebb3fb87a8415787c9",
+      "revised-reopened.obj": "6853cc298b8dc4c5b046d701b86521ca642ca046468a4f193669b9c62c34cc34"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "CrossBoredJunctionBlock": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+          "positions": "5cb8adf93af880b8a310ba1e435a81f8688426b91754223338f06dd3404f4926",
+          "data": "JunctionBlockBoundary.001",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+            "positions": "5cb8adf93af880b8a310ba1e435a81f8688426b91754223338f06dd3404f4926"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "model_identity": "'c05-cross-bored-junction-original'",
+            "construction_source": "'Retained_Procedural_Source.py'",
+            "description": "'Solid rectangular block with two intersecting rectangular through passages; exact un-beveled boundary.'"
+          }
+        }
+      },
+      {
+        "CrossBoredJunctionBlock": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+          "positions": "27e2d617cf51c00a81ad2cd7ee8f1ffcbf9ce2ae6a38e39a47c4a479026647eb",
+          "data": "JunctionBlockBoundary.001",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+            "positions": "27e2d617cf51c00a81ad2cd7ee8f1ffcbf9ce2ae6a38e39a47c4a479026647eb"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "model_identity": "'c05-cross-bored-junction-original'",
+            "construction_source": "'Retained_Procedural_Source.py'",
+            "description": "'Solid rectangular block with two intersecting rectangular through passages; exact un-beveled boundary.'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

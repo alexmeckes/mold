@@ -1,7 +1,8 @@
 # Working in this repository
 
 - Read [README.md](README.md) for scope and [docs/agent-guide.md](docs/agent-guide.md)
-  for API choices, semantic selections and transaction recovery. Optimization is paused.
+  for API choices, semantic selections and transaction recovery. Performance work
+  requires explicit task authorization and comparisons with unchanged quality policies.
 - Use the pinned Rust toolchain and `Cargo.lock`; run commands from the workspace root.
 - Keep changes in the correct layer: geometry/plans in `mesh-model`, transactions and
   replay in `mesh-document`, JSONL in `mesh-cli`, recipe execution in `mesh-gpu`.
@@ -26,3 +27,15 @@
 - Preserve checked-in `artifacts/` and `benchmarks/`: they include evidence and fixtures.
   Write disposable output to a fresh directory under ignored `artifacts/local/`.
   Never rerun recorded drivers over retained evidence or infer new performance claims.
+
+## Parallel work
+
+- Use Astra 6.3 subagents when independent work can save time or a separate
+  review can catch costly mistakes. Keep small, tightly coupled changes with
+  one agent. Size the team to the independent tasks.
+- The lead owns shared interfaces, assigns each worker a distinct deliverable
+  and set of files, then reviews the combined changes and runs focused
+  integration checks. Coordinate builds so workers can reuse one binary.
+- For blind modeling trials, keep authors independent and withhold grading
+  feedback until submissions are sealed. Follow the trial's timing and
+  concurrency rules.

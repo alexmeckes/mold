@@ -113,6 +113,7 @@ fn remesh_selection_preserves_pins_and_rejects_wrong_entity_or_reference() {
             iterations: 1,
             max_edits: 1,
             relaxation: 0.,
+            quality: None,
         },
         reference: Box::new(reference),
     };
@@ -203,6 +204,9 @@ fn remesh_program_resolves_pins_again_after_regeneration() {
         {"name":"triangles","action":{"kind":"edit","target":{"source":{"kind":"output","step":"grid","role":"faces"},"entity_kind":"face","min_count":4,"max_count":4},"operation":{"kind":"triangulate_faces"}}},
         {"name":"refine","action":{"kind":"edit","target":{"source":{"kind":"output","step":"triangles","role":"faces"},"entity_kind":"face","min_count":8,"max_count":8},"operation":{"kind":"remesh_triangles","reference":reference,"params":{"target_length":{"parameter":"length"},"iterations":1,"max_edits":1,"relaxation":0},"pins":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[0,0,0],"max":[0,0,0]}},"entity_kind":"vertex","min_count":1,"max_count":1}}}}
     ]})).unwrap();
+    let mut value = serde_json::to_value(program).unwrap();
+    value["steps"][2]["action"]["operation"]["params"]["quality"] = json!({"edge_flips": true});
+    let program: Program = serde_json::from_value(value).unwrap();
     let mut d = Document::new(PolyMesh::default()).unwrap();
     d.apply_commands(
         "remesh-program",
@@ -223,4 +227,6 @@ fn remesh_program_resolves_pins_again_after_regeneration() {
     assert_eq!(d.mesh().faces.len(), 10);
     assert!(d.mesh().vertices.keys().all(|v| !first.contains(v)));
     assert!(d.mesh().vertices.values().any(|p| *p == [0.; 3]));
+    let reopened = Document::from_json(&d.to_json().unwrap()).unwrap();
+    assert_eq!(reopened.content(), d.content());
 }

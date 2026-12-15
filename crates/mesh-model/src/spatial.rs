@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 pub const MAX_TRIANGLES: usize = 1_000_000;
 pub const MAX_PAIRS: usize = 2_000_000;
 pub const MAX_DIAGNOSTICS: usize = 64;
+mod audit_reuse;
+pub use audit_reuse::with_intersection_audit_reuse;
 fn invalid(s: impl Into<String>) -> ModelError {
     ModelError::Invalid(s.into())
 }
@@ -127,8 +129,7 @@ impl SpatialIndex {
                 "spatial derived-triangle budget exceeds 1000000".into(),
             ));
         }
-        crate::validate_topology(mesh)?;
-        let derived = crate::triangulate(mesh)?;
+        let derived = crate::validated_topology_triangulation(mesh)?;
         if derived.mesh.triangles.len() > MAX_TRIANGLES {
             return Err(ModelError::Unsupported(
                 "spatial derived-triangle budget exceeds 1000000".into(),
@@ -168,6 +169,32 @@ impl SpatialIndex {
     }
     pub fn triangle_count(&self) -> usize {
         self.triangles.len()
+    }
+    /// Up to 64 deterministic exact contact diagnostics for this owned snapshot.
+    /// Uses the same traversal, diagnostic cap and pair-budget error as
+    /// `check_intersections`; no successful-publication shortcut is taken.
+    /// Construct a new index after mesh changes. Profile construction separately
+    /// or in the enclosing query when including cold index-building time.
+    pub fn intersections(&self) -> Result<Vec<IntersectionDiagnostic>, ModelError> {
+        if audit_reuse::contains(self) {
+            return Ok(Vec::new());
+        }
+        let mut diagnostics = Vec::new();
+        self.visit_pairs(|a, b| {
+            if let Some(kind) = illegal_pair(&self.triangles[a], &self.triangles[b]) {
+                diagnostics.push(IntersectionDiagnostic {
+                    faces: [self.triangles[a].face, self.triangles[b].face],
+                    triangles: [a, b],
+                    kind,
+                });
+            }
+            diagnostics.len() >= MAX_DIAGNOSTICS
+        })?;
+        diagnostics.sort_by_key(|d| d.triangles);
+        if diagnostics.is_empty() {
+            audit_reuse::remember(self);
+        }
+        Ok(diagnostics)
     }
     /// Exact broadphase candidates, including touching boxes; IDs are global
     /// derived-triangle indices. Useful for independent brute-force verification.
@@ -500,7 +527,8 @@ fn nearest_triangle_unchecked(t: [[f64; 3]; 3], p: [f64; 3]) -> [f64; 3] {
     let denominator = 1. / (va + vb + vc);
     add(a, add(mul(ab, vb * denominator), mul(ac, vc * denominator)))
 }
-// Finite f32 coordinates represented exactly in integer units of 2^-149.
+// Independent full-range representation for differential contact tests.
+#[cfg(test)]
 fn dyadic(v: f32) -> BigInt {
     let bits = v.to_bits();
     let exponent = (bits >> 23) & 255;
@@ -512,6 +540,36 @@ fn dyadic(v: f32) -> BigInt {
     };
     if bits >> 31 != 0 { -n } else { n }
 }
+/// All six triangle vertices use the same unit. Removing powers of two shared
+/// by every coordinate preserves incidence, orientation and rational witnesses.
+fn contact_unit_shift(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> u32 {
+    a.iter()
+        .chain(b)
+        .flatten()
+        .copied()
+        .filter(|&v| v != 0.)
+        .map(|v| ((v.to_bits() >> 23) & 255).saturating_sub(1))
+        .min()
+        .unwrap_or(0)
+}
+
+fn contact_coordinate(value: f32, unit_shift: u32) -> BigInt {
+    if value == 0. {
+        return BigInt::from(0);
+    }
+    let bits = value.to_bits();
+    let exponent = (bits >> 23) & 255;
+    let fraction = bits & 0x7fffff;
+    let significand = if exponent == 0 {
+        fraction
+    } else {
+        fraction | 0x800000
+    };
+    let shift = exponent.saturating_sub(1) - unit_shift;
+    let integer = BigInt::from(significand) << shift as usize;
+    if bits >> 31 != 0 { -integer } else { integer }
+}
+
 pub(crate) fn nondegenerate64(t: [[f64; 3]; 3]) -> bool {
     let t = t.map(|p| p.map(dyadic64));
     icross(&isub(&t[1], &t[0]), &isub(&t[2], &t[0]))
@@ -700,6 +758,7 @@ fn icross(a: &IPoint, b: &IPoint) -> IPoint {
         &a[0] * &b[1] - &a[1] * &b[0],
     ]
 }
+#[cfg(test)]
 fn orient3(a: &IPoint, b: &IPoint, c: &IPoint, p: &IPoint) -> BigInt {
     let n = icross(&isub(b, a), &isub(c, a));
     let d = isub(p, a);
@@ -721,6 +780,7 @@ impl RationalPoint {
 fn zero(v: &BigInt) -> bool {
     *v == BigInt::from(0)
 }
+#[cfg(test)]
 fn axes(t: &[IPoint; 3]) -> [usize; 2] {
     let n = icross(&isub(&t[1], &t[0]), &isub(&t[2], &t[0]));
     if !zero(&n[0]) {
@@ -735,6 +795,7 @@ fn orient2(a: &IPoint, b: &IPoint, c: &RationalPoint, axes: [usize; 2]) -> BigIn
     let [x, y] = axes;
     (&b[x] - &a[x]) * (&c.n[y] - &a[y] * &c.d) - (&b[y] - &a[y]) * (&c.n[x] - &a[x] * &c.d)
 }
+#[cfg(test)]
 fn inside(t: &[IPoint; 3], p: &RationalPoint) -> bool {
     let ax = axes(t);
     let sign = orient2(&t[0], &t[1], &RationalPoint::integer(&t[2]), ax);
@@ -814,15 +875,270 @@ fn segments(p: &IPoint, q: &IPoint, a: &IPoint, b: &IPoint, ax: [usize; 2]) -> V
 // allowed shared vertex/edge is convex too, so all witnesses lie in that simplex
 // iff the entire intersection does. No adjacency pair is skipped wholesale.
 fn illegal_pair(a: &Triangle, b: &Triangle) -> Option<IntersectionKind> {
-    let ta = a.raw.map(|p| p.map(dyadic));
-    let tb = b.raw.map(|p| p.map(dyadic));
-    illegal_integer_pair(&ta, &tb, &a.vertices, &b.vertices)
+    let shared = represented_shared_vertices(a, b);
+    if shared.is_some_and(|masks| projected_separation(a, b, masks)) {
+        return None;
+    }
+    let unit_shift = contact_unit_shift(&a.raw, &b.raw);
+    let coordinates = |p: [f32; 3]| p.map(|v| contact_coordinate(v, unit_shift));
+    let ta = a.raw.map(coordinates);
+    let tb = b.raw.map(coordinates);
+    illegal_integer_pair_impl(&ta, &tb, &a.vertices, &b.vertices, shared)
+}
+
+fn projected_separation(a: &Triangle, b: &Triangle, masks: ([bool; 3], [bool; 3])) -> bool {
+    let (left, right) = masks;
+    touching_shared_simplex(a, b, left, right)
+        || separated_across_shared_edge(a, b, left, right)
+        || separated_projected_triangles(a, b)
+        || supported_by_plane(a, b, right)
+        || supported_by_plane(b, a, left)
+}
+
+/// Strict 3D support confines any intersection to the shared vertices. The
+/// caller supplies binary32 values widened exactly or finite binary64 values
+/// in projection_domain64. For the latter each difference is a multiple of
+/// 2^-252 of magnitude below 2^202. Products of three rounded differences,
+/// cancellation residues and the error bound are all in the normal range
+/// when nonzero. 64*epsilon covers the three differences, products and sums
+/// in each signed term, plus rounding the sum of absolute terms.
+fn supported_by_plane(face: &Triangle, other: &Triangle, shared: [bool; 3]) -> bool {
+    let u = sub(face.p[1], face.p[0]);
+    let v = sub(face.p[2], face.p[0]);
+    let positive = [u[1] * v[2], u[2] * v[0], u[0] * v[1]];
+    let negative = [u[2] * v[1], u[0] * v[2], u[1] * v[0]];
+    let normal = std::array::from_fn(|i| positive[i] - negative[i]);
+    let magnitude = std::array::from_fn(|i| positive[i].abs() + negative[i].abs());
+    let mut side = None;
+    for (k, &on_plane) in shared.iter().enumerate() {
+        if on_plane {
+            continue;
+        }
+        let offset = sub(other.p[k], face.p[0]);
+        let orientation = dot(normal, offset);
+        let bound = 64. * f64::EPSILON * dot(magnitude, offset.map(f64::abs));
+        if orientation.abs() <= bound || side.is_some_and(|s| s != orientation.is_sign_positive()) {
+            return false;
+        }
+        side = Some(orientation.is_sign_positive());
+    }
+    // A certified determinant already proves the supporting face has area.
+    // Preserve exact-witness behavior on degenerate probe triangles as well.
+    side.is_some() && represented_nondegenerate(other)
+}
+
+/// A certificate must use the same geometric simplex as the exact witnesses.
+/// Malformed identities, duplicate triangles and nonfinite inputs defer to them.
+fn represented_shared_vertices(a: &Triangle, b: &Triangle) -> Option<([bool; 3], [bool; 3])> {
+    for t in [a, b] {
+        if t.raw.iter().flatten().any(|v| !v.is_finite()) || t.p != t.raw.map(|p| p.map(f64::from))
+        {
+            return None;
+        }
+    }
+    shared_identity_masks(&a.raw, &b.raw, &a.vertices, &b.vertices)
+}
+
+/// A topological ID may witness legal contact only if both triangles represent
+/// the very same point there. The check works in each caller's actual domain.
+fn shared_identity_masks<P: PartialEq>(
+    a: &[P; 3],
+    b: &[P; 3],
+    av: &[VertexId; 3],
+    bv: &[VertexId; 3],
+) -> Option<([bool; 3], [bool; 3])> {
+    if [av, bv]
+        .iter()
+        .any(|ids| (0..3).any(|i| ids[i + 1..].contains(&ids[i])))
+    {
+        return None;
+    }
+    let mut a_shared = [false; 3];
+    let mut b_shared = [false; 3];
+    for (i, shared) in a_shared.iter_mut().enumerate() {
+        for (j, other_shared) in b_shared.iter_mut().enumerate() {
+            if av[i] == bv[j] {
+                if a[i] != b[j] {
+                    return None;
+                }
+                *shared = true;
+                *other_shared = true;
+            }
+        }
+    }
+    (a_shared.iter().filter(|&&shared| shared).count() < 3).then_some((a_shared, b_shared))
+}
+
+fn represented_nondegenerate(t: &Triangle) -> bool {
+    let u = sub(t.p[1], t.p[0]);
+    let v = sub(t.p[2], t.p[0]);
+    (0..3).any(|axis| projected_orientation(u, v, axis).is_some())
+}
+
+/// Certify the sign of a projected determinant on differences of finite f32
+/// points widened to f64, or binary64 points in the certified exponent range.
+/// The products cannot overflow or underflow. The
+/// error bound covers the input differences, products and final subtraction.
+fn projected_orientation(u: [f64; 3], v: [f64; 3], axis: usize) -> Option<bool> {
+    let x = (axis + 1) % 3;
+    let y = (axis + 2) % 3;
+    let p = u[x] * v[y];
+    let q = u[y] * v[x];
+    let area = p - q;
+    (area.abs() > 16. * f64::EPSILON * (p.abs() + q.abs())).then_some(area.is_sign_positive())
+}
+
+/// If the two opposite vertices are strictly on opposite sides of a plane
+/// through the common edge, the triangles can meet only on that edge.
+/// Projecting to a coordinate pair supplies three such planes. A small or
+/// indeterminate determinant simply leaves the exact witness path in charge.
+fn separated_across_shared_edge(
+    a: &Triangle,
+    b: &Triangle,
+    a_shared: [bool; 3],
+    b_shared: [bool; 3],
+) -> bool {
+    if a_shared.iter().filter(|&&shared| shared).count() != 2 {
+        return false;
+    }
+    // The identity masks ensure that both triangles
+    // have the same two distinct identities at exactly the same positions.
+    let Some(i) = a_shared.iter().position(|&shared| !shared) else {
+        return false;
+    };
+    let Some(j) = b_shared.iter().position(|&shared| !shared) else {
+        return false;
+    };
+    let start = a.p[(i + 1) % 3];
+    let edge = sub(a.p[(i + 2) % 3], start);
+    let u = sub(a.p[i], start);
+    let v = sub(b.p[j], start);
+    (0..3).any(|axis| {
+        matches!(
+            (projected_orientation(edge, u, axis), projected_orientation(edge, v, axis)),
+            (Some(left), Some(right)) if left != right
+        )
+    })
+}
+
+/// Orthogonal projection preserves convex combinations. If a projected edge
+/// strictly separates the other triangle except for matching endpoint IDs, any
+/// 3D intersection is confined to those actual endpoints or their shared edge.
+/// Both projected triangles must have certified nonzero area, so a projected
+/// corner or edge has a unique preimage within its triangle.
+fn separated_projected_triangles(a: &Triangle, b: &Triangle) -> bool {
+    // Largest normal component only chooses a projection. Every sign used by
+    // the certificate is checked independently by projected_orientation.
+    let normal = cross(sub(a.p[1], a.p[0]), sub(a.p[2], a.p[0])).map(f64::abs);
+    let axis = (0..3)
+        .max_by(|&i, &j| normal[i].total_cmp(&normal[j]))
+        .unwrap();
+    let orientation =
+        |t: &Triangle| projected_orientation(sub(t.p[1], t.p[0]), sub(t.p[2], t.p[0]), axis);
+    let (Some(a_inside), Some(b_inside)) = (orientation(a), orientation(b)) else {
+        return false;
+    };
+    for (face, other, inside) in [(a, b, a_inside), (b, a, b_inside)] {
+        for i in 0..3 {
+            let j = (i + 1) % 3;
+            let start = face.p[i];
+            let edge = sub(face.p[j], start);
+            if (0..3).all(|k| {
+                other.vertices[k] == face.vertices[i]
+                    || other.vertices[k] == face.vertices[j]
+                    || projected_orientation(edge, sub(other.p[k], start), axis) == Some(!inside)
+            }) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn touching_shared_simplex(
+    a: &Triangle,
+    b: &Triangle,
+    a_shared: [bool; 3],
+    b_shared: [bool; 3],
+) -> bool {
+    let extreme_is_shared = |t: &Triangle, shared: [bool; 3], axis, value| {
+        (0..3).all(|k| t.p[k][axis] != value || shared[k])
+    };
+    // At touching bounds, every intersection lies on the supporting coordinate
+    // plane. Its section of either triangle is exactly the convex hull of that
+    // triangle's extreme vertices. If these all belong to the allowed shared
+    // vertex/edge, every possible contact is allowed. No epsilon is used.
+    let touching = (0..3).any(|axis| {
+        [
+            (a.bounds.high[axis], b.bounds.low[axis]),
+            (a.bounds.low[axis], b.bounds.high[axis]),
+        ]
+        .into_iter()
+        .any(|(x, y)| {
+            x == y
+                && (extreme_is_shared(a, a_shared, axis, x)
+                    || extreme_is_shared(b, b_shared, axis, y))
+        })
+    });
+    touching && represented_nondegenerate(a) && represented_nondegenerate(b)
+}
+/// Exact data shared by all witnesses against one triangle within a pair.
+/// The projection orientation is the corresponding component of its normal:
+/// cyclic axes [1,2], [2,0], [0,1] preserve that component's sign exactly.
+struct ContactPlane {
+    normal: IPoint,
+    axes: [usize; 2],
+    positive_orientation: bool,
+}
+impl ContactPlane {
+    fn new(t: &[IPoint; 3]) -> Self {
+        let normal = icross(&isub(&t[1], &t[0]), &isub(&t[2], &t[0]));
+        let axis = if !zero(&normal[0]) {
+            0
+        } else if !zero(&normal[1]) {
+            1
+        } else {
+            2
+        };
+        let positive_orientation = normal[axis] > BigInt::from(0);
+        let axes = match axis {
+            0 => [1, 2],
+            1 => [2, 0],
+            _ => [0, 1],
+        };
+        Self {
+            normal,
+            axes,
+            positive_orientation,
+        }
+    }
+    fn side(&self, origin: &IPoint, p: &IPoint) -> BigInt {
+        let d = isub(p, origin);
+        (&self.normal[0] * &d[0] + &self.normal[1] * &d[1]) + &self.normal[2] * &d[2]
+    }
+    fn contains(&self, t: &[IPoint; 3], p: &RationalPoint) -> bool {
+        (0..3).all(|k| {
+            let s = orient2(&t[k], &t[(k + 1) % 3], p, self.axes);
+            zero(&s) || (s > BigInt::from(0)) == self.positive_orientation
+        })
+    }
 }
 fn illegal_integer_pair(
     ta: &[IPoint; 3],
     tb: &[IPoint; 3],
     a_vertices: &[VertexId; 3],
     b_vertices: &[VertexId; 3],
+) -> Option<IntersectionKind> {
+    let shared = shared_identity_masks(ta, tb, a_vertices, b_vertices);
+    illegal_integer_pair_impl(ta, tb, a_vertices, b_vertices, shared)
+}
+
+fn illegal_integer_pair_impl(
+    ta: &[IPoint; 3],
+    tb: &[IPoint; 3],
+    a_vertices: &[VertexId; 3],
+    b_vertices: &[VertexId; 3],
+    shared_masks: Option<([bool; 3], [bool; 3])>,
 ) -> Option<IntersectionKind> {
     let shared = a_vertices
         .iter()
@@ -833,13 +1149,35 @@ fn illegal_integer_pair(
     if shared.len() == 3 {
         return Some(IntersectionKind::DuplicateTriangle);
     }
-    let coplanar = tb.iter().all(|p| zero(&orient3(&ta[0], &ta[1], &ta[2], p)));
+    let a_plane = ContactPlane::new(ta);
+    let b_plane = ContactPlane::new(tb);
+    let a_sides: [BigInt; 3] = std::array::from_fn(|k| b_plane.side(&tb[0], &ta[k]));
+    if let Some((a_shared, _)) = shared_masks
+        && a_plane.normal.iter().any(|v| !zero(v))
+        && b_plane.normal.iter().any(|v| !zero(v))
+        && supported_shared_simplex(&a_sides, a_shared)
+    {
+        return None;
+    }
+    let b_sides: [BigInt; 3] = std::array::from_fn(|k| a_plane.side(&ta[0], &tb[k]));
+    if let Some((_, b_shared)) = shared_masks
+        && a_plane.normal.iter().any(|v| !zero(v))
+        && b_plane.normal.iter().any(|v| !zero(v))
+        && supported_shared_simplex(&b_sides, b_shared)
+    {
+        return None;
+    }
+    let coplanar = b_sides.iter().all(zero);
     let bad = |p: &RationalPoint| !allowed(p, &shared);
-    for (first, second) in [(ta, tb), (tb, ta)] {
-        for p in first {
-            if zero(&orient3(&second[0], &second[1], &second[2], p)) {
+    // Preserve the original witness order; only exact repeated calculations are
+    // shared. Each endpoint's plane sign also serves both incident edges.
+    for (first, second, sides, plane) in
+        [(ta, tb, &a_sides, &b_plane), (tb, ta, &b_sides, &a_plane)]
+    {
+        for (k, p) in first.iter().enumerate() {
+            if zero(&sides[k]) {
                 let p = RationalPoint::integer(p);
-                if inside(second, &p) && bad(&p) {
+                if plane.contains(second, &p) && bad(&p) {
                     return Some(kind(coplanar, shared.len()));
                 }
             }
@@ -847,26 +1185,45 @@ fn illegal_integer_pair(
         for k in 0..3 {
             let p = &first[k];
             let q = &first[(k + 1) % 3];
-            let sp = orient3(&second[0], &second[1], &second[2], p);
-            let sq = orient3(&second[0], &second[1], &second[2], q);
-            if zero(&sp) && zero(&sq) {
-                let ax = axes(second);
+            let sp = &sides[k];
+            let sq = &sides[(k + 1) % 3];
+            if zero(sp) && zero(sq) {
                 for j in 0..3 {
-                    for hit in segments(p, q, &second[j], &second[(j + 1) % 3], ax) {
+                    for hit in segments(p, q, &second[j], &second[(j + 1) % 3], plane.axes) {
                         if bad(&hit) {
                             return Some(kind(coplanar, shared.len()));
                         }
                     }
                 }
-            } else if !zero(&sp) && !zero(&sq) && (sp > BigInt::from(0)) != (sq > BigInt::from(0)) {
-                let hit = segment_plane(p, q, &sp, &sq);
-                if inside(second, &hit) && bad(&hit) {
+            } else if !zero(sp) && !zero(sq) && (sp > &BigInt::from(0)) != (sq > &BigInt::from(0)) {
+                let hit = segment_plane(p, q, sp, sq);
+                if plane.contains(second, &hit) && bad(&hit) {
                     return Some(kind(coplanar, shared.len()));
                 }
             }
         }
     }
     None
+}
+
+fn supported_shared_simplex(sides: &[BigInt; 3], shared: [bool; 3]) -> bool {
+    let mut sign = None;
+    for (side, shared) in sides.iter().zip(shared) {
+        if zero(side) {
+            if !shared {
+                return false;
+            }
+        } else {
+            let positive = side > &BigInt::from(0);
+            if sign.is_some_and(|sign| sign != positive) {
+                return false;
+            }
+            sign = Some(positive);
+        }
+    }
+    // With a strict side, the triangle-plane intersection is empty or exactly
+    // the convex hull of its zero-side vertices, all in the shared simplex.
+    sign.is_some()
 }
 fn kind(coplanar: bool, shared: usize) -> IntersectionKind {
     if shared > 0 {
@@ -881,21 +1238,11 @@ fn kind(coplanar: bool, shared: usize) -> IntersectionKind {
 /// after the cap is reached; one diagnostic already proves rejection. Exceeding
 /// the broadphase pair budget is an explicit Unsupported error, never a pass.
 pub fn check_intersections(mesh: &PolyMesh) -> Result<Vec<IntersectionDiagnostic>, ModelError> {
+    let _timing = crate::stage_timing::Stage::new("exact_intersections");
     let index = SpatialIndex::new(mesh)?;
-    let mut diagnostics = Vec::new();
-    index.visit_pairs(|a, b| {
-        if let Some(kind) = illegal_pair(&index.triangles[a], &index.triangles[b]) {
-            diagnostics.push(IntersectionDiagnostic {
-                faces: [index.triangles[a].face, index.triangles[b].face],
-                triangles: [a, b],
-                kind,
-            });
-        }
-        diagnostics.len() >= MAX_DIAGNOSTICS
-    })?;
-    diagnostics.sort_by_key(|d| d.triangles);
-    Ok(diagnostics)
+    index.intersections()
 }
+
 pub fn reject_intersections(mesh: &PolyMesh) -> Result<(), ModelError> {
     let diagnostics = check_intersections(mesh)?;
     if diagnostics.is_empty() {
@@ -905,6 +1252,336 @@ pub fn reject_intersections(mesh: &PolyMesh) -> Result<(), ModelError> {
             diagnostics,
             candidate_next_id: mesh.next_id,
         })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct ContactTriangleIdentity {
+    vertices: [VertexId; 3],
+    positions: [[u32; 3]; 3],
+}
+impl ContactTriangleIdentity {
+    fn of(triangle: &Triangle) -> Self {
+        Self {
+            vertices: triangle.vertices,
+            positions: triangle.raw.map(|p| p.map(f32::to_bits)),
+        }
+    }
+}
+
+/// Operation-local proof of successful represented-surface contact validation.
+/// An empty proof certifies nothing. Only a successful complete candidate check
+/// can populate it; callers retain the result only when accepting that candidate.
+#[derive(Clone, Default)]
+pub(crate) struct ValidatedContactSurface {
+    triangles: std::collections::BTreeMap<(FaceId, usize), ContactTriangleIdentity>,
+}
+impl ValidatedContactSurface {
+    /// Exact count from this certificate's complete validated triangulation.
+    /// Every physical triangle has one distinct (face, ordinal) entry.
+    pub(crate) fn triangle_count(&self) -> usize {
+        self.triangles.len()
+    }
+
+    pub(crate) fn validate_candidate(&self, mesh: &PolyMesh) -> Result<Self, ModelError> {
+        self.validate_surface(mesh, false)
+    }
+
+    /// A triangulated source copy assigns fresh face IDs without changing its
+    /// physical triangles. Match those identities injectively: a duplicated
+    /// triangle must not spend the same certified triangle twice.
+    pub(crate) fn validate_triangulated_copy(&self, mesh: &PolyMesh) -> Result<Self, ModelError> {
+        self.validate_surface(mesh, true)
+    }
+
+    fn validate_surface(&self, mesh: &PolyMesh, rekey: bool) -> Result<Self, ModelError> {
+        // Keep validate's attribute ordering and the complete structural,
+        // triangulation, precision, resource and BVH checks for every candidate.
+        mesh.game_attributes.validate(mesh)?;
+        let index = SpatialIndex::new(mesh)?;
+        let mut available = std::collections::BTreeMap::<&ContactTriangleIdentity, usize>::new();
+        if rekey {
+            for identity in self.triangles.values() {
+                *available.entry(identity).or_default() += 1;
+            }
+        }
+        let mut ordinals = std::collections::BTreeMap::<FaceId, usize>::new();
+        let mut triangles = std::collections::BTreeMap::new();
+        let mut unchanged = Vec::with_capacity(index.triangles.len());
+        for triangle in &index.triangles {
+            let ordinal = ordinals.entry(triangle.face).or_default();
+            let key = (triangle.face, *ordinal);
+            *ordinal += 1;
+            let identity = ContactTriangleIdentity::of(triangle);
+            unchanged.push(if rekey {
+                available.get_mut(&identity).is_some_and(|remaining| {
+                    if *remaining == 0 {
+                        false
+                    } else {
+                        *remaining -= 1;
+                        true
+                    }
+                })
+            } else {
+                self.triangles.get(&key) == Some(&identity)
+            });
+            triangles.insert(key, identity);
+        }
+        let mut diagnostics = Vec::new();
+        index.visit_pairs(|a, b| {
+            // The identity matching is injective and fixes every input to illegal_pair.
+            // Both unchanged triangles belonged to the certified legal surface,
+            // with the same bounds and allowed shared simplex. Continue visiting
+            // every pair so traversal order and the broadphase budget stay exact.
+            if !(unchanged[a] && unchanged[b])
+                && let Some(kind) = illegal_pair(&index.triangles[a], &index.triangles[b])
+            {
+                diagnostics.push(IntersectionDiagnostic {
+                    faces: [index.triangles[a].face, index.triangles[b].face],
+                    triangles: [a, b],
+                    kind,
+                });
+            }
+            diagnostics.len() >= MAX_DIAGNOSTICS
+        })?;
+        diagnostics.sort_by_key(|d| d.triangles);
+        if diagnostics.is_empty() {
+            Ok(Self { triangles })
+        } else {
+            Err(ModelError::Intersection {
+                diagnostics,
+                candidate_next_id: mesh.next_id,
+            })
+        }
+    }
+}
+
+#[cfg(test)]
+mod contact_certificate_tests {
+    use super::*;
+
+    fn import(source: &str) -> PolyMesh {
+        crate::obj::import_obj(source, &crate::obj::ImportOptions::default(), 1)
+            .unwrap()
+            .mesh
+    }
+
+    #[test]
+    fn certified_triangle_count_matches_validated_physical_surfaces() {
+        use crate::profile::{Profile, ProfileHole, ProfileShape};
+        let triangle = import("v 0 0 0\nv 2 0 0\nv 0 2 0\nf 1 2 3\n");
+        let quad = import("v 0 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4\n");
+        let concave = import("v 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 1 2 3 4 5\n");
+        let mut folded = quad.clone();
+        let face = *folded.faces.keys().next().unwrap();
+        let vertex = folded.faces[&face].vertices[2];
+        folded.vertices.get_mut(&vertex).unwrap()[2] = 0.5;
+        folded.faces.get_mut(&face).unwrap().quad_diagonal = Some(crate::QuadDiagonal::OneThree);
+        folded
+            .game_attributes
+            .uv1
+            .insert(face, vec![[0.25, 0.75]; 4]);
+        folded
+            .game_attributes
+            .colors
+            .insert(face, vec![[1., 0.5, 0.25, 1.]; 4]);
+        let holed = crate::evaluate_reference(
+            &crate::plan(
+                &PolyMesh::default(),
+                &crate::Operation::Primitive(crate::Primitive::Profile {
+                    profile: Profile {
+                        outer: ProfileShape::Rectangle {
+                            center: [0.; 2],
+                            size: [4.; 2],
+                        },
+                        holes: vec![ProfileHole {
+                            name: "opening".into(),
+                            shape: ProfileShape::Rectangle {
+                                center: [0.; 2],
+                                size: [2.; 2],
+                            },
+                        }],
+                    },
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let empty = ValidatedContactSurface::default();
+        assert_eq!(empty.triangle_count(), 0);
+        for (mesh, expected) in [
+            (PolyMesh::default(), 0),
+            (triangle, 1),
+            (quad, 2),
+            (concave, 3),
+            (folded, 2),
+            (holed, 8),
+        ] {
+            let before = mesh.clone();
+            let proof = empty.validate_candidate(&mesh).unwrap();
+            assert_eq!(proof.triangle_count(), expected);
+            assert_eq!(
+                proof.triangle_count(),
+                crate::triangulate(&mesh).unwrap().mesh.triangles.len()
+            );
+            let next = proof.validate_candidate(&mesh).unwrap();
+            assert_eq!(next.triangle_count(), expected);
+            let rekeyed = proof.validate_triangulated_copy(&mesh).unwrap();
+            assert_eq!(rekeyed.triangle_count(), expected);
+            assert_eq!(mesh, before);
+            assert_eq!(empty.triangle_count(), 0);
+        }
+    }
+
+    fn assert_intersection_parity(proof: &ValidatedContactSurface, mesh: &PolyMesh) {
+        match (crate::validate(mesh), proof.validate_candidate(mesh)) {
+            (
+                Err(ModelError::Intersection {
+                    diagnostics: expected,
+                    candidate_next_id: expected_next,
+                }),
+                Err(ModelError::Intersection {
+                    diagnostics: actual,
+                    candidate_next_id: actual_next,
+                }),
+            ) => {
+                assert_eq!(actual, expected);
+                assert_eq!(actual_next, expected_next);
+            }
+            (expected, actual) => panic!(
+                "expected identical intersection rejection; full={:?}, certified={:?}",
+                expected,
+                actual.map(|_| ())
+            ),
+        }
+    }
+
+    #[test]
+    fn empty_certificate_checks_contacts_and_rejected_candidates_do_not_seed_it() {
+        let mesh =
+            import("v 0 0 0\nv 2 0 0\nv 0 2 0\nv 3 0 1\nv 4 0 1\nv 3 1 1\nf 1 2 3\nf 4 5 6\n");
+        let empty = ValidatedContactSurface::default();
+        let proof = empty.validate_candidate(&mesh).unwrap();
+        proof.validate_candidate(&mesh).unwrap();
+        let mut candidate = mesh.clone();
+        let vertices = candidate.faces.values().nth(1).unwrap().vertices.clone();
+        for (v, p) in
+            vertices
+                .into_iter()
+                .zip([[0.25, 0.25, -1.0], [0.75, 0.25, 1.0], [0.25, 0.75, 1.0]])
+        {
+            candidate.vertices.insert(v, p);
+        }
+        assert_intersection_parity(&empty, &candidate);
+        assert!(empty.triangles.is_empty());
+        assert_intersection_parity(&proof, &candidate);
+        assert_intersection_parity(&proof, &candidate);
+        assert_eq!(
+            proof.triangles,
+            proof.validate_candidate(&mesh).unwrap().triangles
+        );
+    }
+
+    #[test]
+    fn certificate_rechecks_changed_vertex_ids_at_identical_positions() {
+        let mut mesh = import("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nf 1 3 4\n");
+        let proof = ValidatedContactSurface::default()
+            .validate_candidate(&mesh)
+            .unwrap();
+        let first = mesh.faces.values().next().unwrap().vertices.clone();
+        let face = *mesh.faces.keys().nth(1).unwrap();
+        let mut vertices = mesh.faces[&face].vertices.clone();
+        for v in &mut vertices {
+            if first.contains(v) {
+                let replacement = VertexId(mesh.next_id);
+                mesh.next_id += 1;
+                mesh.vertices.insert(replacement, mesh.vertices[v]);
+                *v = replacement;
+            }
+        }
+        mesh.faces.get_mut(&face).unwrap().vertices = vertices;
+        crate::rebuild_edges(&mut mesh).unwrap();
+        // The shared geometric edge is now contact between different IDs, so
+        // the formerly allowed simplex must no longer exempt the intersection.
+        assert_intersection_parity(&proof, &mesh);
+    }
+
+    #[test]
+    fn certificate_rechecks_changed_declared_quad_diagonal() {
+        let mut mesh = import(
+            "v 0 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nv 0.875 0.875 0.125\nv 1.5 0.875 0.125\nv 0.875 1.5 0.125\nf 1 2 3 4\nf 5 6 7\n",
+        );
+        let face = *mesh.faces.keys().next().unwrap();
+        let raised = mesh.faces[&face].vertices[2];
+        mesh.vertices.get_mut(&raised).unwrap()[2] = 1.0;
+        mesh.faces.get_mut(&face).unwrap().quad_diagonal = Some(crate::QuadDiagonal::ZeroTwo);
+        let proof = ValidatedContactSurface::default()
+            .validate_candidate(&mesh)
+            .unwrap();
+        // The alternate physical surface intersects the separate small triangle,
+        // despite retaining every face ID, vertex ID and source coordinate.
+        mesh.faces.get_mut(&face).unwrap().quad_diagonal = Some(crate::QuadDiagonal::OneThree);
+        assert_intersection_parity(&proof, &mesh);
+    }
+
+    #[test]
+    fn unchanged_contact_proof_still_checks_attributes_and_topology() {
+        let mesh = import("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        let proof = ValidatedContactSurface::default()
+            .validate_candidate(&mesh)
+            .unwrap();
+        let mut bad_attributes = mesh.clone();
+        let face = *mesh.faces.keys().next().unwrap();
+        bad_attributes.game_attributes.uv1.insert(face, vec![]);
+        let mut bad_topology = mesh.clone();
+        bad_topology.next_id = 0;
+        for candidate in [bad_attributes, bad_topology] {
+            let expected = crate::validate(&candidate).unwrap_err();
+            let actual = proof.validate_candidate(&candidate).err().unwrap();
+            assert_eq!(format!("{actual:?}"), format!("{expected:?}"));
+        }
+    }
+
+    #[test]
+    fn triangulated_copy_certificate_rekeys_exact_physical_triangles() {
+        let source = import("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nf 1 3 4\n");
+        let proof = ValidatedContactSurface::default()
+            .validate_candidate(&source)
+            .unwrap();
+        let mut renamed = source.clone();
+        renamed.faces.clear();
+        for face in source.faces.values() {
+            let id = FaceId(crate::alloc(&mut renamed).unwrap());
+            renamed.faces.insert(id, face.clone());
+        }
+        crate::validate(&renamed).unwrap();
+        let rekeyed = proof.validate_triangulated_copy(&renamed).unwrap();
+        assert_ne!(proof.triangles, rekeyed.triangles);
+        let full = ValidatedContactSurface::default()
+            .validate_candidate(&renamed)
+            .unwrap();
+        assert_eq!(rekeyed.triangles, full.triangles);
+        assert_eq!(
+            rekeyed.triangles,
+            rekeyed.validate_candidate(&renamed).unwrap().triangles
+        );
+    }
+
+    #[test]
+    fn triangulated_copy_certificate_cannot_reuse_one_triangle_for_duplicates() {
+        let mut mesh = import("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        let proof = ValidatedContactSurface::default()
+            .validate_candidate(&mesh)
+            .unwrap();
+        let duplicate = mesh.faces.values().next().unwrap().clone();
+        let id = FaceId(crate::alloc(&mut mesh).unwrap());
+        mesh.faces.insert(id, duplicate);
+        let expected = crate::validate(&mesh).unwrap_err();
+        let actual = proof.validate_triangulated_copy(&mesh).err().unwrap();
+        // The structural triangle validator rejects this duplicate before
+        // contact matching. Rekeying must preserve that exact rejection too.
+        assert!(matches!(expected, ModelError::Invalid(_)));
+        assert_eq!(format!("{actual:?}"), format!("{expected:?}"));
     }
 }
 
@@ -951,11 +1628,7 @@ pub(crate) fn reject_intersections_with_positions(
             count,
         ))
     };
-    let precise = index
-        .triangles
-        .iter()
-        .map(|t| t.p.map(|p| p.map(dyadic64)))
-        .collect::<Vec<_>>();
+    let precise = contact_triangles64(&index.triangles);
     for triangle in &precise {
         if icross(
             &isub(&triangle[1], &triangle[0]),
@@ -967,31 +1640,7 @@ pub(crate) fn reject_intersections_with_positions(
             return Err(invalid("ideal surface contains a degenerate triangle"));
         }
     }
-    let mut diagnostics = Vec::new();
-    index.visit_pairs(|a, b| {
-        if let Some(kind) = illegal_integer_pair(
-            &precise[a],
-            &precise[b],
-            &index.triangles[a].vertices,
-            &index.triangles[b].vertices,
-        ) {
-            diagnostics.push(IntersectionDiagnostic {
-                faces: [index.triangles[a].face, index.triangles[b].face],
-                triangles: [a, b],
-                kind,
-            });
-        }
-        diagnostics.len() >= MAX_DIAGNOSTICS
-    })?;
-    diagnostics.sort_by_key(|d| d.triangles);
-    if diagnostics.is_empty() {
-        Ok(())
-    } else {
-        Err(ModelError::Intersection {
-            diagnostics,
-            candidate_next_id: mesh.next_id,
-        })
-    }
+    check_binary64_pairs(&index, &precise, mesh.next_id)
 }
 
 /// Exact bounded contact validation of canonical binary64 triangles. Geometry
@@ -1029,11 +1678,7 @@ pub(crate) fn reject_precise_triangles(
         nodes,
         root,
     };
-    let precise = index
-        .triangles
-        .iter()
-        .map(|t| t.p.map(|p| p.map(dyadic64)))
-        .collect::<Vec<_>>();
+    let precise = contact_triangles64(&index.triangles);
     for triangle in &precise {
         if icross(
             &isub(&triangle[1], &triangle[0]),
@@ -1045,13 +1690,52 @@ pub(crate) fn reject_precise_triangles(
             return Err(invalid("precise surface contains a degenerate triangle"));
         }
     }
+    check_binary64_pairs(&index, &precise, mesh.next_id)
+}
+
+/// Finite coordinates with unbiased exponents in [-200, 200] (and zero).
+/// Each is an exact multiple of 2^-252, and differences have magnitude <2^202.
+/// Nonzero products of differences, their error bounds, and any nonzero
+/// cancellation remainder all fit normal binary64. This lets the existing
+/// conservative projected determinant filter certify signs in the authored
+/// domain. Subnormals and extreme exponents retain the integer witnesses.
+fn projection_domain64(t: &Triangle) -> bool {
+    t.p.iter().flatten().all(|v| {
+        let exponent = (v.to_bits() >> 52) & 0x7ff;
+        *v == 0. || (823..=1223).contains(&exponent)
+    })
+}
+
+fn binary64_pair(
+    a: &Triangle,
+    b: &Triangle,
+    ta: &[IPoint; 3],
+    tb: &[IPoint; 3],
+    filtered: bool,
+) -> Option<IntersectionKind> {
+    let shared = shared_identity_masks(&a.p, &b.p, &a.vertices, &b.vertices);
+    if filtered && shared.is_some_and(|masks| projected_separation(a, b, masks)) {
+        return None;
+    }
+    illegal_integer_pair_impl(ta, tb, &a.vertices, &b.vertices, shared)
+}
+
+fn check_binary64_pairs(
+    index: &SpatialIndex,
+    precise: &[[IPoint; 3]],
+    candidate_next_id: u64,
+) -> Result<(), ModelError> {
+    // This guard is a property of the actual binary64 coordinates. A single
+    // out-of-range ordinate keeps the full surface on the integer path.
+    let filtered = index.triangles.iter().all(projection_domain64);
     let mut diagnostics = Vec::new();
     index.visit_pairs(|a, b| {
-        if let Some(kind) = illegal_integer_pair(
+        if let Some(kind) = binary64_pair(
+            &index.triangles[a],
+            &index.triangles[b],
             &precise[a],
             &precise[b],
-            &index.triangles[a].vertices,
-            &index.triangles[b].vertices,
+            filtered,
         ) {
             diagnostics.push(IntersectionDiagnostic {
                 faces: [index.triangles[a].face, index.triangles[b].face],
@@ -1067,9 +1751,47 @@ pub(crate) fn reject_precise_triangles(
     } else {
         Err(ModelError::Intersection {
             diagnostics,
-            candidate_next_id: mesh.next_id,
+            candidate_next_id,
         })
     }
+}
+
+/// Both contact validators prepare their triangles once, so every pair must
+/// use a common unit. All nonzero coordinates are exact multiples of this
+/// power of two. Incidence and degeneracy depend only on signs and equality.
+fn contact_triangles64(triangles: &[Triangle]) -> Vec<[IPoint; 3]> {
+    let shift = common_dyadic_shift64(triangles.iter().flat_map(|t| t.p.iter().flatten()));
+    triangles
+        .iter()
+        .map(|t| t.p.map(|p| p.map(|v| scaled_dyadic64(v, shift))))
+        .collect()
+}
+
+/// All supplied binary64 coordinates use one exact integer scale. Ignoring
+/// either sign of zero keeps it valid for translated and subnormal geometry.
+pub(crate) fn common_dyadic_shift64<'a>(values: impl Iterator<Item = &'a f64>) -> u64 {
+    values
+        .filter(|&&value| value != 0.)
+        .map(|value| ((value.to_bits() >> 52) & 2047).saturating_sub(1))
+        .min()
+        .unwrap_or(0)
+}
+
+pub(crate) fn scaled_dyadic64(value: f64, unit_shift: u64) -> BigInt {
+    if value == 0. {
+        return BigInt::from(0);
+    }
+    let bits = value.to_bits();
+    let exponent = (bits >> 52) & 2047;
+    let fraction = bits & 0x000f_ffff_ffff_ffff;
+    let mantissa = if exponent == 0 {
+        fraction
+    } else {
+        fraction | (1u64 << 52)
+    };
+    let shift = exponent.saturating_sub(1) - unit_shift;
+    let integer = BigInt::from(mantissa) << shift as usize;
+    if bits >> 63 != 0 { -integer } else { integer }
 }
 
 // Finite f64 coordinates represented exactly in integer units of 2^-1074.
@@ -1162,5 +1884,708 @@ mod ideal_surface_tests {
             mesh.vertices[&first.vertices[0]].map(f64::from),
         )]);
         assert!(reject_intersections_with_positions(&mesh, &collapsed).is_err());
+    }
+}
+
+#[cfg(test)]
+mod pair_preparation_tests {
+    use super::*;
+
+    fn represented_triangle(raw: [[f32; 3]; 3], vertices: [VertexId; 3]) -> Triangle {
+        let p = raw.map(|p| p.map(f64::from));
+        Triangle {
+            raw,
+            p,
+            vertices,
+            face: FaceId(1),
+            bounds: Bounds::triangle(p),
+        }
+    }
+
+    #[test]
+    fn prepared_binary64_contact_coordinates_share_one_exact_unit_across_triangles() {
+        let mut seed = 0xb0d4_982c_381e_dac1;
+        for case in 0..1024 {
+            let mut t = represented_triangle([[0.; 3]; 3], [VertexId(1), VertexId(2), VertexId(3)]);
+            let make_point = |seed: &mut u64| {
+                std::array::from_fn(|_| {
+                    let bits = next(seed);
+                    let exponent = if case % 2 == 0 {
+                        case * 2
+                    } else {
+                        (bits >> 19) % 2047
+                    };
+                    f64::from_bits((bits & 0x800f_ffff_ffff_ffff) | (exponent << 52))
+                })
+            };
+            t.p = std::array::from_fn(|_| make_point(&mut seed));
+            let mut other =
+                represented_triangle([[0.; 3]; 3], [VertexId(4), VertexId(5), VertexId(6)]);
+            other.p = std::array::from_fn(|_| make_point(&mut seed));
+            t.p[0][1] = -0.;
+            if case % 7 == 0 {
+                other.p[2] = [f64::from_bits(1), -f64::MAX, f64::MIN_POSITIVE];
+            }
+            let triangles = [t, other];
+            let actual = contact_triangles64(&triangles);
+            // The unit ratio can be recovered independently from any nonzero
+            // coordinate; every other coordinate must obey that same ratio.
+            let mut ratio = None;
+            for (triangle, prepared) in triangles.iter().zip(actual) {
+                for (&point, integer) in triangle.p.iter().flatten().zip(prepared.iter().flatten())
+                {
+                    let full = dyadic64(point);
+                    if point != 0. && ratio.is_none() {
+                        assert!(!zero(integer));
+                        let factor = &full / integer;
+                        assert!(factor > BigInt::from(0));
+                        ratio = Some(factor);
+                    }
+                    if let Some(factor) = &ratio {
+                        assert_eq!(integer * factor, full);
+                    } else {
+                        assert!(zero(integer) && zero(&full));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn contact_units_reconstruct_full_range_coordinates_bit_exactly() {
+        let mut seed = 0x81e5_165d_8a00_129b;
+        for i in 0..1024 {
+            let mut coordinate = || {
+                let bits = next(&mut seed) as u32;
+                let exponent = if i % 2 == 0 {
+                    i % 255
+                } else {
+                    (bits >> 11) % 255
+                };
+                f32::from_bits((bits & 0x807f_ffff) | (exponent << 23))
+            };
+            let mut a = std::array::from_fn(|_| std::array::from_fn(|_| coordinate()));
+            let mut b = std::array::from_fn(|_| std::array::from_fn(|_| coordinate()));
+            a[0][0] = -0.;
+            b[0][0] = 0.;
+            if i % 11 == 0 {
+                a[1] = [f32::from_bits(1), f32::MIN_POSITIVE, -f32::MAX];
+            }
+            let shift = contact_unit_shift(&a, &b);
+            for &value in a.iter().chain(&b).flatten() {
+                assert_eq!(
+                    contact_coordinate(value, shift) << shift as usize,
+                    dyadic(value)
+                );
+            }
+        }
+        assert_eq!(contact_unit_shift(&[[0.; 3]; 3], &[[-0.; 3]; 3]), 0);
+        assert_eq!(contact_unit_shift(&[[1.; 3]; 3], &[[-0.; 3]; 3]), 126);
+    }
+
+    fn compare_represented(a: &Triangle, b: &Triangle) {
+        let expected = legacy_illegal_integer_pair(
+            &a.raw.map(|p| p.map(dyadic)),
+            &b.raw.map(|p| p.map(dyadic)),
+            &a.vertices,
+            &b.vertices,
+        );
+        assert_eq!(
+            illegal_pair(a, b),
+            expected,
+            "a={:?}, b={:?}, av={:?}, bv={:?}",
+            a.raw,
+            b.raw,
+            a.vertices,
+            b.vertices
+        );
+    }
+
+    #[test]
+    fn planar_supporting_edges_require_strict_separation_except_shared_endpoints() {
+        for axis in 0..3 {
+            let flat = |u, v| {
+                let mut p = [0.; 3];
+                p[axis] = -0.;
+                p[(axis + 1) % 3] = u;
+                p[(axis + 2) % 3] = v;
+                p
+            };
+            let tri = |points: [(f32, f32); 3], ids: [u64; 3]| {
+                represented_triangle(points.map(|(u, v)| flat(u, v)), ids.map(VertexId))
+            };
+            let a = tri([(0., 0.), (4., 0.), (0., 4.)], [1, 2, 3]);
+            for (coords, ids, separated) in [
+                ([(3., 2.), (2., 3.), (4., 4.)], [4, 5, 6], true),
+                ([(0., 4.), (3., 2.), (4., 4.)], [3, 5, 6], true),
+                ([(0., 4.), (4., 0.), (4., 4.)], [3, 2, 6], true),
+                ([(0., 4.), (4., 0.), (4., 4.)], [3, 5, 6], false),
+                ([(2., 2.), (2., 3.), (4., 4.)], [4, 5, 6], false),
+                ([(1., 1.), (2., 3.), (4., 4.)], [4, 5, 6], false),
+                ([(2., 2.), (2., 2.), (4., 4.)], [4, 5, 6], false),
+            ] {
+                for reverse in [false, true] {
+                    let mut coords = coords;
+                    let mut ids = ids;
+                    if reverse {
+                        coords.swap(0, 2);
+                        ids.swap(0, 2);
+                    }
+                    let b = tri(coords, ids);
+                    assert_eq!(separated_projected_triangles(&a, &b), separated);
+                    assert_eq!(separated_projected_triangles(&b, &a), separated);
+                    compare_represented(&a, &b);
+                    compare_represented(&b, &a);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn oblique_projection_only_accepts_disjoint_interiors_and_verified_identities() {
+        for axis in 0..3 {
+            let lift = |u: f32, v: f32, h: f32| {
+                let mut p = [0.; 3];
+                p[axis] = u * 0.125 + v * 0.25 + h;
+                p[(axis + 1) % 3] = u;
+                p[(axis + 2) % 3] = v;
+                p
+            };
+            let tri = |xyz: [(f32, f32, f32); 3], ids: [u64; 3]| {
+                represented_triangle(xyz.map(|(u, v, h)| lift(u, v, h)), ids.map(VertexId))
+            };
+            let a = tri([(0., 0., 0.), (4., 0., 0.), (0., 4., 0.)], [1, 2, 3]);
+            for (points, ids, certified) in [
+                ([(3., 2., 0.), (2., 3., 0.), (4., 4., 0.)], [4, 5, 6], true),
+                (
+                    [(3., 2., 0.25), (2., 3., -0.5), (4., 4., 0.)],
+                    [4, 5, 6],
+                    true,
+                ),
+                (
+                    [(4., 0., 0.), (0., 4., 0.), (4., 4., 0.25)],
+                    [2, 3, 6],
+                    true,
+                ),
+                (
+                    [(4., 0., 0.), (0., 4., 0.), (4., 4., 0.25)],
+                    [2, 5, 6],
+                    false,
+                ),
+                (
+                    [(1., 1., 0.25), (2., 3., -0.5), (4., 4., 0.)],
+                    [4, 5, 6],
+                    false,
+                ),
+            ] {
+                let b = tri(points, ids);
+                assert_eq!(separated_projected_triangles(&a, &b), certified);
+                compare_represented(&a, &b);
+                compare_represented(&b, &a);
+            }
+        }
+    }
+
+    #[test]
+    fn represented_certificates_match_exact_witnesses_on_exhaustive_small_grids() {
+        for points in [
+            (0..8)
+                .map(|i| [(i & 1) as f32, ((i >> 1) & 1) as f32, ((i >> 2) & 1) as f32])
+                .collect::<Vec<_>>(),
+            (0..6)
+                .map(|i| [(i % 3) as f32, (i / 3) as f32, 0.])
+                .collect(),
+        ] {
+            let mut triangles = Vec::new();
+            for i in 0..points.len() {
+                for j in i + 1..points.len() {
+                    for k in j + 1..points.len() {
+                        triangles.push(represented_triangle(
+                            [points[i], points[j], points[k]],
+                            [VertexId(i as u64), VertexId(j as u64), VertexId(k as u64)],
+                        ));
+                    }
+                }
+            }
+            for a in &triangles {
+                for b in &triangles {
+                    compare_represented(a, b);
+                    let disjoint =
+                        represented_triangle(b.raw, b.vertices.map(|id| VertexId(id.0 + 10)));
+                    compare_represented(a, &disjoint);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn represented_certificates_match_exact_extreme_and_malformed_cases() {
+        let mut seed = 0xc302_39dc_7bad_b1de;
+        for case in 0..1024 {
+            let exponent = [-140, -100, -30, 0, 30, 100][case % 6];
+            let mut point = || {
+                std::array::from_fn(|axis| {
+                    let bits = next(&mut seed);
+                    if case % 5 == 0 {
+                        // Independent finite exponents exercise cancellation
+                        // and the complete f32 dynamic range within one pair.
+                        f32::from_bits(
+                            (bits as u32 & 0x807f_ffff) | ((((bits >> 32) % 255) as u32) << 23),
+                        )
+                    } else if case % 4 == 0 && axis == case / 4 % 3 {
+                        -0.
+                    } else {
+                        (((bits >> 32) % 33) as f64 * 0.25 - 4.) as f32 * 2f32.powi(exponent)
+                    }
+                })
+            };
+            let a = represented_triangle(
+                [point(), point(), point()],
+                [VertexId(1), VertexId(2), VertexId(3)],
+            );
+            let mut b = represented_triangle(
+                [point(), point(), point()],
+                [VertexId(4), VertexId(5), VertexId(6)],
+            );
+            for k in 0..case % 4 {
+                b.raw[k] = a.raw[k];
+                b.vertices[k] = a.vertices[k];
+            }
+            b = represented_triangle(b.raw, b.vertices);
+            compare_represented(&a, &b);
+            compare_represented(&b, &a);
+            if case % 8 == 0 {
+                b.vertices[0] = a.vertices[0]; // Deliberately inconsistent ID geometry.
+                compare_represented(&a, &b);
+                b.vertices[1] = b.vertices[0]; // Duplicate IDs must also defer.
+                compare_represented(&a, &b);
+            }
+        }
+        let a = represented_triangle(
+            [[0., 0., 0.], [2., 0., 0.], [0., 2., 0.]],
+            [VertexId(1), VertexId(2), VertexId(3)],
+        );
+        for gap in [f32::from_bits(1), -f32::from_bits(1), f32::MAX, -f32::MAX] {
+            let b = represented_triangle(
+                a.raw.map(|mut p| {
+                    p[2] = gap;
+                    p
+                }),
+                [VertexId(4), VertexId(5), VertexId(6)],
+            );
+            compare_represented(&a, &b);
+        }
+        for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let mut b = represented_triangle(a.raw, a.vertices);
+            b.raw[0][0] = value;
+            assert!(represented_shared_vertices(&a, &b).is_none());
+        }
+    }
+
+    #[test]
+    fn represented_certificates_cover_touching_bounds_and_support_planes() {
+        let a = represented_triangle(
+            [[0., 0., 0.], [2., 0., 0.], [0., 2., 0.]],
+            [VertexId(1), VertexId(2), VertexId(3)],
+        );
+        let b = represented_triangle(
+            [[0., -0., 0.], [0., -2., 0.], [2., 0., 0.]],
+            [VertexId(1), VertexId(4), VertexId(2)],
+        );
+        let (sa, sb) = represented_shared_vertices(&a, &b).unwrap();
+        assert!(touching_shared_simplex(&a, &b, sa, sb));
+        compare_represented(&a, &b);
+        let a = represented_triangle(
+            [[0., 0., 0.], [2., 1., 1.], [1., 3., 2.]],
+            [VertexId(1), VertexId(2), VertexId(3)],
+        );
+        let b = represented_triangle(
+            [[0., 0., 0.], [2., 1., 1.], [1., -1., 3.]],
+            [VertexId(1), VertexId(2), VertexId(4)],
+        );
+        let (sa, sb) = represented_shared_vertices(&a, &b).unwrap();
+        assert!(!touching_shared_simplex(&a, &b, sa, sb));
+        let ta = a.raw.map(|p| p.map(dyadic));
+        let tb = b.raw.map(|p| p.map(dyadic));
+        let plane = ContactPlane::new(&ta);
+        let sides = std::array::from_fn(|k| plane.side(&ta[0], &tb[k]));
+        assert!(supported_shared_simplex(&sides, sb));
+        compare_represented(&a, &b);
+    }
+
+    #[test]
+    fn projected_shared_edge_accepts_only_certified_opposite_sides() {
+        let a = represented_triangle(
+            [[0., 0., 0.], [3., 2., 0.], [0., 2., 0.]],
+            [VertexId(1), VertexId(2), VertexId(3)],
+        );
+        for (opposite, expected) in [
+            ([3., 0., 0.], true),
+            ([3., 0., 1.], true),
+            ([0., 1., 0.], false),
+            ([1.5, 1., 0.], false),
+        ] {
+            let b = represented_triangle(
+                [a.raw[1], opposite, a.raw[0]],
+                [VertexId(2), VertexId(4), VertexId(1)],
+            );
+            let (sa, sb) = represented_shared_vertices(&a, &b).unwrap();
+            assert_eq!(separated_across_shared_edge(&a, &b, sa, sb), expected);
+            compare_represented(&a, &b);
+            compare_represented(&b, &a);
+        }
+    }
+
+    fn compare(
+        a: &[IPoint; 3],
+        b: &[IPoint; 3],
+        av: &[VertexId; 3],
+        bv: &[VertexId; 3],
+    ) -> Option<IntersectionKind> {
+        let expected = legacy_illegal_integer_pair(a, b, av, bv);
+        let actual = illegal_integer_pair(a, b, av, bv);
+        assert_eq!(actual, expected, "a={a:?}, b={b:?}, av={av:?}, bv={bv:?}");
+        assert_eq!(
+            illegal_integer_pair(b, a, bv, av),
+            legacy_illegal_integer_pair(b, a, bv, av),
+            "reversed pair: a={a:?}, b={b:?}, av={av:?}, bv={bv:?}",
+        );
+        actual
+    }
+
+    #[test]
+    fn exact_support_preserves_binary64_identity_and_degeneracy_diagnostics() {
+        // These points differ by one binary64 step which disappears in binary32.
+        let next = 1f64.next_up();
+        let a = [[0., 0., 0.], [1., 0., 0.], [0., 2., 0.]].map(|p| p.map(dyadic64));
+        let av = [VertexId(1), VertexId(2), VertexId(3)];
+        for (points, ids, masks) in [
+            ([[0., 0., 0.], [1., 0., 0.], [0., 0., 1.]], [1, 2, 4], true),
+            (
+                [[0., 0., 0.], [next, 0., 0.], [0., 0., 1.]],
+                [1, 2, 4],
+                false,
+            ),
+            ([[0., 0., 0.], [1., 0., 0.], [0., 0., 1.]], [1, 1, 4], false),
+            ([[0., 0., 0.], [1., 0., 0.], [0., 2., 0.]], [1, 2, 3], false),
+            ([[0., 0., 0.], [1., 0., 0.], [2., 0., 0.]], [1, 2, 4], true),
+            (
+                [[0., 0., 0.], [1., 0., 0.], [0., 0., f64::from_bits(1)]],
+                [1, 2, 4],
+                true,
+            ),
+        ] {
+            let b = points.map(|p| p.map(dyadic64));
+            let bv = ids.map(VertexId);
+            assert_eq!(shared_identity_masks(&a, &b, &av, &bv).is_some(), masks);
+            compare(&a, &b, &av, &bv);
+        }
+    }
+
+    #[test]
+    fn prepared_pairs_preserve_known_witness_classes_and_binary64_gaps() {
+        let a = [[0., 0., 0.], [2., 0., 0.], [0., 2., 0.]];
+        let av = [VertexId(1), VertexId(2), VertexId(3)];
+        let disjoint_ids = [VertexId(4), VertexId(5), VertexId(6)];
+        let fixtures = [
+            (a, av, Some(IntersectionKind::DuplicateTriangle)),
+            (a, disjoint_ids, Some(IntersectionKind::CoplanarContact)),
+            (
+                [[0., 0., 0.], [0., -2., 0.], [2., 0., 0.]],
+                [av[0], VertexId(4), av[1]],
+                None,
+            ),
+            (
+                [[0., 0., 0.], [1., 0.5, 0.], [2., 0., 0.]],
+                [av[0], VertexId(4), av[1]],
+                Some(IntersectionKind::AdjacentOverlap),
+            ),
+            (
+                [[0.5, 0.5, -1.], [0.5, 0.5, 1.], [0.5, 1., 1.]],
+                disjoint_ids,
+                Some(IntersectionKind::NonCoplanarContact),
+            ),
+            (
+                [[2., 2., 0.], [3., 2., 0.], [2., 3., 0.]],
+                disjoint_ids,
+                None,
+            ),
+        ];
+        for exponent in [-1000, -30, 0, 700] {
+            for (b, bv, expected) in fixtures {
+                // Cycle coordinates through all exact projection choices.
+                for axis in 0..3 {
+                    let transform = |triangle: [[f64; 3]; 3]| {
+                        triangle.map(|p| {
+                            std::array::from_fn(|k| {
+                                dyadic64(p[(k + axis) % 3] * 2f64.powi(exponent))
+                            })
+                        })
+                    };
+                    assert_eq!(compare(&transform(a), &transform(b), &av, &bv), expected);
+                }
+            }
+        }
+        for gap in [f64::from_bits(1), 2f64.powi(-1000), 2f64.powi(-100)] {
+            let b = a.map(|mut p| {
+                p[2] = gap;
+                p
+            });
+            assert_eq!(
+                compare(
+                    &a.map(|p| p.map(dyadic64)),
+                    &b.map(|p| p.map(dyadic64)),
+                    &av,
+                    &disjoint_ids
+                ),
+                None,
+            );
+        }
+    }
+
+    fn next(seed: &mut u64) -> u64 {
+        *seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        *seed
+    }
+
+    fn deterministic_pairs(binary64: bool) {
+        let mut seed = 0x2c34_78ab_5e91_06df;
+        for case in 0..256 {
+            let exponent = if binary64 {
+                [-1000, -40, 0, 700][case % 4]
+            } else {
+                [-140, -30, 0, 100][case % 4]
+            };
+            let mut point = || {
+                std::array::from_fn(|axis| {
+                    let bits = next(&mut seed);
+                    let value = if case % 3 == 0 && axis == (case / 3) % 3 {
+                        0.
+                    } else {
+                        ((bits >> 32) % 33) as f64 * 0.25 - 4.
+                    };
+                    let value = value * 2f64.powi(exponent);
+                    if binary64 {
+                        dyadic64(value)
+                    } else {
+                        dyadic(value as f32)
+                    }
+                })
+            };
+            let a = [point(), point(), point()];
+            let mut b = [point(), point(), point()];
+            let av = [VertexId(1), VertexId(2), VertexId(3)];
+            let mut bv = [VertexId(4), VertexId(5), VertexId(6)];
+            // Exercise every allowed shared simplex, with exact coordinate identity.
+            for k in 0..case % 4 {
+                b[k] = a[k].clone();
+                bv[k] = av[k];
+            }
+            if [&a, &b].iter().any(|t| {
+                icross(&isub(&t[1], &t[0]), &isub(&t[2], &t[0]))
+                    .iter()
+                    .all(zero)
+            }) {
+                continue;
+            }
+            compare(&a, &b, &av, &bv);
+            b.swap(1, 2);
+            bv.swap(1, 2);
+            compare(&a, &b, &av, &bv);
+        }
+    }
+
+    #[test]
+    fn prepared_pairs_match_legacy_on_deterministic_binary32_domains() {
+        deterministic_pairs(false);
+    }
+
+    #[test]
+    fn prepared_pairs_match_legacy_on_deterministic_binary64_domains() {
+        deterministic_pairs(true);
+    }
+
+    #[test]
+    fn tilted_support_planes_certify_true_gaps_and_keep_physical_contact() {
+        fn triangle(p: [[f64; 3]; 3], ids: [u64; 3]) -> Triangle {
+            Triangle {
+                p,
+                raw: [[0.; 3]; 3],
+                vertices: ids.map(VertexId),
+                face: FaceId(1),
+                bounds: Bounds::triangle(p),
+            }
+        }
+        let a = triangle([[0., 0., 0.], [2., 0., 2.], [0., 2., 2.]], [1, 2, 3]);
+        for delta in [1. / 16., -1. / 16., 2f64.powi(-37), -2f64.powi(-37)] {
+            let mut b = triangle(a.p.map(|p| [p[0], p[1], p[2] + delta]), [4, 5, 6]);
+            assert!(a.bounds.overlaps(b.bounds));
+            assert!(!separated_projected_triangles(&a, &b));
+            assert!(supported_by_plane(&a, &b, [false; 3]));
+            let ta = a.p.map(|p| p.map(dyadic64));
+            let tb = b.p.map(|p| p.map(dyadic64));
+            assert_eq!(
+                binary64_pair(&a, &b, &ta, &tb, true),
+                legacy_illegal_integer_pair(&ta, &tb, &a.vertices, &b.vertices)
+            );
+            b.p[0][2] = -delta;
+            b.bounds = Bounds::triangle(b.p);
+            let tb = b.p.map(|p| p.map(dyadic64));
+            assert!(!supported_by_plane(&a, &b, [false; 3]));
+            assert!(binary64_pair(&a, &b, &ta, &tb, true).is_some());
+        }
+        let near = triangle(a.p.map(|p| [p[0], p[1], p[2] + 2f64.powi(-51)]), [4, 5, 6]);
+        assert!(!supported_by_plane(&a, &near, [false; 3]));
+        let ta = a.p.map(|p| p.map(dyadic64));
+        let tb = near.p.map(|p| p.map(dyadic64));
+        assert_eq!(binary64_pair(&a, &near, &ta, &tb, true), None);
+        assert_eq!(
+            legacy_illegal_integer_pair(&ta, &tb, &a.vertices, &near.vertices),
+            None
+        );
+        let b = triangle([a.p[0], a.p[1], [0., 2., 2.25]], [1, 2, 6]);
+        assert!(supported_by_plane(&a, &b, [true, true, false]));
+        let overlap = triangle([a.p[0], a.p[1], [0.5, 0.5, 1.]], [1, 2, 6]);
+        assert!(!supported_by_plane(&a, &overlap, [true, true, false]));
+        let ta = a.p.map(|p| p.map(dyadic64));
+        let tb = overlap.p.map(|p| p.map(dyadic64));
+        assert!(binary64_pair(&a, &overlap, &ta, &tb, true).is_some());
+    }
+
+    #[test]
+    fn canonical_binary64_projection_matches_original_integer_witnesses() {
+        fn t(p: [[f64; 3]; 3], ids: [u64; 3]) -> Triangle {
+            Triangle {
+                p,
+                raw: [[0.; 3]; 3],
+                vertices: ids.map(VertexId),
+                face: FaceId(1),
+                bounds: Bounds::triangle(p),
+            }
+        }
+        fn check(a: &Triangle, b: &Triangle) {
+            let ta = a.p.map(|p| p.map(dyadic64));
+            let tb = b.p.map(|p| p.map(dyadic64));
+            let expected = legacy_illegal_integer_pair(&ta, &tb, &a.vertices, &b.vertices);
+            let filtered = projection_domain64(a) && projection_domain64(b);
+            assert_eq!(binary64_pair(a, b, &ta, &tb, filtered), expected);
+        }
+        let seed_points = [[0., 0., 0.], [2., 0., 0.], [0., 2., 0.]];
+        let mut seed = 0x31d5_02b6_09d3_4d2c;
+        for case in 0..512 {
+            let exponent = [-1000, -201, -200, -80, 0, 80, 199, 201][case % 8];
+            let scale = 2f64.powi(exponent);
+            let mut pos = || {
+                std::array::from_fn(|k| {
+                    let bits = next(&mut seed);
+                    let v = if k == 2 && case % 3 == 0 {
+                        0.
+                    } else {
+                        ((bits >> 33) % 31) as f64 / 6. - 2.
+                    };
+                    v * scale
+                })
+            };
+            let a = t([pos(), pos(), pos()], [1, 2, 3]);
+            let mut b = t([pos(), pos(), pos()], [4, 5, 6]);
+            for k in 0..case % 4 {
+                b.p[k] = a.p[k];
+                b.vertices[k] = a.vertices[k];
+            }
+            if case % 5 == 1 && case % 4 > 0 {
+                b.p[0][0] = b.p[0][0].next_up();
+            }
+            b.bounds = Bounds::triangle(b.p);
+            check(&a, &b);
+            check(&b, &a);
+        }
+        for value in [
+            f64::from_bits(1),
+            2f64.powi(-201),
+            2f64.powi(-200),
+            2f64.powi(200),
+            2f64.powi(201),
+        ] {
+            let a = t(seed_points, [1, 2, 3]);
+            let b = t(
+                seed_points.map(|mut p| {
+                    p[2] = value;
+                    p
+                }),
+                [4, 5, 6],
+            );
+            assert_eq!(
+                projection_domain64(&b),
+                (2f64.powi(-200)..=2f64.powi(200)).contains(&value)
+            );
+            check(&a, &b);
+        }
+        // True coplanar contact persists between different IDs separated by
+        // one f64 ULP along one edge; a binary32 conversion would lose it.
+        let almost = 2.0_f64.next_down();
+        let a = t(seed_points, [1, 2, 3]);
+        for (x, contact) in [(almost, true), (2., true), (2.0_f64.next_up(), false)] {
+            let b = t([[x, 0., 0.], [3., 0., 0.], [x, 1., 0.]], [4, 5, 6]);
+            check(&a, &b);
+            let ta = a.p.map(|p| p.map(dyadic64));
+            let tb = b.p.map(|p| p.map(dyadic64));
+            assert_eq!(binary64_pair(&a, &b, &ta, &tb, true).is_some(), contact);
+        }
+    }
+
+    fn legacy_illegal_integer_pair(
+        ta: &[IPoint; 3],
+        tb: &[IPoint; 3],
+        a_vertices: &[VertexId; 3],
+        b_vertices: &[VertexId; 3],
+    ) -> Option<IntersectionKind> {
+        let shared = a_vertices
+            .iter()
+            .enumerate()
+            .filter(|(_, id)| b_vertices.contains(id))
+            .map(|(k, _)| ta[k].clone())
+            .collect::<Vec<_>>();
+        if shared.len() == 3 {
+            return Some(IntersectionKind::DuplicateTriangle);
+        }
+        let coplanar = tb.iter().all(|p| zero(&orient3(&ta[0], &ta[1], &ta[2], p)));
+        let bad = |p: &RationalPoint| !allowed(p, &shared);
+        for (first, second) in [(ta, tb), (tb, ta)] {
+            for p in first {
+                if zero(&orient3(&second[0], &second[1], &second[2], p)) {
+                    let p = RationalPoint::integer(p);
+                    if inside(second, &p) && bad(&p) {
+                        return Some(kind(coplanar, shared.len()));
+                    }
+                }
+            }
+            for k in 0..3 {
+                let p = &first[k];
+                let q = &first[(k + 1) % 3];
+                let sp = orient3(&second[0], &second[1], &second[2], p);
+                let sq = orient3(&second[0], &second[1], &second[2], q);
+                if zero(&sp) && zero(&sq) {
+                    let ax = axes(second);
+                    for j in 0..3 {
+                        for hit in segments(p, q, &second[j], &second[(j + 1) % 3], ax) {
+                            if bad(&hit) {
+                                return Some(kind(coplanar, shared.len()));
+                            }
+                        }
+                    }
+                } else if !zero(&sp)
+                    && !zero(&sq)
+                    && (sp > BigInt::from(0)) != (sq > BigInt::from(0))
+                {
+                    let hit = segment_plane(p, q, &sp, &sq);
+                    if inside(second, &hit) && bad(&hit) {
+                        return Some(kind(coplanar, shared.len()));
+                    }
+                }
+            }
+        }
+        None
     }
 }

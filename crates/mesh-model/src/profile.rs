@@ -18,6 +18,13 @@ pub struct ProfileHole {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ProfileShape {
+    Superellipse {
+        center: [f64; 2],
+        width: f64,
+        height: f64,
+        exponent: f64,
+        segments: u32,
+    },
     RoundedRectangle {
         center: [f32; 2],
         size: [f32; 2],
@@ -49,7 +56,7 @@ pub enum ProfileShape {
         points: Vec<[f32; 2]>,
     },
 }
-fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
+pub(crate) fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
     match degrees.rem_euclid(360.) {
         0. => (0., 1.),
         90. => (1., 0.),
@@ -57,6 +64,79 @@ fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
         270. => (-1., 0.),
         _ => degrees.to_radians().sin_cos(),
     }
+}
+/// Sample a bounded axis-aligned superellipse in authored f64 coordinates.
+/// Quarter reflection retains exact axis extrema and matching opposite stations.
+pub fn sample_superellipse(
+    center: [f64; 2],
+    width: f64,
+    height: f64,
+    exponent: f64,
+    segments: u32,
+) -> Result<Vec<[f64; 2]>, ModelError> {
+    if center
+        .iter()
+        .chain([&width, &height, &exponent])
+        .any(|v| !v.is_finite())
+        || width <= 0.
+        || height <= 0.
+        || !(2. ..=8.).contains(&exponent)
+        || !(4..=64).contains(&segments)
+        || !segments.is_multiple_of(4)
+    {
+        return Err(invalid(
+            "superellipse requires finite positive width and height, exponent 2..8 and 4..64 segments divisible by four",
+        ));
+    }
+    let quarters = segments / 4;
+    let half = [width / 2., height / 2.];
+    let quarter = (0..=quarters)
+        .map(|i| {
+            if i == 0 {
+                [1., 0.]
+            } else if i == quarters {
+                [0., 1.]
+            } else {
+                let (sin, cos) =
+                    (std::f64::consts::FRAC_PI_2 * f64::from(i) / f64::from(quarters)).sin_cos();
+                [cos.powf(2. / exponent), sin.powf(2. / exponent)]
+            }
+        })
+        .collect::<Vec<_>>();
+    let mut out = Vec::with_capacity(segments as usize);
+    for quadrant in 0..4 {
+        for i in 0..quarters {
+            let unit = if quadrant % 2 == 0 {
+                quarter[i as usize]
+            } else {
+                quarter[(quarters - i) as usize]
+            };
+            let sign = [[1., 1.], [-1., 1.], [-1., -1.], [1., -1.]][quadrant];
+            let offset: [f64; 2] = std::array::from_fn(|k| sign[k] * half[k] * unit[k]);
+            let point = std::array::from_fn(|k| center[k] + offset[k]);
+            if point.iter().any(|v| !v.is_finite()) {
+                return Err(invalid(
+                    "superellipse sampling produced nonfinite coordinates",
+                ));
+            }
+            if (0..2).any(|k| ((point[k] - center[k]) - offset[k]).abs() > 2e-6 * half[k]) {
+                return Err(unsupported(
+                    "superellipse translation exceeds sampling precision",
+                ));
+            }
+            out.push(point);
+        }
+    }
+    // Translation or underflow may erase a requested physical dimension even in f64.
+    if half.iter().any(|v| *v == 0.)
+        || (0..2).any(|k| !(center[k] - half[k] < center[k] && center[k] < center[k] + half[k]))
+        || (0..out.len()).any(|i| out[i] == out[(i + 1) % out.len()])
+    {
+        return Err(unsupported(
+            "superellipse dimensions or stations are unresolved in f64",
+        ));
+    }
+    Ok(out)
 }
 fn sampled(p: [f64; 2], radius: f64) -> Result<[f32; 2], ModelError> {
     let q = p.map(|v| v as f32);
@@ -71,6 +151,17 @@ fn sampled(p: [f64; 2], radius: f64) -> Result<[f32; 2], ModelError> {
 }
 fn points(shape: &ProfileShape) -> Result<Vec<[f32; 2]>, ModelError> {
     let p = match shape {
+        ProfileShape::Superellipse {
+            center,
+            width,
+            height,
+            exponent,
+            segments,
+        } => sample_superellipse(*center, *width, *height, *exponent, *segments)?
+            .into_iter()
+            .map(|point| sampled(point, width.min(*height) / 2.))
+            .collect::<Result<Vec<_>, _>>()?,
+
         ProfileShape::RoundedRectangle {
             center,
             size,
@@ -222,9 +313,13 @@ fn direction(p: &[[f32; 2]], r: &Range<usize>) -> Result<i8, ModelError> {
     let i = r
         .clone()
         .min_by(|&a, &b| {
-            p[a][0]
-                .total_cmp(&p[b][0])
-                .then_with(|| p[a][1].total_cmp(&p[b][1]))
+            // Signed zeros share the same geometric coordinate. A tie on X
+            // must use Y to avoid choosing the middle of a collinear side.
+            if p[a][0] == p[b][0] {
+                p[a][1].total_cmp(&p[b][1])
+            } else {
+                p[a][0].total_cmp(&p[b][0])
+            }
         })
         .unwrap();
     let prev = if i == r.start { r.end - 1 } else { i - 1 };
@@ -438,8 +533,30 @@ pub(crate) fn triangulate_boundaries(
     ranges: &[Range<usize>],
     sign: f64,
 ) -> Result<Vec<[usize; 3]>, ModelError> {
+    triangulate_boundaries_checked(p, ranges, sign, |_| true)
+}
+
+// An authored-coordinate consumer can require ears to preserve a second exact
+// geometry domain without changing represented visibility or polygon guards.
+pub(crate) fn triangulate_boundaries_checked(
+    p: &[[f32; 2]],
+    ranges: &[Range<usize>],
+    sign: f64,
+    accepts: impl Fn([usize; 3]) -> bool,
+) -> Result<Vec<[usize; 3]>, ModelError> {
+    triangulate_boundaries_ranked(p, ranges, sign, accepts, |_| None)
+}
+
+// Ranking changes only the order of admissible ears. None retains the historical
+// first-ear traversal; equal scores retain the first traversal occurrence too.
+pub(crate) fn triangulate_boundaries_ranked(
+    p: &[[f32; 2]],
+    ranges: &[Range<usize>],
+    sign: f64,
+    accepts: impl Fn([usize; 3]) -> bool,
+    rank: impl Fn([usize; 3]) -> Option<f64>,
+) -> Result<Vec<[usize; 3]>, ModelError> {
     check(p, ranges)?;
-    let exact_points = p.iter().map(|point| point.map(exact)).collect::<Vec<_>>();
     let ring = |r: &Range<usize>| {
         let mut indices = r.clone().collect::<Vec<_>>();
         if sign < 0. {
@@ -468,6 +585,12 @@ pub(crate) fn triangulate_boundaries(
             .total_cmp(&p[b[*j]][0])
             .then_with(|| p[a[*i]][1].total_cmp(&p[b[*j]][1]))
     });
+    // Exact midpoints are used only to test visibility of a bridge to a hole.
+    let exact_points = if holes.is_empty() {
+        Vec::new()
+    } else {
+        p.iter().map(|point| point.map(exact)).collect()
+    };
     for (hole, left) in holes {
         let h = hole[left];
         let candidate = (0..polygon.len())
@@ -501,11 +624,12 @@ pub(crate) fn triangulate_boundaries(
     let mut triangles = vec![];
     while polygon.len() > 3 {
         let mut ear = None;
+        let mut best_score = f64::NEG_INFINITY;
         for k in 0..polygon.len() {
             let a = polygon[(k + polygon.len() - 1) % polygon.len()];
             let b = polygon[k];
             let c = polygon[(k + 1) % polygon.len()];
-            if orient(p[a], p[b], p[c]) <= 0 {
+            if orient(p[a], p[b], p[c]) <= 0 || !accepts([a, b, c]) {
                 continue;
             }
             let contains = polygon
@@ -522,8 +646,16 @@ pub(crate) fn triangulate_boundaries(
                     .all(|s| s >= 0)
                 });
             if !contains {
-                ear = Some((k, [a, b, c]));
-                break;
+                let t = [a, b, c];
+                if let Some(score) = rank(t) {
+                    if score > best_score {
+                        ear = Some((k, t));
+                        best_score = score;
+                    }
+                } else {
+                    ear = Some((k, t));
+                    break;
+                }
             }
         }
         let Some((k, mut t)) = ear else {
@@ -537,7 +669,10 @@ pub(crate) fn triangulate_boundaries(
         triangles.push(t);
         polygon.remove(k);
     }
-    if polygon.len() != 3 || orient(p[polygon[0]], p[polygon[1]], p[polygon[2]]) <= 0 {
+    if polygon.len() != 3
+        || orient(p[polygon[0]], p[polygon[1]], p[polygon[2]]) <= 0
+        || !accepts([polygon[0], polygon[1], polygon[2]])
+    {
         return Err(invalid("degenerate final profile triangle"));
     }
     let mut t = [polygon[0], polygon[1], polygon[2]];

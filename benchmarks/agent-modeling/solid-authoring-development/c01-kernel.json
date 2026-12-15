@@ -1,0 +1,157 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T16:25:42.271Z",
+      "tool_calls": 7,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 253347,
+        "cached_input_tokens": 222080,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1846,
+        "reasoning_output_tokens": 151,
+        "total_tokens": 255193
+      },
+      "submitted_utc": "2026-11-05T16:26:42.331Z",
+      "elapsed_seconds": 60.149,
+      "tool_wait_seconds": 8.643
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 60.149,
+    "grade": {
+      "passed": true,
+      "case": "c01",
+      "stage": "initial",
+      "family": "mechanical-prop",
+      "triangles": 1024,
+      "surface_tolerance_m": 0.0025,
+      "max_candidate_to_reference_m": 0.0001925393470026715,
+      "max_reference_to_candidate_m": 0.00019271994308627256,
+      "volume_m3": 0.013070522843248658,
+      "native_gate": "separate fresh-process reopen/revision evidence required"
+    },
+    "native_reexport_grade": {
+      "passed": true,
+      "case": "c01",
+      "stage": "initial",
+      "family": "mechanical-prop",
+      "triangles": 1024,
+      "surface_tolerance_m": 0.0025,
+      "max_candidate_to_reference_m": 0.0001925393470026715,
+      "max_reference_to_candidate_m": 0.00019271994308627256,
+      "volume_m3": 0.013070522843248658,
+      "native_gate": "separate fresh-process reopen/revision evidence required",
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.mesh.json": "da8c2df6b08e6f4740f527a8ea265fd5ab361b46f22e3ab20de60a18b1322867",
+      "model.obj": "47f661b5bce9f06fc636e92d1977668bfd3b309fe00c9b89bf866c7981065080",
+      "initial-reopened.obj": "47f661b5bce9f06fc636e92d1977668bfd3b309fe00c9b89bf866c7981065080"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T16:28:07.538Z",
+      "tool_calls": 8,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 484730,
+        "cached_input_tokens": 440832,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2271,
+        "reasoning_output_tokens": 209,
+        "total_tokens": 487001
+      },
+      "submitted_utc": "2026-11-05T16:29:24.803Z",
+      "elapsed_seconds": 77.271,
+      "tool_wait_seconds": 12.925
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 77.271,
+    "grade": {
+      "passed": true,
+      "case": "c01",
+      "stage": "revised",
+      "family": "mechanical-prop",
+      "triangles": 1024,
+      "surface_tolerance_m": 0.0025,
+      "max_candidate_to_reference_m": 0.0001925393470026715,
+      "max_reference_to_candidate_m": 0.00019271994308627256,
+      "volume_m3": 0.014383167991926337,
+      "native_gate": "separate fresh-process reopen/revision evidence required"
+    },
+    "native_reexport_grade": {
+      "passed": true,
+      "case": "c01",
+      "stage": "revised",
+      "family": "mechanical-prop",
+      "triangles": 1024,
+      "surface_tolerance_m": 0.0025,
+      "max_candidate_to_reference_m": 0.0001925393470026715,
+      "max_reference_to_candidate_m": 0.00019271994308627256,
+      "volume_m3": 0.014383167991926337,
+      "native_gate": "separate fresh-process reopen/revision evidence required",
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.mesh.json": "c803fe43204dc30ef0a7c828f7ceea662db30548795f15b4ea5a33767668ad46",
+      "revised.obj": "4f1e57772103756c6cf7135118e1b65548e3354993c7193903298cf3266756af",
+      "revised-reopened.obj": "4f1e57772103756c6cf7135118e1b65548e3354993c7193903298cf3266756af"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "same_document": true,
+    "revision_increment": 1,
+    "same_vertex_domain": false,
+    "same_faces": false,
+    "same_edges": false,
+    "vertices_changed": 512,
+    "original_program_base_and_steps_identical": true,
+    "edited_authored_design_intervals": {
+      "height": {
+        "original": {
+          "max": 0.34,
+          "min": 0.29,
+          "value": 0.3
+        },
+        "revised": {
+          "max": 0.4,
+          "min": 0.35,
+          "value": 0.36
+        }
+      },
+      "top_rim_bottom": {
+        "original": {
+          "max": 0.28,
+          "min": 0.255,
+          "value": 0.265
+        },
+        "revised": {
+          "max": 0.34,
+          "min": 0.315,
+          "value": 0.325
+        }
+      },
+      "top_shoulder_bottom": {
+        "original": {
+          "max": 0.25,
+          "min": 0.22,
+          "value": 0.24
+        },
+        "revised": {
+          "max": 0.31,
+          "min": 0.28,
+          "value": 0.3
+        }
+      }
+    },
+    "initial_parameter_ranges_accommodated_requested_edit": false
+  }
+}

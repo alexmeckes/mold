@@ -1,0 +1,41 @@
+{
+  "scope": "Diagnostic only, outside the locked scoring rule. Seconds between the later archived native/OBJ modification time and the agent terminal event. Includes checks and sealing even when they overlap or start earlier. File content modification time can precede publication; this does not isolate a causal phase.",
+  "cases": {
+    "c03": {
+      "kernel": {
+        "initial": 38.367,
+        "edit": 28.805,
+        "total_seconds": 67.172
+      },
+      "blender": {
+        "initial": 10.189,
+        "edit": 5.747,
+        "total_seconds": 15.936
+      }
+    },
+    "c05": {
+      "kernel": {
+        "initial": 28.397,
+        "edit": 20.915,
+        "total_seconds": 49.312
+      },
+      "blender": {
+        "initial": 29.471,
+        "edit": 24.854,
+        "total_seconds": 54.325
+      }
+    },
+    "c01": {
+      "kernel": {
+        "initial": 22.305,
+        "edit": 23.016,
+        "total_seconds": 45.321
+      },
+      "blender": {
+        "initial": 21.003,
+        "edit": 5.538,
+        "total_seconds": 26.541
+      }
+    }
+  }
+}

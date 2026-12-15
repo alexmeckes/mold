@@ -1,0 +1,487 @@
+{
+  "version": 1,
+  "provenance": "Authored faceted curved armor cover with six reused fasteners and a geometry-derived socket mounting one bracket. Positive standoffs are intentional; meters and radians. Optimization paused.",
+  "position_tolerance": 1e-05,
+  "barycentric_tolerance": 1e-12,
+  "volume_tolerance": 1e-06,
+  "parts": [
+    {
+      "name": "cover",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "curvature": {
+            "value": 0.6,
+            "min": 0.4,
+            "max": 1.2
+          }
+        },
+        "steps": [
+          {
+            "name": "arch",
+            "action": {
+              "kind": "define_curve",
+              "spans": [
+                {
+                  "control_points": [
+                    [
+                      -2,
+                      0,
+                      0
+                    ],
+                    [
+                      -0.8,
+                      0,
+                      {
+                        "parameter": "curvature"
+                      }
+                    ],
+                    [
+                      0.8,
+                      0,
+                      {
+                        "parameter": "curvature"
+                      }
+                    ],
+                    [
+                      2,
+                      0,
+                      0
+                    ]
+                  ],
+                  "segments": 12
+                }
+              ]
+            }
+          },
+          {
+            "name": "route",
+            "action": {
+              "kind": "sample_curve_path",
+              "curve": "arch"
+            }
+          },
+          {
+            "name": "section",
+            "action": {
+              "kind": "define_profile",
+              "outer": {
+                "kind": "rectangle",
+                "center": [
+                  0,
+                  0
+                ],
+                "size": [
+                  0.08,
+                  2.0
+                ]
+              },
+              "holes": []
+            }
+          },
+          {
+            "name": "cover",
+            "action": {
+              "kind": "sweep_path_resources",
+              "path": "route",
+              "profile": "section",
+              "up": [
+                0,
+                1,
+                0
+              ],
+              "capped": true,
+              "material": 0
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "fastener",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "fastener",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.12,
+                  0.12,
+                  0.1
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0.05
+              ],
+              "material": 1
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "bracket",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "bracket",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.16,
+                  0.22,
+                  0.12
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0.03,
+                0,
+                0.08
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {
+        "anchor": {
+          "translation": [
+            0.03,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "cover",
+      "part": "cover",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "bracket",
+      "part": "bracket",
+      "placement": {
+        "kind": "snap",
+        "target_instance": "cover",
+        "target_socket": "mount",
+        "source_socket": "anchor"
+      }
+    }
+  ],
+  "patterns": [
+    {
+      "name": "fasteners",
+      "part": "fastener",
+      "base_frame": {
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "pattern": {
+        "kind": "surface",
+        "target": {
+          "part": "cover",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "cover",
+              "role": "outer_walls"
+            },
+            "entity_kind": "face",
+            "min_count": 96,
+            "max_count": 96
+          },
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "samples": [
+          [
+            -1.5,
+            -0.65,
+            2
+          ],
+          [
+            -1.5,
+            0.65,
+            2
+          ],
+          [
+            -0.17,
+            -0.65,
+            2
+          ],
+          [
+            -0.17,
+            0.65,
+            2
+          ],
+          [
+            1.18,
+            -0.65,
+            2
+          ],
+          [
+            1.18,
+            0.65,
+            2
+          ]
+        ],
+        "projection": {
+          "kind": "directional",
+          "direction": [
+            0,
+            0,
+            -1
+          ]
+        },
+        "max_distance": 3,
+        "normal_policy": "hit_triangle",
+        "ambiguity": "reject",
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "source_forward": [
+          1,
+          0,
+          0
+        ],
+        "source_up": [
+          0,
+          0,
+          1
+        ],
+        "target_forward": [
+          1,
+          0,
+          0
+        ],
+        "normal_offset": {
+          "kind": "literal",
+          "value": 0.06
+        },
+        "roll": {
+          "kind": "literal",
+          "value": 0
+        }
+      },
+      "tolerance": 1e-05
+    }
+  ],
+  "surface_sockets": [
+    {
+      "part": "cover",
+      "name": "mount",
+      "target": {
+        "source": {
+          "kind": "output",
+          "step": "cover",
+          "role": "outer_walls"
+        },
+        "entity_kind": "face",
+        "min_count": 96,
+        "max_count": 96
+      },
+      "sample": [
+        0.52,
+        0.13,
+        2
+      ],
+      "projection": {
+        "kind": "directional",
+        "direction": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "max_distance": 3,
+      "normal_policy": "hit_triangle",
+      "ambiguity": "reject",
+      "forward": [
+        1,
+        0,
+        0
+      ],
+      "normal_offset": {
+        "kind": "literal",
+        "value": 0.08
+      },
+      "roll": {
+        "kind": "literal",
+        "value": 0
+      },
+      "tolerance": 1e-05
+    }
+  ],
+  "parametric": {
+    "parameters": {
+      "curvature": {
+        "value": 0.6,
+        "min": 0.4,
+        "max": 1.2
+      }
+    },
+    "derived": {},
+    "bindings": [
+      {
+        "kind": "part_parameter",
+        "part": "cover",
+        "parameter": "curvature",
+        "value": {
+          "kind": "reference",
+          "name": "curvature"
+        }
+      }
+    ]
+  },
+  "edited_parameters": {
+    "curvature": 1.0
+  },
+  "materials": {
+    "0": {
+      "base_color": [
+        0.15,
+        0.25,
+        0.31,
+        1
+      ],
+      "metallic": 0.7,
+      "roughness": 0.4,
+      "double_sided": false
+    },
+    "1": {
+      "base_color": [
+        0.77,
+        0.53,
+        0.2,
+        1
+      ],
+      "metallic": 0.8,
+      "roughness": 0.25,
+      "double_sided": false
+    },
+    "2": {
+      "base_color": [
+        0.54,
+        0.59,
+        0.64,
+        1
+      ],
+      "metallic": 0.8,
+      "roughness": 0.3,
+      "double_sided": false
+    }
+  }
+}

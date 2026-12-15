@@ -12,17 +12,143 @@ pub struct Sample {
     pub at: f32,
     pub distance: f32,
 }
+/// Explicit f64 cyclic ordering over exact represented source coordinates.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct CyclicRow {
+    pub seam_anchor: [f64; 3],
+    pub direction_anchor: [f64; 3],
+    pub ordering_tolerance: f64,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(transform = ordering_schema)]
 pub struct Params {
-    pub start_anchor: [f32; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_anchor: Option<[f32; 3]>,
     pub anchor_tolerance: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cyclic: Option<CyclicRow>,
     #[serde(default)]
     pub pin_anchors: Vec<[f32; 3]>,
     pub rails: Vec<Rail>,
     pub profile: Vec<Sample>,
     pub taper_length: f32,
     pub max_distance: f32,
+}
+/// Shared machine-readable XOR for native and Scalar row ordering. Serde treats
+/// a missing Option and an explicit null identically; only a non-null value
+/// selects a form. Keep all independently derived properties/required fields.
+#[doc(hidden)]
+pub fn ordering_schema(schema: &mut schemars::Schema) {
+    schema.insert(
+        "oneOf".into(),
+        serde_json::json!([
+            {
+                "required": ["start_anchor"],
+                "properties": {
+                    "start_anchor": {"not": {"type": "null"}},
+                    "cyclic": {"type": "null"}
+                }
+            },
+            {
+                "required": ["cyclic"],
+                "properties": {
+                    "cyclic": {"not": {"type": "null"}},
+                    "start_anchor": {"type": "null"}
+                }
+            }
+        ]),
+    );
+}
+fn ordering_anchor(
+    source: &PolyMesh,
+    vertices: &BTreeSet<VertexId>,
+    point: [f64; 3],
+    tolerance: f64,
+) -> Result<VertexId, ModelError> {
+    if point.iter().any(|x| !x.is_finite()) || !tolerance.is_finite() || tolerance <= 0. {
+        return Err(invalid(
+            "cyclic ordering requires finite f64 anchors and positive finite ordering_tolerance",
+        ));
+    }
+    let matches = vertices
+        .iter()
+        .copied()
+        .filter(|v| {
+            let p = source.vertices[v].map(f64::from);
+            (p[0] - point[0])
+                .hypot(p[1] - point[1])
+                .hypot(p[2] - point[2])
+                <= tolerance
+        })
+        .collect::<Vec<_>>();
+    if matches.len() != 1 {
+        return Err(invalid(
+            "cyclic ordering anchor must uniquely identify one eligible vertex",
+        ));
+    }
+    Ok(matches[0])
+}
+fn ordered_cycle(
+    source: &PolyMesh,
+    edges: &[EdgeId],
+    cyclic: &CyclicRow,
+) -> Result<Vec<VertexId>, ModelError> {
+    if !(3..=33).contains(&edges.len())
+        || edges.iter().collect::<BTreeSet<_>>().len() != edges.len()
+    {
+        return Err(invalid("cyclic row requires 3..33 distinct edges"));
+    }
+    let mut graph: BTreeMap<VertexId, BTreeSet<VertexId>> = BTreeMap::new();
+    for id in edges {
+        let e = source
+            .edges
+            .get(id)
+            .ok_or_else(|| invalid("missing cyclic row edge"))?;
+        graph
+            .entry(e.vertices[0])
+            .or_default()
+            .insert(e.vertices[1]);
+        graph
+            .entry(e.vertices[1])
+            .or_default()
+            .insert(e.vertices[0]);
+    }
+    if graph.values().any(|g| g.len() != 2) {
+        return Err(invalid(
+            "cyclic row must be one unbranched closed edge cycle",
+        ));
+    }
+    let selected = graph.keys().copied().collect();
+    let seam = ordering_anchor(
+        source,
+        &selected,
+        cyclic.seam_anchor,
+        cyclic.ordering_tolerance,
+    )?;
+    let next = ordering_anchor(
+        source,
+        &graph[&seam],
+        cyclic.direction_anchor,
+        cyclic.ordering_tolerance,
+    )?;
+    let mut row = vec![seam];
+    let mut previous = seam;
+    let mut current = next;
+    while current != seam {
+        if row.contains(&current) {
+            return Err(invalid("cyclic row repeats a vertex before closing"));
+        }
+        row.push(current);
+        let next = *graph[&current].iter().find(|&&v| v != previous).unwrap();
+        previous = current;
+        current = next;
+    }
+    if row.len() != edges.len() {
+        return Err(invalid("cyclic row selection must be connected"));
+    }
+    Ok(row)
 }
 pub fn build(source: &PolyMesh, edges: &[EdgeId], p: &Params) -> Result<OperationPlan, ModelError> {
     if !(2..=32).contains(&p.profile.len())
@@ -49,23 +175,56 @@ pub fn build(source: &PolyMesh, edges: &[EdgeId], p: &Params) -> Result<Operatio
     if source.edges.len() > 32768 {
         return Err(unsupported("profile row source exceeds32768 edges"));
     }
-    let row = quad_support_rows::ordered(source, edges, p.start_anchor, p.anchor_tolerance)?;
+    if p.cyclic.is_some() == p.start_anchor.is_some() {
+        return Err(invalid(
+            "profile row requires exactly one ordering form: start_anchor or cyclic",
+        ));
+    }
+    if p.cyclic.is_some() && p.profile[0].distance != p.profile.last().unwrap().distance {
+        return Err(invalid(
+            "cyclic row profile distances must agree exactly at 0 and 1",
+        ));
+    }
+    let row = match &p.cyclic {
+        Some(cyclic) => ordered_cycle(source, edges, cyclic)?,
+        None => {
+            quad_support_rows::ordered(source, edges, p.start_anchor.unwrap(), p.anchor_tolerance)?
+        }
+    };
     let selected = row.iter().copied().collect::<BTreeSet<_>>();
-    let mut pins = BTreeSet::from([row[0], *row.last().unwrap()]);
+    let mut pins = if p.cyclic.is_some() {
+        BTreeSet::new()
+    } else {
+        BTreeSet::from([row[0], *row.last().unwrap()])
+    };
     for &anchor in &p.pin_anchors {
         let v = quad_support_rows::anchor(source, &selected, anchor, p.anchor_tolerance)?;
         if !pins.insert(v) {
-            return Err(invalid(
-                "profile row pin anchors must be distinct interior landmarks; endpoints are pinned automatically",
-            ));
+            return Err(invalid(if p.cyclic.is_some() {
+                "cyclic row pin anchors must be distinct row landmarks"
+            } else {
+                "profile row pin anchors must be distinct interior landmarks; endpoints are pinned automatically"
+            }));
         }
+    }
+    if p.cyclic.is_some() && row.len() - pins.len() > 32 {
+        return Err(unsupported(
+            "cyclic row supports at most 32 movable vertices; a 33-vertex cycle requires an explicit pin",
+        ));
     }
     let mut arclength = vec![0.];
     for pair in row.windows(2) {
         let d = sub(source.vertices[&pair[0]], source.vertices[&pair[1]]);
         arclength.push(arclength.last().unwrap() + dot(d, d).sqrt());
     }
-    let length = *arclength.last().unwrap();
+    let mut length = *arclength.last().unwrap();
+    if p.cyclic.is_some() {
+        let closing = sub(
+            source.vertices[row.last().unwrap()],
+            source.vertices[&row[0]],
+        );
+        length += dot(closing, closing).sqrt();
+    }
     let off_row = source
         .vertices
         .keys()
@@ -129,7 +288,14 @@ pub fn build(source: &PolyMesh, edges: &[EdgeId], p: &Params) -> Result<Operatio
             .iter()
             .enumerate()
             .filter(|(_, v)| pins.contains(v))
-            .map(|(j, _)| (arclength[i] - arclength[j]).abs())
+            .map(|(j, _)| {
+                let distance = (arclength[i] - arclength[j]).abs();
+                if p.cyclic.is_some() {
+                    distance.min(length - distance)
+                } else {
+                    distance
+                }
+            })
             .fold(f64::INFINITY, f64::min);
         let taper = if p.taper_length == 0. {
             1.
@@ -256,18 +422,27 @@ pub fn build(source: &PolyMesh, edges: &[EdgeId], p: &Params) -> Result<Operatio
         "pinned".into(),
         row.iter().filter(|v| pins.contains(v)).copied().collect(),
     );
-    plan.edge_roles.insert(
-        "row".into(),
-        row.windows(2)
-            .map(|pair| {
-                *source
-                    .edges
-                    .iter()
-                    .find(|(_, e)| key(e.vertices) == key([pair[0], pair[1]]))
-                    .unwrap()
-                    .0
-            })
-            .collect(),
-    );
+    let mut ordered_edges = row
+        .windows(2)
+        .map(|pair| {
+            *source
+                .edges
+                .iter()
+                .find(|(_, e)| key(e.vertices) == key([pair[0], pair[1]]))
+                .unwrap()
+                .0
+        })
+        .collect::<Vec<_>>();
+    if p.cyclic.is_some() {
+        ordered_edges.push(
+            *source
+                .edges
+                .iter()
+                .find(|(_, e)| key(e.vertices) == key([*row.last().unwrap(), row[0]]))
+                .unwrap()
+                .0,
+        );
+    }
+    plan.edge_roles.insert("row".into(), ordered_edges);
     Ok(plan)
 }

@@ -1,0 +1,90 @@
+{
+  "policy": "Darwin /usr/bin/time -l on fresh mesh-cli run --reference processes. Each loads the fixed head, returns the entire mesh, and inspects compact state. Process peak RSS includes startup and serialization. Response bytes match within each source. The second source is the baseline's compact re-save with its full current capability prefix.",
+  "binaries_sha256": [
+    "50b5d99e54f89f557e376e3052a4eefc576607f2daecd8a072394b1c09ed7b01",
+    "590e73a98b9f7f2179a424d45b459b29d82f9ae4e25084e9b5462856360c7876"
+  ],
+  "pairs": 3,
+  "results": {
+    "archived": {
+      "source_sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+      "source_bytes": 21665442,
+      "capability_count": 53,
+      "full_responses_sha256": "dfb6ddfb0b15d523bff0cf2b860e0deaaa51665a5dc97d9027f5472e9090a1d0",
+      "observations": [
+        [
+          {
+            "rss_bytes": 74760192,
+            "footprint_bytes": 62964192
+          },
+          {
+            "rss_bytes": 72482816,
+            "footprint_bytes": 62915040
+          },
+          {
+            "rss_bytes": 72515584,
+            "footprint_bytes": 62964216
+          }
+        ],
+        [
+          {
+            "rss_bytes": 75513856,
+            "footprint_bytes": 62800352
+          },
+          {
+            "rss_bytes": 72466432,
+            "footprint_bytes": 62915064
+          },
+          {
+            "rss_bytes": 72466432,
+            "footprint_bytes": 62915064
+          }
+        ]
+      ],
+      "median_rss_bytes": [
+        72515584,
+        72466432
+      ]
+    },
+    "current_prefix": {
+      "source_sha256": "77528c27d45a693388f65cc7cb933395de8b99b65cde2f576643f5593495c9ee",
+      "source_bytes": 6258152,
+      "capability_count": 140,
+      "full_responses_sha256": "dfb6ddfb0b15d523bff0cf2b860e0deaaa51665a5dc97d9027f5472e9090a1d0",
+      "observations": [
+        [
+          {
+            "rss_bytes": 44515328,
+            "footprint_bytes": 32489928
+          },
+          {
+            "rss_bytes": 44515328,
+            "footprint_bytes": 32489928
+          },
+          {
+            "rss_bytes": 44285952,
+            "footprint_bytes": 32260552
+          }
+        ],
+        [
+          {
+            "rss_bytes": 44580864,
+            "footprint_bytes": 32408032
+          },
+          {
+            "rss_bytes": 44630016,
+            "footprint_bytes": 32457184
+          },
+          {
+            "rss_bytes": 44613632,
+            "footprint_bytes": 32424392
+          }
+        ]
+      ],
+      "median_rss_bytes": [
+        44515328,
+        44613632
+      ]
+    }
+  }
+}

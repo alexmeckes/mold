@@ -1,0 +1,140 @@
+{
+  "status": "partial-export-gate-failed",
+  "binary_sha256": "3357242996e3c23830e4626fed743c9f2aa375cdc688a07c21c2cfcd483cd205",
+  "executor": "CPU reference",
+  "successful_features": [
+    "housing",
+    "rim",
+    "front_vent",
+    "rear_vent",
+    "connector",
+    "label",
+    "mounting_pad"
+  ],
+  "geometry": {
+    "counts": [
+      200,
+      467,
+      263
+    ],
+    "components": 1,
+    "boundary_loops": 0,
+    "boundary_edges": 0,
+    "euler_characteristic": -4,
+    "projected_signed_area": 0.0,
+    "signed_volume": 61708.11287224313
+  },
+  "bounds": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      120.0,
+      80.0,
+      35.0
+    ]
+  ],
+  "native_reopen_mesh_exact": true,
+  "workarounds": [
+    "Corrected trial checkpoint parsing to payload.content and resumed saved asset; no geometry changed or rerun",
+    "Visual-only GLB uses explicit 1e-5 export tolerance; original frozen 2e-6 export gate remains failed"
+  ],
+  "harness_failures": [
+    "'content'"
+  ],
+  "original_export_failure": "Unexpected response to precise_export_glb: {'diagnostic': {'code': 'unsupported_operation', 'condition': 'precise export reconstructed world error 0.000003659239781470162 exceeds caller tolerance 0.000002'}, 'error': 'unsupported operation: precise export reconstructed world error 0.000003659239781470162 exceeds caller tolerance 0.000002', 'ok': False, 'revision': 1}",
+  "visual_only_export": {
+    "executor": "cpu_export",
+    "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/asset-trial-mechanical-20261031T224601017881Z/housing.glb",
+    "report": {
+      "face_count": 263,
+      "local_origin": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "local_scale": 120.0,
+      "max_f32_consumer_world_error": 6.7038707183204836e-06,
+      "max_local_position_error": 3.659239781470162e-06,
+      "max_transform_error": 0.0,
+      "max_world_error": 3.659239781470162e-06,
+      "placement": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "reconstruction_arithmetic": "binary64 decoded JSON transform and binary32 stored positions",
+      "triangle_count": 408,
+      "vertex_count": 200
+    },
+    "revision": 1
+  },
+  "evidence_directory": "artifacts/local/asset-trial-mechanical-20261031T224601017881Z",
+  "frozen_brief_sha256": "22ab2a18ee95bd294672f115dd80764214267e5d2221d9b540396873fdbf6d22",
+  "feature_witness_max_errors": {
+    "front_vent_exit": 1.7763568394002505e-14,
+    "rear_vent_exit": 1.7763568394002505e-14,
+    "connector_exit": 0.0,
+    "label_floor": 2.220446049250313e-16,
+    "mounting_pad_top": 0.0,
+    "cavity_floor": 0.0
+  },
+  "feature_witness_tolerance": 2e-06,
+  "checks": [
+    "runtime describe_operation/describe_command/schema consulted",
+    "fixed-brief seven-feature CPU reference construction",
+    "independent edge incidence, winding and component audit",
+    "closed manifold vertex fans",
+    "exact outer bounds",
+    "independent rounded-vent exit and connector/label/pad/floor coordinate witnesses",
+    "native save and fresh CPU process reopen exact mesh equality",
+    "visual-only GLB export; original frozen export gate failed",
+    "Python compile and example JSON/JSONL parse",
+    "changed Markdown relative links checked"
+  ],
+  "not_run": [
+    "cargo build",
+    "GPU execution",
+    "performance benchmarks",
+    "material/UV visual QA",
+    "manufacturing verification"
+  ],
+  "blocker_categories": {
+    "geometry": [],
+    "export_precision": [
+      "2e-6 gate failed: actual decoded world reconstruction error 3.659239781470162e-6"
+    ],
+    "client_harness": [
+      "native root incorrectly read as content, corrected to payload.content"
+    ]
+  },
+  "rejected_requests": [
+    {
+      "command": "precise_export_glb",
+      "diagnostic": {
+        "code": "unsupported_operation",
+        "condition": "precise export reconstructed world error 0.000003659239781470162 exceeds caller tolerance 0.000002"
+      },
+      "error": "unsupported operation: precise export reconstructed world error 0.000003659239781470162 exceeds caller tolerance 0.000002"
+    }
+  ],
+  "files": {
+    "native": "artifacts/local/asset-trial-mechanical-20261031T224601017881Z/housing.precise.json",
+    "mesh": "artifacts/local/asset-trial-mechanical-20261031T224601017881Z/mesh.json",
+    "visual_only_glb": "artifacts/local/asset-trial-mechanical-20261031T224601017881Z/housing.glb",
+    "initial_protocol": "artifacts/local/asset-trial-mechanical-20261031T224601017881Z/protocol.jsonl",
+    "reopen_protocol": "artifacts/local/asset-trial-mechanical-20261031T224601017881Z/export-reopen/protocol.jsonl",
+    "visual_export_protocol": "artifacts/local/asset-trial-mechanical-20261031T224601017881Z/visual-export/protocol.jsonl",
+    "model_example": "docs/examples/asset-trials/mechanical/model.jsonl"
+  },
+  "limitations": [
+    "Units are authored model units interpreted as millimetres; no explicit unit metadata checked",
+    "Open-top base only; no lid, fasteners or connector hardware",
+    "Sampled rounded features; no analytic fillet claim",
+    "Topology-host stations planned in advance; arbitrary later feature insertion not tested",
+    "No GPU, material/UV appearance or manufacturing acceptance",
+    "Original export precision gate remains failed; GLB is visual diagnostic only"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "source_cut_vertices": 32,
+  "max_axis_displacement": "7/119537664",
+  "max_axis_displacement_f64": 5.855894925301535e-08,
+  "point": [
+    "71/228",
+    "1/2",
+    "65/57"
+  ],
+  "axis": 2,
+  "default_positive_cap_relative_bound": 3.1271479080298683e-08,
+  "opposite_cap_reoriented_relative_bound": 7.774109583699652e-08,
+  "positive_face_fragments_relative_bound": 2.580078435576681e-07,
+  "scope": "Exact source-edge intersections; alternative connectivity has identical projected section points on both sides. No candidate publication yet."
+}

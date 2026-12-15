@@ -1,0 +1,136 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T15:49:49.254Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 131273,
+        "cached_input_tokens": 102144,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1925,
+        "reasoning_output_tokens": 231,
+        "total_tokens": 133198
+      },
+      "submitted_utc": "2026-11-05T15:50:46.268Z",
+      "elapsed_seconds": 57.135,
+      "tool_wait_seconds": 6.671
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 57.135,
+    "grade": {
+      "passed": true,
+      "case": "c04",
+      "stage": "initial",
+      "family": "terrain",
+      "triangles": 12000,
+      "surface_tolerance_m": 0.006,
+      "max_candidate_to_reference_m": 0.002360632105830279,
+      "max_reference_to_candidate_m": 0.0019093500555873695,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required"
+    },
+    "native_reexport_grade": {
+      "passed": true,
+      "case": "c04",
+      "stage": "initial",
+      "family": "terrain",
+      "triangles": 12000,
+      "surface_tolerance_m": 0.006,
+      "max_candidate_to_reference_m": 0.002360632105830279,
+      "max_reference_to_candidate_m": 0.0019093500555873695,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required",
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "aa9c0b11af4c06e089e08450e0871872efacbc90d4f98a10b82c6ce0b39c4467",
+      "model.obj": "44d54c7443fd595db3a89f21f94d4ee3b89539d63137e965e53af13c1161b5a1",
+      "initial-reopened.obj": "44d54c7443fd595db3a89f21f94d4ee3b89539d63137e965e53af13c1161b5a1"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T15:53:49.298Z",
+      "tool_calls": 2,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 87439,
+        "cached_input_tokens": 86016,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1344,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 88783
+      },
+      "submitted_utc": "2026-11-05T15:54:39.366Z",
+      "elapsed_seconds": 50.083,
+      "tool_wait_seconds": 12.485
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 50.083,
+    "grade": {
+      "passed": true,
+      "case": "c04",
+      "stage": "revised",
+      "family": "terrain",
+      "triangles": 12000,
+      "surface_tolerance_m": 0.006,
+      "max_candidate_to_reference_m": 0.0023601596712546115,
+      "max_reference_to_candidate_m": 0.0019095573421941843,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required"
+    },
+    "native_reexport_grade": {
+      "passed": true,
+      "case": "c04",
+      "stage": "revised",
+      "family": "terrain",
+      "triangles": 12000,
+      "surface_tolerance_m": 0.006,
+      "max_candidate_to_reference_m": 0.0023601596712546115,
+      "max_reference_to_candidate_m": 0.0019095573421941843,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required",
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "e5eec49a322ebf919c8373b01043ec74336ad56024df30e9c6b94b0ece96297b",
+      "revised.obj": "8c222ee2ee196ea3978b27f1bee1ef56cd1e774d9f49a2d79e79d91d87b7ac99",
+      "revised-reopened.obj": "8c222ee2ee196ea3978b27f1bee1ef56cd1e774d9f49a2d79e79d91d87b7ac99"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "Twin hills with diagonal gully": {
+          "data": "Analytic terrain grid",
+          "vertices": 6161,
+          "polygons": 6000,
+          "connectivity": "3895d1dbce553659dd3dd8a533f4ca9a51a8f682f4b9a2063f0e215cbed643d8",
+          "positions": "dba991504ea382b5e06ca8b46550e47a993e5bd8b4c712d568f792679036e1c0",
+          "transformation": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae"
+        }
+      },
+      {
+        "Twin hills with diagonal gully": {
+          "data": "Analytic terrain grid",
+          "vertices": 6161,
+          "polygons": 6000,
+          "connectivity": "3895d1dbce553659dd3dd8a533f4ca9a51a8f682f4b9a2063f0e215cbed643d8",
+          "positions": "83eadfb862ca33cc1fa2767420bb6d968b6fc4d28228447a63ca3a6443835b2b",
+          "transformation": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae"
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

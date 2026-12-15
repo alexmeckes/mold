@@ -96,6 +96,8 @@ pub struct Density<T, S> {
     pub iterations: u32,
     pub max_edits: u32,
     pub relaxation: S,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<remesh::RemeshQuality>,
 }
 pub type SelectionDensity = Density<String, f32>;
 pub type ProgramDensity = Density<Target, Scalar>;
@@ -135,6 +137,7 @@ impl SelectionDensity {
             iterations: self.iterations,
             max_edits: self.max_edits,
             relaxation: self.relaxation,
+            quality: self.quality.clone(),
         })
     }
     pub(crate) fn resolve(&self, c: &Content) -> Result<remesh::DensityRemeshParams> {
@@ -160,6 +163,7 @@ impl ProgramDensity {
             iterations: self.iterations,
             max_edits: self.max_edits,
             relaxation: self.relaxation.evaluate(p)?,
+            quality: self.quality.clone(),
         })
     }
 }

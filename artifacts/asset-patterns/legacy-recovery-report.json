@@ -1,0 +1,9 @@
+{
+  "status": "pass",
+  "executor": "CPU native recovery; no geometry execution",
+  "source": "artifacts/parametric-assets/evidence.tar.gz:runs/reference/baseline.native.json",
+  "byte_exact_resave": true,
+  "sha256": "49895246de38082581554f8dc712a7fc88e7fb6ae8f224f690a0514539e65e11",
+  "part_count": 13,
+  "asset_revision": 1
+}

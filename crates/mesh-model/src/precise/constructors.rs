@@ -152,13 +152,17 @@ fn section(source: &profile_solid::ProfileSource) -> Result<Section, ModelError>
         uv1: source.uv1,
     })
 }
-// Exact squared distances use the common dyadic unit 2^-1074. A power-of-two
+// Exact squared distances use one shared power-of-two coordinate unit. A power-of-two
 // lower bound avoids floating projection/cancellation hiding a narrow clearance.
-fn distance_lower(numerator: BigInt, denominator: BigInt) -> f64 {
+fn distance_lower(numerator: BigInt, denominator: BigInt, unit_shift: u64) -> f64 {
     if numerator <= BigInt::from(0) || denominator <= BigInt::from(0) {
         return 0.;
     }
-    let exponent = (numerator.bits() as i64 - 1 - denominator.bits() as i64 - 2148).div_euclid(2);
+    // Squared physical distances multiply the integer ratio by 2^(2*(shift-1074)).
+    let squared_unit_exponent = 2 * (unit_shift as i64 - 1074);
+    let exponent = (numerator.bits() as i64 - 1 - denominator.bits() as i64
+        + squared_unit_exponent)
+        .div_euclid(2);
     match exponent {
         ..=-1075 => 0.,
         -1074..=-1023 => f64::from_bits(1u64 << (exponent + 1074)),
@@ -166,29 +170,49 @@ fn distance_lower(numerator: BigInt, denominator: BigInt) -> f64 {
         _ => f64::INFINITY,
     }
 }
-fn point_segment_lower(p: &[BigInt; 2], a: &[BigInt; 2], b: &[BigInt; 2]) -> f64 {
+fn point_segment_lower(p: &[BigInt; 2], a: &[BigInt; 2], b: &[BigInt; 2], unit_shift: u64) -> f64 {
     let e = [&b[0] - &a[0], &b[1] - &a[1]];
     let q = [&p[0] - &a[0], &p[1] - &a[1]];
     let length = &e[0] * &e[0] + &e[1] * &e[1];
     let projection = &q[0] * &e[0] + &q[1] * &e[1];
     if projection <= BigInt::from(0) {
-        distance_lower(&q[0] * &q[0] + &q[1] * &q[1], BigInt::from(1))
+        distance_lower(&q[0] * &q[0] + &q[1] * &q[1], BigInt::from(1), unit_shift)
     } else if projection >= length {
         let v = [&p[0] - &b[0], &p[1] - &b[1]];
-        distance_lower(&v[0] * &v[0] + &v[1] * &v[1], BigInt::from(1))
+        distance_lower(&v[0] * &v[0] + &v[1] * &v[1], BigInt::from(1), unit_shift)
     } else {
         let determinant = &e[0] * &q[1] - &e[1] * &q[0];
-        distance_lower(&determinant * &determinant, length)
+        distance_lower(&determinant * &determinant, length, unit_shift)
     }
+}
+// For n/d, the bit-length exponent e used by distance_lower guarantees
+// n/d < 2^(e+2) in squared physical units. Its returned lower bound
+// 2^floor(e/2) exceeds one quarter of the true distance before underflow.
+// A gap above 4 * a positive representable bound cannot underflow or lower it.
+// With a current bound of zero, only disjointness matters. Scaling a power of two is exact.
+// Rounding a subtraction cannot turn a value <= that threshold into one above.
+fn separated_beyond_clearance(
+    a: [f64; 2],
+    b: [f64; 2],
+    c: [f64; 2],
+    d: [f64; 2],
+    current: f64,
+) -> bool {
+    let threshold = current * 4.;
+    (0..2).any(|i| {
+        c[i].min(d[i]) - a[i].max(b[i]) > threshold
+            || a[i].min(b[i]) - c[i].max(d[i]) > threshold
+    })
 }
 fn authored_feature(
     points: &[[f64; 2]],
     ranges: &[Range<usize>],
     closed: bool,
 ) -> Result<f64, ModelError> {
+    let unit_shift = spatial::common_dyadic_shift64(points.iter().flatten());
     let exact = points
         .iter()
-        .map(|p| p.map(spatial::dyadic64))
+        .map(|p| p.map(|v| spatial::scaled_dyadic64(v, unit_shift)))
         .collect::<Vec<_>>();
     let edges = ranges
         .iter()
@@ -204,16 +228,23 @@ fn authored_feature(
         .collect::<Vec<_>>();
     let mut feature = f64::INFINITY;
     for (k, &(a, b)) in edges.iter().enumerate() {
-        feature = feature.min(point_segment_lower(&exact[a], &exact[b], &exact[b]));
+        feature = feature.min(point_segment_lower(
+            &exact[a], &exact[b], &exact[b], unit_shift,
+        ));
         for &(c, d) in &edges[k + 1..] {
             if [c, d].contains(&a) || [c, d].contains(&b) {
                 // Adjacent segments share an unavoidable zero distance, but
                 // their other endpoints can expose an almost reversing hairpin.
                 for (p, u, v) in [(a, c, d), (b, c, d), (c, a, b), (d, a, b)] {
                     if p != u && p != v {
-                        feature = feature.min(point_segment_lower(&exact[p], &exact[u], &exact[v]));
+                        feature = feature.min(point_segment_lower(
+                            &exact[p], &exact[u], &exact[v], unit_shift,
+                        ));
                     }
                 }
+                continue;
+            }
+            if separated_beyond_clearance(points[a], points[b], points[c], points[d], feature) {
                 continue;
             }
             if super::profile_triangulation::intersect(points[a], points[b], points[c], points[d]) {
@@ -222,7 +253,9 @@ fn authored_feature(
                 ));
             }
             for (p, u, v) in [(a, c, d), (b, c, d), (c, a, b), (d, a, b)] {
-                feature = feature.min(point_segment_lower(&exact[p], &exact[u], &exact[v]));
+                feature = feature.min(point_segment_lower(
+                    &exact[p], &exact[u], &exact[v], unit_shift,
+                ));
             }
         }
     }
@@ -1483,30 +1516,101 @@ mod tests {
     }
 
     #[test]
+    fn scaled_clearance_bounds_preserve_the_unscaled_binary64_result() {
+        let tiny = f64::from_bits(1);
+        for points in [
+            [
+                [0., 0.],
+                [tiny, tiny],
+                [-tiny, tiny],
+                [2. * tiny, tiny],
+                [0., -0.],
+            ],
+            [
+                [1., 0.],
+                [1.0_f64.next_up(), 2.],
+                [4., 6.],
+                [-1., 2.],
+                [0., 1.],
+            ],
+            [
+                [1e150, 0.],
+                [1e150_f64.next_up(), 3.],
+                [-1e150, 0.],
+                [0., 5.],
+                [0., 0.],
+            ],
+            [
+                [-1e-180, -2e-180],
+                [1e-180, 2e-180],
+                [0., 0.],
+                [2e-180, 3e-180],
+                [1., 2.],
+            ],
+        ] {
+            let shift = spatial::common_dyadic_shift64(points.iter().flatten());
+            let full = points.map(|p| p.map(spatial::dyadic64));
+            let scaled = points.map(|p| p.map(|v| spatial::scaled_dyadic64(v, shift)));
+            for p in 0..points.len() {
+                for a in 0..points.len() {
+                    for b in 0..points.len() {
+                        assert_eq!(
+                            point_segment_lower(&scaled[p], &scaled[a], &scaled[b], shift)
+                                .to_bits(),
+                            point_segment_lower(&full[p], &full[a], &full[b], 0).to_bits(),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn disjoint_pair_bounds_preserve_the_exact_clearance_minimum() {
+        for unit in [f64::from_bits(1), 2f64.powi(-900), 1., 2f64.powi(900)] {
+            for offset in [-65., -16., -4., -3., 0., 3., 4., 5., 16., 65.] {
+                for bend in [-4., 0., 1., 5.] {
+                    let p = [[1., 2.], [4., -2.], [offset, bend], [offset + 3., -bend]]
+                        .map(|xy| xy.map(|v| v * unit));
+                    let exact = p.map(|xy| xy.map(spatial::dyadic64));
+                    for current in [unit, unit * 2., unit * 4.] {
+                        if separated_beyond_clearance(p[0], p[1], p[2], p[3], current) {
+                            assert!(!super::super::profile_triangulation::intersect(p[0], p[1], p[2], p[3]));
+                            for (v, a, b) in [(0, 2, 3), (1, 2, 3), (2, 0, 1), (3, 0, 1)] {
+                                assert!(point_segment_lower(&exact[v], &exact[a], &exact[b], 0) >= current);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn exact_distance_lower_bounds_diagonal_and_subnormal_distances_conservatively() {
         let point = |p: [f64; 2]| p.map(spatial::dyadic64);
         let zero = point([0., 0.]);
         let diagonal = point([1., 2.]);
-        let bound = point_segment_lower(&diagonal, &zero, &zero);
+        let bound = point_segment_lower(&diagonal, &zero, &zero, 0);
         assert_eq!(bound, 1.);
         assert!(bound <= 5f64.sqrt());
         let a = point([0., 0.]);
         let b = point([2., 2.]);
         let p = point([2., 1.]);
-        assert!(point_segment_lower(&p, &a, &b) <= 0.5f64.sqrt());
+        assert!(point_segment_lower(&p, &a, &b, 0) <= 0.5f64.sqrt());
         for bits in [1, 2, 3, 0x000f_ffff_ffff_ffff] {
             let x = f64::from_bits(bits);
-            let bound = point_segment_lower(&point([x, 0.]), &zero, &zero);
+            let bound = point_segment_lower(&point([x, 0.]), &zero, &zero, 0);
             assert!(bound.is_finite() && bound >= 0. && bound <= x);
         }
         // A nonzero separation too small for this conservative bound rejects
         // rather than receiving a rounded-up representable clearance.
         assert_eq!(
-            point_segment_lower(&point([f64::from_bits(1), 0.]), &zero, &zero),
+            point_segment_lower(&point([f64::from_bits(1), 0.]), &zero, &zero, 0),
             0.
         );
         assert_eq!(
-            point_segment_lower(&point([f64::from_bits(2), 0.]), &zero, &zero),
+            point_segment_lower(&point([f64::from_bits(2), 0.]), &zero, &zero, 0),
             f64::from_bits(1)
         );
     }

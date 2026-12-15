@@ -1,0 +1,24 @@
+{
+  "case": "c06",
+  "title": "Octagonal energy crystal",
+  "classification": "Previously disclosed development task, one new pair. Excluded from held-out confirmation.",
+  "arms": {
+    "kernel": {
+      "build_seconds": 71.213,
+      "edit_seconds": 42.716,
+      "total_seconds": 113.929,
+      "geometry_passed_both_stages": true,
+      "native_review": "Same document, base, and retained steps. Only the top elevation parameter changed from 0.45 to 0.58.",
+      "v3_total_seconds": 98.578
+    },
+    "blender": {
+      "build_seconds": 62.877,
+      "edit_seconds": 46.346,
+      "total_seconds": 109.223,
+      "geometry_passed_both_stages": true,
+      "native_review": "Same original object and polygon connectivity. Supervisor native reexports preserve both stages; retained edit script reviewed.",
+      "v3_total_seconds": 91.741
+    }
+  },
+  "kernel_time_reduction_percent": -4.309
+}

@@ -1,0 +1,39 @@
+{
+  "case": "Cross bored junction block (c05)",
+  "classification": "Development repeat of largest absolute v3 time loss, one new pair, same frozen physical grader.",
+  "arms": {
+    "kernel": {
+      "build_seconds": 55.738,
+      "edit_seconds": 37.016,
+      "total_seconds": 92.754,
+      "geometry_and_native_reexport_passed": [
+        true,
+        true
+      ],
+      "retained_edit_passed": true,
+      "source_review": "Same native document and base. Full retained definition differs only in the two passage half-width parameter values. SDK published the second-process OBJ.",
+      "submitted_triangles": [
+        136,
+        136
+      ],
+      "v3_total_seconds": 152.221
+    },
+    "blender": {
+      "build_seconds": 88.532,
+      "edit_seconds": 41.998,
+      "total_seconds": 130.53,
+      "geometry_and_native_reexport_passed": [
+        true,
+        true
+      ],
+      "retained_edit_passed": true,
+      "source_review": "Same mesh object, data and connectivity. Original embedded procedural source SHA-256 5c812019ce9dd32e7044209517a804f67a0819a328ccdfe371a7caf3db54bb10 verified in both native files. Widened both named passage controls.",
+      "submitted_triangles": [
+        136,
+        136
+      ],
+      "v3_total_seconds": 132.851
+    }
+  },
+  "kernel_time_reduction_percent": 28.94
+}

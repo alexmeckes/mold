@@ -1,0 +1,55 @@
+{
+  "status": "reviewed",
+  "reviewer": "root assistant, actual in-app browser WebGL screenshots",
+  "scope": "One fixed source-derived camera per asset; clay, shading normals and authored UV0 checker. No all-view, UV1/color rendering, texture, deformation or production acceptance certificate.",
+  "screenshots": {
+    "clay": "clay.jpg",
+    "normals": "normals.jpg",
+    "uv": "uv.jpg",
+    "pod_uv_detail": "pod-uv.jpg"
+  },
+  "assets": {
+    "curved_pod": {
+      "overall": "visible_regressions_need_surface_quality_work",
+      "clay": {
+        "status": "regression_observed",
+        "observations": "Reduced silhouette is more angular at the rounded left end and lower/right belly. Broader planar transitions replace the smoother source contour and highlight."
+      },
+      "normals": {
+        "status": "change_observed",
+        "observations": "Main normal-color gradient remains continuous, but the lower band and pointed right end shift and become more angular. No conspicuous new hard seam is visible from this camera."
+      },
+      "uv": {
+        "status": "regression_observed",
+        "observations": "Checker cells are more skewed near the lower flank and pointed right end. Protected source classes pass, but interpolation and the changed silhouette remain visibly different."
+      }
+    },
+    "hard_surface_housing": {
+      "overall": "no_obvious_regression_in_reviewed_views",
+      "clay": {
+        "status": "no_obvious_regression",
+        "observations": "Chamfer widths, outer silhouette and flat-face highlight boundaries appear consistent at this camera and resolution."
+      },
+      "normals": {
+        "status": "no_obvious_regression",
+        "observations": "Visible face and chamfer normal-color regions match without an obvious new discontinuity."
+      },
+      "uv": {
+        "status": "no_obvious_regression",
+        "observations": "Checker scale and alignment across the visible top, wall and chamfers remain visually consistent. Existing narrow checker bands on chamfers appear in both versions."
+      }
+    }
+  },
+  "viewer_error_panels": {
+    "curved_pod source": "",
+    "curved_pod candidate": "",
+    "hard_surface_housing source": "",
+    "hard_surface_housing candidate": ""
+  },
+  "console_observation": {
+    "message": "Uncaught TypeError: Failed to execute 'observe' on 'MutationObserver': parameter 1 is not of type 'Node'.",
+    "source_url": "not supplied by browser log",
+    "interpretation": "Unattributed console event. No MutationObserver occurs in the shipped viewer or review adapter; all four viewports and all three modes rendered with empty viewer error panels."
+  },
+  "next_quality_target": "Constrain simplification by local surface and normal fidelity, then review UV interpolation; do not infer visual acceptance from protected attributes alone."
+}

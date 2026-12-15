@@ -1,0 +1,250 @@
+{
+  "initial": {
+    "process": {
+      "started_utc": "2026-11-06T00:05:24.748138+00:00",
+      "native_path": "c05/kernel/initial/native.mesh.json",
+      "native_sha256": "6daa310f758161e8c09a6d6144e83cb6f5215b8d214ef6d3ff86bdee47e5f418",
+      "submitted_sha256": "c194d2db08d562f77a58d1df66f3d845bd47e709c5ba6261629e9a3d1265e6ee",
+      "reviewer": "/root",
+      "pid": 43790,
+      "exit_status": 0,
+      "arguments": [
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/revision-compare-2ch0q5sd/common/mesh-cli",
+        "run",
+        "--reference"
+      ],
+      "stdin": "{\"command\": \"load\", \"expected_revision\": 0, \"path\": \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/revision-compare-2ch0q5sd/c05/kernel/initial/native.mesh.json\"}\n{\"command\": \"export_obj\", \"triangulated\": true, \"units\": \"metres\", \"metres_per_model_unit\": 1.0, \"path\": \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/revision-compare-2ch0q5sd/c05/kernel/initial-reopened.obj\"}\n",
+      "transcript": "c05/kernel/initial-reopen.log",
+      "transcript_sha256": "9579af1ffcdb6f4a8f23518f1b657fa73b78dbcf8ab8cfcccb8e5e3229a16943",
+      "finished_utc": "2026-11-06T00:05:24.833991+00:00",
+      "export_path": "c05/kernel/initial-reopened.obj",
+      "export_sha256": "c194d2db08d562f77a58d1df66f3d845bd47e709c5ba6261629e9a3d1265e6ee"
+    },
+    "usage": {
+      "started_utc": "2026-11-06T00:04:19.462Z",
+      "tool_calls": 9,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 399721,
+        "cached_input_tokens": 353920,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2918,
+        "reasoning_output_tokens": 385,
+        "total_tokens": 402639
+      },
+      "submitted_utc": "2026-11-06T00:05:19.888Z",
+      "elapsed_seconds": 60.471,
+      "tool_wait_seconds": 5.73
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 60.471,
+    "grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.29499998569488556,
+        "surface_area_m2": 3.65999986767769
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1920928966180357e-08,
+        "target_to_export": 1.460009654556583e-08
+      },
+      "surface_probe_counts": [
+        2952,
+        2952
+      ],
+      "occupancy_probes": 612
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.29499998569488556,
+        "surface_area_m2": 3.65999986767769
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1920928966180357e-08,
+        "target_to_export": 1.460009654556583e-08
+      },
+      "surface_probe_counts": [
+        2952,
+        2952
+      ],
+      "occupancy_probes": 612
+    },
+    "hashes": {
+      "native.mesh.json": "6daa310f758161e8c09a6d6144e83cb6f5215b8d214ef6d3ff86bdee47e5f418",
+      "model.obj": "c194d2db08d562f77a58d1df66f3d845bd47e709c5ba6261629e9a3d1265e6ee",
+      "initial-reopened.obj": "c194d2db08d562f77a58d1df66f3d845bd47e709c5ba6261629e9a3d1265e6ee"
+    }
+  },
+  "revised": {
+    "process": {
+      "started_utc": "2026-11-06T00:06:23.005097+00:00",
+      "native_path": "c05/kernel/edit/revised-native.mesh.json",
+      "native_sha256": "8ea84d0cf72889fa778ca8aa599918965cacaca110823c886f083ad752b243ea",
+      "submitted_sha256": "47bf1c817cdd41d7932a990a43db3d1d9524dca13a39e086fe46e6f35561dbff",
+      "reviewer": "/root",
+      "pid": 47313,
+      "exit_status": 0,
+      "arguments": [
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/revision-compare-2ch0q5sd/common/mesh-cli",
+        "run",
+        "--reference"
+      ],
+      "stdin": "{\"command\": \"load\", \"expected_revision\": 0, \"path\": \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/revision-compare-2ch0q5sd/c05/kernel/edit/revised-native.mesh.json\"}\n{\"command\": \"export_obj\", \"triangulated\": true, \"units\": \"metres\", \"metres_per_model_unit\": 1.0, \"path\": \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/revision-compare-2ch0q5sd/c05/kernel/revised-reopened.obj\"}\n",
+      "transcript": "c05/kernel/revised-reopen.log",
+      "transcript_sha256": "af2edcd3a4297f1413db9dae923a671fc3dd9ba063eda6274502835762eaa8dc",
+      "finished_utc": "2026-11-06T00:06:23.063095+00:00",
+      "export_path": "c05/kernel/revised-reopened.obj",
+      "export_sha256": "47bf1c817cdd41d7932a990a43db3d1d9524dca13a39e086fe46e6f35561dbff"
+    },
+    "usage": {
+      "started_utc": "2026-11-06T00:05:34.633Z",
+      "tool_calls": 6,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 390666,
+        "cached_input_tokens": 371328,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2346,
+        "reasoning_output_tokens": 65,
+        "total_tokens": 393012
+      },
+      "submitted_utc": "2026-11-06T00:06:19.100Z",
+      "elapsed_seconds": 44.467,
+      "tool_wait_seconds": 4.391
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 44.467,
+    "grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.2837199889278413,
+        "surface_area_m2": 3.6767998678207405
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1920928966180355e-08,
+        "target_to_export": 1.460009654556583e-08
+      },
+      "surface_probe_counts": [
+        2976,
+        2976
+      ],
+      "occupancy_probes": 610
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.2837199889278413,
+        "surface_area_m2": 3.6767998678207405
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1920928966180355e-08,
+        "target_to_export": 1.460009654556583e-08
+      },
+      "surface_probe_counts": [
+        2976,
+        2976
+      ],
+      "occupancy_probes": 610
+    },
+    "hashes": {
+      "revised-native.mesh.json": "8ea84d0cf72889fa778ca8aa599918965cacaca110823c886f083ad752b243ea",
+      "revised.obj": "47bf1c817cdd41d7932a990a43db3d1d9524dca13a39e086fe46e6f35561dbff",
+      "revised-reopened.obj": "47bf1c817cdd41d7932a990a43db3d1d9524dca13a39e086fe46e6f35561dbff"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "same_document": true,
+    "revision_increment": 1,
+    "same_vertex_domain": false,
+    "same_faces": false,
+    "same_edges": false,
+    "vertices_changed": 64,
+    "program_edit": {
+      "same_base": true,
+      "same_step_names_and_kinds": true,
+      "changed_path_count": 2,
+      "changed_paths": [
+        [
+          "parameters",
+          "x_passage_half_width",
+          "value"
+        ],
+        [
+          "parameters",
+          "y_passage_half_width",
+          "value"
+        ]
+      ],
+      "parameter_changes": {
+        "x_passage_half_width": [
+          {
+            "max": 0.3,
+            "min": 0.03,
+            "value": 0.1
+          },
+          {
+            "max": 0.3,
+            "min": 0.03,
+            "value": 0.13
+          }
+        ],
+        "y_passage_half_width": [
+          {
+            "max": 0.3,
+            "min": 0.03,
+            "value": 0.1
+          },
+          {
+            "max": 0.3,
+            "min": 0.03,
+            "value": 0.13
+          }
+        ]
+      }
+    }
+  }
+}

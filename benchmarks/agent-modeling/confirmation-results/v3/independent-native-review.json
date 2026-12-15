@@ -1,0 +1,210 @@
+{
+  "suite": "confirmation-v3",
+  "arms": [
+    {
+      "case": "c01",
+      "arm": "kernel",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing three battlement top parameters 1.10 to 1.25; Blender moved 12 source vertices with original topology and Text unchanged.",
+      "identity": "Same document and revision +1; complete retained program including base identical except requested parameter values.",
+      "regenerated_ids": "All generated mesh IDs changed under retained program regeneration; this is not evidence of a replacement asset. Geometry/source identity was checked independently of those revision-scoped IDs.",
+      "source_geometry": "Retained program produces the saved changed mesh; unchanged source steps and base.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c01/kernel/initial/native.mesh.json": "e701ad00ed3d60958aa3a7ae3765c51bccbc7bb1928e8fad1236c01d02ceaa6b",
+        "c01/kernel/edit/revised-native.mesh.json": "0f2b1310febc3f324bf5eaf499e61cdc17af19795df41d3b259f2d9bed0d8cf8"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c01",
+      "arm": "blender",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing three battlement top parameters 1.10 to 1.25; Blender moved 12 source vertices with original topology and Text unchanged.",
+      "identity": "Retained native object and original source demonstrated by scripts, fresh native object/mesh inspection and retained Text hashes.",
+      "regenerated_ids": null,
+      "source_geometry": "Native source changes retained; Blender source and evaluated mesh counts/positions agree and there are no modifiers.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c01/blender/initial/native.blend": "3d77ad0255ece15fd71778fe91c5fb3b7f6a06549782b34f10fd0b1dc8497722",
+        "c01/blender/edit/revised-native.blend": "a5137281b5326ee41c1834020a03487813f4002ee2208e1cb6cc3097bd617a54"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c02",
+      "arm": "kernel",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing shelf bottom/top parameters .60/.66 to .72/.78; Blender executed unchanged retained native shelf_source.py on retained object. Source routine regenerates its mesh datablock; this is retained procedural editing, not asset replacement from a newly authored recipe.",
+      "identity": "Same document and revision +1; complete retained program including base identical except requested parameter values.",
+      "regenerated_ids": "All generated mesh IDs changed under retained program regeneration; this is not evidence of a replacement asset. Geometry/source identity was checked independently of those revision-scoped IDs.",
+      "source_geometry": "Retained program produces the saved changed mesh; unchanged source steps and base.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c02/kernel/initial/native.mesh.json": "80d2b9d971e7841f7938103676958d7404e5470877bc7a2efdbd8cf615508b51",
+        "c02/kernel/edit/revised-native.mesh.json": "f68e9ffc2a09cfd8c0e473bde7e3613aa4b1406b6424d403a5cc512b2fb9d45a"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c02",
+      "arm": "blender",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing shelf bottom/top parameters .60/.66 to .72/.78; Blender executed unchanged retained native shelf_source.py on retained object. Source routine regenerates its mesh datablock; this is retained procedural editing, not asset replacement from a newly authored recipe.",
+      "identity": "Retained native object and original source demonstrated by scripts, fresh native object/mesh inspection and retained Text hashes.",
+      "regenerated_ids": null,
+      "source_geometry": "Native source changes retained; Blender source and evaluated mesh counts/positions agree and there are no modifiers.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c02/blender/initial/native.blend": "e75943821e1f091b6f1d6fe14af3ae1f0a0777c3bde02bfbcbc4e242b64e08e8",
+        "c02/blender/edit/revised-native.blend": "2f8cc8ac61d8c31db62b050b3b61fa5d76b99aa378c749bbd30775244da97ba9"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c03",
+      "arm": "kernel",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing fork half-opening .12 to .16; Blender moved eight original source vertices and locally retriangulated only planar caps, retaining object, mesh and original construction Text. Connectivity change is explained by the local native edit.",
+      "identity": "Same document and revision +1; complete retained program including base identical except requested parameter values.",
+      "regenerated_ids": "All generated mesh IDs changed under retained program regeneration; this is not evidence of a replacement asset. Geometry/source identity was checked independently of those revision-scoped IDs.",
+      "source_geometry": "Retained program produces the saved changed mesh; unchanged source steps and base.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c03/kernel/initial/native.mesh.json": "76bbbfe966928337a27d0947a2205ee1132ca73dac4c2f05b8cd1fbc10ddf055",
+        "c03/kernel/edit/revised-native.mesh.json": "e542a5a2f54c0eddbd39d74fdef9389f27e2bc87ae70822c940a3da53c4226e0"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c03",
+      "arm": "blender",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing fork half-opening .12 to .16; Blender moved eight original source vertices and locally retriangulated only planar caps, retaining object, mesh and original construction Text. Connectivity change is explained by the local native edit.",
+      "identity": "Retained native object and original source demonstrated by scripts, fresh native object/mesh inspection and retained Text hashes.",
+      "regenerated_ids": null,
+      "source_geometry": "Native source changes retained; Blender source and evaluated mesh counts/positions agree and there are no modifiers.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c03/blender/initial/native.blend": "259279da118100920da7e811a9fb3d4fa7dfcd1e379c9a024c6ffc3c627bdea4",
+        "c03/blender/edit/revised-native.blend": "a97d5ceef3b82d5969065a167a7593cada704cef099a17723038c9957ce9e3b1"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c04",
+      "arm": "kernel",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing right plateau .80 to 1.20; Blender moved two original source vertices with unchanged topology; only construction notes Text appended.",
+      "identity": "Same document and revision +1; complete retained program including base identical except requested parameter values.",
+      "regenerated_ids": "All generated mesh IDs changed under retained program regeneration; this is not evidence of a replacement asset. Geometry/source identity was checked independently of those revision-scoped IDs.",
+      "source_geometry": "Retained program produces the saved changed mesh; unchanged source steps and base.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c04/kernel/initial/native.mesh.json": "1cefcfb8482be33109425472819375a767028bde3803af5309a078c5591cb1da",
+        "c04/kernel/edit/revised-native.mesh.json": "07b54524dce76325cbe77bf87ee2fa4e7f44dc429b2ff7d3ca19b23551271dfe"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c04",
+      "arm": "blender",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing right plateau .80 to 1.20; Blender moved two original source vertices with unchanged topology; only construction notes Text appended.",
+      "identity": "Retained native object and original source demonstrated by scripts, fresh native object/mesh inspection and retained Text hashes.",
+      "regenerated_ids": null,
+      "source_geometry": "Native source changes retained; Blender source and evaluated mesh counts/positions agree and there are no modifiers.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c04/blender/initial/native.blend": "36f96d9aa8d1949d4459a6b5586f96647d34c59cff2c3a1e23f7eb7ae09216da",
+        "c04/blender/edit/revised-native.blend": "dd7e130ed2a9f3a648d961ea272551be7c9093809ae4a16206d1b5b48fbc4c7f"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c05",
+      "arm": "kernel",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing two passage widths .20 to .26; Blender moved 48 original source vertices on passage coordinate planes, retaining topology, source Text, object and mesh.",
+      "identity": "Same document and revision +1; complete retained program including base identical except requested parameter values.",
+      "regenerated_ids": "All generated mesh IDs changed under retained program regeneration; this is not evidence of a replacement asset. Geometry/source identity was checked independently of those revision-scoped IDs.",
+      "source_geometry": "Retained program produces the saved changed mesh; unchanged source steps and base.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c05/kernel/initial/native.mesh.json": "947fea6dcce60a997f639214560087fc9e35368aaf79deba960a67923d63a3e2",
+        "c05/kernel/edit/revised-native.mesh.json": "80a9771bb75a5aee386c0b5d360eec5f698ba4236b3ea47afbfb19a3dbd2ea85"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c05",
+      "arm": "blender",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing two passage widths .20 to .26; Blender moved 48 original source vertices on passage coordinate planes, retaining topology, source Text, object and mesh.",
+      "identity": "Retained native object and original source demonstrated by scripts, fresh native object/mesh inspection and retained Text hashes.",
+      "regenerated_ids": null,
+      "source_geometry": "Native source changes retained; Blender source and evaluated mesh counts/positions agree and there are no modifiers.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c05/blender/initial/native.blend": "293f65ad6735020802b1ff181a02c00087cd41ca340c17e3e58863e629ee5874",
+        "c05/blender/edit/revised-native.blend": "20d1b478ddd56240d76be2bb7d2ce21b8e2c1005ca1992a11c766afc3b32f29d"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c06",
+      "arm": "kernel",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing last ring height .45 to .58; Blender moved eight original source vertices only in Z, retaining topology and Text.",
+      "identity": "Same document and revision +1; complete retained program including base identical except requested parameter values.",
+      "regenerated_ids": "All generated mesh IDs changed under retained program regeneration; this is not evidence of a replacement asset. Geometry/source identity was checked independently of those revision-scoped IDs.",
+      "source_geometry": "Retained program produces the saved changed mesh; unchanged source steps and base.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c06/kernel/initial/native.mesh.json": "8757a1389e600b69746ed016a9a7a9c1098ffeb3b608b379bfe7662660491c1d",
+        "c06/kernel/edit/revised-native.mesh.json": "2dc9337aec6fd2b860faec8b3f89052ff4425edfe184552042af0819070c1be9"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    },
+    {
+      "case": "c06",
+      "arm": "blender",
+      "verdict": "pass",
+      "method": "Independent frozen-source and delivery SHA-256 verification; actual edit-script inspection; independent kernel payload comparison or fresh Blender native source inspection; comparison of delivered and supervisor-reopened vertex/triangle arrays; independent edge-incidence, orientation, duplicate-face and zero-area checks.",
+      "edit_review": "Existing last ring height .45 to .58; Blender moved eight original source vertices only in Z, retaining topology and Text.",
+      "identity": "Retained native object and original source demonstrated by scripts, fresh native object/mesh inspection and retained Text hashes.",
+      "regenerated_ids": null,
+      "source_geometry": "Native source changes retained; Blender source and evaluated mesh counts/positions agree and there are no modifiers.",
+      "reopen_result": "Both independent supervisor native reexports pass retained geometry gate; arrays match deliveries. All vertices used, triangle faces nondegenerate and unique, edges paired with opposite winding, positive volume; no invalid source sheet observed.",
+      "native_sha256": {
+        "c06/blender/initial/native.blend": "f659f79c8ffb435cc45f8c748c10adba955a825867c0cc7df79514c7de98305e",
+        "c06/blender/edit/revised-native.blend": "71ea3f6b64ffd825bd3920acb33c2d115a0e3a31e9367c637eb07a32806ee77c"
+      },
+      "limitations": "Native review supplements retained sampled surface/occupancy grading; topology checks do not independently prove arbitrary global nonintersection."
+    }
+  ],
+  "summary": {
+    "reviewed_pairs": 6,
+    "reviewed_arms": 12,
+    "passes": 12,
+    "failures": 0
+  },
+  "review_scope": "Completed pairs only; no contestant communication, candidate edits, timing conclusions or grader-code access. Lightweight file checks during trials; additional fresh Blender native inspection only after supervisor reported all trials complete.",
+  "independent_supporting_evidence": {
+    "source_snapshots": "artifacts/local/confirm3-Mnj74xAO/independent-blender-source-snapshots.json",
+    "hash_audit": "artifacts/local/confirm3-Mnj74xAO/independent-hash-audit.py",
+    "geometry_audit": "artifacts/local/confirm3-Mnj74xAO/independent-geometry-audit.py"
+  },
+  "interpretation": "Retained program/procedural regeneration is accepted native editing. c02 Blender legitimately recreates generated mesh from unchanged embedded source; c03 locally retriangulates cap faces. Neither implies substitution. All checked-in per-arm automated native_gate fields remain not_evaluated; this file supplies the separate independent gate."
+}

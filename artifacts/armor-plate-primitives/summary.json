@@ -1,0 +1,55 @@
+{
+  "date": "2026-10-31",
+  "operations": [
+    "connect_vertex_path",
+    "knife_vertex_path",
+    "subdivide_surface_faces"
+  ],
+  "optimization": "paused; no performance claim",
+  "focused_cpu_tests": 32,
+  "paired_workflow_tests": 1,
+  "executors": {
+    "reference": "explicit CPU reference",
+    "gpu": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "topology_and_validation": "CPU"
+  },
+  "workflow": {
+    "all_audits_passed": true,
+    "final_faces": 36,
+    "final_vertices": 40,
+    "reference_gpu_exact": true,
+    "source_faces": 16,
+    "source_vertices": 25,
+    "stages": 5,
+    "final_triangles": 60,
+    "added_panel_wall_area": 0.37499999999999645,
+    "native_reopen_exact_both_executors": true
+  },
+  "scope": "Open faceted armor surface with raised inset panel; no solid thickness or rendered appearance claim. Cut/refine stages preserve represented surface and affine fields; inset and extrusion intentionally alter shape.",
+  "compatibility": "Historical knife_path and subdivide_faces unchanged; explicit new operation kinds carry appended native capability guards.",
+  "validation_limits": [
+    "Focused checks only; full workspace and full GPU suites not run.",
+    "Sampled distance checks are not certified Hausdorff bounds."
+  ],
+  "build_command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model -p mesh-document -p mesh-cli --lib --test knife_vertex_paths --test knife_path --test warped_face_subdivision --test face_subdivide --test surface_topology_primitives --test armor_plate --no-run",
+  "build_duration": "20m 09s for successful build; test execution did not require a broad suite",
+  "corrected_attempts": [
+    "Initial compile required an explicit [f64; 3] array type.",
+    "One rejection-test fixture incorrectly required its deliberately invalid source to validate. Corrected fixture setup; geometry guard and source unchanged. All six corrected tests passed."
+  ],
+  "evidence_archive": "evidence.tar.gz",
+  "source_manifest": "source-manifest.json inside archive",
+  "binary_hashes": {
+    "target/release/mesh-cli": "69ef09abde1537c27b20093fd9fdd587631f7204dc13c8691d62bb720644ce0d",
+    "target/release/deps/armor_plate-ed183e7d324baa03": "1fe97b1d4b5122ef7c4e1fcbf7df3cad3058091f59987b2f8e2f04b9b0b2e750",
+    "artifacts/local/surface-primitives-n8u3wcnv/knife-tests": "46f01f12b92ccd340ab54ba4745bee8c669c80fded0d845b697018f1bbb2b2d2"
+  },
+  "evidence_sha256": "d52f966543cbda5f7ec4104afdc41eea40258444ba798f53c43c897e41e70568",
+  "evidence_bytes": 811106
+}

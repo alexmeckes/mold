@@ -96,6 +96,61 @@ Face role `faces` contains affected faces. Vertex roles are `row`, `moved`,
 `pinned`; `row` vertices and edges follow the path order. `moved` includes only vertices whose
 represented positions changed. Face provenance maps each affected face to itself.
 
+## Profile a closed cuff or eyelid row
+
+`profile_quad_row` also accepts an explicit `cyclic` ordering. Omit
+`start_anchor` and supply all three cyclic controls:
+
+```json
+"cyclic": {
+  "seam_anchor": [1, 0, 0],
+  "direction_anchor": [1, 1, 0],
+  "ordering_tolerance": 0.00001
+}
+```
+
+The selected edges must form one connected unbranched cycle. `seam_anchor`
+uniquely matches one selected vertex; `direction_anchor` uniquely matches one of
+that vertex's two selected neighbors. These coordinates and `ordering_tolerance`
+remain f64, including Scalar evaluation in programs, and match exact represented
+mesh coordinates without rounding an anchor onto a vertex. `ordering_tolerance`
+is finite and positive. The existing `anchor_tolerance` separately controls
+rail and pin matching. Both ordering forms together, or neither, reject.
+
+A cyclic row has 3..33 distinct edges and vertices, with at most 32 movable
+vertices/rails and 32 explicit pins. A 33-vertex cycle therefore needs at least
+one pin. No vertex is pinned automatically, including the seam. Rails cover every
+unpinned vertex exactly once. The profile's distances at `at:0` and `at:1` must
+agree exactly; programs check this on original authored f64 values before checked
+f32 lowering. The existing profile samples and physical advances keep their
+ordinary f32 control contract.
+
+The source circumference includes the closing edge and stays frozen throughout
+the edit. Profile coordinates use this full circumference. Taper uses shortest
+cyclic source-arclength distance to an explicit pin, so it wraps across the seam.
+With no pins there is no attenuation. Existing geometry, precision, surface-bound
+and attribute policies remain in force. `vertices.row` lists each source vertex
+once from the seam in the chosen direction; `edges.row` includes the closing
+edge last. Omitted `cyclic` retains the open-row envelope, endpoint pins and
+outputs above. Persisted cyclic behavior additionally requires
+`cyclic_profile_quad_row_v1`.
+
+The [editable cuff program](examples/cyclic-quad-row/program.json) has an
+eight-edge middle row and unequal upper rails of lengths 1, 1.25 and 1.5. Its
+last station before the seam is pinned. With circumference 8 and taper length 2,
+the seam advances half its authored physical distance because that pin is only
+one unit away across the closing edge. Changing `advance` from 0.06 to 0.08 moves
+the seam from Z=0.03 to Z=0.04 while the pinned landmark and both outside rings
+stay exact. Run the [public JSONL example](examples/cyclic-quad-row/example.jsonl)
+from the workspace root with an explicit reference executor:
+
+```sh
+target/release/mesh-cli run --reference < docs/examples/cyclic-quad-row/example.jsonl
+```
+
+This repositions a support contour on a faceted game-mesh cuff. It does not add
+solid thickness or change the cuff silhouette.
+
 ## Bounds and replay
 
 Both operations validate source meshes up to 4096 faces, 16384 vertices,

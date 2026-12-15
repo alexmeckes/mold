@@ -1,0 +1,13 @@
+{
+  "case": "c06",
+  "title": "Octagonal energy crystal",
+  "family": "Collectible game prop",
+  "unit": "metre",
+  "axis": "Z-up",
+  "closed_material_boundary": true,
+  "connected_meshes": 1,
+  "triangle_limit": 4000,
+  "surface_tolerance_m": 0.005,
+  "initial_seconds": 720,
+  "revision_seconds": 360
+}

@@ -1,0 +1,55 @@
+{
+  "source": "same physical author requests, fresh explicit-reference sessions",
+  "before": {
+    "cli_sha256": "bef1d7c9746a7a5e8eafd636c3e8febdef61a289660c6bc04f1d4944411d7b51",
+    "cases": [
+      {
+        "source_segments": 64,
+        "stored_stations": 65,
+        "source_valid": true,
+        "prepare_ok": false,
+        "response_bytes": 4591,
+        "consumer_condition": "sweep requires 2..64 finite path points, finite up, and twist within +/-3600 degrees"
+      },
+      {
+        "source_segments": 63,
+        "stored_stations": 64,
+        "source_valid": true,
+        "prepare_ok": true,
+        "response_bytes": 1420808,
+        "consumer_condition": null
+      }
+    ],
+    "current_consumer_contract": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
+      "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Owned profile and sampled path use open_path_sweep, retaining existing sweep topology, frame, precision, intersection and attribute guards. Projected up is local profile Y. Only capped:true is supported."
+    ]
+  },
+  "after": {
+    "cli_sha256": "9dda7b40bb340ababfc69b2937c64f2bf497519320b30c25f2b912233bb05eb9",
+    "cases": [
+      {
+        "source_segments": 64,
+        "stored_stations": 65,
+        "source_valid": true,
+        "prepare_ok": false,
+        "response_bytes": 4567,
+        "consumer_condition": "sweep received 65 stored path points; requires 2..=64 points"
+      },
+      {
+        "source_segments": 63,
+        "stored_stations": 64,
+        "source_valid": true,
+        "prepare_ok": true,
+        "response_bytes": 1420808,
+        "consumer_condition": null
+      }
+    ],
+    "current_consumer_contract": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
+      "Sweep accepts 2..64 stored stations including both endpoints. A sampled path may store up to 513 stations for other consumers. Distances measure represented polyline chords. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Owned profile and sampled path use open_path_sweep, retaining existing sweep topology, frame, precision, intersection and attribute guards. Projected up is local profile Y. Only capped:true is supported."
+    ]
+  }
+}

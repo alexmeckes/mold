@@ -1,0 +1,32 @@
+{
+  "units": "metres",
+  "axes": "Z up; front -Y",
+  "wall": [
+    5,
+    0.24,
+    3
+  ],
+  "door_opening": [
+    1,
+    2.1
+  ],
+  "window_opening": [
+    1.2,
+    1.1
+  ],
+  "editable": {
+    "wall_height": [
+      3,
+      3.3
+    ]
+  },
+  "position_tolerance": 1e-05,
+  "required_details": [
+    "recessed door panel",
+    "door handle and jambs",
+    "window frame and mullion",
+    "projecting sill",
+    "cornice"
+  ],
+  "policy": "Separate detail solids with intentional trim overlaps; no fused structural certification."
+}

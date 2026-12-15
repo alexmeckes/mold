@@ -1,0 +1,172 @@
+{
+  "status": "passed",
+  "binary_sha256": "219438e71ba0f98bc1548ef613564a377c90820c02053f91a9596712b7860bc2",
+  "fixture_sha256": "c8e2a1c95e7d16981044d4305f235bd27f75e4e9b5a365be402b00020e993ab1",
+  "scope": "ordinary selected attributed physical-triangle trim; CPU exact topology; no performance claim",
+  "executors": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "poses": [
+        {
+          "source_height": 2,
+          "plane_height": 1,
+          "vertices": 51,
+          "edges": 146,
+          "faces": 95,
+          "physical_triangles": 102,
+          "cap_triangles": 34,
+          "created_vertices": 34,
+          "euler_characteristic": 0,
+          "exact_expected_volume": "5647/768",
+          "actual_physical_f32_volume": 7.352864603802678,
+          "volume_error": 2.046934460819827e-08,
+          "volume_error_bound": 2e-06,
+          "authored_linf_error": 1e-07,
+          "max_actual_linf_error": 5.6098489200367646e-08,
+          "exact_error_fraction": "1/17825792",
+          "rational_target_bijection": true,
+          "varying_uv1_interpolated": true,
+          "rgba_and_cap_charts_checked": true
+        },
+        {
+          "source_height": 2.5,
+          "plane_height": 1.25,
+          "vertices": 51,
+          "edges": 146,
+          "faces": 95,
+          "physical_triangles": 102,
+          "cap_triangles": 34,
+          "created_vertices": 34,
+          "euler_characteristic": 0,
+          "exact_expected_volume": "7063/768",
+          "actual_physical_f32_volume": 9.196614613510441,
+          "volume_error": 3.0177107164982196e-08,
+          "volume_error_bound": 2e-06,
+          "authored_linf_error": 1e-07,
+          "max_actual_linf_error": 5.8218490245730375e-08,
+          "exact_error_fraction": "21/360710144",
+          "rational_target_bijection": true,
+          "varying_uv1_interpolated": true,
+          "rgba_and_cap_charts_checked": true
+        }
+      ],
+      "preview_discard": true,
+      "replay": true,
+      "zero_error_and_f64_collapse_atomic": true,
+      "undo_redo": true,
+      "native_reopen_exact": true,
+      "old_reader_rejected": {
+        "reason": "unknown plane_trim operation",
+        "revision": 0
+      },
+      "selection_preservation": {
+        "whole_uncut_vertex_face_edge_ids_and_records_exact": true,
+        "retained_quad_diagonals_and_optional_fields_exact": true,
+        "cut_face_names_fan_out_without_caps": true,
+        "annotated_edge_kept_portion": true
+      },
+      "asset": {
+        "native_reopen_exact": true,
+        "old_reader_rejected": {
+          "reason": "unknown plane_trim operation",
+          "revision": 0
+        }
+      }
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "poses": [
+        {
+          "source_height": 2,
+          "plane_height": 1,
+          "vertices": 51,
+          "edges": 146,
+          "faces": 95,
+          "physical_triangles": 102,
+          "cap_triangles": 34,
+          "created_vertices": 34,
+          "euler_characteristic": 0,
+          "exact_expected_volume": "5647/768",
+          "actual_physical_f32_volume": 7.352864603802678,
+          "volume_error": 2.046934460819827e-08,
+          "volume_error_bound": 2e-06,
+          "authored_linf_error": 1e-07,
+          "max_actual_linf_error": 5.6098489200367646e-08,
+          "exact_error_fraction": "1/17825792",
+          "rational_target_bijection": true,
+          "varying_uv1_interpolated": true,
+          "rgba_and_cap_charts_checked": true
+        },
+        {
+          "source_height": 2.5,
+          "plane_height": 1.25,
+          "vertices": 51,
+          "edges": 146,
+          "faces": 95,
+          "physical_triangles": 102,
+          "cap_triangles": 34,
+          "created_vertices": 34,
+          "euler_characteristic": 0,
+          "exact_expected_volume": "7063/768",
+          "actual_physical_f32_volume": 9.196614613510441,
+          "volume_error": 3.0177107164982196e-08,
+          "volume_error_bound": 2e-06,
+          "authored_linf_error": 1e-07,
+          "max_actual_linf_error": 5.8218490245730375e-08,
+          "exact_error_fraction": "21/360710144",
+          "rational_target_bijection": true,
+          "varying_uv1_interpolated": true,
+          "rgba_and_cap_charts_checked": true
+        }
+      ],
+      "preview_discard": true,
+      "replay": true,
+      "zero_error_and_f64_collapse_atomic": true,
+      "undo_redo": true,
+      "native_reopen_exact": true,
+      "old_reader_rejected": {
+        "reason": "unknown plane_trim operation",
+        "revision": 0
+      },
+      "selection_preservation": {
+        "whole_uncut_vertex_face_edge_ids_and_records_exact": true,
+        "retained_quad_diagonals_and_optional_fields_exact": true,
+        "cut_face_names_fan_out_without_caps": true,
+        "annotated_edge_kept_portion": true
+      },
+      "asset": {
+        "native_reopen_exact": true,
+        "old_reader_rejected": {
+          "reason": "unknown plane_trim operation",
+          "revision": 0
+        }
+      }
+    }
+  },
+  "cpu_gpu_pairs": [
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2635,
+      "vertices": 51,
+      "faces": 95,
+      "edges": 146,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2635,
+      "vertices": 51,
+      "faces": 95,
+      "edges": 146,
+      "passed": true
+    }
+  ]
+}

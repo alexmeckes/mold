@@ -1,0 +1,7 @@
+{"command":"describe_operation","operation":"collapse_edge_to"}
+{"command":"describe_operation","operation":"rotate_triangle_edge"}
+{"command":"apply","request_id":"cleanup-program","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"movement":{"value":2,"min":2,"max":3}},"steps":[{"name":"sheet","action":{"kind":"plane","size":[2,2]}},{"name":"cleanup","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,-1,0],"max":[1,-1,0],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"collapse_edge_to","target":{"kind":"vertex","target":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[-1,-1,0],"max":[-1,-1,0]}},"entity_kind":"vertex","min_count":1,"max_count":1}},"max_displacement":{"parameter":"movement"}}}}]}}]}
+{"command":"resolve","name":"cleanup.vertices.survivor"}
+{"command":"resolve","name":"cleanup.edges.descendants"}
+{"command":"apply","request_id":"cleanup-bound-edit","expected_revision":1,"commands":[{"command":"set_parameters","values":{"movement":2.5}}]}
+{"command":"inspect"}

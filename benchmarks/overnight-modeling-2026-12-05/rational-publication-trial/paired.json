@@ -1,0 +1,143 @@
+{
+  "scope": "Unchanged ordinary oblique plane cut parameter edit, previously accepted for both releases, including full transaction and compact response.",
+  "pairs": 7,
+  "warmup_pairs": 1,
+  "release_sha256": [
+    "056da256041fd8c28d1771d6952e972c7cce99c80782616d2b0d9bdbda5f1353",
+    "a42f9ce1339a22b9448aa302b217bd86e6dc48c3d6dea98f7c052018ec9acea2"
+  ],
+  "cases": {
+    "five_corner/explicit-reference": {
+      "expected_volume": 9.196614583333334,
+      "wire_hashes": [
+        "86b4c3d2dd980f5e9081d8d69a0c920b0dfd120c4743dffd7c48727344a10936",
+        "fd5d7c987f92e7d8c5052995d7a65090cac13e8f5559ad63cb1c1e1c29af8884",
+        "049b14a02b3a2042c5dc4180e5015a1ee0eb2c48f807e020339b6d56464c36f3",
+        "ddc42eef0fd3c711ae199fddf3f1f35d236c0932836c34d8157f2be55506b883"
+      ],
+      "samples_ms": [
+        [
+          171.373166,
+          171.572792,
+          171.358459,
+          174.373583,
+          172.919375,
+          172.307166,
+          173.216625
+        ],
+        [
+          175.358708,
+          180.663458,
+          174.990208,
+          177.64025,
+          169.808375,
+          172.16875,
+          174.349791
+        ]
+      ],
+      "median_ms": [
+        172.307166,
+        174.990208
+      ]
+    },
+    "five_corner/wgpu recipe construction + CPU logical planning/validation": {
+      "expected_volume": 9.196614583333334,
+      "wire_hashes": [
+        "baa8b99b3a630b40a17558c101236c30247abb10f8683b53b4571de4cab2cafc",
+        "fd5d7c987f92e7d8c5052995d7a65090cac13e8f5559ad63cb1c1e1c29af8884",
+        "049b14a02b3a2042c5dc4180e5015a1ee0eb2c48f807e020339b6d56464c36f3",
+        "4da617e1fbbc13fd3544adf546462b186a8d7e905d5d078758d634686e6225c9"
+      ],
+      "samples_ms": [
+        [
+          181.643584,
+          184.311208,
+          174.956542,
+          181.149,
+          183.466167,
+          179.058625,
+          184.808875
+        ],
+        [
+          195.277833,
+          173.938542,
+          184.161209,
+          179.611,
+          178.3725,
+          179.87225,
+          190.77
+        ]
+      ],
+      "median_ms": [
+        181.643584,
+        179.87225
+      ]
+    },
+    "protected_gland/explicit-reference": {
+      "expected_volume": 17.03240966796875,
+      "wire_hashes": [
+        "829ce5d9553851fbec5b808ac9027b434372fa417111be3a3cf52b9a11256ad5",
+        "84af84f0025b0917f1e7ca87c0086062afaac597d74b9ca1891ac42877b04e24",
+        "1d653f308d830a876bd16816ed7a0ffc812d0b708fda63dcf758a7192e2f59a1",
+        "89b612dab73a74cda7f69b3d5b6c5d8ed61cc1bf70cd5e9442626679ac543a9f"
+      ],
+      "samples_ms": [
+        [
+          208.023125,
+          216.227083,
+          206.182042,
+          205.809208,
+          209.571,
+          210.998959,
+          205.789833
+        ],
+        [
+          208.285792,
+          210.637708,
+          210.730666,
+          221.821209,
+          213.648583,
+          204.7845,
+          214.947541
+        ]
+      ],
+      "median_ms": [
+        208.023125,
+        210.730666
+      ]
+    },
+    "protected_gland/wgpu recipe construction + CPU logical planning/validation": {
+      "expected_volume": 17.03240966796875,
+      "wire_hashes": [
+        "b28531875f627d9a6a6ea1a70d6213c6521c59b8a98ad179259a7a4ea95ca44f",
+        "84af84f0025b0917f1e7ca87c0086062afaac597d74b9ca1891ac42877b04e24",
+        "1d653f308d830a876bd16816ed7a0ffc812d0b708fda63dcf758a7192e2f59a1",
+        "840dbd1a61ace1c51062e31b3e2c9e7219ac9d3fa3bee2bf22c749208c112cdc"
+      ],
+      "samples_ms": [
+        [
+          217.578292,
+          211.868292,
+          210.901583,
+          219.367666,
+          215.082875,
+          215.571167,
+          219.036417
+        ],
+        [
+          211.270875,
+          214.016167,
+          213.71625,
+          219.246541,
+          215.547958,
+          213.01575,
+          221.033792
+        ]
+      ],
+      "median_ms": [
+        215.571167,
+        214.016167
+      ]
+    }
+  }
+}

@@ -55,6 +55,9 @@ fn actual_gpu_sweep_holed_straight_bent_twisted_and_resident_chain() {
         let p = plan(
             &source,
             &Operation::Sweep {
+                station_tangents: None,
+                start_tangent: None,
+                end_tangent: None,
                 face,
                 path: path.clone(),
                 initial_up: [0., 1., 0.],
@@ -136,6 +139,9 @@ fn distant_long_sweep_does_not_silently_distort_small_cross_section() {
     let source = source();
     let face = *source.faces.keys().next().unwrap();
     let operation = Operation::Sweep {
+        station_tangents: None,
+        start_tangent: None,
+        end_tangent: None,
         face,
         path: vec![[1e6, 0., 0.], [1e6, 0., 1e6]],
         initial_up: [1., 1., 0.],
@@ -170,6 +176,9 @@ fn sparse_twist_alias_rejects_and_large_caps_survive_gpu_construction() {
             plan(
                 &m,
                 &Operation::Sweep {
+                    station_tangents: None,
+                    start_tangent: None,
+                    end_tangent: None,
                     face,
                     path: vec![[0., 0., 0.], [0., 0., 4.]],
                     initial_up: [0., 1., 0.],
@@ -206,6 +215,9 @@ fn sparse_twist_alias_rejects_and_large_caps_survive_gpu_construction() {
     let p = plan(
         &source,
         &Operation::Sweep {
+            station_tangents: None,
+            start_tangent: None,
+            end_tangent: None,
             face,
             path: vec![[0., 0., 0.], [0., 0., 4.]],
             initial_up: [0., 1., 0.],

@@ -44,15 +44,130 @@ never detach those vertices silently.
 | Grid | Centered XY quad patch, positive size, 1–64 divisions on each axis. |
 | Heightfield | Centered XY triangular terrain, 1–32 divisions per axis, explicit row-major heights and cell diagonal, optional closed horizontal base; see [terrain modeling](terrain-modeling.md). |
 | Segmented box | Centered closed box with shared boundary vertices; positive XYZ size, 1–16 divisions per axis. |
+| Rounded box | Closed rounded cuboid with six flat panel faces, finite outer dimensions, one corner radius and 1–16 segments per quarter arc. See [editable housings](#rounded-box-housings). |
+| Spherical cap | Dome specified by rim diameter and rise, with an open rim or flat base. See [surface-mounted sensors](#spherical-cap-sensors). |
 | Disc | XY triangle fan, positive radius, 3–128 segments. |
 | Ring | XY quad annulus, `0 < inner_radius < outer_radius`, 3–128 segments. |
 | Wedge | Closed triangular ramp rising toward +Y, positive XYZ size. |
+| Quad sphere | Closed six-patch ellipsoid with three axis radii and 1–16 divisions per cube edge. Its [directional face groups](#quad-sphere-helmets) support count-checked cuts. |
 | Icosphere | Owned icosahedron refinement, positive radius, 0–3 passes; smooth shading. Initial UVs are a continuous XY projection, not a spherical unwrap. |
 | Bezier sweep | Single cubic span with sampled parallel-transport ellipse sections, variable endpoint radius/width/roll and optional caps; see [curve bounds](modular-game-assets.md#cubic-curves-and-variable-sweeps). |
 | Ribbon | Quad strip along 2–128 explicit points, positive width, fixed up vector; endpoint/centered tangents must not be parallel to up. Stored diagonals define warped strips. No implicit path resampling or miter-width correction. |
 
 All constructors expose `faces`, `vertices.created`, `vertices.border` and
 `edges.boundary`. Sampling, positions and output ordering are deterministic.
+
+### Rounded box housings
+
+Use the ordinary `game_surface` program action when later features need to follow a
+radius edit. This example uses a declared Scalar parameter named `corner_radius`.
+
+```json
+{"name":"housing","action":{"kind":"game_surface","surface":{"kind":"rounded_box","size":[4,2.5,1.5],"radius":{"parameter":"corner_radius"},"segments":4},"origin":[0,0,0],"material":0}}
+```
+
+`size` sets the full XYZ dimensions around `origin`. The radius must be positive
+and smaller than half the shortest dimension. Set `segments` to a literal integer
+from 1 to 16. With `n` segments, the mesh contains six flat quads, `12n` edge
+quads, and `8n²` corner triangles. Adjacent pieces share vertices. The vertices
+on each round follow the requested radius and the polygons between them are flat
+facets. Each face starts with its own UV coordinates.
+
+Target `housing.top` (+Z) or `housing.bottom` (−Z) with a count of one. The four
+other panels are `housing.side_faces`. Use `housing.edge_bands`,
+`housing.corner_patches` or `housing.faces` to select the rounds or entire body.
+On the top panel the available flat width and length are `size.x - 2r` and
+`size.y - 2r`. A replayed pocket must still fit inside that rectangle.
+
+The constructor calculates world positions in f64 and checks their ordinary f32
+representation. Per-coordinate rounding error may be at most `2e-6` times the
+smallest of the radius, any inner-box half extent, and an edge arc's sample
+chord. Coordinates that exceed the limit reject the edit.
+
+Run `python3 scripts/review_rounded_box.py` after building the release CLI to
+exercise the [battery housing workflow](../scripts/review_rounded_box.py) on the
+reference and wgpu executors. In the [recorded comparison](../artifacts/rounded-box-battery/comparison.json),
+increasing the radius from 0.25 to 0.4375 preserved the outer dimensions and
+all 16 positions on the recessed panel floor. A radius of 0.6875 left too little
+room for the panel. The program rejected that revision at the pocket step.
+[Open the finished housing](../artifacts/rounded-box-battery/housing.html) or reuse its
+[editable program](../artifacts/rounded-box-battery/program.json).
+
+### Quad sphere helmets
+
+The ordinary `quad_sphere` game surface projects cube-grid vertices radially onto
+a unit sphere, scales them by the three positive axis radii, and translates the
+result to `origin`. For example, the following construction-program step creates
+a head cage with 96 smooth quads.
+
+```json
+{"name":"head","action":{"kind":"game_surface","surface":{"kind":"quad_sphere","radii":[0.875,1.125,1.25],"divisions":4},"origin":[0,0,0],"material":0}}
+```
+
+With `n` divisions, each patch has `n²` quads. The six patches together have
+`6n²+2` vertices. Choose even divisions when the mesh needs to reach all six
+axis extrema. With odd divisions, the vertices still lie on the ellipsoid and
+the mesh bounds fall inside those extrema. The faces have explicit diagonals
+for triangulation. Each patch fills the unit UV square, so texture coordinates
+overlap across patches until the charts are packed.
+
+Use `front` (−Y), `back` (+Y), `left` (−X), `right` (+X), `top` (+Z), `bottom`
+(−Z), or `faces`. These names identify the original cube patches. Each patch
+keeps the same face count when only the radii change. The constructor computes
+samples in f64 and checks stored f32 coordinates against a tolerance of
+`2e-6 * min(radii) / divisions` per coordinate.
+
+The [helmet program workflow](../scripts/review_quad_sphere.py) intersects the
+16-face `head.front` patch with a height range, checks for eight faces, and
+deletes them. An inward [quad shell](quad-shell.md) thickens the remaining 88
+faces. Its `front` and `back` outputs refer to the outer and inner skins.
+Thickness measures the distance between corresponding skin vertices. Run
+`python3 scripts/review_quad_sphere.py` with the release CLI built to check
+the visor perimeter and thickness before and after widening. In the
+[recorded run](../artifacts/quad-sphere-helmet/comparison.json), the outer width
+changed from 1.75 to 2.125. Both versions had a single 12-edge visor opening.
+All 95 corresponding vertex pairs were within 0.00000005 units of the requested
+0.125 thickness. [View the helmet](../artifacts/quad-sphere-helmet/helmet.html)
+or [reuse its editable program](../artifacts/quad-sphere-helmet/program.json).
+
+### Spherical cap sensors
+
+Use `spherical_cap` when the mounting footprint is fixed and the crown height is
+the editable dimension. `origin` is the center of the XY rim and the apex lies
+along +Z. This ordinary construction-program step creates an open dome for a
+parameter named `rise`.
+
+```json
+{"name":"lens","action":{"kind":"game_surface","origin":[0,0,0],"material":3,"surface":{"kind":"spherical_cap","rim_diameter":1,"rise":{"parameter":"rise"},"segments":32,"rings":6,"capped":false}}}
+```
+
+The diameter specifies the circle through the rim vertices. Rise must be positive
+and at most half the diameter, including a hemisphere at equality. Both dimensions
+use f64 during construction. The ordinary mesh stores the resulting vertices as
+f32 and rejects unresolved samples. Choose 3–64 segments around the rim and 1–32
+bands from rim to apex. Each band follows an equal step in meridional angle.
+The last band is a triangle fan around one shared apex. Other bands are quads.
+Set `capped` to `true` for a single downward-facing planar base.
+
+Use `lens.dome`, `lens.faces`, `lens.vertices.apex`, `lens.vertices.rim`, and
+`lens.edges.rim` in both modes. A capped sensor also publishes `lens.base`.
+The two rim roles still identify the mounting circle after capping. The dome
+uses a single disk-shaped UV chart with a shared apex UV. The base has its own
+planar chart.
+
+The [sensor workflow](../scripts/review_spherical_cap.py) reuses the editable
+battery housing. A surface socket snaps the sensor's rim center onto the named
+recess floor. The sensor and housing are separately editable parts. Run
+`python3 scripts/review_spherical_cap.py` with the release CLI built.
+
+Compare the [0.2-rise sensor](../artifacts/spherical-cap-sensor/low.html) with
+the [0.4-rise sensor](../artifacts/spherical-cap-sensor/high.html). Both use a
+1.0-diameter rim. All 32 mounted rim positions matched exactly across both
+rises and both base modes. The open sensor had one boundary loop and the flat
+base closed it. The [verification report](../artifacts/spherical-cap-sensor/comparison.json)
+records both executors. To reuse the raised version, apply the
+[assembly commands](../artifacts/spherical-cap-sensor/assembly-commands.json)
+to a fresh asset session or import the [GLB](../artifacts/spherical-cap-sensor/sensor.glb).
 
 ## Joining and thickness
 
@@ -184,6 +299,69 @@ representative; it is not a Hausdorff surface-error guarantee. Each level report
 actual counts, `target_reached`, collapse count and termination reason; protected
 meshes may not reduce. Each level is derived independently from the original mesh.
 The input document is unchanged.
+
+The optional `options` field on `generate_lods` selects `method: "qem"` or
+`method: "quad_aware"`; omission retains the midpoint algorithm. Rust callers use
+`game::derived::simplify_with_options` or `lod_chain_with_options` and `LodOptions`.
+Discover `describe_command` for `generate_lods`; `schema` includes `lod_options`
+and `quality_lod`. An ordinary session with a mesh can request:
+
+```jsonl
+{"command":"generate_lods","targets":[60,40],"max_error":0.5,"options":{"method":"qem","attribute_weight":1}}
+```
+
+Targets may remain unmet. To measure surface fidelity, pass a returned LOD mesh
+as the explicit reference to [mesh quality inspection](mesh-quality.md); retain
+both direction reports and their sampling settings.
+
+For source preflight, discover `inspect_lod_feasibility`. For a combined read-only
+workflow, add `assessment` to `generate_lods` to return source feasibility and
+per-level sampled quality beside the derived meshes. Optional explicit thresholds
+produce separate quality states; absent thresholds mean `not_evaluated`, not
+automatic acceptance. QEM/quad-aware reports also expose first-rejection counters
+and separate generation-stage skips. See [LOD diagnostics](lod-diagnostics.md)
+for request examples, conservative-bound assumptions, midpoint limitations and
+the distinction between target count, valid geometry and sampled fidelity.
+Use [LOD collapse fidelity](lod-fidelity.md) to opt into geometric normal and
+UV stretch ranking or limits for QEM and quad-aware reductions.
+
+Both new methods accumulate immutable, area-weighted source-plane quadrics in f64.
+Candidate positions include a checked full-rank minimizer, the edge-segment
+minimum, endpoints and midpoint; singular systems retain the finite fallbacks.
+Candidates rank by plane energy plus `attribute_weight` times the sum of squared
+UV0, UV1 and RGBA differences from original cluster samples. These channel values
+use their authored units, so the weight is an explicit asset-dependent choice,
+not a perceptual metric. Output channels interpolate by clamped projection onto the
+collapsed edge. Discontinuities remain pinned; differing optional-channel presence
+at the endpoints rejects the candidate. This is attribute-aware ranking, not a
+full joint geometry/attribute functional solver or texture rebaking.
+
+`quad_aware` accepts unholed triangle/quad input and contracts its authored logical
+polygons directly. Surviving quads keep their face identity and represented
+diagonal; a collapsed quad can become a triangle. It adds immutable edge-plane
+quadrics weighted by edge length and dihedral angle (with a 0.01 angular floor),
+scaled by `feature_weight`. `near_equal_relative` groups costs against each group's
+fixed anchor; recent opposing quad edges receive priority within a group. These
+bounded features are inspired by Knodt's
+[Single Edge Collapse Quad-Dominant Mesh Reduction](https://arxiv.org/html/2411.16874v1).
+They do not implement the complete paper: there is no symmetry or skinning model,
+introduced-error subtraction, or guarantee of all-quad output or preserved edge
+loops. Triangle QEM triangulates input first and returns triangles. Quad-aware
+output contains actual logical quads; it does not relabel or pair triangle output.
+
+Both new modes retain the existing resource limits, pins and `max_error` bound.
+Each accepted collapse also satisfies the full physical triangle link condition,
+unchanged Euler characteristic/boundary count, surviving-face orientation guards,
+and complete topology/contact validation. It cannot discard additional source
+clusters. A protected, low-error or difficult mesh can stop before its target.
+The extended report includes `candidate_attempts`, `logical_quads`, the computed maximum
+original cluster-vertex displacement in `max_cluster_error`, and `reduction_cost`.
+The latter is final accumulated plane energy plus weighted attribute variance;
+it is separate from the geometric `max_error` bound and has no Hausdorff meaning.
+Midpoint reports `reduction_cost: null`. Weights must be finite in 0–1e12 and
+`near_equal_relative` in 0–1. Defaults are 1, 1 and 1e-6 respectively. Levels derive
+independently from the same immutable source. No performance or general quality
+advantage is claimed.
 
 `collision_proxies` returns one enclosing axis-aligned box per connected component,
 with explicit minimum thickness and a 256-component limit. It is conservative and

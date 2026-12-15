@@ -1,0 +1,46 @@
+[
+  {
+    "name": "forearm",
+    "mesh": "artifacts/agent-workflow/baseline/reference/forearm_housing/grader-final.mesh.json",
+    "mesh_sha256": "d533bd908a0fb9d2c2d0638f84029a7d4f54ba93b2d048c75fee88ad732e3d6e",
+    "native": "artifacts/agent-workflow/baseline/reference/forearm_housing/continuation.native.json.gz",
+    "native_sha256": "75997839c58d1bd3138edc2fb2b62d555b87b3c137fbca00fb76be600d173347",
+    "native_json_sha256": "145229795a6d6d676e07974bf935ecfa09b0acbb283a19626402014b81c09a15",
+    "revision": 5,
+    "quads": 52,
+    "mesh_fnv1a64": "a7c5dc7c0a9dd3d6"
+  },
+  {
+    "name": "head",
+    "mesh": "artifacts/agent-workflow/baseline/reference/head/grader-final.mesh.json",
+    "mesh_sha256": "ad37e5f1494e30619875f897f7b8297570798e99a28a7db06354057b903f5fa4",
+    "native": "artifacts/agent-workflow/baseline/reference/head/continuation.native.json.gz",
+    "native_sha256": "b51453088ee862ec03ede36ab5c7698c6de4a0b72711992c0c531b891eba32a4",
+    "native_json_sha256": "7c0a0a0b2edb917e9ff3ef3bd0554826e8ed2d5cbfa7b2e1293b0ebbc19e2a03",
+    "revision": 24,
+    "quads": 86,
+    "mesh_fnv1a64": "7a1c9ac353670e54"
+  },
+  {
+    "name": "doorway",
+    "mesh": "artifacts/agent-workflow/baseline/reference/scifi_doorway/grader-final.mesh.json",
+    "mesh_sha256": "3c83664ca5961f430b21f1bcb8299f6ed851096abe33a50f9e9f6cdad39fbd6b",
+    "native": "artifacts/agent-workflow/baseline/reference/scifi_doorway/continuation.native.json.gz",
+    "native_sha256": "d99ac1811934294f95044f5bd8defcbda6f630ae0e22202e44c40ee286ff9e56",
+    "native_json_sha256": "176019bf9f9cdce6d312bdfdc7632afcbdad21c5e9cca2509d3990632bed9f3c",
+    "revision": 5,
+    "quads": 128,
+    "mesh_fnv1a64": "aa035b4959ef5cb3"
+  },
+  {
+    "name": "head1376",
+    "mesh": "artifacts/subdivision-topology-tools/head-final/reference/head-smooth-level-2-mesh.json",
+    "mesh_sha256": "0d6bca0bc98419b6b1fc967447d2a3306ecf2a05962e3da55be24de3fe7a0003",
+    "native": "artifacts/subdivision-topology-tools/head-final/reference/head-smooth-level-2.native.json",
+    "native_sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+    "native_json_sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+    "revision": 27,
+    "quads": 1376,
+    "mesh_fnv1a64": "f425c574a366241f"
+  }
+]

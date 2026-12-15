@@ -1,0 +1,32 @@
+{
+  "schema": "confirmation-v7-curator-checks-1",
+  "unit_tests_passed": true,
+  "unit_tests_run": 8,
+  "executor": "python3 + numpy on curator host; no kernel, Blender, GPU, build, network or contestants",
+  "unit_invocation": "PYTHONDONTWRITEBYTECODE=1 python3 benchmarks/agent-modeling/confirmation-v7/test_grade.py",
+  "unit_runs": [
+    {
+      "tests": 8,
+      "failures": 1,
+      "reason": "Vertex-only distance incorrectly assumed it witnessed the full local aperture edit; replaced by bidirectional surface samples."
+    },
+    {
+      "tests": 8,
+      "failures": 0
+    },
+    {
+      "tests": 8,
+      "failures": 0,
+      "reason": "Required after the full controls exposed an invalid fan of a concave planar reference cell; added reverse coverage and area invariance checks."
+    }
+  ],
+  "full_controls_runs": 1,
+  "focused_control_runs": 1,
+  "final_control_outcomes": {
+    "controls": 144,
+    "positive": 48,
+    "negative": 96,
+    "matched": 144
+  },
+  "curation_correction": "Ear-clipped concave reference cells whose naive cap fan left overlapping triangles; intended brief coordinates unchanged. No grader, tolerance, dimension, budget or quality-policy adjustment."
+}

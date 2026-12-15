@@ -1,0 +1,776 @@
+{
+  "version": 1,
+  "parameters": {
+    "warp": {
+      "value": 1,
+      "min": 0.5,
+      "max": 1.5
+    },
+    "lift": {
+      "value": 0.5,
+      "min": 0.125,
+      "max": 1.0
+    },
+    "scale_x": {
+      "value": 1.0,
+      "min": 0.9,
+      "max": 1.1
+    },
+    "scale_y": {
+      "value": 1.0,
+      "min": 0.9,
+      "max": 1.1
+    },
+    "twist": {
+      "value": 0.0,
+      "min": -12,
+      "max": 12
+    }
+  },
+  "steps": [
+    {
+      "name": "source",
+      "action": {
+        "kind": "indexed_surface",
+        "params": {
+          "positions": [
+            [
+              -2,
+              -2,
+              {
+                "parameter": "warp",
+                "scale": 1.0
+              }
+            ],
+            [
+              2,
+              -2,
+              {
+                "parameter": "warp",
+                "scale": -1.0
+              }
+            ],
+            [
+              2,
+              2,
+              {
+                "parameter": "warp",
+                "scale": 1.0
+              }
+            ],
+            [
+              -2,
+              2,
+              {
+                "parameter": "warp",
+                "scale": -1.0
+              }
+            ],
+            [
+              -1,
+              -1,
+              {
+                "parameter": "warp",
+                "scale": 0.25
+              }
+            ],
+            [
+              1,
+              -1,
+              {
+                "parameter": "warp",
+                "scale": -0.25
+              }
+            ],
+            [
+              1,
+              1,
+              {
+                "parameter": "warp",
+                "scale": 0.25
+              }
+            ],
+            [
+              -1,
+              1,
+              {
+                "parameter": "warp",
+                "scale": -0.25
+              }
+            ],
+            [
+              -2,
+              -2,
+              -2
+            ],
+            [
+              2,
+              -2,
+              -2
+            ],
+            [
+              2,
+              2,
+              -2
+            ],
+            [
+              -2,
+              2,
+              -2
+            ],
+            [
+              -1,
+              -1,
+              -2
+            ],
+            [
+              1,
+              -1,
+              -2
+            ],
+            [
+              1,
+              1,
+              -2
+            ],
+            [
+              -1,
+              1,
+              -2
+            ]
+          ],
+          "faces": [
+            [
+              0,
+              1,
+              5
+            ],
+            [
+              0,
+              5,
+              4
+            ],
+            [
+              1,
+              2,
+              6
+            ],
+            [
+              1,
+              6,
+              5
+            ],
+            [
+              2,
+              3,
+              7
+            ],
+            [
+              2,
+              7,
+              6
+            ],
+            [
+              3,
+              0,
+              4
+            ],
+            [
+              3,
+              4,
+              7
+            ],
+            [
+              9,
+              8,
+              12,
+              13
+            ],
+            [
+              10,
+              9,
+              13,
+              14
+            ],
+            [
+              11,
+              10,
+              14,
+              15
+            ],
+            [
+              8,
+              11,
+              15,
+              12
+            ],
+            [
+              1,
+              0,
+              8,
+              9
+            ],
+            [
+              2,
+              1,
+              9,
+              10
+            ],
+            [
+              3,
+              2,
+              10,
+              11
+            ],
+            [
+              0,
+              3,
+              11,
+              8
+            ],
+            [
+              4,
+              5,
+              13,
+              12
+            ],
+            [
+              5,
+              6,
+              14,
+              13
+            ],
+            [
+              6,
+              7,
+              15,
+              14
+            ],
+            [
+              7,
+              4,
+              12,
+              15
+            ]
+          ],
+          "face_groups": {
+            "top_0_0": [
+              0
+            ],
+            "top_0_1": [
+              1
+            ],
+            "top_1_0": [
+              2
+            ],
+            "top_1_1": [
+              3
+            ],
+            "top_2_0": [
+              4
+            ],
+            "top_2_1": [
+              5
+            ],
+            "top_3_0": [
+              6
+            ],
+            "top_3_1": [
+              7
+            ],
+            "top": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "bottom": [
+              8,
+              9,
+              10,
+              11
+            ],
+            "outer_walls": [
+              12,
+              13,
+              14,
+              15
+            ],
+            "inner_walls": [
+              16,
+              17,
+              18,
+              19
+            ]
+          },
+          "material": 5,
+          "coordinate_bound": 8,
+          "max_rounding_error": 0
+        }
+      }
+    },
+    {
+      "name": "patch",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "union",
+            "targets": [
+              {
+                "source": {
+                  "kind": "intersection",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "source",
+                            "role": "group_top_0_0"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 1,
+                          "max_count": 1
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 3,
+                      "max_count": 3
+                    },
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "source",
+                            "role": "group_top_0_1"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 1,
+                          "max_count": 1
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 3,
+                      "max_count": 3
+                    }
+                  ]
+                },
+                "entity_kind": "edge",
+                "min_count": 1,
+                "max_count": 1
+              },
+              {
+                "source": {
+                  "kind": "intersection",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "source",
+                            "role": "group_top_1_0"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 1,
+                          "max_count": 1
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 3,
+                      "max_count": 3
+                    },
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "source",
+                            "role": "group_top_1_1"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 1,
+                          "max_count": 1
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 3,
+                      "max_count": 3
+                    }
+                  ]
+                },
+                "entity_kind": "edge",
+                "min_count": 1,
+                "max_count": 1
+              },
+              {
+                "source": {
+                  "kind": "intersection",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "source",
+                            "role": "group_top_2_0"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 1,
+                          "max_count": 1
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 3,
+                      "max_count": 3
+                    },
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "source",
+                            "role": "group_top_2_1"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 1,
+                          "max_count": 1
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 3,
+                      "max_count": 3
+                    }
+                  ]
+                },
+                "entity_kind": "edge",
+                "min_count": 1,
+                "max_count": 1
+              },
+              {
+                "source": {
+                  "kind": "intersection",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "source",
+                            "role": "group_top_3_0"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 1,
+                          "max_count": 1
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 3,
+                      "max_count": 3
+                    },
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "source",
+                            "role": "group_top_3_1"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 1,
+                          "max_count": 1
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 3,
+                      "max_count": 3
+                    }
+                  ]
+                },
+                "entity_kind": "edge",
+                "min_count": 1,
+                "max_count": 1
+              }
+            ]
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "triangles_to_quads"
+        }
+      }
+    },
+    {
+      "name": "source_uv0",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "patch",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "channel": 0,
+            "projection": {
+              "kind": "planar",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "u": [
+                1,
+                0,
+                0
+              ],
+              "v": [
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "source_uv1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "union",
+            "targets": [
+              {
+                "source": {
+                  "kind": "output",
+                  "step": "patch",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 4,
+                "max_count": 4
+              },
+              {
+                "source": {
+                  "kind": "output",
+                  "step": "source",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 12,
+                "max_count": 12
+              }
+            ]
+          },
+          "entity_kind": "face",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "channel": 1,
+            "projection": {
+              "kind": "planar",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "u": [
+                1,
+                0,
+                0
+              ],
+              "v": [
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "source_colors",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "union",
+            "targets": [
+              {
+                "source": {
+                  "kind": "output",
+                  "step": "patch",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 4,
+                "max_count": 4
+              },
+              {
+                "source": {
+                  "kind": "output",
+                  "step": "source",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 12,
+                "max_count": 12
+              }
+            ]
+          },
+          "entity_kind": "face",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.125,
+              0.375,
+              0.625,
+              0.875
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "bezel",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "patch",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "extrude_perforated_region",
+          "holes": [
+            {
+              "name": "vent",
+              "target": {
+                "source": {
+                  "kind": "intersection",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "patch",
+                            "role": "faces"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 4,
+                          "max_count": 4
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 12,
+                      "max_count": 12
+                    },
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "source",
+                            "role": "group_inner_walls"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 4,
+                          "max_count": 4
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 12,
+                      "max_count": 12
+                    }
+                  ]
+                },
+                "entity_kind": "edge",
+                "min_count": 4,
+                "max_count": 4
+              }
+            }
+          ],
+          "params": {
+            "direction": [
+              0,
+              0,
+              1
+            ],
+            "offset": [
+              0,
+              0,
+              {
+                "parameter": "lift"
+              }
+            ],
+            "scale": [
+              {
+                "parameter": "scale_x"
+              },
+              {
+                "parameter": "scale_y"
+              }
+            ],
+            "twist_degrees": {
+              "parameter": "twist"
+            },
+            "segments": 1,
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "tangent": [
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+[
+  {
+    "path": "baseline.png",
+    "direction": [
+      1,
+      -3,
+      2.5
+    ],
+    "center": [
+      0.0,
+      0.0,
+      0.45
+    ],
+    "vertical_span": 3.6,
+    "width": 1200,
+    "height": 900,
+    "glb_sha256": "23c4e7c4ab6440645afa2e431de2ab8fb46a0c0183d8318fb6fb4445e996d8e4",
+    "triangles": 184,
+    "scope": "Actual exported triangle geometry; same camera/scale, neutral shading; no material/UV acceptance"
+  },
+  {
+    "path": "edited.png",
+    "direction": [
+      1,
+      -3,
+      2.5
+    ],
+    "center": [
+      0.0,
+      0.0,
+      0.45
+    ],
+    "vertical_span": 3.6,
+    "width": 1200,
+    "height": 900,
+    "glb_sha256": "1ff4480359a98d02b86bd67b184d93b1ce3645842f7c05f7b16f0a69f11e052b",
+    "triangles": 184,
+    "scope": "Actual exported triangle geometry; same camera/scale, neutral shading; no material/UV acceptance"
+  }
+]

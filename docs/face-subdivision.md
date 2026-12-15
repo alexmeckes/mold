@@ -103,3 +103,43 @@ then changes the width parameter and regenerates through the same semantic
 query. `grid.faces` resolves to nine current descendants after each generation;
 generated IDs change. Every response should report `ok:true`. Removing
 `--reference` requests an actual GPU adapter.
+
+## Explicit quad surfaces
+
+Choose `subdivide_surface_faces` explicitly when selected faces or affected
+neighbors include bounded warped quads with a stored `quad_diagonal`. It has the
+same direct face/segments, named-selection and Scalar-program edit envelopes as
+`subdivide_faces`. The historical `subdivide_faces` behavior above still rejects
+explicit selected and affected neighbor quads; old checkpoints keep that contract.
+These are ordinary operations and do not enter precise documents or feature stacks.
+
+The explicit operation refines each selected quad's two original physical triangles
+into `segments²` triangles per side, sharing samples along its stored diagonal.
+Every new position and UV0/optional UV1/RGBA sample uses barycentric weights within
+one original physical triangle. It preserves the represented folded surface and
+its original piecewise triangle fields. It does not replace that surface with a
+bilinear patch or apply smoothing. Existing vertices, source coordinates, declared
+fold bounds and dimension-relative precision checks remain authoritative.
+
+When a split boundary touches an unselected explicit quad, its original physical
+triangles are each replaced by conforming triangle children. Children share the
+boundary samples and preserve that original physical-triangle surface and fields;
+the neighbor receives fresh face IDs. Ordinary planar selected faces and ordinary
+conformed neighbors keep the historical grid and transfer behavior above. There is
+no automatic expansion to an entire connected component.
+
+The `faces` role contains selected children; `conformed` contains ordinary retained
+neighbors and fresh explicit-neighbor children. `physical_triangles`, present when
+explicit faces were refined, collects all selected and neighbor physical-triangle
+children. Every child records the original source face in its ancestry. Split
+source edges preserve seam/crease values; new internal edges use false/zero.
+Materials, shading and optional-channel presence remain local to each source face.
+
+The same source, selected-face, segment and result budgets apply. Each explicit
+selected quad contributes `2 × segments²` result triangles; explicit conformed
+neighbors also contribute their actual child counts. Ordinary conformed rings still
+have the 64-corner bound; explicit neighbors use triangle children instead of an
+expanded polygon ring. Native recovery requires `physical_triangle_refinement_v1`,
+including retained program definitions, history and replay requests. Fetch
+`describe_operation` for `subdivide_surface_faces` to discover its separate schema
+and contract before constructing a request.

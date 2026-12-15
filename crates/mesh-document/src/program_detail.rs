@@ -15,6 +15,11 @@ pub struct SweepSpan {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MultiSweep {
+    #[serde(
+        default,
+        skip_serializing_if = "mesh_model::multi_sweep::SideVPolicy::is_default"
+    )]
+    pub side_v_policy: mesh_model::multi_sweep::SideVPolicy,
     pub profile: Vec<[Scalar; 2]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub holes: Vec<crate::program::ProfileHole>,
@@ -27,6 +32,7 @@ pub struct MultiSweep {
 impl MultiSweep {
     pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::multi_sweep::Params> {
         Ok(mesh_model::multi_sweep::Params {
+            side_v_policy: self.side_v_policy,
             profile: self
                 .profile
                 .iter()

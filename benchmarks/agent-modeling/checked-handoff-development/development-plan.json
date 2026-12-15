@@ -1,0 +1,100 @@
+{
+  "kind": "Disclosed checked-handoff and affine-transform three-case development comparison; known repeated v7 cases, not held-out confirmation.",
+  "status": "Preparation scripts only; current SDK remains under review. Freeze requires root notification after review/replays; no candidate frozen or contestants launched by this setup.",
+  "order": {
+    "order": [
+      {
+        "case": "c01",
+        "suite": "confirmation-v7",
+        "first_tool": "blender"
+      },
+      {
+        "case": "c02",
+        "suite": "confirmation-v7",
+        "first_tool": "kernel"
+      },
+      {
+        "case": "c05",
+        "suite": "confirmation-v7",
+        "first_tool": "blender"
+      }
+    ]
+  },
+  "cases": {
+    "c01": "handwheel",
+    "c02": "impeller",
+    "c05": "terrain"
+  },
+  "model": "gpt-6.1-sol",
+  "reasoning": "medium",
+  "caps_seconds": [
+    720,
+    360
+  ],
+  "executor": {
+    "kernel": "explicit CPU reference",
+    "blender": "native headless Blender 5.1.1"
+  },
+  "rule": "Report all three fixed pairs once, including failures. All 12 build/edit tool stages must pass unchanged physical grading, native reopening, trace and signed manual edit review; kernel must win all three paired charged total times with median paired reduction >=25% before considering another separately frozen held-out batch. This development result cannot establish held-out acceptance or causal attribution.",
+  "timing": "Same agent continues from build to edit after supervisor initial freeze; fresh agent per tool/case. Tool discovery, errors, checks, sealing and final response are timed; independent grading and inter-stage waiting excluded. Missing/failed stages charge 720/360 seconds; same host, anonymous host-load records.",
+  "isolation": "Contestants receive only their own arm/phase directory, current frozen public SDK/binary and identical shared handoff. No prior traces, solutions, graders, targets, repository access, other arms/cases or communication. Revision disclosed only after both initial turns terminal and frozen.",
+  "changes": "Current general affine-transform SDK and checked handoff utility. Both arms receive the same complete current SDK, current scripts/check_handoff.py, current scripts/seal_delivery.py (expected_hashes API), and generic docs. Blender receives no local mesh-cli link. Original shared-source provenance retained; new generated common hashes frozen separately. Corrected high precision native Blender export, explicit native units and unique roles retained. Cases, physical grading, tolerances, acceptance and timing unchanged.",
+  "previous_confirmation_looks": [
+    "confirmation-v7 completed; six cases and findings remain separate",
+    "literal-plane-development disclosed development comparison remains separate",
+    "Completed post-v7-modeling-stzx_bvt primary score failed; retained unchanged, including original exporter/unit-handoff limitations. Corrected exporter diagnostics do not replace the primary timed result."
+  ],
+  "files": {
+    "confirmation-v7/cases/c01/brief.md": "25b005c7ae9240c6ea58eaacb0d65f4c163b36d4f3290c8309e7f0410dc66e74",
+    "confirmation-v7/cases/c01/revision.md": "ff3220d458df3fa5f6610fb6406f784a7b2fc9cd368d2f57316a4b01d849d715",
+    "confirmation-v7/cases/c02/brief.md": "16659092196e46a262d50fbfa62d07bbd049a4f0490441f725be23203649d443",
+    "confirmation-v7/cases/c02/revision.md": "687e27d2e8c47bfc36dcba1cd39ec9a9f4dfed77a29e36b22fa9da181a7c3aeb",
+    "confirmation-v7/cases/c05/brief.md": "41a507414e42c9fba84055851420a8a3d75943897844ed22f51591410694330d",
+    "confirmation-v7/cases/c05/revision.md": "a5b519e4cca9bd14e0cc2110939149fc3b5bbf8d68b4c4838329fa789bed3de4",
+    "confirmation-v7/grade.py": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+    "confirmation-v7/targets.py": "eea476548809de4c7ec018de2564f6697b60e93eb4abf514eecb6749b50fe847",
+    "confirmation-v7/protocol.md": "ff44bd06a4431cf8204d3b08e275e2843c5c589d5b6839d945508bf9a96dbd8f",
+    "confirmation-v7/native-audit.md": "d9cc92d85af97ff5f6a68aa937ef461d5b1ef1be7836dde92fdcec28aa33af00",
+    "confirmation-v7/freeze.json": "e1d08e8823df9f2975a2bff8961de3d3e0c09e9ed4bd1bb2c6f3308a90904ac7",
+    "confirmation-v7/order.json": "f9f402d6b2438789f85350147fa78c58eb6106686309683e2ee3243fca95f6fc"
+  },
+  "grader_sha256": {
+    "confirmation-v7": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9"
+  },
+  "supervisor_source": "artifacts/local/confirm7-fzm_o7tg",
+  "supervisor_source_files": {
+    "archive_case.py": "de3098ab11bd0a130b146d2e8f660e23060b2a3a9da31f202aff2024c590a01f",
+    "audit.py": "e485f08d7176d86a5069bf460237368eda52230c4b2dfeb5f781deec4a262a9b",
+    "blender-source.py": "ec42f3753ede627fc183a411d7df1f5de01d54c373719bbdab0210af2bf3b39d",
+    "evidence.py": "27feeb8116dbfd01813f132f49dfe0b86b2c23ef6dcc4f4de718cd4d42c65f2d",
+    "finish_stage.py": "b89917d42ce198a92e42441c6274c50553af743cc96f4087af2f3e827a1e68df",
+    "freeze.py": "d06f21fe8063348a38ac1c73a5c920b48fa00d61f6197b289302d525604148c8",
+    "host-load.py": "e1662bcd5f91e83d40ab348d944d788a8db353e355911746a6b2683cb778f170",
+    "independent-case.py": "fe7115f019c05fceddd2ac1763ff94434bc54ce9fe81b1d781881ad76590a840",
+    "independent-reopen.py": "27627a1b295e4ce99c968cd0855b04f6d155e2fbeca6a1bc82f1af3a0a04098e",
+    "independent-score.py": "5617199c33fa33c73f87ccdad16e054c33c57d7fa56e8f8c7241494407f04638",
+    "observe.py": "c841a03cc6f6b7740419fcedeca2723119b0497df3d05fa195cfb5d0f4afeba9",
+    "open_case.py": "87f6fb94ea6beaf91b33c06f2f3e917ef6f11c93a362ea7898c59e3039a7b073",
+    "record-review.py": "d15c6946c1f3fbeb3634d965611d66cd16d3798aca67c499873ddb9ef08b27ec",
+    "reopen_blender.py": "db6f0e99652c207cd40ee20e0ffbbc33c791aa86f606c364105ff534114b6573",
+    "review.py": "64e63a2c1a3ec98e45e12ba67275cc54fcfa096abf239a558cdf9ffedbf5d0a5",
+    "sign-review.py": "4868e7ea66f4aaded07331b1176b89f533be7cb948370c04bf764a145a468595",
+    "trace.py": "748e38d5444e65d5468b9ee468149e9a69245f261b7903de5ee60946c440d7a2",
+    "trace_scope.py": "4c9a7f83c0b146ad3c67452af0ddbebbc236b99d59ffc55194974f570e6481ef"
+  },
+  "shared_files": {
+    "contract.md": "14eec69435431b24575da3ee124f2bc85d5a1f6b960c38b9495c7e50feda7952",
+    "blender.md": "3ed2b098b78f5e45a27f1cebe051ba8ac77fcc2c2c294f34d0c01a6c7a9b8ddf",
+    "asset-handoff.md": "8c1749683179a09ecd25c86da7ece3628ee6a3835a60992f8ff770124a388cd2",
+    "seal_delivery.py": "6771a485855693a693f1c113526ec5bb52f9310102f271bf07136bff421cc7a2",
+    "check_intervals.py": "8a1581b8b89bd6460d22caa93c8b30cca6f0dee98c75d487c35633157c337292",
+    "check_intersections.py": "d358efd597e59c2ca9de19038886ff88c86406a528ecbec72a825978df368f89"
+  },
+  "launch": "After root freeze notification: python3 benchmarks/agent-modeling/checked-handoff-development/prepare.py --binary target/release/mesh-cli. Binary must remain SHA af4bf87ac5a45ee36fa0bf9cc4922a234d2143a9e07188fece2ed35c0bc5a17c; no build occurs. Then follow launch.md. Do not launch contestants until root directs.",
+  "corrected_exporter_source_sha256": "9f030ec2df850b3e8c4d1cdf37e859c308aee7864ae6da9ee34da69a9244435b",
+  "agent_identity": "Fresh unique checked_<run suffix> contestant prefix and reviewer role frozen per prepared run; exact names in plan and role-instructions.json. No prior role reuse.",
+  "native_units": "Kernel optional metres_per_model_unit.txt finite positive factor; absent means1. Original sidecar presence/content copied and preserved across edit. Blender scale_length is metres per Blender unit; high precision evaluated worldXYZ export. No scale inferred from surfaces.",
+  "shared_handoff": "Both arms in initial/edit receive sdk, check_handoff.py, seal_delivery.py, asset-handoff.md, contract.md and existing generic interval/contact utilities. Both use PYTHONPATH=sdk python3 check_handoff.py --directory . --spec checks.json. Native reopening and native-edit identity remain producer/supervisor responsibility; checker neither starts native processes nor proves native correctness.",
+  "scope_limits": "Known disclosed repeated cases and bundled interface changes limit attribution. Full external physical grader remains unchanged; an original caller-authored panel target cannot grade a Blender surface with a different valid vertex count by assuming matching vertices. Do not loosen or replace external physical grades.",
+  "required_binary_sha256": "af4bf87ac5a45ee36fa0bf9cc4922a234d2143a9e07188fece2ed35c0bc5a17c"
+}

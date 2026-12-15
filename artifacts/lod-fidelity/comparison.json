@@ -1,0 +1,507 @@
+{
+  "attempts": {
+    "weights_1_1": {
+      "archive": "benchmarks/mesh-deep-lod-assets-2026-10-31-evidence.tar.gz",
+      "archive_sha256": "1a0e9df5d25911933ecca46491aef56a5af17db43474030b28f4279ef333b12a",
+      "binary_sha256": "4ffcf822ed76191f4e92d8da8a50198e9b54360f445565e2b1d6a845172e669c",
+      "importer_sha256": "786991d30ede2483415312d4e8f47afbe6e7c238402171f66800e54db48eb42d",
+      "executor": "mesh-cli --reference; cpu-asset-derivation; no GPU checks",
+      "fidelity_options": {
+        "normal_weight": 1.0,
+        "uv_weight": 1.0,
+        "max_normal_deviation_degrees": 45.0,
+        "max_uv_stretch": 2.0
+      },
+      "quality_limits": {
+        "minimum_triangle_shape": 0.2,
+        "minimum_triangle_angle_degrees": 7,
+        "maximum_triangle_edge_ratio": 8,
+        "maximum_sampled_distance": 0.05,
+        "maximum_sampled_normal_deviation_degrees": 45
+      },
+      "sampled_limit_origin": "existing attribute-quality review screen",
+      "assets": {
+        "curved_pod": {
+          "archive_members_sha256": {
+            "measured/curved_pod/source.json": "d1866ba1be9ed680ea8334513cf7ab0e03d6aff778319bf4e667b518fddd1d6d",
+            "measured/curved_pod/policy.json": "6b3449b7a830f37372d4306f655a05a1e718e7dd5318c9f1753cfe623dea6fe4"
+          },
+          "target_triangles": 180,
+          "assessment_options": {
+            "quality": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "maximum_sampled_distance": 0.05,
+            "maximum_sampled_normal_deviation_degrees": 45
+          },
+          "source_roundtrip_exact": {
+            "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+            "f32_scalars": 6486,
+            "vertices": 122,
+            "faces": 240,
+            "edges": 360,
+            "passed": true
+          },
+          "camera": {
+            "world_center": [
+              -0.08500000000000008,
+              0.0,
+              0.011699999999999988
+            ],
+            "world_distance": 7.00418707177357,
+            "yaw": -0.9,
+            "pitch": 0.55,
+            "vertical_fov_degrees": 45,
+            "lighting": "unchanged viewer camera-relative studio",
+            "material": "unchanged viewer clay / authored normals / UV0 checker"
+          },
+          "source_triangles": 240,
+          "legacy": {
+            "actual_triangles": 180,
+            "target_reached": true,
+            "geometry_valid": true,
+            "sampled_quality": "pass",
+            "distance_status": "pass",
+            "normal_deviation_status": "pass",
+            "max_cluster_error": 0.3893586424615695,
+            "termination": "target_reached",
+            "fidelity": {
+              "finite_uv_charts": 358,
+              "max_normal_deviation_degrees": 19.891334468154035,
+              "max_uv_stretch": 4.396908754958188,
+              "rank_deficient_source_uv_charts": 0,
+              "rms_log_uv_stretch": 0.288583623871397,
+              "rms_normal_deviation_degrees": 4.814628232875562,
+              "surviving_triangles": 180,
+              "unbounded_uv_charts": 2
+            },
+            "maximum_sampled_distance": 0.04562621631958034,
+            "maximum_sampled_normal_deviation_degrees": 40.88623507860299,
+            "native_roundtrip_exact": {
+              "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+              "f32_scalars": 4866,
+              "vertices": 92,
+              "faces": 180,
+              "edges": 270,
+              "passed": true
+            },
+            "exact_protected_audit": "pass",
+            "quality_screen": "pass"
+          },
+          "fidelity": {
+            "actual_triangles": 180,
+            "target_reached": true,
+            "geometry_valid": true,
+            "sampled_quality": "fail",
+            "distance_status": "fail",
+            "normal_deviation_status": "pass",
+            "max_cluster_error": 0.36663830522276036,
+            "termination": "target_reached",
+            "fidelity": {
+              "finite_uv_charts": 360,
+              "max_normal_deviation_degrees": 18.950781918217302,
+              "max_uv_stretch": 1.2199162233820298,
+              "rank_deficient_source_uv_charts": 0,
+              "rms_log_uv_stretch": 0.06410534359484053,
+              "rms_normal_deviation_degrees": 4.779318383147647,
+              "surviving_triangles": 180,
+              "unbounded_uv_charts": 0
+            },
+            "maximum_sampled_distance": 0.09493630172947133,
+            "maximum_sampled_normal_deviation_degrees": 36.5079498647966,
+            "native_roundtrip_exact": {
+              "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+              "f32_scalars": 4866,
+              "vertices": 92,
+              "faces": 180,
+              "edges": 270,
+              "passed": true
+            },
+            "exact_protected_audit": "pass",
+            "quality_screen": "fail"
+          },
+          "source_after_reduction_exact": {
+            "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+            "f32_scalars": 6486,
+            "vertices": 122,
+            "faces": 240,
+            "edges": 360,
+            "passed": true
+          },
+          "exact_count_comparison": true
+        },
+        "hard_surface_housing": {
+          "archive_members_sha256": {
+            "measured/hard_surface_housing/source.json": "941562696ecd56a748a4b5d6f2d5daa8754001bc2c51c90a422b8e72a7205076",
+            "measured/hard_surface_housing/policy.json": "1b8609064d778f962bdae9f2b8205dd19147f8d535849bef1284fe6cf3195083"
+          },
+          "target_triangles": 324,
+          "assessment_options": {
+            "quality": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "maximum_sampled_distance": 0.05,
+            "maximum_sampled_normal_deviation_degrees": 45
+          },
+          "source_roundtrip_exact": {
+            "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+            "f32_scalars": 8406,
+            "vertices": 218,
+            "faces": 240,
+            "edges": 456,
+            "passed": true
+          },
+          "camera": {
+            "world_center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "world_distance": 6.310092233874241,
+            "yaw": -0.9,
+            "pitch": 0.55,
+            "vertical_fov_degrees": 45,
+            "lighting": "unchanged viewer camera-relative studio",
+            "material": "unchanged viewer clay / authored normals / UV0 checker"
+          },
+          "source_triangles": 432,
+          "legacy": {
+            "actual_triangles": 324,
+            "target_reached": true,
+            "geometry_valid": true,
+            "sampled_quality": "pass",
+            "distance_status": "pass",
+            "normal_deviation_status": "pass",
+            "max_cluster_error": 0.21313501449639094,
+            "termination": "target_reached",
+            "fidelity": {
+              "finite_uv_charts": 540,
+              "max_normal_deviation_degrees": 1.9161535140426098e-05,
+              "max_uv_stretch": 1.5029877705788952,
+              "rank_deficient_source_uv_charts": 108,
+              "rms_log_uv_stretch": 0.06504336924909436,
+              "rms_normal_deviation_degrees": 5.838761802871599e-06,
+              "surviving_triangles": 324,
+              "unbounded_uv_charts": 0
+            },
+            "maximum_sampled_distance": 3.93370586206372e-08,
+            "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05,
+            "native_roundtrip_exact": {
+              "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+              "f32_scalars": 6510,
+              "vertices": 164,
+              "faces": 192,
+              "edges": 354,
+              "passed": true
+            },
+            "exact_protected_audit": "pass",
+            "quality_screen": "pass"
+          },
+          "fidelity": {
+            "actual_triangles": 324,
+            "target_reached": true,
+            "geometry_valid": true,
+            "sampled_quality": "pass",
+            "distance_status": "pass",
+            "normal_deviation_status": "pass",
+            "max_cluster_error": 0.23999999463558197,
+            "termination": "target_reached",
+            "fidelity": {
+              "finite_uv_charts": 528,
+              "max_normal_deviation_degrees": 1.9161535140426098e-05,
+              "max_uv_stretch": 1.0000008319610418,
+              "rank_deficient_source_uv_charts": 120,
+              "rms_log_uv_stretch": 1.6969514488215663e-07,
+              "rms_normal_deviation_degrees": 4.1286280645434994e-06,
+              "surviving_triangles": 324,
+              "unbounded_uv_charts": 0
+            },
+            "maximum_sampled_distance": 3.93370586206372e-08,
+            "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05,
+            "native_roundtrip_exact": {
+              "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+              "f32_scalars": 6510,
+              "vertices": 164,
+              "faces": 192,
+              "edges": 354,
+              "passed": true
+            },
+            "exact_protected_audit": "pass",
+            "quality_screen": "fail"
+          },
+          "source_after_reduction_exact": {
+            "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+            "f32_scalars": 8406,
+            "vertices": 218,
+            "faces": 240,
+            "edges": 456,
+            "passed": true
+          },
+          "exact_count_comparison": true
+        }
+      },
+      "visual_review": "not_run_browser_access_disabled",
+      "candidate_quality_screen": "fail"
+    },
+    "weights_1_0_01": {
+      "archive": "benchmarks/mesh-deep-lod-assets-2026-10-31-evidence.tar.gz",
+      "archive_sha256": "1a0e9df5d25911933ecca46491aef56a5af17db43474030b28f4279ef333b12a",
+      "binary_sha256": "4ffcf822ed76191f4e92d8da8a50198e9b54360f445565e2b1d6a845172e669c",
+      "importer_sha256": "786991d30ede2483415312d4e8f47afbe6e7c238402171f66800e54db48eb42d",
+      "executor": "mesh-cli --reference; cpu-asset-derivation; no GPU checks",
+      "fidelity_options": {
+        "normal_weight": 1.0,
+        "uv_weight": 0.01,
+        "max_normal_deviation_degrees": 45.0,
+        "max_uv_stretch": 2.0
+      },
+      "quality_limits": {
+        "minimum_triangle_shape": 0.2,
+        "minimum_triangle_angle_degrees": 7,
+        "maximum_triangle_edge_ratio": 8,
+        "maximum_sampled_distance": 0.05,
+        "maximum_sampled_normal_deviation_degrees": 45
+      },
+      "sampled_limit_origin": "existing attribute-quality review screen",
+      "assets": {
+        "curved_pod": {
+          "archive_members_sha256": {
+            "measured/curved_pod/source.json": "d1866ba1be9ed680ea8334513cf7ab0e03d6aff778319bf4e667b518fddd1d6d",
+            "measured/curved_pod/policy.json": "6b3449b7a830f37372d4306f655a05a1e718e7dd5318c9f1753cfe623dea6fe4"
+          },
+          "target_triangles": 180,
+          "assessment_options": {
+            "quality": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "maximum_sampled_distance": 0.05,
+            "maximum_sampled_normal_deviation_degrees": 45
+          },
+          "source_roundtrip_exact": {
+            "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+            "f32_scalars": 6486,
+            "vertices": 122,
+            "faces": 240,
+            "edges": 360,
+            "passed": true
+          },
+          "camera": {
+            "world_center": [
+              -0.08500000000000008,
+              0.0,
+              0.011699999999999988
+            ],
+            "world_distance": 7.00418707177357,
+            "yaw": -0.9,
+            "pitch": 0.55,
+            "vertical_fov_degrees": 45,
+            "lighting": "unchanged viewer camera-relative studio",
+            "material": "unchanged viewer clay / authored normals / UV0 checker"
+          },
+          "source_triangles": 240,
+          "legacy": {
+            "actual_triangles": 180,
+            "target_reached": true,
+            "geometry_valid": true,
+            "sampled_quality": "pass",
+            "distance_status": "pass",
+            "normal_deviation_status": "pass",
+            "max_cluster_error": 0.3893586424615695,
+            "termination": "target_reached",
+            "fidelity": {
+              "finite_uv_charts": 358,
+              "max_normal_deviation_degrees": 19.891334468154035,
+              "max_uv_stretch": 4.396908754958188,
+              "rank_deficient_source_uv_charts": 0,
+              "rms_log_uv_stretch": 0.288583623871397,
+              "rms_normal_deviation_degrees": 4.814628232875562,
+              "surviving_triangles": 180,
+              "unbounded_uv_charts": 2
+            },
+            "maximum_sampled_distance": 0.04562621631958034,
+            "maximum_sampled_normal_deviation_degrees": 40.88623507860299,
+            "native_roundtrip_exact": {
+              "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+              "f32_scalars": 4866,
+              "vertices": 92,
+              "faces": 180,
+              "edges": 270,
+              "passed": true
+            },
+            "exact_protected_audit": "pass",
+            "quality_screen": "pass"
+          },
+          "fidelity": {
+            "actual_triangles": 180,
+            "target_reached": true,
+            "geometry_valid": true,
+            "sampled_quality": "fail",
+            "distance_status": "fail",
+            "normal_deviation_status": "pass",
+            "max_cluster_error": 0.23507928673110254,
+            "termination": "target_reached",
+            "fidelity": {
+              "finite_uv_charts": 360,
+              "max_normal_deviation_degrees": 9.888485799654086,
+              "max_uv_stretch": 1.8968205871534056,
+              "rank_deficient_source_uv_charts": 0,
+              "rms_log_uv_stretch": 0.1553066283356992,
+              "rms_normal_deviation_degrees": 3.720845679926808,
+              "surviving_triangles": 180,
+              "unbounded_uv_charts": 0
+            },
+            "maximum_sampled_distance": 0.05416268202560559,
+            "maximum_sampled_normal_deviation_degrees": 38.25857928038353,
+            "native_roundtrip_exact": {
+              "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+              "f32_scalars": 4866,
+              "vertices": 92,
+              "faces": 180,
+              "edges": 270,
+              "passed": true
+            },
+            "exact_protected_audit": "pass",
+            "quality_screen": "fail"
+          },
+          "source_after_reduction_exact": {
+            "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+            "f32_scalars": 6486,
+            "vertices": 122,
+            "faces": 240,
+            "edges": 360,
+            "passed": true
+          },
+          "exact_count_comparison": true
+        },
+        "hard_surface_housing": {
+          "archive_members_sha256": {
+            "measured/hard_surface_housing/source.json": "941562696ecd56a748a4b5d6f2d5daa8754001bc2c51c90a422b8e72a7205076",
+            "measured/hard_surface_housing/policy.json": "1b8609064d778f962bdae9f2b8205dd19147f8d535849bef1284fe6cf3195083"
+          },
+          "target_triangles": 324,
+          "assessment_options": {
+            "quality": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "maximum_sampled_distance": 0.05,
+            "maximum_sampled_normal_deviation_degrees": 45
+          },
+          "source_roundtrip_exact": {
+            "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+            "f32_scalars": 8406,
+            "vertices": 218,
+            "faces": 240,
+            "edges": 456,
+            "passed": true
+          },
+          "camera": {
+            "world_center": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "world_distance": 6.310092233874241,
+            "yaw": -0.9,
+            "pitch": 0.55,
+            "vertical_fov_degrees": 45,
+            "lighting": "unchanged viewer camera-relative studio",
+            "material": "unchanged viewer clay / authored normals / UV0 checker"
+          },
+          "source_triangles": 432,
+          "legacy": {
+            "actual_triangles": 324,
+            "target_reached": true,
+            "geometry_valid": true,
+            "sampled_quality": "pass",
+            "distance_status": "pass",
+            "normal_deviation_status": "pass",
+            "max_cluster_error": 0.21313501449639094,
+            "termination": "target_reached",
+            "fidelity": {
+              "finite_uv_charts": 540,
+              "max_normal_deviation_degrees": 1.9161535140426098e-05,
+              "max_uv_stretch": 1.5029877705788952,
+              "rank_deficient_source_uv_charts": 108,
+              "rms_log_uv_stretch": 0.06504336924909436,
+              "rms_normal_deviation_degrees": 5.838761802871599e-06,
+              "surviving_triangles": 324,
+              "unbounded_uv_charts": 0
+            },
+            "maximum_sampled_distance": 3.93370586206372e-08,
+            "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05,
+            "native_roundtrip_exact": {
+              "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+              "f32_scalars": 6510,
+              "vertices": 164,
+              "faces": 192,
+              "edges": 354,
+              "passed": true
+            },
+            "exact_protected_audit": "pass",
+            "quality_screen": "pass"
+          },
+          "fidelity": {
+            "actual_triangles": 324,
+            "target_reached": true,
+            "geometry_valid": true,
+            "sampled_quality": "pass",
+            "distance_status": "pass",
+            "normal_deviation_status": "pass",
+            "max_cluster_error": 0.21863370012761635,
+            "termination": "target_reached",
+            "fidelity": {
+              "finite_uv_charts": 540,
+              "max_normal_deviation_degrees": 1.9161535140426098e-05,
+              "max_uv_stretch": 1.5029872705080842,
+              "rank_deficient_source_uv_charts": 108,
+              "rms_log_uv_stretch": 0.060530918329728435,
+              "rms_normal_deviation_degrees": 4.5182617021974194e-06,
+              "surviving_triangles": 324,
+              "unbounded_uv_charts": 0
+            },
+            "maximum_sampled_distance": 3.93370586206372e-08,
+            "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05,
+            "native_roundtrip_exact": {
+              "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+              "f32_scalars": 6510,
+              "vertices": 164,
+              "faces": 192,
+              "edges": 354,
+              "passed": true
+            },
+            "exact_protected_audit": "pass",
+            "quality_screen": "pass"
+          },
+          "source_after_reduction_exact": {
+            "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+            "f32_scalars": 8406,
+            "vertices": 218,
+            "faces": 240,
+            "edges": 456,
+            "passed": true
+          },
+          "exact_count_comparison": true
+        }
+      },
+      "visual_review": "not_run_browser_access_disabled",
+      "candidate_quality_screen": "fail"
+    }
+  },
+  "verification": {
+    "executor": "CPU reference",
+    "integration_tests_passed": 32,
+    "unit_tests_passed": 2,
+    "discovery": "all five options in describe_command and schema",
+    "visual_review": "not_run_browser_access_disabled",
+    "gpu_checks": "not_run",
+    "performance_claim": false
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "parameters": {
+    "angle": {
+      "max": 135.0,
+      "min": 90.0,
+      "value": 135.0
+    }
+  },
+  "steps": [
+    {
+      "action": {
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "kind": "define_arc",
+        "normal": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 0.5,
+        "segments_per_quarter": 12,
+        "start_direction": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "sweep_degrees": {
+          "offset": 0.0,
+          "parameter": "angle",
+          "scale": 1.0
+        }
+      },
+      "name": "bend"
+    },
+    {
+      "action": {
+        "holes": [
+          {
+            "name": "bore",
+            "shape": {
+              "center": [
+                0.0,
+                0.0
+              ],
+              "kind": "circle",
+              "radius": 0.07,
+              "segments": 16
+            }
+          }
+        ],
+        "kind": "define_profile",
+        "outer": {
+          "center": [
+            0.0,
+            0.0
+          ],
+          "kind": "circle",
+          "radius": 0.1,
+          "segments": 16
+        }
+      },
+      "name": "section"
+    },
+    {
+      "action": {
+        "capped": true,
+        "kind": "sweep_path_resources",
+        "material": 0,
+        "path": "bend",
+        "profile": "section",
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "name": "tube"
+    },
+    {
+      "action": {
+        "kind": "edit",
+        "operation": {
+          "kind": "set_face_shading",
+          "shading": "smooth"
+        },
+        "target": {
+          "entity_kind": "face",
+          "max_count": 576,
+          "min_count": 384,
+          "source": {
+            "kind": "output",
+            "role": "outer_walls",
+            "step": "tube"
+          }
+        }
+      },
+      "name": "outside"
+    },
+    {
+      "action": {
+        "kind": "edit",
+        "operation": {
+          "kind": "set_face_shading",
+          "shading": "smooth"
+        },
+        "target": {
+          "entity_kind": "face",
+          "max_count": 576,
+          "min_count": 384,
+          "source": {
+            "kind": "output",
+            "role": "hole_walls.bore",
+            "step": "tube"
+          }
+        }
+      },
+      "name": "inside"
+    },
+    {
+      "action": {
+        "kind": "edit",
+        "operation": {
+          "kind": "set_material",
+          "material": 1
+        },
+        "target": {
+          "entity_kind": "face",
+          "max_count": 576,
+          "min_count": 384,
+          "source": {
+            "kind": "output",
+            "role": "hole_walls.bore",
+            "step": "tube"
+          }
+        }
+      },
+      "name": "bore_finish"
+    }
+  ],
+  "version": 1
+}

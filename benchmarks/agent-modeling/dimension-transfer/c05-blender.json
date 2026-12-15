@@ -1,0 +1,209 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T21:33:24.190Z",
+      "tool_calls": 8,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 254099,
+        "cached_input_tokens": 248704,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 4038,
+        "reasoning_output_tokens": 483,
+        "total_tokens": 258137
+      },
+      "submitted_utc": "2026-11-05T21:34:44.771Z",
+      "elapsed_seconds": 80.637,
+      "tool_wait_seconds": 7.833
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 80.637,
+    "grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.041280000000000004,
+        "surface_area_m2": 1.5135999999999998
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 5.551115123125783e-17,
+        "target_to_export": 5.551115123125783e-17
+      },
+      "surface_probe_counts": [
+        1624,
+        1624
+      ],
+      "occupancy_probes": 549
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.041280000000000004,
+        "surface_area_m2": 1.5135999999999998
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 5.551115123125783e-17,
+        "target_to_export": 5.551115123125783e-17
+      },
+      "surface_probe_counts": [
+        1624,
+        1624
+      ],
+      "occupancy_probes": 549
+    },
+    "hashes": {
+      "native.blend": "b39c3e20fd4327668c0ac64b6078dac1d6a59edbfef43be05c4d3070704188c2",
+      "model.obj": "050756b1676d4277b6e38ecf7cac552687659599edbd99b8bb11ae3b875752be",
+      "initial-reopened.obj": "a0c7276f143128fafc2bce80c6db272839fa23c279d6afb5011412979e35d190"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T21:34:50.487Z",
+      "tool_calls": 5,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 206034,
+        "cached_input_tokens": 203264,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3568,
+        "reasoning_output_tokens": 376,
+        "total_tokens": 209602
+      },
+      "submitted_utc": "2026-11-05T21:35:51.685Z",
+      "elapsed_seconds": 61.197,
+      "tool_wait_seconds": 4.75
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 61.197,
+    "grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.03744,
+        "surface_area_m2": 1.4368
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.7755575615628914e-17,
+        "target_to_export": 2.7755575615628914e-17
+      },
+      "surface_probe_counts": [
+        1568,
+        1552
+      ],
+      "occupancy_probes": 555
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.03744,
+        "surface_area_m2": 1.4368
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.7755575615628914e-17,
+        "target_to_export": 2.7755575615628914e-17
+      },
+      "surface_probe_counts": [
+        1568,
+        1552
+      ],
+      "occupancy_probes": 555
+    },
+    "hashes": {
+      "revised-native.blend": "9948282b58fb460e8bb8e905e7b6661da689674654836939548d6906e6fe0a77",
+      "revised.obj": "86893450e08b31cc8c74b3ee4f30ebf439c08c2241c95c29d0be4d4600f76687",
+      "revised-reopened.obj": "68fcfd65b4e2741430aa654b79d620b404ce8f0bfbf5d2dffb12af3bfdf92251"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "TripleSlotDrainageGrate": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "ffafc43c12f1d33208adcb6a73be439d92d91683dafdb3bdf7446741633e4332",
+          "positions": "836534f020efcfea1d589018131adc1df575463390cb1f258f7d1973f6836ed0",
+          "data": "DrainagePlateBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "ffafc43c12f1d33208adcb6a73be439d92d91683dafdb3bdf7446741633e4332",
+            "positions": "836534f020efcfea1d589018131adc1df575463390cb1f258f7d1973f6836ed0"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'Planar grid plate with three rectangular through openings; editable mesh and embedded construction source.'",
+            "slot_width_m": "0.07"
+          }
+        }
+      },
+      {
+        "TripleSlotDrainageGrate": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "ffafc43c12f1d33208adcb6a73be439d92d91683dafdb3bdf7446741633e4332",
+          "positions": "e426ae4b5af03fc963651b46e2b2dc0b0454e855899d47d4f557ca0dac37b935",
+          "data": "DrainagePlateBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "ffafc43c12f1d33208adcb6a73be439d92d91683dafdb3bdf7446741633e4332",
+            "positions": "e426ae4b5af03fc963651b46e2b2dc0b0454e855899d47d4f557ca0dac37b935"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'Planar grid plate with three rectangular through openings; editable mesh and embedded construction source.'",
+            "slot_width_m": "0.11",
+            "revision": "'Slots widened symmetrically from 0.07 to 0.11 metres by in-place vertex coordinate edits; outer perimeter unchanged.'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

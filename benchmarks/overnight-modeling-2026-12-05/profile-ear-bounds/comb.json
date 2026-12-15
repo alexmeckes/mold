@@ -1,0 +1,434 @@
+{
+  "scope": "Complete precise feature definition and first edit. Checks, reads, save and replay outside sample.",
+  "pairs": 7,
+  "warmups": 1,
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "binary_sha256": [
+    "338b2c9d341583327ef0aba3b81483fbd18ea6b53a1b821275b74ceb5114707d",
+    "e8111ccef5d343af00720f41fe9687b67d0782a2013568602d04eea85e283b5f"
+  ],
+  "authored_profile": {
+    "outer": [
+      [
+        0,
+        0
+      ],
+      [
+        12,
+        0
+      ],
+      [
+        12,
+        2
+      ],
+      [
+        11.75,
+        2
+      ],
+      [
+        11.75,
+        1
+      ],
+      [
+        11.25,
+        1
+      ],
+      [
+        11.25,
+        2
+      ],
+      [
+        10.75,
+        2
+      ],
+      [
+        10.75,
+        1
+      ],
+      [
+        10.25,
+        1
+      ],
+      [
+        10.25,
+        2
+      ],
+      [
+        9.75,
+        2
+      ],
+      [
+        9.75,
+        1
+      ],
+      [
+        9.25,
+        1
+      ],
+      [
+        9.25,
+        2
+      ],
+      [
+        8.75,
+        2
+      ],
+      [
+        8.75,
+        1
+      ],
+      [
+        8.25,
+        1
+      ],
+      [
+        8.25,
+        2
+      ],
+      [
+        7.75,
+        2
+      ],
+      [
+        7.75,
+        1
+      ],
+      [
+        7.25,
+        1
+      ],
+      [
+        7.25,
+        2
+      ],
+      [
+        6.75,
+        2
+      ],
+      [
+        6.75,
+        1
+      ],
+      [
+        6.25,
+        1
+      ],
+      [
+        6.25,
+        2
+      ],
+      [
+        5.75,
+        2
+      ],
+      [
+        5.75,
+        1
+      ],
+      [
+        5.25,
+        1
+      ],
+      [
+        5.25,
+        2
+      ],
+      [
+        4.75,
+        2
+      ],
+      [
+        4.75,
+        1
+      ],
+      [
+        4.25,
+        1
+      ],
+      [
+        4.25,
+        2
+      ],
+      [
+        3.75,
+        2
+      ],
+      [
+        3.75,
+        1
+      ],
+      [
+        3.25,
+        1
+      ],
+      [
+        3.25,
+        2
+      ],
+      [
+        2.75,
+        2
+      ],
+      [
+        2.75,
+        1
+      ],
+      [
+        2.25,
+        1
+      ],
+      [
+        2.25,
+        2
+      ],
+      [
+        1.75,
+        2
+      ],
+      [
+        1.75,
+        1
+      ],
+      [
+        1.25,
+        1
+      ],
+      [
+        1.25,
+        2
+      ],
+      [
+        0.75,
+        2
+      ],
+      [
+        0.75,
+        1
+      ],
+      [
+        0.25,
+        1
+      ],
+      [
+        0.25,
+        2
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "holes": [],
+    "material": 7,
+    "uv1": true
+  },
+  "operation": "precise_profile_sweep",
+  "executors": {
+    "explicit-reference": {
+      "physical": {
+        "1.25": {
+          "vertices": 104,
+          "walls": 52,
+          "triangles_per_cap": 50,
+          "area": "18",
+          "volume": "45/2",
+          "open_notches": 12,
+          "cap_occupancy_samples_per_end": 25,
+          "complete_mesh_sha256": "6787eb50dcacdee2a03ee71b746fb48a5ab58b66dcda9e48b3128d5d4fc393ee"
+        },
+        "1.75": {
+          "vertices": 104,
+          "walls": 52,
+          "triangles_per_cap": 50,
+          "area": "18",
+          "volume": "63/2",
+          "open_notches": 12,
+          "cap_occupancy_samples_per_end": 25,
+          "complete_mesh_sha256": "aa49351803b74b9e229f25b6f545e14ace4babd3550d346c354a538574a22dab"
+        }
+      },
+      "checks": {
+        "receipt_0": "fd71c4ba65d7b7b3bacf3723176400fef8fd5631696cddb85fefbbc3f65de689",
+        "replay_0": "bbe743d7d2c0c4c0b9f6b79fdff3a6ad77296442cebdfa4fa6799454037e561f",
+        "receipt_1": "91a53402a95f475054b7818e2d452e5fad5fe257d48e3445e8e9acd14b6103cf",
+        "replay_1": "7e3378c06fe3b2db90be47b76f04a526fca38eaec4adb8486e0d5b7db08039ac",
+        "native_sha256": "7222bf2a58141b331b5a3a50580155d90d23d10e581efbca7b313ee09e423ca5"
+      },
+      "milliseconds": [
+        [
+          [
+            44.408833,
+            44.467583
+          ],
+          [
+            44.471791,
+            44.426333
+          ],
+          [
+            44.296041,
+            43.942917
+          ],
+          [
+            44.833084,
+            45.472791
+          ],
+          [
+            44.968333,
+            44.378875
+          ],
+          [
+            44.612417,
+            44.435417
+          ],
+          [
+            44.646542,
+            44.331125
+          ]
+        ],
+        [
+          [
+            32.772333,
+            32.142417
+          ],
+          [
+            32.545167,
+            33.342125
+          ],
+          [
+            35.7665,
+            34.967125
+          ],
+          [
+            33.182167,
+            34.582667
+          ],
+          [
+            33.190083,
+            32.051542
+          ],
+          [
+            33.821292,
+            33.351084
+          ],
+          [
+            32.376875,
+            34.508917
+          ]
+        ]
+      ],
+      "median_ms": {
+        "construct": [
+          44.612417,
+          33.182167
+        ],
+        "edit": [
+          44.426333,
+          33.351084
+        ]
+      }
+    },
+    "wgpu recipe construction + CPU logical planning/validation": {
+      "physical": {
+        "1.25": {
+          "vertices": 104,
+          "walls": 52,
+          "triangles_per_cap": 50,
+          "area": "18",
+          "volume": "45/2",
+          "open_notches": 12,
+          "cap_occupancy_samples_per_end": 25,
+          "complete_mesh_sha256": "6787eb50dcacdee2a03ee71b746fb48a5ab58b66dcda9e48b3128d5d4fc393ee"
+        },
+        "1.75": {
+          "vertices": 104,
+          "walls": 52,
+          "triangles_per_cap": 50,
+          "area": "18",
+          "volume": "63/2",
+          "open_notches": 12,
+          "cap_occupancy_samples_per_end": 25,
+          "complete_mesh_sha256": "aa49351803b74b9e229f25b6f545e14ace4babd3550d346c354a538574a22dab"
+        }
+      },
+      "checks": {
+        "receipt_0": "e05701dec7ea5f8ad0f1b7659a49e53cef4b2fe933818efa86ce40d96ce1b633",
+        "replay_0": "db1dfdbd07bf5c428b0a54a1e41282972f2c0ccd0f08a70d19b7305d61e044eb",
+        "receipt_1": "016e0b140f3bcbd6e0faeed2a4c288e95c38a12ec986d048bf9f9f706860cc78",
+        "replay_1": "d4d8a7e4cb0bdc295fea45cae67734094942256f44d2aae633b6f236c2b97930",
+        "native_sha256": "6778fa0b8f6b330e8625c73a1b207e4bc6639388cd7a4216d713c0b14e2fbcd8"
+      },
+      "milliseconds": [
+        [
+          [
+            51.457208,
+            49.323291
+          ],
+          [
+            53.825708,
+            52.539
+          ],
+          [
+            51.850042,
+            49.13475
+          ],
+          [
+            51.324083,
+            51.402958
+          ],
+          [
+            60.849959,
+            50.583208
+          ],
+          [
+            52.183875,
+            51.023625
+          ],
+          [
+            52.161584,
+            49.487458
+          ]
+        ],
+        [
+          [
+            41.79675,
+            37.949791
+          ],
+          [
+            40.6635,
+            37.384208
+          ],
+          [
+            40.831875,
+            37.644541
+          ],
+          [
+            41.594792,
+            37.980583
+          ],
+          [
+            41.40425,
+            39.78425
+          ],
+          [
+            40.318125,
+            38.031584
+          ],
+          [
+            42.339,
+            38.06125
+          ]
+        ]
+      ],
+      "median_ms": {
+        "construct": [
+          52.161584,
+          41.40425
+        ],
+        "edit": [
+          50.583208,
+          37.980583
+        ]
+      }
+    }
+  }
+}

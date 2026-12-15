@@ -1,0 +1,137 @@
+{
+  "driver": "artifacts/local/arc-endpoint-follow-review-4r543d_u/reproduce.py",
+  "binary_sha256": "3a2e62d395dfeaf4233a74862fb44e9167cfdd2841964e6c57a539eb1a6f895f",
+  "executor": "explicit-reference",
+  "geometry_source": "scripts/review_sweep_socket_frames.py socket_program()",
+  "oracle": "scripts/review_inspect_face_elbow.py measure()/require_socket() unchanged",
+  "tolerance": 2e-07,
+  "initial_90": {
+    "start_cap": {
+      "maximum_plane_distance": 0.0,
+      "maximum_outer_radius_error": 2.3841858279305406e-08,
+      "maximum_bore_radius_error": 1.2183625483497273e-08,
+      "outward_normal_dot": 1.0,
+      "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+      "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+      "measured_vertices": 32
+    },
+    "end_cap": {
+      "maximum_plane_distance": 3.6739405434313346e-17,
+      "maximum_outer_radius_error": 2.3841858279305406e-08,
+      "maximum_bore_radius_error": 1.2183625483497273e-08,
+      "outward_normal_dot": 1.0,
+      "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+      "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+      "measured_vertices": 32
+    }
+  },
+  "cases": {
+    "angle_only": {
+      "parameter_edit": {
+        "angle": 135
+      },
+      "protected_inlet_goal": {
+        "detail_limit": 64,
+        "passed": true,
+        "result_count": 1,
+        "results": [
+          {
+            "index": 0,
+            "measured": [
+              2.0,
+              2.0,
+              32.0,
+              32.0,
+              2.0
+            ],
+            "measurement_count": 5,
+            "measurements_truncated": false,
+            "message": "exact represented oriented face boundaries; independently resolved semantic targets; measured base/candidate ring counts, base/candidate corner counts, matched rings; no ID preservation claim",
+            "passed": true
+          }
+        ],
+        "truncated": false
+      },
+      "caps": {
+        "start_cap": {
+          "maximum_plane_distance": 0.0,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        },
+        "end_cap": {
+          "maximum_plane_distance": 0.07071067390396993,
+          "maximum_outer_radius_error": 1.4157524652613773e-08,
+          "maximum_bore_radius_error": 1.421777418020298e-08,
+          "outward_normal_dot": 0.7071067811865476,
+          "maximum_analytic_outer_corner_error": 0.07653668746672257,
+          "maximum_analytic_bore_corner_error": 0.053575681068623655,
+          "measured_vertices": 32
+        }
+      },
+      "independent_socket_pass": {
+        "start_cap": true,
+        "end_cap": false
+      },
+      "published": false
+    },
+    "angle_and_synchronized_manual_axes": {
+      "parameter_edit": {
+        "angle": 135,
+        "out_x": -0.7071067811865476,
+        "out_y": -0.7071067811865476
+      },
+      "protected_inlet_goal": {
+        "detail_limit": 64,
+        "passed": true,
+        "result_count": 1,
+        "results": [
+          {
+            "index": 0,
+            "measured": [
+              2.0,
+              2.0,
+              32.0,
+              32.0,
+              2.0
+            ],
+            "measurement_count": 5,
+            "measurements_truncated": false,
+            "message": "exact represented oriented face boundaries; independently resolved semantic targets; measured base/candidate ring counts, base/candidate corner counts, matched rings; no ID preservation claim",
+            "passed": true
+          }
+        ],
+        "truncated": false
+      },
+      "caps": {
+        "start_cap": {
+          "maximum_plane_distance": 0.0,
+          "maximum_outer_radius_error": 2.3841858279305406e-08,
+          "maximum_bore_radius_error": 1.2183625483497273e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+          "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+          "measured_vertices": 32
+        },
+        "end_cap": {
+          "maximum_plane_distance": 4.85722573273506e-17,
+          "maximum_outer_radius_error": 2.370444780741554e-08,
+          "maximum_bore_radius_error": 2.3374938970532888e-08,
+          "outward_normal_dot": 1.0,
+          "maximum_analytic_outer_corner_error": 3.674849206352117e-08,
+          "maximum_analytic_bore_corner_error": 3.1463207529509616e-08,
+          "measured_vertices": 32
+        }
+      },
+      "independent_socket_pass": {
+        "start_cap": true,
+        "end_cap": true
+      },
+      "published": false
+    }
+  },
+  "all_candidates_discarded": true
+}

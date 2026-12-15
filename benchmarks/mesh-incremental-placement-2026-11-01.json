@@ -1,0 +1,308 @@
+{
+  "status": "pass",
+  "date": "2026-11-01",
+  "scope": "Exclusive set_group_instances batches; affected root subtree expansion with current-only immutable preparation. Wider geometry/parameter edits still fully regenerate.",
+  "rust_toolchain": "1.98.1",
+  "release_lto": "off",
+  "review": "Sol 6.1 model/document implementation plus independent cache/guard review; root reviewed and added exact old/new benchmark, cold-call separation, native/source invariance and actual Metal smoke.",
+  "paired": {
+    "status": "pass",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "repeats": 3,
+    "warmups": 1,
+    "scope": "Compare one-module placement edits on identical native inputs and policies.\n\nCPU reference sessions; setup, load, hashing and correctness queries are outside\nwarm timings. Load and first preview latency are reported separately. Timed calls\ninclude JSONL transport, execution and response decoding.\n",
+    "order": "alternating; first preview and load reported separately",
+    "driver_sha256": "382b0251e7c6b63faf0dab44875731395664337e6844811287ceae74799c3d60",
+    "binaries": [
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/incremental-placement-nhcpwi58/baseline-mesh-cli",
+        "sha256": "1cb2346abf9e6e2005cfe5b113e9ca3b204a85eb678482307c5b573d2cbb4cd0"
+      },
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli",
+        "sha256": "256fa78d90dc858da42ab7ca57a97505be86593c37324d4081297c327e95e57a"
+      }
+    ],
+    "cases": [
+      {
+        "case": "hatch_3",
+        "modules": 3,
+        "leaves": 31,
+        "checkpoint_sha256": "e032cc681ddc0d5ab12e30bf0fb20413419cfecb8df47cb717f6f11ad1bd0f98",
+        "operations": [
+          {
+            "operation": "preview",
+            "milliseconds": [
+              [
+                892.687792,
+                863.510542,
+                859.670833
+              ],
+              [
+                5.708083,
+                5.98775,
+                7.275083
+              ]
+            ],
+            "median_ms": [
+              863.510542,
+              5.98775
+            ],
+            "speedup": 144.21285825226502,
+            "exact_result_match": true,
+            "result_hash": "a25c56b05275bc8b689cf5e7fe9e36076f1303c4d69877adaa869213272ff014",
+            "request_hash": "5fccc3e18d5d772f3b724085441f0ea24f6aa43df38a8928c638018e9416d140",
+            "native_sha256": null
+          },
+          {
+            "operation": "apply",
+            "milliseconds": [
+              [
+                415.147459,
+                434.574125,
+                431.086083
+              ],
+              [
+                0.706375,
+                1.487125,
+                0.707167
+              ]
+            ],
+            "median_ms": [
+              431.086083,
+              0.707167
+            ],
+            "speedup": 609.5958705652272,
+            "exact_result_match": true,
+            "result_hash": "c48d5fc3f5801a348704c45fef2517a65d5680fa2866211904dedf40b73e48c4",
+            "request_hash": "007a4c44730adb240246b8c790b349a1b5b3e567f06e10e0481763c7c8b3abf5",
+            "native_sha256": "73c80946181cd7be426650f752face1cdd595305d7c28048f1ad031c23df931a"
+          }
+        ],
+        "first_apply_ms": [
+          457.403542,
+          323.244666
+        ],
+        "reload_after_first_apply_ms": [
+          2232.760666,
+          1980.657667
+        ],
+        "first_apply_result_hash": "c48d5fc3f5801a348704c45fef2517a65d5680fa2866211904dedf40b73e48c4",
+        "load_ms": [
+          2335.926542,
+          2019.618583
+        ],
+        "first_preview_ms": [
+          836.971084,
+          633.222708
+        ],
+        "first_preview_result_hash": "a25c56b05275bc8b689cf5e7fe9e36076f1303c4d69877adaa869213272ff014",
+        "source_parts_hash": "974d17c51aa5d813bbc718a651995d7119397f55bc2e468527f205cc3e508966",
+        "move_checks": {
+          "changed_nodes": 12,
+          "unchanged_nodes": 25,
+          "source_identities_exact": true,
+          "source_meshes_and_attributes_exact": true,
+          "unrelated_nodes_exact": true
+        },
+        "preview_source_checkpoint_exact": true,
+        "history_native_sha256": "d231d43a1969dfc97c68132a54be22eb713d29f509d3fe3112e4333ffe966b2a",
+        "source_native_documents_exact": true,
+        "undo_redo_native": true,
+        "rss_observations_kib": [
+          {
+            "after_first_edit_kib": 63568,
+            "after_nine_edits_kib": 63600
+          },
+          {
+            "after_first_edit_kib": 60576,
+            "after_nine_edits_kib": 60592
+          }
+        ],
+        "rss_scope": "Live process RSS observations, not peak or isolated cache allocation measurements"
+      },
+      {
+        "case": "hatch_61",
+        "modules": 61,
+        "leaves": 611,
+        "checkpoint_sha256": "b7f22753ae7851a9f94fdc6a561251dad1b9970a6f2d5af4b773cae03cb5cefb",
+        "operations": [
+          {
+            "operation": "preview",
+            "milliseconds": [
+              [
+                859.064458,
+                838.068834,
+                875.798041
+              ],
+              [
+                28.805708,
+                28.182458,
+                29.97325
+              ]
+            ],
+            "median_ms": [
+              859.064458,
+              28.805708
+            ],
+            "speedup": 29.822716317196576,
+            "exact_result_match": true,
+            "result_hash": "da36549df5e9a5d5b70233a6807a2563055c017beb590cf632452993c8ef97cc",
+            "request_hash": "5fccc3e18d5d772f3b724085441f0ea24f6aa43df38a8928c638018e9416d140",
+            "native_sha256": null
+          },
+          {
+            "operation": "apply",
+            "milliseconds": [
+              [
+                382.231334,
+                408.226416,
+                418.457708
+              ],
+              [
+                2.3735,
+                2.247083,
+                3.049375
+              ]
+            ],
+            "median_ms": [
+              408.226416,
+              2.3735
+            ],
+            "speedup": 171.9934341689488,
+            "exact_result_match": true,
+            "result_hash": "9c584d1c6ca30970d9839b72fdc95c48b948620b915d4c96e0831501fba36f6c",
+            "request_hash": "007a4c44730adb240246b8c790b349a1b5b3e567f06e10e0481763c7c8b3abf5",
+            "native_sha256": "750bcc1e8f10b86d9ca4b0d0333014346bc7711279b1384fc94d229760ddb04b"
+          }
+        ],
+        "first_apply_ms": [
+          446.793583,
+          313.448833
+        ],
+        "reload_after_first_apply_ms": [
+          2229.474333,
+          1987.909333
+        ],
+        "first_apply_result_hash": "9c584d1c6ca30970d9839b72fdc95c48b948620b915d4c96e0831501fba36f6c",
+        "load_ms": [
+          2244.65425,
+          1994.097709
+        ],
+        "first_preview_ms": [
+          884.386167,
+          669.152208
+        ],
+        "first_preview_result_hash": "da36549df5e9a5d5b70233a6807a2563055c017beb590cf632452993c8ef97cc",
+        "source_parts_hash": "a587c2d4a40d090b93d7f5ea578535d6783cfde84a98c3d2eedbb5ec5dfe95b9",
+        "move_checks": {
+          "changed_nodes": 12,
+          "unchanged_nodes": 721,
+          "source_identities_exact": true,
+          "source_meshes_and_attributes_exact": true,
+          "unrelated_nodes_exact": true
+        },
+        "preview_source_checkpoint_exact": true,
+        "history_native_sha256": "29fcc19a378349332e99c6943a2ecc4459a710ea18e4b38267273bc465744a64",
+        "source_native_documents_exact": true,
+        "undo_redo_native": true,
+        "rss_observations_kib": [
+          {
+            "after_first_edit_kib": 69280,
+            "after_nine_edits_kib": 68464
+          },
+          {
+            "after_first_edit_kib": 32384,
+            "after_nine_edits_kib": 35792
+          }
+        ],
+        "rss_scope": "Live process RSS observations, not peak or isolated cache allocation measurements"
+      }
+    ]
+  },
+  "verification": {
+    "status": "pass",
+    "focused_integration": {
+      "exit_code": 0,
+      "passed": 98,
+      "failed": 0,
+      "ignored": 0,
+      "test_binaries": 22
+    },
+    "native_unit": {
+      "exit_code": 0,
+      "passed": 2,
+      "fixed_macro_import": true,
+      "names": [
+        "native::tests::surface_triangle_cutting_capability_guards_api_shapes_and_all_ledgers",
+        "native::tests::local_topology_cleanup_capability_guards_all_forms_and_retained_ledgers"
+      ]
+    },
+    "cpu_metal_smoke": {
+      "status": "pass",
+      "exact_cpu_metal_hierarchy": true,
+      "binary_sha256": "256fa78d90dc858da42ab7ca57a97505be86593c37324d4081297c327e95e57a"
+    },
+    "metal": {
+      "status": "pass",
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "requests": 17,
+      "source_unchanged": true,
+      "transitive_snap": true,
+      "preview_private": true,
+      "undo_redo_native": true
+    },
+    "format": {
+      "exit_code": 0,
+      "config": "skip_children=true,reorder_modules=false",
+      "scope": "all nine changed Rust files"
+    },
+    "benchmark_python_syntax": "pass",
+    "full_workspace_tests": "not run",
+    "clippy": "not run",
+    "final_docs": {
+      "local_links_checked": 593,
+      "missing": [],
+      "diff_whitespace_exit_code": 0,
+      "source_binary_driver_freeze": "pass"
+    }
+  },
+  "changed_source_files": [
+    "crates/mesh-document/tests/incremental_placement.rs",
+    "crates/mesh-document/src/local_parts.rs",
+    "crates/mesh-document/src/local_parts/native.rs",
+    "crates/mesh-document/src/local_parts/parametric.rs",
+    "crates/mesh-document/src/local_parts/subassemblies.rs",
+    "crates/mesh-document/src/native/tests.rs",
+    "crates/mesh-model/tests/prepared_subassemblies.rs",
+    "crates/mesh-model/src/subassemblies.rs",
+    "crates/mesh-model/src/assembly.rs"
+  ],
+  "source_freeze_files": 882,
+  "limitations": [
+    "Only group-instance placement batches are incremental; other command kinds fully regenerate.",
+    "Warm apply benchmark performs the same untimed hierarchy inspection on both executables after each reload.",
+    "First-call and load times are single observations, separate from warm medians.",
+    "Cache owns current derived source copies; no cache is stored per history Snapshot.",
+    "Live RSS observations are not peak-memory/cache-isolated measurements.",
+    "Full output cloning/scans/JSON remain proportional to assembly size.",
+    "CPU reference latency; actual Metal correctness smoke, no GPU throughput or general scaling claim."
+  ],
+  "evidence_archive": "mesh-incremental-placement-2026-11-01-evidence.tar.gz",
+  "retention": {
+    "archive_sha256": "a906a42bec1c70bfa15b5494673f64ea7b13ed714ebd130017670bdde0a37cb5",
+    "archive_bytes": 2733096,
+    "verified_members": 77,
+    "raw_evidence_bytes": 62923219,
+    "baseline_binary_bytes": 103161648,
+    "archive_each_member_sha256_verified": true,
+    "scratch_directory_removed": true
+  }
+}

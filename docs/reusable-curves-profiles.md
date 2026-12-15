@@ -11,6 +11,13 @@ entities. These are program actions, not standalone mesh operations. Discover
 request shapes with `schema` and `describe_operation`; the latter explicitly
 identifies these program-only contracts.
 
+To choose a cross-section, send
+`{"command":"describe_operation","operation":"define_profile","detail":"compact"}`.
+The `profile_shape.schema` object gives the accepted kinds and their fields for
+both `outer` and `holes[].shape`. Resolve its local references against that
+object. For instance, `circle` requires a center, radius and segment count.
+The same geometry checks apply when a program evaluates the profile.
+
 `define_curve` contains `spans`, each with four 3D `control_points` and a bounded
 integer `segments` count. `define_profile` contains the existing `outer` shape and
 named `holes`. `sweep_resources` references the defining step names through
@@ -72,3 +79,34 @@ self-intersection guards. These resources do not introduce adaptive tessellation
 analytic surfaces, persistent dependency editing outside program replacement,
 repetition along curves or collision guarantees. CPU topology planning and
 validation surround GPU recipe execution. Optimization remains paused.
+
+
+## Keep a texture mark on the same ring
+
+On an open cubic `sweep_resources` action, set
+`"side_v_policy":"station_index"` to pin a material stripe to a sampling ring as
+the curve bends. Direct and inline `multi_sweep` take the same field inside
+`params`. For a sweep with 24 total intervals, ring 6 gets V = 0.25. Intervals
+are counted across all spans, with each shared ring counted once. Both outer
+walls and the walls of named holes use the same longitudinal V.
+
+The default `chord_distance` places V in proportion to the accumulated chord
+length. Choose it when a stripe should follow the relative distance traveled
+along the edited path. Ring-index mapping suits a fixed sampling layout.
+Changing the segment counts changes which rings partition the texture. U follows
+the profile perimeter, and each cap uses the profile's own UV coordinates.
+
+## Bend and taper a keyed furniture leg
+
+The [editable furniture leg](examples/keyed-furniture-leg.json) uses a six-corner
+profile. Its off-center notch makes a flipped or rotated section visible. The
+curve defines the spine. Four pairs of scale controls narrow the section, and
+four twist controls turn the key as it travels along the spine. The sweep
+constructs the section frames at all 25 rings.
+
+Load the fixture as a `define_program` transaction. Changing `bend` from
+`0.6` to `1.0` moves the tip 0.4 model units sideways while keeping the
+mounting section fixed. A separate `width` edit changes the cross-section
+dimensions. The [workflow report](../benchmarks/agent-modeling/keyed-leg-edit-development/physical-workflow.json)
+records independent corner and dimension checks for all three shapes and
+matching represented meshes on the reference and wgpu executors.

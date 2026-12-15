@@ -1,0 +1,70 @@
+{
+  "scope": "Untimed replay of four guarded drawing edits on a disclosed original cross-bored block",
+  "binary_sha256": "751cf798dcc0508e7ee38e1a885d9d0e8cac5bdb7da1a1d65deccfd94edb9035",
+  "source_sha256": "e7c9f46037f60b352610abcf10e5ec744182a645065118dae04dd41534c450e9",
+  "grader_sha256": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+  "runs": {
+    "reference": {
+      "passed_geometry_grade": true,
+      "changed_controls": {
+        "passage_x_min": {
+          "before": -0.1,
+          "after": -0.13
+        },
+        "passage_x_max": {
+          "before": 0.1,
+          "after": 0.13
+        },
+        "passage_y_min": {
+          "before": -0.1,
+          "after": -0.13
+        },
+        "passage_y_max": {
+          "before": 0.1,
+          "after": 0.13
+        }
+      },
+      "revision_increment": 1,
+      "other_source_fields_preserved": true,
+      "second_fresh_export": true,
+      "obj_sha256": "47bf1c817cdd41d7932a990a43db3d1d9524dca13a39e086fe46e6f35561dbff",
+      "backend": "explicit-reference",
+      "adapter": null,
+      "triangles": 136
+    },
+    "metal": {
+      "passed_geometry_grade": true,
+      "changed_controls": {
+        "passage_x_min": {
+          "before": -0.1,
+          "after": -0.13
+        },
+        "passage_x_max": {
+          "before": 0.1,
+          "after": 0.13
+        },
+        "passage_y_min": {
+          "before": -0.1,
+          "after": -0.13
+        },
+        "passage_y_max": {
+          "before": 0.1,
+          "after": 0.13
+        }
+      },
+      "revision_increment": 1,
+      "other_source_fields_preserved": true,
+      "second_fresh_export": true,
+      "obj_sha256": "47bf1c817cdd41d7932a990a43db3d1d9524dca13a39e086fe46e6f35561dbff",
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "triangles": 136
+    }
+  }
+}

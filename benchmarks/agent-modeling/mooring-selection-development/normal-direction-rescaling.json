@@ -1,0 +1,101 @@
+{
+  "source": {
+    "source_archive": "benchmarks/agent-modeling/confirmation-results/v6/c03-kernel.tar.gz",
+    "source_member": "initial/native.mesh.json",
+    "source_sha256": "b6d46582934a9453dbed8e31bbc1931dfdbe0dfd5e5d17d9988d5d16fd8c9a65",
+    "source_face": "50",
+    "source_mesh_counts": {
+      "vertices": 48,
+      "faces": 48
+    }
+  },
+  "old_cli_sha256": "416147449153a8023c52d503717f5bd6ff1209911b8ea2208210cc904756f299",
+  "new_cli_sha256": "9dda7b40bb340ababfc69b2937c64f2bf497519320b30c25f2b912233bb05eb9",
+  "executor": "explicit-reference",
+  "controls": [
+    {
+      "positive_dyadic_exponent": 0,
+      "old_query_ok": true,
+      "query": {
+        "kind": "normal",
+        "direction": [
+          -0.0999999955117163,
+          -1.970647275299071e-08,
+          1.0
+        ],
+        "min_dot": 0.999
+      },
+      "faces": [
+        50,
+        54,
+        58,
+        62,
+        66,
+        70,
+        74,
+        78,
+        82,
+        86,
+        90,
+        94
+      ],
+      "target_count": 12
+    },
+    {
+      "positive_dyadic_exponent": -900,
+      "old_query_ok": false,
+      "query": {
+        "kind": "normal",
+        "direction": [
+          -1.1830521330680363e-272,
+          -2.331378567206164e-279,
+          1.1830521861667747e-271
+        ],
+        "min_dot": 0.999
+      },
+      "faces": [
+        50,
+        54,
+        58,
+        62,
+        66,
+        70,
+        74,
+        78,
+        82,
+        86,
+        90,
+        94
+      ],
+      "target_count": 12
+    },
+    {
+      "positive_dyadic_exponent": 900,
+      "old_query_ok": false,
+      "query": {
+        "kind": "normal",
+        "direction": [
+          -8.452712118788927e+269,
+          -1.6657314853406383e+263,
+          8.452712498170644e+270
+        ],
+        "min_dot": 0.999
+      },
+      "faces": [
+        50,
+        54,
+        58,
+        62,
+        66,
+        70,
+        74,
+        78,
+        82,
+        86,
+        90,
+        94
+      ],
+      "target_count": 12
+    }
+  ]
+}

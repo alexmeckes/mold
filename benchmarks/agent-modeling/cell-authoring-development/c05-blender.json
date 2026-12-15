@@ -1,0 +1,226 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T20:06:17.371Z",
+      "tool_calls": 9,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 290144,
+        "cached_input_tokens": 278784,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3283,
+        "reasoning_output_tokens": 192,
+        "total_tokens": 293427
+      },
+      "submitted_utc": "2026-11-05T20:07:44.791Z",
+      "elapsed_seconds": 88.532,
+      "tool_wait_seconds": 15.625
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 88.532,
+    "grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.29499999999999993,
+        "surface_area_m2": 3.6599999999999997
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        2952,
+        2952
+      ],
+      "occupancy_probes": 612
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.29499999999999993,
+        "surface_area_m2": 3.6599999999999997
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        2952,
+        2952
+      ],
+      "occupancy_probes": 612,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "8bcd7f97c5743f4c718b0953efb7150f604e2337a9b5e6d30dea6d0902408822",
+      "model.obj": "ff8dbebd456bae56397ca21491eff1ff69cefd57f1cf4733cbd7dddf05b1897a",
+      "initial-reopened.obj": "ff8dbebd456bae56397ca21491eff1ff69cefd57f1cf4733cbd7dddf05b1897a"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T20:07:52.250Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 165209,
+        "cached_input_tokens": 162432,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1993,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 167202
+      },
+      "submitted_utc": "2026-11-05T20:08:34.249Z",
+      "elapsed_seconds": 41.998,
+      "tool_wait_seconds": 4.942
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 41.998,
+    "grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.2837199999999999,
+        "surface_area_m2": 3.676799999999999
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1188630228279524e-16,
+        "target_to_export": 1.1188630228279524e-16
+      },
+      "surface_probe_counts": [
+        2976,
+        2976
+      ],
+      "occupancy_probes": 610
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.2837199999999999,
+        "surface_area_m2": 3.676799999999999
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1188630228279524e-16,
+        "target_to_export": 1.1188630228279524e-16
+      },
+      "surface_probe_counts": [
+        2976,
+        2976
+      ],
+      "occupancy_probes": 610,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "b07a8e16d8e4070a595a1f4bebc7e0a0998f28b62d5094fcc9c47cf813fb14f5",
+      "revised.obj": "e902286e4a0f9b8ee3bf8f5f60626d9964a0e4474513f104fed1bfa3c2ed0d07",
+      "revised-reopened.obj": "e902286e4a0f9b8ee3bf8f5f60626d9964a0e4474513f104fed1bfa3c2ed0d07"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "CrossBoredJunction": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+          "positions": "5cb8adf93af880b8a310ba1e435a81f8688426b91754223338f06dd3404f4926",
+          "data": "JunctionMaterialBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+            "positions": "5cb8adf93af880b8a310ba1e435a81f8688426b91754223338f06dd3404f4926"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "width": "0.7",
+            "depth": "0.7",
+            "height": "0.7",
+            "y_passage_width": "0.2",
+            "x_passage_width": "0.2",
+            "passage_bottom": "0.25",
+            "passage_top": "0.45",
+            "model_identity": "'c05-cross-bored-junction-original'",
+            "edit_instructions": "'Edit object dimensional custom properties, then Run Script in retained JunctionSource.py text. Rebuild mutates this original object and mesh in place.'",
+            "source_revision": "1"
+          }
+        }
+      },
+      {
+        "CrossBoredJunction": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+          "positions": "27e2d617cf51c00a81ad2cd7ee8f1ffcbf9ce2ae6a38e39a47c4a479026647eb",
+          "data": "JunctionMaterialBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "54d03da0f26c54a26cfc23276c5371838b13c2e196b3e7d57e492856feef2982",
+            "positions": "27e2d617cf51c00a81ad2cd7ee8f1ffcbf9ce2ae6a38e39a47c4a479026647eb"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "width": "0.7",
+            "depth": "0.7",
+            "height": "0.7",
+            "y_passage_width": "0.26",
+            "x_passage_width": "0.26",
+            "passage_bottom": "0.25",
+            "passage_top": "0.45",
+            "model_identity": "'c05-cross-bored-junction-original'",
+            "edit_instructions": "'Edit object dimensional custom properties, then Run Script in retained JunctionSource.py text. Rebuild mutates this original object and mesh in place.'",
+            "source_revision": "2"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

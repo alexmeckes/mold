@@ -1,0 +1,80 @@
+{
+  "executor_export": "CPU reference",
+  "executor_load": "Chrome headless / ANGLE metal",
+  "browser_version": "156.0.8078.80",
+  "viewport": [
+    800,
+    600
+  ],
+  "rounds": 9,
+  "warmup_pairs": 1,
+  "export_method": "JSONL request write/flush through response parse; excludes process startup, native load and get_mesh; includes snapshot serialization and file writing",
+  "open_method": "Each sample creates a fresh page and navigates a prewritten instrumented real HTML file via file://. Identical end-of-draw probe is inserted before scripts run. First draw with the fixture expected loaded PNG count performs a synchronous 1px GPU readback; performance.now since navigation time origin is recorded immediately afterward. Full framebuffer readback follows in that same draw task, outside timing. Snapshot encoding, hashing and alias checks run afterward. No geometry reset or reuse. Pair order alternates, with one excluded warmup pair. Instrumentation writes and source hashing precede navigation; local file loading is inside timing. Pixel and structural snapshot SHA-256 run inside the browser after capture; only digests cross Playwright.",
+  "native_fixtures": {
+    "doorway": {
+      "open_ms": {
+        "baseline": 40,
+        "candidate": 39.9
+      },
+      "median_paired_open_delta_ms": -0.2,
+      "exact_pixel_and_public_snapshot_pairs": 9,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "source_sha256": "e79b68a7106526553027c46af8bd8d7cd4fa14e390e0ea89a1ab1e03d5593d6a",
+      "export_ms": {
+        "baseline": 5.55,
+        "default": 3.64,
+        "compact": 3.49
+      },
+      "html_bytes": {
+        "baseline": 144640,
+        "default": 145049,
+        "compact": 113821
+      },
+      "triangles": 308,
+      "unique_normal_vectors": 279
+    },
+    "forearm": {
+      "open_ms": {
+        "baseline": 65.2,
+        "candidate": 59.9
+      },
+      "median_paired_open_delta_ms": -5.1,
+      "exact_pixel_and_public_snapshot_pairs": 9,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "source_sha256": "b7cd43494d01a04fdea579958ab977d16003530da6e336993479f5a403a0260e",
+      "export_ms": {
+        "baseline": 93.0,
+        "default": 59.23,
+        "compact": 55.96
+      },
+      "html_bytes": {
+        "baseline": 2257407,
+        "default": 2257816,
+        "compact": 1359486
+      },
+      "triangles": 6592,
+      "unique_normal_vectors": 2419
+    }
+  },
+  "historical_fixtures": {
+    "doorway": {
+      "open_ms": {
+        "baseline": 41.8,
+        "candidate": 44.3
+      },
+      "median_paired_open_delta_ms": 1.1,
+      "exact_pixel_and_public_snapshot_pairs": 9,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    },
+    "forearm": {
+      "open_ms": {
+        "baseline": 69.3,
+        "candidate": 63.2
+      },
+      "median_paired_open_delta_ms": -5.2,
+      "exact_pixel_and_public_snapshot_pairs": 9,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+    }
+  },
+  "archive": "mesh-viewer-loading-2026-11-05-evidence.tar.gz"
+}

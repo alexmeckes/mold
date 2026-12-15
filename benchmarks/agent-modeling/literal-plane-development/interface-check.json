@@ -1,0 +1,21 @@
+{
+  "binary_sha256": "2a161155909f75fcddb5192e0ed2d6ffddcdad6dd6828e1cc7ba13aa65e2b411",
+  "drawing_kinds": [
+    "box_difference",
+    "box_union",
+    "faceted_sections",
+    "plane_capped_profile",
+    "rectangular_profile",
+    "rectangular_sections",
+    "separable_height_grid",
+    "simple_prism"
+  ],
+  "shared": {
+    "check_intersections.py": "d358efd597e59c2ca9de19038886ff88c86406a528ecbec72a825978df368f89",
+    "check_intervals.py": "8a1581b8b89bd6460d22caa93c8b30cca6f0dee98c75d487c35633157c337292",
+    "seal_delivery.py": "6771a485855693a693f1c113526ec5bb52f9310102f271bf07136bff421cc7a2",
+    "asset-handoff.md": "8c1749683179a09ecd25c86da7ece3628ee6a3835a60992f8ff770124a388cd2",
+    "blender.md": "3ed2b098b78f5e45a27f1cebe051ba8ac77fcc2c2c294f34d0c01a6c7a9b8ddf",
+    "contract.md": "14eec69435431b24575da3ee124f2bc85d5a1f6b960c38b9495c7e50feda7952"
+  }
+}

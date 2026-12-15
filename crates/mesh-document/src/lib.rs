@@ -14,8 +14,11 @@ use std::{
 pub mod assembly;
 pub mod components;
 pub mod guards;
+pub mod local_parts;
 pub mod mesh_edit;
 mod native;
+mod parting_cut_ancestry;
+mod plane_trim_ancestry;
 pub mod precise;
 pub mod precise_features;
 pub mod program;
@@ -26,6 +29,7 @@ pub mod program_attached_loft;
 pub mod program_boundary;
 pub mod program_boundary_row_control;
 pub mod program_building;
+pub mod program_cap_boundary_region;
 pub mod program_character;
 pub mod program_connected_bevel;
 pub mod program_constrained_form;
@@ -34,14 +38,20 @@ pub mod program_curved_modeling;
 pub mod program_detail;
 pub mod program_dimensional_junction;
 pub mod program_directional_shell;
+pub mod program_edge_path_sweep;
 pub mod program_facial;
 pub mod program_features;
 pub mod program_form_control;
 pub mod program_game;
 pub mod program_mesh_edit;
+pub mod program_mirror_weld;
 pub mod program_organic;
+pub mod program_parting_cut;
 pub mod program_paths;
+pub mod program_perforated_region_extrude;
+pub mod program_perforated_surface_inset;
 pub mod program_planar_offset;
+pub mod program_plane_trim;
 pub mod program_plants;
 pub mod program_pockets;
 pub mod program_profile_junction;
@@ -56,8 +66,12 @@ pub mod program_quad_profile_network_curved;
 pub mod program_quad_profile_network_extended;
 pub mod program_quad_profile_network_refined;
 pub mod program_resources;
+pub mod program_sampled_surface;
+pub mod program_section_extrude;
+pub mod program_shell_holed_sheet;
 pub mod program_shoulders;
 pub mod program_site_modeling;
+pub mod program_stitch_boundary_loops;
 pub mod program_subdivision;
 pub mod program_support_rows;
 pub mod program_surface_control;
@@ -70,8 +84,11 @@ pub mod program_variable_shell;
 pub mod program_vegetation;
 pub mod schema;
 pub mod targets;
-pub use native::CurrentCheckpointReport;
 use native::capabilities;
+pub use native::{
+    CurrentCheckpointReport, DIMENSION_TARGET_KINDS, MAX_DIMENSION_TARGET_BYTES,
+    MAX_DIMENSION_TARGET_DEPTH, MAX_DIMENSION_TARGET_NODES,
+};
 const SCHEMA: u32 = 1;
 const OPERATION_VERSION: u32 = 1;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
@@ -353,6 +370,10 @@ pub enum SelectionOperation {
     BevelQuadCorner {
         params: mesh_model::quad_corner_bevel::Params,
     },
+    InsetPerforatedSurfaceRegion {
+        holes: Vec<program_perforated_region_extrude::SelectionHole>,
+        params: Box<mesh_model::perforated_surface_inset::Params>,
+    },
     InsetSurfaceRegion {
         params: mesh_model::inset_surface_region::Params,
     },
@@ -373,6 +394,9 @@ pub enum SelectionOperation {
     },
     ProfileQuadRow {
         params: Box<mesh_model::profile_quad_row::Params>,
+    },
+    EdgePathSweep {
+        params: Box<program_edge_path_sweep::SelectionParams>,
     },
     SolvedPartialQuadStripInsert {
         params: mesh_model::solved_partial_quad_strip_insert::Params,
@@ -762,10 +786,25 @@ pub enum SelectionOperation {
     DissolveVertices {},
     DissolveEdgesRegion {},
     DissolveFaces {},
+    KnifeSurfacePath {
+        points: Vec<[f32; 3]>,
+    },
+    CutSurfaceLoop {
+        points: Vec<[f32; 3]>,
+    },
     KnifePath {
         points: Vec<[f32; 3]>,
     },
+    KnifeVertexPath {
+        points: Vec<[f32; 3]>,
+    },
+    ConnectVertexPath {
+        vertices: Vec<String>,
+    },
     SubdivideFaces {
+        segments: u32,
+    },
+    SubdivideSurfaceFaces {
         segments: u32,
     },
     InsetFacesIndividual {
@@ -775,11 +814,22 @@ pub enum SelectionOperation {
         distance: f32,
         scale: f32,
     },
+    SplitSurfaceEdges {
+        fractions: Vec<f32>,
+    },
     SplitEdges {
         fractions: Vec<f32>,
     },
     MergeVertices {
         target: mesh_edit::MergeTarget,
+    },
+    CollapseEdgeTo {
+        target: mesh_edit::MergeTarget,
+        max_displacement: f32,
+    },
+    RotateTriangleEdge {
+        max_deviation: f32,
+        max_normal_angle_degrees: f32,
     },
     BevelVertices {
         width: f32,
@@ -794,6 +844,10 @@ pub enum SelectionOperation {
     },
     ExtrudeCurvedRegion {
         params: mesh_model::curved_region_extrude::Params,
+    },
+    ExtrudePerforatedRegion {
+        holes: Vec<program_perforated_region_extrude::SelectionHole>,
+        params: Box<mesh_model::curved_region_extrude::Params>,
     },
     ExtrudeRegionTransform {
         params: mesh_model::region_extrude_transform::Params,
@@ -878,6 +932,30 @@ pub enum SelectionOperation {
         normal: [f32; 3],
         keep_original: bool,
     },
+    PlaneTrim {
+        params: Box<mesh_model::plane_trim::Params>,
+    },
+    PartingCut {
+        params: Box<mesh_model::parting_cut::Params>,
+    },
+    ExtrudeSection {
+        params: Box<mesh_model::section_extrude::Params>,
+    },
+    StitchBoundaryLoops {
+        moving: String,
+        params: Box<program_stitch_boundary_loops::SelectionParams>,
+    },
+    CapBoundaryRegion {
+        holes: Vec<program_cap_boundary_region::SelectionHole>,
+        params: Box<mesh_model::cap_boundary_region::Params>,
+    },
+    MirrorWeld {
+        seam: String,
+        params: Box<mesh_model::mirror_weld::Params>,
+    },
+    CopyFaceRegion {
+        offset: [f32; 3],
+    },
     LinearArray {
         offset: [f32; 3],
         count: u32,
@@ -921,6 +999,9 @@ pub enum SelectionOperation {
         params: mesh_model::fitted_panel::Params,
     },
     ShellFinish {
+        params: mesh_model::shell_finish::ShellParams,
+    },
+    ShellHoledSheet {
         params: mesh_model::shell_finish::ShellParams,
     },
     SurfaceAttach {
@@ -1037,6 +1118,10 @@ pub enum SelectionOperation {
     Sweep {
         path: Vec<[f32; 3]>,
         initial_up: [f32; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start_tangent: Option<[f32; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_tangent: Option<[f32; 3]>,
         twist_degrees: f32,
     },
     Revolve {
@@ -1192,13 +1277,35 @@ struct Entry {
     receipt: CommitReceipt,
     operation_version: u32,
 }
+// Asset transactions fork a local document before editing it. Previously
+// committed history can be shared across those forks, including when an undo
+// followed by a new edit truncates one fork's visible history.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(transparent)]
+struct HistoryEntry(std::sync::Arc<Entry>);
+
+impl std::ops::Deref for HistoryEntry {
+    type Target = Entry;
+
+    fn deref(&self) -> &Entry {
+        &self.0
+    }
+}
+
+#[cfg(test)]
+impl std::ops::DerefMut for HistoryEntry {
+    fn deref_mut(&mut self) -> &mut Entry {
+        std::sync::Arc::make_mut(&mut self.0)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Request {
     commands: Vec<Command>,
     receipt: CommitReceipt,
 }
-#[derive(Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Clone, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Checkpoint {
     document_id: String,
@@ -1207,13 +1314,25 @@ struct Checkpoint {
     revision: u64,
     next_id: u64,
     content: Content,
-    history: Vec<Entry>,
+    #[schemars(with = "Vec<Entry>")]
+    history: Vec<HistoryEntry>,
     cursor: usize,
     requests: BTreeMap<String, Request>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     retired_requests: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     history_base_revision: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dimension_target: Option<DimensionTarget>,
+}
+/// Bounded delivery expectations, stamped independently of editable content/history.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DimensionTarget {
+    pub revision: u64,
+    /// Independent drawing data. See DIMENSION_TARGET_KINDS for supported kinds.
+    /// The SDK validates the full geometry policy.
+    pub target: serde_json::Map<String, serde_json::Value>,
 }
 #[derive(Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1232,6 +1351,9 @@ fn checksum(state: &Checkpoint) -> Result<String> {
 pub struct Document {
     identity: u64,
     state: Checkpoint,
+    // Derived from published geometry only. Clones of persisted state and
+    // private local-part forks never carry this potentially large index.
+    query_index: std::sync::OnceLock<Box<mesh_model::spatial::SpatialIndex>>,
 }
 /// Unforgeable private candidate, tied to one live document identity and revision.
 /// Moving or cloning a mesh out of preview does not authorize publication.
@@ -1285,10 +1407,24 @@ fn refs(mesh: &PolyMesh) -> BTreeSet<EntityRef> {
         .chain(mesh.faces.keys().copied().map(EntityRef::Face))
         .collect()
 }
+fn mesh_has_entity(mesh: &PolyMesh, entity: EntityRef) -> bool {
+    match entity {
+        EntityRef::Vertex(id) => mesh.vertices.contains_key(&id),
+        EntityRef::Edge(id) => mesh.edges.contains_key(&id),
+        EntityRef::Face(id) => mesh.faces.contains_key(&id),
+    }
+}
 fn check_selection(mesh: &PolyMesh, s: &Selection) -> Result<()> {
-    let all = refs(mesh);
-    let unique = s.entities.iter().copied().collect::<BTreeSet<_>>();
-    if unique.len() != s.entities.len() || !unique.is_subset(&all) {
+    // Program outputs normally arrive in ascending order. Unordered selections
+    // are also valid; check their uniqueness without changing the authored order.
+    let unique = s.entities.is_sorted_by(|a, b| a < b)
+        || s.entities.iter().collect::<BTreeSet<_>>().len() == s.entities.len();
+    if !unique
+        || !s
+            .entities
+            .iter()
+            .all(|&entity| mesh_has_entity(mesh, entity))
+    {
         return Err(DocumentError::Invalid(
             "selection contains duplicate, missing, or wrong-kind IDs".into(),
         ));
@@ -1318,9 +1454,8 @@ fn check_content(c: &Content) -> Result<()> {
     Ok(())
 }
 fn prune(c: &mut Content) {
-    let all = refs(&c.mesh);
     for s in c.selections.values_mut().chain(c.outputs.values_mut()) {
-        s.entities.retain(|r| all.contains(r));
+        s.entities.retain(|&r| mesh_has_entity(&c.mesh, r));
     }
 }
 impl Document {
@@ -1329,6 +1464,7 @@ impl Document {
         let next_id = mesh.next_id;
         Ok(Self {
             identity: NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed),
+            query_index: Default::default(),
             state: Checkpoint {
                 document_id: new_document_id()?,
                 schema: SCHEMA,
@@ -1347,6 +1483,7 @@ impl Document {
                 requests: BTreeMap::new(),
                 retired_requests: BTreeSet::new(),
                 history_base_revision: None,
+                dimension_target: None,
             },
         })
     }
@@ -1356,6 +1493,10 @@ impl Document {
     pub fn revision(&self) -> u64 {
         self.state.revision
     }
+    /// Read-only delivery metadata. A stamp older than revision() is stale data.
+    pub fn dimension_target(&self) -> Option<&DimensionTarget> {
+        self.state.dimension_target.as_ref()
+    }
     pub fn next_id(&self) -> u64 {
         self.state.next_id
     }
@@ -1364,6 +1505,16 @@ impl Document {
     }
     pub fn mesh(&self) -> &PolyMesh {
         &self.state.content.mesh
+    }
+    /// Spatial queries share the index of this live document's published mesh.
+    pub fn spatial_index(
+        &self,
+    ) -> std::result::Result<&mesh_model::spatial::SpatialIndex, mesh_model::ModelError> {
+        if let Some(index) = self.query_index.get() {
+            return Ok(index);
+        }
+        let index = mesh_model::spatial::SpatialIndex::new(self.mesh())?;
+        Ok(self.query_index.get_or_init(|| Box::new(index)))
     }
     pub fn selection(&self, name: &str) -> Option<&Selection> {
         self.state.content.selections.get(name)
@@ -1396,6 +1547,17 @@ impl Document {
         executor: &mut impl Executor,
     ) -> Result<PreparedTransaction> {
         let request_id = request_id.into();
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            self.prepare_commands_scoped(request_id, commands, executor)
+        })
+    }
+
+    fn prepare_commands_scoped(
+        &mut self,
+        request_id: String,
+        commands: Vec<Command>,
+        executor: &mut impl Executor,
+    ) -> Result<PreparedTransaction> {
         if !valid_name(&request_id) || commands.is_empty() {
             return Err(DocumentError::Invalid(
                 "request ID and nonempty commands required".into(),
@@ -1437,9 +1599,18 @@ impl Document {
             ));
         }
         guards::validate(&goals)?;
+        let mut sampled_surface_work = 0usize;
         for (operation_index, command) in commands.iter().enumerate() {
             if matches!(command, Command::CheckGoals { .. }) {
                 continue;
+            }
+            sampled_surface_work = sampled_surface_work
+                .saturating_add(program_sampled_surface::command_work(command, &candidate)?);
+            if sampled_surface_work > mesh_model::sampled_surface::MAX_EVALUATIONS {
+                return Err(program::failure(
+                    None,
+                    "transaction sampled surfaces exceed 2000000 node evaluations",
+                ));
             }
             self.execute_command(
                 &mut candidate,
@@ -1669,9 +1840,14 @@ impl Document {
                 let old = refs(&candidate.mesh);
                 let new = refs(&output);
                 let mut roles = BTreeMap::new();
-                if matches!(
+                if let Operation::PartingCut { faces, params } = operation {
+                    parting_cut_ancestry::remap(candidate, &output, &plan, faces, params)?;
+                } else if let Operation::PlaneTrim { faces, params } = operation {
+                    plane_trim_ancestry::remap(candidate, &output, &plan, faces, params)?;
+                } else if matches!(
                     operation,
                     Operation::BooleanSolid { .. }
+                        | Operation::AttributedBooleanSolid { .. }
                         | Operation::MechanicalFeature { .. }
                         | Operation::FaceFeature { .. }
                         | Operation::PlaneCut { .. }
@@ -1962,7 +2138,8 @@ impl Document {
         if self.state.requests.contains_key(&prepared.request_id) {
             return Err(DocumentError::RequestConflict);
         }
-        check_content(&prepared.candidate)?;
+        // Preparation checked this entire owned candidate. The token only exposes
+        // shared borrows and is consumed here after verifying its owner and revision.
         let revision = self
             .state
             .revision
@@ -1985,8 +2162,11 @@ impl Document {
             operation_version: OPERATION_VERSION,
         };
         self.state.history.truncate(self.state.cursor);
-        self.state.history.push(entry);
+        self.state
+            .history
+            .push(HistoryEntry(std::sync::Arc::new(entry)));
         self.state.cursor += 1;
+        self.query_index.take();
         self.state.content = prepared.candidate;
         self.state.revision = revision;
         self.state.requests.insert(
@@ -2026,6 +2206,7 @@ impl Document {
             .checked_add(1)
             .ok_or_else(|| DocumentError::Invalid("revision exhausted".into()))?;
         self.state.cursor -= 1;
+        self.query_index.take();
         self.state.content = self.state.history[self.state.cursor].before.clone();
         self.state.revision = revision;
         Ok(())
@@ -2039,12 +2220,16 @@ impl Document {
             .revision
             .checked_add(1)
             .ok_or_else(|| DocumentError::Invalid("revision exhausted".into()))?;
+        self.query_index.take();
         self.state.content = self.state.history[self.state.cursor].after.clone();
         self.state.cursor += 1;
         self.state.revision = revision;
         Ok(())
     }
     fn check(&self) -> Result<()> {
+        if let Some(target) = &self.state.dimension_target {
+            native::validate_dimension_target(target, self.state.revision)?;
+        }
         if self.state.next_id == 0 || !valid_name(&self.state.document_id) {
             return Err(DocumentError::Invalid("invalid document ID".into()));
         }
@@ -2395,6 +2580,13 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             edges: edges()?,
             params: params.clone(),
         },
+        SelectionOperation::InsetPerforatedSurfaceRegion { holes, params } => {
+            Operation::InsetPerforatedSurfaceRegion {
+                faces: faces()?,
+                holes: program_perforated_region_extrude::resolve_inset_holes(c, holes)?,
+                params: params.clone(),
+            }
+        }
         SelectionOperation::InsetSurfaceRegion { params } => Operation::InsetSurfaceRegion {
             faces: faces()?,
             params: params.clone(),
@@ -2424,6 +2616,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
         SelectionOperation::ProfileQuadRow { params } => Operation::ProfileQuadRow {
             edges: edges()?,
             params: params.clone(),
+        },
+        SelectionOperation::EdgePathSweep { params } => Operation::EdgePathSweep {
+            edges: edges()?,
+            params: Box::new(params.resolve(c)?),
         },
         SelectionOperation::SolvedPartialQuadStripInsert { params } => {
             Operation::SolvedPartialQuadStripInsert {
@@ -3071,14 +3267,55 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             Operation::DissolveEdgesRegion { edges: edges()? }
         }
         SelectionOperation::DissolveFaces {} => Operation::DissolveFaces { faces: faces()? },
+        SelectionOperation::KnifeSurfacePath { points } => Operation::KnifeSurfacePath {
+            faces: faces()?,
+            points: points.clone(),
+        },
+        SelectionOperation::CutSurfaceLoop { points } => Operation::CutSurfaceLoop {
+            faces: faces()?,
+            points: points.clone(),
+        },
         SelectionOperation::KnifePath { points } => Operation::KnifePath {
             faces: faces()?,
             points: points.clone(),
         },
+        SelectionOperation::KnifeVertexPath { points } => Operation::KnifeVertexPath {
+            faces: faces()?,
+            points: points.clone(),
+        },
+        SelectionOperation::ConnectVertexPath { vertices } => {
+            if !(2..=65).contains(&vertices.len()) {
+                return Err(DocumentError::Invalid(
+                    "connect_vertex_path requires 2..65 ordered vertex selections".into(),
+                ));
+            }
+            Operation::ConnectVertexPath {
+                faces: faces()?,
+                vertices: vertices
+                    .iter()
+                    .map(|name| {
+                        let selected = resolve(c, name)?;
+                        match selected.entities.as_slice() {
+                            [EntityRef::Vertex(id)] => Ok(*id),
+                            _ => Err(DocumentError::Invalid(
+                                "connect_vertex_path requires one vertex in each ordered selection"
+                                    .into(),
+                            )),
+                        }
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+            }
+        }
         SelectionOperation::SubdivideFaces { segments } => Operation::SubdivideFaces {
             faces: faces()?,
             segments: *segments,
         },
+        SelectionOperation::SubdivideSurfaceFaces { segments } => {
+            Operation::SubdivideSurfaceFaces {
+                faces: faces()?,
+                segments: *segments,
+            }
+        }
         SelectionOperation::InsetFacesIndividual { distance } => Operation::InsetFacesIndividual {
             faces: faces()?,
             distance: *distance,
@@ -3090,6 +3327,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 scale: *scale,
             }
         }
+        SelectionOperation::SplitSurfaceEdges { fractions } => Operation::SplitSurfaceEdges {
+            edges: edges()?,
+            fractions: fractions.clone(),
+        },
         SelectionOperation::SplitEdges { fractions } => Operation::SplitEdges {
             edges: edges()?,
             fractions: fractions.clone(),
@@ -3108,6 +3349,13 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             params: params.clone(),
         },
+        SelectionOperation::ExtrudePerforatedRegion { holes, params } => {
+            Operation::ExtrudePerforatedRegion {
+                faces: faces()?,
+                holes: program_perforated_region_extrude::resolve_holes(c, holes)?,
+                params: params.clone(),
+            }
+        }
         SelectionOperation::ExtrudeCurvedRegion { params } => Operation::ExtrudeCurvedRegion {
             faces: faces()?,
             params: params.clone(),
@@ -3116,6 +3364,55 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             Operation::ExtrudeRegionTransform {
                 faces: faces()?,
                 params: params.clone(),
+            }
+        }
+        SelectionOperation::CollapseEdgeTo {
+            target,
+            max_displacement,
+        } => {
+            let selected = edges()?;
+            if selected.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "collapse_edge_to requires exactly one edge".into(),
+                ));
+            }
+            let target = match target {
+                mesh_edit::MergeTarget::Position { position } => {
+                    mesh_model::merge_vertices::Target::Position {
+                        position: *position,
+                    }
+                }
+                mesh_edit::MergeTarget::Vertex { selection } => {
+                    let selected = resolve(c, selection)?;
+                    let refs = selected.entities.iter().collect::<Vec<_>>();
+                    let [EntityRef::Vertex(vertex)] = refs.as_slice() else {
+                        return Err(DocumentError::Invalid(
+                            "collapse target requires exactly one vertex".into(),
+                        ));
+                    };
+                    mesh_model::merge_vertices::Target::Vertex { vertex: *vertex }
+                }
+            };
+            Operation::CollapseEdgeTo {
+                edge: selected[0],
+                target,
+                max_displacement: *max_displacement,
+            }
+        }
+        SelectionOperation::RotateTriangleEdge {
+            max_deviation,
+            max_normal_angle_degrees,
+        } => {
+            let selected = edges()?;
+            if selected.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "rotate_triangle_edge requires exactly one edge".into(),
+                ));
+            }
+            Operation::RotateTriangleEdge {
+                edge: selected[0],
+                max_deviation: *max_deviation,
+                max_normal_angle_degrees: *max_normal_angle_degrees,
             }
         }
         SelectionOperation::MergeVertices { target } => Operation::MergeVertices {
@@ -3148,6 +3445,39 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             normal: *normal,
             keep_original: *keep_original,
         },
+        SelectionOperation::ExtrudeSection { params } => Operation::ExtrudeSection {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::PartingCut { params } => Operation::PartingCut {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::PlaneTrim { params } => Operation::PlaneTrim {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::StitchBoundaryLoops { moving, params } => {
+            Operation::StitchBoundaryLoops {
+                primary: edges()?,
+                moving: program_stitch_boundary_loops::moving(c, moving)?,
+                params: Box::new(params.resolve(c)?),
+            }
+        }
+        SelectionOperation::CapBoundaryRegion { holes, params } => Operation::CapBoundaryRegion {
+            outer: edges()?,
+            holes: program_cap_boundary_region::resolve_holes(c, holes)?,
+            params: params.clone(),
+        },
+        SelectionOperation::MirrorWeld { seam, params } => Operation::MirrorWeld {
+            faces: faces()?,
+            seam: program_mirror_weld::resolve_seam(c, seam)?,
+            params: params.clone(),
+        },
+        SelectionOperation::CopyFaceRegion { offset } => Operation::CopyFaceRegion {
+            faces: faces()?,
+            offset: *offset,
+        },
         SelectionOperation::LinearArray { offset, count } => Operation::LinearArray {
             faces: faces()?,
             offset: *offset,
@@ -3164,6 +3494,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             axis_direction: *axis_direction,
             step_degrees: *step_degrees,
             count: *count,
+        },
+        SelectionOperation::ShellHoledSheet { params } => Operation::ShellHoledSheet {
+            faces: faces()?,
+            params: params.clone(),
         },
         SelectionOperation::ShellFinish { params } => Operation::ShellFinish {
             faces: faces()?,
@@ -3934,6 +4268,8 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
         SelectionOperation::Sweep {
             path,
             initial_up,
+            start_tangent,
+            end_tangent,
             twist_degrees,
         } => {
             let f = faces()?;
@@ -3943,9 +4279,12 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 ));
             }
             Operation::Sweep {
+                station_tangents: None,
                 face: f[0],
                 path: path.clone(),
                 initial_up: *initial_up,
+                start_tangent: *start_tangent,
+                end_tangent: *end_tangent,
                 twist_degrees: *twist_degrees,
             }
         }
@@ -4178,6 +4517,60 @@ impl Document {
     ) -> Result<Operation> {
         resolve_target_operation(&self.state.content, target, operation)
     }
+    /// Borrow the published program after checking snapshot identity and revision.
+    pub fn inspect_program(
+        &self,
+        expected_document_id: &str,
+        expected_revision: u64,
+    ) -> Result<Option<&program::Program>> {
+        if expected_document_id != self.id() {
+            return Err(DocumentError::Invalid(
+                "program inspection belongs to another document".into(),
+            ));
+        }
+        if expected_revision != self.revision() {
+            return Err(DocumentError::Stale);
+        }
+        Ok(self
+            .content()
+            .program
+            .as_ref()
+            .map(|state| &state.definition))
+    }
+
+    /// Inspect one path in the published ordinary program, never a prepared candidate.
+    pub fn inspect_document_path(
+        &self,
+        expected_document_id: &str,
+        expected_revision: u64,
+        name: &str,
+        distances: &[f64],
+    ) -> Result<program_paths::PathReport> {
+        self.inspect_document_path_with_parameterization(
+            expected_document_id,
+            expected_revision,
+            name,
+            distances,
+            None,
+        )
+    }
+
+    /// Explicit distance parameterization with identical ordinary identity/revision guards.
+    pub fn inspect_document_path_with_parameterization(
+        &self,
+        expected_document_id: &str,
+        expected_revision: u64,
+        name: &str,
+        distances: &[f64],
+        parameterization: Option<program_paths::PathParameterization>,
+    ) -> Result<program_paths::PathReport> {
+        self.inspect_program(expected_document_id, expected_revision)?
+            .ok_or_else(|| {
+                DocumentError::Invalid("path inspection requires an active ordinary program".into())
+            })?
+            .inspect_path_with_parameterization(name, distances, parameterization)
+    }
+
     pub fn resolve_target(&self, target: &program::Target) -> Result<targets::TargetResolution> {
         let selection = target.resolve(&self.state.content, "resolve_target")?;
         let candidates: Vec<_> = selection
@@ -4224,7 +4617,14 @@ impl Document {
         Ok(reference.entity)
     }
     pub fn resolve_faces(&self, name: &str) -> Result<Vec<FaceId>> {
-        resolve(&self.state.content, name)?
+        self.state.content.resolve_faces(name)
+    }
+}
+
+impl Content {
+    /// Resolve named faces against this content's selections, outputs and components.
+    pub fn resolve_faces(&self, name: &str) -> Result<Vec<FaceId>> {
+        resolve(self, name)?
             .entities
             .into_iter()
             .map(|r| match r {
@@ -4242,4 +4642,49 @@ impl Document {
 pub struct ChainDeformationSelection {
     pub vertices: String,
     pub params: mesh_model::arap_deform::Params,
+}
+
+#[cfg(test)]
+mod typed_selection_tests {
+    use super::*;
+
+    #[test]
+    fn selection_membership_matches_the_full_mesh_reference_set() {
+        let operation =
+            mesh_model::Operation::Primitive(mesh_model::Primitive::Box { size: [2.; 3] });
+        let plan = mesh_model::plan(&PolyMesh::default(), &operation).unwrap();
+        let mut mesh = mesh_model::evaluate_reference(&plan).unwrap();
+        let wide = VertexId((1u64 << 53) + 17);
+        mesh.vertices.insert(wide, [4.; 3]);
+        let known = refs(&mesh);
+        let v = EntityRef::Vertex(wide);
+        let e = EntityRef::Edge(*mesh.edges.keys().next().unwrap());
+        let f = EntityRef::Face(*mesh.faces.keys().next().unwrap());
+        let wrong_kind = EntityRef::Face(FaceId(wide.0));
+        let missing = EntityRef::Vertex(VertexId(u64::MAX));
+        let choices = [v, e, f, wrong_kind, missing];
+        let check = |entities: Vec<EntityRef>| {
+            let distinct = entities.iter().copied().collect::<BTreeSet<_>>();
+            let expected = distinct.len() == entities.len() && distinct.is_subset(&known);
+            let selection = Selection { entities };
+            let actual = check_selection(&mesh, &selection);
+            assert_eq!(actual.is_ok(), expected, "{:?}", selection.entities);
+            if !expected {
+                assert!(
+                    matches!(actual, Err(DocumentError::Invalid(s)) if s == "selection contains duplicate, missing, or wrong-kind IDs")
+                );
+            }
+        };
+        check(vec![]);
+        check(known.iter().copied().collect());
+        check(known.iter().rev().copied().collect());
+        for a in choices {
+            check(vec![a]);
+            for b in choices {
+                for c in choices {
+                    check(vec![a, b, c]);
+                }
+            }
+        }
+    }
 }

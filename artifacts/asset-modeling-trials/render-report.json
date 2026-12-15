@@ -1,0 +1,62 @@
+[
+  {
+    "path": "mechanical.png",
+    "direction": [
+      1.4,
+      -1.8,
+      1.4
+    ],
+    "center": [
+      60.08844024191687,
+      39.886292309628345,
+      17.265362027439405
+    ],
+    "vertical_span": 120.82351396928509,
+    "width": 1200,
+    "height": 900,
+    "source": "artifacts/local/asset-trial-mechanical-20261031T224601017881Z/housing.glb",
+    "source_sha256": "2d6a13498bf16502b1906efedaf443210bc36a7791a6d473f333329ffe308acb",
+    "triangle_count": 408,
+    "scope": "Actual exported geometry; neutral review shading, no material/UV certification"
+  },
+  {
+    "path": "building.png",
+    "direction": [
+      1,
+      -3,
+      1
+    ],
+    "center": [
+      0.0207272790372373,
+      -0.1821818381547923,
+      1.532727159559727
+    ],
+    "vertical_span": 4.1757205193942974,
+    "width": 1200,
+    "height": 900,
+    "source": "artifacts/local/asset-trial-building-run-20261031-05/baseline.glb",
+    "source_sha256": "36b37084748f7e1575a54fafc76a7e78758ca9e1a1e2a1b31dd4bd6e1c664bed",
+    "triangle_count": 208,
+    "scope": "Actual exported geometry; neutral review shading, no material/UV certification"
+  },
+  {
+    "path": "organic.png",
+    "direction": [
+      0.65,
+      -2,
+      0.65
+    ],
+    "center": [
+      0.025200808958382555,
+      -0.07757602568214066,
+      1.0030149772986232
+    ],
+    "vertical_span": 2.253551031573125,
+    "width": 1200,
+    "height": 900,
+    "source": "artifacts/local/asset-trial-organic-20261031-e/creature-assembled.glb",
+    "source_sha256": "e45a1957d658fcb867eef2eea380caaff7823b156490eeb59ee04db9e34b386c",
+    "triangle_count": 564,
+    "scope": "Actual exported assembly geometry; neutral shading, no material/UV certification"
+  }
+]

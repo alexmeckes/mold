@@ -1,0 +1,208 @@
+{
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "executor": "ordinary reference session; spatial reads execute on CPU",
+  "pairs": 7,
+  "excluded_warmups": 1,
+  "binary_sha256": [
+    "f21b957170efe910fa1c73ddaa4b9298cfb322c63a226662433fe0c35d19cff3",
+    "62991aef22e81fd99c993a1411d10c7339eb52e85e2b7f01b1759982f3693f7b"
+  ],
+  "fixtures": {
+    "artifacts/agent-workflow/baseline/reference/forearm_housing/continuation.native.json.gz": {
+      "sha256": "75997839c58d1bd3138edc2fb2b62d555b87b3c137fbca00fb76be600d173347",
+      "checks": {
+        "complete_results_sha256": "7b9586b61653500adba8c471a1c085981e58dba8ef5db8dcb3069354d69ca8f2",
+        "faces": 76,
+        "warm_audits": 5
+      },
+      "samples": [
+        [
+          {
+            "first_intersections_ms": 0.918959,
+            "nearest_after_intersections_ms": 0.4155,
+            "five_following_intersections_ms": 3.666625
+          },
+          {
+            "first_intersections_ms": 0.920083,
+            "nearest_after_intersections_ms": 0.406917,
+            "five_following_intersections_ms": 4.7055
+          },
+          {
+            "first_intersections_ms": 0.906291,
+            "nearest_after_intersections_ms": 0.349125,
+            "five_following_intersections_ms": 3.576667
+          },
+          {
+            "first_intersections_ms": 0.869458,
+            "nearest_after_intersections_ms": 0.420959,
+            "five_following_intersections_ms": 3.907375
+          },
+          {
+            "first_intersections_ms": 0.782708,
+            "nearest_after_intersections_ms": 0.429959,
+            "five_following_intersections_ms": 3.766417
+          },
+          {
+            "first_intersections_ms": 0.910125,
+            "nearest_after_intersections_ms": 0.353458,
+            "five_following_intersections_ms": 3.916333
+          },
+          {
+            "first_intersections_ms": 0.885792,
+            "nearest_after_intersections_ms": 0.413083,
+            "five_following_intersections_ms": 3.853959
+          }
+        ],
+        [
+          {
+            "first_intersections_ms": 0.893833,
+            "nearest_after_intersections_ms": 0.062083,
+            "five_following_intersections_ms": 2.220291
+          },
+          {
+            "first_intersections_ms": 0.911333,
+            "nearest_after_intersections_ms": 0.061292,
+            "five_following_intersections_ms": 2.143625
+          },
+          {
+            "first_intersections_ms": 0.892458,
+            "nearest_after_intersections_ms": 0.063625,
+            "five_following_intersections_ms": 2.309667
+          },
+          {
+            "first_intersections_ms": 0.909125,
+            "nearest_after_intersections_ms": 0.058625,
+            "five_following_intersections_ms": 2.25175
+          },
+          {
+            "first_intersections_ms": 0.880541,
+            "nearest_after_intersections_ms": 0.059625,
+            "five_following_intersections_ms": 2.19
+          },
+          {
+            "first_intersections_ms": 0.777542,
+            "nearest_after_intersections_ms": 0.059083,
+            "five_following_intersections_ms": 2.263875
+          },
+          {
+            "first_intersections_ms": 0.897625,
+            "nearest_after_intersections_ms": 0.063291,
+            "five_following_intersections_ms": 2.279417
+          }
+        ]
+      ],
+      "medians": {
+        "first_intersections_ms": [
+          0.906291,
+          0.893833
+        ],
+        "nearest_after_intersections_ms": [
+          0.413083,
+          0.061292
+        ],
+        "five_following_intersections_ms": [
+          3.853959,
+          2.25175
+        ]
+      }
+    },
+    "artifacts/subdivision-topology-tools/head-final/reference/head-smooth-level-2.native.json": {
+      "sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+      "checks": {
+        "complete_results_sha256": "983aea2f29c9a950370c4142a8ac8fea73ed6ab8ccd85f2db2cc2b86ac5db904",
+        "faces": 1376,
+        "warm_audits": 5
+      },
+      "samples": [
+        [
+          {
+            "first_intersections_ms": 5.852333,
+            "nearest_after_intersections_ms": 4.115042,
+            "five_following_intersections_ms": 28.410333
+          },
+          {
+            "first_intersections_ms": 5.776375,
+            "nearest_after_intersections_ms": 4.060542,
+            "five_following_intersections_ms": 28.28325
+          },
+          {
+            "first_intersections_ms": 5.769417,
+            "nearest_after_intersections_ms": 4.032458,
+            "five_following_intersections_ms": 28.369792
+          },
+          {
+            "first_intersections_ms": 5.804667,
+            "nearest_after_intersections_ms": 4.131667,
+            "five_following_intersections_ms": 28.520541
+          },
+          {
+            "first_intersections_ms": 6.1545,
+            "nearest_after_intersections_ms": 4.483708,
+            "five_following_intersections_ms": 30.023625
+          },
+          {
+            "first_intersections_ms": 5.91575,
+            "nearest_after_intersections_ms": 4.132958,
+            "five_following_intersections_ms": 28.731709
+          },
+          {
+            "first_intersections_ms": 5.670083,
+            "nearest_after_intersections_ms": 4.081292,
+            "five_following_intersections_ms": 28.2545
+          }
+        ],
+        [
+          {
+            "first_intersections_ms": 5.771083,
+            "nearest_after_intersections_ms": 0.082166,
+            "five_following_intersections_ms": 8.455792
+          },
+          {
+            "first_intersections_ms": 5.791583,
+            "nearest_after_intersections_ms": 0.082542,
+            "five_following_intersections_ms": 8.641667
+          },
+          {
+            "first_intersections_ms": 5.777125,
+            "nearest_after_intersections_ms": 0.085041,
+            "five_following_intersections_ms": 8.382916
+          },
+          {
+            "first_intersections_ms": 5.745875,
+            "nearest_after_intersections_ms": 0.085167,
+            "five_following_intersections_ms": 8.424667
+          },
+          {
+            "first_intersections_ms": 5.80925,
+            "nearest_after_intersections_ms": 0.088875,
+            "five_following_intersections_ms": 8.458625
+          },
+          {
+            "first_intersections_ms": 5.826166,
+            "nearest_after_intersections_ms": 0.082583,
+            "five_following_intersections_ms": 8.686583
+          },
+          {
+            "first_intersections_ms": 5.8385,
+            "nearest_after_intersections_ms": 0.078208,
+            "five_following_intersections_ms": 8.417125
+          }
+        ]
+      ],
+      "medians": {
+        "first_intersections_ms": [
+          5.804667,
+          5.791583
+        ],
+        "nearest_after_intersections_ms": [
+          4.115042,
+          0.082583
+        ],
+        "five_following_intersections_ms": [
+          28.410333,
+          8.455792
+        ]
+      }
+    }
+  }
+}

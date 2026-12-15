@@ -1,0 +1,121 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T16:16:36.595Z",
+      "tool_calls": 10,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 354836,
+        "cached_input_tokens": 340480,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1562,
+        "reasoning_output_tokens": 282,
+        "total_tokens": 356398
+      },
+      "submitted_utc": "2026-11-05T16:17:43.042Z",
+      "elapsed_seconds": 66.529,
+      "tool_wait_seconds": 7.905
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 66.529,
+    "grade": {
+      "passed": true,
+      "case": "c06",
+      "stage": "initial",
+      "family": "cloth-surface",
+      "triangles": 9216,
+      "surface_tolerance_m": 0.004,
+      "max_candidate_to_reference_m": 0.0008492517887158133,
+      "max_reference_to_candidate_m": 0.00027595660297895295,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required"
+    },
+    "native_reexport_grade": {
+      "passed": true,
+      "case": "c06",
+      "stage": "initial",
+      "family": "cloth-surface",
+      "triangles": 9216,
+      "surface_tolerance_m": 0.004,
+      "max_candidate_to_reference_m": 0.0008492517887158133,
+      "max_reference_to_candidate_m": 0.00027595660297895295,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required",
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.mesh.json": "09795bddbbf46627fadd6c0a8b6d0ff143ec29c86815879388cc720162ea1267",
+      "model.obj": "29f57cbea59aaead98a39e80854c810c0ddce890b0440c20ef10481a7273d02f",
+      "initial-reopened.obj": "29f57cbea59aaead98a39e80854c810c0ddce890b0440c20ef10481a7273d02f"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T16:18:11.955Z",
+      "tool_calls": 10,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 468053,
+        "cached_input_tokens": 456832,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1557,
+        "reasoning_output_tokens": 206,
+        "total_tokens": 469610
+      },
+      "submitted_utc": "2026-11-05T16:19:16.144Z",
+      "elapsed_seconds": 64.19,
+      "tool_wait_seconds": 10.001
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 64.19,
+    "grade": {
+      "passed": true,
+      "case": "c06",
+      "stage": "revised",
+      "family": "cloth-surface",
+      "triangles": 9216,
+      "surface_tolerance_m": 0.004,
+      "max_candidate_to_reference_m": 0.0009073340860823367,
+      "max_reference_to_candidate_m": 0.0004132538477143922,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required"
+    },
+    "native_reexport_grade": {
+      "passed": true,
+      "case": "c06",
+      "stage": "revised",
+      "family": "cloth-surface",
+      "triangles": 9216,
+      "surface_tolerance_m": 0.004,
+      "max_candidate_to_reference_m": 0.0009073340860823367,
+      "max_reference_to_candidate_m": 0.0004132538477143922,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required",
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.mesh.json": "9db218c9234504ac64cd4eafab288687d0a6c9fb86be885bfa166ebe17ac9c84",
+      "revised.obj": "4ddc37ad4ef299daff936df504e6f9b0ce0bdd32cf96020454a5cb590122c0a3",
+      "revised-reopened.obj": "4ddc37ad4ef299daff936df504e6f9b0ce0bdd32cf96020454a5cb590122c0a3"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "same_document": true,
+    "revision_increment": 1,
+    "same_vertex_domain": false,
+    "same_faces": false,
+    "same_edges": false,
+    "vertices_changed": 4753,
+    "original_program_and_base_retained_except_wave_value": true,
+    "initial_wave_m": 0.09,
+    "revised_wave_m": 0.14,
+    "edit_saved_current_with_retired_undo_history": true
+  }
+}

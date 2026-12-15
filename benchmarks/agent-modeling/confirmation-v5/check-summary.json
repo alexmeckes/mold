@@ -1,0 +1,17 @@
+{
+  "schema": "confirmation-v5-curator-checks-1",
+  "executor": "curator; existing python3 + numpy; no kernel, Blender, GPU, build, network or contestants",
+  "python": "3.9.6",
+  "numpy": "2.0.2",
+  "unit_test_invocation": "PYTHONDONTWRITEBYTECODE=1 python3 benchmarks/agent-modeling/confirmation-v5/test_grade.py",
+  "unit_tests_passed": true,
+  "unit_tests_run": 8,
+  "observed_test_result": "Ran 8 tests in 0.220s; OK; exit 0",
+  "control_invocation": "PYTHONDONTWRITEBYTECODE=1 python3 benchmarks/agent-modeling/confirmation-v5/control_check.py --out artifacts/local/confirmation-v5-curator-controls-20261105-b",
+  "controls_passed": true,
+  "controls": 144,
+  "positive_controls": 48,
+  "negative_controls": 96,
+  "reference_topology_checks": "All twelve closed connected outward manifold references passed; Euler characteristic 2; within fixed triangle limits.",
+  "native_acceptance": "not evaluated: no contestants/native tools run; independent supervisor evidence required by native-audit.md"
+}

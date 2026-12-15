@@ -24,7 +24,17 @@ fn attribute(
     name: &str,
     n: usize,
 ) -> Vec<Vec<f32>> {
-    let a = &j["accessors"][j["meshes"][0]["primitives"][0]["attributes"][name]
+    primitive_attribute(bytes, j, base, 0, name, n)
+}
+fn primitive_attribute(
+    bytes: &[u8],
+    j: &serde_json::Value,
+    base: usize,
+    primitive: usize,
+    name: &str,
+    n: usize,
+) -> Vec<Vec<f32>> {
+    let a = &j["accessors"][j["meshes"][0]["primitives"][primitive]["attributes"][name]
         .as_u64()
         .unwrap() as usize];
     let v = &j["bufferViews"][a["bufferView"].as_u64().unwrap() as usize];
@@ -98,5 +108,85 @@ fn ordinary_mikk_frames_keep_compatibility_marker() {
     assert_eq!(
         j["meshes"][0]["primitives"][0]["extras"]["geometryTangentSpace"],
         "MIKKTSPACE"
+    );
+}
+
+#[test]
+fn material_domains_keep_mirrored_tangents_and_isolate_degenerate_uv_fallback() {
+    let mut mesh = evaluate_reference(
+        &plan(
+            &PolyMesh::default(),
+            &Operation::Game(game::GameOperation::Create {
+                surface: game::Surface::Grid {
+                    size: [4.; 2],
+                    divisions: [4; 2],
+                },
+                origin: [0.; 3],
+                material: 0,
+            }),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for (index, face) in mesh.faces.values_mut().enumerate() {
+        face.material = index as u32;
+        face.shading = shading::FaceShading::Smooth;
+        if index == 7 {
+            face.corner_uvs.fill([0.; 2]);
+        } else if index == 3 {
+            for uv in &mut face.corner_uvs {
+                uv[0] = -uv[0];
+            }
+        }
+    }
+    let options = Options {
+        materials: (0..16)
+            .filter(|id| *id != 7)
+            .map(|id| {
+                (
+                    id,
+                    Material {
+                        normal_texture: Some(TextureReference {
+                            uri: "normal.png".into(),
+                            tex_coord: 0,
+                        }),
+                        ..Default::default()
+                    },
+                )
+            })
+            .collect(),
+        ..Default::default()
+    };
+    let bytes = glb(&mesh, &options).unwrap();
+    let (json, base) = decode(&bytes);
+    let primitives = json["meshes"][0]["primitives"].as_array().unwrap();
+    assert_eq!(primitives.len(), 16);
+    for (index, primitive) in primitives.iter().enumerate() {
+        let (marker, expected) = match index {
+            3 => ("MIKKTSPACE", [-1., 0., 0., -1.]),
+            7 => ("ORTHOGONAL_FALLBACK", [0., -1., 0., 1.]),
+            _ => ("MIKKTSPACE", [1., 0., 0., 1.]),
+        };
+        assert_eq!(primitive["extras"]["geometryTangentSpace"], marker);
+        let tangents = primitive_attribute(&bytes, &json, base, index, "TANGENT", 4);
+        assert_eq!(tangents.len(), 6);
+        for tangent in tangents {
+            for (actual, expected) in tangent.into_iter().zip(expected) {
+                assert!((actual - expected).abs() < 1e-6);
+            }
+        }
+        for normal in primitive_attribute(&bytes, &json, base, index, "NORMAL", 3) {
+            assert_eq!(normal, [0., 0., 1.]);
+        }
+    }
+    let mut with_degenerate_normal_map = options;
+    with_degenerate_normal_map
+        .materials
+        .insert(7, with_degenerate_normal_map.materials[&0].clone());
+    assert!(
+        glb(&mesh, &with_degenerate_normal_map)
+            .unwrap_err()
+            .to_string()
+            .contains("nondegenerate UV0 triangles")
     );
 }

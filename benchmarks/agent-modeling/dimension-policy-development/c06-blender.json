@@ -1,0 +1,214 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T21:14:07.770Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 135273,
+        "cached_input_tokens": 126976,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2179,
+        "reasoning_output_tokens": 291,
+        "total_tokens": 137452
+      },
+      "submitted_utc": "2026-11-05T21:14:49.101Z",
+      "elapsed_seconds": 41.373,
+      "tool_wait_seconds": 3.436
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 41.373,
+    "grade": {
+      "case": "c06",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 16,
+        "triangles": 28,
+        "euler": 2,
+        "volume_m3": 0.049131499999999995,
+        "surface_area_m2": 1.3238871803128978
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 7.849618347822194e-17,
+        "target_to_export": 7.877110577031548e-17
+      },
+      "surface_probe_counts": [
+        968,
+        968
+      ],
+      "occupancy_probes": 605
+    },
+    "native_reexport_grade": {
+      "case": "c06",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 16,
+        "triangles": 28,
+        "euler": 2,
+        "volume_m3": 0.049131499999999995,
+        "surface_area_m2": 1.3238871803128978
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 7.849618347822194e-17,
+        "target_to_export": 7.877110577031548e-17
+      },
+      "surface_probe_counts": [
+        968,
+        968
+      ],
+      "occupancy_probes": 605,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "d6f673ad1af87511bab12fc7104e42b6e8383c91b9256e9b9309738df22f70b0",
+      "model.obj": "d2f0729d5a7189edd69b830d047140e2fcfe7128880c80ddb935dc78620e2446",
+      "initial-reopened.obj": "d2f0729d5a7189edd69b830d047140e2fcfe7128880c80ddb935dc78620e2446"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T21:15:04.551Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 152546,
+        "cached_input_tokens": 150400,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1959,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 154505
+      },
+      "submitted_utc": "2026-11-05T21:15:41.018Z",
+      "elapsed_seconds": 36.466,
+      "tool_wait_seconds": 3.415
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 36.466,
+    "grade": {
+      "case": "c06",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 16,
+        "triangles": 28,
+        "euler": 2,
+        "volume_m3": 0.05760149999999999,
+        "surface_area_m2": 1.4642785741158943
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.438400056472908e-16,
+        "target_to_export": 7.849618347822194e-17
+      },
+      "surface_probe_counts": [
+        1056,
+        1056
+      ],
+      "occupancy_probes": 594
+    },
+    "native_reexport_grade": {
+      "case": "c06",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 16,
+        "triangles": 28,
+        "euler": 2,
+        "volume_m3": 0.05760149999999999,
+        "surface_area_m2": 1.4642785741158943
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.438400056472908e-16,
+        "target_to_export": 7.849618347822194e-17
+      },
+      "surface_probe_counts": [
+        1056,
+        1056
+      ],
+      "occupancy_probes": 594,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "958989932b9663c410a9ba48fe8f2d145b03d77b3a5d04d4d021a5c2e9ea51d9",
+      "revised.obj": "2beba6f3c140b46bbf3e1e8b03411fb505709af8a56635768491548b764ba11f",
+      "revised-reopened.obj": "2beba6f3c140b46bbf3e1e8b03411fb505709af8a56635768491548b764ba11f"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "StabilizerFoot": {
+          "vertices": 16,
+          "polygons": 10,
+          "connectivity": "5aca78f0968dd2253fe4209991c89f86010047f4ca7ec76b8318b9e4209b569d",
+          "positions": "c15fbbfa4d6ce3259f18e8dcdede8c7d588485358854a3fc349a8a0475f13f00",
+          "data": "StabilizerFootMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 16,
+            "polygons": 10,
+            "connectivity": "5aca78f0968dd2253fe4209991c89f86010047f4ca7ec76b8318b9e4209b569d",
+            "positions": "c15fbbfa4d6ce3259f18e8dcdede8c7d588485358854a3fc349a8a0475f13f00"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "description": "'Ordered XZ silhouette uniformly extruded from Y=-0.055 to Y=0.055 metres; integral mounting foot and narrow flat tip.'",
+            "profile_xz": "'[[-0.65, 0.0], [0.65, 0.0], [0.65, 0.08], [0.32, 0.08], [0.1, 0.85], [-0.12, 0.85], [-0.35, 0.08], [-0.65, 0.08]]'",
+            "extrusion_y_min": "-0.055",
+            "extrusion_y_max": "0.055"
+          }
+        }
+      },
+      {
+        "StabilizerFoot": {
+          "vertices": 16,
+          "polygons": 10,
+          "connectivity": "5aca78f0968dd2253fe4209991c89f86010047f4ca7ec76b8318b9e4209b569d",
+          "positions": "88075e7dc79c8f8f99b7f8d2645523b06989633334ddc55deeea368a027eec6f",
+          "data": "StabilizerFootMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 16,
+            "polygons": 10,
+            "connectivity": "5aca78f0968dd2253fe4209991c89f86010047f4ca7ec76b8318b9e4209b569d",
+            "positions": "88075e7dc79c8f8f99b7f8d2645523b06989633334ddc55deeea368a027eec6f"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "description": "'Ordered XZ silhouette uniformly extruded from Y=-0.055 to Y=0.055 metres; integral mounting foot and narrow flat tip.'",
+            "profile_xz": "'[[-0.65, 0.0], [0.65, 0.0], [0.65, 0.08], [0.52, 0.08], [0.1, 0.85], [-0.12, 0.85], [-0.35, 0.08], [-0.65, 0.08]]'",
+            "extrusion_y_min": "-0.055",
+            "extrusion_y_max": "0.055"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

@@ -67,6 +67,68 @@ pub(crate) fn project(
 ) -> Result<Vec<[f32; 3]>, ModelError> {
     let report = inspect_retopo_projection(reference, points)?;
     let triangles = triangulate(&filtered_reference(reference)?)?;
+    represented_projection(&triangles, &report)
+}
+
+/// Lazily prepared once per operation, after the same selected-face, target and
+/// first-query checks as `inspect_retopo_projection`. No mutable source is retained.
+pub(crate) struct ReferenceProjection<'a> {
+    reference: &'a ReferenceSurface,
+    prepared: Option<conform::PreparedProjection>,
+}
+impl<'a> ReferenceProjection<'a> {
+    pub(crate) fn new(reference: &'a ReferenceSurface) -> Self {
+        Self {
+            reference,
+            prepared: None,
+        }
+    }
+
+    pub(crate) fn inspect(
+        &mut self,
+        points: &[[f32; 3]],
+    ) -> Result<conform::ProjectionReport, ModelError> {
+        let points: Vec<_> = points.iter().map(|p| p.map(f64::from)).collect();
+        if self.prepared.is_none() {
+            let target = filtered_reference(self.reference)?;
+            validate(&target)?;
+            conform::validate_projection_points(&points, self.reference.max_distance)?;
+            self.prepared = Some(conform::PreparedProjection::new_validated(
+                &target,
+                false,
+                conform::NormalPolicy::HitTriangle,
+            )?);
+        }
+        let report = self.prepared.as_ref().unwrap().inspect(
+            &points,
+            &conform::Projection::Nearest,
+            self.reference.max_distance,
+            conform::NormalPolicy::HitTriangle,
+            conform::AmbiguityPolicy::Canonical,
+        )?;
+        if report.samples.iter().any(Option::is_none) {
+            return Err(unsupported(
+                "retopology point misses the selected reference within max_distance",
+            ));
+        }
+        Ok(report)
+    }
+
+    pub(crate) fn project(
+        &mut self,
+        points: &[[f32; 3]],
+    ) -> Result<(Vec<[f32; 3]>, conform::ProjectionReport), ModelError> {
+        let report = self.inspect(points)?;
+        let positions =
+            represented_projection(&self.prepared.as_ref().unwrap().triangles, &report)?;
+        Ok((positions, report))
+    }
+}
+
+fn represented_projection(
+    triangles: &Triangulation,
+    report: &conform::ProjectionReport,
+) -> Result<Vec<[f32; 3]>, ModelError> {
     report
         .samples
         .iter()
@@ -868,5 +930,100 @@ impl MultiresHierarchy {
         };
         candidate.evaluate()?;
         Ok(candidate)
+    }
+}
+
+#[cfg(test)]
+mod prepared_projection_tests {
+    use super::*;
+
+    fn reference(text: &str) -> ReferenceSurface {
+        let mesh = obj::import_obj(text, &obj::ImportOptions::default(), 1)
+            .unwrap()
+            .mesh;
+        ReferenceSurface {
+            faces: mesh.faces.keys().copied().collect(),
+            mesh,
+            max_distance: 1.,
+        }
+    }
+
+    fn check_queries(reference: &ReferenceSurface, queries: &[Vec<[f32; 3]>]) {
+        let mut prepared = ReferenceProjection::new(reference);
+        for points in queries {
+            let expected = inspect_retopo_projection(reference, points);
+            let actual = prepared.inspect(points);
+            match (expected, actual) {
+                (Ok(expected), Ok(actual)) => assert_eq!(actual, expected),
+                (Err(expected), Err(actual)) => {
+                    assert_eq!(actual.to_string(), expected.to_string())
+                }
+                (expected, actual) => panic!("projection parity: {expected:?} != {actual:?}"),
+            }
+            let expected = project(reference, points);
+            let actual = prepared.project(points).map(|(positions, _)| positions);
+            match (expected, actual) {
+                (Ok(expected), Ok(actual)) => assert_eq!(actual, expected),
+                (Err(expected), Err(actual)) => {
+                    assert_eq!(actual.to_string(), expected.to_string())
+                }
+                (expected, actual) => panic!("placement parity: {expected:?} != {actual:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn prepared_reference_preserves_selected_faces_and_query_rejections() {
+        let mut selected = reference(
+            "v 0 0 0\nv 2 0 0\nv 0 2 0\nv 0 0 0.5\nv 2 0 0.5\nv 0 2 0.5\nf 1 2 3\nf 4 5 6\n",
+        );
+        selected.faces.truncate(1);
+        let report = ReferenceProjection::new(&selected)
+            .inspect(&[[0.25, 0.25, 0.5]])
+            .unwrap();
+        assert_eq!(report.samples[0].as_ref().unwrap().point[2], 0.);
+        assert_eq!(report.samples[0].as_ref().unwrap().face, selected.faces[0]);
+        check_queries(
+            &selected,
+            &[
+                vec![[0.25, 0.25, 0.5], [0., 0., 0.]],
+                vec![[0.25, 0.25, 2.]],
+                vec![],
+                vec![[f32::NAN, 0., 0.]],
+                vec![[0., 0., 0.]; 1025],
+                vec![[0.5, 0.5, 0.1]],
+            ],
+        );
+        selected.faces.push(selected.faces[0]);
+        check_queries(&selected, &[vec![[0., 0., 0.]]]);
+    }
+
+    #[test]
+    fn prepared_reference_preserves_feature_ambiguity_and_narrow_triangle_placement() {
+        let folded = reference("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 2 1 4\n");
+        let report = ReferenceProjection::new(&folded)
+            .inspect(&[[0.25, 0., 0.]])
+            .unwrap();
+        let sample = report.samples[0].as_ref().unwrap();
+        assert!(sample.ambiguous);
+        assert_eq!(sample.feature_candidates, 2);
+        assert_eq!(sample.normal_face, folded.faces[0]);
+        check_queries(
+            &folded,
+            &[
+                vec![[0.25, 0., 0.]],
+                vec![[0., 0., 0.]],
+                vec![[0.2, 0.1, 0.1], [0.2, 0.1, -0.1]],
+            ],
+        );
+        let narrow = reference("v 0 0 0\nv 10 0 0\nv 0 0.0001 0\nf 1 2 3\n");
+        check_queries(
+            &narrow,
+            &[
+                vec![[2.5, 0.000025, 0.1]],
+                vec![[10., 0., 0.], [0., 0.0001, 0.]],
+                vec![[-1., 0., 0.]],
+            ],
+        );
     }
 }

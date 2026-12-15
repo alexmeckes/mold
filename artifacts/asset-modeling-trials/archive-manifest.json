@@ -1,0 +1,29 @@
+{
+  "archive": "evidence.tar.gz",
+  "sha256": "84110cfd5d0c002c4586ebf47ae80ef7ad2c2bc07dfaef8c62f48b8b1449b8aa",
+  "bytes": 11475411,
+  "trial_directories": [
+    "artifacts/local/asset-trial-building-20261031-184539",
+    "artifacts/local/asset-trial-building-run-20261031-01",
+    "artifacts/local/asset-trial-building-run-20261031-02",
+    "artifacts/local/asset-trial-building-run-20261031-03",
+    "artifacts/local/asset-trial-building-run-20261031-04",
+    "artifacts/local/asset-trial-building-run-20261031-05",
+    "artifacts/local/asset-trial-mechanical-20261031T224601017881Z",
+    "artifacts/local/asset-trial-mechanical-diagnostic-1dqs2yjw",
+    "artifacts/local/asset-trial-organic-20261031-a",
+    "artifacts/local/asset-trial-organic-20261031-b",
+    "artifacts/local/asset-trial-organic-20261031-c",
+    "artifacts/local/asset-trial-organic-20261031-d",
+    "artifacts/local/asset-trial-organic-20261031-e"
+  ],
+  "source_manifest": {
+    "crates/mesh-cli/src/protocol.rs": "30aef19a200a1d266c4a60e76c8429a02534cbb369d3cfa4f13ec4c29816afbe",
+    "crates/mesh-cli/tests/asset_trial_diagnostics.rs": "1ca3790eb6427791e27c50dcf18391aa2f921a448d456dfbd11cedc25eeef151",
+    "crates/mesh-document/src/program-resource-contracts.json": "81fe875618bd7bda25be159b19c5ea446dbb0f4f0f8201fd3b172339ee4cad93",
+    "crates/mesh-document/tests/asset_trial_discovery.rs": "81ff7321b007199e96d2688448849d1fcb34c0748ce6d21cfaedb73494a4afae",
+    "scripts/asset_trial_mechanical.py": "1158ba7afc14b94c3d7aa79ffc179ddb0dc9e5ec4f0cf9e1e3e9d39065069336",
+    "scripts/asset_trial_building.py": "f3efde8d970d3532888c06543522d7a22f793240e3fa3cb18f4eda54e57475c2",
+    "scripts/asset_trial_organic.py": "39ca361b419febbcd26843f6086b14977d83be838a32de1511e20f1bbc5b4b74"
+  }
+}

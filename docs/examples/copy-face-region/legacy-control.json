@@ -1,0 +1,28 @@
+{
+  "explicit-reference": {
+    "legacy_rejection": "operation 0: unsupported operation: operation selection must contain complete vertex-connected components",
+    "copy_faces": 26,
+    "shared_source_points": 24,
+    "stock_faces_preserved": 63,
+    "clearance": "1/2 world Z",
+    "shell_thickness": "1/8 inward",
+    "final_components": 2,
+    "final_euler": -4,
+    "final_boundaries": 0,
+    "final_faces": 163,
+    "both_sightlines_open": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "legacy_rejection": "operation 0: unsupported operation: operation selection must contain complete vertex-connected components",
+    "copy_faces": 26,
+    "shared_source_points": 24,
+    "stock_faces_preserved": 63,
+    "clearance": "1/2 world Z",
+    "shell_thickness": "1/8 inward",
+    "final_components": 2,
+    "final_euler": -4,
+    "final_boundaries": 0,
+    "final_faces": 163,
+    "both_sightlines_open": true
+  }
+}

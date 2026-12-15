@@ -1,0 +1,5 @@
+# Independent curation provenance
+
+This v3 package was authored by a dedicated curator agent, without contestant runs or candidate engine changes. The curator inspected v1/v2 briefs to avoid their spool, curved conduit, archways, terrain, hood, cloth, roadside barrier, bracket, stairs, shield and elbow duct shapes. These six assets use new silhouettes and feature arrangements across five families. No contestant output, asset-specific SDK, native tool or kernel source informed the targets.
+
+`targets.py` defines analytic polyhedral material boundaries independently of both contestants. `grade.py`, mesh-building primitives and the positive/negative control machinery reuse v2's unchanged physical validation policy; task dimensions and target branches are newly authored. Finite deterministic surface/probe validation has the limitations described in protocol.md; it is not a formal self-intersection proof. Native identity/edit validity remains a separate supervised gate. This curation is evidence of no modeling speed or parity claim.

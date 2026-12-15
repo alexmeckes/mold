@@ -1,0 +1,37 @@
+{
+  "ok": true,
+  "executor": "native CPU/reference",
+  "rust_toolchain": "1.98.1",
+  "cargo_locked": true,
+  "CARGO_PROFILE_RELEASE_LTO": "off",
+  "checks": [
+    {
+      "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-document --lib compact_full_checkpoint",
+      "passed": 2,
+      "failed": 0,
+      "test_seconds": 0.06
+    },
+    {
+      "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-cli --test compact_checkpoint",
+      "passed": 1,
+      "failed": 0,
+      "test_seconds": 3.78
+    },
+    {
+      "command": "rustfmt --edition 2024 --check (seven changed Rust files)",
+      "passed": true
+    },
+    {
+      "command": "local link existence checks for three changed docs",
+      "checked": 205,
+      "missing": 0
+    }
+  ],
+  "gpu": "not run for this serialization-only change",
+  "reproduce": "python3 artifacts/local/compact-native-cloth-94wakbag/cloth_full_history.py artifacts/local/compact-native-cloth-94wakbag/run-isxv57bu/mesh-cli",
+  "driver_sha256": "bc70e16a4fe9fe2fe4257afb1f682cd9f1aa62e2e7601585f60d389d9d3f2845",
+  "evidence_summary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/compact-native-cloth-94wakbag/run-isxv57bu/summary.json",
+  "format": "same FileEnvelope/checksum/payload; JSON whitespace only; no new native capability; no reader changes",
+  "limits": "same 67108864 encoded bytes and existing structural/geometry/program-work validation; no baking or retirement",
+  "initial_test_fixture_correction": "CLI replay assertions use established current_revision response field; no production behavior correction was required"
+}

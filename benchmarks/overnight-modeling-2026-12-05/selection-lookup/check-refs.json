@@ -1,0 +1,62 @@
+{
+  "scope": "One alternating batch of actual successful check_ref JSONL calls on a fixed live CPU reference session. Named roles resolved outside timing. Timings include protocol parsing. Full mesh content checked after loading. Wrong-domain/missing and stale revision rejection responses verified separately.",
+  "named_roles": {
+    "vertex": "head_smooth_2.vertices.created",
+    "face": "head_smooth_2.quads"
+  },
+  "revision": 27,
+  "checks_per_batch": 16,
+  "warmup_pairs": 1,
+  "pairs": 15,
+  "responses_sha256": "d501e8790e246a1d08e62986af7af536922102f7c07dc629dd3d5c014165b1f8",
+  "rejection_wire_sha256": [
+    "55b34148e91831191b049c9b854e77c0e72d0a94066e579494eefbf036fa28c3",
+    "c74abc2b28eda6d7df28b923b9321f9b31c1c06762d3431013a0573d2e83cba2",
+    "c74abc2b28eda6d7df28b923b9321f9b31c1c06762d3431013a0573d2e83cba2"
+  ],
+  "milliseconds": [
+    [
+      1.55425,
+      1.501583,
+      1.475625,
+      1.525167,
+      1.477958,
+      1.587542,
+      1.485875,
+      1.474542,
+      1.485584,
+      1.489167,
+      1.496125,
+      1.483625,
+      1.489125,
+      1.486291,
+      1.483208
+    ],
+    [
+      0.181292,
+      0.160667,
+      0.162583,
+      0.158292,
+      0.207541,
+      0.15975,
+      0.164917,
+      0.171459,
+      0.168542,
+      0.157292,
+      0.142291,
+      0.156083,
+      0.167041,
+      0.159791,
+      0.160916
+    ]
+  ],
+  "median_ms": [
+    1.486291,
+    0.160916
+  ],
+  "frozen_native_sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+  "release_sha256": [
+    "cac90c4d313cf42a17d1a637d16ff2d6317b4f61360d0d480f6e7f8ecabf5206",
+    "50b5d99e54f89f557e376e3052a4eefc576607f2daecd8a072394b1c09ed7b01"
+  ]
+}

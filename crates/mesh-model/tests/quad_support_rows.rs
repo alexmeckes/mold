@@ -111,7 +111,8 @@ fn spacing(source: &PolyMesh, row: &[VertexId]) -> profile_quad_row::Params {
         source.vertices[&target]
     };
     profile_quad_row::Params {
-        start_anchor: source.vertices[&row[0]],
+        cyclic: None,
+        start_anchor: Some(source.vertices[&row[0]]),
         anchor_tolerance: 0.00001,
         pin_anchors: vec![source.vertices[&row[2]]],
         rails: row[1..row.len() - 1]
@@ -298,7 +299,8 @@ fn profiled_row_rejects_ideal_inversion_and_feature_unrepresentable_advances() {
     };
     let source = sheet(6., 0.);
     let p = profile_quad_row::Params {
-        start_anchor: [0., 1., 0.],
+        cyclic: None,
+        start_anchor: Some([0., 1., 0.]),
         anchor_tolerance: 0.00001,
         pin_anchors: vec![],
         rails: vec![
@@ -340,7 +342,7 @@ fn profiled_row_rejects_ideal_inversion_and_feature_unrepresentable_advances() {
     );
     let source = sheet(0., 100000.);
     let mut p = p;
-    p.start_anchor = [0., 100001., 0.];
+    p.start_anchor = Some([0., 100001., 0.]);
     p.rails = vec![
         profile_quad_row::Rail {
             vertex_anchor: [1., 100001., 0.],

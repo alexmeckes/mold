@@ -1,0 +1,152 @@
+{
+  "status": "passed",
+  "binary_sha256": "9b952c40340608973243819a897b9b9560ceab1ddb743e9ba1729877975caf6c",
+  "fixture_sha256": "929b4be392939249108b277ef25fd5dece25788fdf8f869501436949331a4bf3",
+  "scope": "ordinary source-preserving planar cap with two named holes; topology on CPU; no performance claim",
+  "executors": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "poses": [
+        {
+          "height": 1,
+          "half_width": 2,
+          "vertices": 48,
+          "edges": 86,
+          "faces": 38,
+          "physical_triangles": 100,
+          "boundary_edges": 0,
+          "components": 1,
+          "euler_characteristic": -2,
+          "expected_volume": 6,
+          "independent_ring_integrated_volume": 6.000000000000003,
+          "cap_holes": [
+            "left_port",
+            "right_port"
+          ],
+          "max_normalized_uv_error": 0,
+          "source_corner_order_and_fields_preserved": true
+        },
+        {
+          "height": 1.25,
+          "half_width": 2.25,
+          "vertices": 48,
+          "edges": 86,
+          "faces": 38,
+          "physical_triangles": 100,
+          "boundary_edges": 0,
+          "components": 1,
+          "euler_characteristic": -2,
+          "expected_volume": 8.75,
+          "independent_ring_integrated_volume": 8.749999999999993,
+          "cap_holes": [
+            "left_port",
+            "right_port"
+          ],
+          "max_normalized_uv_error": 1.9868214962137642e-08,
+          "source_corner_order_and_fields_preserved": true
+        }
+      ],
+      "preview_discard": true,
+      "replay": true,
+      "invalid_edits_atomic": true,
+      "undo_redo": true,
+      "native_reopen_exact": true,
+      "old_reader_rejected": {
+        "reason": "unknown cap_boundary_region operation",
+        "revision": 0
+      },
+      "asset": {
+        "native_reopen_exact": true,
+        "old_reader_rejected": {
+          "reason": "unknown cap_boundary_region operation",
+          "revision": 0
+        }
+      }
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "poses": [
+        {
+          "height": 1,
+          "half_width": 2,
+          "vertices": 48,
+          "edges": 86,
+          "faces": 38,
+          "physical_triangles": 100,
+          "boundary_edges": 0,
+          "components": 1,
+          "euler_characteristic": -2,
+          "expected_volume": 6,
+          "independent_ring_integrated_volume": 6.000000000000003,
+          "cap_holes": [
+            "left_port",
+            "right_port"
+          ],
+          "max_normalized_uv_error": 0,
+          "source_corner_order_and_fields_preserved": true
+        },
+        {
+          "height": 1.25,
+          "half_width": 2.25,
+          "vertices": 48,
+          "edges": 86,
+          "faces": 38,
+          "physical_triangles": 100,
+          "boundary_edges": 0,
+          "components": 1,
+          "euler_characteristic": -2,
+          "expected_volume": 8.75,
+          "independent_ring_integrated_volume": 8.749999999999993,
+          "cap_holes": [
+            "left_port",
+            "right_port"
+          ],
+          "max_normalized_uv_error": 1.9868214962137642e-08,
+          "source_corner_order_and_fields_preserved": true
+        }
+      ],
+      "preview_discard": true,
+      "replay": true,
+      "invalid_edits_atomic": true,
+      "undo_redo": true,
+      "native_reopen_exact": true,
+      "old_reader_rejected": {
+        "reason": "unknown cap_boundary_region operation",
+        "revision": 0
+      },
+      "asset": {
+        "native_reopen_exact": true,
+        "old_reader_rejected": {
+          "reason": "unknown cap_boundary_region operation",
+          "revision": 0
+        }
+      }
+    }
+  },
+  "cpu_gpu_pairs": [
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 574,
+      "vertices": 48,
+      "faces": 38,
+      "edges": 86,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 574,
+      "vertices": 48,
+      "faces": 38,
+      "edges": 86,
+      "passed": true
+    }
+  ]
+}

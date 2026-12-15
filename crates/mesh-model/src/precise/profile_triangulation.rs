@@ -1,44 +1,32 @@
 //! Exact binary64 profile boundary predicates and deterministic hole triangulation.
+use super::quad::orient;
 use super::*;
 use num_bigint::BigInt;
 use std::ops::Range;
-fn exact(v: f64) -> BigInt {
-    let bits = v.to_bits();
-    let exponent = (bits >> 52) & 2047;
-    let mantissa = bits & 0xfffffffffffff;
-    let value = if exponent == 0 {
-        BigInt::from(mantissa)
-    } else {
-        BigInt::from(mantissa | 0x10000000000000) << ((exponent - 1) as usize)
-    };
-    if bits >> 63 != 0 { -value } else { value }
-}
-fn orient(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> i8 {
-    let [a, b, c] = [a, b, c].map(|p| p.map(exact));
-    let d = (&b[0] - &a[0]) * (&c[1] - &a[1]) - (&b[1] - &a[1]) * (&c[0] - &a[0]);
-    if d > BigInt::from(0) {
-        1
-    } else if d < BigInt::from(0) {
-        -1
-    } else {
-        0
-    }
+fn inside_segment_bounds(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> bool {
+    (0..2).all(|k| p[k] >= a[k].min(b[k]) && p[k] <= a[k].max(b[k]))
 }
 fn on_segment(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> bool {
-    orient(a, b, p) == 0 && (0..2).all(|k| p[k] >= a[k].min(b[k]) && p[k] <= a[k].max(b[k]))
+    inside_segment_bounds(a, b, p) && orient(a, b, p) == 0
 }
 pub(super) fn intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
-    let (x, y, z, w) = (
-        orient(a, b, c),
-        orient(a, b, d),
-        orient(c, d, a),
-        orient(c, d, b),
-    );
+    // Strict separation of the represented bounds also separates the exact segments.
+    // Equality must reach the orientation tests so endpoint and collinear contacts count.
+    if (0..2).any(|k| a[k].max(b[k]) < c[k].min(d[k]) || c[k].max(d[k]) < a[k].min(b[k])) {
+        return false;
+    }
+    let x = orient(a, b, c);
+    let y = orient(a, b, d);
+    if x * y > 0 {
+        return false;
+    }
+    let z = orient(c, d, a);
+    let w = orient(c, d, b);
     (x * y < 0 && z * w < 0)
-        || on_segment(a, b, c)
-        || on_segment(a, b, d)
-        || on_segment(c, d, a)
-        || on_segment(c, d, b)
+        || (x == 0 && inside_segment_bounds(a, b, c))
+        || (y == 0 && inside_segment_bounds(a, b, d))
+        || (z == 0 && inside_segment_bounds(c, d, a))
+        || (w == 0 && inside_segment_bounds(c, d, b))
 }
 fn direction(p: &[[f64; 2]], r: &Range<usize>) -> Result<i8, ModelError> {
     let i = r
@@ -128,7 +116,7 @@ pub(crate) fn check(p: &[[f64; 2]], ranges: &[Range<usize>]) -> Result<(), Model
     }
     Ok(())
 }
-// The point is stored at denominator two in exact 2^-1074 coordinates. This
+// The point is stored at denominator two in the exact shared coordinate unit. This
 // avoids rounding a visibility midpoint onto/outside a narrow represented loop.
 fn midpoint_in(p: &[[BigInt; 2]], r: &Range<usize>, mid: &[BigInt; 2]) -> bool {
     let mut winding = 0i32;
@@ -223,7 +211,7 @@ pub(crate) fn triangulate_boundaries(
 }
 /// Connection caps keep the existing exact boundary but protect the final pair
 /// of ears from a greedy removal that leaves a collapsed represented triangle.
-pub(super) fn triangulate_connection_boundaries(
+pub(crate) fn triangulate_connection_boundaries(
     p: &[[f64; 2]],
     ranges: &[Range<usize>],
     sign: f64,
@@ -237,7 +225,11 @@ fn triangulate_with_policy(
     final_pair_lookahead: bool,
 ) -> Result<Vec<[usize; 3]>, ModelError> {
     check(p, ranges)?;
-    let exact_points = p.iter().map(|point| point.map(exact)).collect::<Vec<_>>();
+    let unit_shift = spatial::common_dyadic_shift64(p.iter().flatten());
+    let exact_points = p
+        .iter()
+        .map(|point| point.map(|v| spatial::scaled_dyadic64(v, unit_shift)))
+        .collect::<Vec<_>>();
     let ring = |r: &Range<usize>| {
         let mut indices = r.clone().collect::<Vec<_>>();
         if sign < 0. {
@@ -306,25 +298,27 @@ fn triangulate_with_policy(
             if orient(p[a], p[b], p[c]) <= 0 {
                 continue;
             }
-            let contains = polygon
-                .iter()
-                .copied()
-                .filter(|&i| p[i] != p[a] && p[i] != p[b] && p[i] != p[c])
-                .any(|i| {
-                    [
-                        orient(p[a], p[b], p[i]),
-                        orient(p[b], p[c], p[i]),
-                        orient(p[c], p[a], p[i]),
-                    ]
-                    .into_iter()
-                    .all(|s| s >= 0)
-                });
+            // Ear membership includes boundary points. Comparing the exact
+            // represented coordinates with inclusive bounds preserves that policy.
+            let [a_point, b_point, c_point] = [a, b, c].map(|i| p[i]);
+            let low: [f64; 2] = std::array::from_fn(|k| a_point[k].min(b_point[k]).min(c_point[k]));
+            let high: [f64; 2] =
+                std::array::from_fn(|k| a_point[k].max(b_point[k]).max(c_point[k]));
+            let contains = polygon.iter().any(|&i| {
+                let point = p[i];
+                (0..2).all(|k| low[k] <= point[k] && point[k] <= high[k])
+                    && point != a_point
+                    && point != b_point
+                    && point != c_point
+                    && orient(a_point, b_point, point) >= 0
+                    && orient(b_point, c_point, point) >= 0
+                    && orient(c_point, a_point, point) >= 0
+            });
             if !contains {
                 // Exact predicates can expose an almost-collinear positive ear
                 // created by a bridge or an earlier clip. Prefer a well-shaped
                 // available ear instead of introducing a needless tiny feature.
                 // This only orders valid ears; all publication guards still apply.
-                let [a_point, b_point, c_point] = [a, b, c].map(|i| p[i]);
                 let twice_area = ((b_point[0] - a_point[0]) * (c_point[1] - a_point[1])
                     - (b_point[1] - a_point[1]) * (c_point[0] - a_point[0]))
                     .abs();
@@ -380,4 +374,110 @@ fn triangulate_with_policy(
     }
     triangles.push(t);
     Ok(triangles)
+}
+
+#[cfg(test)]
+mod profile_segment_tests {
+    use super::*;
+
+    // This direct criterion always evaluates the four exact binary64 determinants.
+    fn oracle(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
+        let side = [
+            orient(a, b, c),
+            orient(a, b, d),
+            orient(c, d, a),
+            orient(c, d, b),
+        ];
+        let between = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| {
+            (0..2).all(|k| (p[k] <= r[k] && r[k] <= q[k]) || (q[k] <= r[k] && r[k] <= p[k]))
+        };
+        (side[0] * side[1] < 0 && side[2] * side[3] < 0)
+            || (side[0] == 0 && between(a, b, c))
+            || (side[1] == 0 && between(a, b, d))
+            || (side[2] == 0 && between(c, d, a))
+            || (side[3] == 0 && between(c, d, b))
+    }
+
+    #[test]
+    fn profile_segment_bounds_preserve_exact_contacts_across_scales() {
+        let tiny = f64::from_bits(1);
+        let huge = 2.0_f64.powi(900);
+        let up = f64::from_bits(huge.to_bits() + 1);
+        for p in [
+            [[-tiny, 0.], [0., -tiny], [0., 0.], [tiny, 0.], [0., tiny]],
+            [
+                [-0., -0.],
+                [1., 1.],
+                [2., 2.],
+                [1., 1.0_f64.next_up()],
+                [1., 1.0_f64.next_down()],
+            ],
+            [[huge, huge], [up, huge], [up, up], [huge, up], [0., 0.]],
+            [
+                [-huge, tiny],
+                [huge, -tiny],
+                [0., 0.],
+                [-tiny, -tiny],
+                [tiny, tiny],
+            ],
+        ] {
+            for a in p {
+                for b in p {
+                    for c in p {
+                        for d in p {
+                            assert_eq!(
+                                intersect(a, b, c, d),
+                                oracle(a, b, c, d),
+                                "{a:?} {b:?} {c:?} {d:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod profile_midpoint_tests {
+    use super::*;
+
+    #[test]
+    fn profile_visibility_midpoints_keep_the_exact_winding_at_all_scales() {
+        for scale in [
+            f64::from_bits(1),
+            2.0_f64.powi(-900),
+            1.0,
+            2.0_f64.powi(900),
+        ] {
+            let points = [
+                [0., 0.],
+                [6., 0.],
+                [6., 6.],
+                [3., 2.],
+                [0., 6.],
+                [1., 1.],
+                [1., 2.],
+                [2., 1.],
+                [0., 3.],
+                [-1., 0.],
+            ]
+            .map(|p| p.map(|v| v * scale));
+            let shift = spatial::common_dyadic_shift64(points.iter().flatten());
+            let unit = points.map(|p| p.map(|v| spatial::scaled_dyadic64(v, shift)));
+            let full = points.map(|p| p.map(spatial::dyadic64));
+            for ring in [0..5, 5..8] {
+                for a in 0..points.len() {
+                    for b in 0..points.len() {
+                        let midpoint =
+                            |p: &[[BigInt; 2]]| std::array::from_fn(|k| &p[a][k] + &p[b][k]);
+                        assert_eq!(
+                            midpoint_in(&unit, &ring, &midpoint(&unit)),
+                            midpoint_in(&full, &ring, &midpoint(&full))
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

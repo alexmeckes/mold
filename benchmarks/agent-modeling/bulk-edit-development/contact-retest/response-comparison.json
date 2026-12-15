@@ -1,0 +1,29 @@
+{
+  "normalization": "fresh document_id/request_id identities and exported output path only",
+  "results": {
+    "wavy_grid-0": {
+      "normalized_response_equality": true,
+      "differences": []
+    },
+    "wavy_grid-1": {
+      "normalized_response_equality": true,
+      "differences": []
+    },
+    "wavy_grid-2": {
+      "normalized_response_equality": true,
+      "differences": []
+    },
+    "general_torus-0": {
+      "normalized_response_equality": true,
+      "differences": []
+    },
+    "general_torus-1": {
+      "normalized_response_equality": true,
+      "differences": []
+    },
+    "general_torus-2": {
+      "normalized_response_equality": true,
+      "differences": []
+    }
+  }
+}

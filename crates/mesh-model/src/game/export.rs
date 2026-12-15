@@ -1,6 +1,8 @@
 //! Owned glTF 2.0 binary export. Split corners preserve material/UV/normal seams.
 use super::*;
 use serde_json::{Value, json};
+mod textures;
+pub use textures::{EmbeddedTextures, validate_embedded_textures};
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum AlphaMode {
@@ -126,13 +128,25 @@ fn fallback_frame(normal: [f32; 3]) -> Result<[f32; 4], ModelError> {
 /// MikkTSpace reference algorithm (mikktspace crate), using split normals and UV0.
 /// Degenerate UVs are rejected: normal-map frames require a defined parameterization.
 fn mikk_tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
-    mikk_tangents_for(m, None)
+    validate(m)?;
+    let normals = shading::corner_normals(m)?;
+    let mut triangles = Vec::new();
+    for (&id, face) in &m.faces {
+        for triangle in face_triangles(m, face)? {
+            triangles.push((id, triangle, triangles.len()));
+        }
+    }
+    mikk_tangents_for(m, &normals, &triangles)
 }
+pub(crate) type ExportTriangle = (FaceId, [usize; 3], usize);
+/// The caller supplies triangles and normals from the same immutable validated
+/// mesh. Material subsets retain their source triangle order and independent
+/// MikkTSpace domains.
 fn mikk_tangents_for(
     m: &PolyMesh,
-    material: Option<u32>,
+    normals: &[[[f32; 3]; 3]],
+    triangles: &[ExportTriangle],
 ) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
-    validate(m)?;
     struct Geometry {
         positions: Vec<[[f32; 3]; 3]>,
         normals: Vec<[[f32; 3]; 3]>,
@@ -165,26 +179,19 @@ fn mikk_tangents_for(
         uvs: vec![],
         output: vec![],
     };
-    let normals = shading::corner_normals(m)?;
-    let mut ti = 0;
-    for f in m.faces.values() {
-        for t in face_triangles(m, f)? {
-            let n = normals[ti];
-            ti += 1;
-            if material.is_some_and(|id| f.material != id) {
-                continue;
-            }
-            g.normals.push(n);
-            let uv = t.map(|i| f.corner_uvs[i]);
-            let det = (uv[1][0] as f64 - uv[0][0] as f64) * (uv[2][1] as f64 - uv[0][1] as f64)
-                - (uv[1][1] as f64 - uv[0][1] as f64) * (uv[2][0] as f64 - uv[0][0] as f64);
-            if det.abs() <= 1e-20 {
-                return Err(invalid("MikkTSpace requires nondegenerate UV0 triangles"));
-            }
-            g.positions.push(t.map(|i| m.vertices[&f.vertices[i]]));
-            g.uvs.push(uv);
-            g.output.push([[f32::NAN; 4]; 3]);
+    for &(id, t, ti) in triangles {
+        let f = &m.faces[&id];
+        let n = normals[ti];
+        g.normals.push(n);
+        let uv = t.map(|i| f.corner_uvs[i]);
+        let det = (uv[1][0] as f64 - uv[0][0] as f64) * (uv[2][1] as f64 - uv[0][1] as f64)
+            - (uv[1][1] as f64 - uv[0][1] as f64) * (uv[2][0] as f64 - uv[0][0] as f64);
+        if det.abs() <= 1e-20 {
+            return Err(invalid("MikkTSpace requires nondegenerate UV0 triangles"));
         }
+        g.positions.push(t.map(|i| m.vertices[&f.vertices[i]]));
+        g.uvs.push(uv);
+        g.output.push([[f32::NAN; 4]; 3]);
     }
     if !mikktspace::generate_tangents(&mut g)
         || g.output.iter().flatten().flatten().any(|v| !v.is_finite())
@@ -234,8 +241,52 @@ pub fn tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
         }
     }
 }
+/// Per-material exporter frames; callers retain the immutable source normal indices.
+pub(crate) fn material_tangent_frames(
+    m: &PolyMesh,
+    normals: &[[[f32; 3]; 3]],
+    triangles: &[ExportTriangle],
+    normal_map_required: bool,
+) -> Result<(Vec<[[f32; 4]; 3]>, bool), ModelError> {
+    match mikk_tangents_for(m, normals, triangles) {
+        Ok(frames) => Ok((frames, true)),
+        Err(error) if normal_map_required => Err(error),
+        Err(_) => Ok((
+            triangles
+                .iter()
+                .map(|(_, _, ti)| {
+                    let mut triangle = [[0.; 4]; 3];
+                    for (i, &n) in normals[*ti].iter().enumerate() {
+                        triangle[i] = fallback_frame(n)?;
+                    }
+                    Ok(triangle)
+                })
+                .collect::<Result<Vec<_>, ModelError>>()?,
+            false,
+        )),
+    }
+}
 pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
+    glb_with_textures(m, options, &EmbeddedTextures::new())
+}
+/// Export explicit, bounded PNG assets without accessing the filesystem or network.
+/// An empty map retains the external-URI behavior of [`glb`].
+pub fn glb_with_textures(
+    m: &PolyMesh,
+    options: &Options,
+    textures: &EmbeddedTextures,
+) -> Result<Vec<u8>, ModelError> {
     validate(m)?;
+    validate_embedded_textures(m, options, textures)?;
+    glb_encoded(m, options, textures)
+}
+/// Same-call reuse after an assembly exporter has validated its immutable part
+/// meshes. Public entry points always validate arbitrary caller-owned meshes.
+pub(super) fn glb_validated(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
+    glb_encoded(m, options, &EmbeddedTextures::new())
+}
+/// Shared authored option guards for encoding and independent saved-file checks.
+pub(crate) fn validate_options(m: &PolyMesh, options: &Options) -> Result<(), ModelError> {
     if m.faces.is_empty() || m.faces.len() > 65536 || options.pivot.iter().any(|x| !x.is_finite()) {
         return Err(invalid(
             "GLB requires nonempty mesh, <=65536 faces and finite pivot",
@@ -294,8 +345,16 @@ pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
             return Err(invalid("PBR factors must be in 0..1"));
         }
     }
+    Ok(())
+}
+fn glb_encoded(
+    m: &PolyMesh,
+    options: &Options,
+    embedded: &EmbeddedTextures,
+) -> Result<Vec<u8>, ModelError> {
+    validate_options(m, options)?;
     let normals = shading::corner_normals(m)?;
-    let mut groups = BTreeMap::<u32, Vec<(FaceId, [usize; 3], usize)>>::new();
+    let mut groups = BTreeMap::<u32, Vec<ExportTriangle>>::new();
     let mut index = 0;
     for (&id, f) in &m.faces {
         for tri in face_triangles(m, f)? {
@@ -310,28 +369,15 @@ pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
     let mut materials = vec![];
     let mut images = vec![];
     let mut textures = vec![];
+    let mut embedded_images: Vec<(&[u8], usize)> = vec![];
     for (material, tris) in groups {
         let mat = options
             .materials
             .get(&material)
             .cloned()
             .unwrap_or_default();
-        let (tangents, mikk_compatible) = match mikk_tangents_for(m, Some(material)) {
-            Ok(frames) => (frames, true),
-            Err(error) if mat.normal_texture.is_some() => return Err(error),
-            Err(_) => (
-                tris.iter()
-                    .map(|(_, _, ti)| {
-                        let mut triangle = [[0.; 4]; 3];
-                        for (i, &n) in normals[*ti].iter().enumerate() {
-                            triangle[i] = fallback_frame(n)?;
-                        }
-                        Ok(triangle)
-                    })
-                    .collect::<Result<Vec<_>, ModelError>>()?,
-                false,
-            ),
-        };
+        let (tangents, mikk_compatible) =
+            material_tangent_frames(m, &normals, &tris, mat.normal_texture.is_some())?;
         let mat_index = materials.len();
         let mut value = json!({"name":format!("material_{material}"),"pbrMetallicRoughness":{"baseColorFactor":mat.base_color,"metallicFactor":mat.metallic,"roughnessFactor":mat.roughness},"doubleSided":mat.double_sided,"alphaMode":mat.alpha_mode.clone().unwrap_or_else(|| if mat.base_color[3]<1. || m.faces.iter().any(|(id,f)| f.material==material && m.game_attributes.colors.get(id).is_some_and(|c|c.iter().any(|v|v[3]<1.))) { AlphaMode::Blend } else { AlphaMode::Opaque })});
         if mat.alpha_mode == Some(AlphaMode::Mask) {
@@ -347,9 +393,36 @@ pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
             (&mat.normal_texture, "normalTexture", false),
         ] {
             if let Some(texture) = texture {
-                let index = images.len();
-                images.push(json!({"uri":texture.uri}));
-                textures.push(json!({"source":index}));
+                let image_index = if let Some(bytes) = embedded.get(&texture.uri) {
+                    if let Some((_, index)) = embedded_images
+                        .iter()
+                        .find(|(prior, _)| *prior == bytes.as_slice())
+                    {
+                        *index
+                    } else {
+                        while data.len() % 4 != 0 {
+                            data.push(0);
+                        }
+                        let view = views.len();
+                        views.push(
+                            json!({"buffer":0,"byteOffset":data.len(),"byteLength":bytes.len()}),
+                        );
+                        data.extend_from_slice(bytes);
+                        while data.len() % 4 != 0 {
+                            data.push(0);
+                        }
+                        let index = images.len();
+                        images.push(json!({"bufferView":view,"mimeType":"image/png"}));
+                        embedded_images.push((bytes, index));
+                        index
+                    }
+                } else {
+                    let index = images.len();
+                    images.push(json!({"uri":texture.uri}));
+                    index
+                };
+                let index = textures.len();
+                textures.push(json!({"source":image_index}));
                 let info = json!({"index":index,"texCoord":texture.tex_coord});
                 if pbr {
                     value["pbrMetallicRoughness"][name] = info;

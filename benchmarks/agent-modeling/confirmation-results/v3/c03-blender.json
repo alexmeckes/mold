@@ -1,0 +1,217 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T19:54:44.061Z",
+      "tool_calls": 7,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 225765,
+        "cached_input_tokens": 207872,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3176,
+        "reasoning_output_tokens": 272,
+        "total_tokens": 228941
+      },
+      "submitted_utc": "2026-11-05T19:55:56.541Z",
+      "elapsed_seconds": 72.646,
+      "tool_wait_seconds": 14.833
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 72.646,
+    "grade": {
+      "case": "c03",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 26,
+        "triangles": 48,
+        "euler": 2,
+        "volume_m3": 0.020874000000000004,
+        "surface_area_m2": 0.8798739325941511
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 7.770996592941883e-17,
+        "target_to_export": 7.770996592941883e-17
+      },
+      "surface_probe_counts": [
+        788,
+        785
+      ],
+      "occupancy_probes": 516
+    },
+    "native_reexport_grade": {
+      "case": "c03",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 26,
+        "triangles": 48,
+        "euler": 2,
+        "volume_m3": 0.020874000000000004,
+        "surface_area_m2": 0.8798739325941511
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 7.770996592941883e-17,
+        "target_to_export": 7.770996592941883e-17
+      },
+      "surface_probe_counts": [
+        788,
+        785
+      ],
+      "occupancy_probes": 516,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "259279da118100920da7e811a9fb3d4fa7dfcd1e379c9a024c6ffc3c627bdea4",
+      "model.obj": "622448f58e6a584df4eb7515d229ee7f5d7ffffa19533946a989996ad9ecedc1",
+      "initial-reopened.obj": "622448f58e6a584df4eb7515d229ee7f5d7ffffa19533946a989996ad9ecedc1"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T19:56:03.882Z",
+      "tool_calls": 5,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 200568,
+        "cached_input_tokens": 190208,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3400,
+        "reasoning_output_tokens": 451,
+        "total_tokens": 203968
+      },
+      "submitted_utc": "2026-11-05T19:57:13.016Z",
+      "elapsed_seconds": 69.132,
+      "tool_wait_seconds": 13.973
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 69.132,
+    "grade": {
+      "case": "c03",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 26,
+        "triangles": 48,
+        "euler": 2,
+        "volume_m3": 0.019362000000000004,
+        "surface_area_m2": 0.836673932594151
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 7.770996592941883e-17,
+        "target_to_export": 7.770996592941883e-17
+      },
+      "surface_probe_counts": [
+        756,
+        755
+      ],
+      "occupancy_probes": 525
+    },
+    "native_reexport_grade": {
+      "case": "c03",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 26,
+        "triangles": 48,
+        "euler": 2,
+        "volume_m3": 0.019362000000000004,
+        "surface_area_m2": 0.836673932594151
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 7.770996592941883e-17,
+        "target_to_export": 7.770996592941883e-17
+      },
+      "surface_probe_counts": [
+        756,
+        755
+      ],
+      "occupancy_probes": 525,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "a97d5ceef3b82d5969065a167a7593cada704cef099a17723038c9957ce9e3b1",
+      "revised.obj": "6eca8528b47b5d94042c407130a63b4d0e501398b7d7303d8dd2687766e8601b",
+      "revised-reopened.obj": "6eca8528b47b5d94042c407130a63b4d0e501398b7d7303d8dd2687766e8601b"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "ForkKey": {
+          "vertices": 26,
+          "polygons": 35,
+          "connectivity": "df9a274499409cfe3cff11b48b6ccd8600df5487079ff92ac95f9a7e801ca830",
+          "positions": "d021cf813866690bc00e736e98806c05ce90c6f2d97af288ccf4f729be48f6dd",
+          "data": "ForkKeyBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 26,
+            "polygons": 35,
+            "connectivity": "df9a274499409cfe3cff11b48b6ccd8600df5487079ff92ac95f9a7e801ca830",
+            "positions": "d021cf813866690bc00e736e98806c05ce90c6f2d97af288ccf4f729be48f6dd"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "boundary_xz_metres": "'[[-0.65, -0.24], [-0.3, -0.24], [-0.2, -0.09], [0.65, -0.09], [0.75, 0], [0.65, 0.09], [-0.2, 0.09], [-0.3, 0.24], [-0.65, 0.24], [-0.65, 0.12], [-0.38, 0.12], [-0.38, -0.12], [-0.65, -0.12]]'",
+            "extrusion_y_min": "-0.035",
+            "extrusion_y_max": "0.035",
+            "model_identity": "'c03-flat-fork-key-original'",
+            "construction": "'Explicit 13-corner XZ boundary extruded along Y; planar caps and straight side faces. Editable vertices preserve all authored hard corners.'"
+          }
+        }
+      },
+      {
+        "ForkKey": {
+          "vertices": 26,
+          "polygons": 35,
+          "connectivity": "387bd6a0ecc7e3653038acc5f5c9a3f39adfd61d38ef9239ce87891e0683d1f5",
+          "positions": "edd56dec48ae19e600cce18cd7c95a61563c811209621769eadb86c83af21959",
+          "data": "ForkKeyBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 26,
+            "polygons": 35,
+            "connectivity": "387bd6a0ecc7e3653038acc5f5c9a3f39adfd61d38ef9239ce87891e0683d1f5",
+            "positions": "edd56dec48ae19e600cce18cd7c95a61563c811209621769eadb86c83af21959"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "boundary_xz_metres": "'[[-0.65, -0.24], [-0.3, -0.24], [-0.2, -0.09], [0.65, -0.09], [0.75, 0], [0.65, 0.09], [-0.2, 0.09], [-0.3, 0.24], [-0.65, 0.24], [-0.65, 0.16], [-0.38, 0.16], [-0.38, -0.16], [-0.65, -0.16]]'",
+            "extrusion_y_min": "-0.035",
+            "extrusion_y_max": "0.035",
+            "model_identity": "'c03-flat-fork-key-original'",
+            "construction": "'Explicit 13-corner XZ boundary extruded along Y; planar caps and straight side faces. Editable vertices preserve all authored hard corners.'",
+            "revision": "'Fork notch widened from +/-0.12m to +/-0.16m by moving original eight mesh vertices in place; side faces and other coordinates preserved, planar cap triangulation updated locally.'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": false,
+    "source_geometry_changed": true
+  }
+}

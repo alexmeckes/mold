@@ -1,3 +1,93 @@
+#[path = "cli/cap_boundary_region.rs"]
+mod cap_boundary_region;
+#[path = "cli/mirror_weld.rs"]
+mod mirror_weld;
+#[path = "cli/plane_trim.rs"]
+mod plane_trim;
+#[path = "cli/stitch_boundary_loops.rs"]
+mod stitch_boundary_loops;
+
+#[path = "cli/edge_path_sweep.rs"]
+mod edge_path_sweep;
+
+#[path = "cli/full_operation_discovery.rs"]
+mod full_operation_discovery;
+
+#[path = "cli/cyclic_quad_row.rs"]
+mod cyclic_quad_row;
+
+#[path = "cli/ideal_arc_inspection.rs"]
+mod ideal_arc_inspection;
+
+#[path = "cli/asset_parameter_recovery.rs"]
+mod asset_parameter_recovery;
+
+#[path = "cli/asset_part_path.rs"]
+mod asset_part_path;
+
+#[path = "cli/asset_compact_checkpoint.rs"]
+mod asset_compact_checkpoint;
+
+#[path = "cli/asset_command_discovery.rs"]
+mod asset_command_discovery;
+
+#[path = "cli/analytic_clothoid_patterns.rs"]
+mod analytic_clothoid_patterns;
+
+#[path = "cli/clothoid_station_frames.rs"]
+mod clothoid_station_frames;
+
+#[path = "cli/clothoid_resources.rs"]
+mod clothoid_resources;
+
+#[path = "cli/path_simplification.rs"]
+mod path_simplification;
+
+#[path = "cli/lod_feasibility_max_error.rs"]
+mod lod_feasibility_max_error;
+
+#[path = "cli/compact_apply.rs"]
+mod compact_apply;
+
+#[path = "cli/operation_search.rs"]
+mod operation_search_tests;
+
+#[path = "cli/extrude_perforated_region.rs"]
+mod extrude_perforated_region;
+
+#[path = "cli/parting_cut.rs"]
+mod parting_cut;
+
+#[path = "cli/shell_holed_sheet.rs"]
+mod shell_holed_sheet;
+
+#[path = "cli/extrude_section.rs"]
+mod extrude_section;
+
+#[path = "cli/plane_trim_mixed.rs"]
+mod plane_trim_mixed;
+
+#[path = "cli/section_inspection.rs"]
+mod section_inspection;
+
+#[path = "cli/face_inspection.rs"]
+mod face_inspection;
+
+#[path = "cli/discovery_routing.rs"]
+mod discovery_routing;
+
+#[path = "cli/load_detail.rs"]
+mod load_detail;
+
+#[path = "cli/program_inspection.rs"]
+mod program_inspection;
+
+#[path = "cli/compact_command_discovery.rs"]
+mod compact_command_discovery;
+
+#[path = "cli/compact_capabilities.rs"]
+mod compact_capabilities;
+
 use serde_json::{Value, json};
 use std::{
     io::{BufRead, BufReader, Write},
@@ -40,6 +130,90 @@ impl Drop for Client {
 }
 fn box_commands() -> Value {
     json!([{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}}}])
+}
+
+#[test]
+fn compact_goal_summary_checks_every_goal_before_publication() {
+    let mut c = Client::reference();
+    let goal = json!({"kind":"topology","vertices":8,"edges":12,"faces":6,"components":1,"closed_components":1});
+    let mut goals = vec![goal; 65];
+    let prepare = |id: &str, goals: &[Value]| {
+        let mut commands = box_commands();
+        commands
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"command":"check_goals","goals":goals}));
+        json!({"command":"prepare","request_id":id,"expected_revision":0,"detail":"compact","commands":commands})
+    };
+    goals[64]["vertices"] = json!(9);
+    let rejected = c.send(prepare("bad", &goals));
+    assert_eq!(rejected["ok"], false, "{rejected}");
+    goals[64]["vertices"] = json!(8);
+    let prepared = c.send(prepare("good", &goals));
+    assert_eq!(prepared["ok"], true, "{prepared}");
+    let summary = &prepared["result"]["goals"];
+    assert_eq!(summary["passed"], true);
+    assert_eq!(summary["truncated"], true);
+    assert_eq!(summary["result_count"], 65);
+    assert_eq!(summary["results"].as_array().unwrap().len(), 64);
+    let full = c.send(json!({"command":"commit","token":prepared["result"]["token"]}));
+    assert_eq!(full["result"]["current_revision"], 1);
+    assert_eq!(
+        full["result"]["receipt"]["goals"]["results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        65
+    );
+}
+
+#[test]
+fn reference_vertex_position_batches_obey_revision_guards_and_replay() {
+    let mut client = Client::reference();
+    let discovery =
+        client.send(json!({"command":"describe_operation","operation":"set_vertex_positions"}));
+    assert_eq!(discovery["ok"], true, "{discovery}");
+    assert_eq!(
+        discovery["result"]["contract"]["native_capability"],
+        "set_vertex_positions_v1"
+    );
+    assert_eq!(client.send(json!({"command":"apply","request_id":"box","expected_revision":0,"commands":box_commands()}))["ok"], true);
+    let before = client.send(json!({"command":"inspect"}));
+    let updates: Vec<_> = before["result"]["mesh"]["vertex_details"].as_object().unwrap().iter().map(|(vertex, position)| json!({"vertex":vertex.parse::<u64>().unwrap(),"position":[position[0].as_f64().unwrap()+0.25,position[1],position[2]]})).collect();
+    let commands = json!([{"command":"operation","operation":{"kind":"set_vertex_positions","parameters":{"updates":updates,"coordinate_bound":10,"max_rounding_error":1e-7}}}]);
+    let stale = client.send(
+        json!({"command":"apply","request_id":"stale","expected_revision":0,"commands":commands}),
+    );
+    assert_eq!(stale["ok"], false, "{stale}");
+    assert_eq!(client.send(json!({"command":"inspect"})), before);
+    let applied = client.send(
+        json!({"command":"apply","request_id":"batch","expected_revision":1,"commands":commands}),
+    );
+    assert_eq!(applied["ok"], true, "{applied}");
+    let after = client.send(json!({"command":"inspect"}));
+    assert_eq!(after["result"]["revision"], 2);
+    assert_eq!(
+        after["result"]["mesh"]["bounds"]["min"],
+        json!([-0.75, -1.0, -1.0])
+    );
+    assert_eq!(
+        after["result"]["mesh"]["bounds"]["max"],
+        json!([1.25, 1.0, 1.0])
+    );
+    assert_eq!(
+        after["result"]["mesh"]["face_details"],
+        before["result"]["mesh"]["face_details"]
+    );
+    assert_eq!(
+        after["result"]["mesh"]["edge_details"],
+        before["result"]["mesh"]["edge_details"]
+    );
+    let replayed = client.send(
+        json!({"command":"apply","request_id":"batch","expected_revision":1,"commands":commands}),
+    );
+    assert_eq!(replayed["ok"], true, "{replayed}");
+    assert_eq!(replayed["result"]["receipt"]["replayed"], true);
+    assert_eq!(client.send(json!({"command":"inspect"})), after);
 }
 #[test]
 fn focused_discovery_preserves_catalog_and_private_preview_state() {
@@ -258,6 +432,91 @@ fn private_previews_publish_once_and_reject_stale_candidates() {
         false
     );
     assert_eq!(c.send(json!({"command":"inspect"})), before);
+}
+
+#[test]
+fn ordinary_spatial_queries_follow_published_geometry_and_native_branches() {
+    fn ok(c: &mut Client, request: Value) -> Value {
+        let r = c.send(request);
+        assert_eq!(r["ok"], true, "{r}");
+        r["result"].clone()
+    }
+    fn height(c: &mut Client, expected: f64) {
+        let ray = ok(
+            c,
+            json!({"command":"ray_cast","origin":[0.25,0.5,10],"direction":[0,0,-1]}),
+        );
+        let nearest = ok(c, json!({"command":"nearest","point":[0.25,0.5,10]}));
+        for hit in [&ray["hit"], &nearest["hit"]] {
+            assert_eq!(hit["point"], json!([0.25, 0.5, expected]));
+            assert_eq!(hit["distance"], 10. - expected);
+        }
+        assert_eq!(ray["hit"]["face"], nearest["hit"]["face"]);
+    }
+
+    let root = std::env::temp_dir().join(format!("mesh-query-branches-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let original = root.join("original.json");
+    let raised = root.join("raised.json");
+    let lowered = root.join("lowered.json");
+    let mut c = Client::reference();
+    ok(
+        &mut c,
+        json!({"command":"apply","expected_revision":0,"request_id":"box","commands":box_commands()}),
+    );
+    height(&mut c, 1.);
+    ok(&mut c, json!({"command":"save_compact","path":original}));
+    let mesh = ok(&mut c, json!({"command":"get_mesh"}));
+    let ids: Vec<u64> = mesh["mesh"]["vertices"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(|k| k.parse().unwrap())
+        .collect();
+    assert_eq!(ids.len(), 8);
+    let translate = |z: f64| {
+        json!([{"command":"operation","operation":{"kind":"transform",
+        "parameters":{"vertices":ids,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,z]}}}])
+    };
+    for (z, path) in [(2., &raised), (-2., &lowered)] {
+        let pending = ok(
+            &mut c,
+            json!({"command":"prepare","expected_revision":1,
+            "request_id":"move","commands":translate(z),"detail":"compact"}),
+        );
+        height(&mut c, 1.);
+        ok(
+            &mut c,
+            json!({"command":"commit","token":pending["token"],"detail":"compact"}),
+        );
+        height(&mut c, 1. + z);
+        ok(&mut c, json!({"command":"save_compact","path":path}));
+        ok(
+            &mut c,
+            json!({"command":"load","expected_revision":2,"path":original,"detail":"compact"}),
+        );
+        height(&mut c, 1.);
+    }
+    // Both branches share their stored document ID and revision.
+    for (revision, file, top) in [(1, &raised, 3.), (2, &lowered, -1.)] {
+        ok(
+            &mut c,
+            json!({"command":"load","expected_revision":revision,"path":file,"detail":"compact"}),
+        );
+        height(&mut c, top);
+    }
+    ok(&mut c, json!({"command":"undo","expected_revision":2}));
+    height(&mut c, 1.);
+    let retry = ok(
+        &mut c,
+        json!({"command":"apply","expected_revision":1,"request_id":"move",
+        "commands":translate(-2.),"detail":"compact"}),
+    );
+    assert_eq!(retry["receipt"]["replayed"], true);
+    height(&mut c, 1.);
+    ok(&mut c, json!({"command":"redo","expected_revision":3}));
+    height(&mut c, -1.);
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -935,3 +1194,661 @@ fn reference_authored_path_finishing_discovery_replay_and_recovery() {
         assert_eq!(resolved["ok"], true, "{resolved}");
     }
 }
+
+#[test]
+fn mesh_quality_and_reduction_workflow_is_discoverable_and_read_only() {
+    use mesh_model::game::{GameOperation, Surface};
+    for (surface, method, target) in [
+        (
+            Surface::Icosphere {
+                radius: 1.,
+                subdivisions: 1,
+            },
+            "qem",
+            60,
+        ),
+        (
+            Surface::Grid {
+                size: [4., 4.],
+                divisions: [4, 4],
+            },
+            "quad_aware",
+            28,
+        ),
+    ] {
+        let mut c = Client::reference();
+        for command in ["inspect_mesh_quality", "generate_lods"] {
+            let discovery = c.send(json!({"command":"describe_command","command_name":command}));
+            assert_eq!(discovery["ok"], true, "{discovery}");
+            assert!(discovery["result"]["request_schema"].is_object());
+        }
+        let op = mesh_model::Operation::Game(GameOperation::Create {
+            surface,
+            origin: [0.; 3],
+            material: 0,
+        });
+        let created = c.send(json!({"command":"apply","request_id":"asset","expected_revision":0,"commands":[{"command":"operation","operation":op,"output_prefix":"asset"}]}));
+        assert_eq!(created["ok"], true, "{created}");
+        let source = c.send(json!({"command":"get_mesh"}));
+        let baseline = c.send(json!({"command":"inspect_mesh_quality","expected_revision":1}));
+        assert_eq!(baseline["ok"], true, "{baseline}");
+        let targets = if method == "qem" {
+            vec![60, 40]
+        } else {
+            vec![target]
+        };
+        let max_error = if method == "qem" { 0.5 } else { 1. };
+        let reduced = c.send(json!({"command":"generate_lods","targets":targets,"max_error":max_error,"options":{"method":method,"attribute_weight":1}}));
+        assert_eq!(reduced["ok"], true, "{reduced}");
+        let lod = &reduced["result"]["lods"][0];
+        assert_eq!(lod["method"], method);
+        assert!(lod["collapsed_edges"].as_u64().unwrap() > 0, "{lod}");
+        assert!(
+            lod["actual_triangles"].as_u64().unwrap()
+                < baseline["result"]["report"]["represented_triangles"]
+                    .as_u64()
+                    .unwrap()
+        );
+        assert!(lod["max_cluster_error"].as_f64().unwrap() <= 1.);
+        if method == "quad_aware" {
+            assert!(lod["logical_quads"].as_u64().unwrap() > 0);
+        }
+        let measured = c.send(json!({"command":"inspect_mesh_quality","expected_revision":1,"reference":lod["mesh"],"options":{"max_samples_per_direction":128}}));
+        assert_eq!(measured["ok"], true, "{measured}");
+        assert_eq!(
+            measured["result"]["report"]["reference"]["scope"],
+            "sampled_not_certified"
+        );
+        assert!(
+            measured["result"]["report"]["reference"]["maximum_sampled_distance"]
+                .as_f64()
+                .unwrap()
+                .is_finite()
+        );
+        let stale = c.send(json!({"command":"inspect_mesh_quality","expected_revision":0}));
+        assert_eq!(stale["ok"], false);
+        let invalid = c.send(json!({"command":"generate_lods","targets":[target],"max_error":1.,"options":{"method":method,"attribute_weight":-1.}}));
+        assert_eq!(invalid["ok"], false);
+        assert_eq!(
+            c.send(json!({"command":"get_mesh"}))["result"]["mesh"],
+            source["result"]["mesh"]
+        );
+        assert_eq!(
+            c.send(json!({"command":"inspect_mesh_quality","expected_revision":1}))["ok"],
+            true
+        );
+        assert_eq!(
+            c.send(json!({"command":"precise_begin","expected_revision":1}))["ok"],
+            true
+        );
+        assert_eq!(
+            c.send(json!({"command":"inspect_mesh_quality","expected_revision":2}))["ok"],
+            false
+        );
+    }
+}
+
+#[test]
+fn lod_diagnostics_discovery_preflight_and_quality_states_are_read_only() {
+    let mut c = Client::reference();
+    for command in ["inspect_lod_feasibility", "generate_lods"] {
+        let discovery = c.send(json!({"command":"describe_command","command_name":command}));
+        assert_eq!(discovery["ok"], true, "{discovery}");
+        assert!(discovery["result"]["request_schema"].is_object());
+        assert!(discovery["result"]["result_payload_schema"].is_object());
+        assert_eq!(discovery["result"]["execution"]["read_only"], true);
+        if command == "generate_lods" {
+            assert!(discovery["result"]["result_schema_with_assessment"].is_object());
+        }
+    }
+    let bundle = c.send(json!({"command":"schema"}));
+    for name in [
+        "lod_diagnostics",
+        "lod_feasibility",
+        "lod_assessment_options",
+        "lod_assessment",
+    ] {
+        assert!(bundle["result"]["schemas"][name].is_object(), "{name}");
+    }
+    let created = c.send(json!({"command":"apply","request_id":"pinned-box","expected_revision":0,"commands":box_commands()}));
+    assert_eq!(created["ok"], true, "{created}");
+    let source = c.send(json!({"command":"get_mesh"}));
+    let preflight = c.send(json!({"command":"inspect_lod_feasibility","targets":[1]}));
+    assert_eq!(preflight["ok"], true, "{preflight}");
+    assert_eq!(preflight["result"]["revision"], 1);
+    assert_eq!(
+        preflight["result"]["report"]["necessary_triangle_floor"],
+        Value::Null
+    );
+    assert_eq!(
+        preflight["result"]["report"]["targets"][0]["status"],
+        "impossible"
+    );
+    assert_eq!(
+        preflight["result"]["report"]["targets"][0]["proof"],
+        "no_initially_eligible_edges"
+    );
+    let assessed =
+        c.send(json!({"command":"generate_lods","targets":[1],"max_error":10,"assessment":{}}));
+    assert_eq!(assessed["ok"], true, "{assessed}");
+    assert_eq!(
+        assessed["result"]["feasibility"],
+        preflight["result"]["report"]
+    );
+    assert_eq!(assessed["result"]["lods"][0]["method"], "midpoint");
+    let assessment = &assessed["result"]["assessments"][0];
+    assert_eq!(assessment["target_reached"], false);
+    assert_eq!(assessment["geometry_valid"], true);
+    assert_eq!(assessment["sampled_quality"], "not_evaluated");
+    assert_eq!(assessment["distance_status"], "not_evaluated");
+    assert_eq!(assessment["normal_deviation_status"], "not_evaluated");
+    assert_eq!(c.send(json!({"command":"get_mesh"})), source);
+    // Legacy generation still omits all assessment companion fields.
+    let legacy = c.send(json!({"command":"generate_lods","targets":[1],"max_error":10}));
+    assert_eq!(legacy["ok"], true, "{legacy}");
+    assert!(legacy["result"].get("assessments").is_none());
+    assert!(legacy["result"]["lods"][0].get("method").is_none());
+    assert_eq!(
+        c.send(json!({"command":"inspect_mesh_quality","expected_revision":1}))["ok"],
+        true
+    );
+
+    let mut c = Client::reference();
+    let op = mesh_model::Operation::Game(mesh_model::game::GameOperation::Create {
+        surface: mesh_model::game::Surface::Icosphere {
+            radius: 1.,
+            subdivisions: 1,
+        },
+        origin: [0.; 3],
+        material: 0,
+    });
+    let created = c.send(json!({"command":"apply","request_id":"curved","expected_revision":0,"commands":[{"command":"operation","operation":op}]}));
+    assert_eq!(created["ok"], true, "{created}");
+    let source = c.send(json!({"command":"get_mesh"}));
+    for (threshold, status) in [(0., "fail"), (10., "pass")] {
+        let result = c.send(json!({"command":"generate_lods","targets":[60],"max_error":0.5,"options":{"method":"qem"},"assessment":{"quality":{"max_samples_per_direction":128},"maximum_sampled_distance":threshold}}));
+        assert_eq!(result["ok"], true, "{result}");
+        let assessment = &result["result"]["assessments"][0];
+        assert_eq!(assessment["geometry_valid"], true);
+        assert_eq!(assessment["sampled_quality"], status, "{assessment}");
+        assert_eq!(assessment["distance_status"], status, "{assessment}");
+        assert_eq!(assessment["normal_deviation_status"], "not_evaluated");
+        assert_eq!(
+            assessment["quality"]["reference"]["scope"],
+            "sampled_not_certified"
+        );
+        assert!(result["result"]["lods"][0]["diagnostics"].is_object());
+        assert_eq!(result["result"]["revision"], 1);
+    }
+    assert_eq!(c.send(json!({"command":"get_mesh"})), source);
+    assert_eq!(
+        c.send(json!({"command":"precise_begin","expected_revision":1}))["ok"],
+        true
+    );
+    assert_eq!(
+        c.send(json!({"command":"inspect_lod_feasibility","targets":[1]}))["ok"],
+        false
+    );
+}
+
+#[test]
+fn attribute_preservation_is_discoverable_revision_guarded_and_read_only() {
+    let mut c = Client::reference();
+    let discovery = c.send(
+        json!({"command":"describe_command","command_name":"inspect_attribute_preservation"}),
+    );
+    assert_eq!(discovery["ok"], true, "{discovery}");
+    assert_eq!(discovery["result"]["execution"]["read_only"], true);
+    let schemas = c.send(json!({"command":"schema"}));
+    assert!(schemas["result"]["schemas"]["attribute_preservation_report"].is_object());
+    let capabilities = c.send(json!({"command":"capabilities"}));
+    assert_eq!(
+        capabilities["result"]["attribute_preservation"]["command"],
+        "inspect_attribute_preservation"
+    );
+    assert_eq!(c.send(json!({"command":"apply","request_id":"box","expected_revision":0,"commands":box_commands()}))["ok"], true);
+    let source = c.send(json!({"command":"get_mesh"}))["result"]["mesh"].clone();
+    let history = c.send(json!({"command":"history"}));
+    for provided in [false, true] {
+        let mut request = json!({"command":"inspect_attribute_preservation","expected_revision":1,"reference":source});
+        if provided {
+            request["candidate"] = source.clone();
+        }
+        let response = c.send(request.clone());
+        assert_eq!(response["ok"], true, "{response}");
+        assert_eq!(response["result"]["report"]["passed"], true);
+        assert_eq!(
+            response["result"]["candidate_scope"],
+            if provided {
+                "provided"
+            } else {
+                "current_document"
+            }
+        );
+        assert_eq!(response["result"]["executor"], "cpu_diagnostic");
+        assert_eq!(response["result"]["published"], false);
+        request["expected_revision"] = json!(0);
+        assert_eq!(c.send(request)["ok"], false);
+    }
+    let mut changed = source.clone();
+    let face = changed["faces"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+        .next()
+        .unwrap();
+    face["material"] = json!(42);
+    let response = c.send(json!({"command":"inspect_attribute_preservation","expected_revision":1,"reference":source,"candidate":changed}));
+    assert_eq!(response["ok"], true, "{response}");
+    assert_eq!(response["result"]["report"]["passed"], false);
+    assert_eq!(
+        c.send(json!({"command":"get_mesh"}))["result"]["mesh"],
+        source
+    );
+    assert_eq!(c.send(json!({"command":"history"})), history);
+    assert_eq!(
+        c.send(json!({"command":"precise_begin","expected_revision":1}))["ok"],
+        true
+    );
+    assert_eq!(c.send(json!({"command":"inspect_attribute_preservation","expected_revision":2,"reference":source,"candidate":source}))["ok"], false);
+}
+
+#[test]
+fn quality_repair_is_revision_guarded_read_only_and_discoverable() {
+    let mut client = Client::reference();
+    assert_eq!(client.send(json!({"command":"apply","request_id":"repair-box","expected_revision":0,"commands":box_commands()}))["ok"], true);
+    let before = client.send(json!({"command":"inspect"}));
+    let options = json!({"minimum_triangles":4,"max_error":1.0,"lod":{"method":"qem"},"limits":{"minimum_triangle_shape":0.0}});
+    let description =
+        client.send(json!({"command":"describe_command","command_name":"repair_mesh_quality"}));
+    assert_eq!(description["ok"], true, "{description}");
+    assert_eq!(description["result"]["execution"]["read_only"], true);
+    assert!(description["result"]["result_payload_schema"]["properties"]["mesh"].is_object());
+    assert_eq!(
+        client
+            .send(json!({"command":"repair_mesh_quality","expected_revision":0,"options":options}))
+            ["ok"],
+        false
+    );
+    assert_eq!(
+        client.send(json!({"command":"repair_mesh_quality","options":options}))["ok"],
+        false
+    );
+    let repaired = client
+        .send(json!({"command":"repair_mesh_quality","expected_revision":1,"options":options}));
+    assert_eq!(repaired["ok"], true, "{repaired}");
+    assert_eq!(repaired["result"]["backend"], "cpu-asset-derivation");
+    assert_eq!(repaired["result"]["revision"], 1);
+    assert_eq!(repaired["result"]["read_only"], true);
+    assert_eq!(repaired["result"]["published"], false);
+    assert_eq!(repaired["result"]["report"]["success"], true);
+    assert_eq!(
+        repaired["result"]["report"]["reduction"]["termination"],
+        "quality_reached"
+    );
+    assert!(repaired["result"]["mesh"].is_object());
+    assert!(repaired["result"]["report"]["reduction"]["mesh"].is_null());
+    assert_eq!(client.send(json!({"command":"inspect"})), before);
+    assert_eq!(
+        client.send(json!({"command":"precise_begin","expected_revision":1}))["ok"],
+        true
+    );
+    let rejected = client
+        .send(json!({"command":"repair_mesh_quality","expected_revision":1,"options":options}));
+    assert_eq!(rejected["ok"], false, "{rejected}");
+    assert!(rejected.to_string().contains("precise document active"));
+}
+
+#[test]
+fn quality_lod_pipeline_is_revision_guarded_read_only_and_discoverable() {
+    let mut client = Client::reference();
+    assert_eq!(client.send(json!({"command":"apply","request_id":"pipeline-box","expected_revision":0,"commands":box_commands()}))["ok"], true);
+    let before = client.send(json!({"command":"inspect"}));
+    let mesh = client.send(json!({"command":"get_mesh"}));
+    let history = client.send(json!({"command":"history"}));
+    let options = json!({"target_triangles":12,"max_error":1.0,"lod":{"method":"qem"},"limits":{"minimum_triangle_shape":0.0}});
+    let description =
+        client.send(json!({"command":"describe_command","command_name":"derive_quality_lod"}));
+    assert_eq!(description["ok"], true, "{description}");
+    assert_eq!(description["result"]["execution"]["read_only"], true);
+    assert!(description["result"]["result_payload_schema"]["properties"]["result"].is_object());
+    let schema = client.send(json!({"command":"schema"}));
+    assert_eq!(schema["ok"], true, "{schema}");
+    assert!(schema.to_string().contains("QualityLodPipelineOptions"));
+    for request in [
+        json!({"command":"derive_quality_lod","expected_revision":0,"options":options}),
+        json!({"command":"derive_quality_lod","options":options}),
+        json!({"command":"derive_quality_lod","expected_revision":1.0,"options":options}),
+        json!({"command":"derive_quality_lod","expected_revision":1,"options":{"target_triangles":0,"max_error":1.0,"lod":{"method":"qem"},"limits":{"minimum_triangle_shape":0.0}}}),
+    ] {
+        assert_eq!(client.send(request)["ok"], false);
+    }
+    let derived = client
+        .send(json!({"command":"derive_quality_lod","expected_revision":1,"options":options}));
+    assert_eq!(derived["ok"], true, "{derived}");
+    assert_eq!(derived["result"]["backend"], "cpu-asset-derivation");
+    assert_eq!(derived["result"]["revision"], 1);
+    assert_eq!(derived["result"]["read_only"], true);
+    assert_eq!(derived["result"]["published"], false);
+    assert_eq!(derived["result"]["result"]["accepted"], true, "{derived}");
+    assert_eq!(derived["result"]["result"]["status"], "accepted");
+    assert!(derived["result"].get("mesh").is_none());
+    for (target, minimum_shape, status, repair_failed) in [
+        (1, 0.0, "target_not_reached", false),
+        (12, 1.0, "repair_failed", true),
+    ] {
+        let rejected = client.send(json!({"command":"derive_quality_lod","expected_revision":1,"options":{"target_triangles":target,"max_error":1.0,"lod":{"method":"qem"},"limits":{"minimum_triangle_shape":minimum_shape}}}));
+        assert_eq!(rejected["ok"], true, "{rejected}");
+        let result = &rejected["result"]["result"];
+        assert_eq!(result["accepted"], false, "{rejected}");
+        assert_eq!(result["status"], status, "{rejected}");
+        if repair_failed {
+            assert!(result["reduction"].is_null());
+            for field in ["target_reached", "quality_passed", "attributes_passed"] {
+                assert!(result[field].is_null(), "{rejected}");
+            }
+        } else {
+            assert_eq!(result["target_reached"], false, "{rejected}");
+            assert_eq!(result["quality_passed"], true, "{rejected}");
+            assert_eq!(result["attributes_passed"], true, "{rejected}");
+        }
+        assert_eq!(client.send(json!({"command":"inspect"})), before);
+        assert_eq!(client.send(json!({"command":"get_mesh"})), mesh);
+        assert_eq!(client.send(json!({"command":"history"})), history);
+    }
+    assert_eq!(client.send(json!({"command":"inspect"})), before);
+    assert_eq!(client.send(json!({"command":"get_mesh"})), mesh);
+    assert_eq!(client.send(json!({"command":"history"})), history);
+    assert_eq!(
+        client.send(json!({"command":"precise_begin","expected_revision":1}))["ok"],
+        true
+    );
+    let rejected = client
+        .send(json!({"command":"derive_quality_lod","expected_revision":1,"options":options}));
+    assert_eq!(rejected["ok"], false, "{rejected}");
+    assert!(rejected.to_string().contains("precise document active"));
+}
+
+#[test]
+fn quality_lod_export_is_guarded_no_clobber_and_preserves_source() {
+    let root = std::env::temp_dir().join(format!(
+        "mesh-quality-export-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    let mut client = Client::reference();
+    assert_eq!(client.send(json!({"command":"apply","request_id":"export-box","expected_revision":0,"commands":box_commands()}))["ok"], true);
+    let before = client.send(json!({"command":"inspect"}));
+    let mesh = client.send(json!({"command":"get_mesh"}));
+    let history = client.send(json!({"command":"history"}));
+    let options = json!({"pipeline":{"target_triangles":12,"max_error":1.0,"lod":{"method":"qem"},"limits":{"minimum_triangle_shape":0.0}},"export":{}});
+    let path = root.join("accepted.glb");
+    let request =
+        json!({"command":"export_quality_lod","expected_revision":1,"path":path,"options":options});
+    let description =
+        client.send(json!({"command":"describe_command","command_name":"export_quality_lod"}));
+    assert_eq!(description["result"]["execution"]["writes_file"], true);
+    assert!(description["result"]["result_payload_schema"]["properties"]["result"].is_object());
+    assert!(
+        client
+            .send(json!({"command":"schema"}))
+            .to_string()
+            .contains("QualityLodExportOptions")
+    );
+    for revision in [json!(1.0), json!("1")] {
+        let malformed = root.join("malformed.glb");
+        assert_eq!(client.send(json!({"command":"export_quality_lod","expected_revision":revision,"path":malformed,"options":options}))["ok"], false);
+        assert!(!malformed.exists());
+    }
+    let response = client.send(request.clone());
+    assert_eq!(response["ok"], true, "{response}");
+    assert_eq!(response["result"]["exported"], true, "{response}");
+    assert_eq!(response["result"]["document_changed"], false);
+    let bytes = std::fs::read(&path).unwrap();
+    assert_eq!(&bytes[..4], b"glTF");
+    assert_eq!(response["result"]["bytes_written"], bytes.len());
+    assert!(response["result"]["result"].get("bytes").is_none());
+    assert_eq!(
+        client.send(json!({"command":"verify_export","request":{"checker":"glb","path":path}}))["ok"],
+        true
+    );
+    assert_eq!(client.send(request)["ok"], false);
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    let sentinel = root.join("sentinel.glb");
+    std::fs::write(&sentinel, b"keep").unwrap();
+    assert_eq!(client.send(json!({"command":"export_quality_lod","expected_revision":1,"path":sentinel,"options":options}))["ok"], false);
+    assert_eq!(std::fs::read(&sentinel).unwrap(), b"keep");
+    #[cfg(unix)]
+    {
+        let link = root.join("dangling.glb");
+        std::os::unix::fs::symlink(root.join("absent"), &link).unwrap();
+        assert_eq!(client.send(json!({"command":"export_quality_lod","expected_revision":1,"path":link,"options":options}))["ok"], false);
+        assert!(
+            std::fs::symlink_metadata(link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+    }
+    for (revision, target, name, ok) in [(0, 12, "stale.glb", false), (1, 1, "rejected.glb", true)]
+    {
+        let path = root.join(name);
+        let mut options = options.clone();
+        options["pipeline"]["target_triangles"] = json!(target);
+        let response = client.send(json!({"command":"export_quality_lod","expected_revision":revision,"path":path,"options":options}));
+        assert_eq!(response["ok"], ok, "{response}");
+        if ok {
+            assert_eq!(response["result"]["exported"], false);
+            assert!(response["result"]["path"].is_null());
+            assert_eq!(response["result"]["bytes_written"], 0);
+        }
+        assert!(!path.exists());
+    }
+    let missing = root.join("missing/model.glb");
+    assert_eq!(client.send(json!({"command":"export_quality_lod","expected_revision":1,"path":missing,"options":options}))["ok"], false);
+    assert!(!missing.exists());
+    assert!(std::fs::read_dir(&root).unwrap().all(|entry| {
+        !entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".mesh-quality-export")
+    }));
+    assert_eq!(client.send(json!({"command":"inspect"})), before);
+    assert_eq!(client.send(json!({"command":"get_mesh"})), mesh);
+    assert_eq!(client.send(json!({"command":"history"})), history);
+    assert_eq!(
+        client.send(json!({"command":"precise_begin","expected_revision":1}))["ok"],
+        true
+    );
+    let precise = root.join("precise.glb");
+    assert_eq!(client.send(json!({"command":"export_quality_lod","expected_revision":1,"path":precise,"options":options}))["ok"], false);
+    assert!(!precise.exists());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn triangle_quality_repair_is_guarded_read_only_and_bounded() {
+    let mut client = Client::reference();
+    assert_eq!(client.send(json!({"command":"apply","request_id":"triangle-repair-box","expected_revision":0,"commands":box_commands()}))["ok"], true);
+    let before = client.send(json!({"command":"inspect"}));
+    let mesh = client.send(json!({"command":"get_mesh"}));
+    let history = client.send(json!({"command":"history"}));
+    let description =
+        client.send(json!({"command":"describe_command","command_name":"repair_triangle_quality"}));
+    assert_eq!(description["ok"], true, "{description}");
+    assert_eq!(description["result"]["execution"]["read_only"], true);
+    assert!(description["result"]["result_payload_schema"]["properties"]["result"].is_object());
+    let schema = client.send(json!({"command":"schema"}));
+    assert!(
+        schema["result"]["schemas"]["triangle_quality_repair_options"].is_object(),
+        "{schema}"
+    );
+    let options = json!({"limits":{"minimum_triangle_shape":0.0}});
+    assert_eq!(
+        client.send(
+            json!({"command":"repair_triangle_quality","expected_revision":0,"options":options})
+        )["ok"],
+        false
+    );
+    assert_eq!(
+        client.send(json!({"command":"repair_triangle_quality","options":options}))["ok"],
+        false
+    );
+    let repaired = client
+        .send(json!({"command":"repair_triangle_quality","expected_revision":1,"options":options}));
+    assert_eq!(repaired["ok"], true, "{repaired}");
+    assert_eq!(repaired["result"]["read_only"], true);
+    assert_eq!(repaired["result"]["published"], false);
+    assert_eq!(repaired["result"]["revision"], 1);
+    assert_eq!(repaired["result"]["result"]["success"], true);
+    assert_eq!(repaired["result"]["result"]["changed"], false);
+    let failed = client.send(json!({"command":"repair_triangle_quality","expected_revision":1,"options":{"limits":{"minimum_triangle_shape":1.0},"max_flips":1,"max_attempts":1}}));
+    assert_eq!(failed["ok"], true, "{failed}");
+    assert_eq!(failed["result"]["result"]["success"], false);
+    assert!(failed["result"]["result"]["attempts"].as_u64().unwrap() <= 1);
+    assert_eq!(client.send(json!({"command":"inspect"})), before);
+    assert_eq!(client.send(json!({"command":"get_mesh"})), mesh);
+    assert_eq!(client.send(json!({"command":"history"})), history);
+    assert_eq!(
+        client.send(json!({"command":"precise_begin","expected_revision":1}))["ok"],
+        true
+    );
+    let rejected = client
+        .send(json!({"command":"repair_triangle_quality","expected_revision":1,"options":options}));
+    assert_eq!(rejected["ok"], false, "{rejected}");
+    assert!(rejected.to_string().contains("precise document active"));
+}
+
+#[test]
+fn quality_lod_optional_triangle_stage_accepts_same_count_panel_and_exports() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../artifacts/local")
+        .join(format!(
+            "cli-triangle-pipeline-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+    std::fs::create_dir_all(&root).unwrap();
+    let source: mesh_model::PolyMesh = serde_json::from_str(include_str!(
+        "../../../artifacts/triangle-quality-repair/source.json"
+    ))
+    .unwrap();
+    let checkpoint = root.join("panel.mesh.json");
+    mesh_document::Document::new(source)
+        .unwrap()
+        .save(&checkpoint)
+        .unwrap();
+    let mut client = Client::reference();
+    let loaded = client.send(json!({"command":"load","path":checkpoint,"expected_revision":0}));
+    assert_eq!(loaded["ok"], true, "{loaded}");
+    let before = client.send(json!({"command":"inspect"}));
+    let revision = before["result"]["revision"].clone();
+    let mesh = client.send(json!({"command":"get_mesh"}));
+    let history = client.send(json!({"command":"history"}));
+    let options = json!({"target_triangles":2,"max_error":0.0,"lod":{"method":"qem"},
+        "limits":{"minimum_triangle_shape":0.3},"triangle_repair":{}});
+    for command in ["derive_quality_lod", "export_quality_lod"] {
+        let discovery = client.send(json!({"command":"describe_command","command_name":command}));
+        assert!(
+            discovery["result"]["execution"]["triangle_repair"].is_object(),
+            "{discovery}"
+        );
+        assert!(
+            discovery
+                .to_string()
+                .contains("TriangleQualityRepairBudget")
+        );
+    }
+    let capabilities = client.send(json!({"command":"capabilities"}));
+    assert!(capabilities.to_string().contains("options.triangle_repair"));
+    let schema = client.send(json!({"command":"schema"}));
+    assert!(schema.to_string().contains("TriangleQualityRepairBudget"));
+    let mut legacy = options.clone();
+    legacy.as_object_mut().unwrap().remove("triangle_repair");
+    let rejected = client.send(
+        json!({"command":"derive_quality_lod","expected_revision":revision,"options":legacy}),
+    );
+    assert_eq!(
+        rejected["result"]["result"]["accepted"], false,
+        "{rejected}"
+    );
+    assert!(rejected["result"]["result"]["triangle_repair"].is_null());
+    let derived = client.send(
+        json!({"command":"derive_quality_lod","expected_revision":revision,"options":options}),
+    );
+    assert_eq!(derived["ok"], true, "{derived}");
+    assert_eq!(derived["result"]["result"]["accepted"], true, "{derived}");
+    assert_eq!(derived["result"]["result"]["triangle_repair"]["flips"], 1);
+    assert_eq!(
+        derived["result"]["result"]["triangle_repair"]["mesh"]["faces"]
+            .as_object()
+            .unwrap()
+            .len(),
+        2
+    );
+    for invalid in [
+        json!({"limits":{"minimum_triangle_shape":0.0}}),
+        json!({"max_flips":257}),
+        json!({"max_attempts":4097}),
+    ] {
+        let mut bad = options.clone();
+        bad["triangle_repair"] = invalid;
+        let response = client.send(
+            json!({"command":"derive_quality_lod","expected_revision":revision,"options":bad}),
+        );
+        assert_eq!(response["ok"], false, "{response}");
+    }
+    let stale = client
+        .send(json!({"command":"derive_quality_lod","expected_revision":999,"options":options}));
+    assert_eq!(stale["ok"], false);
+    let path = root.join("accepted.glb");
+    let exported = client.send(
+        json!({"command":"export_quality_lod","expected_revision":revision,
+        "path":path,"options":{"pipeline":options,"export":{}}}),
+    );
+    assert_eq!(exported["ok"], true, "{exported}");
+    assert_eq!(exported["result"]["exported"], true, "{exported}");
+    assert_eq!(
+        exported["result"]["result"]["export_fidelity"]["passed"],
+        true
+    );
+    for category in ["tangent", "tangent_space", "material_properties"] {
+        assert_eq!(
+            exported["result"]["result"]["export_fidelity"]["mismatches"][category], 0,
+            "{exported}"
+        );
+    }
+    assert_eq!(&std::fs::read(path).unwrap()[..4], b"glTF");
+    let path = root.join("rejected.glb");
+    let mut disabled = options.clone();
+    disabled["triangle_repair"] = json!({"max_flips":0});
+    let rejected = client.send(
+        json!({"command":"export_quality_lod","expected_revision":revision,
+        "path":path,"options":{"pipeline":disabled,"export":{}}}),
+    );
+    assert_eq!(rejected["ok"], true, "{rejected}");
+    assert_eq!(rejected["result"]["exported"], false, "{rejected}");
+    assert!(rejected["result"]["result"]["export_fidelity"].is_null());
+    assert!(!path.exists());
+    assert_eq!(client.send(json!({"command":"inspect"})), before);
+    assert_eq!(client.send(json!({"command":"get_mesh"})), mesh);
+    assert_eq!(client.send(json!({"command":"history"})), history);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[path = "cli/inset_perforated_surface_region.rs"]
+mod inset_perforated_surface_region;
+
+#[path = "cli/attributed_boolean_solid.rs"]
+mod attributed_boolean_solid;
+
+#[path = "cli/copy_face_region.rs"]
+mod copy_face_region;

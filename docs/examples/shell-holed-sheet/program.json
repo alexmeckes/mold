@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "parameters": {
+    "thickness": {
+      "value": 0.25,
+      "min": 0.125,
+      "max": 0.5
+    },
+    "rim_width": {
+      "value": 0.0625,
+      "min": 0.03125,
+      "max": 0.125
+    }
+  },
+  "steps": [
+    {
+      "name": "panel",
+      "action": {
+        "kind": "profile",
+        "outer": {
+          "kind": "rectangle",
+          "center": [
+            0,
+            0
+          ],
+          "size": [
+            8,
+            5
+          ]
+        },
+        "holes": [
+          {
+            "name": "switch",
+            "shape": {
+              "kind": "rectangle",
+              "center": [
+                -2,
+                0
+              ],
+              "size": [
+                2,
+                1
+              ]
+            }
+          },
+          {
+            "name": "lead",
+            "shape": {
+              "kind": "rectangle",
+              "center": [
+                2,
+                0
+              ],
+              "size": [
+                1,
+                1
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "case",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "panel",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "shell_holed_sheet",
+          "params": {
+            "thickness": {
+              "parameter": "thickness"
+            },
+            "material": 7,
+            "rim": {
+              "kind": "round",
+              "width": {
+                "parameter": "rim_width"
+              },
+              "segments": 3
+            }
+          }
+        }
+      }
+    }
+  ]
+}

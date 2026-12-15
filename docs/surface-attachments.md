@@ -2,7 +2,7 @@
 
 `surface_attach` copies complete vertex-connected source components onto a separate named face selection in the current document. It reprojects 1–16 explicit sample origins every regeneration; no contact coordinates are baked. Projection only queries the selected target triangles, never another document mesh. The selected target must triangulate to 1–2048 triangles. Coordinates, maximum distance, source anchor and normal offset use document model units.
 
-The rigid frame maps `source_up` to the chosen oriented surface normal. `source_forward` is projected perpendicular to source up; `target_forward` is projected perpendicular to each contact normal. Zero or parallel axes reject. `normal_policy` explicitly chooses `hit_triangle` or crease-aware `interpolated_smooth`; `ambiguity` chooses `reject` or deterministic `canonical`. Triangle and normal provenance, barycentrics and ambiguity are reported.
+The rigid frame maps `source_up` to the chosen oriented surface normal. `source_forward` is projected perpendicular to source up; `target_forward` is projected perpendicular to each contact normal. Zero or parallel axes reject. Choose `hit_triangle` for the intersected facet, `interpolated_smooth` for the crease-aware shading normal, or `logical_face` for the oriented area normal of the polygon, including its holes. `ambiguity` chooses `reject` or deterministic `canonical`. Triangle and normal provenance, barycentrics and ambiguity are reported.
 
 Example program edit (the earlier step output `shell.faces` is the target; the edit target independently selects the complete fastener):
 

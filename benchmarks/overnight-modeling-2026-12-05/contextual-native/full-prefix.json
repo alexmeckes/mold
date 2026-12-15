@@ -1,0 +1,37 @@
+{
+  "scope": "current full-prefix small control; unchanged native load/validation",
+  "executor": "explicit-reference",
+  "order": "alternating paired baseline/candidate",
+  "warmups": 1,
+  "repeats": 5,
+  "binary_sha256": {
+    "baseline": "43f8aada607c0770f519549db8be512797d47e39ed21ff938de5cd4dcb5bf9b9",
+    "candidate": "cac90c4d313cf42a17d1a637d16ff2d6317b4f61360d0d480f6e7f8ecabf5206"
+  },
+  "native_sha256": "453030c544f0d30d9973c580562b21efe81bcb34cde7da8c91eaae968aae1293",
+  "capability_count": 140,
+  "serialized_rows_skipped_by_design": true,
+  "response_sha256": "74efccd282f2585912de3f497cc28d679edc58f424d819f5304f4b05a9a64f05",
+  "get_mesh_sha256": "5e24872b20c65922d8082faca6fceaa600eb825ecaa4cafccaba152f0117c4b4",
+  "samples_ns": {
+    "baseline": [
+      264916,
+      209750,
+      185041,
+      174791,
+      205625
+    ],
+    "candidate": [
+      215667,
+      197667,
+      172875,
+      251959,
+      196125
+    ]
+  },
+  "median_ms": {
+    "baseline": 0.205625,
+    "candidate": 0.197667
+  },
+  "candidate_over_baseline": 0.9612984802431611
+}

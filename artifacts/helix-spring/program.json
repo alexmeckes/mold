@@ -1,0 +1,83 @@
+{
+  "parameters": {
+    "pitch": {
+      "max": 0.6,
+      "min": 0.2,
+      "value": 0.45
+    }
+  },
+  "steps": [
+    {
+      "action": {
+        "kind": "define_helix",
+        "left_handed": false,
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pitch": {
+          "offset": 0.0,
+          "parameter": "pitch",
+          "scale": 1.0
+        },
+        "radius": 0.5,
+        "segments_per_turn": 12,
+        "turns": 4.0
+      },
+      "name": "coil"
+    },
+    {
+      "action": {
+        "holes": [],
+        "kind": "define_profile",
+        "outer": {
+          "center": [
+            0.0,
+            0.0
+          ],
+          "kind": "circle",
+          "radius": 0.05,
+          "segments": 12
+        }
+      },
+      "name": "wire"
+    },
+    {
+      "action": {
+        "capped": true,
+        "kind": "sweep_path_resources",
+        "material": 0,
+        "path": "coil",
+        "profile": "wire",
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "name": "spring"
+    },
+    {
+      "action": {
+        "kind": "edit",
+        "operation": {
+          "kind": "set_face_shading",
+          "shading": "smooth"
+        },
+        "target": {
+          "entity_kind": "face",
+          "max_count": 1152,
+          "min_count": 1152,
+          "source": {
+            "kind": "output",
+            "role": "outer_walls",
+            "step": "spring"
+          }
+        }
+      },
+      "name": "finish"
+    }
+  ],
+  "version": 1
+}

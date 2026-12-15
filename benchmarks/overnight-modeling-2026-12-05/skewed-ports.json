@@ -1,0 +1,38 @@
+{
+  "explicit-reference": {
+    "components": 1,
+    "observed_volume": 5.5400390625,
+    "analytic_volume": 5.5400390625,
+    "through_bores": 2,
+    "bridge_ray_height": 0.625,
+    "face_corners": [
+      16,
+      4,
+      4
+    ],
+    "original_vertices_unchanged": 48,
+    "original_edges_unchanged": 86,
+    "original_faces_unchanged": 37,
+    "euler_characteristic": -2,
+    "one_ulp_warp_rejected": true,
+    "native_reopen_exact": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "components": 1,
+    "observed_volume": 5.5400390625,
+    "analytic_volume": 5.5400390625,
+    "through_bores": 2,
+    "bridge_ray_height": 0.625,
+    "face_corners": [
+      16,
+      4,
+      4
+    ],
+    "original_vertices_unchanged": 48,
+    "original_edges_unchanged": 86,
+    "original_faces_unchanged": 37,
+    "euler_characteristic": -2,
+    "one_ulp_warp_rejected": true,
+    "native_reopen_exact": true
+  }
+}

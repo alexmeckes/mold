@@ -1,0 +1,313 @@
+{
+  "executor": "cpu_diagnostic",
+  "warmups_per_operation": 1,
+  "order": "alternating paired baseline/candidate",
+  "repeats": 5,
+  "policy": "unchanged default quality options; unchanged full contact audit",
+  "binary_sha256": {
+    "baseline": "cac90c4d313cf42a17d1a637d16ff2d6317b4f61360d0d480f6e7f8ecabf5206",
+    "candidate": "50b5d99e54f89f557e376e3052a4eefc576607f2daecd8a072394b1c09ed7b01"
+  },
+  "fixtures": [
+    {
+      "source": {
+        "name": "forearm",
+        "mesh": "artifacts/agent-workflow/baseline/reference/forearm_housing/grader-final.mesh.json",
+        "mesh_sha256": "d533bd908a0fb9d2c2d0638f84029a7d4f54ba93b2d048c75fee88ad732e3d6e",
+        "native": "artifacts/agent-workflow/baseline/reference/forearm_housing/continuation.native.json.gz",
+        "native_sha256": "75997839c58d1bd3138edc2fb2b62d555b87b3c137fbca00fb76be600d173347",
+        "native_json_sha256": "145229795a6d6d676e07974bf935ecfa09b0acbb283a19626402014b81c09a15",
+        "revision": 5,
+        "quads": 52,
+        "mesh_fnv1a64": "a7c5dc7c0a9dd3d6"
+      },
+      "operations": {
+        "current_mesh_quality": {
+          "request": {
+            "command": "inspect_mesh_quality",
+            "expected_revision": 5,
+            "options": {}
+          },
+          "response_sha256": "96d20f02247c29f3457d45946606cedb2550784ae6452952d7a63056d7f2bf5c",
+          "samples_ns": {
+            "baseline": [
+              576083,
+              549709,
+              509959,
+              533917,
+              487916
+            ],
+            "candidate": [
+              436667,
+              550792,
+              450917,
+              514791,
+              543292
+            ]
+          },
+          "median_ms": {
+            "baseline": 0.533917,
+            "candidate": 0.514791
+          },
+          "candidate_over_baseline": 0.964177952752956
+        },
+        "native_load_with_retained_history": {
+          "request": {
+            "command": "load",
+            "expected_revision": 5,
+            "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/selection-lookup-native/retained/forearm/frozen.native.json",
+            "detail": "compact"
+          },
+          "response_sha256": "b5b966eef43ec9191ad6f8f8bd3b930521fbe2ff49f76eb73bfabe5168923677",
+          "samples_ns": {
+            "baseline": [
+              24676209,
+              25037750,
+              25342250,
+              25524084,
+              25593209
+            ],
+            "candidate": [
+              18943458,
+              19479833,
+              19736125,
+              20701417,
+              19598791
+            ]
+          },
+          "median_ms": {
+            "baseline": 25.34225,
+            "candidate": 19.598791
+          },
+          "candidate_over_baseline": 0.7733642829661928
+        }
+      },
+      "final_get_mesh_sha256": "18271ead0f7d87b8bf6d867d667ca41ad524d4d0d0b7b2598c68509ccdd9129f"
+    },
+    {
+      "source": {
+        "name": "head",
+        "mesh": "artifacts/agent-workflow/baseline/reference/head/grader-final.mesh.json",
+        "mesh_sha256": "ad37e5f1494e30619875f897f7b8297570798e99a28a7db06354057b903f5fa4",
+        "native": "artifacts/agent-workflow/baseline/reference/head/continuation.native.json.gz",
+        "native_sha256": "b51453088ee862ec03ede36ab5c7698c6de4a0b72711992c0c531b891eba32a4",
+        "native_json_sha256": "7c0a0a0b2edb917e9ff3ef3bd0554826e8ed2d5cbfa7b2e1293b0ebbc19e2a03",
+        "revision": 24,
+        "quads": 86,
+        "mesh_fnv1a64": "7a1c9ac353670e54"
+      },
+      "operations": {
+        "current_mesh_quality": {
+          "request": {
+            "command": "inspect_mesh_quality",
+            "expected_revision": 24,
+            "options": {}
+          },
+          "response_sha256": "5e044db302047ca36d4a97aba2d4d52befc0776e7e181d9c3684a145b3012843",
+          "samples_ns": {
+            "baseline": [
+              458375,
+              431667,
+              411459,
+              406334,
+              383250
+            ],
+            "candidate": [
+              448417,
+              442833,
+              405000,
+              405958,
+              387625
+            ]
+          },
+          "median_ms": {
+            "baseline": 0.411459,
+            "candidate": 0.405958
+          },
+          "candidate_over_baseline": 0.9866305026746285
+        },
+        "native_load_with_retained_history": {
+          "request": {
+            "command": "load",
+            "expected_revision": 24,
+            "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/selection-lookup-native/retained/head/frozen.native.json",
+            "detail": "compact"
+          },
+          "response_sha256": "62cefd341c7e018a6a7c81bcc2a9f05bee146948450881068949c5ac302c8c1f",
+          "samples_ns": {
+            "baseline": [
+              63570250,
+              62681125,
+              63104292,
+              62514542,
+              63028750
+            ],
+            "candidate": [
+              50643916,
+              51761750,
+              49941667,
+              51745791,
+              50407875
+            ]
+          },
+          "median_ms": {
+            "baseline": 63.02875,
+            "candidate": 50.643916
+          },
+          "candidate_over_baseline": 0.8035050036689605
+        }
+      },
+      "final_get_mesh_sha256": "103940eef8caf92991271df9132f11c9fa5fc68b24ea2662fc7f75e285479cf8"
+    },
+    {
+      "source": {
+        "name": "doorway",
+        "mesh": "artifacts/agent-workflow/baseline/reference/scifi_doorway/grader-final.mesh.json",
+        "mesh_sha256": "3c83664ca5961f430b21f1bcb8299f6ed851096abe33a50f9e9f6cdad39fbd6b",
+        "native": "artifacts/agent-workflow/baseline/reference/scifi_doorway/continuation.native.json.gz",
+        "native_sha256": "d99ac1811934294f95044f5bd8defcbda6f630ae0e22202e44c40ee286ff9e56",
+        "native_json_sha256": "176019bf9f9cdce6d312bdfdc7632afcbdad21c5e9cca2509d3990632bed9f3c",
+        "revision": 5,
+        "quads": 128,
+        "mesh_fnv1a64": "aa035b4959ef5cb3"
+      },
+      "operations": {
+        "current_mesh_quality": {
+          "request": {
+            "command": "inspect_mesh_quality",
+            "expected_revision": 5,
+            "options": {}
+          },
+          "response_sha256": "bb9d6ebb9b57baacdcbd4158ed9df7447201dc4a6fe0a7306a70edce3ec46a26",
+          "samples_ns": {
+            "baseline": [
+              713458,
+              736000,
+              672291,
+              632833,
+              645500
+            ],
+            "candidate": [
+              680417,
+              672125,
+              653292,
+              627500,
+              666000
+            ]
+          },
+          "median_ms": {
+            "baseline": 0.672291,
+            "candidate": 0.666
+          },
+          "candidate_over_baseline": 0.9906424450126509
+        },
+        "native_load_with_retained_history": {
+          "request": {
+            "command": "load",
+            "expected_revision": 5,
+            "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/selection-lookup-native/retained/doorway/frozen.native.json",
+            "detail": "compact"
+          },
+          "response_sha256": "365b2065d93b0fe24dab4e1a7c07efdff5a8a8ad02635697852fd973f8be6c39",
+          "samples_ns": {
+            "baseline": [
+              35206959,
+              33777375,
+              33984917,
+              34089750,
+              33770541
+            ],
+            "candidate": [
+              27009542,
+              26904625,
+              26116417,
+              26667000,
+              26731833
+            ]
+          },
+          "median_ms": {
+            "baseline": 33.984917,
+            "candidate": 26.731833
+          },
+          "candidate_over_baseline": 0.7865793228213563
+        }
+      },
+      "final_get_mesh_sha256": "08952084c033229b422c93c17825244828ef8301d7484baec8a87c61b77e0758"
+    },
+    {
+      "source": {
+        "name": "head1376",
+        "mesh": "artifacts/subdivision-topology-tools/head-final/reference/head-smooth-level-2-mesh.json",
+        "mesh_sha256": "0d6bca0bc98419b6b1fc967447d2a3306ecf2a05962e3da55be24de3fe7a0003",
+        "native": "artifacts/subdivision-topology-tools/head-final/reference/head-smooth-level-2.native.json",
+        "native_sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+        "native_json_sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+        "revision": 27,
+        "quads": 1376,
+        "mesh_fnv1a64": "f425c574a366241f"
+      },
+      "operations": {
+        "current_mesh_quality": {
+          "request": {
+            "command": "inspect_mesh_quality",
+            "expected_revision": 27,
+            "options": {}
+          },
+          "response_sha256": "94800c0f2d4c40420a01b92f1a64bb34ba2c6ab030e380b121c205fe84f9c08d",
+          "samples_ns": {
+            "baseline": [
+              5051292,
+              4956750,
+              5011666,
+              4865917,
+              4870834
+            ],
+            "candidate": [
+              4979167,
+              5009875,
+              4913083,
+              5351250,
+              4979916
+            ]
+          },
+          "median_ms": {
+            "baseline": 4.95675,
+            "candidate": 4.979916
+          },
+          "candidate_over_baseline": 1.0046736268724465
+        },
+        "native_load_with_retained_history": {
+          "request": {
+            "command": "load",
+            "expected_revision": 27,
+            "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/selection-lookup-native/retained/head1376/frozen.native.json",
+            "detail": "compact"
+          },
+          "response_sha256": "96d726d2f848e53e2edff4a816a691137499cf8c809c0989101139c26b4db4dd",
+          "samples_ns": {
+            "baseline": [
+              167790458,
+              166333416,
+              168136666,
+              169191000,
+              165748667
+            ],
+            "candidate": [
+              117163708,
+              118902125,
+              119831917,
+              118067125,
+              118477292
+            ]
+          },
+          "median_ms": {
+            "baseline": 167.790458,
+            "candidate": 118.477292
+          },
+          "candidate_over_baseline": 0.7061026795695379
+        }
+      },
+      "final_get_mesh_sha256": "e3c95478c295cb9bfc3d148bbd6315d24adf14609442a57558ce5ee6a9b53233"
+    }
+  ]
+}

@@ -1,0 +1,1004 @@
+{
+  "version": 1,
+  "parameters": {
+    "warp": {
+      "value": 1,
+      "min": 0.5,
+      "max": 1
+    },
+    "width": {
+      "value": 0.0625,
+      "min": 0.03125,
+      "max": 0.125
+    },
+    "depth": {
+      "value": 0,
+      "min": -0.03125,
+      "max": 0.03125
+    }
+  },
+  "steps": [
+    {
+      "name": "armor",
+      "action": {
+        "kind": "indexed_surface",
+        "params": {
+          "positions": [
+            [
+              -2.5,
+              -1.5,
+              {
+                "parameter": "warp",
+                "scale": 0.46875
+              }
+            ],
+            [
+              -1.5,
+              -1.5,
+              {
+                "parameter": "warp",
+                "scale": 0.28125
+              }
+            ],
+            [
+              -0.5,
+              -1.5,
+              {
+                "parameter": "warp",
+                "scale": 0.09375
+              }
+            ],
+            [
+              0.5,
+              -1.5,
+              {
+                "parameter": "warp",
+                "scale": -0.09375
+              }
+            ],
+            [
+              1.5,
+              -1.5,
+              {
+                "parameter": "warp",
+                "scale": -0.28125
+              }
+            ],
+            [
+              2.5,
+              -1.5,
+              {
+                "parameter": "warp",
+                "scale": -0.46875
+              }
+            ],
+            [
+              -2.5,
+              -0.5,
+              {
+                "parameter": "warp",
+                "scale": 0.15625
+              }
+            ],
+            [
+              -1.5,
+              -0.5,
+              {
+                "parameter": "warp",
+                "scale": 0.09375
+              }
+            ],
+            [
+              -0.5,
+              -0.5,
+              {
+                "parameter": "warp",
+                "scale": 0.03125
+              }
+            ],
+            [
+              0.5,
+              -0.5,
+              {
+                "parameter": "warp",
+                "scale": -0.03125
+              }
+            ],
+            [
+              1.5,
+              -0.5,
+              {
+                "parameter": "warp",
+                "scale": -0.09375
+              }
+            ],
+            [
+              2.5,
+              -0.5,
+              {
+                "parameter": "warp",
+                "scale": -0.15625
+              }
+            ],
+            [
+              -2.5,
+              0.5,
+              {
+                "parameter": "warp",
+                "scale": -0.15625
+              }
+            ],
+            [
+              -1.5,
+              0.5,
+              {
+                "parameter": "warp",
+                "scale": -0.09375
+              }
+            ],
+            [
+              -0.5,
+              0.5,
+              {
+                "parameter": "warp",
+                "scale": -0.03125
+              }
+            ],
+            [
+              0.5,
+              0.5,
+              {
+                "parameter": "warp",
+                "scale": 0.03125
+              }
+            ],
+            [
+              1.5,
+              0.5,
+              {
+                "parameter": "warp",
+                "scale": 0.09375
+              }
+            ],
+            [
+              2.5,
+              0.5,
+              {
+                "parameter": "warp",
+                "scale": 0.15625
+              }
+            ],
+            [
+              -2.5,
+              1.5,
+              {
+                "parameter": "warp",
+                "scale": -0.46875
+              }
+            ],
+            [
+              -1.5,
+              1.5,
+              {
+                "parameter": "warp",
+                "scale": -0.28125
+              }
+            ],
+            [
+              -0.5,
+              1.5,
+              {
+                "parameter": "warp",
+                "scale": -0.09375
+              }
+            ],
+            [
+              0.5,
+              1.5,
+              {
+                "parameter": "warp",
+                "scale": 0.09375
+              }
+            ],
+            [
+              1.5,
+              1.5,
+              {
+                "parameter": "warp",
+                "scale": 0.28125
+              }
+            ],
+            [
+              2.5,
+              1.5,
+              {
+                "parameter": "warp",
+                "scale": 0.46875
+              }
+            ],
+            [
+              -2.5,
+              -1.5,
+              -2
+            ],
+            [
+              -1.5,
+              -1.5,
+              -2
+            ],
+            [
+              -0.5,
+              -1.5,
+              -2
+            ],
+            [
+              0.5,
+              -1.5,
+              -2
+            ],
+            [
+              1.5,
+              -1.5,
+              -2
+            ],
+            [
+              2.5,
+              -1.5,
+              -2
+            ],
+            [
+              -2.5,
+              -0.5,
+              -2
+            ],
+            [
+              -1.5,
+              -0.5,
+              -2
+            ],
+            [
+              -0.5,
+              -0.5,
+              -2
+            ],
+            [
+              0.5,
+              -0.5,
+              -2
+            ],
+            [
+              1.5,
+              -0.5,
+              -2
+            ],
+            [
+              2.5,
+              -0.5,
+              -2
+            ],
+            [
+              -2.5,
+              0.5,
+              -2
+            ],
+            [
+              -1.5,
+              0.5,
+              -2
+            ],
+            [
+              -0.5,
+              0.5,
+              -2
+            ],
+            [
+              0.5,
+              0.5,
+              -2
+            ],
+            [
+              1.5,
+              0.5,
+              -2
+            ],
+            [
+              2.5,
+              0.5,
+              -2
+            ],
+            [
+              -2.5,
+              1.5,
+              -2
+            ],
+            [
+              -1.5,
+              1.5,
+              -2
+            ],
+            [
+              -0.5,
+              1.5,
+              -2
+            ],
+            [
+              0.5,
+              1.5,
+              -2
+            ],
+            [
+              1.5,
+              1.5,
+              -2
+            ],
+            [
+              2.5,
+              1.5,
+              -2
+            ]
+          ],
+          "faces": [
+            [
+              0,
+              1,
+              7
+            ],
+            [
+              0,
+              7,
+              6
+            ],
+            [
+              30,
+              31,
+              25,
+              24
+            ],
+            [
+              1,
+              2,
+              8
+            ],
+            [
+              1,
+              8,
+              7
+            ],
+            [
+              31,
+              32,
+              26,
+              25
+            ],
+            [
+              2,
+              3,
+              9
+            ],
+            [
+              2,
+              9,
+              8
+            ],
+            [
+              32,
+              33,
+              27,
+              26
+            ],
+            [
+              3,
+              4,
+              10
+            ],
+            [
+              3,
+              10,
+              9
+            ],
+            [
+              33,
+              34,
+              28,
+              27
+            ],
+            [
+              4,
+              5,
+              11
+            ],
+            [
+              4,
+              11,
+              10
+            ],
+            [
+              34,
+              35,
+              29,
+              28
+            ],
+            [
+              6,
+              7,
+              13
+            ],
+            [
+              6,
+              13,
+              12
+            ],
+            [
+              36,
+              37,
+              31,
+              30
+            ],
+            [
+              8,
+              9,
+              15
+            ],
+            [
+              8,
+              15,
+              14
+            ],
+            [
+              38,
+              39,
+              33,
+              32
+            ],
+            [
+              10,
+              11,
+              17
+            ],
+            [
+              10,
+              17,
+              16
+            ],
+            [
+              40,
+              41,
+              35,
+              34
+            ],
+            [
+              12,
+              13,
+              19
+            ],
+            [
+              12,
+              19,
+              18
+            ],
+            [
+              42,
+              43,
+              37,
+              36
+            ],
+            [
+              13,
+              14,
+              20
+            ],
+            [
+              13,
+              20,
+              19
+            ],
+            [
+              43,
+              44,
+              38,
+              37
+            ],
+            [
+              14,
+              15,
+              21
+            ],
+            [
+              14,
+              21,
+              20
+            ],
+            [
+              44,
+              45,
+              39,
+              38
+            ],
+            [
+              15,
+              16,
+              22
+            ],
+            [
+              15,
+              22,
+              21
+            ],
+            [
+              45,
+              46,
+              40,
+              39
+            ],
+            [
+              16,
+              17,
+              23
+            ],
+            [
+              16,
+              23,
+              22
+            ],
+            [
+              46,
+              47,
+              41,
+              40
+            ],
+            [
+              1,
+              0,
+              24,
+              25
+            ],
+            [
+              0,
+              6,
+              30,
+              24
+            ],
+            [
+              2,
+              1,
+              25,
+              26
+            ],
+            [
+              7,
+              8,
+              32,
+              31
+            ],
+            [
+              3,
+              2,
+              26,
+              27
+            ],
+            [
+              4,
+              3,
+              27,
+              28
+            ],
+            [
+              9,
+              10,
+              34,
+              33
+            ],
+            [
+              5,
+              4,
+              28,
+              29
+            ],
+            [
+              11,
+              5,
+              29,
+              35
+            ],
+            [
+              13,
+              7,
+              31,
+              37
+            ],
+            [
+              6,
+              12,
+              36,
+              30
+            ],
+            [
+              15,
+              9,
+              33,
+              39
+            ],
+            [
+              8,
+              14,
+              38,
+              32
+            ],
+            [
+              17,
+              11,
+              35,
+              41
+            ],
+            [
+              10,
+              16,
+              40,
+              34
+            ],
+            [
+              18,
+              19,
+              43,
+              42
+            ],
+            [
+              12,
+              18,
+              42,
+              36
+            ],
+            [
+              14,
+              13,
+              37,
+              38
+            ],
+            [
+              19,
+              20,
+              44,
+              43
+            ],
+            [
+              20,
+              21,
+              45,
+              44
+            ],
+            [
+              16,
+              15,
+              39,
+              40
+            ],
+            [
+              21,
+              22,
+              46,
+              45
+            ],
+            [
+              23,
+              17,
+              41,
+              47
+            ],
+            [
+              22,
+              23,
+              47,
+              46
+            ]
+          ],
+          "face_groups": {
+            "top": [
+              0,
+              1,
+              3,
+              4,
+              6,
+              7,
+              9,
+              10,
+              12,
+              13,
+              15,
+              16,
+              18,
+              19,
+              21,
+              22,
+              24,
+              25,
+              27,
+              28,
+              30,
+              31,
+              33,
+              34,
+              36,
+              37
+            ],
+            "bottom": [
+              2,
+              5,
+              8,
+              11,
+              14,
+              17,
+              20,
+              23,
+              26,
+              29,
+              32,
+              35,
+              38
+            ],
+            "sensor_walls": [
+              42,
+              48,
+              51,
+              56
+            ],
+            "coolant_walls": [
+              45,
+              50,
+              53,
+              59
+            ]
+          },
+          "coordinate_bound": 8,
+          "max_rounding_error": 0,
+          "material": 13
+        }
+      }
+    },
+    {
+      "name": "roof_uv",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "armor",
+            "role": "group_top"
+          },
+          "entity_kind": "face",
+          "min_count": 26,
+          "max_count": 26
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "projection": {
+              "kind": "planar",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "u": [
+                1,
+                0,
+                0
+              ],
+              "v": [
+                0,
+                1,
+                0
+              ]
+            },
+            "channel": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "field",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "armor",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 63,
+          "max_count": 63
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "projection": {
+              "kind": "planar",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "u": [
+                1,
+                0,
+                0
+              ],
+              "v": [
+                0,
+                1,
+                0
+              ]
+            },
+            "channel": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "paint",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "armor",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 63,
+          "max_count": 63
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.25,
+              0.5,
+              0.75,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "rim",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "armor",
+            "role": "group_top"
+          },
+          "entity_kind": "face",
+          "min_count": 26,
+          "max_count": 26
+        },
+        "operation": {
+          "kind": "inset_perforated_surface_region",
+          "holes": [
+            {
+              "name": "sensor",
+              "target": {
+                "source": {
+                  "kind": "intersection",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "armor",
+                            "role": "group_top"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 26,
+                          "max_count": 26
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 51,
+                      "max_count": 51
+                    },
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "armor",
+                            "role": "group_sensor_walls"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 4,
+                          "max_count": 4
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 12,
+                      "max_count": 12
+                    }
+                  ]
+                },
+                "entity_kind": "edge",
+                "min_count": 4,
+                "max_count": 4
+              }
+            },
+            {
+              "name": "coolant",
+              "target": {
+                "source": {
+                  "kind": "intersection",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "armor",
+                            "role": "group_top"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 26,
+                          "max_count": 26
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 51,
+                      "max_count": 51
+                    },
+                    {
+                      "source": {
+                        "kind": "edges",
+                        "target": {
+                          "source": {
+                            "kind": "output",
+                            "step": "armor",
+                            "role": "group_coolant_walls"
+                          },
+                          "entity_kind": "face",
+                          "min_count": 4,
+                          "max_count": 4
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 12,
+                      "max_count": 12
+                    }
+                  ]
+                },
+                "entity_kind": "edge",
+                "min_count": 4,
+                "max_count": 4
+              }
+            }
+          ],
+          "params": {
+            "direction": [
+              0,
+              0,
+              1
+            ],
+            "rings": [
+              {
+                "width": {
+                  "parameter": "width"
+                },
+                "depth": {
+                  "parameter": "depth"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

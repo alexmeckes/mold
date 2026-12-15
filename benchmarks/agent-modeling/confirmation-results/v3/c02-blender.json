@@ -1,0 +1,214 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T19:52:38.953Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 139362,
+        "cached_input_tokens": 135552,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3000,
+        "reasoning_output_tokens": 342,
+        "total_tokens": 142362
+      },
+      "submitted_utc": "2026-11-05T19:53:36.930Z",
+      "elapsed_seconds": 58.115,
+      "tool_wait_seconds": 4.337
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 58.115,
+    "grade": {
+      "case": "c02",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 60,
+        "triangles": 116,
+        "euler": 2,
+        "volume_m3": 0.25699200000000005,
+        "surface_area_m2": 7.016
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        4964,
+        4964
+      ],
+      "occupancy_probes": 602
+    },
+    "native_reexport_grade": {
+      "case": "c02",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 60,
+        "triangles": 116,
+        "euler": 2,
+        "volume_m3": 0.25699200000000005,
+        "surface_area_m2": 7.016
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        4964,
+        4964
+      ],
+      "occupancy_probes": 602,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "e75943821e1f091b6f1d6fe14af3ae1f0a0777c3bde02bfbcbc4e242b64e08e8",
+      "model.obj": "48ad579406426f1fabafd059d6f5c11ec6db7a6f09396d067af77e86950fdfd6",
+      "initial-reopened.obj": "48ad579406426f1fabafd059d6f5c11ec6db7a6f09396d067af77e86950fdfd6"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T19:53:53.718Z",
+      "tool_calls": 3,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 125452,
+        "cached_input_tokens": 123648,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2015,
+        "reasoning_output_tokens": 68,
+        "total_tokens": 127467
+      },
+      "submitted_utc": "2026-11-05T19:54:32.614Z",
+      "elapsed_seconds": 38.895,
+      "tool_wait_seconds": 4.986
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 38.895,
+    "grade": {
+      "case": "c02",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 60,
+        "triangles": 116,
+        "euler": 2,
+        "volume_m3": 0.25699200000000005,
+        "surface_area_m2": 7.015999999999998
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        4972,
+        4972
+      ],
+      "occupancy_probes": 601
+    },
+    "native_reexport_grade": {
+      "case": "c02",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 60,
+        "triangles": 116,
+        "euler": 2,
+        "volume_m3": 0.25699200000000005,
+        "surface_area_m2": 7.015999999999998
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        4972,
+        4972
+      ],
+      "occupancy_probes": 601,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "2f8cc8ac61d8c31db62b050b3b61fa5d76b99aa378c749bbd30775244da97ba9",
+      "revised.obj": "a6f74a230f92664b703a69c83e22fd7cba01fb0442a510b67abb0c2325de5732",
+      "revised-reopened.obj": "a6f74a230f92664b703a69c83e22fd7cba01fb0442a510b67abb0c2325de5732"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "Open utility shelf": {
+          "vertices": 60,
+          "polygons": 58,
+          "connectivity": "8b9dd7de7e39d3259aa9d2d1571c5b829b40c9ffc249c9ea338e7abe6f04f466",
+          "positions": "07c39fae31785273021715cdbb02b908d2ddb95058aa75092dfa6d11f0a836df",
+          "data": "ShelfBoundary.001",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 60,
+            "polygons": 58,
+            "connectivity": "8b9dd7de7e39d3259aa9d2d1571c5b829b40c9ffc249c9ea338e7abe6f04f466",
+            "positions": "07c39fae31785273021715cdbb02b908d2ddb95058aa75092dfa6d11f0a836df"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "model_identity": "'c02-open-utility-shelf-retained-procedural-v1'",
+            "shelf_parameters": "'{\"base_top\": 0.08, \"height\": 1.2, \"shelf_bottom\": 0.6, \"shelf_top\": 0.66, \"wall_thickness\": 0.08, \"x_max\": 0.5, \"x_min\": -0.5, \"y_max\": 0.3, \"y_min\": -0.3, \"z_min\": 0.0}'",
+            "construction": "'Exact rectilinear union boundary; regenerate_shelf retained in shelf_source.py'",
+            "feature_roles": "'base, back, left side, right side, middle shelf'"
+          }
+        }
+      },
+      {
+        "Open utility shelf": {
+          "vertices": 60,
+          "polygons": 58,
+          "connectivity": "8b9dd7de7e39d3259aa9d2d1571c5b829b40c9ffc249c9ea338e7abe6f04f466",
+          "positions": "a5f78ef327798336b818ee2c85710dc31182549ffa1cfe081360487faa5dca7c",
+          "data": "ShelfBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 60,
+            "polygons": 58,
+            "connectivity": "8b9dd7de7e39d3259aa9d2d1571c5b829b40c9ffc249c9ea338e7abe6f04f466",
+            "positions": "a5f78ef327798336b818ee2c85710dc31182549ffa1cfe081360487faa5dca7c"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "model_identity": "'c02-open-utility-shelf-retained-procedural-v1'",
+            "shelf_parameters": "'{\"base_top\": 0.08, \"height\": 1.2, \"shelf_bottom\": 0.72, \"shelf_top\": 0.78, \"wall_thickness\": 0.08, \"x_max\": 0.5, \"x_min\": -0.5, \"y_max\": 0.3, \"y_min\": -0.3, \"z_min\": 0.0}'",
+            "construction": "'Exact rectilinear union boundary; regenerate_shelf retained in shelf_source.py'",
+            "feature_roles": "'base, back, left side, right side, middle shelf'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

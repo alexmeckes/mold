@@ -1,0 +1,7 @@
+{"command":"describe_operation","operation":"cut_surface_loop"}
+{"command":"apply","request_id":"surface-loop","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"top":{"value":0.25,"min":0.125,"max":0.5}},"steps":[{"name":"sheet","action":{"kind":"plane","size":[2,2]}},{"name":"cut","action":{"kind":"edit","target":{"source":{"kind":"output","step":"sheet","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"cut_surface_loop","points":[[-0.5,-0.5,0],[0.5,-0.5,0],[0.5,{"parameter":"top"},0],[-0.5,{"parameter":"top"},0],[-0.5,-0.5,0]]}}}]}}]}
+{"command":"resolve","name":"cut.inside"}
+{"command":"resolve","name":"cut.outside"}
+{"command":"resolve","name":"cut.edges.boundary"}
+{"command":"apply","request_id":"surface-loop-reshape","expected_revision":1,"commands":[{"command":"set_parameters","values":{"top":0.5}}]}
+{"command":"inspect"}

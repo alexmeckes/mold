@@ -1,0 +1,129 @@
+{
+  "completed_wall_ns": 1796531494413780000,
+  "executor": "same CPU reference",
+  "parity": "canonical byte equality after removing document_id/token/checksum only; mesh/outputs/history/diagnostics all retained",
+  "timing_boundary": "time.perf_counter_ns immediately before stdin write/flush through complete stdout line; JSON decode and parity outside boundary; warmup/setup separate",
+  "cpu_scope": "wait4 whole per-process CPU, including setup/warmup/JSON; not attributed per request",
+  "cases": {
+    "dense129_batch": {
+      "baseline": {
+        "median_wall_ns": 3025458.0,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 1472062.5,
+        "samples": 16
+      }
+    },
+    "dense129_empty": {
+      "baseline": {
+        "median_wall_ns": 2952958.0,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 1404999.5,
+        "samples": 16
+      }
+    },
+    "dense129_late_invalid": {
+      "baseline": {
+        "median_wall_ns": 2975979.5,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 1431354.5,
+        "samples": 16
+      }
+    },
+    "dense129_singleton": {
+      "baseline": {
+        "median_wall_ns": 2976812.0,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 1416853.5,
+        "samples": 16
+      }
+    },
+    "dense257_batch": {
+      "baseline": {
+        "median_wall_ns": 12172208.5,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 5835813.0,
+        "samples": 16
+      }
+    },
+    "dense257_empty": {
+      "baseline": {
+        "median_wall_ns": 12153125.0,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 5700208.5,
+        "samples": 16
+      }
+    },
+    "dense257_late_invalid": {
+      "baseline": {
+        "median_wall_ns": 12065896.0,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 5704333.5,
+        "samples": 16
+      }
+    },
+    "dense257_singleton": {
+      "baseline": {
+        "median_wall_ns": 11915708.5,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 5762749.5,
+        "samples": 16
+      }
+    },
+    "invalid_path": {
+      "baseline": {
+        "median_wall_ns": 41000.0,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 39479.0,
+        "samples": 16
+      }
+    },
+    "seeded_document_batch": {
+      "baseline": {
+        "median_wall_ns": 509458.5,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 363458.0,
+        "samples": 16
+      }
+    },
+    "two_rail_prepare": {
+      "baseline": {
+        "median_wall_ns": 9539146.0,
+        "samples": 16
+      },
+      "candidate": {
+        "median_wall_ns": 9266104.5,
+        "samples": 16
+      }
+    }
+  },
+  "measured_blocks_per_binary": 4,
+  "differential_validation_cases": {
+    "success": 210,
+    "rejection": 109,
+    "original_implementation_fnv1a64": "486ad178b5d9d20e"
+  },
+  "binary_sha256": {
+    "baseline": "8c7cc3bd29362d222c99cc4902bf7ce93dad312b3061c65e04c84c252e0383cb",
+    "candidate": "29db147e8ea6e10b7b75b01f8aed66f5df67b6cde558000412d0ebee566f7bf7"
+  }
+}

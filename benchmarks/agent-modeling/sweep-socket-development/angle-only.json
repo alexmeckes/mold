@@ -1,0 +1,209 @@
+{
+  "driver": "scripts/review_arc_socket_edits.py",
+  "cli_sha256": "beaa472b8df76bb7e82fdd76c2dee76d20d48492f6b04b2c42ab7872c5b22e85",
+  "matched_explicit_and_cross_executor_meshes": true,
+  "analytic_parameter_count": 1,
+  "cases": {
+    "explicit_reference": {
+      "executor": "explicit-reference",
+      "angles": {
+        "135": {
+          "start_cap": {
+            "maximum_plane_distance": 0.0,
+            "maximum_outer_radius_error": 2.3841858279305406e-08,
+            "maximum_bore_radius_error": 1.2183625483497273e-08,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+            "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+            "measured_vertices": 32
+          },
+          "end_cap": {
+            "maximum_plane_distance": 4.85722573273506e-17,
+            "maximum_outer_radius_error": 2.370444780741554e-08,
+            "maximum_bore_radius_error": 2.3374938970532888e-08,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 3.674849206352117e-08,
+            "maximum_analytic_bore_corner_error": 3.1463207529509616e-08,
+            "measured_vertices": 32
+          }
+        },
+        "107.25": {
+          "start_cap": {
+            "maximum_plane_distance": 0.0,
+            "maximum_outer_radius_error": 2.3841858279305406e-08,
+            "maximum_bore_radius_error": 1.2183625483497273e-08,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+            "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+            "measured_vertices": 32
+          },
+          "end_cap": {
+            "maximum_plane_distance": 1.0842055732374067e-08,
+            "maximum_outer_radius_error": 2.6728389557195698e-08,
+            "maximum_bore_radius_error": 1.4237181725218484e-08,
+            "outward_normal_dot": 0.9999999999999998,
+            "maximum_analytic_outer_corner_error": 3.7015604108504733e-08,
+            "maximum_analytic_bore_corner_error": 2.0370371631286468e-08,
+            "measured_vertices": 32
+          }
+        },
+        "-112.5": {
+          "start_cap": {
+            "maximum_plane_distance": 0.0,
+            "maximum_outer_radius_error": 2.3841857904605135e-08,
+            "maximum_bore_radius_error": 8.889796412892004e-09,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+            "maximum_analytic_bore_corner_error": 3.732802057064813e-08,
+            "measured_vertices": 32
+          },
+          "end_cap": {
+            "maximum_plane_distance": 1.8150292126900558e-08,
+            "maximum_outer_radius_error": 1.6863696120084093e-08,
+            "maximum_bore_radius_error": 3.5514351848231485e-08,
+            "outward_normal_dot": 0.9999999999999993,
+            "maximum_analytic_outer_corner_error": 3.577029432838171e-08,
+            "maximum_analytic_bore_corner_error": 4.2370960160625296e-08,
+            "measured_vertices": 32
+          }
+        }
+      },
+      "reopened_exact": true,
+      "reedit_matches": true
+    },
+    "analytic_reference": {
+      "executor": "explicit-reference",
+      "angles": {
+        "135": {
+          "start_cap": {
+            "maximum_plane_distance": 0.0,
+            "maximum_outer_radius_error": 2.3841858279305406e-08,
+            "maximum_bore_radius_error": 1.2183625483497273e-08,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+            "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+            "measured_vertices": 32
+          },
+          "end_cap": {
+            "maximum_plane_distance": 4.85722573273506e-17,
+            "maximum_outer_radius_error": 2.370444780741554e-08,
+            "maximum_bore_radius_error": 2.3374938970532888e-08,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 3.674849206352117e-08,
+            "maximum_analytic_bore_corner_error": 3.1463207529509616e-08,
+            "measured_vertices": 32
+          }
+        },
+        "107.25": {
+          "start_cap": {
+            "maximum_plane_distance": 0.0,
+            "maximum_outer_radius_error": 2.3841858279305406e-08,
+            "maximum_bore_radius_error": 1.2183625483497273e-08,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+            "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+            "measured_vertices": 32
+          },
+          "end_cap": {
+            "maximum_plane_distance": 1.0842055732374067e-08,
+            "maximum_outer_radius_error": 2.6728389557195698e-08,
+            "maximum_bore_radius_error": 1.4237181725218484e-08,
+            "outward_normal_dot": 0.9999999999999998,
+            "maximum_analytic_outer_corner_error": 3.7015604108504733e-08,
+            "maximum_analytic_bore_corner_error": 2.0370371631286468e-08,
+            "measured_vertices": 32
+          }
+        },
+        "-112.5": {
+          "start_cap": {
+            "maximum_plane_distance": 0.0,
+            "maximum_outer_radius_error": 2.3841857904605135e-08,
+            "maximum_bore_radius_error": 8.889796412892004e-09,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+            "maximum_analytic_bore_corner_error": 3.732802057064813e-08,
+            "measured_vertices": 32
+          },
+          "end_cap": {
+            "maximum_plane_distance": 1.8150292126900558e-08,
+            "maximum_outer_radius_error": 1.6863696120084093e-08,
+            "maximum_bore_radius_error": 3.5514351848231485e-08,
+            "outward_normal_dot": 0.9999999999999993,
+            "maximum_analytic_outer_corner_error": 3.577029432838171e-08,
+            "maximum_analytic_bore_corner_error": 4.2370960160625296e-08,
+            "measured_vertices": 32
+          }
+        }
+      },
+      "reopened_exact": true,
+      "reedit_matches": true
+    },
+    "analytic_wgpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "angles": {
+        "135": {
+          "start_cap": {
+            "maximum_plane_distance": 0.0,
+            "maximum_outer_radius_error": 2.3841858279305406e-08,
+            "maximum_bore_radius_error": 1.2183625483497273e-08,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+            "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+            "measured_vertices": 32
+          },
+          "end_cap": {
+            "maximum_plane_distance": 4.85722573273506e-17,
+            "maximum_outer_radius_error": 2.370444780741554e-08,
+            "maximum_bore_radius_error": 2.3374938970532888e-08,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 3.674849206352117e-08,
+            "maximum_analytic_bore_corner_error": 3.1463207529509616e-08,
+            "measured_vertices": 32
+          }
+        },
+        "107.25": {
+          "start_cap": {
+            "maximum_plane_distance": 0.0,
+            "maximum_outer_radius_error": 2.3841858279305406e-08,
+            "maximum_bore_radius_error": 1.2183625483497273e-08,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+            "maximum_analytic_bore_corner_error": 2.4408604782416523e-08,
+            "measured_vertices": 32
+          },
+          "end_cap": {
+            "maximum_plane_distance": 1.0842055732374067e-08,
+            "maximum_outer_radius_error": 2.6728389557195698e-08,
+            "maximum_bore_radius_error": 1.4237181725218484e-08,
+            "outward_normal_dot": 0.9999999999999998,
+            "maximum_analytic_outer_corner_error": 3.7015604108504733e-08,
+            "maximum_analytic_bore_corner_error": 2.0370371631286468e-08,
+            "measured_vertices": 32
+          }
+        },
+        "-112.5": {
+          "start_cap": {
+            "maximum_plane_distance": 0.0,
+            "maximum_outer_radius_error": 2.3841857904605135e-08,
+            "maximum_bore_radius_error": 8.889796412892004e-09,
+            "outward_normal_dot": 1.0,
+            "maximum_analytic_outer_corner_error": 4.843341206442623e-08,
+            "maximum_analytic_bore_corner_error": 3.732802057064813e-08,
+            "measured_vertices": 32
+          },
+          "end_cap": {
+            "maximum_plane_distance": 1.8150292126900558e-08,
+            "maximum_outer_radius_error": 1.6863696120084093e-08,
+            "maximum_bore_radius_error": 3.5514351848231485e-08,
+            "outward_normal_dot": 0.9999999999999993,
+            "maximum_analytic_outer_corner_error": 3.577029432838171e-08,
+            "maximum_analytic_bore_corner_error": 4.2370960160625296e-08,
+            "measured_vertices": 32
+          }
+        }
+      },
+      "reopened_exact": true,
+      "reedit_matches": true
+    }
+  }
+}

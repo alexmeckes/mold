@@ -1,0 +1,42 @@
+{
+  "explicit-reference": {
+    "source_volume": "451/48",
+    "source_mesh": "e1e662875785c9cb090127a04557da2dead470807d9f1a060a6cf71883595e7a",
+    "manual_world_space_spacers": [
+      {
+        "plane_height": "1/2",
+        "true_area": "3705/512",
+        "volume": "18525/8192",
+        "measured_volume": 2.2613525390625004,
+        "world_vertices": "186b4a8b17ea87e37b3ec69ddb2443d9db229e649eea9e5b372fe0b2a2a668f4"
+      },
+      {
+        "plane_height": "3/2",
+        "true_area": "2285/512",
+        "volume": "11425/8192",
+        "measured_volume": 1.3946533203125,
+        "world_vertices": "f14b8d3b16f9915b853710d3b83db7349aab0231a194c002b65fbc4a59377ad2"
+      }
+    ]
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "source_volume": "451/48",
+    "source_mesh": "e1e662875785c9cb090127a04557da2dead470807d9f1a060a6cf71883595e7a",
+    "manual_world_space_spacers": [
+      {
+        "plane_height": "1/2",
+        "true_area": "3705/512",
+        "volume": "18525/8192",
+        "measured_volume": 2.2613525390625004,
+        "world_vertices": "186b4a8b17ea87e37b3ec69ddb2443d9db229e649eea9e5b372fe0b2a2a668f4"
+      },
+      {
+        "plane_height": "3/2",
+        "true_area": "2285/512",
+        "volume": "11425/8192",
+        "measured_volume": 1.3946533203125,
+        "world_vertices": "f14b8d3b16f9915b853710d3b83db7349aab0231a194c002b65fbc4a59377ad2"
+      }
+    ]
+  }
+}

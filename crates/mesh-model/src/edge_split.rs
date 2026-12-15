@@ -6,6 +6,26 @@ pub(crate) fn build(
     edges: &[EdgeId],
     fractions: &[f32],
 ) -> Result<OperationPlan, ModelError> {
+    build_internal(source, edges, fractions, 4096, false)
+}
+
+/// Private composition entry point. Callers must check the original source
+/// budget before publishing explicit physical triangles into an intermediate.
+pub(crate) fn build_surface_intermediate(
+    source: &PolyMesh,
+    edges: &[EdgeId],
+    fractions: &[f32],
+) -> Result<OperationPlan, ModelError> {
+    build_internal(source, edges, fractions, 8192, true)
+}
+
+fn build_internal(
+    source: &PolyMesh,
+    edges: &[EdgeId],
+    fractions: &[f32],
+    source_face_limit: usize,
+    canonical_edge_weights: bool,
+) -> Result<OperationPlan, ModelError> {
     if edges.is_empty() || edges.len() > 256 || fractions.is_empty() || fractions.len() > 32 {
         return Err(unsupported(
             "split_edges needs 1..256 edges and 1..32 fractions",
@@ -21,10 +41,10 @@ pub(crate) fn build(
             "split_edges needs distinct edges and strictly ordered finite 0 < fractions < 1",
         ));
     }
-    if source.faces.len() > 4096 || source.vertices.len() > 16384 {
-        return Err(unsupported(
-            "split_edges source exceeds 4096 faces or 16384 vertices",
-        ));
+    if source.faces.len() > source_face_limit || source.vertices.len() > 16384 {
+        return Err(unsupported(format!(
+            "split_edges source exceeds {source_face_limit} faces or 16384 vertices",
+        )));
     }
     let triangles = source.faces.values().fold(0usize, |sum, face| {
         sum.saturating_add(
@@ -121,9 +141,17 @@ pub(crate) fn build(
                         Box::new(cuts.iter().rev())
                     };
                     for &(v, t) in samples {
-                        let u = if forward { t } else { 1. - t };
                         vertices.push(v);
-                        weights.push(vec![(i, 1. - u), (j, u)]);
+                        if canonical_edge_weights {
+                            // Evaluate each incident chart in the source edge's
+                            // endpoint order. Reversing t twice can change its
+                            // bits and introduce a seam between agreeing fields.
+                            let (a, b) = if forward { (i, j) } else { (j, i) };
+                            weights.push(vec![(a, 1. - t), (b, t)]);
+                        } else {
+                            let u = if forward { t } else { 1. - t };
+                            weights.push(vec![(i, 1. - u), (j, u)]);
+                        }
                     }
                 }
             }

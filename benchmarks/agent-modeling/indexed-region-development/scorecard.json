@@ -1,0 +1,55 @@
+{
+  "scope": "disclosed development, both cases previously in confirmation v5",
+  "cases": [
+    {
+      "case": "c03",
+      "title": "Faceted padded kneeling mat",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 55.747,
+        "edit_seconds": 43.35,
+        "total_seconds": 99.097
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 48.301,
+        "edit_seconds": 39.51,
+        "total_seconds": 87.811
+      },
+      "kernel_reduction_percent": -12.852603887895576
+    },
+    {
+      "case": "c05",
+      "title": "Chamfered puzzle block",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 56.782,
+        "edit_seconds": 41.175,
+        "total_seconds": 97.957
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 75.003,
+        "edit_seconds": 51.961,
+        "total_seconds": 126.964
+      },
+      "kernel_reduction_percent": 22.8466336914401
+    }
+  ],
+  "equal_full_acceptance": true,
+  "kernel_wins": 1,
+  "median_paired_reduction_percent": 4.997014901772262,
+  "development_gate_met": false
+}

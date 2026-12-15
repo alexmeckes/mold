@@ -1,0 +1,82 @@
+{
+  "scope": "Untimed build and local toe extension of the disclosed three-toed robot foot",
+  "grader_sha256": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+  "runs": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "native_changed_field_count": 4,
+      "drawing_changes": [
+        {
+          "kind": "replaced",
+          "old_present": true,
+          "new_present": true,
+          "path": [
+            "boxes",
+            2,
+            "max",
+            1
+          ],
+          "old": 0.6,
+          "new": 0.74
+        }
+      ],
+      "initial_revision": 1,
+      "edit_revision": 2,
+      "same_document": true,
+      "stages": {
+        "initial": {
+          "graded": true,
+          "obj_sha256": "3319d375822356aeade3820e44e91581cb6ad2264af70ea388f0263ee18f4e02",
+          "triangles": 140
+        },
+        "revised": {
+          "graded": true,
+          "obj_sha256": "77747032b044192b2ad0350172b335ebac0ff2786c77f5dfb17222b481559c1e",
+          "triangles": 140
+        }
+      }
+    },
+    "metal": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "native_changed_field_count": 4,
+      "drawing_changes": [
+        {
+          "kind": "replaced",
+          "old_present": true,
+          "new_present": true,
+          "path": [
+            "boxes",
+            2,
+            "max",
+            1
+          ],
+          "old": 0.6,
+          "new": 0.74
+        }
+      ],
+      "initial_revision": 1,
+      "edit_revision": 2,
+      "same_document": true,
+      "stages": {
+        "initial": {
+          "graded": true,
+          "obj_sha256": "3319d375822356aeade3820e44e91581cb6ad2264af70ea388f0263ee18f4e02",
+          "triangles": 140
+        },
+        "revised": {
+          "graded": true,
+          "obj_sha256": "77747032b044192b2ad0350172b335ebac0ff2786c77f5dfb17222b481559c1e",
+          "triangles": 140
+        }
+      }
+    }
+  }
+}

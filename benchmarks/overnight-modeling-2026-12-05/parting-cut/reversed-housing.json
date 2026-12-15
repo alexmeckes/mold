@@ -1,0 +1,118 @@
+{
+  "explicit-reference/1/5/8": {
+    "negative": {
+      "volume": "32103435/8388608",
+      "signed_projected_cap_area": "724183/131072",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "39/80",
+      "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0"
+    },
+    "positive": {
+      "volume": "16331211/8388608",
+      "signed_projected_cap_area": "-496983/131072",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "89/80",
+      "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660"
+    },
+    "ring_from_gap_both": true,
+    "bore_from_gap_both_open": true,
+    "offset_bore_hit_from_below": [
+      "89/64",
+      "81"
+    ],
+    "physical_gap": "5/8",
+    "discarded_volume": "45574975/12582912",
+    "matched_separate_half_triangles": true
+  },
+  "explicit-reference/5/4/5/16": {
+    "negative": {
+      "volume": "406472715/67108864",
+      "signed_projected_cap_area": "2361559/524288",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "27/32",
+      "physical_triangles_sha256": "f6a8b658e9778639542141f6523ea095344c5216203bb5fd1dda43838a99fd86"
+    },
+    "positive": {
+      "volume": "350816609/201326592",
+      "signed_projected_cap_area": "-1929559/524288",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "37/32",
+      "physical_triangles_sha256": "2ec50f7a6ace51acd4ae3929c541c2a465764f1e2300a41fba736141460cc8d7"
+    },
+    "ring_from_gap_both": true,
+    "bore_from_gap_both_open": true,
+    "offset_bore_hit_from_below": [
+      "1",
+      "13"
+    ],
+    "physical_gap": "5/16",
+    "discarded_volume": "160698175/100663296",
+    "matched_separate_half_triangles": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation/1/5/8": {
+    "negative": {
+      "volume": "32103435/8388608",
+      "signed_projected_cap_area": "724183/131072",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "39/80",
+      "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0"
+    },
+    "positive": {
+      "volume": "16331211/8388608",
+      "signed_projected_cap_area": "-496983/131072",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "89/80",
+      "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660"
+    },
+    "ring_from_gap_both": true,
+    "bore_from_gap_both_open": true,
+    "offset_bore_hit_from_below": [
+      "89/64",
+      "81"
+    ],
+    "physical_gap": "5/8",
+    "discarded_volume": "45574975/12582912",
+    "matched_separate_half_triangles": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation/5/4/5/16": {
+    "negative": {
+      "volume": "406472715/67108864",
+      "signed_projected_cap_area": "2361559/524288",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "27/32",
+      "physical_triangles_sha256": "f6a8b658e9778639542141f6523ea095344c5216203bb5fd1dda43838a99fd86"
+    },
+    "positive": {
+      "volume": "350816609/201326592",
+      "signed_projected_cap_area": "-1929559/524288",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "37/32",
+      "physical_triangles_sha256": "2ec50f7a6ace51acd4ae3929c541c2a465764f1e2300a41fba736141460cc8d7"
+    },
+    "ring_from_gap_both": true,
+    "bore_from_gap_both_open": true,
+    "offset_bore_hit_from_below": [
+      "1",
+      "13"
+    ],
+    "physical_gap": "5/16",
+    "discarded_volume": "160698175/100663296",
+    "matched_separate_half_triangles": true
+  }
+}

@@ -1,0 +1,233 @@
+{
+  "workflow": "Widen retained 62-module hatch from 2.4 to 2.7",
+  "toolchain": "rustc 1.98.1",
+  "build": "cargo test --locked --release -p mesh-document -p mesh-cli --test local_parts --test parametric_local_parts (CARGO_PROFILE_RELEASE_LTO=off)",
+  "fixture_member": "benchmarks/mesh-deep-runtime-2026-11-01-evidence.tar.gz:paired/initial.native.json",
+  "reference": {
+    "status": "pass",
+    "scope": "Compare full preview+apply with prepare+commit on one candidate executable.\n\nThe exact retained 62-module width fixture and live-width request ID are preserved.\nOne warmup and three alternating pairs reload and warm identically. Only JSONL\ntransport/execution/decode stage times are summed; setup, inspection, verification,\nand user think time are excluded. --metal-correctness runs one untimed pair.\n",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "candidate": {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli",
+      "sha256": "aaed83c37cb161c7c50b7caaad183abb2cf9e134ca77d47c9d9688a728c2f83e"
+    },
+    "fixture_sha256": "58246abdc833bfca90337be6761606ecc712f59fe2040f8da0bf9e20036393fe",
+    "driver_sha256": "f4d45e8d0d9c01baac5a13378428e04c6f614c7dd63536bb73b08c66d942989b",
+    "warmups": 1,
+    "repeats": 3,
+    "timed": true,
+    "order": "alternating full/prepared pairs",
+    "samples": [
+      {
+        "pair": 1,
+        "sequence": "prepared",
+        "stage_ms": [
+          319.446625,
+          3.331875
+        ],
+        "total_ms": 322.7785
+      },
+      {
+        "pair": 1,
+        "sequence": "full",
+        "stage_ms": [
+          317.563625,
+          282.617208
+        ],
+        "total_ms": 600.180833
+      },
+      {
+        "pair": 2,
+        "sequence": "full",
+        "stage_ms": [
+          318.703625,
+          282.933458
+        ],
+        "total_ms": 601.637083
+      },
+      {
+        "pair": 2,
+        "sequence": "prepared",
+        "stage_ms": [
+          315.733042,
+          4.148708
+        ],
+        "total_ms": 319.88175
+      },
+      {
+        "pair": 3,
+        "sequence": "prepared",
+        "stage_ms": [
+          316.590917,
+          3.561583
+        ],
+        "total_ms": 320.1525
+      },
+      {
+        "pair": 3,
+        "sequence": "full",
+        "stage_ms": [
+          312.059625,
+          294.869375
+        ],
+        "total_ms": 606.929
+      }
+    ],
+    "executor": {
+      "backend": "explicit-reference",
+      "adapter": null
+    },
+    "physical_checks": {
+      "wall_opening": "not applicable: wall is an unchanged eight-vertex box",
+      "panel_dimensions_and_outline": true,
+      "seal_section_and_fit": true,
+      "independently_sampled_closed_path": true,
+      "clip_positions_and_tangents": 496,
+      "sampled_path_length": 6.855245417529316,
+      "width": 2.7
+    },
+    "exact_preview_receipt_mesh_assembly_native_and_reopen": true,
+    "private_native_exact": true,
+    "prepared_retry_receipt_exact": true,
+    "direct_retry_only_replayed_changed": true,
+    "preview_response_sha256": "b9774f321d74fd4e0b5ed9d9a662a52e312703b0e5a24802b97036e24df4defd",
+    "native_file_sha256": {
+      "private": "58246abdc833bfca90337be6761606ecc712f59fe2040f8da0bf9e20036393fe",
+      "applied": "bc5c1c50b97b0417144758cdd0cc2a77cdeb33b7535c4c72448f03a686ecfb2e",
+      "reopened": "bc5c1c50b97b0417144758cdd0cc2a77cdeb33b7535c4c72448f03a686ecfb2e"
+    },
+    "complete_response_sha256": {
+      "capabilities": "ba961de3f466565bb1b095c0e2caf9b28bd4bda8fa463429a278458812629c9d",
+      "initial:load": "e9314c0875b005f646e88b30d8121c5964e3a6c08e3df56e4226a74cf13d8327",
+      "initial:hierarchy": "fa0358de9c3e21516c3aa82eeb6ec316075de31896129975ab53a1e6dacd31c0",
+      "applied": "a3101fa4defea2371fa72516ed216ba482ab4d8d39683bc6e35425b298c35d2f",
+      "mesh:wall": "b15d5351f395e596f9fed579533b5ecc5f451488e2de976219faac14a6214642",
+      "mesh:seal": "636ed5e8f603014b30a236d35f8674606b61fc686e58a20d8361b47db4343482",
+      "mesh:plate": "89cdbbc1e8477774fef90164604182ec6be107cc9ba3aaf6e24dbe6f11aa8dbc",
+      "mesh:clip": "26a35901f86676decb6b81847a903f731bfdd255103855da8365e848bc88c863",
+      "assembly": "b2918a94c0501b2ef2d5102e144c4cc0a7f14261ceb396c5d5f94cf7380cf116",
+      "hierarchy": "d00b484caab0351e0e51f86bc9c3db6e3fda45e79ec2e1d95ee067b33ed6a732",
+      "reopened:load": "5c318a1c7face27d8fb7b6c5b8a849bd5fe887c56e75fac1bf9228af2ef78fb8"
+    },
+    "milliseconds": [
+      [
+        600.180833,
+        601.637083,
+        606.929
+      ],
+      [
+        322.7785,
+        319.88175,
+        320.1525
+      ]
+    ],
+    "median_ms": [
+      601.637083,
+      320.1525
+    ],
+    "speedup": 1.8792203184419924
+  },
+  "metal_correctness": {
+    "status": "pass",
+    "scope": "Compare full preview+apply with prepare+commit on one candidate executable.\n\nThe exact retained 62-module width fixture and live-width request ID are preserved.\nOne warmup and three alternating pairs reload and warm identically. Only JSONL\ntransport/execution/decode stage times are summed; setup, inspection, verification,\nand user think time are excluded. --metal-correctness runs one untimed pair.\n",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "candidate": {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli",
+      "sha256": "aaed83c37cb161c7c50b7caaad183abb2cf9e134ca77d47c9d9688a728c2f83e"
+    },
+    "fixture_sha256": "58246abdc833bfca90337be6761606ecc712f59fe2040f8da0bf9e20036393fe",
+    "driver_sha256": "f4d45e8d0d9c01baac5a13378428e04c6f614c7dd63536bb73b08c66d942989b",
+    "warmups": 0,
+    "repeats": 1,
+    "timed": false,
+    "order": "alternating full/prepared pairs",
+    "samples": [],
+    "executor": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      }
+    },
+    "physical_checks": {
+      "wall_opening": "not applicable: wall is an unchanged eight-vertex box",
+      "panel_dimensions_and_outline": true,
+      "seal_section_and_fit": true,
+      "independently_sampled_closed_path": true,
+      "clip_positions_and_tangents": 496,
+      "sampled_path_length": 6.855245417529316,
+      "width": 2.7
+    },
+    "exact_preview_receipt_mesh_assembly_native_and_reopen": true,
+    "private_native_exact": true,
+    "prepared_retry_receipt_exact": true,
+    "direct_retry_only_replayed_changed": true,
+    "preview_response_sha256": "b2542610397fc384116277247d8020f9f20c291d6de5cf4928263927acd2ae80",
+    "native_file_sha256": {
+      "private": "58246abdc833bfca90337be6761606ecc712f59fe2040f8da0bf9e20036393fe",
+      "applied": "1fab4094a94e2a6d51015f7ab10da48ea0a9ecbc5e18a363a82a6dfeee98f02f",
+      "reopened": "1fab4094a94e2a6d51015f7ab10da48ea0a9ecbc5e18a363a82a6dfeee98f02f"
+    },
+    "complete_response_sha256": {
+      "capabilities": "171d7274c2b4728def558ac0c64164967b6205d96d6db6b8eec39ea66a72f690",
+      "initial:load": "e634bb8c845351a7a806de55031756b94de919d2e2a29cb18e05568d3c57a556",
+      "initial:hierarchy": "fa0358de9c3e21516c3aa82eeb6ec316075de31896129975ab53a1e6dacd31c0",
+      "applied": "322d06dae8704d72c53f5eb9d5cbf74c53c584c818ce93a19cc3b1541a59d61d",
+      "mesh:wall": "b15d5351f395e596f9fed579533b5ecc5f451488e2de976219faac14a6214642",
+      "mesh:seal": "636ed5e8f603014b30a236d35f8674606b61fc686e58a20d8361b47db4343482",
+      "mesh:plate": "89cdbbc1e8477774fef90164604182ec6be107cc9ba3aaf6e24dbe6f11aa8dbc",
+      "mesh:clip": "26a35901f86676decb6b81847a903f731bfdd255103855da8365e848bc88c863",
+      "assembly": "b2918a94c0501b2ef2d5102e144c4cc0a7f14261ceb396c5d5f94cf7380cf116",
+      "hierarchy": "d00b484caab0351e0e51f86bc9c3db6e3fda45e79ec2e1d95ee067b33ed6a732",
+      "reopened:load": "162df1f00ec98db10446f50621f27ca86a0b92f7bb2e6850941f553347808a55"
+    }
+  },
+  "validation": {
+    "focused_tests": 23,
+    "cases": [
+      "local_parts_entry_rejects_existing_sources_precise_state_and_pending_previews",
+      "local_parts_native_roundtrip_reuses_meshes_and_preserves_placements_in_glb",
+      "parametric_assets_reject_invalid_updates_atomically_and_reopen_natively",
+      "prepared_asset_commit_discard_and_retry_are_guarded",
+      "parametric_assets_discover_preview_and_update_only_affected_sources",
+      "local_parts_reference_discovery_scopes_ids_and_keeps_edits_atomic",
+      "bounded_undo_retains_older_request_receipts",
+      "empty_asset_roundtrip_and_duplicate_part_mutation_guard",
+      "native_replay_preserves_valid_actual_executor_arithmetic_without_cpu_reevaluation",
+      "overlapping_origin_parts_are_independent_and_only_edited_part_regenerates",
+      "placement_dependencies_validate_after_whole_batch_without_contacts",
+      "prepared_candidate_rejects_request_conflicts_and_failed_prepare_is_atomic",
+      "invalid_inner_edit_executor_failure_stale_replay_and_conflict_are_atomic",
+      "prepared_candidate_cannot_claim_an_identical_direct_apply_or_other_candidate_receipt",
+      "prepared_candidate_publishes_once_without_recipe_execution_and_replays",
+      "native_roundtrip_retains_identity_history_branch_receipts_and_detects_tamper",
+      "dependency_graph_rejects_missing_cycles_nonfinite_and_resource_excess",
+      "binding_definitions_execute_new_parts_with_final_values_once",
+      "failed_geometry_executor_and_manual_conflicts_publish_nothing",
+      "preview_preserves_failed_goal_measurements_without_mutation",
+      "translation_conversion_uses_explicit_tolerance_and_keeps_rotation",
+      "shared_update_isolated_preview_and_apply_use_same_candidate_and_preserve_f64",
+      "native_retains_graph_history_replay_and_old_format_without_new_capability"
+    ],
+    "reload": "PASS: same-revision reload invalidates pending and committed tokens."
+  },
+  "source_sha256": {
+    "crates/mesh-cli/src/agent_api.rs": "c2c214c1584d26aac3a4f0f67d60ae036466e59c434f83743e4ccf3e029caf1b",
+    "crates/mesh-cli/src/local_parts_session.rs": "0b9aa07fbc458420363f2d121506d2068ae3dc91a0a8466caa48e164bac7ad10",
+    "crates/mesh-cli/src/main.rs": "33cf5c18afb19eb3c83cb78d44bb6da509afc3280d5b9a3ec30280535c34665c",
+    "crates/mesh-cli/src/protocol.rs": "7c1a47c0f885bd9ee1d9bea8c71bdaa56f9d0c249d701ce8920d4674b0a08997",
+    "crates/mesh-document/src/local_parts.rs": "4536fbcc199eeae90b29c432742e4024a374a5b3fcb0238689a6acd08267abb5",
+    "crates/mesh-document/src/local_parts/native.rs": "2ccb2d746cbf6f6bd22c99aa17ff108f64c391ca70dbea8b2c29fd67e8489951",
+    "crates/mesh-document/src/local_parts/parametric.rs": "4a586df870f3285c8bcb4d3015b176b6396d9a4c1304e7d8ff3ed077c67bafeb",
+    "crates/mesh-cli/tests/local_parts.rs": "1da8cf7259d87aaa8f03e97800ff6846e259da53325ea60a832c8cc7c232294b",
+    "crates/mesh-document/tests/local_parts.rs": "c7971bd462e18fe116e87264d341cf7dad473dc80656fbf1191b65d959a423fe",
+    "scripts/benchmark_asset_prepare.py": "f4d45e8d0d9c01baac5a13378428e04c6f614c7dd63536bb73b08c66d942989b"
+  },
+  "host_load": {
+    "before": "23:47  up 27 days, 15:37, 2 users, load averages: 126.47 123.47 112.44",
+    "after": "23:48  up 27 days, 15:37, 2 users, load averages: 114.68 120.82 111.85"
+  }
+}

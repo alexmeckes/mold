@@ -1,0 +1,66 @@
+{
+  "True/original-pitched": {
+    "controls": {
+      "height": 3,
+      "plane_height": 1.25
+    },
+    "published_candidate": false,
+    "diagnostic": "construction program Some(\"cut\"): step_execution_failed [code=program_failed, step=cut, condition=step_execution_failed -> code=unsupported_operation, condition=ordinary plane trim binary32 conversion exceeds authored L-infinity or local feature bound: vertex=581 axis=2 error=5.5631001790364584e-8 authored_limit=1e-6 local_limit=4.3564064318876716e-8 coordinate=1.5666667222976685e0 coordinate_limit\u2026]"
+  },
+  "True/raised-midplane": {
+    "controls": {
+      "height": 3,
+      "plane_height": 1.5
+    },
+    "published_candidate": true
+  },
+  "True/half-height-low-housing": {
+    "controls": {
+      "height": 2,
+      "plane_height": 1
+    },
+    "published_candidate": true
+  },
+  "True/raised-shallower-roof": {
+    "controls": {
+      "height": 3,
+      "plane_height": 1.25,
+      "slope_x": 0.125,
+      "slope_y": 0
+    },
+    "published_candidate": false,
+    "diagnostic": "construction program Some(\"cut\"): step_execution_failed [code=program_failed, step=cut, condition=step_execution_failed -> code=unsupported_operation, condition=ordinary plane trim binary32 conversion exceeds authored L-infinity or local feature bound: vertex=1563 axis=0 error=3.0436414353390955e-8 authored_limit=1e-6 local_limit=7.857749227272702e-9 coordinate=1.7446808815002441e0 coordinate_limit\u2026]"
+  },
+  "False/original-pitched": {
+    "controls": {
+      "height": 3,
+      "plane_height": 1.25
+    },
+    "published_candidate": false,
+    "diagnostic": "construction program Some(\"cut\"): step_execution_failed [code=program_failed, step=cut, condition=step_execution_failed -> code=unsupported_operation, condition=ordinary plane trim binary32 conversion exceeds authored L-infinity or local feature bound: vertex=581 axis=2 error=5.5631001790364584e-8 authored_limit=1e-6 local_limit=4.3564064318876716e-8 coordinate=1.5666667222976685e0 coordinate_limit\u2026]"
+  },
+  "False/raised-midplane": {
+    "controls": {
+      "height": 3,
+      "plane_height": 1.5
+    },
+    "published_candidate": true
+  },
+  "False/half-height-low-housing": {
+    "controls": {
+      "height": 2,
+      "plane_height": 1
+    },
+    "published_candidate": true
+  },
+  "False/raised-shallower-roof": {
+    "controls": {
+      "height": 3,
+      "plane_height": 1.25,
+      "slope_x": 0.125,
+      "slope_y": 0
+    },
+    "published_candidate": false,
+    "diagnostic": "construction program Some(\"cut\"): step_execution_failed [code=program_failed, step=cut, condition=step_execution_failed -> code=unsupported_operation, condition=ordinary plane trim binary32 conversion exceeds authored L-infinity or local feature bound: vertex=1563 axis=0 error=3.0436414353390955e-8 authored_limit=1e-6 local_limit=7.857749227272702e-9 coordinate=1.7446808815002441e0 coordinate_limit\u2026]"
+  }
+}

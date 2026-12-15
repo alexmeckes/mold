@@ -1,0 +1,762 @@
+{
+  "version": 1,
+  "provenance": "Authored adjustable sci-fi vent: independent closed housing sources, reusable louvers, and fixed mounting tabs. Dimensions in meters; angles in radians.",
+  "position_tolerance": 1e-05,
+  "parts": [
+    {
+      "name": "housing_top",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "width": {
+            "value": 1.4,
+            "min": 0.5,
+            "max": 2.2
+          }
+        },
+        "steps": [
+          {
+            "name": "housing_top",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  {
+                    "parameter": "width"
+                  },
+                  0.1,
+                  0.12
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 0
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "housing_bottom",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "width": {
+            "value": 1.4,
+            "min": 0.5,
+            "max": 2.2
+          }
+        },
+        "steps": [
+          {
+            "name": "housing_bottom",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  {
+                    "parameter": "width"
+                  },
+                  0.1,
+                  0.12
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 0
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "housing_left",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "housing_left",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.12,
+                  0.1,
+                  1.4
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 0
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "housing_right",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "housing_right",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.12,
+                  0.1,
+                  1.4
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 0
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "louver",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "width": {
+            "value": 1.12,
+            "min": 0.5,
+            "max": 2.2
+          }
+        },
+        "steps": [
+          {
+            "name": "louver",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  {
+                    "parameter": "width"
+                  },
+                  0.16,
+                  0.025
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 1
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "mount",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "mount",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.08,
+                  0.14,
+                  0.1
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "housing_top",
+      "part": "housing_top",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0.64
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "housing_bottom",
+      "part": "housing_bottom",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            -0.64
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "housing_left",
+      "part": "housing_left",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -0.64,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "housing_right",
+      "part": "housing_right",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0.64,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "mount_tl",
+      "part": "mount",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -0.48,
+            0.12,
+            0.78
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "mount_tr",
+      "part": "mount",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0.48,
+            0.12,
+            0.78
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "mount_bl",
+      "part": "mount",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -0.48,
+            0.12,
+            -0.78
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "mount_br",
+      "part": "mount",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0.48,
+            0.12,
+            -0.78
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "patterns": [
+    {
+      "name": "louvers",
+      "part": "louver",
+      "base_frame": {
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "pattern": {
+        "kind": "linear",
+        "count": {
+          "kind": "reference",
+          "name": "louver_count"
+        },
+        "spacing": [
+          {
+            "kind": "literal",
+            "value": 0
+          },
+          {
+            "kind": "literal",
+            "value": 0
+          },
+          {
+            "kind": "reference",
+            "name": "pitch"
+          }
+        ]
+      },
+      "rotation": {
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "angle": {
+          "kind": "reference",
+          "name": "tilt"
+        }
+      },
+      "translation": [
+        {
+          "kind": "literal",
+          "value": 0
+        },
+        {
+          "kind": "literal",
+          "value": 0
+        },
+        {
+          "kind": "reference",
+          "name": "first_z"
+        }
+      ],
+      "tolerance": 1e-05
+    }
+  ],
+  "parametric": {
+    "parameters": {
+      "width": {
+        "value": 1.4,
+        "min": 1.2,
+        "max": 2
+      },
+      "louver_count": {
+        "value": 5,
+        "min": 3,
+        "max": 9
+      },
+      "tilt": {
+        "value": 0.2,
+        "min": 0,
+        "max": 0.6
+      }
+    },
+    "derived": {
+      "louver_width": {
+        "kind": "subtract",
+        "left": {
+          "kind": "reference",
+          "name": "width"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0.28
+        }
+      },
+      "side_x": {
+        "kind": "subtract",
+        "left": {
+          "kind": "multiply",
+          "left": {
+            "kind": "reference",
+            "name": "width"
+          },
+          "right": {
+            "kind": "literal",
+            "value": 0.5
+          }
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0.06
+        }
+      },
+      "pitch": {
+        "kind": "divide",
+        "left": {
+          "kind": "literal",
+          "value": 1.16
+        },
+        "right": {
+          "kind": "add",
+          "left": {
+            "kind": "reference",
+            "name": "louver_count"
+          },
+          "right": {
+            "kind": "literal",
+            "value": 1
+          }
+        }
+      },
+      "first_z": {
+        "kind": "add",
+        "left": {
+          "kind": "literal",
+          "value": -0.58
+        },
+        "right": {
+          "kind": "reference",
+          "name": "pitch"
+        }
+      }
+    },
+    "bindings": [
+      {
+        "kind": "part_parameter",
+        "part": "housing_top",
+        "parameter": "width",
+        "value": {
+          "kind": "reference",
+          "name": "width"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "housing_bottom",
+        "parameter": "width",
+        "value": {
+          "kind": "reference",
+          "name": "width"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "louver",
+        "parameter": "width",
+        "value": {
+          "kind": "reference",
+          "name": "louver_width"
+        }
+      },
+      {
+        "kind": "instance_translation",
+        "instance": "housing_left",
+        "value": [
+          {
+            "kind": "negate",
+            "value": {
+              "kind": "reference",
+              "name": "side_x"
+            }
+          },
+          {
+            "kind": "literal",
+            "value": 0
+          },
+          {
+            "kind": "literal",
+            "value": 0
+          }
+        ],
+        "tolerance": 1e-05
+      },
+      {
+        "kind": "instance_translation",
+        "instance": "housing_right",
+        "value": [
+          {
+            "kind": "reference",
+            "name": "side_x"
+          },
+          {
+            "kind": "literal",
+            "value": 0
+          },
+          {
+            "kind": "literal",
+            "value": 0
+          }
+        ],
+        "tolerance": 1e-05
+      }
+    ]
+  },
+  "edited_parameters": {
+    "width": 1.8,
+    "louver_count": 7,
+    "tilt": 0.45
+  },
+  "materials": {
+    "0": {
+      "base_color": [
+        0.12,
+        0.19,
+        0.24,
+        1
+      ],
+      "metallic": 0.8,
+      "roughness": 0.35,
+      "double_sided": false
+    },
+    "1": {
+      "base_color": [
+        0.4,
+        0.66,
+        0.69,
+        1
+      ],
+      "metallic": 0.7,
+      "roughness": 0.3,
+      "double_sided": false
+    },
+    "2": {
+      "base_color": [
+        0.86,
+        0.39,
+        0.09,
+        1
+      ],
+      "metallic": 0.6,
+      "roughness": 0.4,
+      "double_sided": false
+    }
+  }
+}

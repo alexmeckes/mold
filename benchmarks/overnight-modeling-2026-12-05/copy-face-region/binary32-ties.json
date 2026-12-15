@@ -1,0 +1,82 @@
+{
+  "explicit-reference/round-down": [
+    {
+      "offset": [
+        2.384185791015625e-07,
+        1.1920928955078125e-07,
+        1
+      ],
+      "maximum_coordinate_error": 1.1920928955078125e-07,
+      "rejected": "operation 0: unsupported operation: copy_face_region translation loses a displacement component or exceeds local f32 precision/range bounds"
+    },
+    {
+      "offset": [
+        2.384185791015625e-07,
+        2.384185791015625e-07,
+        1
+      ],
+      "maximum_coordinate_error": 0.0,
+      "exact_vertices": 4
+    }
+  ],
+  "explicit-reference/round-up": [
+    {
+      "offset": [
+        5.960464477539063e-08,
+        0,
+        1
+      ],
+      "maximum_coordinate_error": 5.960464477539063e-08,
+      "rejected": "operation 0: unsupported operation: copy_face_region translation loses a displacement component or exceeds local f32 precision/range bounds"
+    },
+    {
+      "offset": [
+        1.1920928955078125e-07,
+        0,
+        1
+      ],
+      "maximum_coordinate_error": 0.0,
+      "exact_vertices": 4
+    }
+  ],
+  "wgpu recipe construction + CPU logical planning/validation/round-down": [
+    {
+      "offset": [
+        2.384185791015625e-07,
+        1.1920928955078125e-07,
+        1
+      ],
+      "maximum_coordinate_error": 1.1920928955078125e-07,
+      "rejected": "operation 0: unsupported operation: copy_face_region translation loses a displacement component or exceeds local f32 precision/range bounds"
+    },
+    {
+      "offset": [
+        2.384185791015625e-07,
+        2.384185791015625e-07,
+        1
+      ],
+      "maximum_coordinate_error": 0.0,
+      "exact_vertices": 4
+    }
+  ],
+  "wgpu recipe construction + CPU logical planning/validation/round-up": [
+    {
+      "offset": [
+        5.960464477539063e-08,
+        0,
+        1
+      ],
+      "maximum_coordinate_error": 5.960464477539063e-08,
+      "rejected": "operation 0: unsupported operation: copy_face_region translation loses a displacement component or exceeds local f32 precision/range bounds"
+    },
+    {
+      "offset": [
+        1.1920928955078125e-07,
+        0,
+        1
+      ],
+      "maximum_coordinate_error": 0.0,
+      "exact_vertices": 4
+    }
+  ]
+}

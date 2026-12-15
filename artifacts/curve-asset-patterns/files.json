@@ -1,0 +1,15 @@
+{
+  "README.md": "b2796871e384f569531ba573d17b94b35f3073c4dd68c18294a0967ed64e8dd2",
+  "baseline.glb": "415bf37caf32b5d762debb44fe0031105580766a982f9cd9da44946f1458ca11",
+  "baseline.html": "603b1b1900425a4e0ba03dbf8a3807d8d3e0e7c4c6bd5f0b0077bacc5eaf0d0e",
+  "baseline.png": "56adf1f1c7b6fc13cf405b2f84240daa1e97f3e4756e734fccf170844d531bec",
+  "edited.glb": "6075e1b2ed22d54a87dc3b1e1e9c0e617ab9a93e4626ced7706eeec670e39ac8",
+  "edited.html": "b8b9e2669e86b74a82ba4755271dd11984ce7a8914f9e094f3416f85a8e6a63f",
+  "edited.png": "8467a6d6b7e84743b572fe7aa57ab377ef3d35fb6ba885d05db62810dd8935db",
+  "evidence.tar.gz": "05276bf337da9397193d0fd53664fc50ccdd472a0f2fc075a4bce327224a564f",
+  "index.html": "23b5480b35e2b883f1517c7d910bdeaca0dbf03bf5d71f43fa43cf6dfba35224",
+  "legacy-recovery-report.json": "37f6cd039baaac0b292ee49ceb7cabd9fb190ecc07d269d6f8cefdc1c7f03d9a",
+  "render-report.json": "8a3b79f4de7184e379558a18748b5e511b1fba4c6c552784e7b28ccf21f141ce",
+  "summary.json": "783e2f5e976efb8de84a6e4bf932b394bc5d072f6084cbd603416dd8d50ec531",
+  "workflow-report.json": "d30f26c3f9c8ea3d9836b957dd4524bc28c21792219cb1f92b208128aaf0db35"
+}

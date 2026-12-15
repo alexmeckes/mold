@@ -1,0 +1,25 @@
+{
+  "binary": "frozen retest release",
+  "cpu_backend": "explicit-reference",
+  "gpu_backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "exact_inspected_mesh_equal": true,
+  "bounds": {
+    "max": [
+      1.0,
+      1.0,
+      0.75
+    ],
+    "min": [
+      0.0,
+      0.0,
+      0.25
+    ]
+  }
+}

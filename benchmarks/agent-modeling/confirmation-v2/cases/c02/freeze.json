@@ -1,0 +1,16 @@
+{
+  "case": "c02",
+  "files": {
+    "cases/c02/brief.md": "e188ee1fc1c0872dfafe3c750f94d2a1ab3c4c57f67c6b0f5ca0fd93de6993aa",
+    "cases/c02/contract.json": "c6c9a8d52ea8d4220c6261b7c738888659b84f0fb85cf1e1f595530a05810bf8",
+    "cases/c02/reference-initial.obj": "ad8f4b10c1d8b687bf2671c51ccc2eac070e719469ca38ee575b2d72c0c4c7c5",
+    "cases/c02/reference-revised.obj": "8daea4b58df063248b6b5e1eb9472fb3618ed807d6550670527dad367af2f111",
+    "cases/c02/revision.md": "27c7b01ec35f2f5258f62c4f19b2fe670cae2697f19197d65a1fd4821a405c96",
+    "control_check.py": "b5c086545a13ba4ef35c339a844c31c6a085e1d8250abeb096726672a61656b9",
+    "grade.py": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+    "protocol.md": "668461ef80105c7ddbdea9c9a1aacb256a7a3dcd424927412bf0b2a8bd741a19",
+    "targets.py": "c679e2d11b24889e9bda66c5bd8c944c26859dbf5938721a06ede4cd13ed4d64",
+    "verify_freeze.py": "fe53d8efa062a282a7427a79e769a9aa1a2f1d1f4ba87bb246fbfdcff6f7e920"
+  },
+  "schema": "confirmation-v2-case-freeze-1"
+}

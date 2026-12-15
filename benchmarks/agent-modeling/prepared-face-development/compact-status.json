@@ -1,0 +1,14 @@
+{
+  "cli_sha256": "2dbbd7a5faa8d1c2161d4f56d30435bcddbe3c125d02b535a350f1ef9b8f9f5b",
+  "executor": "explicit-reference",
+  "wire_bytes_including_envelope_and_newline": {
+    "empty_full": 499,
+    "empty_compact": 312,
+    "battery_full": 100679,
+    "battery_compact": 411
+  },
+  "compact_load_matches_live_status": true,
+  "cached_identity_extra_requests_after_load": 0,
+  "identity_guarded_program_read_succeeded": true,
+  "explicit_refresh_requests": 1
+}

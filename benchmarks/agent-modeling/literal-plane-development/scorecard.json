@@ -1,0 +1,90 @@
+{
+  "scope": "Disclosed three-case literal-plane development comparison. New candidate SDK adds count-checked batch literal bound edits for box_union and box_difference, plus retained polygon_loop discovery. Fresh contestant builds and native edits; unchanged standalone utilities, cases, graders, quality, timing and acceptance policies. No held-out or performance claim before complete scoring.",
+  "cases": [
+    {
+      "case": "c03",
+      "title": "Wedge-depth oval mooring link",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 74.154,
+        "edit_seconds": 46.891,
+        "total_seconds": 121.045,
+        "tool_calls": 20,
+        "generated_tokens": 5115
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 81.614,
+        "edit_seconds": 64.631,
+        "total_seconds": 146.245,
+        "tool_calls": 18,
+        "generated_tokens": 7359
+      },
+      "kernel_reduction_percent": 17.23135833703716
+    },
+    {
+      "case": "c05",
+      "title": "Cross bored junction block",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 55.235,
+        "edit_seconds": 51.269,
+        "total_seconds": 106.504,
+        "tool_calls": 19,
+        "generated_tokens": 4708
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 92.449,
+        "edit_seconds": 65.349,
+        "total_seconds": 157.798,
+        "tool_calls": 13,
+        "generated_tokens": 8344
+      },
+      "kernel_reduction_percent": 32.50611541337659
+    },
+    {
+      "case": "c01",
+      "title": "Tapered cargo-pod hull",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 50.023,
+        "edit_seconds": 28.109,
+        "total_seconds": 78.132,
+        "tool_calls": 12,
+        "generated_tokens": 3569
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 73.628,
+        "edit_seconds": 56.635,
+        "total_seconds": 130.263,
+        "tool_calls": 13,
+        "generated_tokens": 7034
+      },
+      "kernel_reduction_percent": 40.01980608461343
+    }
+  ],
+  "equal_full_acceptance": true,
+  "kernel_wins": 3,
+  "median_paired_reduction_percent": 32.50611541337659,
+  "development_gate_met": true
+}

@@ -1,0 +1,7 @@
+plate passed
+four-assets passed
+precise-native passed
+precise-shell passed
+hatch-history passed
+spatial-reads passed
+six-port-sweep passed

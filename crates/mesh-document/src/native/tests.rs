@@ -1,5 +1,6 @@
 use super::*;
 use crate::*;
+use serde_json::json;
 
 /// Recreate a released prefix without listing every feature added after it.
 fn capabilities_before(capability: &str) -> Vec<String> {
@@ -124,6 +125,47 @@ fn native_capability_order_is_stable() {
             "path_shaping_v1",
             "rail_guided_surfaces_v1",
             "connected_surface_modeling_v1",
+            "remesh_quality_v1",
+            "vertex_path_modeling_v1",
+            "physical_triangle_refinement_v1",
+            "surface_triangle_cutting_v1",
+            "local_topology_cleanup_v1",
+            "set_vertex_positions_v1",
+            "sampled_surface_expressions_v1",
+            "indexed_surface_v1",
+            "separable_height_grid_v1",
+            "plane_capped_profile_v1",
+            "plane_capped_profile_quality_ears_v1",
+            "rounded_box_v1",
+            "quad_sphere_v1",
+            "spherical_cap_v1",
+            "superellipse_profiles_v1",
+            "helix_paths_v1",
+            "circular_arc_paths_v1",
+            "preserve_face_boundary_v1",
+            "preserve_face_attributes_v1",
+            "sampled_open_sweep_tangents_v1",
+            "analytic_arc_sweep_frames_v1",
+            "catenary_paths_v1",
+            "logical_face_normals_v1",
+            "station_index_sweep_uv_v1",
+            "path_simplification_v1",
+            "clothoid_paths_v1",
+            "sweep_station_tangents_v1",
+            "analytic_arc_station_frames_v1",
+            "cyclic_profile_quad_row_v1",
+            "edge_path_sweep_v1",
+            "mirror_weld_v1",
+            "cap_boundary_region_v1",
+            "stitch_boundary_loops_v1",
+            "plane_trim_v1",
+            "extrude_section_v1",
+            "shell_holed_sheet_v1",
+            "parting_cut_v1",
+            "extrude_perforated_region_v1",
+            "inset_perforated_surface_region_v1",
+            "attributed_boolean_solid_v1",
+            "copy_face_region_v1",
         ]
     );
 }
@@ -344,6 +386,33 @@ fn with_valid_checksum(state: Checkpoint) -> String {
     })
     .unwrap()
 }
+#[test]
+fn native_audit_reuse_preserves_diagnostics_for_history_with_matching_geometry() {
+    let mut state = checkpoint();
+    // The current mesh has already passed the contact audit when recovery checks
+    // this history row. Its geometry is identical, but a corner attribute is corrupt.
+    let old = &mut state.history[0].after.mesh;
+    old.faces
+        .values_mut()
+        .next()
+        .unwrap()
+        .corner_uvs
+        .pop()
+        .unwrap();
+    let uncached = Document {
+        query_index: Default::default(),
+        identity: NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed),
+        state: state.clone(),
+    };
+    let expected = uncached.check().unwrap_err().to_string();
+    let invalid_attribute = model(mesh_model::validate(&state.history[0].after.mesh))
+        .unwrap_err()
+        .to_string();
+    assert_eq!(expected, invalid_attribute);
+    let reopened = Document::from_json(&with_valid_checksum(state));
+    assert_eq!(reopened.err().unwrap().to_string(), expected);
+}
+
 #[test]
 fn semantic_history_and_allocator_corruption_rejected_even_with_recomputed_checksum() {
     let mut state = checkpoint();
@@ -1297,6 +1366,8 @@ fn curved_classifier_covers_nested_program_and_selection_payloads() {
         "conformal_uv",
         "stitch_uv",
         "pack_uv_density",
+        "straighten_planar_uv",
+        "unfold_uv_strip",
     ] {
         assert!(uses_curved(&serde_json::json!({"nested":[{"kind":kind}]})));
     }
@@ -8010,6 +8081,109 @@ fn save_current_is_atomic_and_reports_discarded_history_without_changing_live_st
 }
 
 #[test]
+fn compact_full_checkpoint_preserves_history_cursor_receipts_and_native_envelope() {
+    let mut doc = Document::new(PolyMesh::default()).unwrap();
+    let box_command = Command::Operation {
+        operation: Operation::Primitive(mesh_model::Primitive::Box { size: [2.; 3] }),
+        output_prefix: None,
+    };
+    doc.apply_commands("box", vec![box_command.clone()], &mut Reference)
+        .unwrap();
+    let mark = Command::SetSelection {
+        name: "marked faces".into(),
+        selection: Selection::faces(doc.mesh().faces.keys().copied()),
+    };
+    doc.apply_commands("mark", vec![mark.clone()], &mut Reference)
+        .unwrap();
+    doc.undo().unwrap();
+    let pretty = doc.to_json().unwrap();
+    let compact = doc.to_compact_json().unwrap();
+    assert!(compact.len() < pretty.len());
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&compact).unwrap(),
+        serde_json::from_str::<serde_json::Value>(&pretty).unwrap()
+    );
+    assert_eq!(doc.to_json().unwrap(), pretty);
+    let mut reopened = Document::from_json(&compact).unwrap();
+    assert_eq!(reopened.to_json().unwrap(), pretty);
+    assert!(reopened.can_undo() && reopened.can_redo());
+    assert_eq!(reopened.history_cursor(), 1);
+    assert_eq!(reopened.history_base_revision(), None);
+    assert_eq!(reopened.retired_request_count(), 0);
+    for (id, command) in [("box", &box_command), ("mark", &mark)] {
+        assert!(
+            reopened
+                .lookup_receipt(id, std::slice::from_ref(command))
+                .unwrap()
+                .unwrap()
+                .replayed
+        );
+    }
+    assert!(matches!(
+        reopened.lookup_receipt("box", std::slice::from_ref(&mark)),
+        Err(DocumentError::RequestConflict)
+    ));
+    reopened.redo().unwrap();
+    assert!(reopened.content().selections.contains_key("marked faces"));
+    reopened.undo().unwrap();
+    assert_eq!(reopened.content(), doc.content());
+    reopened.undo().unwrap();
+    assert!(reopened.mesh().vertices.is_empty());
+    reopened.redo().unwrap();
+    assert_eq!(reopened.content(), doc.content());
+}
+
+#[test]
+fn compact_full_checkpoint_keeps_migrations_structural_checks_and_atomic_size_bound() {
+    let mut state = checkpoint();
+    let expected = serde_json::to_value(&state).unwrap();
+    state.capabilities.truncate(BASE_CAPABILITIES.len());
+    // Historical compact envelopes already use the released JSON format.
+    let mut doc = Document::from_json(&with_valid_checksum(state)).unwrap();
+    assert_eq!(serde_json::to_value(&doc.state).unwrap(), expected);
+    let compact = doc.to_compact_json().unwrap();
+    assert_eq!(
+        Document::from_json(&compact).unwrap().to_json().unwrap(),
+        doc.to_json().unwrap()
+    );
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../artifacts/local")
+        .join(format!(
+            "save-compact-test-{}-{}",
+            std::process::id(),
+            NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed)
+        ));
+    std::fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("full.native.json");
+    std::fs::write(&path, "old file").unwrap();
+    doc.save_compact(&path).unwrap();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), compact);
+    assert_eq!(Document::load(&path).unwrap().id(), doc.id());
+    assert!(doc.save_compact(path.join("invalid-child")).is_err());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), compact);
+    // Invalid live state must fail before touching an existing destination.
+    doc.state.cursor = usize::MAX;
+    assert!(doc.save_compact(&path).is_err());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), compact);
+    assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 1);
+    // Sparse oversize input checks the actual 64 MiB guard without allocating
+    // a giant parsed document or relaxing any structural/work bounds.
+    let oversize = directory.join("oversize.native.json");
+    std::fs::File::create(&oversize)
+        .unwrap()
+        .set_len(MAX_FILE_BYTES + 1)
+        .unwrap();
+    assert!(
+        Document::load(&oversize)
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("checkpoint exceeds 64 MiB bound")
+    );
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
 fn site_modeling_capability_guards_all_typed_shapes_and_retained_ledgers() {
     let capability = "site_modeling_v1";
     for kind in ["terrain_grade", "terrain_footprint", "terrain_network"] {
@@ -9323,4 +9497,4789 @@ fn connected_surface_capability_retains_abandoned_requests_and_legacy_triangles(
         .unwrap()
         .to_string();
     assert!(error.contains("connected_surface_modeling_v1"), "{error}");
+}
+
+#[test]
+fn quality_remesh_capability_detects_direct_selection_and_program_envelopes() {
+    for kind in ["remesh_triangles", "remesh_density"] {
+        let operation = serde_json::json!({"kind":kind,"params":{"quality":{"edge_flips":true}}});
+        for value in [
+            serde_json::json!({"kind":kind,"parameters":{"params":{"quality":{"edge_flips":true}}}}),
+            operation.clone(),
+            serde_json::json!({"commands":[{"operation":operation.clone()}]}),
+            serde_json::json!({"steps":[{"action":{"operation":operation}}]}),
+        ] {
+            assert!(uses_remesh_quality(&value));
+        }
+        assert!(!uses_remesh_quality(
+            &serde_json::json!({"kind":kind,"params":{}})
+        ));
+        assert!(!uses_remesh_quality(
+            &serde_json::json!({"kind":kind,"params":{"quality":null}})
+        ));
+    }
+}
+
+#[test]
+fn explicit_surface_primitive_capabilities_distinguish_historical_operations() {
+    use serde_json::json;
+    assert!(!uses_vertex_paths(
+        &json!({"kind":"knife_path","points":[[0,0,0],[1,1,0]]})
+    ));
+    assert!(!uses_physical_refinement(
+        &json!({"kind":"subdivide_faces","segments":2})
+    ));
+    for kind in ["knife_vertex_path", "connect_vertex_path"] {
+        let body = json!({"steps":[{"action":{"kind":"body","steps":[{"action":{"kind":"edit","operation":{"kind":kind}}}]}}]});
+        assert!(uses_vertex_paths(&body));
+        assert!(!uses_physical_refinement(&body));
+    }
+    assert!(uses_physical_refinement(
+        &json!({"commands":[{"operation":{"kind":"subdivide_surface_faces","parameters":{"segments":2}}}]})
+    ));
+
+    // A later branch can retire the history entry while retaining replay data.
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    document
+        .apply(
+            "plane",
+            vec![Operation::Primitive(mesh_model::Primitive::Plane {
+                size: [2.; 2],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+    let face = *document.mesh().faces.keys().next().unwrap();
+    let vertices = document.mesh().faces[&face].vertices.clone();
+    document
+        .apply(
+            "path",
+            vec![Operation::ConnectVertexPath {
+                faces: vec![face],
+                vertices: vec![vertices[0], vertices[2]],
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    document.undo().unwrap();
+    document
+        .apply(
+            "branch",
+            vec![Operation::SetMaterial {
+                faces: vec![face],
+                material: 3,
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    assert!(
+        document
+            .state
+            .history
+            .iter()
+            .all(|entry| !uses_vertex_paths(entry))
+    );
+    assert!(uses_vertex_paths(
+        document.state.requests.get("path").unwrap()
+    ));
+    let mut state = document.state;
+    state.capabilities = capabilities_before("vertex_path_modeling_v1");
+    let error = Document::from_json(&with_valid_checksum(state))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("vertex_path_modeling_v1"), "{error}");
+}
+
+#[test]
+fn surface_triangle_cutting_capability_guards_api_shapes_and_all_ledgers() {
+    let capability = "surface_triangle_cutting_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(Document::from_json(&with_valid_checksum(clean)).is_ok());
+    for kind in [
+        "split_surface_edges",
+        "knife_surface_path",
+        "cut_surface_loop",
+    ] {
+        let (entity_kind, data, direct_data) = if kind == "split_surface_edges" {
+            (
+                "edge",
+                json!({"fractions":[0.5]}),
+                json!({"edges":[],"fractions":[0.5]}),
+            )
+        } else {
+            (
+                "face",
+                json!({"points":[[0,0,0],[1,0,0]]}),
+                json!({"faces":[],"points":[[0,0,0],[1,0,0]]}),
+            )
+        };
+        let target = json!({"source":{"kind":"output","step":"source","role":"faces"},"entity_kind":entity_kind,"min_count":1,"max_count":1});
+        let mut edit = data.clone();
+        edit["kind"] = json!(kind);
+        let definition: program::Program = serde_json::from_value(json!({
+            "version":1,"parameters":{},"steps":[{"name":"cut","action":{"kind":"edit","target":target,"operation":edit}}]
+        })).unwrap();
+        let commands: Vec<Command> = vec![
+            serde_json::from_value(
+                json!({"command":"operation","operation":{"kind":kind,"parameters":direct_data}}),
+            )
+            .unwrap(),
+            serde_json::from_value(
+                json!({"command":"apply_to_selection","name":"surface","operation":edit}),
+            )
+            .unwrap(),
+            serde_json::from_value(
+                json!({"command":"apply_to_target","target":target,"operation":edit}),
+            )
+            .unwrap(),
+            Command::DefineProgram {
+                program: definition.clone(),
+            },
+            Command::ReplaceProgram {
+                program: definition.clone(),
+            },
+        ];
+        // Capability checks precede semantic replay: deliberately invalid geometry
+        // isolates the capability guard from each operation's modeling validation.
+        for command in commands {
+            for location in 0..5 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let program = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = program,
+                    1 => state.history[0].before.program = program,
+                    2 => state.history[0].after.program = program,
+                    3 => state.history[0].commands = vec![command.clone()],
+                    4 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => unreachable!(),
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap();
+                assert!(
+                    error.to_string().contains(capability),
+                    "{kind} location {location}: {error}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn local_topology_cleanup_capability_guards_all_forms_and_retained_ledgers() {
+    let capability = "local_topology_cleanup_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(Document::from_json(&with_valid_checksum(clean)).is_ok());
+    for kind in ["collapse_edge_to", "rotate_triangle_edge"] {
+        let data = if kind == "collapse_edge_to" {
+            json!({"target":{"kind":"position","position":[0,0,0]},"max_displacement":1})
+        } else {
+            json!({"max_deviation":0.1,"max_normal_angle_degrees":30})
+        };
+        let target = json!({"source":{"kind":"output","step":"source","role":"edges"},"entity_kind":"edge","min_count":1,"max_count":1});
+        let mut edit = data.clone();
+        edit["kind"] = json!(kind);
+        let mut direct_data = data;
+        direct_data["edge"] = json!(1);
+        let definition: program::Program = serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"cleanup","action":{"kind":"edit","target":target,"operation":edit}}]})).unwrap();
+        let commands: Vec<Command> = vec![
+            serde_json::from_value(
+                json!({"command":"operation","operation":{"kind":kind,"parameters":direct_data}}),
+            )
+            .unwrap(),
+            serde_json::from_value(
+                json!({"command":"apply_to_selection","name":"edge","operation":edit}),
+            )
+            .unwrap(),
+            serde_json::from_value(
+                json!({"command":"apply_to_target","target":target,"operation":edit}),
+            )
+            .unwrap(),
+            Command::DefineProgram {
+                program: definition.clone(),
+            },
+            Command::ReplaceProgram {
+                program: definition.clone(),
+            },
+        ];
+        // These deliberately invalid requests establish that missing capability
+        // rejects before geometry replay, across current/history/request branches.
+        for command in commands {
+            assert!(uses_local_topology_cleanup(&command));
+            for location in 0..6 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let program = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = program,
+                    1 => state.history[0].before.program = program,
+                    2 => state.history[0].after.program = program,
+                    3 => state.history[0].commands = vec![command.clone()],
+                    4 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    5 => {
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                        state.history.clear();
+                        state.cursor = 0;
+                    }
+                    _ => unreachable!(),
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string();
+                assert!(
+                    error.contains(capability),
+                    "{kind}, location {location}: {error}"
+                );
+            }
+        }
+    }
+    for operation in [
+        Operation::EdgeCollapse {
+            edge: mesh_model::EdgeId(1),
+        },
+        Operation::EdgeFlip {
+            edge: mesh_model::EdgeId(1),
+        },
+        Operation::MergeVertices {
+            vertices: vec![],
+            target: mesh_model::merge_vertices::Target::Position { position: [0.; 3] },
+        },
+    ] {
+        assert!(!uses_local_topology_cleanup(&operation));
+    }
+}
+
+#[test]
+fn vertex_position_capability_guards_history_and_retained_request_branches() {
+    let capability = "set_vertex_positions_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(Document::from_json(&with_valid_checksum(clean)).is_ok());
+    let command = Command::from(Operation::SetVertexPositions {
+        updates: vec![mesh_model::VertexPositionUpdate {
+            vertex: mesh_model::VertexId(1),
+            position: [0.; 3],
+        }],
+        coordinate_bound: 10.,
+        max_rounding_error: 1e-7,
+    });
+    assert!(command_uses_vertex_positions(&command));
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        match location {
+            0 => state.history[0].commands = vec![command.clone()],
+            1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+            2 => {
+                state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                state.history.clear();
+                state.cursor = 0;
+            }
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "location {location}: {error}");
+    }
+}
+
+#[test]
+fn sampled_surface_capability_guards_program_content_and_retained_commands() {
+    let capability = "sampled_surface_expressions_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(Document::from_json(&with_valid_checksum(clean)).is_ok());
+    let operation: Operation =
+        serde_json::from_value(crate::schema::contracts()["sampled_surface"]["example"].clone())
+            .unwrap();
+    let command = Command::from(operation);
+    assert!(command_uses_sampled_surfaces(&command));
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        match location {
+            0 => state.history[0].commands = vec![command.clone()],
+            1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+            2 => {
+                state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                state.history.clear();
+                state.cursor = 0;
+            }
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "location {location}: {error}");
+    }
+    let definition:program::Program=serde_json::from_value(serde_json::json!({"version":1,"parameters":{},"steps":[{"name":"surface","action":{"kind":"sampled_surface","params":serde_json::to_value(&command).unwrap()["operation"]["parameters"]["params"].clone()}}]})).unwrap();
+    assert!(program_uses_sampled_surfaces(&definition));
+    let nested = program::Action::Body {
+        steps: definition.steps.clone(),
+        outputs: BTreeMap::new(),
+    };
+    assert!(action_uses_sampled_surfaces(&nested));
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before(capability);
+    state.content.program = Some(program::ProgramState {
+        definition,
+        base: PolyMesh::default(),
+    });
+    let error = Document::from_json(&with_valid_checksum(state))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains(capability), "{error}");
+}
+
+#[test]
+fn indexed_surface_capability_guards_program_content_and_retained_commands() {
+    let capability = "indexed_surface_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(Document::from_json(&with_valid_checksum(clean)).is_ok());
+    let operation: Operation =
+        serde_json::from_value(crate::schema::contracts()["indexed_surface"]["example"].clone())
+            .unwrap();
+    let command = Command::from(operation);
+    assert!(command_uses_indexed_surfaces(&command));
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        match location {
+            0 => state.history[0].commands = vec![command.clone()],
+            1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+            2 => {
+                state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                state.history.clear();
+                state.cursor = 0;
+            }
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "location {location}: {error}");
+    }
+    let definition:program::Program=serde_json::from_value(serde_json::json!({"version":1,"parameters":{},"steps":[{"name":"surface","action":{"kind":"indexed_surface","params":serde_json::to_value(&command).unwrap()["operation"]["parameters"]["params"].clone()}}]})).unwrap();
+    assert!(program_uses_indexed_surfaces(&definition));
+    let nested = program::Action::Body {
+        steps: definition.steps.clone(),
+        outputs: BTreeMap::new(),
+    };
+    assert!(action_uses_indexed_surfaces(&nested));
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        let retained = Some(program::ProgramState {
+            definition: definition.clone(),
+            base: PolyMesh::default(),
+        });
+        match location {
+            0 => state.content.program = retained,
+            1 => state.history[0].before.program = retained,
+            2 => state.history[0].after.program = retained,
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(
+            error.contains(capability),
+            "content location {location}: {error}"
+        );
+    }
+}
+
+fn dimension_target_fixture() -> DimensionTarget {
+    DimensionTarget {
+        revision: 0,
+        target: json!({"kind":"simple_prism","expected":{"width":2.25},"notes":"data only"})
+            .as_object()
+            .unwrap()
+            .clone(),
+    }
+}
+
+#[test]
+fn embedded_checkpoint_value_preserves_ordinary_pretty_encoding() {
+    let mut doc = Document::new(PolyMesh::default()).unwrap();
+    let mut target = dimension_target_fixture();
+    target.target.insert(
+        "numbers".into(),
+        json!([
+            -0.0,
+            0.0,
+            f64::MIN_POSITIVE,
+            f64::from_bits(1),
+            f64::MAX,
+            1.0000000000000002,
+            u64::MAX,
+            i64::MIN
+        ]),
+    );
+    target.target.insert("escaped".into(), json!("é\n\t\"\\"));
+    doc.state.dimension_target = Some(target);
+    let pretty = doc.to_json().unwrap();
+    let embedded = doc.embedded_checkpoint_value().unwrap();
+    assert_eq!(serde_json::to_string_pretty(&embedded).unwrap(), pretty);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&pretty).unwrap(),
+        embedded
+    );
+    assert_eq!(
+        embedded["payload"]["dimension_target"]["target"]["numbers"][0]
+            .as_f64()
+            .unwrap()
+            .to_bits(),
+        (-0.0f64).to_bits()
+    );
+    doc.state.next_id = 0;
+    assert_eq!(
+        doc.embedded_checkpoint_value().unwrap_err().to_string(),
+        doc.to_json().unwrap_err().to_string()
+    );
+}
+
+#[test]
+fn embedded_checkpoint_pretty_size_guard_counts_exact_encoded_bytes() {
+    for value in [
+        json!({}),
+        json!({"x":["é\n\t\"\\", -0.0, u64::MAX]}),
+        json!([[[0]]]),
+    ] {
+        let size = serde_json::to_string_pretty(&value).unwrap().len() as u64;
+        check_pretty_size(&value, size).unwrap();
+        check_pretty_size(&value, size + 1).unwrap();
+        assert!(matches!(
+            check_pretty_size(&value, size - 1),
+            Err(DocumentError::Invalid(message)) if message == "checkpoint exceeds 64 MiB bound"
+        ));
+    }
+}
+
+#[test]
+fn dimension_target_saved_copy_retains_history_replay_and_stale_stamp() {
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../artifacts/local")
+        .join(format!(
+            "dimension-target-native-{}-{}",
+            std::process::id(),
+            NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed)
+        ));
+    std::fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("target.native.json");
+    let mut doc = Document::from_json(&with_valid_checksum(checkpoint())).unwrap();
+    doc.undo().unwrap();
+    let original = doc.to_json().unwrap();
+    let target = dimension_target_fixture().target;
+    assert!(!original.contains("dimension_target"));
+    assert!(
+        doc.save_with_dimension_target(&path, doc.revision() + 1, target.clone())
+            .is_err()
+    );
+    assert!(!path.exists());
+    doc.save_with_dimension_target(&path, doc.revision(), target.clone())
+        .unwrap();
+    assert_eq!(doc.to_json().unwrap(), original);
+    assert!(doc.dimension_target().is_none());
+    let mut saved = Document::load(&path).unwrap();
+    let mut expected = doc.state.clone();
+    expected.dimension_target = Some(DimensionTarget {
+        revision: doc.revision(),
+        target: target.clone(),
+    });
+    assert_eq!(
+        saved.to_json().unwrap(),
+        Document::from_json(&with_valid_checksum(expected))
+            .unwrap()
+            .to_json()
+            .unwrap()
+    );
+    assert_eq!(saved.history_cursor(), doc.history_cursor());
+    assert_eq!(saved.state.requests.len(), doc.state.requests.len());
+    assert!(saved.can_redo() && saved.can_undo());
+    let stamp = saved.dimension_target().unwrap().revision;
+    saved.redo().unwrap();
+    saved.undo().unwrap();
+    assert!(saved.revision() > stamp);
+    for text in [
+        saved.to_json().unwrap(),
+        saved.to_compact_json().unwrap(),
+        saved.to_current_json().unwrap(),
+    ] {
+        let reopened = Document::from_json(&text).unwrap();
+        assert_eq!(reopened.dimension_target().unwrap().revision, stamp);
+        assert_eq!(reopened.dimension_target().unwrap().target, target);
+    }
+    let before_replace = saved.to_json().unwrap();
+    let replacement = json!({"kind":"rectangular_profile","expected":{"wall":0.125}})
+        .as_object()
+        .unwrap()
+        .clone();
+    saved
+        .save_with_dimension_target(&path, saved.revision(), replacement.clone())
+        .unwrap();
+    assert_eq!(saved.to_json().unwrap(), before_replace);
+    let replaced = Document::load(&path).unwrap();
+    assert_eq!(
+        replaced.dimension_target().unwrap().revision,
+        saved.revision()
+    );
+    assert_eq!(replaced.dimension_target().unwrap().target, replacement);
+    let mut expected = saved.state.clone();
+    expected.dimension_target = replaced.state.dimension_target.clone();
+    assert_eq!(
+        replaced.to_json().unwrap(),
+        Document::from_json(&with_valid_checksum(expected))
+            .unwrap()
+            .to_json()
+            .unwrap()
+    );
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn dimension_target_bounds_and_future_stamp_rejected_on_load_and_all_saves() {
+    let valid = dimension_target_fixture();
+    validate_dimension_target(&valid, 0).unwrap();
+    let mut invalids = Vec::new();
+    for kind in [json!(null), json!(3), json!("unknown")] {
+        let mut target = valid.clone();
+        target.target.insert("kind".into(), kind);
+        invalids.push(target);
+    }
+    let mut future = valid.clone();
+    future.revision = u64::MAX;
+    invalids.push(future);
+    let mut wide = valid.clone();
+    wide.target
+        .insert("many".into(), json!(vec![0; MAX_DIMENSION_TARGET_NODES]));
+    invalids.push(wide);
+    let mut deep = valid.clone();
+    let mut nested = json!(0);
+    for _ in 0..MAX_DIMENSION_TARGET_DEPTH {
+        nested = json!([nested]);
+    }
+    deep.target.insert("deep".into(), nested);
+    invalids.push(deep);
+    let mut large = valid.clone();
+    large.target.insert(
+        "large".into(),
+        json!("x".repeat(MAX_DIMENSION_TARGET_BYTES)),
+    );
+    invalids.push(large);
+    for target in invalids {
+        assert!(validate_dimension_target(&target, 0).is_err());
+        let mut doc = Document::new(PolyMesh::default()).unwrap();
+        doc.state.dimension_target = Some(target);
+        assert!(Document::from_json(&with_valid_checksum(doc.state.clone())).is_err());
+        assert!(doc.to_json().is_err());
+        assert!(doc.to_compact_json().is_err());
+        assert!(doc.to_current_json().is_err());
+        assert!(
+            doc.save_with_dimension_target("unused-invalid-target-path", 0, valid.target.clone())
+                .is_err()
+        );
+    }
+    let mut doc = Document::new(PolyMesh::default()).unwrap();
+    doc.state.dimension_target = Some(valid);
+    let mut tampered: serde_json::Value = serde_json::from_str(&doc.to_json().unwrap()).unwrap();
+    tampered["payload"]["dimension_target"]["target"]["expected"]["width"] = json!(99);
+    assert!(Document::from_json(&tampered.to_string()).is_err());
+    tampered["payload"]["dimension_target"]["target"] = json!(null);
+    assert!(Document::from_json(&tampered.to_string()).is_err());
+}
+
+#[test]
+fn dimension_target_boundary_limits_and_legacy_absence_are_stable() {
+    let doc = Document::new(PolyMesh::default()).unwrap();
+    let original = doc.to_json().unwrap();
+    let envelope: serde_json::Value = serde_json::from_str(&original).unwrap();
+    assert!(envelope["payload"].get("dimension_target").is_none());
+    let reopened = Document::from_json(&original).unwrap();
+    assert!(reopened.dimension_target().is_none());
+    assert_eq!(reopened.to_json().unwrap(), original);
+    assert_eq!(checksum(&reopened.state).unwrap(), envelope["checksum"]);
+
+    let mut target = dimension_target_fixture();
+    target.target = json!({"kind":"box_union", "padding":""})
+        .as_object()
+        .unwrap()
+        .clone();
+    let overhead = serde_json::to_vec(&target.target).unwrap().len();
+    target.target.insert(
+        "padding".into(),
+        json!("x".repeat(MAX_DIMENSION_TARGET_BYTES - overhead)),
+    );
+    assert_eq!(
+        serde_json::to_vec(&target.target).unwrap().len(),
+        MAX_DIMENSION_TARGET_BYTES
+    );
+    validate_dimension_target(&target, 0).unwrap();
+    target.target.insert(
+        "padding".into(),
+        json!("x".repeat(MAX_DIMENSION_TARGET_BYTES - overhead + 1)),
+    );
+    assert!(validate_dimension_target(&target, 0).is_err());
+
+    target.target =
+        json!({"kind":"faceted_sections", "nodes":vec![0; MAX_DIMENSION_TARGET_NODES - 3]})
+            .as_object()
+            .unwrap()
+            .clone();
+    validate_dimension_target(&target, 0).unwrap();
+    target
+        .target
+        .get_mut("nodes")
+        .unwrap()
+        .as_array_mut()
+        .unwrap()
+        .push(json!(0));
+    assert!(validate_dimension_target(&target, 0).is_err());
+
+    let mut nested = json!(0);
+    for _ in 1..MAX_DIMENSION_TARGET_DEPTH {
+        nested = json!([nested]);
+    }
+    target.target = json!({"kind":"rectangular_profile", "nested":nested})
+        .as_object()
+        .unwrap()
+        .clone();
+    validate_dimension_target(&target, 0).unwrap();
+    let nested = target.target.remove("nested").unwrap();
+    target.target.insert("nested".into(), json!([nested]));
+    assert!(validate_dimension_target(&target, 0).is_err());
+}
+
+#[test]
+fn separable_height_grid_capability_guards_program_content_and_retained_commands() {
+    let capability = "separable_height_grid_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(Document::from_json(&with_valid_checksum(clean)).is_ok());
+    let definition: program::Program = serde_json::from_value(serde_json::json!({"version":1,"parameters":{},"steps":[{"name":"surface","action":crate::schema::program_resource_contracts()["separable_height_grid"]["example"].clone()}]})).unwrap();
+    let command = Command::DefineProgram {
+        program: definition.clone(),
+    };
+    assert!(command_uses_separable_height_grids(&command));
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        match location {
+            0 => state.history[0].commands = vec![command.clone()],
+            1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+            2 => {
+                state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                state.history.clear();
+                state.cursor = 0;
+            }
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "location {location}: {error}");
+    }
+    assert!(program_uses_separable_height_grids(&definition));
+    let nested = program::Action::Body {
+        steps: definition.steps.clone(),
+        outputs: BTreeMap::new(),
+    };
+    assert!(action_uses_separable_height_grids(&nested));
+    let boolean: program::Action = serde_json::from_value(json!({"kind":"boolean","mode":"union","operand":definition.steps[0].action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0})).unwrap();
+    assert!(action_uses_separable_height_grids(&boolean));
+
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        let retained = Some(program::ProgramState {
+            definition: definition.clone(),
+            base: PolyMesh::default(),
+        });
+        match location {
+            0 => state.content.program = retained,
+            1 => state.history[0].before.program = retained,
+            2 => state.history[0].after.program = retained,
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(
+            error.contains(capability),
+            "content location {location}: {error}"
+        );
+    }
+}
+
+#[test]
+fn separable_height_grid_dimension_descriptor_is_independent_data() {
+    let target = DimensionTarget {
+        revision: 0,
+        target: json!({"kind":"separable_height_grid", "uninterpreted":{"f":[1,2],"g":[3,4]}})
+            .as_object()
+            .unwrap()
+            .clone(),
+    };
+    validate_dimension_target(&target, 0).unwrap();
+    let mut state = checkpoint();
+    state.dimension_target = Some(target);
+    let reopened = Document::from_json(&with_valid_checksum(state)).unwrap();
+    assert_eq!(
+        reopened.dimension_target().unwrap().target["kind"],
+        "separable_height_grid"
+    );
+}
+
+#[test]
+fn plane_capped_profile_capability_guards_program_content_and_retained_commands() {
+    let capability = "plane_capped_profile_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(Document::from_json(&with_valid_checksum(clean)).is_ok());
+    let definition: program::Program = serde_json::from_value(serde_json::json!({"version":1,"parameters":{},"steps":[{"name":"surface","action":crate::schema::program_resource_contracts()["plane_capped_profile"]["example"].clone()}]})).unwrap();
+    let command = Command::DefineProgram {
+        program: definition.clone(),
+    };
+    assert!(command_uses_plane_capped_profiles(&command));
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        match location {
+            0 => state.history[0].commands = vec![command.clone()],
+            1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+            2 => {
+                state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                state.history.clear();
+                state.cursor = 0;
+            }
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "location {location}: {error}");
+    }
+    assert!(program_uses_plane_capped_profiles(&definition));
+    let nested = program::Action::Body {
+        steps: definition.steps.clone(),
+        outputs: BTreeMap::new(),
+    };
+    assert!(action_uses_plane_capped_profiles(&nested));
+    let boolean: program::Action = serde_json::from_value(json!({"kind":"boolean","mode":"union","operand":definition.steps[0].action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0})).unwrap();
+    assert!(action_uses_plane_capped_profiles(&boolean));
+
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        let retained = Some(program::ProgramState {
+            definition: definition.clone(),
+            base: PolyMesh::default(),
+        });
+        match location {
+            0 => state.content.program = retained,
+            1 => state.history[0].before.program = retained,
+            2 => state.history[0].after.program = retained,
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(
+            error.contains(capability),
+            "content location {location}: {error}"
+        );
+    }
+}
+
+#[test]
+fn legacy_plane_capped_profile_replays_with_pre_quality_capabilities() {
+    let example =
+        crate::schema::program_resource_contracts()["plane_capped_profile"]["example"].clone();
+    let definition: program::Program = serde_json::from_value(
+        json!({"version":1,"parameters":{},"steps":[{"name":"solid","action":example}]}),
+    )
+    .unwrap();
+    assert!(!program_uses_quality_plane_capped_profiles(&definition));
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    document
+        .apply_commands(
+            "legacy",
+            vec![Command::DefineProgram {
+                program: definition,
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    let json = document.to_json().unwrap();
+    assert!(!json.contains("cap_triangulation"));
+    let mut state = document.state.clone();
+    state.capabilities = capabilities_before("plane_capped_profile_quality_ears_v1");
+    let reopened = Document::from_json(&with_valid_checksum(state)).unwrap();
+    assert_eq!(reopened.content(), document.content());
+}
+
+#[test]
+fn quality_plane_capped_profile_capability_guards_program_content_and_retained_commands() {
+    let capability = "plane_capped_profile_quality_ears_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(Document::from_json(&with_valid_checksum(clean)).is_ok());
+    let mut example =
+        crate::schema::program_resource_contracts()["plane_capped_profile"]["example"].clone();
+    example["params"]["cap_triangulation"] = json!("quality_ears_v1");
+    let definition: program::Program = serde_json::from_value(serde_json::json!({"version":1,"parameters":{},"steps":[{"name":"surface","action":example}]})).unwrap();
+    let command = Command::DefineProgram {
+        program: definition.clone(),
+    };
+    assert!(command_uses_quality_plane_capped_profiles(&command));
+    assert!(command_uses_quality_plane_capped_profiles(
+        &Command::ReplaceProgram {
+            program: definition.clone()
+        }
+    ));
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        match location {
+            0 => state.history[0].commands = vec![command.clone()],
+            1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+            2 => {
+                state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                state.history.clear();
+                state.cursor = 0;
+            }
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "location {location}: {error}");
+    }
+    assert!(program_uses_quality_plane_capped_profiles(&definition));
+    let nested = program::Action::Body {
+        steps: definition.steps.clone(),
+        outputs: BTreeMap::new(),
+    };
+    assert!(action_uses_quality_plane_capped_profiles(&nested));
+    let boolean: program::Action = serde_json::from_value(json!({"kind":"boolean","mode":"union","operand":definition.steps[0].action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0})).unwrap();
+    assert!(action_uses_quality_plane_capped_profiles(&boolean));
+
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        let retained = Some(program::ProgramState {
+            definition: definition.clone(),
+            base: PolyMesh::default(),
+        });
+        match location {
+            0 => state.content.program = retained,
+            1 => state.history[0].before.program = retained,
+            2 => state.history[0].after.program = retained,
+            _ => unreachable!(),
+        }
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(
+            error.contains(capability),
+            "content location {location}: {error}"
+        );
+    }
+}
+
+#[test]
+fn plane_capped_profile_dimension_descriptor_is_independent_data() {
+    let target = DimensionTarget {
+        revision: 0,
+        target: json!({"kind":"plane_capped_profile", "uninterpreted":{"f":[1,2],"g":[3,4]}})
+            .as_object()
+            .unwrap()
+            .clone(),
+    };
+    validate_dimension_target(&target, 0).unwrap();
+    let mut state = checkpoint();
+    state.dimension_target = Some(target);
+    let reopened = Document::from_json(&with_valid_checksum(state)).unwrap();
+    assert_eq!(
+        reopened.dimension_target().unwrap().target["kind"],
+        "plane_capped_profile"
+    );
+}
+
+#[test]
+fn rounded_box_capability_guards_programs_commands_history_and_replay() {
+    let capability = "rounded_box_v1";
+    let definition: program::Program = serde_json::from_value(serde_json::json!({
+        "version": 1, "parameters": {}, "steps": [{
+            "name": "body", "action": {"kind": "body", "steps": [{
+                "name": "rounded", "action": {"kind": "game_surface", "surface": {
+                    "kind": "rounded_box", "size": [2,3,4], "radius": 0.25, "segments": 2
+                }, "origin": [0,0,0], "material": 0}
+            }], "outputs": {}}
+        }]
+    }))
+    .unwrap();
+    let direct = Command::Operation {
+        operation: Operation::Game(mesh_model::game::GameOperation::Create {
+            surface: mesh_model::game::Surface::RoundedBox {
+                size: [2., 3., 4.],
+                radius: 0.25,
+                segments: 2,
+            },
+            origin: [0.; 3],
+            material: 0,
+        }),
+        output_prefix: None,
+    };
+    for command in [
+        direct,
+        Command::DefineProgram {
+            program: definition.clone(),
+        },
+    ] {
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains(capability)
+            );
+        }
+    }
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        let program = Some(program::ProgramState {
+            definition: definition.clone(),
+            base: PolyMesh::default(),
+        });
+        match location {
+            0 => state.content.program = program,
+            1 => state.history[0].before.program = program,
+            _ => state.history[0].after.program = program,
+        }
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains(capability)
+        );
+    }
+}
+
+#[test]
+fn quad_sphere_capability_guards_programs_commands_history_and_replay() {
+    let capability = "quad_sphere_v1";
+    let definition: program::Program = serde_json::from_value(serde_json::json!({
+        "version": 1, "parameters": {}, "steps": [{
+            "name": "body", "action": {"kind": "body", "steps": [{
+                "name": "sphere", "action": {"kind": "game_surface", "surface": {
+                    "kind": "quad_sphere", "radii": [2,3,4], "divisions": 2
+                }, "origin": [0,0,0], "material": 0}
+            }], "outputs": {}}
+        }]
+    }))
+    .unwrap();
+    let direct = Command::Operation {
+        operation: Operation::Game(mesh_model::game::GameOperation::Create {
+            surface: mesh_model::game::Surface::QuadSphere {
+                radii: [2., 3., 4.],
+                divisions: 2,
+            },
+            origin: [0.; 3],
+            material: 0,
+        }),
+        output_prefix: None,
+    };
+    for command in [
+        direct,
+        Command::DefineProgram {
+            program: definition.clone(),
+        },
+    ] {
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains(capability)
+            );
+        }
+    }
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        let program = Some(program::ProgramState {
+            definition: definition.clone(),
+            base: PolyMesh::default(),
+        });
+        match location {
+            0 => state.content.program = program,
+            1 => state.history[0].before.program = program,
+            _ => state.history[0].after.program = program,
+        }
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains(capability)
+        );
+    }
+}
+
+#[test]
+fn spherical_cap_capability_guards_programs_commands_history_and_replay() {
+    let capability = "spherical_cap_v1";
+    let definition: program::Program = serde_json::from_value(serde_json::json!({
+        "version": 1, "parameters": {}, "steps": [{
+            "name": "body", "action": {"kind": "body", "steps": [{
+                "name": "sphere", "action": {"kind": "game_surface", "surface": {
+                    "kind": "spherical_cap", "rim_diameter": 4, "rise": 1, "segments": 8, "rings": 2, "capped": true
+                }, "origin": [0,0,0], "material": 0}
+            }], "outputs": {}}
+        }]
+    }))
+    .unwrap();
+    let direct = Command::Operation {
+        operation: Operation::Game(mesh_model::game::GameOperation::Create {
+            surface: mesh_model::game::Surface::SphericalCap {
+                rim_diameter: 4.,
+                rise: 1.,
+                segments: 8,
+                rings: 2,
+                capped: true,
+            },
+            origin: [0.; 3],
+            material: 0,
+        }),
+        output_prefix: None,
+    };
+    for command in [
+        direct,
+        Command::DefineProgram {
+            program: definition.clone(),
+        },
+    ] {
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains(capability)
+            );
+        }
+    }
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        let program = Some(program::ProgramState {
+            definition: definition.clone(),
+            base: PolyMesh::default(),
+        });
+        match location {
+            0 => state.content.program = program,
+            1 => state.history[0].before.program = program,
+            _ => state.history[0].after.program = program,
+        }
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains(capability)
+        );
+    }
+}
+
+#[test]
+fn superellipse_capability_guards_programs_commands_history_and_replay() {
+    let capability = "superellipse_profiles_v1";
+    let definition: program::Program = serde_json::from_value(json!({
+        "version":1,"parameters":{},"steps":[{"name":"body","action":{"kind":"body","steps":[{"name":"section","action":{"kind":"define_profile","outer":{"kind":"rectangle","center":[0,0],"size":[8,6]},"holes":[{"name":"hole","shape":{"kind":"superellipse","center":[0,0],"width":2,"height":1,"exponent":4,"segments":16}}]}}],"outputs":{}}}]
+    })).unwrap();
+    let direct = Command::Operation {
+        operation: Operation::Primitive(mesh_model::Primitive::Profile {
+            profile: mesh_model::Profile {
+                outer: mesh_model::ProfileShape::Superellipse {
+                    center: [0.; 2],
+                    width: 4.,
+                    height: 2.,
+                    exponent: 4.,
+                    segments: 16,
+                },
+                holes: vec![],
+            },
+        }),
+        output_prefix: None,
+    };
+    for command in [
+        direct,
+        Command::DefineProgram {
+            program: definition.clone(),
+        },
+    ] {
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains(capability)
+            );
+        }
+    }
+    for location in 0..3 {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before(capability);
+        let program = Some(program::ProgramState {
+            definition: definition.clone(),
+            base: PolyMesh::default(),
+        });
+        match location {
+            0 => state.content.program = program,
+            1 => state.history[0].before.program = program,
+            _ => state.history[0].after.program = program,
+        }
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains(capability)
+        );
+    }
+}
+
+#[test]
+fn superellipse_dimension_descriptor_and_unrelated_profiles_do_not_require_capability() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("superellipse_profiles_v1");
+    state.dimension_target = Some(DimensionTarget {
+        revision: 0,
+        target: json!({"kind":"indexed_cage", "uninterpreted":{"kind":"superellipse"}})
+            .as_object()
+            .unwrap()
+            .clone(),
+    });
+    let reopened = Document::from_json(&with_valid_checksum(state)).unwrap();
+    assert_eq!(
+        reopened.dimension_target().unwrap().target["uninterpreted"]["kind"],
+        "superellipse"
+    );
+    let definition: program::Program = serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"superellipse","action":{"kind":"define_profile","outer":{"kind":"circle","center":[0,0],"radius":2,"segments":16},"holes":[]}}]})).unwrap();
+    assert!(!program_uses_superellipse(&definition));
+    assert!(!command_uses_superellipse(&Command::DefineProgram {
+        program: definition
+    }));
+}
+
+#[test]
+fn superellipse_guards_nested_boolean_lofts_and_edit_shapes() {
+    let shape = json!({"kind":"superellipse","center":[0,0],"width":2,"height":1,"exponent":4,"segments":16});
+    let profile: program::Action =
+        serde_json::from_value(json!({"kind":"profile","outer":shape,"holes":[]})).unwrap();
+    let boolean: program::Action = serde_json::from_value(json!({"kind":"boolean","mode":"union","operand":profile,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0})).unwrap();
+    assert!(action_uses_superellipse(&boolean));
+    let loft: program::Action = serde_json::from_value(json!({"kind":"loft","material":0,"sections":[{"outer":shape,"holes":[],"origin":[0,0,0],"axis_u":[1,0,0],"axis_v":[0,1,0]}]})).unwrap();
+    assert!(action_uses_superellipse(&loft));
+    for operation in [
+        json!({"kind":"raised_profile","params":{"anchor":[0,0,0],"tangent":[1,0,0],"profile":shape,"height":1,"name":"raised"}}),
+        json!({"kind":"profile_pocket","params":{"anchor":[0,0,0],"tangent":[1,0,0],"profile":shape,"termination":{"kind":"blind","depth":1},"name":"pocket"}}),
+    ] {
+        let action: program::Action = serde_json::from_value(json!({"kind":"edit","target":{"source":{"kind":"output","step":"base","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":operation})).unwrap();
+        assert!(action_uses_superellipse(&action));
+    }
+}
+
+#[test]
+fn helix_capability_guards_typed_programs_and_all_ledgers() {
+    let p: program::Program = serde_json::from_value(serde_json::json!({
+        "version":1,"parameters":{},"steps":[{"name":"coil","action":{
+            "kind":"define_helix","radius":2,"pitch":1,"turns":2,"segments_per_turn":16
+        }}]
+    }))
+    .unwrap();
+    let mut nested = p.clone();
+    nested.steps = vec![program::Step {
+        name: "body".into(),
+        action: program::Action::Body {
+            steps: p.steps.clone(),
+            outputs: Default::default(),
+        },
+    }];
+    for definition in [p, nested] {
+        for location in 0..6 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before("helix_paths_v1");
+            let saved = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            let command = Command::DefineProgram {
+                program: definition.clone(),
+            };
+            match location {
+                0 => state.content.program = saved,
+                1 => state.history[0].before.program = saved,
+                2 => state.history[0].after.program = saved,
+                3 => state.history[0].commands = vec![command],
+                4 => state.requests.get_mut("box").unwrap().commands = vec![command],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(
+                error.contains("helix_paths_v1"),
+                "location{location}: {error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn circular_arc_capability_guards_typed_programs_and_all_ledgers() {
+    let p: program::Program = serde_json::from_value(serde_json::json!({
+        "version":1,"parameters":{},"steps":[{"name":"coil","action":{
+            "kind":"define_arc","center":[0,0,0],"normal":[0,0,1],"start_direction":[1,0,0],"radius":2,"sweep_degrees":90,"segments_per_quarter":16
+        }}]
+    }))
+    .unwrap();
+    let mut nested = p.clone();
+    nested.steps = vec![program::Step {
+        name: "body".into(),
+        action: program::Action::Body {
+            steps: p.steps.clone(),
+            outputs: Default::default(),
+        },
+    }];
+    for definition in [p, nested] {
+        for location in 0..6 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before("circular_arc_paths_v1");
+            let saved = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            let command = Command::DefineProgram {
+                program: definition.clone(),
+            };
+            match location {
+                0 => state.content.program = saved,
+                1 => state.history[0].before.program = saved,
+                2 => state.history[0].after.program = saved,
+                3 => state.history[0].commands = vec![command],
+                4 => state.requests.get_mut("box").unwrap().commands = vec![command],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(
+                error.contains("circular_arc_paths_v1"),
+                "location{location}: {error}"
+            );
+        }
+    }
+}
+
+fn face_goal_capability_migration(capability: &str, command_uses: fn(&Command) -> bool) {
+    let mut document = Document::new(mesh_model::PolyMesh::default()).unwrap();
+    document
+        .apply_commands(
+            "old-topology",
+            vec![
+                Command::Operation {
+                    operation: Operation::Primitive(mesh_model::Primitive::Box { size: [2.; 3] }),
+                    output_prefix: None,
+                },
+                Command::CheckGoals {
+                    goals: vec![crate::guards::Goal::Topology {
+                        vertices: 8,
+                        edges: 12,
+                        faces: 6,
+                        components: 1,
+                        closed_components: 1,
+                    }],
+                },
+            ],
+            &mut Reference,
+        )
+        .unwrap();
+    let original = serde_json::to_value(&document.state).unwrap();
+    let mut old: Checkpoint = serde_json::from_value(original.clone()).unwrap();
+    old.capabilities = capabilities_before(capability);
+    let loaded = Document::from_json(&with_valid_checksum(old)).unwrap();
+    assert_eq!(serde_json::to_value(&loaded.state).unwrap(), original);
+
+    let face = *document.mesh().faces.keys().next().unwrap();
+    document
+        .apply_commands(
+            "select-floor",
+            vec![Command::SetSelection {
+                name: "floor".into(),
+                selection: Selection::faces([face]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    let target = program::Target {
+        source: program::Source::Named {
+            name: "floor".into(),
+        },
+        entity_kind: crate::EntityKind::Face,
+        min_count: 1,
+        max_count: 1,
+    };
+    if capability == "preserve_face_attributes_v1" {
+        document
+            .apply_commands(
+                "old-boundary",
+                vec![Command::CheckGoals {
+                    goals: vec![crate::guards::Goal::PreserveFaceBoundary {
+                        target: target.clone(),
+                    }],
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        let original = serde_json::to_value(&document.state).unwrap();
+        let mut old: Checkpoint = serde_json::from_value(original.clone()).unwrap();
+        old.capabilities = capabilities_before(capability);
+        let loaded = Document::from_json(&with_valid_checksum(old)).unwrap();
+        assert_eq!(serde_json::to_value(&loaded.state).unwrap(), original);
+    }
+    let goal = if capability == "preserve_face_attributes_v1" {
+        crate::guards::Goal::PreserveFaceAttributes { target }
+    } else {
+        crate::guards::Goal::PreserveFaceBoundary { target }
+    };
+    document
+        .apply_commands(
+            "new-boundary",
+            vec![Command::CheckGoals { goals: vec![goal] }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            document.undo().unwrap();
+        }
+        if stage == 2 {
+            document
+                .apply_commands(
+                    "new-branch",
+                    vec![Command::SetSelection {
+                        name: "branch".into(),
+                        selection: Selection::faces([]),
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+        if stage < 2 {
+            assert!(
+                state
+                    .history
+                    .iter()
+                    .any(|entry| entry.commands.iter().any(command_uses))
+            );
+            state.requests.clear();
+        } else {
+            assert!(
+                !state
+                    .history
+                    .iter()
+                    .any(|entry| entry.commands.iter().any(command_uses))
+            );
+            assert!(
+                state
+                    .requests
+                    .values()
+                    .any(|request| request.commands.iter().any(command_uses))
+            );
+        }
+        state.capabilities = capabilities_before(capability);
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains(capability)
+        );
+    }
+}
+
+#[test]
+fn face_boundary_capability_migrates_older_goals_and_guards_abandoned_commands() {
+    face_goal_capability_migration("preserve_face_boundary_v1", command_uses_face_boundary_goal);
+}
+#[test]
+fn face_attributes_capability_migrates_older_goals_and_guards_abandoned_commands() {
+    face_goal_capability_migration(
+        "preserve_face_attributes_v1",
+        command_uses_face_attributes_goal,
+    );
+}
+
+#[test]
+fn sampled_open_sweep_tangents_capability_guards_typed_programs_and_ledgers() {
+    let capability = "sampled_open_sweep_tangents_v1";
+    let constructor = json!({"kind":"sweep_path_resources","path":"route","profile":"section","up":[0,1,0],"capped":true,"material":0,"start_tangent":[0,0,1]});
+    let edit = json!({"kind":"edit","target":{"source":{"kind":"output","step":"section","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"sweep","path":[[0,0,0],[0,0,2]],"initial_up":[0,1,0],"twist_degrees":0,"end_tangent":[0,0,1]}});
+    let mut definitions = vec![];
+    for action in [constructor.clone(), edit.clone()] {
+        for nested in [
+            action.clone(),
+            json!({"kind":"body","steps":[{"name":"inner","action":action.clone()}],"outputs":{}}),
+            json!({"kind":"boolean","mode":"union","operand":action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}),
+        ] {
+            let definition: program::Program = serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"controlled","action":nested}]})).unwrap();
+            assert!(program_uses_sweep_tangents(&definition));
+            definitions.push(definition);
+        }
+    }
+    let mut commands = vec![];
+    for definition in &definitions {
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let saved = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = saved,
+                1 => state.history[0].before.program = saved,
+                _ => state.history[0].after.program = saved,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "location {location}: {error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition.clone(),
+        });
+    }
+    commands.extend([
+        json!({"command":"operation","operation":{"kind":"sweep","parameters":{"face":1,"path":[[0,0,0],[0,0,2]],"initial_up":[0,1,0],"twist_degrees":0,"start_tangent":[0,0,1]}}}),
+        json!({"command":"operation","operation":{"kind":"open_path_sweep","parameters":{"profile":{"outer":{"kind":"rectangle","center":[0,0],"size":[1,1]},"holes":[]},"path":[[0,0,0],[0,0,2]],"initial_up":[0,1,0],"twist_degrees":0,"material":0,"end_tangent":[0,0,1]}}}),
+        json!({"command":"apply_to_selection","name":"section","operation":{"kind":"sweep","path":[[0,0,0],[0,0,2]],"initial_up":[0,1,0],"twist_degrees":0,"start_tangent":[0,0,1]}}),
+        json!({"command":"apply_to_target","target":{"source":{"kind":"output","step":"section","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"sweep","path":[[0,0,0],[0,0,2]],"initial_up":[0,1,0],"twist_degrees":0,"end_tangent":[0,0,1]}}),
+    ].into_iter().map(|value|serde_json::from_value(value).unwrap()));
+    for command in commands {
+        assert!(command_uses_sweep_tangents(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "location {location}: {error}");
+        }
+    }
+    // The historical prefix still upgrades without changing a legacy checkpoint.
+    let state = checkpoint();
+    let expected = serde_json::to_value(&state).unwrap();
+    let mut old = state;
+    old.capabilities = capabilities_before(capability);
+    let loaded = Document::from_json(&with_valid_checksum(old)).unwrap();
+    assert_eq!(serde_json::to_value(&loaded.state).unwrap(), expected);
+    let mut legacy_constructor = constructor;
+    legacy_constructor
+        .as_object_mut()
+        .unwrap()
+        .remove("start_tangent");
+    let legacy: program::Action = serde_json::from_value(legacy_constructor).unwrap();
+    assert!(!action_uses_sweep_tangents(&legacy));
+    assert!(
+        !serde_json::to_value(legacy)
+            .unwrap()
+            .to_string()
+            .contains("start_tangent")
+    );
+}
+
+#[test]
+fn analytic_arc_sweep_frames_capability_guards_nested_programs_and_all_ledgers() {
+    let capability = "analytic_arc_sweep_frames_v1";
+    let action = json!({"kind":"sweep_path_resources","path":"route","profile":"section","up":[0,0,1],"endpoint_frames":"analytic_arc","capped":true,"material":0});
+    for nested in [
+        action.clone(),
+        json!({"kind":"body","steps":[{"name":"tube","action":action.clone()}],"outputs":{}}),
+        json!({"kind":"boolean","mode":"union","operand":action.clone(),"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}),
+    ] {
+        let definition: program::Program = serde_json::from_value(
+            json!({"version":1,"parameters":{},"steps":[{"name":"scoped","action":nested}]}),
+        )
+        .unwrap();
+        assert!(program_uses_analytic_arc_frames(&definition));
+        for replace in [false, true] {
+            let command = if replace {
+                Command::ReplaceProgram {
+                    program: definition.clone(),
+                }
+            } else {
+                Command::DefineProgram {
+                    program: definition.clone(),
+                }
+            };
+            assert!(command_uses_analytic_arc_frames(&command));
+            for location in 0..6 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let stored = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = stored,
+                    1 => state.history[0].before.program = stored,
+                    2 => state.history[0].after.program = stored,
+                    3 => state.history[0].commands = vec![command.clone()],
+                    4 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string();
+                assert!(
+                    error.contains(capability),
+                    "replace={replace} location={location}: {error}"
+                );
+            }
+        }
+    }
+    let mut legacy = action;
+    legacy.as_object_mut().unwrap().remove("endpoint_frames");
+    let legacy: program::Action = serde_json::from_value(legacy).unwrap();
+    assert!(!action_uses_analytic_arc_frames(&legacy));
+    assert!(
+        !serde_json::to_value(legacy)
+            .unwrap()
+            .to_string()
+            .contains("endpoint_frames")
+    );
+    let original = checkpoint();
+    let expected = serde_json::to_value(&original).unwrap();
+    let mut old = original;
+    old.capabilities = capabilities_before(capability);
+    let loaded = Document::from_json(&with_valid_checksum(old)).unwrap();
+    assert_eq!(serde_json::to_value(&loaded.state).unwrap(), expected);
+}
+
+#[test]
+fn catenary_capability_guards_nested_programs_history_and_abandoned_requests() {
+    let capability = "catenary_paths_v1";
+    let action = json!({"kind":"define_catenary","start":[-1,0,0],"end":[1,0,0],"gravity_direction":[0,0,-1],"length":2.2,"segments":32,"max_chord_deficit":0.001});
+    for nested in [
+        action.clone(),
+        json!({"kind":"body","steps":[{"name":"cable","action":action.clone()}],"outputs":{}}),
+        json!({"kind":"boolean","mode":"union","operand":action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}),
+    ] {
+        let definition: program::Program = serde_json::from_value(
+            json!({"version":1,"parameters":{},"steps":[{"name":"resource","action":nested}]}),
+        )
+        .unwrap();
+        assert!(program_uses_catenary(&definition));
+        for replace in [false, true] {
+            let command = if replace {
+                Command::ReplaceProgram {
+                    program: definition.clone(),
+                }
+            } else {
+                Command::DefineProgram {
+                    program: definition.clone(),
+                }
+            };
+            for location in 0..6 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let saved = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = saved,
+                    1 => state.history[0].before.program = saved,
+                    2 => state.history[0].after.program = saved,
+                    3 => state.history[0].commands = vec![command.clone()],
+                    4 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string();
+                assert!(error.contains(capability), "location {location}: {error}");
+            }
+        }
+    }
+    let original = checkpoint();
+    let expected = serde_json::to_value(&original).unwrap();
+    let mut old = original;
+    old.capabilities = capabilities_before(capability);
+    assert_eq!(
+        serde_json::to_value(
+            &Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .state
+        )
+        .unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn logical_face_normals_capability_covers_all_ordinary_typed_wrappers_and_ledgers() {
+    let capability = "logical_face_normals_v1";
+    let mut commands = vec![];
+    for name in ["conform_surface", "surface_attach", "fitted_panel"] {
+        let mut direct = crate::schema::contracts()[name]["example"].clone();
+        if name == "conform_surface" {
+            direct["parameters"]["normal_policy"] = json!("logical_face");
+        } else {
+            direct["parameters"]["params"]["normal_policy"] = json!("logical_face");
+        }
+        let operation: Operation = serde_json::from_value(direct.clone()).unwrap();
+        assert!(operation_uses_logical_face_normals(&operation));
+        commands.push(Command::Operation {
+            operation,
+            output_prefix: None,
+        });
+        let mut selection = direct["parameters"].clone();
+        let map = selection.as_object_mut().unwrap();
+        for key in ["vertices", "target", "faces", "target_faces"] {
+            map.remove(key);
+        }
+        map.insert("kind".into(), json!(name));
+        map.insert("target_selection".into(), json!("target"));
+        let operation: SelectionOperation = serde_json::from_value(selection.clone()).unwrap();
+        assert!(selection_uses_logical_face_normals(&operation));
+        commands.push(Command::ApplyToSelection {
+            name: "source".into(),
+            operation: operation.clone(),
+            output_prefix: None,
+        });
+        let target:program::Target=serde_json::from_value(json!({"source":{"kind":"named","name":"source"},"entity_kind":"face","min_count":1,"max_count":1})).unwrap();
+        commands.push(Command::ApplyToTarget {
+            target: target.clone(),
+            operation,
+            output_prefix: None,
+        });
+        for old in ["hit_triangle", "interpolated_smooth"] {
+            let mut legacy = selection.clone();
+            if name == "conform_surface" {
+                legacy["normal_policy"] = json!(old);
+            } else {
+                legacy["params"]["normal_policy"] = json!(old);
+            }
+            assert!(!selection_uses_logical_face_normals(
+                &serde_json::from_value(legacy).unwrap()
+            ));
+        }
+        let edit = json!({"kind":"edit","target":target,"operation":selection});
+        for nested in [
+            edit.clone(),
+            json!({"kind":"body","steps":[{"name":"inner","action":edit.clone()}],"outputs":{}}),
+            json!({"kind":"boolean","mode":"union","operand":edit,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}),
+        ] {
+            let definition: program::Program = serde_json::from_value(
+                json!({"version":1,"parameters":{},"steps":[{"name":"normal","action":nested}]}),
+            )
+            .unwrap();
+            assert!(program_uses_logical_face_normals(&definition));
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let stored = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = stored,
+                    1 => state.history[0].before.program = stored,
+                    _ => state.history[0].after.program = stored,
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string();
+                assert!(
+                    error.contains(capability),
+                    "{name} content {location}: {error}"
+                );
+            }
+            commands.push(Command::DefineProgram {
+                program: definition.clone(),
+            });
+            commands.push(Command::ReplaceProgram {
+                program: definition,
+            });
+        }
+    }
+    for command in commands {
+        assert!(command_uses_logical_face_normals(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "ledger {location}: {error}");
+        }
+    }
+    let original = checkpoint();
+    let expected = serde_json::to_value(&original).unwrap();
+    let mut old = original;
+    old.capabilities = capabilities_before(capability);
+    assert_eq!(
+        serde_json::to_value(
+            &Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .state
+        )
+        .unwrap(),
+        expected
+    );
+}
+
+fn station_index_test_program(policy: Option<&str>, named: bool) -> program::Program {
+    let mut params =
+        crate::schema::contracts()["multi_sweep"]["example"]["parameters"]["params"].clone();
+    if let Some(policy) = policy {
+        params["side_v_policy"] = json!(policy);
+    }
+    let steps = if named {
+        let span = params["spans"][0].clone();
+        let mut sweep = json!({"kind":"sweep_resources","curve":"curve","profile":"profile","spans":[{"scale":span["scale"],"twist":span["twist"]}],"up":[1,0,0],"capped":true,"material":0});
+        if let Some(policy) = policy {
+            sweep["side_v_policy"] = json!(policy);
+        }
+        json!([
+            {"name":"curve","action":{"kind":"define_curve","spans":[{"control_points":span["control_points"],"segments":span["segments"]}]}},
+            {"name":"profile","action":{"kind":"define_profile","outer":{"kind":"polygon","points":params["profile"]},"holes":[]}},
+            {"name":"sweep","action":sweep}
+        ])
+    } else {
+        json!([{"name":"sweep","action":{"kind":"multi_sweep","params":params}}])
+    };
+    serde_json::from_value(json!({"version":1,"parameters":{},"steps":steps})).unwrap()
+}
+
+#[test]
+fn station_index_sweep_uv_capability_guards_typed_actions_and_all_retained_ledgers() {
+    let capability = "station_index_sweep_uv_v1";
+    let mut commands = vec![];
+    for named in [false, true] {
+        let definition = station_index_test_program(Some("station_index"), named);
+        for nested in [
+            definition.clone(),
+            serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap(),
+            serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap(),
+        ] {
+            assert!(program_uses_station_index_sweep_uv(&nested));
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let stored = Some(program::ProgramState { definition: nested.clone(), base: PolyMesh::default() });
+                match location {
+                    0 => state.content.program = stored,
+                    1 => state.history[0].before.program = stored,
+                    _ => state.history[0].after.program = stored,
+                }
+                let error = Document::from_json(&with_valid_checksum(state)).err().unwrap().to_string();
+                assert!(error.contains(capability), "named={named} content={location}: {error}");
+            }
+            commands.push(Command::DefineProgram { program: nested.clone() });
+            commands.push(Command::ReplaceProgram { program: nested });
+        }
+    }
+    let mut direct = crate::schema::contracts()["multi_sweep"]["example"].clone();
+    direct["parameters"]["params"]["side_v_policy"] = json!("station_index");
+    commands.push(Command::Operation {
+        operation: serde_json::from_value(direct).unwrap(),
+        output_prefix: None,
+    });
+    for command in commands {
+        assert!(command_uses_station_index_sweep_uv(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "ledger={location}: {error}");
+        }
+    }
+}
+
+#[test]
+fn station_index_sweep_uv_native_defaults_migrate_and_history_redo_replay_stay_guarded() {
+    let capability = "station_index_sweep_uv_v1";
+    for named in [false, true] {
+        for policy in [None, Some("chord_distance"), Some("station_index")] {
+            let definition = station_index_test_program(policy, named);
+            assert_eq!(
+                program_uses_station_index_sweep_uv(&definition),
+                policy == Some("station_index")
+            );
+            if policy != Some("station_index") {
+                let action = definition.steps.last().unwrap();
+                let value = serde_json::to_value(&action.action).unwrap();
+                let object = if named { &value } else { &value["params"] };
+                assert!(object.get("side_v_policy").is_none());
+            }
+            let mut document = Document::new(PolyMesh::default()).unwrap();
+            document
+                .apply_commands(
+                    "sweep",
+                    vec![Command::DefineProgram {
+                        program: definition,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            for stage in 0..4 {
+                if stage == 1 {
+                    document.undo().unwrap();
+                }
+                if stage == 2 {
+                    document.redo().unwrap();
+                }
+                if stage == 3 {
+                    document.undo().unwrap();
+                    document
+                        .apply(
+                            "branch",
+                            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                                size: [1.; 3],
+                            })],
+                            &mut Reference,
+                        )
+                        .unwrap();
+                }
+                let text = document.to_json().unwrap();
+                assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+                let mut state: Checkpoint =
+                    serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+                state.capabilities = capabilities_before(capability);
+                let loaded = Document::from_json(&with_valid_checksum(state));
+                if policy == Some("station_index") {
+                    let error = loaded.err().unwrap().to_string();
+                    assert!(
+                        error.contains(capability),
+                        "named={named} stage={stage}: {error}"
+                    );
+                } else {
+                    assert_eq!(loaded.unwrap().to_json().unwrap(), text);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn station_index_sweep_uv_direct_native_default_and_request_replay() {
+    let capability = "station_index_sweep_uv_v1";
+    for policy in [None, Some("chord_distance"), Some("station_index")] {
+        let mut operation = crate::schema::contracts()["multi_sweep"]["example"].clone();
+        if let Some(policy) = policy {
+            operation["parameters"]["params"]["side_v_policy"] = json!(policy);
+        }
+        let command = Command::Operation {
+            operation: serde_json::from_value(operation).unwrap(),
+            output_prefix: None,
+        };
+        assert_eq!(
+            command_uses_station_index_sweep_uv(&command),
+            policy == Some("station_index")
+        );
+        let mut document = Document::new(PolyMesh::default()).unwrap();
+        document
+            .apply_commands("direct", vec![command.clone()], &mut Reference)
+            .unwrap();
+        let mut loaded = Document::from_json(&document.to_json().unwrap()).unwrap();
+        let before = loaded.to_json().unwrap();
+        assert!(
+            loaded
+                .apply_commands("direct", vec![command], &mut Reference)
+                .unwrap()
+                .replayed
+        );
+        assert_eq!(loaded.to_json().unwrap(), before);
+        let mut old = loaded.state;
+        old.capabilities = capabilities_before(capability);
+        let result = Document::from_json(&with_valid_checksum(old));
+        if policy == Some("station_index") {
+            assert!(result.err().unwrap().to_string().contains(capability));
+        } else {
+            assert_eq!(result.unwrap().to_json().unwrap(), before);
+        }
+    }
+}
+
+fn path_simplification_test_program(simplify: bool) -> program::Program {
+    let mut steps = vec![
+        json!({"name":"source","action":{"kind":"define_path","points":[[0,0,0],[0.5,0,0],[1,0,0],[1.5,0,0],[2,0,0]]}}),
+    ];
+    if simplify {
+        steps.push(json!({"name":"simple","action":{"kind":"derive_path","path":"source","edit":{"kind":"simplify","max_deviation":0,"max_stations":4,"preserve_endpoint_chords":true}}}));
+    }
+    steps.push(json!({"name":"box","action":{"kind":"box","size":[1,1,1]}}));
+    serde_json::from_value(json!({"version":1,"parameters":{},"steps":steps})).unwrap()
+}
+#[test]
+fn path_simplification_capability_typed_nested_and_retained_requests() {
+    let capability = "path_simplification_v1";
+    let definition = path_simplification_test_program(true);
+    for nested in [definition.clone(),serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap(),serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps[1].action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap()] {
+        assert!(program_uses_path_simplification(&nested));
+        for location in 0..3 {
+            let mut state=checkpoint();state.capabilities=capabilities_before(capability);
+            let command=Command::ReplaceProgram {program:nested.clone()};
+            match location {0=>state.history[0].commands=vec![command],1=>state.requests.get_mut("box").unwrap().commands=vec![command],_=>{state.history.clear();state.requests.get_mut("box").unwrap().commands=vec![command];}}
+            let error=Document::from_json(&with_valid_checksum(state)).err().unwrap().to_string();assert!(error.contains(capability),"{error}");
+        }
+    }
+}
+#[test]
+fn path_simplification_native_old_defaults_undo_redo_and_abandoned_branch() {
+    let capability = "path_simplification_v1";
+    for simplify in [false, true] {
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "program",
+            vec![Command::DefineProgram {
+                program: path_simplification_test_program(simplify),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..4 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.redo().unwrap();
+            }
+            if stage == 3 {
+                d.undo().unwrap();
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let text = d.to_json().unwrap();
+            assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = capabilities_before(capability);
+            let loaded = Document::from_json(&with_valid_checksum(state));
+            if simplify {
+                assert!(loaded.err().unwrap().to_string().contains(capability));
+            } else {
+                assert_eq!(loaded.unwrap().to_json().unwrap(), text);
+            }
+        }
+    }
+}
+
+fn clothoid_paths_test_program(simplify: bool) -> program::Program {
+    let mut steps = vec![
+        json!({"name":"source","action":{"kind":"define_path","points":[[0,0,0],[0.5,0,0],[1,0,0],[1.5,0,0],[2,0,0]]}}),
+    ];
+    if simplify {
+        steps.push(json!({"name":"easement","action":{"kind":"define_clothoid","start":[0,0,0],"start_direction":[1,0,0],"normal":[0,0,1],"length":2,"start_curvature":0,"end_curvature":0,"segments":4}}));
+    }
+    steps.push(json!({"name":"box","action":{"kind":"box","size":[1,1,1]}}));
+    serde_json::from_value(json!({"version":1,"parameters":{},"steps":steps})).unwrap()
+}
+#[test]
+fn clothoid_paths_capability_typed_nested_and_retained_requests() {
+    let capability = "clothoid_paths_v1";
+    let definition = clothoid_paths_test_program(true);
+    for nested in [definition.clone(),serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap(),serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps[1].action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap()] {
+        assert!(program_uses_clothoid_paths(&nested));
+        for location in 0..3 {
+            let mut state=checkpoint();state.capabilities=capabilities_before(capability);
+            let command=Command::ReplaceProgram {program:nested.clone()};
+            match location {0=>state.history[0].commands=vec![command],1=>state.requests.get_mut("box").unwrap().commands=vec![command],_=>{state.history.clear();state.requests.get_mut("box").unwrap().commands=vec![command];}}
+            let error=Document::from_json(&with_valid_checksum(state)).err().unwrap().to_string();assert!(error.contains(capability),"{error}");
+        }
+    }
+}
+#[test]
+fn clothoid_paths_native_old_defaults_undo_redo_and_abandoned_branch() {
+    let capability = "clothoid_paths_v1";
+    for simplify in [false, true] {
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "program",
+            vec![Command::DefineProgram {
+                program: clothoid_paths_test_program(simplify),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..4 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.redo().unwrap();
+            }
+            if stage == 3 {
+                d.undo().unwrap();
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let text = d.to_json().unwrap();
+            assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = capabilities_before(capability);
+            let loaded = Document::from_json(&with_valid_checksum(state));
+            if simplify {
+                assert!(loaded.err().unwrap().to_string().contains(capability));
+            } else {
+                assert_eq!(loaded.unwrap().to_json().unwrap(), text);
+            }
+        }
+    }
+}
+
+fn station_frames_native_program(enabled: bool) -> program::Program {
+    let mut sweep = json!({"kind":"sweep_path_resources","path":"route","profile":"section","up":[0,0,1],"capped":true,"material":0});
+    if enabled {
+        sweep["station_frames"] = json!("analytic_clothoid");
+    }
+    serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"route","action":{"kind":"define_clothoid","start":[0,0,0],"start_direction":[1,0,0],"normal":[0,0,1],"length":2,"start_curvature":0,"end_curvature":0.3,"segments":8}},{"name":"section","action":{"kind":"define_profile","outer":{"kind":"polygon","points":[[-0.1,-0.1],[0.1,-0.1],[0.1,0.1],[-0.1,0.1]]},"holes":[]}},{"name":"sweep","action":sweep}]})).unwrap()
+}
+#[test]
+fn sweep_station_tangents_capability_typed_nested_direct_and_retained_ledgers() {
+    let capability = "sweep_station_tangents_v1";
+    let definition = station_frames_native_program(true);
+    let mut commands = vec![];
+    for p in [definition.clone(),serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap(),serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap()]{
+  assert!(program_uses_station_tangents(&p));for location in 0..3{let mut state=checkpoint();state.capabilities=capabilities_before(capability);let stored=Some(program::ProgramState{definition:p.clone(),base:PolyMesh::default()});match location{0=>state.content.program=stored,1=>state.history[0].before.program=stored,_=>state.history[0].after.program=stored};let error=Document::from_json(&with_valid_checksum(state)).err().unwrap().to_string();assert!(error.contains(capability),"{error}");}commands.push(Command::DefineProgram{program:p.clone()});commands.push(Command::ReplaceProgram{program:p});
+ }
+    for name in ["sweep", "open_path_sweep"] {
+        let mut direct = crate::schema::contracts()[name]["example"].clone();
+        let count = direct["parameters"]["path"].as_array().unwrap().len();
+        direct["parameters"]["station_tangents"] = json!(vec![[0., 0., 1.]; count]);
+        commands.push(Command::Operation {
+            operation: serde_json::from_value(direct).unwrap(),
+            output_prefix: None,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_station_tangents(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+#[test]
+fn sweep_station_tangents_native_default_undo_redo_branch_and_request_replay() {
+    let capability = "sweep_station_tangents_v1";
+    for enabled in [false, true] {
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        let command = Command::DefineProgram {
+            program: station_frames_native_program(enabled),
+        };
+        d.apply_commands("sweep", vec![command.clone()], &mut Reference)
+            .unwrap();
+        let mut replay = Document::from_json(&d.to_json().unwrap()).unwrap();
+        assert!(
+            replay
+                .apply_commands("sweep", vec![command], &mut Reference)
+                .unwrap()
+                .replayed
+        );
+        for stage in 0..4 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.redo().unwrap();
+            }
+            if stage == 3 {
+                d.undo().unwrap();
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let text = d.to_json().unwrap();
+            assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = capabilities_before(capability);
+            let old = Document::from_json(&with_valid_checksum(state));
+            if enabled {
+                assert!(old.err().unwrap().to_string().contains(capability));
+            } else {
+                assert_eq!(old.unwrap().to_json().unwrap(), text);
+            }
+        }
+    }
+}
+
+fn arc_station_frames_native_program(enabled: bool) -> program::Program {
+    let mut value = json!({"version":1,"parameters":{},"steps":[
+        {"name":"route","action":{"kind":"define_arc","center":[0,0,0],"normal":[0,0,1],"start_direction":[1,0,0],"radius":2,"sweep_degrees":60,"segments_per_quarter":8}},
+        {"name":"section","action":{"kind":"define_profile","outer":{"kind":"polygon","points":[[-0.1,-0.1],[0.1,-0.1],[0.1,0.1],[-0.1,0.1]]},"holes":[]}},
+        {"name":"sweep","action":{"kind":"sweep_path_resources","path":"route","profile":"section","up":[0,0,1],"capped":true,"material":0}}
+    ]});
+    if enabled {
+        value["steps"][2]["action"]["station_frames"] = json!("analytic_arc");
+    }
+    serde_json::from_value(value).unwrap()
+}
+
+#[test]
+fn analytic_arc_station_frames_capability_nested_content_and_retained_ledgers() {
+    let capability = "analytic_arc_station_frames_v1";
+    let definition = arc_station_frames_native_program(true);
+    let nested_body = serde_json::from_value(json!({"version":1,"parameters":{},"steps":[
+        {"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}
+    ]}))
+    .unwrap();
+    let nested_boolean = serde_json::from_value(json!({"version":1,"parameters":{},"steps":[
+        {"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}
+    ]})).unwrap();
+    for definition in [definition, nested_body, nested_boolean] {
+        assert!(program_uses_arc_station_frames(&definition));
+        assert!(program_uses_station_tangents(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        for command in [
+            Command::DefineProgram {
+                program: definition.clone(),
+            },
+            Command::ReplaceProgram {
+                program: definition,
+            },
+        ] {
+            assert!(command_uses_arc_station_frames(&command));
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                match location {
+                    0 => state.history[0].commands = vec![command.clone()],
+                    1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string();
+                assert!(error.contains(capability), "{error}");
+            }
+        }
+    }
+    for definition in [
+        arc_station_frames_native_program(false),
+        station_frames_native_program(true),
+    ] {
+        assert!(!program_uses_arc_station_frames(&definition));
+    }
+}
+
+#[test]
+fn analytic_arc_station_frames_native_legacy_parity_replay_and_abandoned_branch() {
+    let capability = "analytic_arc_station_frames_v1";
+    for (definition, required) in [
+        (arc_station_frames_native_program(false), false),
+        (station_frames_native_program(true), false),
+        (arc_station_frames_native_program(true), true),
+    ] {
+        let mut document = Document::new(PolyMesh::default()).unwrap();
+        let command = Command::DefineProgram {
+            program: definition,
+        };
+        document
+            .apply_commands("sweep", vec![command.clone()], &mut Reference)
+            .unwrap();
+        let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+        assert!(
+            reopened
+                .apply_commands("sweep", vec![command], &mut Reference)
+                .unwrap()
+                .replayed
+        );
+        for stage in 0..4 {
+            match stage {
+                1 => {
+                    document.undo().unwrap();
+                }
+                2 => {
+                    document.redo().unwrap();
+                }
+                3 => {
+                    document.undo().unwrap();
+                    document
+                        .apply(
+                            "branch",
+                            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                                size: [1.; 3],
+                            })],
+                            &mut Reference,
+                        )
+                        .unwrap();
+                }
+                _ => {}
+            }
+            let text = document.to_json().unwrap();
+            assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+            let mut state = document.state.clone();
+            state.capabilities = capabilities_before(capability);
+            let old = Document::from_json(&with_valid_checksum(state));
+            if required {
+                assert!(old.err().unwrap().to_string().contains(capability));
+            } else {
+                assert_eq!(old.unwrap().to_json().unwrap(), text);
+            }
+        }
+    }
+}
+
+fn cyclic_profile_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/cyclic-quad-row/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn cyclic_profile_quad_row_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "cyclic_profile_quad_row_v1";
+    let definition = cyclic_profile_native_program();
+    let mut direct = crate::schema::contracts()["profile_quad_row"]["example"].clone();
+    direct["parameters"]["params"]
+        .as_object_mut()
+        .unwrap()
+        .remove("start_anchor");
+    direct["parameters"]["params"]["cyclic"] =
+        json!({"seam_anchor":[1,0,0],"direction_anchor":[1,1,0],"ordering_tolerance":1e-8});
+    let direct: Operation = serde_json::from_value(direct).unwrap();
+    let Operation::ProfileQuadRow { params, .. } = &direct else {
+        panic!("unexpected operation");
+    };
+    let selection = SelectionOperation::ProfileQuadRow {
+        params: params.clone(),
+    };
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"edge","min_count":3,"max_count":33})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_cyclic_profile_row(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_cyclic_profile_row(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+    let legacy = crate::schema::contracts()["profile_quad_row"]["example"].clone();
+    assert!(legacy["parameters"]["params"].get("cyclic").is_none());
+    assert!(!command_uses_cyclic_profile_row(&Command::Operation {
+        operation: serde_json::from_value(legacy).unwrap(),
+        output_prefix: None
+    }));
+}
+
+#[test]
+fn cyclic_profile_quad_row_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "cyclic_profile_quad_row_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: cyclic_profile_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("advance".into(), 0.08)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn cyclic_profile_quad_row_legacy_open_program_migrates_without_new_usage() {
+    let program = serde_json::from_str(include_str!(
+        "../../../../docs/examples/quad-support-rows-program.json"
+    ))
+    .unwrap();
+    assert!(!program_uses_cyclic_profile_row(&program));
+    let mesh = mesh_model::obj::import_obj(
+        include_str!("../../../../docs/examples/quad-support-strip.obj"),
+        &mesh_model::obj::ImportOptions::default(),
+        1,
+    )
+    .unwrap()
+    .mesh;
+    let mut document = Document::new(mesh).unwrap();
+    document
+        .apply_commands(
+            "open-row",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+    let text = document.to_json().unwrap();
+    let mut state = document.state.clone();
+    state.capabilities = capabilities_before("cyclic_profile_quad_row_v1");
+    assert_eq!(
+        Document::from_json(&with_valid_checksum(state))
+            .unwrap()
+            .to_json()
+            .unwrap(),
+        text
+    );
+}
+
+fn edge_path_sweep_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/edge-path-sweep/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn edge_path_sweep_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "edge_path_sweep_v1";
+    let definition = edge_path_sweep_native_program();
+    let value = crate::schema::contracts()["edge_path_sweep"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let mut params = value["parameters"]["params"].clone();
+    params["ordering"] = json!({"kind":"closed","seam":"seam","next":"next"});
+    let selection = SelectionOperation::EdgePathSweep {
+        params: Box::new(serde_json::from_value(params).unwrap()),
+    };
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"edge","min_count":3,"max_count":33})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_edge_path_sweep(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_edge_path_sweep(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn edge_path_sweep_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "edge_path_sweep_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: edge_path_sweep_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("width".into(), 2.7)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn edge_path_sweep_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("edge_path_sweep_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+fn mirror_weld_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/mirror-weld/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn mirror_weld_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "mirror_weld_v1";
+    let definition = mirror_weld_native_program();
+    let value = crate::schema::contracts()["mirror_weld"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection = SelectionOperation::MirrorWeld {
+        seam: "seam".into(),
+        params: Box::new(serde_json::from_value(value["parameters"]["params"].clone()).unwrap()),
+    };
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"face","min_count":1,"max_count":4096})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_mirror_weld(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_mirror_weld(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn mirror_weld_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "mirror_weld_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: mirror_weld_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("reach".into(), 1.25)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn mirror_weld_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("mirror_weld_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+fn cap_boundary_region_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/cap-boundary-region/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn cap_boundary_region_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "cap_boundary_region_v1";
+    let definition = cap_boundary_region_native_program();
+    let value = crate::schema::contracts()["cap_boundary_region"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection = SelectionOperation::CapBoundaryRegion {
+        holes: vec![crate::program_cap_boundary_region::SelectionHole {
+            name: "left_port".into(),
+            selection: "seam".into(),
+        }],
+        params: Box::new(serde_json::from_value(value["parameters"]["params"].clone()).unwrap()),
+    };
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"edge","min_count":3,"max_count":64})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_cap_boundary_region(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_cap_boundary_region(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn cap_boundary_region_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "cap_boundary_region_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: cap_boundary_region_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("height".into(), 1.25)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn cap_boundary_region_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("cap_boundary_region_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+fn stitch_boundary_loops_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/stitch-boundary-loops/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn stitch_boundary_loops_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "stitch_boundary_loops_v1";
+    let definition = stitch_boundary_loops_native_program();
+    let value = crate::schema::contracts()["stitch_boundary_loops"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection = SelectionOperation::StitchBoundaryLoops {
+        moving: "moving".into(),
+        params: Box::new(crate::program_stitch_boundary_loops::SelectionParams {
+            primary_start: "primary_start".into(),
+            moving_start: "moving_start".into(),
+            max_displacement: 0.125,
+        }),
+    };
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"edge","min_count":3,"max_count":64})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_stitch_boundary_loops(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_stitch_boundary_loops(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn stitch_boundary_loops_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "stitch_boundary_loops_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: stitch_boundary_loops_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("collar_length".into(), 0.03125)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn stitch_boundary_loops_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("stitch_boundary_loops_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+fn plane_trim_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/plane-trim/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn plane_trim_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "plane_trim_v1";
+    let definition = plane_trim_native_program();
+    let value = crate::schema::contracts()["plane_trim"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection = SelectionOperation::PlaneTrim {
+        params: Box::new(serde_json::from_value(value["parameters"]["params"].clone()).unwrap()),
+    };
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"face","min_count":1,"max_count":2048})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_plane_trim(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_plane_trim(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn plane_trim_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "plane_trim_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: plane_trim_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("plane_height".into(), 1.25)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn plane_trim_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("plane_trim_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+fn extrude_section_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/extrude-section/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn extrude_section_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "extrude_section_v1";
+    let definition = extrude_section_native_program();
+    let value = crate::schema::contracts()["extrude_section"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection = SelectionOperation::ExtrudeSection {
+        params: Box::new(serde_json::from_value(value["parameters"]["params"].clone()).unwrap()),
+    };
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"face","min_count":1,"max_count":2048})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_extrude_section(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_extrude_section(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn extrude_section_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "extrude_section_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: extrude_section_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("plane_height".into(), 1.5)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn extrude_section_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("extrude_section_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+fn shell_holed_sheet_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/shell-holed-sheet/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn shell_holed_sheet_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "shell_holed_sheet_v1";
+    let definition = shell_holed_sheet_native_program();
+    let value = crate::schema::contracts()["shell_holed_sheet"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection: SelectionOperation = serde_json::from_value(json!({
+        "kind":"shell_holed_sheet", "params":value["parameters"]["params"]
+    }))
+    .unwrap();
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"face","min_count":1,"max_count":2048})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.last().unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_shell_holed_sheet(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_shell_holed_sheet(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn shell_holed_sheet_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "shell_holed_sheet_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: shell_holed_sheet_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("thickness".into(), 0.375)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn shell_holed_sheet_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("shell_holed_sheet_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+fn parting_cut_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/parting-cut/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn parting_cut_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "parting_cut_v1";
+    let definition = parting_cut_native_program();
+    let value = crate::schema::contracts()["parting_cut"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection: SelectionOperation = serde_json::from_value(json!({
+        "kind":"parting_cut", "params":value["parameters"]["params"]
+    }))
+    .unwrap();
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"face","min_count":1,"max_count":2048})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps[3].action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_parting_cut(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_parting_cut(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn parting_cut_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "parting_cut_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: parting_cut_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("center".into(), 1.25)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn parting_cut_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("parting_cut_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+fn extrude_perforated_region_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/extrude-perforated-region/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn extrude_perforated_region_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "extrude_perforated_region_v1";
+    let definition = extrude_perforated_region_native_program();
+    let value = crate::schema::contracts()["extrude_perforated_region"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection: SelectionOperation = serde_json::from_value(json!({
+        "kind":"extrude_perforated_region", "holes":[{"name":"vent","selection":"vent_edges","expected_count":4}], "params":value["parameters"]["params"]
+    }))
+    .unwrap();
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"face","min_count":1,"max_count":2048})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.iter().find(|s| matches!(s.action,program::Action::Edit{operation:program::Edit::ExtrudePerforatedRegion{..},..})).unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_extrude_perforated_region(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_extrude_perforated_region(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn extrude_perforated_region_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "extrude_perforated_region_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: extrude_perforated_region_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("lift".into(), 0.75)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn extrude_perforated_region_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("extrude_perforated_region_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+// Shared ledger scan equivalence is checked against independent historical
+// recursive predicates, not a second production marker table.
+fn ledger_kind_historical_use(upgrade: &CapabilityUpgrade, state: &Checkpoint) -> bool {
+    match &upgrade.in_use {
+        CapabilityUse::Check(check) => check(state),
+        CapabilityUse::LedgerKinds { oracle, .. } | CapabilityUse::LedgerValue { oracle, .. } => {
+            oracle(&serde_json::to_value(&state.content).unwrap())
+                || state
+                    .history
+                    .iter()
+                    .any(|row| oracle(&serde_json::to_value(row).unwrap()))
+                || state
+                    .requests
+                    .values()
+                    .any(|row| oracle(&serde_json::to_value(row).unwrap()))
+        }
+    }
+}
+fn ledger_kind_historical_migration(state: &mut Checkpoint) -> Result<()> {
+    let current = capabilities();
+    let prefix = state.capabilities.len();
+    if prefix < BASE_CAPABILITIES.len() || !current.starts_with(&state.capabilities) {
+        return Ok(());
+    }
+    for upgrade in &CAPABILITY_UPGRADES[prefix - BASE_CAPABILITIES.len()..] {
+        if ledger_kind_historical_use(upgrade, state) {
+            return Err(DocumentError::Invalid(upgrade.diagnostic.into()));
+        }
+        state.capabilities.push(upgrade.name.into());
+    }
+    Ok(())
+}
+fn ledger_kind_compare_migrations(state: Checkpoint) -> Option<String> {
+    let mut indexed = state.clone();
+    let mut historical = state;
+    let a = migrate_capabilities(&mut indexed)
+        .err()
+        .map(|e| e.to_string());
+    let b = ledger_kind_historical_migration(&mut historical)
+        .err()
+        .map(|e| e.to_string());
+    assert_eq!(a, b);
+    assert_eq!(
+        serde_json::to_value(indexed).unwrap(),
+        serde_json::to_value(historical).unwrap()
+    );
+    a
+}
+#[test]
+fn native_ledger_contextual_rows_match_historical_field_and_nesting_rules() {
+    let values = [
+        json!({"kind":"inset_region","parameters":{"attribute_policy":"generated_charts"}}),
+        json!({"kind":"inset_region","parameters":{"attribute_policy":"preserve"}}),
+        json!({"kind":"multi_sweep","shape":{"holes":[[0,1]]}}),
+        json!({"kind":"multi_sweep","shape":{"holes":[]}}),
+        json!({"kind":"dimensional_profile_junction","params":{"background_mapping":"normal_offset"}}),
+        json!({"kind":"dimensional_profile_junction","params":{"background_mapping":"nearest"}}),
+        json!({"kind":"open_section_sweep","parameters":{"params":{"topology":"quads"}}}),
+        json!({"kind":"open_section_sweep","parameters":{"params":{"topology":"triangles"}}}),
+        json!({"kind":"remesh_density","params":{"quality":null}}),
+        json!({"kind":"remesh_triangles","params":{"quality":{}}}),
+        json!({"source":{"kind":"intersection"},"entity_kind":"face"}),
+        json!({"source":{"kind":"intersection"}}),
+        json!({"command":"select_target","components":{"body":[]}}),
+        json!({"goals":null,"command":"check_goals"}),
+        json!({"game_attributes":null,"components":{}}),
+    ];
+    for upgrade in CAPABILITY_UPGRADES {
+        let CapabilityUse::LedgerValue { oracle, .. } = &upgrade.in_use else {
+            continue;
+        };
+        for value in &values {
+            for wrapped in [
+                value.clone(),
+                json!({"metadata":[value]}),
+                json!(value.to_string()),
+            ] {
+                let mut usage = LedgerUsage::requested(std::slice::from_ref(upgrade));
+                usage.row(&wrapped);
+                assert_eq!(
+                    usage.predicates[0].found,
+                    oracle(&wrapped),
+                    "{}: {wrapped}",
+                    upgrade.name
+                );
+                usage.row(&serde_json::Value::Null);
+                assert_eq!(usage.predicates[0].found, oracle(&wrapped));
+            }
+        }
+    }
+}
+#[test]
+fn native_ledger_kinds_every_literal_nested_arrays_maps_escapes_and_metadata_match_oracles() {
+    for upgrade in CAPABILITY_UPGRADES {
+        let CapabilityUse::LedgerKinds { kinds, oracle } = &upgrade.in_use else {
+            continue;
+        };
+        for marker in *kinds {
+            let escaped: serde_json::Value = serde_json::from_str(&format!(
+                r#"{{"ki\u006ed":"\u{:04x}{}"}}"#,
+                marker.as_bytes()[0],
+                &marker[1..]
+            ))
+            .unwrap();
+            let shapes = [
+                json!({"kind":marker}),
+                json!({"metadata":{"deep":[null,7,{"kind":marker}]}}),
+                json!({"kind":[{"kind":marker}]}),
+                escaped,
+                json!({"kind":format!("{marker}_suffix")}),
+                json!({"Kind":marker}),
+                json!({"kind":7}),
+                json!({"kind":null}),
+                json!({"metadata":serde_json::to_string(&json!({"kind":marker})).unwrap()}),
+                json!({"kind":format!(" {marker}")}),
+            ];
+            for value in shapes {
+                let mut indexed = LedgerUsage::requested(std::slice::from_ref(upgrade));
+                indexed.visit(&value);
+                assert_eq!(
+                    indexed.any(kinds),
+                    oracle(&value),
+                    "{}: {value}",
+                    upgrade.name
+                );
+            }
+        }
+    }
+    let mut all = LedgerUsage::requested(CAPABILITY_UPGRADES);
+    let value =
+        json!({"metadata":all.kinds.iter().map(|kind|json!({"kind":kind})).collect::<Vec<_>>()});
+    all.visit(&value);
+    assert!(
+        all.found.iter().all(|v| *v),
+        "must collect every requested marker, not only first match"
+    );
+    assert!(CAPABILITY_UPGRADES.iter().all(|u| match &u.in_use {
+        CapabilityUse::LedgerKinds { kinds, .. } => all.any(kinds),
+        _ => true,
+    }));
+}
+#[test]
+fn native_ledger_kinds_complete_current_history_and_abandoned_rows_match_oracles() {
+    let original = checkpoint();
+    // Backend metadata contains escaped JSON text, not an object.kind marker.
+    let mut metadata = original.clone();
+    metadata.capabilities = BASE_CAPABILITIES.iter().map(|s| (*s).to_owned()).collect();
+    metadata.history[0].receipt.backend = r#"metadata {"kind":"rounded_bevel"}"#.into();
+    metadata.requests.get_mut("box").unwrap().receipt.backend =
+        r#"\u007b\"kind\":\"rounded_bevel\"\u007d"#.into();
+    assert!(ledger_kind_compare_migrations(metadata).is_none());
+    let operation: Operation =
+        serde_json::from_value(crate::schema::contracts()["rounded_bevel"]["example"].clone())
+            .unwrap();
+    let command = Command::Operation {
+        operation,
+        output_prefix: None,
+    };
+    let target = json!({"source":{"kind":"output","step":"source","role":"edges"},"entity_kind":"edge","min_count":1,"max_count":64});
+    let nested:program::Program=serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"body","action":{"kind":"body","steps":[{"name":"round","action":{"kind":"edit","target":target,"operation":{"kind":"rounded_bevel","width":0.1,"segments":3}}}],"outputs":{}}}]})).unwrap();
+    for location in 0..5 {
+        let mut state = original.clone();
+        state.capabilities = capabilities_before("rounded_bevel_v1");
+        match location {
+            0 => {
+                state.content.program = Some(program::ProgramState {
+                    definition: nested.clone(),
+                    base: PolyMesh::default(),
+                })
+            }
+            1 => {
+                state.history[0].before.program = Some(program::ProgramState {
+                    definition: nested.clone(),
+                    base: PolyMesh::default(),
+                })
+            }
+            2 => {
+                state.history[0].after.program = Some(program::ProgramState {
+                    definition: nested.clone(),
+                    base: PolyMesh::default(),
+                })
+            }
+            3 => state.history[0].commands = vec![command.clone()],
+            _ => {
+                state.history.clear();
+                state.cursor = 0;
+                state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+            }
+        }
+        let usage = LedgerUsage::collect(&state, CAPABILITY_UPGRADES);
+        for upgrade in CAPABILITY_UPGRADES {
+            if let CapabilityUse::LedgerKinds { kinds, .. } = &upgrade.in_use {
+                assert_eq!(
+                    usage.any(kinds),
+                    ledger_kind_historical_use(upgrade, &state),
+                    "{} location{location}",
+                    upgrade.name
+                );
+            }
+        }
+        assert!(
+            ledger_kind_compare_migrations(state.clone())
+                .unwrap()
+                .contains("rounded_bevel_v1")
+        );
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains("rounded_bevel_v1"), "{error}");
+    }
+}
+#[test]
+fn native_ledger_kinds_preserve_multi_missing_precedence_current_and_invalid_prefix_paths() {
+    let command = |name: &str| Command::Operation {
+        operation: serde_json::from_value(crate::schema::contracts()[name]["example"].clone())
+            .unwrap(),
+        output_prefix: None,
+    };
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("opening_rims_v1");
+    state.history[0].commands = vec![command("rounded_bevel"), command("opening_rim")];
+    assert!(
+        ledger_kind_compare_migrations(state)
+            .unwrap()
+            .contains("opening_rims_v1")
+    );
+    // The earlier context-sensitive attribute-policy guard keeps precedence over
+    // any later pure kind, even though the latter marker is also present.
+    let mut value = crate::schema::contracts()["bevel_profile"]["example"].clone();
+    value["parameters"]["attribute_policy"] = json!("generated_charts");
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("finishing_attributes_v1");
+    state.history[0].commands = vec![
+        command("rounded_bevel"),
+        Command::Operation {
+            operation: serde_json::from_value(value).unwrap(),
+            output_prefix: None,
+        },
+    ];
+    assert!(
+        ledger_kind_compare_migrations(state)
+            .unwrap()
+            .contains("finishing_attributes_v1")
+    );
+    let state = checkpoint();
+    assert!(ledger_kind_compare_migrations(state.clone()).is_none());
+    for prefix in [
+        vec![],
+        vec!["unknown".into()],
+        {
+            let mut p = capabilities();
+            p.swap(0, 1);
+            p
+        },
+        {
+            let mut p = capabilities();
+            p.push("future_v1".into());
+            p
+        },
+    ] {
+        let mut broken = state.clone();
+        broken.capabilities = prefix;
+        assert!(ledger_kind_compare_migrations(broken).is_none());
+    }
+    let mut legacy = state;
+    legacy.capabilities = capabilities_before("angled_modeling_v1");
+    let loaded = Document::from_json(&with_valid_checksum(legacy)).unwrap();
+    assert_eq!(loaded.state.capabilities, capabilities());
+    let text = loaded.to_json().unwrap();
+    assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+}
+
+fn inset_perforated_surface_region_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/inset-perforated-surface-region/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn inset_perforated_surface_region_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "inset_perforated_surface_region_v1";
+    let definition = inset_perforated_surface_region_native_program();
+    let value = crate::schema::contracts()["inset_perforated_surface_region"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection: SelectionOperation = serde_json::from_value(json!({
+        "kind":"inset_perforated_surface_region", "holes":[{"name":"vent","selection":"vent_edges","expected_count":4}], "params":value["parameters"]["params"]
+    }))
+    .unwrap();
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"face","min_count":1,"max_count":2048})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.iter().find(|s| matches!(s.action,program::Action::Edit{operation:program::Edit::InsetPerforatedSurfaceRegion{..},..})).unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_inset_perforated_surface_region(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_inset_perforated_surface_region(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn inset_perforated_surface_region_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "inset_perforated_surface_region_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: inset_perforated_surface_region_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("width".into(), 0.125)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn inset_perforated_surface_region_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("inset_perforated_surface_region_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+#[test]
+fn perforated_inset_capability_is_independent_from_extrusion_suffix() {
+    let definition = inset_perforated_surface_region_native_program();
+    assert!(program_uses_inset_perforated_surface_region(&definition));
+    assert!(!program_uses_extrude_perforated_region(&definition));
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("extrude_perforated_region_v1");
+    state.content.program = Some(program::ProgramState {
+        definition,
+        base: PolyMesh::default(),
+    });
+    let error = Document::from_json(&with_valid_checksum(state))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        error.contains("inset_perforated_surface_region_v1"),
+        "{error}"
+    );
+    assert!(!error.contains("extrusions require"), "{error}");
+}
+
+fn attributed_boolean_solid_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/attributed-boolean-solid/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn attributed_boolean_solid_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "attributed_boolean_solid_v1";
+    let definition = attributed_boolean_solid_native_program();
+    let value = crate::schema::contracts()["attributed_boolean_solid"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let mut commands = vec![Command::Operation {
+        operation: direct,
+        output_prefix: None,
+    }];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.iter().find(|s| matches!(s.action,program::Action::AttributedBooleanBody{..})).unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_attributed_boolean_solid(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_attributed_boolean_solid(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn attributed_boolean_solid_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "attributed_boolean_solid_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: attributed_boolean_solid_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("tool_x".into(), 1.)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn attributed_boolean_solid_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("attributed_boolean_solid_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+#[test]
+fn attributed_boolean_suffix_independent_of_perforated_inset() {
+    let definition = attributed_boolean_solid_native_program();
+    assert!(program_uses_attributed_boolean_solid(&definition));
+    assert!(!program_uses_inset_perforated_surface_region(&definition));
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("inset_perforated_surface_region_v1");
+    state.content.program = Some(program::ProgramState {
+        definition,
+        base: PolyMesh::default(),
+    });
+    let error = Document::from_json(&with_valid_checksum(state))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("attributed_boolean_solid_v1"), "{error}");
+}
+
+fn copy_face_region_native_program() -> program::Program {
+    serde_json::from_str(include_str!(
+        "../../../../docs/examples/copy-face-region/program.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn copy_face_region_capability_all_typed_envelopes_nested_and_retained() {
+    let capability = "copy_face_region_v1";
+    let definition = copy_face_region_native_program();
+    let value = crate::schema::contracts()["copy_face_region"]["example"].clone();
+    let direct: Operation = serde_json::from_value(value.clone()).unwrap();
+    let selection: SelectionOperation =
+        serde_json::from_value(json!({"kind":"copy_face_region","offset":[0,0,0.5]})).unwrap();
+    let target: program::Target = serde_json::from_value(json!({"source":{"kind":"named","name":"row"},"entity_kind":"face","min_count":1,"max_count":2048})).unwrap();
+    let mut commands = vec![
+        Command::Operation {
+            operation: direct,
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "row".into(),
+            operation: selection.clone(),
+            output_prefix: None,
+        },
+        Command::ApplyToTarget {
+            target,
+            operation: selection,
+            output_prefix: None,
+        },
+    ];
+    let body = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"body","action":{"kind":"body","steps":definition.steps,"outputs":{}}}]})).unwrap();
+    let boolean = serde_json::from_value(json!({"version":1,"parameters":definition.parameters,"steps":[{"name":"boolean","action":{"kind":"boolean","mode":"union","operand":definition.steps.iter().find(|s| matches!(s.action,program::Action::Edit{operation:program::Edit::CopyFaceRegion{..},..})).unwrap().action,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0],"material":0}}]})).unwrap();
+    for definition in [definition, body, boolean] {
+        assert!(program_uses_copy_face_region(&definition));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let stored = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = stored,
+                1 => state.history[0].before.program = stored,
+                _ => state.history[0].after.program = stored,
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+        commands.push(Command::DefineProgram {
+            program: definition.clone(),
+        });
+        commands.push(Command::ReplaceProgram {
+            program: definition,
+        });
+    }
+    for command in commands {
+        assert!(command_uses_copy_face_region(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "{error}");
+        }
+    }
+}
+
+#[test]
+fn copy_face_region_native_replay_regeneration_and_abandoned_branch() {
+    let capability = "copy_face_region_v1";
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let command = Command::DefineProgram {
+        program: copy_face_region_native_program(),
+    };
+    document
+        .apply_commands("row", vec![command.clone()], &mut Reference)
+        .unwrap();
+    let mut reopened = Document::from_json(&document.to_json().unwrap()).unwrap();
+    assert!(
+        reopened
+            .apply_commands("row", vec![command], &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    document
+        .apply_commands(
+            "advance",
+            vec![Command::SetParameters {
+                values: std::collections::BTreeMap::from([("lift".into(), 0.75)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..5 {
+        match stage {
+            1 => {
+                document.undo().unwrap();
+            }
+            2 => {
+                document.redo().unwrap();
+            }
+            3 => {
+                document.undo().unwrap();
+                document.undo().unwrap();
+            }
+            4 => {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let text = document.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+        let mut state = document.state.clone();
+        state.capabilities = capabilities_before(capability);
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains(capability), "{error}");
+    }
+}
+
+#[test]
+fn copy_face_region_legacy_checkpoint_without_usage_accepts_historical_prefix() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("copy_face_region_v1");
+    assert!(Document::from_json(&with_valid_checksum(state)).is_ok());
+}
+
+#[test]
+fn copy_face_region_suffix_independent_of_attributed_boolean() {
+    let definition = copy_face_region_native_program();
+    assert!(program_uses_copy_face_region(&definition));
+    assert!(!program_uses_attributed_boolean_solid(&definition));
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("attributed_boolean_solid_v1");
+    state.content.program = Some(program::ProgramState {
+        definition,
+        base: PolyMesh::default(),
+    });
+    let error = Document::from_json(&with_valid_checksum(state))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("copy_face_region_v1"), "{error}");
 }

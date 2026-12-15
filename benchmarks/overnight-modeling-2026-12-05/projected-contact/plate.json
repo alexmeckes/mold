@@ -1,0 +1,58 @@
+{
+  "scope": "Reference JSONL resize elapsed through complete receipt decoding. Fresh loaded processes; same full geometry read before resize.",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "warmups": 1,
+  "alternating_pairs": 6,
+  "binary_sha256": [
+    "2b398e0ba21c04a8d9d46d941ba2581b6b8c3730568f8814d41c114dc7645486",
+    "da9eafd58adeffe9e3a09151e9f7984076e6bba8f977a6401e10a0d4664fc8c1"
+  ],
+  "commands_sha256": "2a0cccbb10aa4c3d87bfef1b72ed04f20a5923c6602ecf7c5c025eb2acd206a0",
+  "driver_sha256": "b2d210371e8898a5afa0090cfa10cfa6f3b075bd6422fae7da26cc754b9b4dc7",
+  "source_sha256": "5da5dc3681c41528c9a946f8416417f4f2c5601e895fb212c188ad5cb3ffce83",
+  "milliseconds": [
+    [
+      199.162333,
+      199.945833,
+      199.87,
+      200.129667,
+      205.641708,
+      196.748333
+    ],
+    [
+      197.34575,
+      197.739625,
+      197.488416,
+      195.744041,
+      212.445584,
+      197.887791
+    ]
+  ],
+  "median_ms": [
+    199.9079165,
+    197.61402049999998
+  ],
+  "exact_receipt_mesh_reads_rejection_and_checkpoint_sha256": {
+    "resized_receipt": "18c5746217a79a11eadbb0ae80fef6f9c9e7bb902937587f27e791e63fedd798",
+    "inspect": "06c55534b51be937b8120bbdb80b53674e56115eac717501d7a891ee57b5c168",
+    "witness_13": "c31c1309223f2bdc7f376fbde940e27fa73771ca849da95a36136c53dbd30bd1",
+    "witness_14": "c31c1309223f2bdc7f376fbde940e27fa73771ca849da95a36136c53dbd30bd1",
+    "witness_15": "c31c1309223f2bdc7f376fbde940e27fa73771ca849da95a36136c53dbd30bd1",
+    "witness_16": "c31c1309223f2bdc7f376fbde940e27fa73771ca849da95a36136c53dbd30bd1",
+    "witness_17": "4256d61b753586c2d0837b74ac7e74daf95149e667a8b4f1e62a6c20c61c9200",
+    "witness_18": "8a63396cd5d67a6ea051eb9ee286601745048422bce0d7c4dc2e1acefdf19c26",
+    "final_mesh": "0b7a584fb0f875803cbe9daac55e84217c34960de4c8d56966a838e2b50157eb",
+    "overlap_rejection": "1bc08ec620aad3c6379eac6d11f3fcd7511bfc1e55dd9f71da4d1e9ffdb346b5",
+    "checkpoint": "350d5338e48ba95ed92381be6511c405a720c73404bed031d4dcf42b047e61dc"
+  },
+  "topology": {
+    "vertices": 140,
+    "edges": 212,
+    "faces": 74,
+    "triangles": 292,
+    "boundary_edges": 0,
+    "components": 1,
+    "euler_characteristic": -6
+  },
+  "analytic_volume": 60.97757238262847
+}

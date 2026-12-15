@@ -1,0 +1,50 @@
+{
+  "scope": "Untimed engineering replay of earlier v6 robot foot, model and independent drawing reused from contestant. Compare both fresh builds and source-artifact edits.",
+  "grader_sha256": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+  "runs": {
+    "reference": {
+      "initial": {
+        "sha256": "3319d375822356aeade3820e44e91581cb6ad2264af70ea388f0263ee18f4e02",
+        "triangles": 140,
+        "adapter": null,
+        "passed_frozen_geometry_grade": true,
+        "fresh_reopen_passed": true
+      },
+      "revised": {
+        "sha256": "77747032b044192b2ad0350172b335ebac0ff2786c77f5dfb17222b481559c1e",
+        "triangles": 140,
+        "adapter": null,
+        "passed_frozen_geometry_grade": true,
+        "fresh_reopen_passed": true
+      }
+    },
+    "gpu": {
+      "initial": {
+        "sha256": "3319d375822356aeade3820e44e91581cb6ad2264af70ea388f0263ee18f4e02",
+        "triangles": 140,
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "passed_frozen_geometry_grade": true,
+        "fresh_reopen_passed": true
+      },
+      "revised": {
+        "sha256": "77747032b044192b2ad0350172b335ebac0ff2786c77f5dfb17222b481559c1e",
+        "triangles": 140,
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "passed_frozen_geometry_grade": true,
+        "fresh_reopen_passed": true
+      }
+    }
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "method": "Explicit CPU reference, fresh process and load from identical native per measured case. Timed boundary write and flush of same JSONL through full edit receipt line. Alternating order over ten pairs after one unmeasured pair. Physical and serialized output checks independently before timing.",
+  "binaries": {
+    "baseline": "6667abf191b1d0e48e670a4d725bcb6b1e6801455958a7520c32786217517e16",
+    "candidate": "a85d5cf0cb4118e93cf9454e69beec0719270c57eee40a57f0985f4ef9a4bc97"
+  },
+  "cases": {
+    "indexed_vertices": {
+      "native_input": "374cb51829105a189dbb7f00bdf70a79a62f750132c59ba2a32d9416ba6da343",
+      "request_bytes": 9712,
+      "timing_ms": {
+        "baseline": [
+          111.930041,
+          114.72975,
+          118.26,
+          110.488709,
+          110.7455,
+          111.332,
+          108.929041,
+          109.874084,
+          109.983709,
+          111.85025
+        ],
+        "candidate": [
+          49.7095,
+          50.106416,
+          48.594834,
+          49.007209,
+          47.717791,
+          49.572209,
+          48.575542,
+          48.039833,
+          49.005834,
+          48.072458
+        ]
+      },
+      "outputs": {
+        "baseline": {
+          "receipt": "3a1b405330404a926660692104baefd74546134ba7b8f74aa52f6feee5bdffbc",
+          "mesh": "57796ce26874cd12fe0e81dd8e157835b39ad31ddc2301f796ba85ef12187f54",
+          "obj": "d07179ac8ba58bd25ebe5b5ba1f7f98b2d87e2d57e99d8150f729f84144aa560",
+          "native": "6a4508645e3babbffb8523293175c38e7ec4cc3b172294fcf92076b99dded3a8",
+          "physical": {
+            "passed": true,
+            "corners_checked": 132,
+            "max_corner_error_m": 2.866147801900446e-08,
+            "max_width_error_m": 3.9329711459812344e-08,
+            "max_height_error_m": 1.4901161138336505e-09,
+            "max_heading_error_rad": 2.54504056385052e-07,
+            "max_curvature_error_per_m": 5.111170042926272e-06,
+            "signed_volume_m3": 0.026249585640187277,
+            "triangles": 260
+          }
+        },
+        "candidate": {
+          "receipt": "3a1b405330404a926660692104baefd74546134ba7b8f74aa52f6feee5bdffbc",
+          "mesh": "57796ce26874cd12fe0e81dd8e157835b39ad31ddc2301f796ba85ef12187f54",
+          "obj": "d07179ac8ba58bd25ebe5b5ba1f7f98b2d87e2d57e99d8150f729f84144aa560",
+          "native": "6a4508645e3babbffb8523293175c38e7ec4cc3b172294fcf92076b99dded3a8",
+          "physical": {
+            "passed": true,
+            "corners_checked": 132,
+            "max_corner_error_m": 2.866147801900446e-08,
+            "max_width_error_m": 3.9329711459812344e-08,
+            "max_height_error_m": 1.4901161138336505e-09,
+            "max_heading_error_rad": 2.54504056385052e-07,
+            "max_curvature_error_per_m": 5.111170042926272e-06,
+            "signed_volume_m3": 0.026249585640187277,
+            "triangles": 260
+          }
+        }
+      },
+      "wire_receipt": "d7d94de4e6380886b0e85b44350098f3b85c90e280322bd4bb20b186612aaead",
+      "median_ms": {
+        "baseline": 111.03875,
+        "candidate": 48.800334
+      }
+    },
+    "three_parameters": {
+      "native_input": "95f09770d7b4a3542f0dfa130d7f0d9624cbf89758800fb1c98b44dea8d5df8d",
+      "request_bytes": 189,
+      "timing_ms": {
+        "baseline": [
+          120.90525,
+          121.909959,
+          116.614583,
+          115.986208,
+          116.301666,
+          117.708875,
+          115.052834,
+          114.582166,
+          119.407958,
+          117.576333
+        ],
+        "candidate": [
+          55.340208,
+          54.423667,
+          54.796542,
+          55.090708,
+          54.621875,
+          55.443708,
+          54.087958,
+          54.226,
+          52.74375,
+          54.420167
+        ]
+      },
+      "outputs": {
+        "baseline": {
+          "receipt": "5dceb8df023959051fe9dd4d2f9814623dfe303f181a2cf4b3f6b3cac5752e8e",
+          "mesh": "7a271406d2a4fc844191bddfdf10cb28d2ef77527491eb6fc71a2188b95f7f0d",
+          "obj": "9da27fb28e1b7e8e01d59a486e058cc698163da54f17ecc0b366726b41d8c73b",
+          "native": "6495bae015d77246f2d1bb1d16f6083c5188eb56fa00685d525366a364503de8",
+          "physical": {
+            "passed": true,
+            "corners_checked": 132,
+            "max_corner_error_m": 5.986397707873962e-08,
+            "max_width_error_m": 5.0231584836080145e-08,
+            "max_height_error_m": 1.4901161138336505e-09,
+            "max_heading_error_rad": 5.692049190875181e-07,
+            "max_curvature_error_per_m": 8.984908670850444e-06,
+            "signed_volume_m3": 0.02624958635643428,
+            "triangles": 260
+          }
+        },
+        "candidate": {
+          "receipt": "5dceb8df023959051fe9dd4d2f9814623dfe303f181a2cf4b3f6b3cac5752e8e",
+          "mesh": "7a271406d2a4fc844191bddfdf10cb28d2ef77527491eb6fc71a2188b95f7f0d",
+          "obj": "9da27fb28e1b7e8e01d59a486e058cc698163da54f17ecc0b366726b41d8c73b",
+          "native": "6495bae015d77246f2d1bb1d16f6083c5188eb56fa00685d525366a364503de8",
+          "physical": {
+            "passed": true,
+            "corners_checked": 132,
+            "max_corner_error_m": 5.986397707873962e-08,
+            "max_width_error_m": 5.0231584836080145e-08,
+            "max_height_error_m": 1.4901161138336505e-09,
+            "max_heading_error_rad": 5.692049190875181e-07,
+            "max_curvature_error_per_m": 8.984908670850444e-06,
+            "signed_volume_m3": 0.02624958635643428,
+            "triangles": 260
+          }
+        }
+      },
+      "wire_receipt": "7ed32dd130e132d8fbd3ae58bf51960f7fea0ecdce51a1de319494f72e893c5c",
+      "median_ms": {
+        "baseline": 117.09545800000001,
+        "candidate": 54.522771000000006
+      }
+    }
+  },
+  "general_processing": {
+    "binary_sha256": "a85d5cf0cb4118e93cf9454e69beec0719270c57eee40a57f0985f4ef9a4bc97",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "repository_head": "ed039b5f7271b9139d87ac46df22839d736c0513",
+    "driver_sha256": "ce30f9d35656adec64fce44600e846860729cd9b090a07706b2595eba507f55c",
+    "scope": "CPU persistent-session JSONL latency; startup/setup/encoding excluded",
+    "warmups": 1,
+    "repeats": 6,
+    "cases": [
+      {
+        "name": "qem_2",
+        "source_hash": "124d4d39a8cbc07d626c87bb1cec80b5728f42a0b35e69534105b18519d2ad10",
+        "request_hash": "fceedd815b0d7d092b5f1be2d52ba1c677329b163985fb6e931b4d1a5e99ccb1",
+        "result_hash": "8e075b2959b42bcea7cd46996471c5505354ca59b7ad755287a83ccd06fb8b2c",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          18.335917,
+          18.794875,
+          18.489708,
+          19.259834,
+          18.38775,
+          19.156
+        ],
+        "candidate_ms": [
+          17.936333,
+          17.289542,
+          17.246583,
+          16.621291,
+          16.737041,
+          17.582292
+        ],
+        "baseline_median_ms": 18.6422915,
+        "candidate_median_ms": 17.2680625,
+        "speedup": 1.0795821187235106,
+        "lod_evidence": [
+          {
+            "mesh_hash": "39871409d18b597bf979d083253212051ad9cf9f2878541b1d2a02f7f01b2df5",
+            "report_hash": "2f18b47a4ef07d9545f79d8c4bf149ebc93ac5f8d836845c2f2d0a95fe93d021",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 158,
+            "edges": 468,
+            "faces": 312
+          }
+        ],
+        "source_unchanged": true,
+        "lod_result_files": [
+          "qem_2-baseline-lods.json",
+          "qem_2-candidate-lods.json"
+        ]
+      },
+      {
+        "name": "quad_aware_16",
+        "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+        "request_hash": "3d2293ebd2c9bd1f2d37c584d8ccbd6dfa8f371ff7f48fff2c8da7509ed648e3",
+        "result_hash": "d1775377874526f3f5d6ef1822aa41a8e3d78478430e763d984472dfc10edc4a",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          77.986042,
+          76.132458,
+          75.360292,
+          76.032375,
+          73.251209,
+          74.56
+        ],
+        "candidate_ms": [
+          67.847834,
+          69.369875,
+          68.15525,
+          66.484375,
+          69.975834,
+          67.01875
+        ],
+        "baseline_median_ms": 75.69633350000001,
+        "candidate_median_ms": 68.001542,
+        "speedup": 1.1131561325477002,
+        "lod_evidence": [
+          {
+            "mesh_hash": "fdaf9ecf83442d2d0af4a26ada663e85267591fadf7d00afd8752024726e1640",
+            "report_hash": "0f6b59ddd21752bcecdf025e1f36e95e96e546275cdb603427b5c08a36012c2d",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 285,
+            "edges": 537,
+            "faces": 253
+          }
+        ],
+        "source_unchanged": true,
+        "lod_result_files": [
+          "quad_aware_16-baseline-lods.json",
+          "quad_aware_16-candidate-lods.json"
+        ]
+      }
+    ],
+    "baseline_sha256": "6667abf191b1d0e48e670a4d725bcb6b1e6801455958a7520c32786217517e16",
+    "order": "alternating baseline/candidate; identical warmups and policies"
+  },
+  "predicate_audit": {
+    "seed": "0x52B9A34",
+    "cases": 8000,
+    "determinants": 24000,
+    "certified": 18973,
+    "uncertain_nonzero": 581,
+    "exact_zero": 4446,
+    "failures": [],
+    "claim": "Only certified orientation signs versus exact Fraction; not full contact semantics or performance."
+  },
+  "scope": "Matching 132-vertex rail edits on explicit CPU reference; full edit receipt transport, decoding excluded. Both releases use the pinned toolchain, lockfile and disabled release LTO. No task-owned builds during timing. Unrelated Cargo activity was present on the shared host. No GPU or agent-author time measurement.",
+  "source_delta": {
+    "file": "crates/mesh-model/src/spatial.rs",
+    "before": "e62ac38fff39811bb6d4423e46ac69c2cc2c14f3308be16587adda41668f40eb",
+    "after": "e20a657b59fc2b1aa5273c3a28c064400562d1b3ea3a36e4b816a59458e0e25a"
+  }
+}

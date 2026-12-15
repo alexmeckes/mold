@@ -1,0 +1,137 @@
+{
+  "oracle_only": true,
+  "cases": {
+    "explicit-reference/near_oblique": {
+      "intended_detached": true,
+      "separating_axes": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "accepted": true,
+      "expected_added_volume": "18525/8192"
+    },
+    "explicit-reference/negative_oblique": {
+      "intended_detached": true,
+      "separating_axes": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "accepted": true,
+      "expected_added_volume": "11425/8192"
+    },
+    "explicit-reference/embedded": {
+      "intended_detached": false,
+      "separating_axes": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "accepted": false,
+      "expected_added_volume": "3705/2048"
+    },
+    "explicit-reference/touching": {
+      "intended_detached": false,
+      "separating_axes": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "accepted": false,
+      "expected_added_volume": "3705/2048"
+    },
+    "explicit-reference/binary64_gap_rounds_to_contact": {
+      "intended_detached": true,
+      "separating_axes": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "accepted": false,
+      "expected_added_volume": "3705/2048"
+    },
+    "explicit-reference/one_f32_ulp_clear": {
+      "intended_detached": true,
+      "separating_axes": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "accepted": true,
+      "expected_added_volume": "3705/2048"
+    },
+    "wgpu recipe construction + CPU logical planning/validation/near_oblique": {
+      "intended_detached": true,
+      "separating_axes": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "accepted": true,
+      "expected_added_volume": "18525/8192"
+    },
+    "wgpu recipe construction + CPU logical planning/validation/negative_oblique": {
+      "intended_detached": true,
+      "separating_axes": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "accepted": true,
+      "expected_added_volume": "11425/8192"
+    },
+    "wgpu recipe construction + CPU logical planning/validation/embedded": {
+      "intended_detached": false,
+      "separating_axes": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "accepted": false,
+      "expected_added_volume": "3705/2048"
+    },
+    "wgpu recipe construction + CPU logical planning/validation/touching": {
+      "intended_detached": false,
+      "separating_axes": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "accepted": false,
+      "expected_added_volume": "3705/2048"
+    },
+    "wgpu recipe construction + CPU logical planning/validation/binary64_gap_rounds_to_contact": {
+      "intended_detached": true,
+      "separating_axes": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "accepted": false,
+      "expected_added_volume": "3705/2048"
+    },
+    "wgpu recipe construction + CPU logical planning/validation/one_f32_ulp_clear": {
+      "intended_detached": true,
+      "separating_axes": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "accepted": true,
+      "expected_added_volume": "3705/2048"
+    }
+  }
+}

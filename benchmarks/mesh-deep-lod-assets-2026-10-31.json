@@ -1,0 +1,1446 @@
+{
+  "assets": [
+    {
+      "asset": "curved_pod",
+      "chain_ms": [
+        1812.920459
+      ],
+      "chain_timing_scope": "public lod_chain_with_options call only; includes source preparation, all independent level reductions and returned meshes; excludes fixture construction, diagnostics, serialization and full postvalidation",
+      "levels": [
+        {
+          "actual_fraction_of_original": 0.75,
+          "actual_triangles": 180,
+          "candidate_attempts": 30,
+          "collapsed_edges": 30,
+          "independent_standalone_diagnostic_ms": null,
+          "logical_quads": 0,
+          "max_cluster_error": 0.3893586424615695,
+          "method": "qem",
+          "necessary_target_floor": 20,
+          "percent_of_original_requested": 75,
+          "post_chain_full_validation_ms": 65.552041,
+          "post_chain_quality_ms": 11.255167,
+          "protected_features_passed": true,
+          "quality": {
+            "options": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "polygon_edge_length": {
+              "count": 270,
+              "max": 0.9673252003157927,
+              "mean": 0.4276581219173053,
+              "median": 0.4215054523317216,
+              "min": 0.07020953165709051,
+              "p05": 0.1720272592178992,
+              "p95": 0.6640034976887661,
+              "rms": 0.4545040239883888
+            },
+            "polygon_edges": 270,
+            "polygon_faces": 180,
+            "reference": {
+              "candidate_to_reference": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 720,
+                  "max": 0.033997844359862965,
+                  "mean": 0.006848350056108694,
+                  "median": 0.004173905458888089,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 0.02357122993622138,
+                  "rms": 0.010551599117463728
+                },
+                "equal_distance_tie_samples": 0,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 720,
+                  "max": 35.03160277389066,
+                  "mean": 6.0056332887414365,
+                  "median": 3.3265614838686877,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 25.076245004561994,
+                  "rms": 10.312634072855895
+                },
+                "sampled_source_triangles": 180,
+                "samples": 720,
+                "source_triangles": 180,
+                "target_triangles": 240,
+                "triangle_tests": 172800
+              },
+              "maximum_sampled_distance": 0.04562621631958034,
+              "maximum_sampled_normal_deviation_degrees": 40.88623507860299,
+              "reference_to_candidate": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 960,
+                  "max": 0.04562621631958034,
+                  "mean": 0.007183499936563934,
+                  "median": 0.00507200229935488,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 0.023677948059860024,
+                  "rms": 0.010832362024389865
+                },
+                "equal_distance_tie_samples": 2,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 960,
+                  "max": 40.88623507860299,
+                  "mean": 7.391345192176081,
+                  "median": 4.320335172478635,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 26.65819913911769,
+                  "rms": 11.642637534919048
+                },
+                "sampled_source_triangles": 240,
+                "samples": 960,
+                "source_triangles": 240,
+                "target_triangles": 180,
+                "triangle_tests": 172800
+              },
+              "scope": "sampled_not_certified",
+              "triangle_tests": 345600
+            },
+            "represented_triangles": 180,
+            "triangle_edge_ratio": {
+              "count": 180,
+              "max": 4.8819853858963995,
+              "mean": 1.7416141080573475,
+              "median": 1.6135031179600403,
+              "min": 1.0195646230308955,
+              "p05": 1.2160767737758078,
+              "p95": 2.560520521643718,
+              "rms": 1.8106396154158824
+            },
+            "triangle_minimum_angle_degrees": {
+              "count": 180,
+              "max": 59.069905673440886,
+              "mean": 36.53319994256079,
+              "median": 37.67193164565676,
+              "min": 10.183816408360135,
+              "p05": 17.524958359000593,
+              "p95": 51.4401022553301,
+              "rms": 37.65688848355594
+            },
+            "triangle_shape": {
+              "count": 180,
+              "max": 0.9997487565531838,
+              "mean": 0.7938893800909862,
+              "median": 0.833478184833915,
+              "min": 0.2967770525181042,
+              "p05": 0.4823271371840282,
+              "p95": 0.9681648472879257,
+              "rms": 0.8062043315604321
+            },
+            "vertices": 92
+          },
+          "reduction_cost": 0.13338593268430793,
+          "requested_target_below_necessary_floor": false,
+          "requested_triangles": 180,
+          "target_reached": true,
+          "termination": "target_reached",
+          "profiled_complete_output_exact": true,
+          "protected_feature_audit": {
+            "candidate_complete_uv0_uv1_rgba": true,
+            "candidate_topology": {
+              "closed_oppositely_oriented_edge_incidence_two": true,
+              "connected": true,
+              "euler_characteristic": 2,
+              "every_vertex_link_one_cycle": true,
+              "no_isolated_vertices": true,
+              "one_closed_connected_genus_zero_triangle_manifold": true,
+              "represented_edges_including_diagonals": 270,
+              "represented_triangles": 180,
+              "represented_vertices_used": 92
+            },
+            "material_shading_labels_exact": true,
+            "necessary_target_floor": 20,
+            "necessary_target_floor_explanation": "Conditional F >= 2P-4 from F=2V-4 and V>=P for one closed connected genus-zero triangle manifold retaining P protected source vertices. This is a necessary bound, not proof that larger targets are reachable or a detailed rejection attribution.",
+            "passed": true,
+            "protected_edges": 11,
+            "protected_vertices": 12,
+            "scope": "Exact represented source vertex positions, protected edge segments and metadata, and distinct per-corner UV0/UV1/RGBA/material/shading classes at protected vertices and edge sides; no visual texture/deformation certification. Incident multiplicities and generated numeric edge/face IDs may change.",
+            "source_complete_uv0_uv1_rgba": true
+          }
+        },
+        {
+          "actual_fraction_of_original": 0.5,
+          "actual_triangles": 120,
+          "candidate_attempts": 72,
+          "collapsed_edges": 60,
+          "independent_standalone_diagnostic_ms": null,
+          "logical_quads": 0,
+          "max_cluster_error": 0.3893586424615695,
+          "method": "qem",
+          "necessary_target_floor": 20,
+          "percent_of_original_requested": 50,
+          "post_chain_full_validation_ms": 43.794458,
+          "post_chain_quality_ms": 10.490333,
+          "protected_features_passed": true,
+          "quality": {
+            "options": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "polygon_edge_length": {
+              "count": 180,
+              "max": 1.1568538774610155,
+              "mean": 0.5209369002288197,
+              "median": 0.4953237470129302,
+              "min": 0.14041903826482174,
+              "p05": 0.1764547684941064,
+              "p95": 0.9253825044145803,
+              "rms": 0.5690431986234756
+            },
+            "polygon_edges": 180,
+            "polygon_faces": 120,
+            "reference": {
+              "candidate_to_reference": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 480,
+                  "max": 0.07713137946810576,
+                  "mean": 0.023538922802915366,
+                  "median": 0.020024689532649517,
+                  "min": 3.228642781805146e-10,
+                  "p05": 0.0007586492165549171,
+                  "p95": 0.05566017913656743,
+                  "rms": 0.02898109960437871
+                },
+                "equal_distance_tie_samples": 0,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 480,
+                  "max": 41.04070478725714,
+                  "mean": 12.936752138592047,
+                  "median": 9.833166469952504,
+                  "min": 8.304300499580484e-07,
+                  "p05": 0.18930502071458244,
+                  "p95": 33.047015013914226,
+                  "rms": 16.956744199902896
+                },
+                "sampled_source_triangles": 120,
+                "samples": 480,
+                "source_triangles": 120,
+                "target_triangles": 240,
+                "triangle_tests": 115200
+              },
+              "maximum_sampled_distance": 0.07764495594282964,
+              "maximum_sampled_normal_deviation_degrees": 41.04070478725714,
+              "reference_to_candidate": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 960,
+                  "max": 0.07764495594282964,
+                  "mean": 0.020741734407152088,
+                  "median": 0.01589021160522563,
+                  "min": 0.0,
+                  "p05": 0.0009708144900718024,
+                  "p95": 0.05568610128183763,
+                  "rms": 0.02697126095634233
+                },
+                "equal_distance_tie_samples": 13,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 960,
+                  "max": 41.04070478725714,
+                  "mean": 13.572440158565028,
+                  "median": 10.79008864460313,
+                  "min": 8.304300499580484e-07,
+                  "p05": 0.42217109100661887,
+                  "p95": 33.5604303560545,
+                  "rms": 17.579586596602446
+                },
+                "sampled_source_triangles": 240,
+                "samples": 960,
+                "source_triangles": 240,
+                "target_triangles": 120,
+                "triangle_tests": 115200
+              },
+              "scope": "sampled_not_certified",
+              "triangle_tests": 230400
+            },
+            "represented_triangles": 120,
+            "triangle_edge_ratio": {
+              "count": 120,
+              "max": 4.892419533582847,
+              "mean": 1.8599312556610026,
+              "median": 1.782391966398451,
+              "min": 1.084157354229607,
+              "p05": 1.2023609732055935,
+              "p95": 2.722146225682475,
+              "rms": 1.9513200775353599
+            },
+            "triangle_minimum_angle_degrees": {
+              "count": 120,
+              "max": 56.577223280112925,
+              "mean": 33.963272237531925,
+              "median": 32.25937686558604,
+              "min": 10.292957847148129,
+              "p05": 17.254712664838483,
+              "p95": 52.0297611373145,
+              "rms": 35.54992126328347
+            },
+            "triangle_shape": {
+              "count": 120,
+              "max": 0.995211127923381,
+              "mean": 0.7485471794001028,
+              "median": 0.7545279335283207,
+              "min": 0.2867981400888939,
+              "p05": 0.41250029725951365,
+              "p95": 0.9739692804153343,
+              "rms": 0.7671036650111738
+            },
+            "vertices": 62
+          },
+          "reduction_cost": 0.45810187811034264,
+          "requested_target_below_necessary_floor": false,
+          "requested_triangles": 120,
+          "target_reached": true,
+          "termination": "target_reached",
+          "profiled_complete_output_exact": true,
+          "protected_feature_audit": {
+            "candidate_complete_uv0_uv1_rgba": true,
+            "candidate_topology": {
+              "closed_oppositely_oriented_edge_incidence_two": true,
+              "connected": true,
+              "euler_characteristic": 2,
+              "every_vertex_link_one_cycle": true,
+              "no_isolated_vertices": true,
+              "one_closed_connected_genus_zero_triangle_manifold": true,
+              "represented_edges_including_diagonals": 180,
+              "represented_triangles": 120,
+              "represented_vertices_used": 62
+            },
+            "material_shading_labels_exact": true,
+            "necessary_target_floor": 20,
+            "necessary_target_floor_explanation": "Conditional F >= 2P-4 from F=2V-4 and V>=P for one closed connected genus-zero triangle manifold retaining P protected source vertices. This is a necessary bound, not proof that larger targets are reachable or a detailed rejection attribution.",
+            "passed": true,
+            "protected_edges": 11,
+            "protected_vertices": 12,
+            "scope": "Exact represented source vertex positions, protected edge segments and metadata, and distinct per-corner UV0/UV1/RGBA/material/shading classes at protected vertices and edge sides; no visual texture/deformation certification. Incident multiplicities and generated numeric edge/face IDs may change.",
+            "source_complete_uv0_uv1_rgba": true
+          }
+        },
+        {
+          "actual_fraction_of_original": 0.275,
+          "actual_triangles": 66,
+          "candidate_attempts": 554,
+          "collapsed_edges": 87,
+          "independent_standalone_diagnostic_ms": null,
+          "logical_quads": 0,
+          "max_cluster_error": 0.40995168659482223,
+          "method": "qem",
+          "necessary_target_floor": 20,
+          "percent_of_original_requested": 25,
+          "post_chain_full_validation_ms": 27.466292,
+          "post_chain_quality_ms": 9.178624999999998,
+          "protected_features_passed": true,
+          "quality": {
+            "options": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "polygon_edge_length": {
+              "count": 99,
+              "max": 1.3650576733838697,
+              "mean": 0.6794015813548615,
+              "median": 0.6687751928845018,
+              "min": 0.0533530525143007,
+              "p05": 0.20879025850266802,
+              "p95": 1.2390557471424624,
+              "rms": 0.7438648863059798
+            },
+            "polygon_edges": 99,
+            "polygon_faces": 66,
+            "reference": {
+              "candidate_to_reference": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 264,
+                  "max": 0.13302454097532534,
+                  "mean": 0.04008823204994142,
+                  "median": 0.03831783794511459,
+                  "min": 3.4309743117143953e-09,
+                  "p05": 0.0017315280936615793,
+                  "p95": 0.08293634354092791,
+                  "rms": 0.048526553809964505
+                },
+                "equal_distance_tie_samples": 1,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 264,
+                  "max": 113.32917562217177,
+                  "mean": 17.40541847807563,
+                  "median": 12.020505039656507,
+                  "min": 3.0110816336358634e-06,
+                  "p05": 0.5034377857968384,
+                  "p95": 45.13733797411843,
+                  "rms": 24.721052267679138
+                },
+                "sampled_source_triangles": 66,
+                "samples": 264,
+                "source_triangles": 66,
+                "target_triangles": 240,
+                "triangle_tests": 63360
+              },
+              "maximum_sampled_distance": 0.14603575572800254,
+              "maximum_sampled_normal_deviation_degrees": 115.9387488353875,
+              "reference_to_candidate": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 960,
+                  "max": 0.14603575572800254,
+                  "mean": 0.03958317758610433,
+                  "median": 0.03426093645562322,
+                  "min": 0.0,
+                  "p05": 0.0016405686579949068,
+                  "p95": 0.09212797402799604,
+                  "rms": 0.049640419821153706
+                },
+                "equal_distance_tie_samples": 15,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 960,
+                  "max": 115.9387488353875,
+                  "mean": 19.12105770580447,
+                  "median": 17.60052395617993,
+                  "min": 3.0110816336358634e-06,
+                  "p05": 1.0323144308015813,
+                  "p95": 44.561450063307696,
+                  "rms": 24.87417944453821
+                },
+                "sampled_source_triangles": 240,
+                "samples": 960,
+                "source_triangles": 240,
+                "target_triangles": 66,
+                "triangle_tests": 63360
+              },
+              "scope": "sampled_not_certified",
+              "triangle_tests": 126720
+            },
+            "represented_triangles": 66,
+            "triangle_edge_ratio": {
+              "count": 66,
+              "max": 4.513282075347053,
+              "mean": 1.8391682555518514,
+              "median": 1.8024558399503277,
+              "min": 1.0566479630796652,
+              "p05": 1.1817911962102912,
+              "p95": 2.8071302934731186,
+              "rms": 1.9229220032162133
+            },
+            "triangle_minimum_angle_degrees": {
+              "count": 66,
+              "max": 56.801444638722984,
+              "mean": 34.19318342327305,
+              "median": 32.38777301301896,
+              "min": 4.147990347488931,
+              "p05": 17.43394190268688,
+              "p95": 52.55996449861768,
+              "rms": 36.08991402370848
+            },
+            "triangle_shape": {
+              "count": 66,
+              "max": 0.99778046884854,
+              "mean": 0.747853186751724,
+              "median": 0.7697553484618775,
+              "min": 0.0869840234779665,
+              "p05": 0.4175467616294001,
+              "p95": 0.9791221928545422,
+              "rms": 0.7724559791176077
+            },
+            "vertices": 35
+          },
+          "reduction_cost": 1.677246127557855,
+          "requested_target_below_necessary_floor": false,
+          "requested_triangles": 60,
+          "target_reached": false,
+          "termination": "protected_or_error_limit",
+          "profiled_complete_output_exact": true,
+          "protected_feature_audit": {
+            "candidate_complete_uv0_uv1_rgba": true,
+            "candidate_topology": {
+              "closed_oppositely_oriented_edge_incidence_two": true,
+              "connected": true,
+              "euler_characteristic": 2,
+              "every_vertex_link_one_cycle": true,
+              "no_isolated_vertices": true,
+              "one_closed_connected_genus_zero_triangle_manifold": true,
+              "represented_edges_including_diagonals": 99,
+              "represented_triangles": 66,
+              "represented_vertices_used": 35
+            },
+            "material_shading_labels_exact": true,
+            "necessary_target_floor": 20,
+            "necessary_target_floor_explanation": "Conditional F >= 2P-4 from F=2V-4 and V>=P for one closed connected genus-zero triangle manifold retaining P protected source vertices. This is a necessary bound, not proof that larger targets are reachable or a detailed rejection attribution.",
+            "passed": true,
+            "protected_edges": 11,
+            "protected_vertices": 12,
+            "scope": "Exact represented source vertex positions, protected edge segments and metadata, and distinct per-corner UV0/UV1/RGBA/material/shading classes at protected vertices and edge sides; no visual texture/deformation certification. Incident multiplicities and generated numeric edge/face IDs may change.",
+            "source_complete_uv0_uv1_rgba": true
+          }
+        }
+      ],
+      "measured_chain_calls": 1,
+      "policy": {
+        "executor": "cpu_model_public_api",
+        "levels_independent_from_original": true,
+        "lod_options": {
+          "attribute_weight": 1.0,
+          "feature_weight": 1.0,
+          "method": "qem",
+          "near_equal_relative": 1e-06
+        },
+        "max_error": 0.4120109975337982,
+        "max_error_scope": "original cluster vertex displacement; not surface Hausdorff",
+        "protections": "unchanged built-in boundary, seam, crease, material/shading and UV/color discontinuity pins",
+        "quality_options": {
+          "hotspot_limit": 16,
+          "max_samples_per_direction": 4096,
+          "max_triangle_tests": 2000000
+        },
+        "shape_comparison_scope": "sampled_not_certified",
+        "source_specification": "240 triangles; ten 12-sided elliptical rings plus two poles; asymmetric tapered canister with a gently bent axis; smooth shading, one cylindrical UV0 meridian seam, continuous UV1 and vertex-color accent; no crease or material boundary",
+        "target_percent_of_original": [
+          75,
+          50,
+          25
+        ],
+        "target_rounding": "floor(original_triangles*percent/100)",
+        "targets": [
+          180,
+          120,
+          60
+        ]
+      },
+      "repetitions_complete_output_exact": null,
+      "source_triangles": 240,
+      "source_unchanged_exact_partial_eq": true,
+      "source_unchanged_serialized_bytes": true,
+      "source_validation_ms": 123.663416,
+      "termination_detail_limit": "API exposes attempts, collapse count and aggregate termination only; no per-reason rejection counts are inferred",
+      "warmup_calls": 0,
+      "source_protection_audit": {
+        "candidate_complete_uv0_uv1_rgba": true,
+        "candidate_topology": {
+          "closed_oppositely_oriented_edge_incidence_two": true,
+          "connected": true,
+          "euler_characteristic": 2,
+          "every_vertex_link_one_cycle": true,
+          "no_isolated_vertices": true,
+          "one_closed_connected_genus_zero_triangle_manifold": true,
+          "represented_edges_including_diagonals": 360,
+          "represented_triangles": 240,
+          "represented_vertices_used": 122
+        },
+        "material_shading_labels_exact": true,
+        "necessary_target_floor": 20,
+        "necessary_target_floor_explanation": "Conditional F >= 2P-4 from F=2V-4 and V>=P for one closed connected genus-zero triangle manifold retaining P protected source vertices. This is a necessary bound, not proof that larger targets are reachable or a detailed rejection attribution.",
+        "passed": true,
+        "protected_edges": 11,
+        "protected_vertices": 12,
+        "scope": "Exact represented source vertex positions, protected edge segments and metadata, and distinct per-corner UV0/UV1/RGBA/material/shading classes at protected vertices and edge sides; no visual texture/deformation certification. Incident multiplicities and generated numeric edge/face IDs may change.",
+        "source_complete_uv0_uv1_rgba": true,
+        "source_topology": {
+          "closed_oppositely_oriented_edge_incidence_two": true,
+          "connected": true,
+          "euler_characteristic": 2,
+          "every_vertex_link_one_cycle": true,
+          "no_isolated_vertices": true,
+          "one_closed_connected_genus_zero_triangle_manifold": true,
+          "represented_edges_including_diagonals": 360,
+          "represented_triangles": 240,
+          "represented_vertices_used": 122
+        }
+      }
+    },
+    {
+      "asset": "hard_surface_housing",
+      "chain_ms": [
+        4537.722917
+      ],
+      "chain_timing_scope": "public lod_chain_with_options call only; includes source preparation, all independent level reductions and returned meshes; excludes fixture construction, diagnostics, serialization and full postvalidation",
+      "levels": [
+        {
+          "actual_fraction_of_original": 0.75,
+          "actual_triangles": 324,
+          "candidate_attempts": 846,
+          "collapsed_edges": 54,
+          "independent_standalone_diagnostic_ms": null,
+          "logical_quads": 132,
+          "max_cluster_error": 0.21313501449639094,
+          "method": "quad_aware",
+          "necessary_target_floor": 236,
+          "percent_of_original_requested": 75,
+          "post_chain_full_validation_ms": 156.484666,
+          "post_chain_quality_ms": 45.073875,
+          "protected_features_passed": true,
+          "quality": {
+            "options": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "polygon_edge_length": {
+              "count": 354,
+              "max": 0.7642061956180337,
+              "mean": 0.3808669497938987,
+              "median": 0.41279998421669006,
+              "min": 0.0729734117599773,
+              "p05": 0.07297343283341069,
+              "p95": 0.75,
+              "rms": 0.4375761189363261
+            },
+            "polygon_edges": 354,
+            "polygon_faces": 192,
+            "reference": {
+              "candidate_to_reference": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 1296,
+                  "max": 3.371747884011708e-08,
+                  "mean": 2.8184619576061474e-09,
+                  "median": 1.1102230246251565e-16,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 2.52881090908355e-08,
+                  "rms": 7.477309567523064e-09
+                },
+                "equal_distance_tie_samples": 16,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 1296,
+                  "max": 3.796921493523276e-05,
+                  "mean": 2.981971752262226e-06,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 1.897274693574122e-05,
+                  "rms": 8.108931015165148e-06
+                },
+                "sampled_source_triangles": 324,
+                "samples": 1296,
+                "source_triangles": 324,
+                "target_triangles": 432,
+                "triangle_tests": 559872
+              },
+              "maximum_sampled_distance": 3.93370586206372e-08,
+              "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05,
+              "reference_to_candidate": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 1728,
+                  "max": 3.93370586206372e-08,
+                  "mean": 3.188655930366911e-09,
+                  "median": 5.551115123125783e-17,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 2.247831931833467e-08,
+                  "rms": 8.674395688149661e-09
+                },
+                "equal_distance_tie_samples": 12,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 1728,
+                  "max": 3.796921493523276e-05,
+                  "mean": 3.121601836490279e-06,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 1.897274693574122e-05,
+                  "rms": 8.258434898106149e-06
+                },
+                "sampled_source_triangles": 432,
+                "samples": 1728,
+                "source_triangles": 432,
+                "target_triangles": 324,
+                "triangle_tests": 559872
+              },
+              "scope": "sampled_not_certified",
+              "triangle_tests": 1119744
+            },
+            "represented_triangles": 324,
+            "triangle_edge_ratio": {
+              "count": 324,
+              "max": 7.228419634720919,
+              "mean": 3.2874605894845756,
+              "median": 2.536510291222143,
+              "min": 1.114971678645774,
+              "p05": 1.3388989553984496,
+              "p95": 7.08872343937893,
+              "rms": 3.8207861006259485
+            },
+            "triangle_minimum_angle_degrees": {
+              "count": 324,
+              "max": 56.11789551656796,
+              "mean": 24.388681192069058,
+              "median": 22.492719995676186,
+              "min": 7.932030725574854,
+              "p05": 8.089382470772517,
+              "p95": 46.40789135804816,
+              "rms": 27.489161489028987
+            },
+            "triangle_shape": {
+              "count": 324,
+              "max": 0.988693040133263,
+              "mean": 0.5919580368782443,
+              "median": 0.5970509381349705,
+              "min": 0.2366655637570331,
+              "p05": 0.24132903869784947,
+              "p95": 0.9437094829324815,
+              "rms": 0.637307016753375
+            },
+            "vertices": 164
+          },
+          "reduction_cost": 1.2722634469005767,
+          "requested_target_below_necessary_floor": false,
+          "requested_triangles": 324,
+          "target_reached": true,
+          "termination": "target_reached",
+          "profiled_complete_output_exact": true,
+          "protected_feature_audit": {
+            "candidate_complete_uv0_uv1_rgba": true,
+            "candidate_topology": {
+              "closed_oppositely_oriented_edge_incidence_two": true,
+              "connected": true,
+              "euler_characteristic": 2,
+              "every_vertex_link_one_cycle": true,
+              "no_isolated_vertices": true,
+              "one_closed_connected_genus_zero_triangle_manifold": true,
+              "represented_edges_including_diagonals": 486,
+              "represented_triangles": 324,
+              "represented_vertices_used": 164
+            },
+            "material_shading_labels_exact": true,
+            "necessary_target_floor": 236,
+            "necessary_target_floor_explanation": "Conditional F >= 2P-4 from F=2V-4 and V>=P for one closed connected genus-zero triangle manifold retaining P protected source vertices. This is a necessary bound, not proof that larger targets are reachable or a detailed rejection attribution.",
+            "passed": true,
+            "protected_edges": 144,
+            "protected_vertices": 120,
+            "scope": "Exact represented source vertex positions, protected edge segments and metadata, and distinct per-corner UV0/UV1/RGBA/material/shading classes at protected vertices and edge sides; no visual texture/deformation certification. Incident multiplicities and generated numeric edge/face IDs may change.",
+            "source_complete_uv0_uv1_rgba": true
+          }
+        },
+        {
+          "actual_fraction_of_original": 0.6851851851851852,
+          "actual_triangles": 296,
+          "candidate_attempts": 1169,
+          "collapsed_edges": 68,
+          "independent_standalone_diagnostic_ms": null,
+          "logical_quads": 118,
+          "max_cluster_error": 0.3596157506173518,
+          "method": "quad_aware",
+          "necessary_target_floor": 236,
+          "percent_of_original_requested": 50,
+          "post_chain_full_validation_ms": 132.931459,
+          "post_chain_quality_ms": 46.543667,
+          "protected_features_passed": true,
+          "quality": {
+            "options": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "polygon_edge_length": {
+              "count": 326,
+              "max": 0.7839987011194978,
+              "mean": 0.4060318339015282,
+              "median": 0.42332329590787515,
+              "min": 0.0729734117599773,
+              "p05": 0.07297343283341069,
+              "p95": 0.75,
+              "rms": 0.4735376208580303
+            },
+            "polygon_edges": 326,
+            "polygon_faces": 178,
+            "reference": {
+              "candidate_to_reference": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 1184,
+                  "max": 3.371747884011708e-08,
+                  "mean": 3.0850732244760305e-09,
+                  "median": 1.1102230246251565e-16,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 2.5288109130087806e-08,
+                  "rms": 7.822976232430121e-09
+                },
+                "equal_distance_tie_samples": 16,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 1184,
+                  "max": 3.796921493523276e-05,
+                  "mean": 3.264050161260004e-06,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 1.897274693892178e-05,
+                  "rms": 8.483796749245229e-06
+                },
+                "sampled_source_triangles": 296,
+                "samples": 1184,
+                "source_triangles": 296,
+                "target_triangles": 432,
+                "triangle_tests": 511488
+              },
+              "maximum_sampled_distance": 3.93370586206372e-08,
+              "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05,
+              "reference_to_candidate": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 1728,
+                  "max": 3.93370586206372e-08,
+                  "mean": 3.188655931978444e-09,
+                  "median": 5.551115123125783e-17,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 2.247831931833467e-08,
+                  "rms": 8.674395688149661e-09
+                },
+                "equal_distance_tie_samples": 7,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 1728,
+                  "max": 3.796921493523276e-05,
+                  "mean": 3.121601836490279e-06,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 1.897274693574122e-05,
+                  "rms": 8.258434898106149e-06
+                },
+                "sampled_source_triangles": 432,
+                "samples": 1728,
+                "source_triangles": 432,
+                "target_triangles": 296,
+                "triangle_tests": 511488
+              },
+              "scope": "sampled_not_certified",
+              "triangle_tests": 1022976
+            },
+            "represented_triangles": 296,
+            "triangle_edge_ratio": {
+              "count": 296,
+              "max": 10.74362130275902,
+              "mean": 3.638396139829193,
+              "median": 2.673615693656257,
+              "min": 1.1397549352165028,
+              "p05": 1.4368543031227303,
+              "p95": 8.315915416738871,
+              "rms": 4.374777955885944
+            },
+            "triangle_minimum_angle_degrees": {
+              "count": 296,
+              "max": 55.238245605548805,
+              "mean": 23.50584554695722,
+              "median": 21.828678761598592,
+              "min": 5.282255475889565,
+              "p05": 6.728837771285185,
+              "p95": 43.83086180950958,
+              "rms": 26.787159700241347
+            },
+            "triangle_shape": {
+              "count": 296,
+              "max": 0.9835525013502333,
+              "mean": 0.5720858158636611,
+              "median": 0.593106174272168,
+              "min": 0.15873017509113505,
+              "p05": 0.20131875282120668,
+              "p95": 0.9036171066045,
+              "rms": 0.6220649883200158
+            },
+            "vertices": 150
+          },
+          "reduction_cost": 2.8997545575341106,
+          "requested_target_below_necessary_floor": true,
+          "requested_triangles": 216,
+          "target_reached": false,
+          "termination": "protected_or_error_limit",
+          "profiled_complete_output_exact": true,
+          "protected_feature_audit": {
+            "candidate_complete_uv0_uv1_rgba": true,
+            "candidate_topology": {
+              "closed_oppositely_oriented_edge_incidence_two": true,
+              "connected": true,
+              "euler_characteristic": 2,
+              "every_vertex_link_one_cycle": true,
+              "no_isolated_vertices": true,
+              "one_closed_connected_genus_zero_triangle_manifold": true,
+              "represented_edges_including_diagonals": 444,
+              "represented_triangles": 296,
+              "represented_vertices_used": 150
+            },
+            "material_shading_labels_exact": true,
+            "necessary_target_floor": 236,
+            "necessary_target_floor_explanation": "Conditional F >= 2P-4 from F=2V-4 and V>=P for one closed connected genus-zero triangle manifold retaining P protected source vertices. This is a necessary bound, not proof that larger targets are reachable or a detailed rejection attribution.",
+            "passed": true,
+            "protected_edges": 144,
+            "protected_vertices": 120,
+            "scope": "Exact represented source vertex positions, protected edge segments and metadata, and distinct per-corner UV0/UV1/RGBA/material/shading classes at protected vertices and edge sides; no visual texture/deformation certification. Incident multiplicities and generated numeric edge/face IDs may change.",
+            "source_complete_uv0_uv1_rgba": true
+          }
+        },
+        {
+          "actual_fraction_of_original": 0.6851851851851852,
+          "actual_triangles": 296,
+          "candidate_attempts": 1169,
+          "collapsed_edges": 68,
+          "independent_standalone_diagnostic_ms": null,
+          "logical_quads": 118,
+          "max_cluster_error": 0.3596157506173518,
+          "method": "quad_aware",
+          "necessary_target_floor": 236,
+          "percent_of_original_requested": 25,
+          "post_chain_full_validation_ms": 108.702125,
+          "post_chain_quality_ms": 31.260709,
+          "protected_features_passed": true,
+          "quality": {
+            "options": {
+              "hotspot_limit": 16,
+              "max_samples_per_direction": 4096,
+              "max_triangle_tests": 2000000
+            },
+            "polygon_edge_length": {
+              "count": 326,
+              "max": 0.7839987011194978,
+              "mean": 0.4060318339015282,
+              "median": 0.42332329590787515,
+              "min": 0.0729734117599773,
+              "p05": 0.07297343283341069,
+              "p95": 0.75,
+              "rms": 0.4735376208580303
+            },
+            "polygon_edges": 326,
+            "polygon_faces": 178,
+            "reference": {
+              "candidate_to_reference": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 1184,
+                  "max": 3.371747884011708e-08,
+                  "mean": 3.0850732244760305e-09,
+                  "median": 1.1102230246251565e-16,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 2.5288109130087806e-08,
+                  "rms": 7.822976232430121e-09
+                },
+                "equal_distance_tie_samples": 16,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 1184,
+                  "max": 3.796921493523276e-05,
+                  "mean": 3.264050161260004e-06,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 1.897274693892178e-05,
+                  "rms": 8.483796749245229e-06
+                },
+                "sampled_source_triangles": 296,
+                "samples": 1184,
+                "source_triangles": 296,
+                "target_triangles": 432,
+                "triangle_tests": 511488
+              },
+              "maximum_sampled_distance": 3.93370586206372e-08,
+              "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05,
+              "reference_to_candidate": {
+                "boundary_fallback_tests": 0,
+                "distance": {
+                  "count": 1728,
+                  "max": 3.93370586206372e-08,
+                  "mean": 3.188655931978444e-09,
+                  "median": 5.551115123125783e-17,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 2.247831931833467e-08,
+                  "rms": 8.674395688149661e-09
+                },
+                "equal_distance_tie_samples": 7,
+                "nearest_boundary_fallback_samples": 0,
+                "normal_deviation_degrees": {
+                  "count": 1728,
+                  "max": 3.796921493523276e-05,
+                  "mean": 3.121601836490279e-06,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "p05": 0.0,
+                  "p95": 1.897274693574122e-05,
+                  "rms": 8.258434898106149e-06
+                },
+                "sampled_source_triangles": 432,
+                "samples": 1728,
+                "source_triangles": 432,
+                "target_triangles": 296,
+                "triangle_tests": 511488
+              },
+              "scope": "sampled_not_certified",
+              "triangle_tests": 1022976
+            },
+            "represented_triangles": 296,
+            "triangle_edge_ratio": {
+              "count": 296,
+              "max": 10.74362130275902,
+              "mean": 3.638396139829193,
+              "median": 2.673615693656257,
+              "min": 1.1397549352165028,
+              "p05": 1.4368543031227303,
+              "p95": 8.315915416738871,
+              "rms": 4.374777955885944
+            },
+            "triangle_minimum_angle_degrees": {
+              "count": 296,
+              "max": 55.238245605548805,
+              "mean": 23.50584554695722,
+              "median": 21.828678761598592,
+              "min": 5.282255475889565,
+              "p05": 6.728837771285185,
+              "p95": 43.83086180950958,
+              "rms": 26.787159700241347
+            },
+            "triangle_shape": {
+              "count": 296,
+              "max": 0.9835525013502333,
+              "mean": 0.5720858158636611,
+              "median": 0.593106174272168,
+              "min": 0.15873017509113505,
+              "p05": 0.20131875282120668,
+              "p95": 0.9036171066045,
+              "rms": 0.6220649883200158
+            },
+            "vertices": 150
+          },
+          "reduction_cost": 2.8997545575341106,
+          "requested_target_below_necessary_floor": true,
+          "requested_triangles": 108,
+          "target_reached": false,
+          "termination": "protected_or_error_limit",
+          "profiled_complete_output_exact": true,
+          "protected_feature_audit": {
+            "candidate_complete_uv0_uv1_rgba": true,
+            "candidate_topology": {
+              "closed_oppositely_oriented_edge_incidence_two": true,
+              "connected": true,
+              "euler_characteristic": 2,
+              "every_vertex_link_one_cycle": true,
+              "no_isolated_vertices": true,
+              "one_closed_connected_genus_zero_triangle_manifold": true,
+              "represented_edges_including_diagonals": 444,
+              "represented_triangles": 296,
+              "represented_vertices_used": 150
+            },
+            "material_shading_labels_exact": true,
+            "necessary_target_floor": 236,
+            "necessary_target_floor_explanation": "Conditional F >= 2P-4 from F=2V-4 and V>=P for one closed connected genus-zero triangle manifold retaining P protected source vertices. This is a necessary bound, not proof that larger targets are reachable or a detailed rejection attribution.",
+            "passed": true,
+            "protected_edges": 144,
+            "protected_vertices": 120,
+            "scope": "Exact represented source vertex positions, protected edge segments and metadata, and distinct per-corner UV0/UV1/RGBA/material/shading classes at protected vertices and edge sides; no visual texture/deformation certification. Incident multiplicities and generated numeric edge/face IDs may change.",
+            "source_complete_uv0_uv1_rgba": true
+          }
+        }
+      ],
+      "measured_chain_calls": 1,
+      "policy": {
+        "executor": "cpu_model_public_api",
+        "levels_independent_from_original": true,
+        "lod_options": {
+          "attribute_weight": 1.0,
+          "feature_weight": 1.0,
+          "method": "quad_aware",
+          "near_equal_relative": 1e-06
+        },
+        "max_error": 0.3711819052696228,
+        "max_error_scope": "original cluster vertex displacement; not surface Hausdorff",
+        "protections": "unchanged built-in boundary, seam, crease, material/shading and UV/color discontinuity pins",
+        "quality_options": {
+          "hotspot_limit": 16,
+          "max_samples_per_direction": 4096,
+          "max_triangle_tests": 2000000
+        },
+        "shape_comparison_scope": "sampled_not_certified",
+        "source_specification": "432 triangles from 192 logical quads and 48 cap triangles; seven axial stations, 8 chamfer-profile corners subdivided 3 times, two coplanar inset cap rings; authored crease/UV island boundaries, three materials, continuous UV1 and per-material colors",
+        "target_percent_of_original": [
+          75,
+          50,
+          25
+        ],
+        "target_rounding": "floor(original_triangles*percent/100)",
+        "targets": [
+          324,
+          216,
+          108
+        ]
+      },
+      "repetitions_complete_output_exact": null,
+      "source_triangles": 432,
+      "source_unchanged_exact_partial_eq": true,
+      "source_unchanged_serialized_bytes": true,
+      "source_validation_ms": 244.289708,
+      "termination_detail_limit": "API exposes attempts, collapse count and aggregate termination only; no per-reason rejection counts are inferred",
+      "warmup_calls": 0,
+      "source_protection_audit": {
+        "candidate_complete_uv0_uv1_rgba": true,
+        "candidate_topology": {
+          "closed_oppositely_oriented_edge_incidence_two": true,
+          "connected": true,
+          "euler_characteristic": 2,
+          "every_vertex_link_one_cycle": true,
+          "no_isolated_vertices": true,
+          "one_closed_connected_genus_zero_triangle_manifold": true,
+          "represented_edges_including_diagonals": 648,
+          "represented_triangles": 432,
+          "represented_vertices_used": 218
+        },
+        "material_shading_labels_exact": true,
+        "necessary_target_floor": 236,
+        "necessary_target_floor_explanation": "Conditional F >= 2P-4 from F=2V-4 and V>=P for one closed connected genus-zero triangle manifold retaining P protected source vertices. This is a necessary bound, not proof that larger targets are reachable or a detailed rejection attribution.",
+        "passed": true,
+        "protected_edges": 144,
+        "protected_vertices": 120,
+        "scope": "Exact represented source vertex positions, protected edge segments and metadata, and distinct per-corner UV0/UV1/RGBA/material/shading classes at protected vertices and edge sides; no visual texture/deformation certification. Incident multiplicities and generated numeric edge/face IDs may change.",
+        "source_complete_uv0_uv1_rgba": true,
+        "source_topology": {
+          "closed_oppositely_oriented_edge_incidence_two": true,
+          "connected": true,
+          "euler_characteristic": 2,
+          "every_vertex_link_one_cycle": true,
+          "no_isolated_vertices": true,
+          "one_closed_connected_genus_zero_triangle_manifold": true,
+          "represented_edges_including_diagonals": 648,
+          "represented_triangles": 432,
+          "represented_vertices_used": 218
+        }
+      }
+    }
+  ],
+  "schema_version": 1,
+  "date": "2026-10-31",
+  "status": "diagnostic_complete_no_kernel_change",
+  "executor": "CPU public mesh-model API; no GPU execution",
+  "cpu": "Apple M5 Pro",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "repository_head": "ed039b5f7271b9139d87ac46df22839d736c0513",
+  "working_tree": "Contains prior accepted uncommitted changes; this pass adds examples, documentation and evidence only.",
+  "timing_design": "One unprofiled chain per asset, no warmup. Separate sampled call per asset; profiled runtimes excluded from latency claims.",
+  "build_command": "rustc --edition=2024 -O -g crates/mesh-model/examples/deep_lod_assets.rs -L dependency=target/release/deps --extern mesh_model=target/release/deps/libmesh_model-c16319d061bd6437.rlib --extern serde=target/release/deps/libserde-6d1dc5c282c33ece.rlib --extern serde_json=target/release/deps/libserde_json-bd8505c9f1bff9b3.rlib -o artifacts/local/deep-lod-assets-201h1x27/deep-lod-assets",
+  "run_command": "artifacts/local/deep-lod-assets-201h1x27/deep-lod-assets --out artifacts/local/deep-lod-assets-201h1x27/measured",
+  "source_only_command": "artifacts/local/deep-lod-assets-201h1x27/deep-lod-assets --out artifacts/local/deep-lod-assets-201h1x27/sources --source-only",
+  "sampling_command": "python3 artifacts/local/deep-lod-assets-201h1x27/sample.py",
+  "build_note": "Direct linked to existing release model rlib to avoid workspace rebuild. Example source received formatting-only changes after the measured run.",
+  "independent_consistency": [
+    {
+      "asset": "curved_pod",
+      "levels": [
+        {
+          "percent": 75,
+          "represented_triangles_checked": 180,
+          "positive_signed_volume_m3": 3.44994921345629,
+          "current_pinned_vertices": 12,
+          "current_edges_without_pinned_endpoints": 211,
+          "cluster_bound_satisfied": true,
+          "target_flag_matches_actual": true,
+          "complete_triangle_sampling_coverage": true,
+          "boundary_fallback_tests": 0
+        },
+        {
+          "percent": 50,
+          "represented_triangles_checked": 120,
+          "positive_signed_volume_m3": 3.216226423520819,
+          "current_pinned_vertices": 12,
+          "current_edges_without_pinned_endpoints": 125,
+          "cluster_bound_satisfied": true,
+          "target_flag_matches_actual": true,
+          "complete_triangle_sampling_coverage": true,
+          "boundary_fallback_tests": 0
+        },
+        {
+          "percent": 25,
+          "represented_triangles_checked": 66,
+          "positive_signed_volume_m3": 3.0143449639097946,
+          "current_pinned_vertices": 12,
+          "current_edges_without_pinned_endpoints": 55,
+          "cluster_bound_satisfied": true,
+          "target_flag_matches_actual": true,
+          "complete_triangle_sampling_coverage": true,
+          "boundary_fallback_tests": 0
+        }
+      ]
+    },
+    {
+      "asset": "hard_surface_housing",
+      "levels": [
+        {
+          "percent": 75,
+          "represented_triangles_checked": 324,
+          "positive_signed_volume_m3": 6.414825265199993,
+          "current_pinned_vertices": 120,
+          "current_edges_without_pinned_endpoints": 50,
+          "cluster_bound_satisfied": true,
+          "target_flag_matches_actual": true,
+          "complete_triangle_sampling_coverage": true,
+          "boundary_fallback_tests": 0
+        },
+        {
+          "percent": 50,
+          "represented_triangles_checked": 296,
+          "positive_signed_volume_m3": 6.414825265200006,
+          "current_pinned_vertices": 120,
+          "current_edges_without_pinned_endpoints": 22,
+          "cluster_bound_satisfied": true,
+          "target_flag_matches_actual": true,
+          "complete_triangle_sampling_coverage": true,
+          "boundary_fallback_tests": 0
+        },
+        {
+          "percent": 25,
+          "represented_triangles_checked": 296,
+          "positive_signed_volume_m3": 6.414825265200006,
+          "current_pinned_vertices": 120,
+          "current_edges_without_pinned_endpoints": 22,
+          "cluster_bound_satisfied": true,
+          "target_flag_matches_actual": true,
+          "complete_triangle_sampling_coverage": true,
+          "boundary_fallback_tests": 0
+        }
+      ]
+    }
+  ],
+  "profiling": {
+    "schema_version": 1,
+    "aggregation": "Parse only the indented call tree; each node contributes residual=count-sum(immediate children). Classify each residual by its ancestor path, giving disjoint unions instead of summing inclusive ancestor and descendant counts.",
+    "executor": "offline Python standard-library aggregation of existing macOS sample text; no executable reruns or builds",
+    "input_sha256": {
+      "sample.py": "74e092d3652e4244c98db94674ceb3b6cccf3bcc9b2e9e9f5868008fbc46bea2",
+      "profile.rs": "ba542030ae1bacae9eea84c492acb14d13c755b26a0670cf88a3c797758b5a50",
+      "measured/report.json": "274078d3bd92742438ea8841d0d5c5a01cf2454a93cfe189013469e4bbffcb37",
+      "profile-curved_pod.stderr": "8686df9f94ebdb4ea09e310c88ea9be4a89ef410812e22f790c04da7b638f693",
+      "profile-hard_surface_housing.stderr": "41c0dbb2e84bac5115722377cfd88fdd590310d09f8c46da2522c64ef7165739"
+    },
+    "script_sha256": "6d842edef4e7b26eebc2cdb1b9321867ac6f78c8905b5988c9f82aace9921639",
+    "assets": [
+      {
+        "sample_file": "sample-curved_pod.txt",
+        "sample_sha256": "7115a3ccb09dc772deaf2523f4faa9fc3d3ae631248023caf9ff09cb3c4cc879",
+        "sample_thread_weight": 539,
+        "lod_chain_union_samples": 536,
+        "reduce_prepared_union_samples": 533,
+        "nonoverlapping_top_level_buckets": {
+          "validation_including_all_descendants": {
+            "samples": 369,
+            "percent_of_captured_chain": 68.843284
+          },
+          "triangulation_outside_validation_including_its_face_work": {
+            "samples": 45,
+            "percent_of_captured_chain": 8.395522
+          },
+          "direct_face_triangulation_outside_validation_and_triangulate": {
+            "samples": 39,
+            "percent_of_captured_chain": 7.276119
+          },
+          "remaining_chain_work": {
+            "samples": 83,
+            "percent_of_captured_chain": 15.485075
+          }
+        },
+        "validation_nonoverlapping_subdivision": {
+          "validation_other": 7,
+          "validation_contact_checks": 251,
+          "validation_spatial_index_construction": 111
+        },
+        "integer_predicate_subset_of_contact_samples": 245,
+        "contact_samples_outside_integer_predicates": 6,
+        "chain_call_site_offset_union_samples": {
+          "1464": 481,
+          "1216": 55
+        },
+        "call_site_note": "Offsets are specific to this retained binary. Offset 1216 occurs at calls for preceding levels; 1464 at the final-level call. These are captured stack weights, not call counts.",
+        "capture": {
+          "requested_duration_seconds": 2,
+          "requested_interval_milliseconds": 1,
+          "requested_go_delay_seconds_after_sampler_spawn": 0.1,
+          "launch_time": "2026-10-31 16:19:28.634 -0400",
+          "sample_header_time": "2026-10-31 16:19:29.586 -0400",
+          "launch_to_sample_header_seconds": 0.952,
+          "time_note": "Header time and requested go delay are coverage indicators, not exact first/last sample timestamps.",
+          "profiled_chain_ms": 1488.736458,
+          "unprofiled_measured_chain_ms": [
+            1812.920459
+          ]
+        },
+        "coverage_caveats": [
+          "Percentages describe captured stack weights, not exact full-chain stage times or self CPU time.",
+          "A 1 ms requested interval does not make each sample an exact millisecond of wall time.",
+          "The capture includes no external quality inspection or postvalidation; internal reducer validation remains included.",
+          "Flat inclusive totals and integer-predicate subsets must not be added to their ancestor buckets.",
+          "Optimized/inlined frames and occasional repeated same-function frames limit fine call-site attribution; residual weights count each sample only once.",
+          "Strongly tail-biased capture: header is about 0.95 s after process launch, while go was released after a requested 0.1 s delay. Final-level call-site samples dominate; preparation and early levels are not representatively covered."
+        ],
+        "partition_checks": {
+          "child_weights_never_exceed_parent": true,
+          "top_level_buckets_sum_to_chain_union": true,
+          "validation_subdivision_sums_to_validation": true
+        }
+      },
+      {
+        "sample_file": "sample-hard_surface_housing.txt",
+        "sample_sha256": "75af0baa657efbb65acb9ec99de33f86ddef62c9d1036219e2a612081c9d8e8d",
+        "sample_thread_weight": 2569,
+        "lod_chain_union_samples": 2558,
+        "reduce_prepared_union_samples": 2556,
+        "nonoverlapping_top_level_buckets": {
+          "validation_including_all_descendants": {
+            "samples": 1642,
+            "percent_of_captured_chain": 64.190774
+          },
+          "triangulation_outside_validation_including_its_face_work": {
+            "samples": 353,
+            "percent_of_captured_chain": 13.799844
+          },
+          "direct_face_triangulation_outside_validation_and_triangulate": {
+            "samples": 303,
+            "percent_of_captured_chain": 11.845192
+          },
+          "remaining_chain_work": {
+            "samples": 260,
+            "percent_of_captured_chain": 10.164191
+          }
+        },
+        "validation_nonoverlapping_subdivision": {
+          "validation_other": 50,
+          "validation_spatial_index_construction": 885,
+          "validation_contact_checks": 707
+        },
+        "integer_predicate_subset_of_contact_samples": 684,
+        "contact_samples_outside_integer_predicates": 23,
+        "chain_call_site_offset_union_samples": {
+          "1216": 1572,
+          "1464": 986
+        },
+        "call_site_note": "Offsets are specific to this retained binary. Offset 1216 occurs at calls for preceding levels; 1464 at the final-level call. These are captured stack weights, not call counts.",
+        "capture": {
+          "requested_duration_seconds": 4,
+          "requested_interval_milliseconds": 1,
+          "requested_go_delay_seconds_after_sampler_spawn": 0.1,
+          "launch_time": "2026-10-31 16:19:31.205 -0400",
+          "sample_header_time": "2026-10-31 16:19:31.340 -0400",
+          "launch_to_sample_header_seconds": 0.135,
+          "time_note": "Header time and requested go delay are coverage indicators, not exact first/last sample timestamps.",
+          "profiled_chain_ms": 4834.862958000001,
+          "unprofiled_measured_chain_ms": [
+            4537.722917
+          ]
+        },
+        "coverage_caveats": [
+          "Percentages describe captured stack weights, not exact full-chain stage times or self CPU time.",
+          "A 1 ms requested interval does not make each sample an exact millisecond of wall time.",
+          "The capture includes no external quality inspection or postvalidation; internal reducer validation remains included.",
+          "Flat inclusive totals and integer-predicate subsets must not be added to their ancestor buckets.",
+          "Optimized/inlined frames and occasional repeated same-function frames limit fine call-site attribution; residual weights count each sample only once.",
+          "Requested 4 s capture is shorter than the 4.835 s profiled chain; the end may be truncated. Header occurs about 0.135 s after launch. This is not a complete-chain stage census."
+        ],
+        "partition_checks": {
+          "child_weights_never_exceed_parent": true,
+          "top_level_buckets_sum_to_chain_union": true,
+          "validation_subdivision_sums_to_validation": true
+        }
+      }
+    ],
+    "interpretation": "Captured validation is the largest bucket. Reusing the triangulation already computed inside topology validation during SpatialIndex construction is a concrete narrow experiment; these samples establish neither a speedup magnitude nor full-chain stage proportions."
+  },
+  "verification": {
+    "compiled_example": true,
+    "validated_sources": 2,
+    "fully_validated_outputs": 6,
+    "protected_feature_audits_passed": 6,
+    "source_bytes_unchanged": true,
+    "profiled_complete_output_parity": true,
+    "focused_rustfmt": true,
+    "documentation_local_links": true,
+    "full_workspace_tests": "not run",
+    "gpu_checks": "not run",
+    "native_replay": "not run",
+    "visual_texture_shading_acceptance": "not run"
+  },
+  "limitations": [
+    "Sampled distances are not certified Hausdorff bounds.",
+    "Displacement budget is fixed at 10% of the original AABB diagonal; no visual acceptability threshold is asserted.",
+    "Exact protected-field preservation does not certify unprotected interpolation or rendered appearance.",
+    "Necessary topological floors do not prove attainable targets or assign exact rejection causes.",
+    "Single unprofiled observations are not medians, speedups or scaling claims.",
+    "Sample captures have incomplete chain coverage; see profiling caveats."
+  ],
+  "next_experiment": "Investigate reuse of already validated triangulation in SpatialIndex::new, preserving all validation/rejection ordering and exact outputs. Not implemented in this pass.",
+  "sha256": {
+    "Cargo.lock": "f509c008e9a9b3aa3097d9e9b7ebc321b935cd4684d568f40f03d3b316e10eec",
+    "rust-toolchain.toml": "887f9be066a15585a2c583578e84b0fcb541126d81546276bad3d2ff00d61167",
+    "crates/mesh-model/examples/deep_lod_assets.rs": "cf6720f181d0d9e1307a250ce432b069b4033dc03bb10c5978643022ddd3a35b",
+    "crates/mesh-model/examples/deep_lod_assets/fixtures.rs": "bbab02a76a4d1a500af72d8af5bb86c678e46671b4fe7e65e76c2d7325759522",
+    "crates/mesh-model/src/lib.rs": "2e637a1de2e9466a1debacbf520a7e1ecdfc2591e1db28adb2bbcefa46a0900b",
+    "crates/mesh-model/src/spatial.rs": "2bdc259f3e3958741c8ed05ffe26d4b1a3f2c750b8d5f2c597ef5f101996b478",
+    "target/release/deps/libmesh_model-c16319d061bd6437.rlib": "d6fa4880c0e847e6dea62dbd63739222273284e3f5e7d592d1224809bd9fe67d",
+    "artifacts/local/deep-lod-assets-201h1x27/deep-lod-assets": "614ef7e6214c5f2a51a736b66ad1753eaa55dfb03acabfa98d9fff90fa32185f",
+    "artifacts/local/deep-lod-assets-201h1x27/profile": "2d89f685fb65e97f64a4f543c4a598ed71ee36e595a47d0a11af71083ce5e3b3",
+    "crates/mesh-model/src/game/derived/quality/quadrics.rs": "786cc4e51fa830162aa6e889397a49943e14c0e8dc332774fd83e9bfa2aa717e",
+    "crates/mesh-model/src/game/derived/quality.rs": "daa40940162681461799cce5e43db3547887d74fef3aa96e7baa12db460da13e"
+  },
+  "evidence_archive": {
+    "path": "benchmarks/mesh-deep-lod-assets-2026-10-31-evidence.tar.gz",
+    "sha256": "1a0e9df5d25911933ecca46491aef56a5af17db43474030b28f4279ef333b12a",
+    "bytes": 433233
+  },
+  "raw_evidence_sha256": {
+    "independent-consistency.json": "b61637f29bcb57caf1c57ca083f189489847c0712fe7192af6c4e41cb7cf2d67",
+    "measured/curved_pod/lod-25-protected-features.json": "bd2f4485e0301a6e50a7c4f4a06cdbf7880d000ec0a9dac8a2fcf92e64584e89",
+    "measured/curved_pod/lod-25-quality.json": "ebf842db41c1a100b9c0e9f40c1b0de539c480046f4d80dae8c53d27842f3855",
+    "measured/curved_pod/lod-25.json": "2647919e6676b1ebc42bf99fc4b546319be96c812a11039bbee64957b54f0e99",
+    "measured/curved_pod/lod-50-protected-features.json": "41019f38e798fd294618128614a050915dc6dd8f3bf7f4ec0c4449a070963901",
+    "measured/curved_pod/lod-50-quality.json": "1b4fd398f8a99d79e9cc2cd4b6bc616669442eb54a411e3eb0dca3699059f4dd",
+    "measured/curved_pod/lod-50.json": "8e41343853030ccfadf7cf87cb7a272987580582c6de9cdf1847016b37acd514",
+    "measured/curved_pod/lod-75-protected-features.json": "a09fb43eac5564021f4e461f4dd9614d111877d7cb57730351488082021d2d08",
+    "measured/curved_pod/lod-75-quality.json": "8944009be7ce157e10784941f386e4e7dac628f9d85f41dd9854ed2d48d3b7c6",
+    "measured/curved_pod/lod-75.json": "d1fd1652897a59362ce414882e2f415ec43757c950fa738ef7bd9c2f6bf0f1e4",
+    "measured/curved_pod/policy.json": "6b3449b7a830f37372d4306f655a05a1e718e7dd5318c9f1753cfe623dea6fe4",
+    "measured/curved_pod/source-protected-features.json": "e7ed32aee31667ac37f612fb7f20980f2f8c86520b1c0654ce016aa40029ebc2",
+    "measured/curved_pod/source-quality.json": "deac1eb53e646c6d77a1d8aefe49b86043a74221ea3f4dbbc45ccfde2ed05a68",
+    "measured/curved_pod/source.json": "d1866ba1be9ed680ea8334513cf7ab0e03d6aff778319bf4e667b518fddd1d6d",
+    "measured/hard_surface_housing/lod-25-protected-features.json": "5c2f4697c4b0c99867b8ab73f3c5903404ff0a7a2ad4acc04f12281f1b65d1fc",
+    "measured/hard_surface_housing/lod-25-quality.json": "400ff1a5066e3455c5a251b479d2e2206da517ab124e40c8817e064b18bc30e2",
+    "measured/hard_surface_housing/lod-25.json": "af194edce5cd2976b7be0f97b2f9377c1daf165c7dc1b1704896cf9719cd3c63",
+    "measured/hard_surface_housing/lod-50-protected-features.json": "5c2f4697c4b0c99867b8ab73f3c5903404ff0a7a2ad4acc04f12281f1b65d1fc",
+    "measured/hard_surface_housing/lod-50-quality.json": "400ff1a5066e3455c5a251b479d2e2206da517ab124e40c8817e064b18bc30e2",
+    "measured/hard_surface_housing/lod-50.json": "1243eaafc3eb42635379f74fa2b3e8325ad0fa3f621cbe4c0c59387d275bc7eb",
+    "measured/hard_surface_housing/lod-75-protected-features.json": "2d5efe2ab8e727009643ffc333c7f0ce45ebb2616df23e7bbcfd61693cc7e8e8",
+    "measured/hard_surface_housing/lod-75-quality.json": "726dc5221c1d1c724e3bb7ea61d3ebc44fafca22ece208ff70cedaf4f4d6b304",
+    "measured/hard_surface_housing/lod-75.json": "ab47cd74fea68fbd1ffa7f6c770d83be884577f38040faf8fa232e05c264614d",
+    "measured/hard_surface_housing/policy.json": "1b8609064d778f962bdae9f2b8205dd19147f8d535849bef1284fe6cf3195083",
+    "measured/hard_surface_housing/source-protected-features.json": "6696bb9c5c0bde23f4a8af235b5b24ef39ec03dabb16d34d39d2de343a0c74e2",
+    "measured/hard_surface_housing/source-quality.json": "7e2ed6c84719030f17c5be7b3419f6283a9f226f65f144d6304638146f2c6e86",
+    "measured/hard_surface_housing/source.json": "941562696ecd56a748a4b5d6f2d5daa8754001bc2c51c90a422b8e72a7205076",
+    "measured/report.json": "274078d3bd92742438ea8841d0d5c5a01cf2454a93cfe189013469e4bbffcb37",
+    "profile-curved_pod-levels.json": "6ed8c8d9f5c3e81de0c1492932dea1987d6548b51ec4cbd83fc610c078adec7e",
+    "profile-hard_surface_housing-levels.json": "a69adc715d7d160229f0c841a7f3487707a36f14f94fcac65e422b3bdc970f69",
+    "profile_summary.json": "8104bae81ed1eff479037dcb1b0e3d395bd9b60336a37d4463ee3513287a21ca",
+    "sample-curved_pod.txt": "7115a3ccb09dc772deaf2523f4faa9fc3d3ae631248023caf9ff09cb3c4cc879",
+    "sample-hard_surface_housing.txt": "75af0baa657efbb65acb9ec99de33f86ddef62c9d1036219e2a612081c9d8e8d",
+    "sources/curved_pod/policy.json": "6b3449b7a830f37372d4306f655a05a1e718e7dd5318c9f1753cfe623dea6fe4",
+    "sources/curved_pod/source-protected-features.json": "e7ed32aee31667ac37f612fb7f20980f2f8c86520b1c0654ce016aa40029ebc2",
+    "sources/curved_pod/source-quality.json": "deac1eb53e646c6d77a1d8aefe49b86043a74221ea3f4dbbc45ccfde2ed05a68",
+    "sources/curved_pod/source.json": "d1866ba1be9ed680ea8334513cf7ab0e03d6aff778319bf4e667b518fddd1d6d",
+    "sources/hard_surface_housing/policy.json": "1b8609064d778f962bdae9f2b8205dd19147f8d535849bef1284fe6cf3195083",
+    "sources/hard_surface_housing/source-protected-features.json": "6696bb9c5c0bde23f4a8af235b5b24ef39ec03dabb16d34d39d2de343a0c74e2",
+    "sources/hard_surface_housing/source-quality.json": "7e2ed6c84719030f17c5be7b3419f6283a9f226f65f144d6304638146f2c6e86",
+    "sources/hard_surface_housing/source.json": "941562696ecd56a748a4b5d6f2d5daa8754001bc2c51c90a422b8e72a7205076",
+    "sources/report.json": "e10dcdbc58570aa35e2b7decb35296cfd9640e63c8fc39024e8fee3eb62a9e8c"
+  }
+}

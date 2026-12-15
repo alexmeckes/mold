@@ -32,6 +32,22 @@ pub enum Surface {
         size: [Scalar; 3],
         divisions: [u32; 3],
     },
+    SphericalCap {
+        rim_diameter: Scalar,
+        rise: Scalar,
+        segments: u32,
+        rings: u32,
+        capped: bool,
+    },
+    QuadSphere {
+        radii: [Scalar; 3],
+        divisions: u32,
+    },
+    RoundedBox {
+        size: [Scalar; 3],
+        radius: Scalar,
+        segments: u32,
+    },
     Disc {
         radius: Scalar,
         segments: u32,
@@ -104,6 +120,32 @@ impl Surface {
             Self::SegmentedBox { size, divisions } => mesh_model::game::Surface::SegmentedBox {
                 size: values(size, p)?,
                 divisions: *divisions,
+            },
+            Self::SphericalCap {
+                rim_diameter,
+                rise,
+                segments,
+                rings,
+                capped,
+            } => mesh_model::game::Surface::SphericalCap {
+                rim_diameter: rim_diameter.evaluate_f64(p)?,
+                rise: rise.evaluate_f64(p)?,
+                segments: *segments,
+                rings: *rings,
+                capped: *capped,
+            },
+            Self::QuadSphere { radii, divisions } => mesh_model::game::Surface::QuadSphere {
+                radii: values(radii, p)?,
+                divisions: *divisions,
+            },
+            Self::RoundedBox {
+                size,
+                radius,
+                segments,
+            } => mesh_model::game::Surface::RoundedBox {
+                size: values(size, p)?,
+                radius: radius.evaluate(p)?,
+                segments: *segments,
             },
             Self::Disc { radius, segments } => mesh_model::game::Surface::Disc {
                 radius: radius.evaluate(p)?,
@@ -197,6 +239,29 @@ pub enum Edit {
         channel: u32,
         face_index: u32,
         corner: u32,
+    },
+    StraightenPlanarUv {
+        channel: u32,
+        texture_size: [u32; 2],
+        pixels_per_unit: Scalar,
+        direction_edge: [[Scalar; 3]; 2],
+        anchor: [Scalar; 3],
+    },
+    UnfoldUvStrip {
+        #[serde(
+            default = "default_strip_rows",
+            skip_serializing_if = "strip_rows_is_one"
+        )]
+        rows: u32,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        seam_path: Vec<[Scalar; 3]>,
+        channel: u32,
+        texture_size: [u32; 2],
+        pixels_per_unit: Scalar,
+        start_edge: [[Scalar; 3]; 2],
+        anchor: [Scalar; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seam_edge: Option<[[Scalar; 3]; 2]>,
     },
     PackUvDensity {
         channel: u32,
@@ -314,6 +379,59 @@ impl Edit {
                 channel: *channel,
                 face_index: *face_index,
                 corner: *corner,
+            },
+            Self::StraightenPlanarUv {
+                channel,
+                texture_size,
+                pixels_per_unit,
+                direction_edge,
+                anchor,
+            } => mesh_model::game::Edit::StraightenPlanarUv {
+                channel: *channel,
+                texture_size: *texture_size,
+                pixels_per_unit: pixels_per_unit.evaluate_f64(p)?,
+                direction_edge: [
+                    [
+                        direction_edge[0][0].evaluate_f64(p)?,
+                        direction_edge[0][1].evaluate_f64(p)?,
+                        direction_edge[0][2].evaluate_f64(p)?,
+                    ],
+                    [
+                        direction_edge[1][0].evaluate_f64(p)?,
+                        direction_edge[1][1].evaluate_f64(p)?,
+                        direction_edge[1][2].evaluate_f64(p)?,
+                    ],
+                ],
+                anchor: [
+                    anchor[0].evaluate_f64(p)?,
+                    anchor[1].evaluate_f64(p)?,
+                    anchor[2].evaluate_f64(p)?,
+                ],
+            },
+            Self::UnfoldUvStrip {
+                rows,
+                seam_path,
+                channel,
+                texture_size,
+                pixels_per_unit,
+                start_edge,
+                anchor,
+                seam_edge,
+            } => mesh_model::game::Edit::UnfoldUvStrip {
+                rows: *rows,
+                seam_path: seam_path
+                    .iter()
+                    .map(|point| scalar_point_f64(point, p))
+                    .collect::<Result<Vec<_>>>()?,
+                channel: *channel,
+                texture_size: *texture_size,
+                pixels_per_unit: pixels_per_unit.evaluate_f64(p)?,
+                start_edge: scalar_edge_f64(start_edge, p)?,
+                anchor: scalar_point_f64(anchor, p)?,
+                seam_edge: seam_edge
+                    .as_ref()
+                    .map(|edge| scalar_edge_f64(edge, p))
+                    .transpose()?,
             },
             Self::PackUvDensity {
                 channel,
@@ -510,5 +628,241 @@ impl Connect {
                 material: *material,
             },
         })
+    }
+}
+
+#[cfg(test)]
+mod straighten_tests {
+    use super::*;
+
+    #[test]
+    fn straighten_program_roundtrip_preserves_authored_f64() {
+        let density = 128.00000000000003_f64;
+        let coordinate = 1.0000000000000002_f64;
+        let value = serde_json::json!({
+            "kind": "straighten_planar_uv", "channel": 0,
+            "texture_size": [1024, 512], "pixels_per_unit": density,
+            "direction_edge": [[coordinate, 0.0, 0.0], [2.0, 0.0, 0.0]],
+            "anchor": [coordinate, 0.0, 0.0]
+        });
+        let edit: Edit = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&edit).unwrap(), value);
+        let program: Program = serde_json::from_value(serde_json::json!({
+            "version": 1, "parameters": {}, "steps": []
+        }))
+        .unwrap();
+        let mesh_model::game::Edit::StraightenPlanarUv {
+            pixels_per_unit,
+            direction_edge,
+            anchor,
+            ..
+        } = edit.compile(&program).unwrap()
+        else {
+            panic!("wrong edit")
+        };
+        assert_eq!(pixels_per_unit, density);
+        assert_eq!(direction_edge[0][0], coordinate);
+        assert_eq!(anchor[0], coordinate);
+        assert!(
+            crate::schema::game_contracts()
+                .get("straighten_planar_uv")
+                .is_some()
+        );
+    }
+}
+
+fn scalar_point_f64(point: &[Scalar; 3], program: &Program) -> Result<[f64; 3]> {
+    Ok([
+        point[0].evaluate_f64(program)?,
+        point[1].evaluate_f64(program)?,
+        point[2].evaluate_f64(program)?,
+    ])
+}
+
+fn default_strip_rows() -> u32 {
+    1
+}
+
+fn strip_rows_is_one(rows: &u32) -> bool {
+    *rows == 1
+}
+
+fn scalar_edge_f64(edge: &[[Scalar; 3]; 2], program: &Program) -> Result<[[f64; 3]; 2]> {
+    Ok([
+        scalar_point_f64(&edge[0], program)?,
+        scalar_point_f64(&edge[1], program)?,
+    ])
+}
+
+#[cfg(test)]
+mod unfold_tests {
+    use super::*;
+
+    #[test]
+    fn unfold_band_program_preserves_f64_seam_path() {
+        let coordinate = 1.0000000000000002_f64;
+        let program: Program = serde_json::from_value(serde_json::json!({
+            "version": 1, "parameters": {}, "steps": []
+        }))
+        .unwrap();
+        let value = serde_json::json!({
+            "kind": "unfold_uv_strip", "channel": 0, "rows": 2,
+            "texture_size": [1024,512], "pixels_per_unit": 128.0,
+            "start_edge": [[coordinate,0.0,0.0],[2.0,0.0,0.0]], "anchor": [coordinate,0.0,0.0],
+            "seam_path": [[coordinate,0.0,0.0],[coordinate,1.0,0.0],[coordinate,2.0,0.0]]
+        });
+        let edit: Edit = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&edit).unwrap(), value);
+        let mesh_model::game::Edit::UnfoldUvStrip {
+            rows, seam_path, ..
+        } = edit.compile(&program).unwrap()
+        else {
+            panic!("wrong edit")
+        };
+        assert_eq!(rows, 2);
+        assert_eq!(seam_path.len(), 3);
+        assert!(seam_path.iter().all(|point| point[0] == coordinate));
+    }
+
+    #[test]
+    fn unfold_program_preserves_f64_and_optional_seam() {
+        let coordinate = 1.0000000000000002_f64;
+        let density = 128.00000000000003_f64;
+        let program: Program = serde_json::from_value(serde_json::json!({
+            "version": 1, "parameters": {}, "steps": []
+        }))
+        .unwrap();
+        for seam in [
+            None,
+            Some(serde_json::json!([[coordinate, 0.0, 0.0], [2.0, 0.0, 0.0]])),
+        ] {
+            let mut value = serde_json::json!({
+                "kind": "unfold_uv_strip", "channel": 1,
+                "texture_size": [1024,512], "pixels_per_unit": density,
+                "start_edge": [[coordinate,0.0,0.0],[2.0,0.0,0.0]],
+                "anchor": [coordinate,0.0,0.0]
+            });
+            if let Some(seam) = seam {
+                value["seam_edge"] = seam;
+            }
+            let edit: Edit = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(serde_json::to_value(&edit).unwrap(), value);
+            let mesh_model::game::Edit::UnfoldUvStrip {
+                pixels_per_unit,
+                start_edge,
+                anchor,
+                seam_edge,
+                rows,
+                seam_path,
+                ..
+            } = edit.compile(&program).unwrap()
+            else {
+                panic!("wrong edit")
+            };
+            assert_eq!(rows, 1);
+            assert!(seam_path.is_empty());
+            assert_eq!(pixels_per_unit, density);
+            assert_eq!(start_edge[0][0], coordinate);
+            assert_eq!(anchor[0], coordinate);
+            assert_eq!(seam_edge.is_some(), value.get("seam_edge").is_some());
+            if let Some(edge) = seam_edge {
+                assert_eq!(edge[0][0], coordinate);
+            }
+        }
+        assert!(
+            crate::schema::game_contracts()
+                .get("unfold_uv_strip")
+                .is_some()
+        );
+    }
+}
+
+#[cfg(test)]
+mod rounded_box_tests {
+    use super::*;
+
+    #[test]
+    fn rounded_box_scalar_controls_compile_and_roundtrip() {
+        let program: Program = serde_json::from_value(serde_json::json!({
+            "version": 1,
+            "parameters": {"radius": {"value": 0.25, "min": 0.1, "max": 0.4}},
+            "steps": []
+        }))
+        .unwrap();
+        let value = serde_json::json!({
+            "kind": "rounded_box", "size": [2.0,3.0,4.0],
+            "radius": {"parameter": "radius", "scale": 1.0, "offset": 0.0}, "segments": 3
+        });
+        let surface: Surface = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&surface).unwrap(), value);
+        assert_eq!(
+            surface.compile(&program).unwrap(),
+            mesh_model::game::Surface::RoundedBox {
+                size: [2., 3., 4.],
+                radius: 0.25,
+                segments: 3,
+            }
+        );
+    }
+}
+
+#[cfg(test)]
+mod quad_sphere_tests {
+    use super::*;
+
+    #[test]
+    fn quad_sphere_scalar_controls_compile_and_roundtrip() {
+        let program: Program = serde_json::from_value(serde_json::json!({
+            "version": 1,
+            "parameters": {"radius": {"value": 1.234567890123, "min": 1.0, "max": 2.0}},
+            "steps": []
+        }))
+        .unwrap();
+        let value = serde_json::json!({
+            "kind": "quad_sphere", "radii": [
+                {"parameter": "radius", "scale": 1.0, "offset": 0.0}, 2.0, 3.0
+            ], "divisions": 4
+        });
+        let surface: Surface = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&surface).unwrap(), value);
+        assert_eq!(
+            surface.compile(&program).unwrap(),
+            mesh_model::game::Surface::QuadSphere {
+                radii: [1.234567890123_f64 as f32, 2., 3.],
+                divisions: 4,
+            }
+        );
+    }
+}
+
+#[cfg(test)]
+mod spherical_cap_tests {
+    use super::*;
+
+    #[test]
+    fn scalar_controls_compile_and_roundtrip() {
+        let program: Program = serde_json::from_value(serde_json::json!({
+            "version": 1,
+            "parameters": {"rise": {"value": 0.234567890123, "min": 0.1, "max": 0.5}},
+            "steps": []
+        }))
+        .unwrap();
+        let value = serde_json::json!({
+            "kind": "spherical_cap", "rim_diameter": 2.0,
+            "rise": {"parameter": "rise", "scale": 1.0, "offset": 0.0},
+            "segments": 16, "rings": 4, "capped": true
+        });
+        let surface: Surface = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&surface).unwrap(), value);
+        assert_eq!(
+            surface.compile(&program).unwrap(),
+            mesh_model::game::Surface::SphericalCap {
+                rim_diameter: 2.,
+                rise: 0.234567890123_f64,
+                segments: 16,
+                rings: 4,
+                capped: true,
+            }
+        );
     }
 }

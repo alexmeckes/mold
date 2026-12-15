@@ -1,0 +1,15 @@
+{
+  "binary": "artifacts/local/overnight-persistence-APHW54J5/shell-holed-sheet-public-cli",
+  "binary_sha256": "2286521669230907706756fa23327490795cab1c681b1a89bf63c9fc4a2039ea",
+  "source_mesh_sha256": "4855903d8f4f4d54f2dddb39c2696d5a4777f7de1f0fa1aed5cc30b2768c1287",
+  "source_counts": {
+    "vertices": 16,
+    "edges": 32,
+    "faces": 16,
+    "physical_triangles": 32
+  },
+  "source_signed_volume": 24,
+  "executor": "explicit-reference",
+  "geometry_rejections": "legacy-rejections.json",
+  "scope": "Baked geometry refusal, distinct from retained earlier live-program policy refusal. No new candidate acceptance."
+}

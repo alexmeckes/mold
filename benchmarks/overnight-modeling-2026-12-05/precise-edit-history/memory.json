@@ -1,0 +1,57 @@
+{
+  "scope": "Fresh reference CLI process, frozen sheet/precise-stack seed and alternating shell thickness edits. Only the new session document ID is normalized. All receipts and mesh responses matched with physical bounds checked.",
+  "pairs": 5,
+  "release_sha256": [
+    "8a9e6390d35a8e8ec8dee3e1016aa6ae9c6e13c51d67f87498cae9c5f41a271b",
+    "44131ad49d5cebb23af08b3766842ad72cbe33d4a6d6212270ec30f7f696c75f"
+  ],
+  "fixture_sha256": "b4db399f0cab09471ba3605bfa10e448a86621dc3cf8c4ba59bc5e744c0c4efb",
+  "history_depths": {
+    "4": {
+      "response_sha256": "e0b1dc3d9ac3185f0a80149e20b8e87c514d9a659ddb62733e95be452ea1c0b3",
+      "rss_bytes": [
+        [
+          18759680,
+          18710528,
+          18759680,
+          18776064,
+          18644992
+        ],
+        [
+          18137088,
+          18055168,
+          18104320,
+          18087936,
+          18071552
+        ]
+      ],
+      "median_rss_bytes": [
+        18759680,
+        18087936
+      ]
+    },
+    "32": {
+      "response_sha256": "5a94affa0190087208117c29b4d527d9e0c41c1ae955915eaf6c2ec7e4197977",
+      "rss_bytes": [
+        [
+          24903680,
+          24854528,
+          25001984,
+          25001984,
+          24936448
+        ],
+        [
+          21364736,
+          21299200,
+          21250048,
+          21250048,
+          21266432
+        ]
+      ],
+      "median_rss_bytes": [
+        24936448,
+        21266432
+      ]
+    }
+  }
+}

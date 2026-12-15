@@ -2,6 +2,7 @@ use mesh_model::{multi_sweep::*, *};
 use std::collections::BTreeMap;
 fn params() -> Params {
     Params {
+        side_v_policy: SideVPolicy::default(),
         holes: vec![],
         // Concave gasket section; supports more than elliptical cables.
         profile: vec![
@@ -253,6 +254,7 @@ fn operation_appends_without_losing_source_attributes_and_is_atomic() {
 #[test]
 fn coincident_path_endpoints_reject_even_for_disjoint_offset_sections() {
     let p = Params {
+        side_v_policy: SideVPolicy::default(),
         holes: vec![],
         profile: vec![[3., 0.], [3.1, 0.], [3.1, 0.1], [3., 0.1]],
         spans: vec![Span {
@@ -447,4 +449,75 @@ fn legacy_serialized_sweep_has_identical_mesh_when_holes_omitted() {
     assert!(value.get("holes").is_none());
     let decoded: Params = serde_json::from_value(value).unwrap();
     assert_eq!(build(&p).unwrap().mesh, build(&decoded).unwrap().mesh);
+}
+
+#[test]
+fn side_v_station_index_global_unequal_spans_preserves_everything_else() {
+    let mut p = hollow();
+    p.spans[1].segments = 8;
+    let legacy = build(&p).unwrap();
+    p.side_v_policy = SideVPolicy::StationIndex;
+    let indexed = build(&p).unwrap();
+    assert_eq!(legacy.roles, indexed.roles);
+    let mut restored = indexed.mesh.clone();
+    let mut changed = false;
+    // Both loops contain four edges, and two spans share one station at 16/24.
+    for role in ["outer_side_faces", "hole_bore_side_faces"] {
+        let faces = &indexed.roles[role];
+        assert_eq!(faces.len(), 24 * 4);
+        for (j, id) in faces.iter().enumerate() {
+            let interval = j / 4;
+            let expected = [
+                (interval as f64 / 24.) as f32,
+                (interval as f64 / 24.) as f32,
+                ((interval + 1) as f64 / 24.) as f32,
+                ((interval + 1) as f64 / 24.) as f32,
+            ];
+            let a = &indexed.mesh.faces[id];
+            let b = &legacy.mesh.faces[id];
+            for k in 0..4 {
+                assert_eq!(a.corner_uvs[k][1].to_bits(), expected[k].to_bits());
+                assert_eq!(a.corner_uvs[k][0].to_bits(), b.corner_uvs[k][0].to_bits());
+                changed |= a.corner_uvs[k][1] != b.corner_uvs[k][1];
+            }
+            restored.faces.get_mut(id).unwrap().corner_uvs = b.corner_uvs.clone();
+        }
+    }
+    assert!(changed);
+    // Whole-mesh equality also covers caps, coordinates, channels, edge flags,
+    // holes, material, shading, triangulation and all non-V data.
+    assert_eq!(restored, legacy.mesh);
+    closed(&indexed.mesh);
+}
+
+#[test]
+fn side_v_policy_default_serde_and_direct_operation_contract() {
+    let p = params();
+    let legacy = serde_json::to_value(&p).unwrap();
+    assert!(legacy.get("side_v_policy").is_none());
+    let mut explicit = legacy.clone();
+    explicit["side_v_policy"] = serde_json::json!("chord_distance");
+    let decoded: Params = serde_json::from_value(explicit).unwrap();
+    assert_eq!(serde_json::to_value(&decoded).unwrap(), legacy);
+    assert_eq!(build(&decoded).unwrap().mesh, build(&p).unwrap().mesh);
+    let mut opt_in = legacy.clone();
+    opt_in["side_v_policy"] = serde_json::json!("station_index");
+    let operation: Operation = serde_json::from_value(
+        serde_json::json!({"kind":"multi_sweep","parameters":{"params":opt_in}}),
+    )
+    .unwrap();
+    let direct_plan = plan(&PolyMesh::default(), &operation).unwrap();
+    let direct_mesh = evaluate_reference(&direct_plan).unwrap();
+    let Operation::MultiSweep { params } = operation else {
+        panic!("wrong operation")
+    };
+    assert_eq!(params.side_v_policy, SideVPolicy::StationIndex);
+    assert_eq!(direct_mesh, build(&params).unwrap().mesh);
+    assert_eq!(
+        serde_json::to_value(&params).unwrap()["side_v_policy"],
+        "station_index"
+    );
+    let mut invalid = legacy;
+    invalid["side_v_policy"] = serde_json::json!("station_parameter_guess");
+    assert!(serde_json::from_value::<Params>(invalid).is_err());
 }

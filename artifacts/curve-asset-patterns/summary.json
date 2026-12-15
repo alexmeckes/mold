@@ -1,0 +1,65 @@
+{
+  "status": "pass",
+  "optimization": "paused",
+  "binary_sha256": "c9fe7b0a2d71721ddc76620f4c702e4f30994763699ce61852ae5e9daa68a994",
+  "tests": {
+    "unique_passed": 39,
+    "new": 10,
+    "cli": 11,
+    "document": 23,
+    "model": 5,
+    "executor": "CPU reference / CPU modeling and document validation",
+    "log": "evidence.tar.gz:remaining-tests-final.log",
+    "initial_failed_log": "evidence.tar.gz:focused-tests.log",
+    "correction": "Test checksum canonicalizes retained typed recipe/receipt f32 fields; rejects semantic mismatch as well as missing capability. Engine unchanged."
+  },
+  "workflow": {
+    "status": "pass",
+    "executor": {
+      "name": "explicit-reference",
+      "adapter": null
+    },
+    "commands": 75,
+    "posts_before": 5,
+    "posts_after": 7,
+    "gates": {
+      "position_tolerance": 1e-05,
+      "station_tolerance": 1e-12,
+      "volume_tolerance": 1e-06
+    },
+    "post_source_exact": true,
+    "shared_post_glb_mesh": true,
+    "maximum_station_error": 1.2899513588790538e-15,
+    "maximum_source_or_world_corner_error": 2.1236879765851313e-07,
+    "initial_failure": "Redundant exact upright-axis assertion; corrected to unchanged original frame tolerance, max deviation2.539e-15. Both attempts retained.",
+    "archive_run": "runs/reference-corrected"
+  },
+  "legacy": {
+    "status": "pass",
+    "executor": "CPU native recovery; no geometry execution",
+    "source": "artifacts/asset-patterns/evidence.tar.gz:runs/reference/baseline.native.json",
+    "byte_exact_resave": true,
+    "sha256": "43acf74ac13e99aa662a0ffc4f2389d9b501a29efcc778e68bad5d66c9a0c50b",
+    "part_count": 6,
+    "asset_revision": 1
+  },
+  "guide_example": {
+    "status": "pass",
+    "executor": "explicit-reference",
+    "requests": 3,
+    "distances": [
+      1,
+      5,
+      9
+    ]
+  },
+  "visual_review": "Root inspected actual exported triangle geometry at shared camera/scale; intentional post/rail gap visible; neutral shading only",
+  "not_run": [
+    "actual GPU",
+    "full workspace suite",
+    "performance suite"
+  ],
+  "source_changes_after_build": [
+    "crates/mesh-document/tests/curve_asset_patterns.rs"
+  ]
+}

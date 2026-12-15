@@ -1,0 +1,12 @@
+{
+  "explicit-reference": {
+    "analytical_nonpositive_triangles": 10,
+    "error": "operation 0: unsupported operation: perforated inset patch folds or collapses in its dominant-axis projection",
+    "rollback": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "analytical_nonpositive_triangles": 10,
+    "error": "operation 0: unsupported operation: perforated inset patch folds or collapses in its dominant-axis projection",
+    "rollback": true
+  }
+}

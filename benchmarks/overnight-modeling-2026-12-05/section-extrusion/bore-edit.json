@@ -1,0 +1,66 @@
+{
+  "explicit-reference": {
+    "initial": {
+      "upper_half_bore": "3/8",
+      "spacer_volume": "11425/8192",
+      "source_volume": "451/48",
+      "bore_probe_hits": [
+        "1",
+        "21/16"
+      ],
+      "solid_probe_hits": [
+        "1",
+        "21/16"
+      ],
+      "physical_triangles": 32,
+      "generated_positive_uv_triangles": 32,
+      "geometry": "e3d5116b2c214c53e803e68ce0d49d963510166ed46cc868685686d0fd48af63"
+    },
+    "widened": {
+      "upper_half_bore": "5/8",
+      "spacer_volume": "5375/4096",
+      "source_volume": "437/48",
+      "bore_probe_hits": [],
+      "solid_probe_hits": [
+        "1",
+        "21/16"
+      ],
+      "physical_triangles": 32,
+      "generated_positive_uv_triangles": 32,
+      "geometry": "d67f2020a6104144951764e02222cfbd35e9fd3950ab7969be4c01143da39b25"
+    },
+    "undo_redo_and_opposite_reopen": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "initial": {
+      "upper_half_bore": "3/8",
+      "spacer_volume": "11425/8192",
+      "source_volume": "451/48",
+      "bore_probe_hits": [
+        "1",
+        "21/16"
+      ],
+      "solid_probe_hits": [
+        "1",
+        "21/16"
+      ],
+      "physical_triangles": 32,
+      "generated_positive_uv_triangles": 32,
+      "geometry": "e3d5116b2c214c53e803e68ce0d49d963510166ed46cc868685686d0fd48af63"
+    },
+    "widened": {
+      "upper_half_bore": "5/8",
+      "spacer_volume": "5375/4096",
+      "source_volume": "437/48",
+      "bore_probe_hits": [],
+      "solid_probe_hits": [
+        "1",
+        "21/16"
+      ],
+      "physical_triangles": 32,
+      "generated_positive_uv_triangles": 32,
+      "geometry": "d67f2020a6104144951764e02222cfbd35e9fd3950ab7969be4c01143da39b25"
+    },
+    "undo_redo_and_opposite_reopen": true
+  }
+}

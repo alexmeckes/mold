@@ -661,7 +661,7 @@ fn orientation(
     }
     Ok(())
 }
-fn field_bits_equal(a: &PreciseMeshV1, b: &PreciseMeshV1) -> bool {
+pub(super) fn field_bits_equal(a: &PreciseMeshV1, b: &PreciseMeshV1) -> bool {
     fn corners_equal<const N: usize>(a: &[[f32; N]], b: &[[f32; N]]) -> bool {
         a.len() == b.len()
             && a.iter()

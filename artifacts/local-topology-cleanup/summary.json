@@ -1,0 +1,84 @@
+{
+  "date": "2026-10-31",
+  "operations": [
+    "collapse_edge_to",
+    "rotate_triangle_edge"
+  ],
+  "optimization": "paused; no performance claim",
+  "focused_cpu_tests": 33,
+  "paired_workflow_tests": 1,
+  "executors": {
+    "reference": "explicit CPU reference",
+    "gpu": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "topology_and_validation": "CPU"
+  },
+  "workflow": {
+    "all_audits_passed": true,
+    "reference_gpu_exact": true,
+    "stages": 8,
+    "final_vertices": 33,
+    "final_faces": 34,
+    "final_triangles": 56,
+    "native_roundtrip_exact": true,
+    "rotation_max_deviation": 0.03125,
+    "rotation_sampled_distance": 0.007734733702816448,
+    "collapse_max_displacement": 0.625
+  },
+  "sequence": [
+    "cut closed central panel",
+    "triangulate upper-left patch",
+    "split outer edge",
+    "triangulate split upper-left patch",
+    "collapse inner half to authored endpoint",
+    "rotate curved triangle pair",
+    "inset width 0.125",
+    "raise cap by Z 0.125"
+  ],
+  "scope": "open faceted forearm panel; intentional bounded rotation surface change, no thickness or rendered appearance claim",
+  "source_mesh_sha256": "6a1bfb8dfd13af39890ec5d706a17b46a136c5afcd01e35c184be57b9c3a956a",
+  "independent_audits": [
+    "First four prep stages preserve original vertices, area, affine fields and sampled represented surface.",
+    "Collapse removes exactly one vertex and retires at least one triangle; on this fixture its represented surface and original source vertices stay fixed.",
+    "Rotation retains every vertex position and has nonzero sampled surface deviation below supplied bound. The operation independently audits its full common-chart height bound.",
+    "Final cap moves by requested 0.125 along Z and original outside perimeter remains fixed.",
+    "All eight full CPU and Metal stage meshes agree exactly; both native files reopen exactly."
+  ],
+  "review": "Independent Sol 6.1 cross-review plus root review; replaced transcendental angle comparison with interval cosine threshold before runtime checks; exact dyadic collapse motion limit.",
+  "test_setup_fixes": [
+    "Alternate-diagonal rejection fixture initially had a disconnected vertex fan; replaced it with a valid oriented tetrahedron. Kernel guard unchanged.",
+    "Document test called nonexistent Selection helpers; replaced calls with the existing EntityRef-backed Selection type."
+  ],
+  "workflow_preparation": "Fixed source, cut outline, bounds, movement limits and inset/extrusion dimensions. Read-only prep probe established query counts. Refresh panel by the same frozen spatial domain after face IDs retire; triangulate boundary split before cleanup to exercise triangle retirement.",
+  "compatibility": "Historical edge_collapse, edge_flip and merge_vertices unchanged. New kinds require appended local_topology_cleanup_v1.",
+  "validation_limits": [
+    "Full workspace/GPU suites and new private native capability unit tests were not run. Public native roundtrip/replay/regeneration/atomicity tests passed.",
+    "Sampled workflow distance is not a certified Hausdorff measurement; rotation has a separate conservative entire-chart bound.",
+    "No solid thickness or rendered appearance certification."
+  ],
+  "commands": [
+    "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model -p mesh-document -p mesh-cli --test targeted_collapse --test curved_triangle_rotate --test mesh_edge_vertex",
+    "target/release/deps/targeted_collapse-4930cf2da5fe5a3f",
+    "target/release/deps/mesh_edge_vertex-3e167b567a78fb65",
+    "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model -p mesh-document -p mesh-cli --test curved_triangle_rotate",
+    "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model -p mesh-document -p mesh-cli --test local_topology_cleanup --test forearm_cleanup --no-run",
+    "python3 artifacts/local/local-cleanup-jaqhz2kf/run_api.py"
+  ],
+  "evidence_archive": "evidence.tar.gz",
+  "binary_hashes": {
+    "target/release/mesh-cli": "3357242996e3c23830e4626fed743c9f2aa375cdc688a07c21c2cfcd483cd205",
+    "target/release/deps/forearm_cleanup-5ddda9779250de8f": "994968f45470a174f610fba8827b3119c338bc1253df094f61db53868da47c83",
+    "target/release/deps/local_topology_cleanup-1d1ea3753f8ee4f5": "60d0d6b438d31f12d568fd49965db09f642ae5e37d402e5009c12df5f36d1033",
+    "target/release/deps/targeted_collapse-4930cf2da5fe5a3f": "76bcf4409a6ea896b3f098195a71199bdce8661ee2e2ff20b1bde71a7be0b32c",
+    "target/release/deps/curved_triangle_rotate-7359130a567673c7": "4e95b3a7b86783d58394d5021bbd2f5ff17db23f08b97a9a16a2e092969ff318",
+    "target/release/deps/mesh_edge_vertex-3e167b567a78fb65": "d477e2c8bae2128190238e8ab2271e3ca0bed6179161b81887ae032c124a6bee",
+    "target/release/deps/mesh_edge_vertex-d33c1a01fb3a681c": "0b537fca9af4b6c32638257879f62e7366db80eb529bb997031d3686d3b93fdd"
+  },
+  "evidence_sha256": "f2f4aa0d814cbc26abcbde2d4ac972c0a29e17225e3aef10e8c17ff0eca1d393",
+  "evidence_bytes": 1135068
+}

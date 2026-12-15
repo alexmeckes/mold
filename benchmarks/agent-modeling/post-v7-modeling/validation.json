@@ -1,0 +1,65 @@
+{
+  "scope": "Focused post-v7 correctness checks. Timing benefit requires a separate fresh agent comparison.",
+  "checks": [
+    {
+      "runner": "/root/handwheel_profile_fix",
+      "executor": "CPU debug",
+      "command": "cargo test --locked -p mesh-model --test plane_capped_profile",
+      "tests": 2,
+      "result": "passed"
+    },
+    {
+      "runner": "/root/handwheel_profile_fix",
+      "executor": "CPU debug",
+      "command": "cargo test --locked -p mesh-document --test plane_capped_profile",
+      "tests": 5,
+      "result": "passed"
+    },
+    {
+      "runner": "/root",
+      "executor": "CPU reference, current release",
+      "command": "MESH_TEST_BINARY=target/release/mesh-cli PYTHONPATH=sdk/python:scripts python3 -B -m unittest scripts.test_mesh_box_faces_edit scripts.test_mesh_box_face_edit scripts.test_mesh_cage_edit scripts.test_mesh_dimension_edit scripts.test_mesh_indexed scripts.test_mesh_indexed_cage_drawing scripts.test_mesh_drawing_discovery",
+      "tests": 44,
+      "seconds": 24.03,
+      "result": "passed"
+    },
+    {
+      "runner": "/root",
+      "executor": "SDK transport",
+      "command": "python3 -B scripts/test_mesh_client.py",
+      "tests": 11,
+      "result": "passed"
+    },
+    {
+      "runner": "/root",
+      "executor": "CPU reference and Apple M5 Pro Metal",
+      "command": "PYTHONPATH=sdk/python python3 -B benchmarks/agent-modeling/post-v7-modeling/replay.py",
+      "stages": 8,
+      "result": "passed"
+    },
+    {
+      "runner": "/root/program_error_details",
+      "executor": "Python/NumPy supplemental diagnostic",
+      "command": "python3 artifacts/local/post-v7-replay-yo69u0r_/numerical-review.py",
+      "reports": 8,
+      "result": "passed"
+    },
+    {
+      "runner": "/root",
+      "executor": "Rust 1.98.1 release build",
+      "command": "cargo build --locked --release -p mesh-cli",
+      "result": "passed"
+    },
+    {
+      "runner": "/root",
+      "executor": "format and diff",
+      "command": "cargo fmt --all -- --check; git diff --check",
+      "result": "passed"
+    }
+  ],
+  "binary_sha256": "af4bf87ac5a45ee36fa0bf9cc4922a234d2143a9e07188fece2ed35c0bc5a17c",
+  "previous_frozen_binary_sha256": "2a161155909f75fcddb5192e0ed2d6ffddcdad6dd6828e1cc7ba13aa65e2b411",
+  "previous_binary_rechecked": true,
+  "replay_archive_sha256": "3d860126d839726a782599f0a812d46ae0268ff050a0bb845a90d6b074f7617e",
+  "limitation": "Two thin initial handwheel triangles trigger frozen grader Gram determinant warnings. Supplemental cross-product calculation leaves all maxima and acceptance outcomes unchanged. See numerical-review.json."
+}

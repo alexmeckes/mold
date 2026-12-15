@@ -1,0 +1,145 @@
+{
+  "scope": "Untimed workflow check using the disclosed industrial cross-bored block brief; one shared parameter widens both intersecting passages.",
+  "drawing": {
+    "kind": "box_difference",
+    "boxes": [
+      {
+        "min": [
+          -0.35,
+          -0.35,
+          0
+        ],
+        "max": [
+          0.35,
+          0.35,
+          0.7
+        ]
+      }
+    ],
+    "cutters": [
+      {
+        "min": [
+          {
+            "parameter": "half_width",
+            "scale": -1
+          },
+          -0.35,
+          0.25
+        ],
+        "max": [
+          {
+            "parameter": "half_width"
+          },
+          0.35,
+          0.45
+        ]
+      },
+      {
+        "min": [
+          -0.35,
+          {
+            "parameter": "half_width",
+            "scale": -1
+          },
+          0.25
+        ],
+        "max": [
+          0.35,
+          {
+            "parameter": "half_width"
+          },
+          0.45
+        ]
+      }
+    ],
+    "dimensions": {
+      "half_width": 0.1
+    },
+    "grid_panels": true,
+    "self_intersections": {},
+    "tolerance": 1e-06,
+    "volume_tolerance": 1e-06,
+    "max_triangles": 4000
+  },
+  "grader_sha256": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+  "runs": {
+    "reference": {
+      "native_changes": [
+        {
+          "kind": "replaced",
+          "old_present": true,
+          "new_present": true,
+          "path": [
+            "parameters",
+            "half_width",
+            "value"
+          ],
+          "old": 0.1,
+          "new": 0.13
+        }
+      ],
+      "same_document": true,
+      "revision_increment": 1,
+      "backend": "explicit-reference",
+      "adapter": null,
+      "initial": {
+        "obj_sha256": "c194d2db08d562f77a58d1df66f3d845bd47e709c5ba6261629e9a3d1265e6ee",
+        "triangles": 136,
+        "frozen_physical_grade_passed": true,
+        "scope": "bidirectional_surface_samples_v1",
+        "contacts": 0,
+        "exhaustive_grid_panels_passed": true
+      },
+      "revised": {
+        "obj_sha256": "47bf1c817cdd41d7932a990a43db3d1d9524dca13a39e086fe46e6f35561dbff",
+        "triangles": 136,
+        "frozen_physical_grade_passed": true,
+        "scope": "bidirectional_surface_samples_v1",
+        "contacts": 0,
+        "exhaustive_grid_panels_passed": true
+      }
+    },
+    "metal": {
+      "native_changes": [
+        {
+          "kind": "replaced",
+          "old_present": true,
+          "new_present": true,
+          "path": [
+            "parameters",
+            "half_width",
+            "value"
+          ],
+          "old": 0.1,
+          "new": 0.13
+        }
+      ],
+      "same_document": true,
+      "revision_increment": 1,
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "initial": {
+        "obj_sha256": "c194d2db08d562f77a58d1df66f3d845bd47e709c5ba6261629e9a3d1265e6ee",
+        "triangles": 136,
+        "frozen_physical_grade_passed": true,
+        "scope": "bidirectional_surface_samples_v1",
+        "contacts": 0,
+        "exhaustive_grid_panels_passed": true
+      },
+      "revised": {
+        "obj_sha256": "47bf1c817cdd41d7932a990a43db3d1d9524dca13a39e086fe46e6f35561dbff",
+        "triangles": 136,
+        "frozen_physical_grade_passed": true,
+        "scope": "bidirectional_surface_samples_v1",
+        "contacts": 0,
+        "exhaustive_grid_panels_passed": true
+      }
+    }
+  }
+}

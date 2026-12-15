@@ -1,0 +1,16 @@
+[
+  {
+    "sweep": 126.25,
+    "sampled_length": 3.8953572877190616,
+    "ideal_length": 3.900156379737829,
+    "max_position_or_tangent_error": 2.7194799110210365e-16,
+    "rejected_next_float": true
+  },
+  {
+    "sweep": -221.125,
+    "sampled_length": 6.822442555641128,
+    "ideal_length": 6.831065975996257,
+    "max_position_or_tangent_error": 1.1102230246251565e-16,
+    "rejected_next_float": true
+  }
+]

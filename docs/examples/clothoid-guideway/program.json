@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "parameters": {
+    "length": {
+      "value": 2,
+      "min": 1.5,
+      "max": 3
+    },
+    "entry": {
+      "value": 0,
+      "min": -0.5,
+      "max": 0.5
+    },
+    "exit": {
+      "value": 0.3333333333333333,
+      "min": -0.5,
+      "max": 0.5
+    }
+  },
+  "steps": [
+    {
+      "name": "route",
+      "action": {
+        "start": [
+          -1,
+          0,
+          0
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "start_direction": [
+          1,
+          0,
+          0
+        ],
+        "length": {
+          "parameter": "length"
+        },
+        "start_curvature": {
+          "parameter": "entry"
+        },
+        "end_curvature": {
+          "parameter": "exit"
+        },
+        "segments": 48,
+        "kind": "define_clothoid"
+      }
+    },
+    {
+      "name": "section",
+      "action": {
+        "outer": {
+          "kind": "rectangle",
+          "center": [
+            0,
+            0
+          ],
+          "size": [
+            0.14,
+            0.1
+          ]
+        },
+        "holes": [],
+        "kind": "define_profile"
+      }
+    },
+    {
+      "name": "rail",
+      "action": {
+        "path": "route",
+        "profile": "section",
+        "up": [
+          0,
+          0,
+          1
+        ],
+        "capped": true,
+        "material": 1,
+        "kind": "sweep_path_resources"
+      }
+    }
+  ]
+}

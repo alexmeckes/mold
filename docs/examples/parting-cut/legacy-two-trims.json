@@ -1,0 +1,150 @@
+{
+  "explicit-reference/1/5/8": {
+    "negative": {
+      "volume": "32103435/8388608",
+      "signed_projected_cap_area": "724183/131072",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "39/80",
+      "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+      "rays": {
+        "ring_hit_plane": "39/64",
+        "ring_material": 81,
+        "open_central_bore": true,
+        "offset_bore_from_gap": null,
+        "offset_bore_from_below": null
+      }
+    },
+    "positive": {
+      "volume": "16331211/8388608",
+      "signed_projected_cap_area": "-496983/131072",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "89/80",
+      "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+      "rays": {
+        "ring_hit_plane": "89/64",
+        "ring_material": 82,
+        "open_central_bore": true,
+        "offset_bore_from_gap": "89/64",
+        "offset_bore_from_below": "89/64"
+      }
+    },
+    "physical_gap": "5/8",
+    "discarded_volume": "45574975/12582912",
+    "source_volume": "451/48"
+  },
+  "explicit-reference/5/4/5/16": {
+    "negative": {
+      "volume": "406472715/67108864",
+      "signed_projected_cap_area": "2361559/524288",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "27/32",
+      "physical_triangles_sha256": "f6a8b658e9778639542141f6523ea095344c5216203bb5fd1dda43838a99fd86",
+      "rays": {
+        "ring_hit_plane": "135/128",
+        "ring_material": 81,
+        "open_central_bore": true,
+        "offset_bore_from_gap": "135/128",
+        "offset_bore_from_below": "1"
+      }
+    },
+    "positive": {
+      "volume": "350816609/201326592",
+      "signed_projected_cap_area": "-1929559/524288",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "37/32",
+      "physical_triangles_sha256": "2ec50f7a6ace51acd4ae3929c541c2a465764f1e2300a41fba736141460cc8d7",
+      "rays": {
+        "ring_hit_plane": "185/128",
+        "ring_material": 82,
+        "open_central_bore": true,
+        "offset_bore_from_gap": "185/128",
+        "offset_bore_from_below": "185/128"
+      }
+    },
+    "physical_gap": "5/16",
+    "discarded_volume": "160698175/100663296",
+    "source_volume": "451/48"
+  },
+  "wgpu recipe construction + CPU logical planning/validation/1/5/8": {
+    "negative": {
+      "volume": "32103435/8388608",
+      "signed_projected_cap_area": "724183/131072",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "39/80",
+      "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+      "rays": {
+        "ring_hit_plane": "39/64",
+        "ring_material": 81,
+        "open_central_bore": true,
+        "offset_bore_from_gap": null,
+        "offset_bore_from_below": null
+      }
+    },
+    "positive": {
+      "volume": "16331211/8388608",
+      "signed_projected_cap_area": "-496983/131072",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "89/80",
+      "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+      "rays": {
+        "ring_hit_plane": "89/64",
+        "ring_material": 82,
+        "open_central_bore": true,
+        "offset_bore_from_gap": "89/64",
+        "offset_bore_from_below": "89/64"
+      }
+    },
+    "physical_gap": "5/8",
+    "discarded_volume": "45574975/12582912",
+    "source_volume": "451/48"
+  },
+  "wgpu recipe construction + CPU logical planning/validation/5/4/5/16": {
+    "negative": {
+      "volume": "406472715/67108864",
+      "signed_projected_cap_area": "2361559/524288",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "27/32",
+      "physical_triangles_sha256": "f6a8b658e9778639542141f6523ea095344c5216203bb5fd1dda43838a99fd86",
+      "rays": {
+        "ring_hit_plane": "135/128",
+        "ring_material": 81,
+        "open_central_bore": true,
+        "offset_bore_from_gap": "135/128",
+        "offset_bore_from_below": "1"
+      }
+    },
+    "positive": {
+      "volume": "350816609/201326592",
+      "signed_projected_cap_area": "-1929559/524288",
+      "faces": 44,
+      "triangles": 48,
+      "cut_vertices": 16,
+      "clamped_plane_coordinate": "37/32",
+      "physical_triangles_sha256": "2ec50f7a6ace51acd4ae3929c541c2a465764f1e2300a41fba736141460cc8d7",
+      "rays": {
+        "ring_hit_plane": "185/128",
+        "ring_material": 82,
+        "open_central_bore": true,
+        "offset_bore_from_gap": "185/128",
+        "offset_bore_from_below": "185/128"
+      }
+    },
+    "physical_gap": "5/16",
+    "discarded_volume": "160698175/100663296",
+    "source_volume": "451/48"
+  }
+}

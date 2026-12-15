@@ -17,6 +17,20 @@ impl FaceShading {
 }
 pub fn corner_normals(m: &PolyMesh) -> Result<Vec<[[f32; 3]; 3]>, ModelError> {
     let t = triangulate(m)?;
+    Ok(corner_normals_for_triangulation(m, &t))
+}
+
+/// Derive shading normals and their matching triangulation from one immutable mesh.
+/// Normal triangle and corner order exactly matches the returned triangulation.
+pub fn triangulate_with_corner_normals(
+    m: &PolyMesh,
+) -> Result<(Triangulation, Vec<[[f32; 3]; 3]>), ModelError> {
+    let t = triangulate(m)?;
+    let normals = corner_normals_for_triangulation(m, &t);
+    Ok((t, normals))
+}
+
+fn corner_normals_for_triangulation(m: &PolyMesh, t: &Triangulation) -> Vec<[[f32; 3]; 3]> {
     let n = t.mesh.triangles.len();
     let mut normals = vec![];
     let mut links = vec![Vec::<usize>::new(); n];
@@ -82,5 +96,5 @@ pub fn corner_normals(m: &PolyMesh) -> Result<Vec<[[f32; 3]; 3]>, ModelError> {
             out[i][k] = normal;
         }
     }
-    Ok(out)
+    out
 }

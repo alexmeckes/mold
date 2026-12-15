@@ -1,0 +1,43 @@
+{
+  "outer": {
+    "kind": "rectangle",
+    "center": [
+      0,
+      0
+    ],
+    "size": [
+      8,
+      5
+    ]
+  },
+  "holes": [
+    {
+      "name": "switch",
+      "shape": {
+        "kind": "rectangle",
+        "center": [
+          -2,
+          0
+        ],
+        "size": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "lead",
+      "shape": {
+        "kind": "rectangle",
+        "center": [
+          2,
+          0
+        ],
+        "size": [
+          1,
+          1
+        ]
+      }
+    }
+  ]
+}

@@ -22,6 +22,9 @@ fn section() -> PolyMesh {
 
 fn operation(m: &PolyMesh) -> Operation {
     Operation::Sweep {
+        station_tangents: None,
+        start_tangent: None,
+        end_tangent: None,
         face: *m.faces.keys().next().unwrap(),
         path: vec![[0., 0., 0.], [0., 0., 4.], [2., 1., 8.]],
         initial_up: [0., 1., 0.],
@@ -94,6 +97,9 @@ fn rigidly_moving_path_and_up_rigidly_moves_every_output_vertex() {
 fn inserting_a_collinear_path_sample_preserves_untwisted_geometry_volume() {
     let source = section();
     let make = |path| Operation::Sweep {
+        station_tangents: None,
+        start_tangent: None,
+        end_tangent: None,
         face: *source.faces.keys().next().unwrap(),
         path,
         initial_up: [0., 1., 0.],

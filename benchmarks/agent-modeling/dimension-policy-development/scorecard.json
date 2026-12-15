@@ -1,0 +1,31 @@
+{
+  "classification": "One disclosed task, fresh full build and hidden edit per tool, shared host. Historical 6-pair held-out score stays separate.",
+  "case": "Spacecraft stabilizer foot",
+  "arms": {
+    "kernel": {
+      "build_seconds": 44.336,
+      "edit_seconds": 23.286,
+      "total_seconds": 67.622,
+      "native_and_geometry_passed": true,
+      "reopen_oriented_triangles_equal": true,
+      "triangles": [
+        28,
+        28
+      ],
+      "native_review": "Changed only root_right_x (.32 to .52), within its original [.15,.60] design range. Both stages used simple_prism_policy with explicitly re-entered target coordinates."
+    },
+    "blender": {
+      "build_seconds": 41.373,
+      "edit_seconds": 36.466,
+      "total_seconds": 77.839,
+      "native_and_geometry_passed": true,
+      "reopen_oriented_triangles_equal": true,
+      "triangles": [
+        28,
+        28
+      ],
+      "native_review": "Moved only the two retained fin-root vertices and updated the profile coordinate metadata. Original mesh datablock, object, transform and topology preserved."
+    }
+  },
+  "kernel_time_reduction_percent": 13.126
+}

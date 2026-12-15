@@ -1,0 +1,192 @@
+{
+  "binary_sha256": "397ed0a520944625568981c5ec2b67271e343d4587235d85b910b0240d247d94",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "repository_head": "ed039b5f7271b9139d87ac46df22839d736c0513",
+  "driver_sha256": "1f07bd35f1f95567a00ffeaea78b08c730e7e517b65fa6dba18aae9c5c5bc13e",
+  "scope": "CPU persistent-session JSONL latency; startup/setup/encoding excluded",
+  "warmups": 1,
+  "repeats": 3,
+  "cases": [
+    {
+      "name": "quality_16",
+      "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+      "request_hash": "40f377a0ca1472aeb0c840e9ddeb63780707cfac2e76ab93b8b7a85f7ce723c8",
+      "result_hash": "3849617245ff44b9635d531721a5165097c0c6c6897c5363c5601b501e32d97d",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        16.952708,
+        18.513709,
+        20.570042
+      ],
+      "candidate_ms": [
+        18.450291,
+        18.720875,
+        20.807292
+      ],
+      "baseline_median_ms": 18.513709,
+      "candidate_median_ms": 18.720875,
+      "speedup": 0.9889339574138495
+    },
+    {
+      "name": "quality_40",
+      "source_hash": "2fd6392aea75f7a5276ccee17cb5118962ac669744fd3599a7505edfe794477c",
+      "request_hash": "23f4bec2e33861920d7cd22c1483429ccabed315e559d918acf34fe4c31ea00e",
+      "result_hash": "fc9156aadad355ec3bf372cddf83c9d8793b44cef64283cf2a698dc0674ba23f",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        124.778791,
+        117.581875,
+        114.84775
+      ],
+      "candidate_ms": [
+        130.423291,
+        121.27125,
+        117.127958
+      ],
+      "baseline_median_ms": 117.581875,
+      "candidate_median_ms": 121.27125,
+      "speedup": 0.9695774967273777
+    },
+    {
+      "name": "qem_1",
+      "source_hash": "5d7ee14d7c3025dc6c1e8efa94ea7eacf5155df434a3f649566f2d5bbeac9ba1",
+      "request_hash": "edb5ab85ca71d1b4943e2ba9ed24f147837cb355ee0a736fdeb620e5809ac425",
+      "result_hash": "9fd95bc8fd5e981c49dd55f7a9bc35be466f6d9abf55314bec0b34bc874feb8f",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        118.354375,
+        118.449375,
+        118.623833
+      ],
+      "candidate_ms": [
+        102.251708,
+        109.467583,
+        105.921125
+      ],
+      "baseline_median_ms": 118.449375,
+      "candidate_median_ms": 105.921125,
+      "speedup": 1.1182790496230095
+    },
+    {
+      "name": "qem_2",
+      "source_hash": "124d4d39a8cbc07d626c87bb1cec80b5728f42a0b35e69534105b18519d2ad10",
+      "request_hash": "fceedd815b0d7d092b5f1be2d52ba1c677329b163985fb6e931b4d1a5e99ccb1",
+      "result_hash": "ade099a47cbbfbe20d8b15ec0f9e39b4f3a0117f946447f63d6f7f12c23fd584",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        560.854334,
+        415.484084,
+        394.30975
+      ],
+      "candidate_ms": [
+        517.477792,
+        474.693333,
+        425.555958
+      ],
+      "baseline_median_ms": 415.484084,
+      "candidate_median_ms": 474.693333,
+      "speedup": 0.8752684209280858
+    },
+    {
+      "name": "quad_aware_8",
+      "source_hash": "c2e53e0cb2435ff08c26a8fbd65dc326b0c104590bff9dc2b467a4c819d6ee7e",
+      "request_hash": "044f1175f82d1fb5419fd2424bf0a9f444b996a3b864143063cf9e42308072e1",
+      "result_hash": "8d83efbef6fd7d4279b7f8938a3acd540e58babc1f1a53a8fce5d2b48c22e78c",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        274.434917,
+        245.809333,
+        244.18925
+      ],
+      "candidate_ms": [
+        257.9845,
+        242.801958,
+        240.579875
+      ],
+      "baseline_median_ms": 245.809333,
+      "candidate_median_ms": 242.801958,
+      "speedup": 1.0123861233441949
+    },
+    {
+      "name": "quad_aware_16",
+      "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+      "request_hash": "3d2293ebd2c9bd1f2d37c584d8ccbd6dfa8f371ff7f48fff2c8da7509ed648e3",
+      "result_hash": "55e3176161f645dab034a641706fbae55e067333466991ee3d1e082ff183ded7",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        1297.548417,
+        1083.7745,
+        1092.898083
+      ],
+      "candidate_ms": [
+        1069.352416,
+        1090.115041,
+        1064.213458
+      ],
+      "baseline_median_ms": 1092.898083,
+      "candidate_median_ms": 1069.352416,
+      "speedup": 1.0220186223434877
+    },
+    {
+      "name": "remesh_4",
+      "source_hash": "e44e29cec37392895d0414d2283dc433885a9a72aa431c2c9554d48e9374df19",
+      "request_hash": "474303d86cf26d22f3f9552117c8973923cfb1982443168a0dbe72c0902c9afb",
+      "result_hash": "4b305d0f62bb4ab3ece0c1782d9a89e98f0f46593c72582a8f8fc41eed9f0c85",
+      "exact_result_match": true,
+      "materialized_mesh_hash": "af2cf49878a8550bab9d55095c9e4486d4e1febb96370c309d6f2c17e943cdbf",
+      "baseline_native_replay_equal": true,
+      "baseline_ms": [
+        1484.4725,
+        1458.628125,
+        1400.76475
+      ],
+      "candidate_ms": [
+        125.523917,
+        120.131875,
+        117.809458
+      ],
+      "baseline_median_ms": 1458.628125,
+      "candidate_median_ms": 120.131875,
+      "speedup": 12.141890942766024
+    },
+    {
+      "name": "remesh_8",
+      "source_hash": "1bef896988f1ca21b4aec230e399787fdfa41a8b38666c13b00ac5cadc12e789",
+      "request_hash": "0cf2df007c3d4cabb41adb7398b4fc5250211ae79bc695ca06a02ebc6a2e09d5",
+      "result_hash": "012c8c1cfe58074fcb2c6c2b6f7e7b127c0766e2de2253e44e396d2c2e5597c9",
+      "exact_result_match": true,
+      "materialized_mesh_hash": "c16cf343659495324adf5cfa500da2348eb5bc5b5ed2516db6869c5921aa8d99",
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        22276.784792,
+        21125.1995,
+        21477.73575
+      ],
+      "candidate_ms": [
+        519.732625,
+        525.643291,
+        530.797459
+      ],
+      "baseline_median_ms": 21477.73575,
+      "candidate_median_ms": 525.643291,
+      "speedup": 40.859906552103226
+    }
+  ],
+  "baseline_sha256": "341b0d1209e6e00fae1a6073aa82dc9c13a9dc1c903f620e9fce1fe380a23279",
+  "order": "alternating baseline/candidate; identical warmups and policies",
+  "status": "exploration; quality/reduction changes rejected; remesh retained and remeasured separately",
+  "decision": "Keep operation-local immutable reference reuse only. Other changes did not demonstrate consistent end-to-end gains."
+}

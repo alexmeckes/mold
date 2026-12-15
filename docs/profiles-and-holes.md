@@ -1,6 +1,6 @@
 # Planar profiles, holes and closed extrusion
 
-Rounded rectangles, slots, regular polygons, convex offsets and hollow extrusion are
+Rounded rectangles, slots, regular polygons, superellipses, convex offsets and hollow extrusion are
 documented in [the newer modeling-primitives guide](modeling-primitives.md).
 
 The engine now supports a logical planar face with one outer boundary and named

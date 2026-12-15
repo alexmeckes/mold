@@ -1,0 +1,162 @@
+{
+  "confirmation": "v2",
+  "cases": [
+    {
+      "case": "c04",
+      "title": "Faceted guard shield",
+      "kernel": {
+        "build_seconds": 139.887,
+        "edit_seconds": 72.13,
+        "total_seconds": 212.017,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 13,
+        "generated_tokens": 4855
+      },
+      "blender": {
+        "build_seconds": 69.596,
+        "edit_seconds": 51.25,
+        "total_seconds": 120.846,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 7,
+        "generated_tokens": 4294
+      },
+      "paired_reduction": -0.7544395346143025
+    },
+    {
+      "case": "c02",
+      "title": "Wall-mounted machine support",
+      "kernel": {
+        "build_seconds": 103.994,
+        "edit_seconds": 75.053,
+        "total_seconds": 179.047,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 17,
+        "generated_tokens": 6016
+      },
+      "blender": {
+        "build_seconds": 113.696,
+        "edit_seconds": 53.636,
+        "total_seconds": 167.332,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 12,
+        "generated_tokens": 5680
+      },
+      "paired_reduction": -0.07001051801209579
+    },
+    {
+      "case": "c06",
+      "title": "Chamfered service doorway",
+      "kernel": {
+        "build_seconds": 103.223,
+        "edit_seconds": 73.077,
+        "total_seconds": 176.3,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 12,
+        "generated_tokens": 6452
+      },
+      "blender": {
+        "build_seconds": 77.619,
+        "edit_seconds": 61.795,
+        "total_seconds": 139.414,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 10,
+        "generated_tokens": 4406
+      },
+      "paired_reduction": -0.2645788801698541
+    },
+    {
+      "case": "c05",
+      "title": "Square ventilation elbow",
+      "kernel": {
+        "build_seconds": 88.662,
+        "edit_seconds": 65.258,
+        "total_seconds": 153.92,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 10,
+        "generated_tokens": 5353
+      },
+      "blender": {
+        "build_seconds": 95.143,
+        "edit_seconds": 79.108,
+        "total_seconds": 174.251,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 10,
+        "generated_tokens": 6671
+      },
+      "paired_reduction": 0.11667651835570536
+    },
+    {
+      "case": "c01",
+      "title": "Cast roadside barrier",
+      "kernel": {
+        "build_seconds": 76.794,
+        "edit_seconds": 67.115,
+        "total_seconds": 143.909,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 10,
+        "generated_tokens": 4533
+      },
+      "blender": {
+        "build_seconds": 74.564,
+        "edit_seconds": 86.876,
+        "total_seconds": 161.44,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 10,
+        "generated_tokens": 4723
+      },
+      "paired_reduction": 0.10859142715559966
+    },
+    {
+      "case": "c03",
+      "title": "Three-rise loading stair",
+      "kernel": {
+        "build_seconds": 131.649,
+        "edit_seconds": 68.179,
+        "total_seconds": 199.828,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 20,
+        "generated_tokens": 6582
+      },
+      "blender": {
+        "build_seconds": 124.101,
+        "edit_seconds": 55.163,
+        "total_seconds": 179.264,
+        "passed_build": true,
+        "passed_edit": true,
+        "passed_native": true,
+        "tool_calls": 15,
+        "generated_tokens": 5554
+      },
+      "paired_reduction": -0.11471349518029261
+    }
+  ],
+  "all_geometry_and_native": true,
+  "kernel_wins": 2,
+  "median_paired_reduction": -0.0923620065961942,
+  "meets_target": false,
+  "archived_native_and_submission_hashes_verified": 48,
+  "frozen_process_traces_verified_against_usage": 24,
+  "limitations": "Second independently curated batch; preceding confirmation v1 was unsuccessful (0/6 time wins, 3/6 kernel edits passed). Shared Mac with other local tasks. Reference CPU kernel vs native Blender 5.1.1, fresh Sol 6.1 medium, one matched pair per brief. No general Blender superiority inference."
+}

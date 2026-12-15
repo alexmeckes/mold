@@ -10,6 +10,7 @@ const MAX_POLYGONS: usize = 8192;
 const MAX_CORNERS: usize = 32768;
 const MAX_WORK: usize = 4_000_000;
 type Point = [R; 3];
+mod ordinary_cap;
 mod triangulation;
 pub(super) mod union;
 pub use union::{
@@ -73,9 +74,23 @@ pub struct SectionReport {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CutOperation {
-    Trim { params: TrimParams },
-    Bisect { params: BisectParams },
-    Profile { params: ProfileCutParams },
+    Trim {
+        params: TrimParams,
+    },
+    /// Internal ordinary publication only; never a precise/native wire variant.
+    #[serde(skip)]
+    #[schemars(skip)]
+    OrdinaryTrimConditioned {
+        params: TrimParams,
+        max_rounding_error: f64,
+        protected_feature: f64,
+    },
+    Bisect {
+        params: BisectParams,
+    },
+    Profile {
+        params: ProfileCutParams,
+    },
 }
 /// Recompute the bounded construction from the immutable source at publication;
 /// neither a changed coordinate nor a self-consistent forged target list suffices.
@@ -1283,10 +1298,26 @@ fn compute(
     operation: &CutOperation,
 ) -> Result<Output, ModelError> {
     let polygons = selected(source, faces)?;
+    if let CutOperation::OrdinaryTrimConditioned {
+        max_rounding_error,
+        protected_feature,
+        ..
+    } = operation
+        && (!max_rounding_error.is_finite()
+            || *max_rounding_error < 0.
+            || protected_feature.is_nan()
+            || *protected_feature <= 0.)
+    {
+        return Err(invalid(
+            "ordinary conditioned trim requires finite nonnegative error and positive protected feature",
+        ));
+    }
     let mut budget = Budget::default();
     let mut output = Output::new(source, faces);
+    let mut opposite_caps = Vec::new();
     match operation {
-        CutOperation::Trim { params: p } => {
+        CutOperation::Trim { params: p }
+        | CutOperation::OrdinaryTrimConditioned { params: p, .. } => {
             if p.keep == crate::boolean::CutSide::Both {
                 return Err(invalid(
                     "precise trim accepts one side; use precise bisect with separation for both",
@@ -1294,11 +1325,14 @@ fn compute(
             }
             let plane = ExactPlane::new(&p.plane)?;
             let (pos, neg) = clip(polygons, &plane, p.cap, p.material, &mut budget)?;
-            let (q, role) = if p.keep == crate::boolean::CutSide::Positive {
-                (pos, "positive")
+            let (q, other, role) = if p.keep == crate::boolean::CutSide::Positive {
+                (pos, neg, "positive")
             } else {
-                (neg, "negative")
+                (neg, pos, "negative")
             };
+            if matches!(operation, CutOperation::OrdinaryTrimConditioned { .. }) && p.cap {
+                opposite_caps = other.into_iter().filter(|p| p.parent.is_none()).collect();
+            }
             if q.is_empty() {
                 return Err(unsupported(
                     "precise trim would remove the entire selected source",
@@ -1417,7 +1451,25 @@ fn compute(
             );
         }
     }
-    output.finish()
+    let mut output = output.finish()?;
+    if let CutOperation::OrdinaryTrimConditioned {
+        max_rounding_error,
+        protected_feature,
+        ..
+    } = operation
+    {
+        // Optional bounded admission returns the exact default on any failed
+        // proof. The chosen topology still receives all ordinary/precise checks.
+        let _ = ordinary_cap::condition(
+            &mut output,
+            opposite_caps,
+            source,
+            *max_rounding_error,
+            *protected_feature,
+            &mut budget,
+        );
+    }
+    Ok(output)
 }
 fn make_plan(
     source: &PreciseMeshV1,
@@ -1425,8 +1477,18 @@ fn make_plan(
     operation: CutOperation,
 ) -> Result<PreciseOperationPlanV1, ModelError> {
     let out = compute(source, faces, &operation)?;
+    plan_from_output(source, faces, operation, out)
+}
+fn plan_from_output(
+    source: &PreciseMeshV1,
+    faces: &[FaceId],
+    operation: CutOperation,
+    out: Output,
+) -> Result<PreciseOperationPlanV1, ModelError> {
     let closed = match &operation {
-        CutOperation::Trim { params } => params.cap,
+        CutOperation::Trim { params } | CutOperation::OrdinaryTrimConditioned { params, .. } => {
+            params.cap
+        }
         CutOperation::Bisect { params } => params.cap,
         CutOperation::Profile { .. } => true,
     };
@@ -1458,6 +1520,37 @@ fn make_plan(
     validate_plan(&plan)?;
     execute_reference(&plan)?;
     Ok(plan)
+}
+// The ordinary publisher needs exact (not already binary64-rounded) targets
+// for its independent authored binary32 conversion limit. Both callers share
+// precisely the existing compute/plan validation and retain their own executor
+// publication contracts. No precise predicate or tolerance changes here.
+pub(crate) struct OrdinaryTrimData {
+    pub(crate) plan: PreciseOperationPlanV1,
+    pub(crate) targets: BTreeMap<VertexId, [R; 3]>,
+    pub(crate) source_scale: f64,
+}
+pub(crate) fn ordinary_trim_data(
+    source: &PreciseMeshV1,
+    faces: &[FaceId],
+    params: &TrimParams,
+    max_rounding_error: f64,
+    protected_feature: f64,
+) -> Result<OrdinaryTrimData, ModelError> {
+    let operation = CutOperation::OrdinaryTrimConditioned {
+        params: params.clone(),
+        max_rounding_error,
+        protected_feature,
+    };
+    let out = compute(source, faces, &operation)?;
+    let targets = out.rational_targets.clone();
+    let source_scale = out.source_scale;
+    let plan = plan_from_output(source, faces, operation, out)?;
+    Ok(OrdinaryTrimData {
+        plan,
+        targets,
+        source_scale,
+    })
 }
 pub fn plan_trim(
     source: &PreciseMeshV1,

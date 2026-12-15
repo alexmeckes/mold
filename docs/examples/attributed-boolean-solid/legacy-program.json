@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "parameters": {
+    "tool_x": {
+      "value": 0,
+      "min": -1,
+      "max": 1
+    }
+  },
+  "steps": [
+    {
+      "name": "plate",
+      "action": {
+        "kind": "box",
+        "size": [
+          6,
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "name": "plate_lightmap",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "plate",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 6,
+          "max_count": 6
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "channel": 1,
+            "projection": {
+              "kind": "box",
+              "scale": 0.25
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "plate_paint",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "plate",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 6,
+          "max_count": 6
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.25,
+              0.5,
+              0.75,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "cutter",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "tool",
+            "action": {
+              "kind": "box",
+              "size": [
+                2,
+                2,
+                2
+              ]
+            }
+          },
+          {
+            "name": "tool_lightmap",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "tool",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 6,
+                "max_count": 6
+              },
+              "operation": {
+                "kind": "game",
+                "edit": {
+                  "kind": "project_uv",
+                  "channel": 1,
+                  "projection": {
+                    "kind": "box",
+                    "scale": 0.5
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "tool_paint",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "tool",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 6,
+                "max_count": 6
+              },
+              "operation": {
+                "kind": "game",
+                "edit": {
+                  "kind": "set_colors",
+                  "rgba": [
+                    0.75,
+                    0.25,
+                    0.5,
+                    1
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "outputs": {
+          "tool_shell": {
+            "source": {
+              "kind": "output",
+              "step": "tool",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 6,
+            "max_count": 6
+          }
+        }
+      }
+    },
+    {
+      "name": "pocket",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "cutter",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "tool_x"
+          },
+          0,
+          1
+        ],
+        "material": 22
+      }
+    }
+  ]
+}

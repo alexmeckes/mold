@@ -1,0 +1,692 @@
+{
+  "workflow": "scripts/review_unfold_uv_strip.py",
+  "reports": {
+    "cpu": {
+      "executor": "explicit-reference",
+      "edit": {
+        "kind": "unfold_uv_strip",
+        "channel": 0,
+        "texture_size": [
+          2048,
+          2048
+        ],
+        "pixels_per_unit": 512,
+        "start_edge": [
+          [
+            0.5,
+            0.0,
+            0.0
+          ],
+          [
+            0.4330126941204071,
+            0.25,
+            0.0
+          ]
+        ],
+        "anchor": [
+          0.5,
+          0.0,
+          0.0
+        ],
+        "seam_edge": [
+          [
+            0.5,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.0,
+            0.25
+          ]
+        ]
+      },
+      "before": {
+        "anisotropy_max": 1.0352761884560555,
+        "chart_count": 12,
+        "checks": [
+          {
+            "actual": 1.0352761884560555,
+            "limit": 1.00001,
+            "metric": "maximum_anisotropy",
+            "passed": false
+          },
+          {
+            "actual": 8051.222541125965,
+            "limit": 511.99,
+            "metric": "minimum_texels_per_unit",
+            "passed": true
+          },
+          {
+            "actual": 8051.222743363762,
+            "limit": 512.01,
+            "metric": "maximum_texels_per_unit",
+            "passed": false
+          },
+          {
+            "actual": 132.0,
+            "limit": 0.0,
+            "metric": "maximum_overlap_pairs",
+            "passed": false
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_degenerate_triangles",
+            "passed": true
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_mirrored_triangles",
+            "passed": true
+          }
+        ],
+        "degenerate_triangles": 0,
+        "density_max": 8051.222743363762,
+        "density_min": 8051.222541125965,
+        "density_ratio": 1.000000025118893,
+        "mirrored_triangles": 0,
+        "options": {
+          "channel": 0,
+          "hotspot_limit": 16,
+          "limits": {
+            "maximum_anisotropy": 1.00001,
+            "maximum_degenerate_triangles": 0,
+            "maximum_density_ratio": null,
+            "maximum_mirrored_triangles": 0,
+            "maximum_out_of_tile_charts": null,
+            "maximum_overlap_pairs": 0,
+            "maximum_texels_per_unit": 512.01,
+            "minimum_texels_per_unit": 511.99
+          },
+          "texture_size": [
+            2048,
+            2048
+          ]
+        },
+        "out_of_tile_charts": 0,
+        "overlap_pair_count": 132,
+        "passed": false,
+        "triangle_count": 24,
+        "witnesses": [
+          {
+            "actual": 1.0352761884560555,
+            "face": 51,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 51,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 52,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 52,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 53,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 53,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 54,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 54,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 55,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 55,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 56,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 56,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 57,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 57,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 58,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 58,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          }
+        ],
+        "witnesses_truncated": true
+      },
+      "after": {
+        "anisotropy_max": 1.0000007043212493,
+        "chart_count": 12,
+        "checks": [
+          {
+            "actual": 1.0000007043212493,
+            "limit": 1.00001,
+            "metric": "maximum_anisotropy",
+            "passed": true
+          },
+          {
+            "actual": 511.99981969385544,
+            "limit": 511.99,
+            "metric": "minimum_texels_per_unit",
+            "passed": true
+          },
+          {
+            "actual": 512.0000683764919,
+            "limit": 512.01,
+            "metric": "maximum_texels_per_unit",
+            "passed": true
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_overlap_pairs",
+            "passed": true
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_degenerate_triangles",
+            "passed": true
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_mirrored_triangles",
+            "passed": true
+          }
+        ],
+        "degenerate_triangles": 0,
+        "density_max": 512.0000683764919,
+        "density_min": 511.99981969385544,
+        "density_ratio": 1.0000004857084452,
+        "mirrored_triangles": 0,
+        "options": {
+          "channel": 0,
+          "hotspot_limit": 16,
+          "limits": {
+            "maximum_anisotropy": 1.00001,
+            "maximum_degenerate_triangles": 0,
+            "maximum_density_ratio": null,
+            "maximum_mirrored_triangles": 0,
+            "maximum_out_of_tile_charts": null,
+            "maximum_overlap_pairs": 0,
+            "maximum_texels_per_unit": 512.01,
+            "minimum_texels_per_unit": 511.99
+          },
+          "texture_size": [
+            2048,
+            2048
+          ]
+        },
+        "out_of_tile_charts": 0,
+        "overlap_pair_count": 0,
+        "passed": true,
+        "triangle_count": 24,
+        "witnesses": [],
+        "witnesses_truncated": false
+      },
+      "seam_bottom_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.7764571309089661,
+          0.0
+        ]
+      ],
+      "seam_top_uvs": [
+        [
+          0.0,
+          0.0625
+        ],
+        [
+          0.7764571309089661,
+          0.0625
+        ]
+      ],
+      "continuous_other_hinges": 11,
+      "max_stripe_drift_pixels": 0.0,
+      "native_roundtrip_exact": true,
+      "fixed_seed_anchor": [
+        0.0,
+        0.0
+      ]
+    },
+    "gpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "edit": {
+        "kind": "unfold_uv_strip",
+        "channel": 0,
+        "texture_size": [
+          2048,
+          2048
+        ],
+        "pixels_per_unit": 512,
+        "start_edge": [
+          [
+            0.5,
+            0.0,
+            0.0
+          ],
+          [
+            0.4330126941204071,
+            0.25,
+            0.0
+          ]
+        ],
+        "anchor": [
+          0.5,
+          0.0,
+          0.0
+        ],
+        "seam_edge": [
+          [
+            0.5,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.0,
+            0.25
+          ]
+        ]
+      },
+      "before": {
+        "anisotropy_max": 1.0352761884560555,
+        "chart_count": 12,
+        "checks": [
+          {
+            "actual": 1.0352761884560555,
+            "limit": 1.00001,
+            "metric": "maximum_anisotropy",
+            "passed": false
+          },
+          {
+            "actual": 8051.222541125965,
+            "limit": 511.99,
+            "metric": "minimum_texels_per_unit",
+            "passed": true
+          },
+          {
+            "actual": 8051.222743363762,
+            "limit": 512.01,
+            "metric": "maximum_texels_per_unit",
+            "passed": false
+          },
+          {
+            "actual": 132.0,
+            "limit": 0.0,
+            "metric": "maximum_overlap_pairs",
+            "passed": false
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_degenerate_triangles",
+            "passed": true
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_mirrored_triangles",
+            "passed": true
+          }
+        ],
+        "degenerate_triangles": 0,
+        "density_max": 8051.222743363762,
+        "density_min": 8051.222541125965,
+        "density_ratio": 1.000000025118893,
+        "mirrored_triangles": 0,
+        "options": {
+          "channel": 0,
+          "hotspot_limit": 16,
+          "limits": {
+            "maximum_anisotropy": 1.00001,
+            "maximum_degenerate_triangles": 0,
+            "maximum_density_ratio": null,
+            "maximum_mirrored_triangles": 0,
+            "maximum_out_of_tile_charts": null,
+            "maximum_overlap_pairs": 0,
+            "maximum_texels_per_unit": 512.01,
+            "minimum_texels_per_unit": 511.99
+          },
+          "texture_size": [
+            2048,
+            2048
+          ]
+        },
+        "out_of_tile_charts": 0,
+        "overlap_pair_count": 132,
+        "passed": false,
+        "triangle_count": 24,
+        "witnesses": [
+          {
+            "actual": 1.0352761884560555,
+            "face": 51,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 51,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 52,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 52,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 53,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 53,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 54,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 54,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 55,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 55,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 56,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 56,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 57,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.0352761884560555,
+            "face": 57,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 58,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 0
+          },
+          {
+            "actual": 1.035276136446074,
+            "face": 58,
+            "metric": "maximum_anisotropy",
+            "other_face": null,
+            "other_triangle": null,
+            "triangle": 1
+          }
+        ],
+        "witnesses_truncated": true
+      },
+      "after": {
+        "anisotropy_max": 1.0000007043212493,
+        "chart_count": 12,
+        "checks": [
+          {
+            "actual": 1.0000007043212493,
+            "limit": 1.00001,
+            "metric": "maximum_anisotropy",
+            "passed": true
+          },
+          {
+            "actual": 511.99981969385544,
+            "limit": 511.99,
+            "metric": "minimum_texels_per_unit",
+            "passed": true
+          },
+          {
+            "actual": 512.0000683764919,
+            "limit": 512.01,
+            "metric": "maximum_texels_per_unit",
+            "passed": true
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_overlap_pairs",
+            "passed": true
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_degenerate_triangles",
+            "passed": true
+          },
+          {
+            "actual": 0.0,
+            "limit": 0.0,
+            "metric": "maximum_mirrored_triangles",
+            "passed": true
+          }
+        ],
+        "degenerate_triangles": 0,
+        "density_max": 512.0000683764919,
+        "density_min": 511.99981969385544,
+        "density_ratio": 1.0000004857084452,
+        "mirrored_triangles": 0,
+        "options": {
+          "channel": 0,
+          "hotspot_limit": 16,
+          "limits": {
+            "maximum_anisotropy": 1.00001,
+            "maximum_degenerate_triangles": 0,
+            "maximum_density_ratio": null,
+            "maximum_mirrored_triangles": 0,
+            "maximum_out_of_tile_charts": null,
+            "maximum_overlap_pairs": 0,
+            "maximum_texels_per_unit": 512.01,
+            "minimum_texels_per_unit": 511.99
+          },
+          "texture_size": [
+            2048,
+            2048
+          ]
+        },
+        "out_of_tile_charts": 0,
+        "overlap_pair_count": 0,
+        "passed": true,
+        "triangle_count": 24,
+        "witnesses": [],
+        "witnesses_truncated": false
+      },
+      "seam_bottom_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.7764571309089661,
+          0.0
+        ]
+      ],
+      "seam_top_uvs": [
+        [
+          0.0,
+          0.0625
+        ],
+        [
+          0.7764571309089661,
+          0.0625
+        ]
+      ],
+      "continuous_other_hinges": 11,
+      "max_stripe_drift_pixels": 0.0,
+      "native_roundtrip_exact": true,
+      "fixed_seed_anchor": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "identical_meshes": {
+    "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+    "f32_scalars": 504,
+    "vertices": 48,
+    "faces": 26,
+    "edges": 72,
+    "passed": true
+  },
+  "cli_sha256": "cd70bb21320233b2e5c47d576d9e1eb04e221fedb47a34758903e7145c529564"
+}

@@ -1,6 +1,6 @@
 //! Deterministic, bounded triangle-patch remeshing on an explicit sampled surface.
 use super::*;
-use character_topology::{ReferenceSurface, inspect_retopo_projection};
+use character_topology::{ReferenceProjection, ReferenceSurface};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -9,6 +9,35 @@ pub struct RemeshParams {
     pub iterations: u32,
     pub max_edits: u32,
     pub relaxation: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<RemeshQuality>,
+}
+/// Explicit opt-in: absent policies retain the original remeshing algorithm.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemeshQuality {
+    pub edge_flips: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curvature: Option<CurvatureSizing>,
+}
+/// Sampled-reference normal variation is a sizing heuristic, not a surface error bound.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CurvatureSizing {
+    pub min_target_length: f32,
+    pub max_target_length: f32,
+    /// Radians, in [1e-4, pi/2].
+    pub max_normal_angle: f32,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemeshQualityReport {
+    pub flips: u32,
+    /// Minimum interior angle of all selected triangles, in radians.
+    pub minimum_angle_before: f64,
+    pub minimum_angle_after: f64,
+    /// Final effective material targets; curvature can only refine authored values.
+    pub target_lengths: Vec<VertexTargetLength>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -23,6 +52,8 @@ pub struct RemeshReport {
     pub converged: bool,
     pub budget_exhausted: bool,
     pub changed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<RemeshQualityReport>,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct RemeshResult {
@@ -44,6 +75,8 @@ pub struct DensityRemeshParams {
     pub iterations: u32,
     pub max_edits: u32,
     pub relaxation: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<RemeshQuality>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -70,6 +103,87 @@ fn local_target(field: &BTreeMap<VertexId, f64>, pair: [VertexId; 2], uniform: f
         uniform
     } else {
         (field[&pair[0]] + field[&pair[1]]) * 0.5
+    }
+}
+struct CurvatureField {
+    triangle_targets: Vec<f64>,
+}
+impl CurvatureField {
+    fn new(reference: &ReferenceSurface, params: &CurvatureSizing) -> Result<Self, ModelError> {
+        if !params.min_target_length.is_finite()
+            || !params.max_target_length.is_finite()
+            || params.min_target_length <= 0.
+            || params.max_target_length < params.min_target_length
+            || params.max_target_length > 1e6
+            || !params.max_normal_angle.is_finite()
+            || !(1e-4..=std::f32::consts::FRAC_PI_2).contains(&params.max_normal_angle)
+        {
+            return Err(invalid(
+                "curvature sizing requires 0 < min_target_length <= max_target_length <= 1e6 and max_normal_angle in [1e-4,pi/2] radians",
+            ));
+        }
+        // The topology, normals and spacing all come from this frozen selected domain.
+        let frozen = triangulate(&character_topology::filtered_reference(reference)?)?;
+        let triangles = &frozen.mesh.triangles;
+        let mut owners = BTreeMap::<[u32; 2], Vec<usize>>::new();
+        let mut normals = Vec::new();
+        let mut centers = Vec::new();
+        for (i, tri) in triangles.iter().enumerate() {
+            let p = tri.map(|v| frozen.mesh.positions[v as usize]);
+            let n = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+            let magnitude = dot(n, n).sqrt();
+            if !magnitude.is_finite() || magnitude <= 0. {
+                return Err(unsupported(
+                    "curvature reference contains a degenerate triangle",
+                ));
+            }
+            normals.push(n.map(|v| v / magnitude));
+            centers.push(std::array::from_fn::<_, 3, _>(|k| {
+                let origin = f64::from(p[0][k]);
+                origin + ((f64::from(p[1][k]) - origin) + (f64::from(p[2][k]) - origin)) / 3.
+            }));
+            for j in 0..3 {
+                let mut edge = [tri[j], tri[(j + 1) % 3]];
+                edge.sort();
+                owners.entry(edge).or_default().push(i);
+            }
+        }
+        let maximum = f64::from(params.max_target_length);
+        let minimum = f64::from(params.min_target_length);
+        let mut vertex_targets = vec![maximum; frozen.mesh.positions.len()];
+        for incident in owners.values().filter(|incident| incident.len() == 2) {
+            let [a, b] = [incident[0], incident[1]];
+            let angle = dot(normals[a], normals[b]).clamp(-1., 1.).acos();
+            if angle <= 1e-12 {
+                continue;
+            }
+            let delta = std::array::from_fn(|k| centers[a][k] - centers[b][k]);
+            let spacing = dot(delta, delta).sqrt();
+            let desired =
+                (spacing * f64::from(params.max_normal_angle) / angle).clamp(minimum, maximum);
+            // One-ring conservative support avoids a discontinuity at the sampled edge.
+            for &v in triangles[a].iter().chain(triangles[b].iter()) {
+                vertex_targets[v as usize] = vertex_targets[v as usize].min(desired);
+            }
+        }
+        Ok(Self {
+            triangle_targets: triangles
+                .iter()
+                .map(|tri| {
+                    tri.iter()
+                        .map(|&v| vertex_targets[v as usize])
+                        .fold(maximum, f64::min)
+                })
+                .collect(),
+        })
+    }
+    fn at(
+        &self,
+        reference: &mut ReferenceProjection<'_>,
+        point: [f32; 3],
+    ) -> Result<f64, ModelError> {
+        let report = reference.inspect(&[point])?;
+        Ok(self.triangle_targets[report.samples[0].as_ref().unwrap().triangle])
     }
 }
 pub fn build_density(
@@ -135,6 +249,7 @@ pub fn build_density_with_report(
         iterations: params.iterations,
         max_edits: params.max_edits,
         relaxation: params.relaxation,
+        quality: params.quality.clone(),
     };
     let result = build_internal(source, faces, pins, reference, &uniform, &mut field)?;
     let patch: BTreeSet<_> = result.plan.output_roles["faces"].iter().copied().collect();
@@ -306,14 +421,14 @@ impl Placement {
     }
 }
 fn projected(
-    reference: &ReferenceSurface,
+    reference: &mut ReferenceProjection<'_>,
     point: [f64; 3],
     scale: f64,
 ) -> Result<Placement, ModelError> {
     let represented = boundary_extrude::represented(point, scale)?;
     // This shared projector audits the selected hit triangle's minimum altitude.
-    let output = character_topology::project(reference, &[represented])?[0];
-    let report = inspect_retopo_projection(reference, &[represented])?;
+    let (output, report) = reference.project(&[represented])?;
+    let output = output[0];
     let hit = report.samples[0].as_ref().unwrap().point;
     boundary_extrude::represented(hit, scale)?;
     Ok(Placement {
@@ -491,6 +606,122 @@ fn collapse(
     Ok(out)
 }
 
+fn minimum_angle(mesh: &PolyMesh, face: &PolyFace) -> f64 {
+    (0..3)
+        .map(|i| {
+            let origin = mesh.vertices[&face.vertices[i]];
+            let a = sub(mesh.vertices[&face.vertices[(i + 1) % 3]], origin);
+            let b = sub(mesh.vertices[&face.vertices[(i + 2) % 3]], origin);
+            let n = cross(a, b);
+            dot(n, n).sqrt().atan2(dot(a, b))
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+fn patch_minimum_angle(mesh: &PolyMesh, patch: &BTreeSet<FaceId>) -> f64 {
+    patch
+        .iter()
+        .map(|id| minimum_angle(mesh, &mesh.faces[id]))
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// Replace only the diagonal of an oriented two-triangle disk. No vertex moves.
+fn flip(
+    mesh: &PolyMesh,
+    pair: [VertexId; 2],
+    owners: &[FaceId],
+    field: &BTreeMap<VertexId, f64>,
+    target: f64,
+) -> Result<PolyMesh, ModelError> {
+    if owners.len() != 2 || !same_fields(mesh, owners[0], owners[1], pair) {
+        return Err(unsupported("remesh flip requires continuous corner fields"));
+    }
+    let a = &mesh.faces[&owners[0]];
+    let b = &mesh.faces[&owners[1]];
+    let i = (0..3)
+        .find(|&i| key([a.vertices[i], a.vertices[(i + 1) % 3]]) == pair)
+        .ok_or_else(|| unsupported("remesh flip requires a triangle disk"))?;
+    let [u, v, c] = [
+        a.vertices[i],
+        a.vertices[(i + 1) % 3],
+        a.vertices[(i + 2) % 3],
+    ];
+    let j = (0..3)
+        .find(|&j| b.vertices[j] == v && b.vertices[(j + 1) % 3] == u)
+        .ok_or_else(|| unsupported("remesh flip requires consistent winding"))?;
+    let d = b.vertices[(j + 2) % 3];
+    let diagonal = key([c, d]);
+    if c == d || mesh.edges.values().any(|e| key(e.vertices) == diagonal) {
+        return Err(unsupported("remesh flip diagonal already exists"));
+    }
+    let new_length = length(mesh, diagonal);
+    let local = local_target(field, diagonal, target);
+    if new_length < local * 0.8 || new_length > local * (4. / 3.) {
+        return Err(unsupported(
+            "remesh flip would introduce a length violation",
+        ));
+    }
+    let mut uv = BTreeMap::new();
+    let mut uv1 = BTreeMap::new();
+    let mut colors = BTreeMap::new();
+    for &id in owners {
+        let face = &mesh.faces[&id];
+        for (k, &vertex) in face.vertices.iter().enumerate() {
+            uv.insert(vertex, face.corner_uvs[k]);
+            if let Some(values) = mesh.game_attributes.uv1.get(&id) {
+                uv1.insert(vertex, values[k]);
+            }
+            if let Some(values) = mesh.game_attributes.colors.get(&id) {
+                colors.insert(vertex, values[k]);
+            }
+        }
+    }
+    let mut out = mesh.clone();
+    for (&id, ring) in owners.iter().zip([vec![c, u, d], vec![c, d, v]]) {
+        let face = out.faces.get_mut(&id).unwrap();
+        face.corner_uvs = ring.iter().map(|v| uv[v]).collect();
+        if !uv1.is_empty() {
+            out.game_attributes
+                .uv1
+                .insert(id, ring.iter().map(|v| uv1[v]).collect());
+        }
+        if !colors.is_empty() {
+            out.game_attributes
+                .colors
+                .insert(id, ring.iter().map(|v| colors[v]).collect());
+        }
+        face.vertices = ring;
+    }
+    // Each new triangle must agree with both original oriented frames. Together
+    // with full validation this rejects concave, folded or intersecting candidates.
+    for &old in owners {
+        for &new in owners {
+            if dot(
+                normal(mesh, &mesh.faces[&old]),
+                normal(&out, &out.faces[&new]),
+            ) <= 0.
+            {
+                return Err(unsupported("remesh flip would invert a triangle"));
+            }
+        }
+    }
+    let before = owners
+        .iter()
+        .map(|id| minimum_angle(mesh, &mesh.faces[id]))
+        .fold(f64::INFINITY, f64::min);
+    let after = owners
+        .iter()
+        .map(|id| minimum_angle(&out, &out.faces[id]))
+        .fold(f64::INFINITY, f64::min);
+    if after <= before + 1e-8 {
+        return Err(unsupported(
+            "remesh flip must improve the local minimum angle",
+        ));
+    }
+    rebuild_edges(&mut out)?;
+    validate(&out)?;
+    Ok(out)
+}
+
 pub fn build(
     source: &PolyMesh,
     faces: &[FaceId],
@@ -583,11 +814,31 @@ fn build_internal(
     if reached != patch {
         return Err(unsupported("remesh patch must be edge-connected"));
     }
-    // Validate every initial vertex against the selected reference, including fixed boundaries.
+    let curvature = params
+        .quality
+        .as_ref()
+        .and_then(|quality| quality.curvature.as_ref())
+        .map(|settings| CurvatureField::new(reference, settings))
+        .transpose()?;
+    let mut projection = ReferenceProjection::new(reference);
     let target = f64::from(params.target_length);
+    if let Some(curvature) = &curvature {
+        for &vertex in &vertices {
+            let authored = field.get(&vertex).copied().unwrap_or(target);
+            field.insert(
+                vertex,
+                authored.min(curvature.at(&mut projection, source.vertices[&vertex])?),
+            );
+        }
+    }
+    let minimum_angle_before = params
+        .quality
+        .as_ref()
+        .map(|_| patch_minimum_angle(source, &patch));
+    // Validate every initial vertex against the selected reference, including fixed boundaries.
     for chunk in vertices.iter().copied().collect::<Vec<_>>().chunks(512) {
         let points: Vec<_> = chunk.iter().map(|v| source.vertices[v]).collect();
-        let report = inspect_retopo_projection(reference, &points)?;
+        let report = projection.inspect(&points)?;
         for ((p, hit), vertex) in points.into_iter().zip(report.samples).zip(chunk) {
             let delta: [f64; 3] =
                 std::array::from_fn(|k| f64::from(p[k]) - hit.as_ref().unwrap().point[k]);
@@ -610,6 +861,7 @@ fn build_internal(
     let mut provenance: BTreeMap<_, _> = patch.iter().map(|&f| (f, vec![f])).collect();
     let mut splits = 0;
     let mut collapses = 0;
+    let mut flips = 0;
     let mut inserted = BTreeSet::new();
     let mut moved = BTreeSet::new();
     let mut placements = BTreeMap::new();
@@ -629,7 +881,7 @@ fn build_internal(
             .map(|(pair, _)| pair)
             .collect();
         for pair in candidates {
-            if splits + collapses >= params.max_edits {
+            if splits + collapses + flips >= params.max_edits {
                 break;
             }
             let all = incidence(&mesh)?;
@@ -640,7 +892,7 @@ fn build_internal(
                 continue;
             }
             let p = projected(
-                reference,
+                &mut projection,
                 edge_midpoint(&mesh, pair),
                 length(&mesh, pair) * 0.5,
             )?;
@@ -654,7 +906,12 @@ fn build_internal(
                     provenance.insert(new, ancestors);
                 }
                 if !field.is_empty() {
-                    field.insert(v, local_target(field, pair, target));
+                    let inherited = local_target(field, pair, target);
+                    let refined = curvature
+                        .as_ref()
+                        .map(|c| c.at(&mut projection, p.point))
+                        .transpose()?;
+                    field.insert(v, refined.map_or(inherited, |value| inherited.min(value)));
                 }
                 mesh = out;
                 inserted.insert(v);
@@ -673,7 +930,7 @@ fn build_internal(
             .map(|(pair, _)| pair)
             .collect();
         for pair in candidates {
-            if splits + collapses >= params.max_edits {
+            if splits + collapses + flips >= params.max_edits {
                 break;
             }
             if pair.iter().any(|v| !mesh.vertices.contains_key(v))
@@ -688,7 +945,17 @@ fn build_internal(
             if owners.len() != 2 || owners.iter().any(|f| !patch.contains(f)) {
                 continue;
             }
-            let p = projected(reference, edge_midpoint(&mesh, pair), length(&mesh, pair))?;
+            let p = projected(
+                &mut projection,
+                edge_midpoint(&mesh, pair),
+                length(&mesh, pair),
+            )?;
+            let inherited = local_target(field, pair, target);
+            let refined = curvature
+                .as_ref()
+                .map(|c| c.at(&mut projection, p.point))
+                .transpose()?;
+            let merged = refined.map_or(inherited, |value| inherited.min(value));
             if let Ok(out) = collapse(&mesh, pair, owners, p.point) {
                 if p.audit(&out, pair[0]).is_err()
                     || out.edges.values().any(|e| {
@@ -697,7 +964,6 @@ fn build_internal(
                                 > if field.is_empty() {
                                     target * (4. / 3.)
                                 } else {
-                                    let merged = local_target(field, pair, target);
                                     let other = e.vertices.iter().find(|&&v| v != pair[0]).unwrap();
                                     (merged + field[other]) * 0.5 * (4. / 3.)
                                 }
@@ -724,11 +990,49 @@ fn build_internal(
                 placements.remove(&pair[1]);
                 placements.insert(pair[0], p);
                 if !field.is_empty() {
-                    field.insert(pair[0], local_target(field, pair, target));
+                    field.insert(pair[0], merged);
                     field.remove(&pair[1]);
                 }
                 mesh = out;
                 collapses += 1;
+            }
+        }
+        if params
+            .quality
+            .as_ref()
+            .is_some_and(|quality| quality.edge_flips)
+        {
+            let candidates: Vec<_> = incidence(&mesh)?
+                .into_iter()
+                .filter(|(pair, owners)| {
+                    owners.len() == 2
+                        && owners.iter().all(|id| patch.contains(id))
+                        && !protected.contains(pair)
+                })
+                .map(|(pair, _)| pair)
+                .collect();
+            for pair in candidates {
+                if splits + collapses + flips >= params.max_edits {
+                    break;
+                }
+                let current = incidence(&mesh)?;
+                let Some(owners) = current.get(&pair) else {
+                    continue;
+                };
+                if owners.len() != 2 || owners.iter().any(|id| !patch.contains(id)) {
+                    continue;
+                }
+                if let Ok(out) = flip(&mesh, pair, owners, field, target) {
+                    let ancestors: BTreeSet<_> = owners
+                        .iter()
+                        .flat_map(|id| provenance[id].iter().copied())
+                        .collect();
+                    for &id in owners {
+                        provenance.insert(id, ancestors.iter().copied().collect());
+                    }
+                    mesh = out;
+                    flips += 1;
+                }
             }
         }
         if params.relaxation > 0. {
@@ -746,7 +1050,7 @@ fn build_internal(
                     .iter()
                     .map(|&w| length(&before, [v, w]))
                     .fold(f64::INFINITY, f64::min);
-                let hit = inspect_retopo_projection(reference, &[before.vertices[&v]])?;
+                let hit = projection.inspect(&[before.vertices[&v]])?;
                 let n = hit.samples[0].as_ref().unwrap().normal;
                 let delta: [f64; 3] = std::array::from_fn(|k| {
                     ring.iter()
@@ -756,7 +1060,7 @@ fn build_internal(
                 });
                 let along = dot(delta, n);
                 let candidate = projected(
-                    reference,
+                    &mut projection,
                     std::array::from_fn(|k| {
                         p[k] + f64::from(params.relaxation) * (delta[k] - along * n[k])
                     }),
@@ -773,6 +1077,11 @@ fn build_internal(
                     .filter(|(_, f)| f.vertices.contains(&v))
                     .all(|(id, f)| dot(normal(&mesh, f), normal(&out, &out.faces[id])) > 0.);
                 if oriented && candidate.audit(&out, v).is_ok() && validate(&out).is_ok() {
+                    if let Some(curvature) = &curvature {
+                        let refined = curvature.at(&mut projection, candidate.point)?;
+                        let inherited = field[&v];
+                        field.insert(v, inherited.min(refined));
+                    }
                     mesh = out;
                     moved.insert(v);
                     placements.insert(v, candidate);
@@ -805,6 +1114,21 @@ fn build_internal(
         .filter(|&&pair| length(&mesh, pair) < local_target(field, pair, target) * 0.8)
         .count();
     let changed = &mesh != source;
+    let quality_report = minimum_angle_before.map(|minimum_angle_before| RemeshQualityReport {
+        flips,
+        minimum_angle_before,
+        minimum_angle_after: patch_minimum_angle(&mesh, &patch),
+        target_lengths: patch
+            .iter()
+            .flat_map(|id| mesh.faces[id].vertices.iter().copied())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .map(|vertex| VertexTargetLength {
+                vertex,
+                target_length: field.get(&vertex).copied().unwrap_or(target) as f32,
+            })
+            .collect(),
+    });
     let mut plan = detail_plan::finish(
         source,
         mesh,
@@ -835,8 +1159,9 @@ fn build_internal(
             remaining_short_edges: short,
             protected_edges: protected.len(),
             converged: long == 0 && short == 0,
-            budget_exhausted: splits + collapses >= params.max_edits,
+            budget_exhausted: splits + collapses + flips >= params.max_edits,
             changed,
+            quality: quality_report,
         },
     })
 }

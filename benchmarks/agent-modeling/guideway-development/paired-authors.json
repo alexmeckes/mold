@@ -1,0 +1,198 @@
+{
+  "scope": "One development pair on a shared macOS host. Both independent Sol 6.1 high authors had 300 seconds per stage, with the initial build followed by a withheld edit to the original native. Supervisor wall timestamps include author thought, tool work, saves, self-checks and observed notification latency. Interstage waiting and separate grading excluded. An unrelated workspace compiled during part of the pair. No population-level tool or speed inference.",
+  "cli_sha256": "4e14ad5bdba1f45dc011eff209e7c2330a61112f8cc3df248e0f777de6fec08b",
+  "author_model": "gpt-6.1-sol",
+  "effort": "high",
+  "stages": {
+    "rust_initial": {
+      "tool": "rust",
+      "stage": "initial",
+      "accepted": true,
+      "full_wall_s": 110.737027,
+      "artifact_ready_s": 97.070155856,
+      "numerical": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 3.5543618497847666e-08,
+        "max_width_error_m": 4.0265839107433976e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 3.6100428657537265e-07,
+        "max_curvature_error_per_m": 8.896044661976799e-06,
+        "signed_volume_m3": 0.02974883398006431,
+        "triangles": 260
+      },
+      "independent_native_obj_and_json_triangle_checks": true,
+      "verification_sha256": "1b8be2a838232362a8c02f3822a0037204e3fe88e6fa090c4e2ee605354b099b",
+      "native_sha256": "374cb51829105a189dbb7f00bdf70a79a62f750132c59ba2a32d9416ba6da343",
+      "requests": 14,
+      "errors": 0,
+      "response_bytes": 683039,
+      "cli_processes": 5,
+      "lookup_queries": [
+        "mesh",
+        "section",
+        "indexed"
+      ]
+    },
+    "blender_initial": {
+      "tool": "blender",
+      "stage": "initial",
+      "accepted": true,
+      "full_wall_s": 129.4513,
+      "artifact_ready_s": 115.805817423,
+      "numerical": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 3.5543618497847666e-08,
+        "max_width_error_m": 4.0265839107433976e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 3.6100428657537265e-07,
+        "max_curvature_error_per_m": 8.896044661976799e-06,
+        "signed_volume_m3": 0.029748833980064313,
+        "triangles": 260
+      },
+      "independent_native_obj_and_json_triangle_checks": true,
+      "verification_sha256": "b031b78dd981a07c7acb6ad50b0e3b0297299f5abb333a22f465124c88ffac09",
+      "native_sha256": "73380fd1d16faf41d18aba2053d17d729d6565387c81416d492016c8829533d8"
+    },
+    "rust_revision": {
+      "tool": "rust",
+      "stage": "revision",
+      "accepted": true,
+      "full_wall_s": 103.901161,
+      "artifact_ready_s": 95.309708954,
+      "numerical": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 2.866147801900446e-08,
+        "max_width_error_m": 3.9329711459812344e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 2.54504056385052e-07,
+        "max_curvature_error_per_m": 5.111170042926272e-06,
+        "signed_volume_m3": 0.026249585640187277,
+        "triangles": 260
+      },
+      "independent_native_obj_and_json_triangle_checks": true,
+      "verification_sha256": "b6dc912e4d2a32c0d5a0ad7e6b1713f416d0f74e9ec6af4376fcfd817a5ead82",
+      "native_sha256": "6a4508645e3babbffb8523293175c38e7ec4cc3b172294fcf92076b99dded3a8",
+      "retained_original_native": true,
+      "requests": 24,
+      "errors": 0,
+      "response_bytes": 456654,
+      "cli_processes": 6,
+      "lookup_queries": [
+        "position",
+        "deform",
+        "source",
+        "vertex"
+      ]
+    },
+    "blender_revision": {
+      "tool": "blender",
+      "stage": "revision",
+      "accepted": true,
+      "full_wall_s": 106.093352,
+      "artifact_ready_s": 96.330925649,
+      "numerical": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 2.866147801900446e-08,
+        "max_width_error_m": 3.9329711459812344e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 2.54504056385052e-07,
+        "max_curvature_error_per_m": 5.111170042926272e-06,
+        "signed_volume_m3": 0.02624958564018728,
+        "triangles": 260
+      },
+      "independent_native_obj_and_json_triangle_checks": true,
+      "verification_sha256": "3627c5f7a11d470bc2af319e9faf26667f74f47abbbdd92b6dd893c6fb304684",
+      "native_sha256": "28e9add165b28168052207dfd12b90b3ff36602a6f2fc56b560a8beff724e5bc",
+      "retained_original_native": true,
+      "original_object_and_mesh_datablock_retained": true
+    }
+  },
+  "controls": {
+    "native_scalar_clothoid_sweep": {
+      "initial": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 6.526059261776815e-08,
+        "max_width_error_m": 5.3581744346997695e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 5.405694574189823e-07,
+        "max_curvature_error_per_m": 7.544468215769928e-06,
+        "signed_volume_m3": 0.029748835432647266,
+        "triangles": 260
+      },
+      "revision": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 5.986397707873962e-08,
+        "max_width_error_m": 5.0231584836080145e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 5.692049190875181e-07,
+        "max_curvature_error_per_m": 8.984908670850444e-06,
+        "signed_volume_m3": 0.02624958635643428,
+        "triangles": 260
+      }
+    },
+    "blender_actual_mesh": {
+      "initial": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 3.5543618497847666e-08,
+        "max_width_error_m": 4.0265839107433976e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 3.6100428657537265e-07,
+        "max_curvature_error_per_m": 8.896044661976799e-06,
+        "signed_volume_m3": 0.029748833980064296,
+        "triangles": 260
+      },
+      "revision": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 2.866147801900446e-08,
+        "max_width_error_m": 3.9329711459812344e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 2.54504056385052e-07,
+        "max_curvature_error_per_m": 5.111170042926272e-06,
+        "signed_volume_m3": 0.0262495856401873,
+        "triangles": 260
+      }
+    },
+    "rust_actual_indexed_mesh": {
+      "initial": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 3.5543618497847666e-08,
+        "max_width_error_m": 4.0265839107433976e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 3.6100428657537265e-07,
+        "max_curvature_error_per_m": 8.896044661976799e-06,
+        "signed_volume_m3": 0.02974883398006429,
+        "triangles": 260
+      },
+      "revision": {
+        "passed": true,
+        "corners_checked": 132,
+        "max_corner_error_m": 2.866147801900446e-08,
+        "max_width_error_m": 3.9329711459812344e-08,
+        "max_height_error_m": 1.4901161138336505e-09,
+        "max_heading_error_rad": 2.54504056385052e-07,
+        "max_curvature_error_per_m": 5.111170042926272e-06,
+        "signed_volume_m3": 0.02624958564018729,
+        "triangles": 260
+      }
+    }
+  },
+  "same_physical_vertices_both_tools_in_both_stages": true,
+  "total_full_wall_s": {
+    "rust": 214.638188,
+    "blender": 235.54465199999999
+  },
+  "authoring_methods": {
+    "rust": "Indexed surface built from independently calculated vertices and named station groups, then one in-place set_vertex_positions operation. No clothoid operation or procedural sweep was used by this author.",
+    "blender": "Locally editable mesh from calculated vertices, then existing vertex coordinates edited in the original mesh datablock. No modifiers."
+  },
+  "archive_sha256": "8b43d6882a04b48cb30d7227bcc644445fc7f6d4d99a3e00d524aca9ff77d3db"
+}

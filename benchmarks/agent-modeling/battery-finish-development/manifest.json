@@ -1,0 +1,82 @@
+{
+  "kind": "single_matched_development_pair",
+  "deadline_seconds": 300,
+  "executor": "reference",
+  "request_id": "battery-radius-finish",
+  "seed_revision": 1,
+  "target_revision": 2,
+  "target_radius": 0.4375,
+  "seed_sha256": "d1e9db6ee16bc8e4915f8085d148d7edd72a733d98f08b1d845b07f71c499f4d",
+  "topology": {
+    "vertices": 152,
+    "edges": 348,
+    "faces": 199,
+    "components": 1
+  },
+  "seed_oracle": {
+    "bounds": {
+      "max": [
+        2.0,
+        1.25,
+        0.75
+      ],
+      "min": [
+        -2.0,
+        -1.25,
+        -0.75
+      ]
+    },
+    "faces": 199,
+    "triangles": 300,
+    "boundary_edges": 0,
+    "components": 1,
+    "euler_characteristic": 2,
+    "signed_volume": 14.164897988778739
+  },
+  "arms": [
+    {
+      "worker": "worker-a",
+      "binary": "binary-0",
+      "sha256": "e402ca1baadb8d0b11824232efe125398c9e1691de1d7168c9aafeb1570a14ea",
+      "inode": 340000360
+    },
+    {
+      "worker": "worker-b",
+      "binary": "binary-1",
+      "sha256": "cdefd50c0d3a8c4ba25cbb5bd3bceac527aead69820ed248e972dde410c6c6e5",
+      "inode": 340005495
+    }
+  ],
+  "limitations": [
+    "One matched pair; development observation only.",
+    "Concurrent workers share the machine.",
+    "Either discovered engine guards or independent prospective comparison is accepted."
+  ],
+  "timing": "start.py time.time_ns until answer.json filesystem modification timestamp; excludes scheduling/grading; includes worker thinking/tool time",
+  "source_hashes": {
+    "scripts/review_rounded_box.py": "8df42f460be5a2ce24ee1dff8aa550abcecd735fb291c02eb3a0ebedac151eca",
+    "scripts/review_preserve_face_boundary.py": "48b73eb4e980dba62aecb9fd026249b8e46ffd785853ef456c03f6547665de1d",
+    "sdk/python/mesh_kernel.py": "766a5f9010e5af77ea85330e6421507f7c609570b698db8de1e47e954e5291fa",
+    "sdk/python/mesh_program.py": "196a79758a4f93b3613ea3aea9bd55815319d401b65b1019684ded285c2cd58e",
+    "sdk/python/transport.md": "8fade28d0a3285a85c75f32d7d012f691db3bd48abc72563477a92cb7bd9840a"
+  },
+  "helper_hashes": {
+    "floor_oracle.py": "d0f65a9167a6e24a8a9f648763c1a84d0e48e1bc5920fe98b7516769cb249c8f",
+    "setup.py": "cef2c66f0ce3be9cb0cbd4d754b842d00ab0a50a503205f8a8deebe9a7133274",
+    "worker_proxy": "a007acec0c5f8b2b031fa4985f4f147be2dc8da6efa7309f000891c63cb84f3e",
+    "worker_trial.py": "1d984566960675abb5226f7abb5c0a574a14d74295e3bb15e8e9aac2b08ce23d",
+    "worker_start.py": "5850dc429dc89a7590fe1eb741f19950e8b3f34c2f1b2dffb41207ecfb3d0a5d",
+    "grade.py": "f07790f7ea8360ea6dab9b5ca7c9b81220d0b1373344edbf47bfde617e389b55",
+    "smoke.py": "61d38dee02046de81aa6befdac0bd76f28e7cc00a66e3fcab15f2871ac1e8f26"
+  },
+  "smoke": {
+    "old_cli_independent_reopened_probe": "smoke-route-a/grade.json",
+    "new_cli_engine_guard": "smoke-route-b/grade.json",
+    "both_passed": true,
+    "negative_grader_checks": [
+      "missing answer rejected",
+      "invalid JSON answer rejected",
+      "answer after 300 seconds rejected"
+    ]
+  }
+}

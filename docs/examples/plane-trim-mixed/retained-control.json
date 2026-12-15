@@ -1,0 +1,35 @@
+{
+  "initial_source": {
+    "explicit-reference": {
+      "protected_caps": 2,
+      "protected_volume": 4.94140625,
+      "initial_volume": 25.244140625000014
+    },
+    "wgpu recipe construction + CPU logical planning/validation": {
+      "protected_caps": 2,
+      "protected_volume": 4.94140625,
+      "initial_volume": 25.244140625000014
+    }
+  },
+  "initial_gate_rejection": {
+    "explicit-reference": {
+      "protected_caps": 2,
+      "protected_volume": 4.94140625,
+      "initial_volume": 25.244140625000014,
+      "earlier_whole_source_gate": true
+    },
+    "wgpu recipe construction + CPU logical planning/validation": {
+      "protected_caps": 2,
+      "protected_volume": 4.94140625,
+      "initial_volume": 25.244140625000014,
+      "earlier_whole_source_gate": true
+    }
+  },
+  "frozen_source_identity": {
+    "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/validated-commit-cli",
+    "binary_sha256": "1b8cbb93aaa0383e407182d3a9ceb75147e12df9899bedaa5d56fc9391ae2bf6",
+    "backend": "explicit-reference",
+    "source_sha256": "2f6fc3bd00a28cb798f2be7e147dfb84009def9f259a523d957d955f9dcb6685"
+  },
+  "note": "Retained earlier source/gate observations, not candidate acceptance or performance evidence."
+}

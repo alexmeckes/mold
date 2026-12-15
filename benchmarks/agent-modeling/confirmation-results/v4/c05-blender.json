@@ -1,0 +1,215 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T20:51:20.977Z",
+      "tool_calls": 10,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 310590,
+        "cached_input_tokens": 302208,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3091,
+        "reasoning_output_tokens": 282,
+        "total_tokens": 313681
+      },
+      "submitted_utc": "2026-11-05T20:52:26.230Z",
+      "elapsed_seconds": 65.383,
+      "tool_wait_seconds": 8.046
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 65.383,
+    "grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.041280000000000004,
+        "surface_area_m2": 1.5135999999999998
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 5.551115123125783e-17,
+        "target_to_export": 5.551115123125783e-17
+      },
+      "surface_probe_counts": [
+        1624,
+        1624
+      ],
+      "occupancy_probes": 549
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.041280000000000004,
+        "surface_area_m2": 1.5135999999999998
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 5.551115123125783e-17,
+        "target_to_export": 5.551115123125783e-17
+      },
+      "surface_probe_counts": [
+        1624,
+        1624
+      ],
+      "occupancy_probes": 549,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "ba58f9564c53907d9e0714bdaf48c134b9c67574d357e3881c57d5ab0424d89e",
+      "model.obj": "2168d823a01cce11fb7dd261544d352e929fe3cc64fb94a7eb7888e6c92867a3",
+      "initial-reopened.obj": "2168d823a01cce11fb7dd261544d352e929fe3cc64fb94a7eb7888e6c92867a3"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T20:52:37.552Z",
+      "tool_calls": 6,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 229554,
+        "cached_input_tokens": 219392,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2350,
+        "reasoning_output_tokens": 75,
+        "total_tokens": 231904
+      },
+      "submitted_utc": "2026-11-05T20:53:22.938Z",
+      "elapsed_seconds": 45.385,
+      "tool_wait_seconds": 4.997
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 45.385,
+    "grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.037439999999999994,
+        "surface_area_m2": 1.4368
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.7755575615628914e-17,
+        "target_to_export": 2.7755575615628914e-17
+      },
+      "surface_probe_counts": [
+        1552,
+        1552
+      ],
+      "occupancy_probes": 555
+    },
+    "native_reexport_grade": {
+      "case": "c05",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 64,
+        "triangles": 136,
+        "euler": -4,
+        "volume_m3": 0.037439999999999994,
+        "surface_area_m2": 1.4368
+      },
+      "expected_euler": -4,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.7755575615628914e-17,
+        "target_to_export": 2.7755575615628914e-17
+      },
+      "surface_probe_counts": [
+        1552,
+        1552
+      ],
+      "occupancy_probes": 555,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "9c9579b2944e017ff0445c4b4568423ee943b705bdd81aa305a9370b57cf3079",
+      "revised.obj": "511c5bee2484f7bcea528e0c94e749492273277c3b3c6fc4bd7135cbf357ee6b",
+      "revised-reopened.obj": "511c5bee2484f7bcea528e0c94e749492273277c3b3c6fc4bd7135cbf357ee6b"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "TripleSlotGrate": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "8e9625d5b7629e9b0a30b30b9bf2a5be15f6fc9d800471e6f91d22f47f398f4d",
+          "positions": "258d79258cd7625ad5aeaa2259d1f020694aacfc8d4d34d9ae7c18d87e7335e0",
+          "data": "GrateBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "8e9625d5b7629e9b0a30b30b9bf2a5be15f6fc9d800471e6f91d22f47f398f4d",
+            "positions": "258d79258cd7625ad5aeaa2259d1f020694aacfc8d4d34d9ae7c18d87e7335e0"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'Planar plate with three rectangular through slots; retained editable boundary mesh'",
+            "slot_width": "0.07",
+            "slot_y_min": "-0.2",
+            "slot_y_max": "0.2"
+          }
+        }
+      },
+      {
+        "TripleSlotGrate": {
+          "vertices": 64,
+          "polygons": 68,
+          "connectivity": "8e9625d5b7629e9b0a30b30b9bf2a5be15f6fc9d800471e6f91d22f47f398f4d",
+          "positions": "5186726e55e78b0b7990fb8e616fd5633afa1e31217c62690de8d0e007e9f2be",
+          "data": "GrateBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 64,
+            "polygons": 68,
+            "connectivity": "8e9625d5b7629e9b0a30b30b9bf2a5be15f6fc9d800471e6f91d22f47f398f4d",
+            "positions": "5186726e55e78b0b7990fb8e616fd5633afa1e31217c62690de8d0e007e9f2be"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'Planar plate with three rectangular through slots; retained editable boundary mesh'",
+            "slot_width": "0.11",
+            "slot_y_min": "-0.2",
+            "slot_y_max": "0.2",
+            "revision": "'Widened three retained slot side-plane vertex sets symmetrically from .07 to .11 metres'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

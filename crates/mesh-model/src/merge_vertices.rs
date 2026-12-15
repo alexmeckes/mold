@@ -10,7 +10,7 @@ pub enum Target {
 
 // A manifold vertex has one connected incident face fan and zero or two boundary
 // edges. Checking only edge multiplicity would admit pinched/bow-tie welds.
-fn manifold(mesh: &PolyMesh) -> Result<(), ModelError> {
+pub(crate) fn manifold(mesh: &PolyMesh) -> Result<(), ModelError> {
     let mut edges = BTreeMap::<[VertexId; 2], Vec<(FaceId, VertexId)>>::new();
     let mut faces = BTreeMap::<VertexId, BTreeSet<FaceId>>::new();
     for (&id, f) in &mesh.faces {

@@ -1,0 +1,319 @@
+{
+  "version": 1,
+  "parameters": {
+    "source_height": {
+      "value": 2,
+      "min": 2,
+      "max": 4
+    },
+    "plane_height": {
+      "value": 0.5,
+      "min": 0.25,
+      "max": 1.75
+    },
+    "start_offset": {
+      "value": 6.25,
+      "min": -8,
+      "max": 8
+    },
+    "thickness": {
+      "value": 0.3125,
+      "min": 0.0625,
+      "max": 0.5
+    },
+    "coordinate_bound": {
+      "value": 32,
+      "min": 1,
+      "max": 64
+    },
+    "rounding_error": {
+      "value": 0,
+      "min": 0,
+      "max": 1e-05
+    }
+  },
+  "steps": [
+    {
+      "name": "port",
+      "action": {
+        "kind": "indexed_surface",
+        "params": {
+          "positions": [
+            [
+              -2.0,
+              -1.0,
+              -1.5
+            ],
+            [
+              2.0,
+              -1.0,
+              1.5
+            ],
+            [
+              2.0,
+              1.0,
+              1.5
+            ],
+            [
+              -2.0,
+              1.0,
+              -1.5
+            ],
+            [
+              -1.0,
+              -0.75,
+              {
+                "parameter": "source_height",
+                "offset": -0.75
+              }
+            ],
+            [
+              1.0,
+              -0.75,
+              {
+                "parameter": "source_height",
+                "offset": 0.75
+              }
+            ],
+            [
+              1.0,
+              0.75,
+              {
+                "parameter": "source_height",
+                "offset": 0.75
+              }
+            ],
+            [
+              -1.0,
+              0.75,
+              {
+                "parameter": "source_height",
+                "offset": -0.75
+              }
+            ],
+            [
+              -0.625,
+              -0.375,
+              -0.46875
+            ],
+            [
+              0.625,
+              -0.375,
+              0.46875
+            ],
+            [
+              0.625,
+              0.375,
+              0.46875
+            ],
+            [
+              -0.625,
+              0.375,
+              -0.46875
+            ],
+            [
+              -0.375,
+              -0.25,
+              {
+                "parameter": "source_height",
+                "offset": -0.28125
+              }
+            ],
+            [
+              0.375,
+              -0.25,
+              {
+                "parameter": "source_height",
+                "offset": 0.28125
+              }
+            ],
+            [
+              0.375,
+              0.25,
+              {
+                "parameter": "source_height",
+                "offset": 0.28125
+              }
+            ],
+            [
+              -0.375,
+              0.25,
+              {
+                "parameter": "source_height",
+                "offset": -0.28125
+              }
+            ]
+          ],
+          "faces": [
+            [
+              0,
+              1,
+              5,
+              4
+            ],
+            [
+              9,
+              8,
+              12,
+              13
+            ],
+            [
+              1,
+              0,
+              8,
+              9
+            ],
+            [
+              4,
+              5,
+              13,
+              12
+            ],
+            [
+              1,
+              2,
+              6,
+              5
+            ],
+            [
+              10,
+              9,
+              13,
+              14
+            ],
+            [
+              2,
+              1,
+              9,
+              10
+            ],
+            [
+              5,
+              6,
+              14,
+              13
+            ],
+            [
+              2,
+              3,
+              7,
+              6
+            ],
+            [
+              11,
+              10,
+              14,
+              15
+            ],
+            [
+              3,
+              2,
+              10,
+              11
+            ],
+            [
+              6,
+              7,
+              15,
+              14
+            ],
+            [
+              3,
+              0,
+              4,
+              7
+            ],
+            [
+              8,
+              11,
+              15,
+              12
+            ],
+            [
+              0,
+              3,
+              11,
+              8
+            ],
+            [
+              7,
+              4,
+              12,
+              15
+            ]
+          ],
+          "material": 13,
+          "coordinate_bound": 32,
+          "max_rounding_error": 0,
+          "face_groups": {
+            "partial": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "spacer",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "port",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "extrude_section",
+          "params": {
+            "plane": {
+              "origin": [
+                0,
+                0,
+                {
+                  "parameter": "plane_height"
+                }
+              ],
+              "normal": [
+                -0.75,
+                0,
+                1
+              ]
+            },
+            "start_offset": {
+              "parameter": "start_offset"
+            },
+            "thickness": {
+              "parameter": "thickness"
+            },
+            "material": 71,
+            "coordinate_bound": {
+              "parameter": "coordinate_bound"
+            },
+            "max_rounding_error": {
+              "parameter": "rounding_error"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

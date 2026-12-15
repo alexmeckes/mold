@@ -19,14 +19,15 @@ including its fixed boundary, must already lie on the selected reference within
 triangle edge lengths and minimum altitudes. This avoids moving a boundary merely
 to establish reference correspondence.
 
-`RemeshParams` has four required fields:
+`RemeshParams` has four required fields and an optional `quality` policy:
 
 | Field | Contract |
 | --- | --- |
 | `target_length` | Positive finite world-space length, at most 1e6 |
-| `iterations` | 1..16 complete split/collapse/redistribution passes |
+| `iterations` | 1..16 complete split/collapse/optional-flip/redistribution passes |
 | `max_edits` | 1..256 successful topology edits across all passes |
 | `relaxation` | Finite 0..1 tangential averaging factor; zero disables redistribution |
+| `quality` | Optional explicit policy: `edge_flips` and optional `curvature` settings described below; omission preserves the original algorithm and serialization |
 
 Each pass considers edges in sorted vertex-ID endpoint order. An unprotected
 interior edge longer than `4/3 * target_length` may split at its reprojected
@@ -100,6 +101,53 @@ imply convergence. A legal unchanged plan returns `changed: false`, with truthfu
 remaining counts and convergence. Iteration limits, fixed features, failed geometry
 candidates and finite sampling can prevent the length target from being achieved.
 
+An explicit `quality` value such as
+`{"edge_flips":true,"curvature":{"min_target_length":0.05,"max_target_length":0.5,"max_normal_angle":0.15}}`
+enables additional bounded stages. `edge_flips: true` considers unprotected shared
+diagonals after collapse and before redistribution, in sorted endpoint order. A
+candidate must be an oriented two-triangle disk with equal material/shading and
+continuous UV0, UV1 and color fields, including optional-channel membership. Its
+new diagonal must not already exist anywhere in the mesh and must satisfy the
+current length thresholds. Both new triangles must agree with both original
+oriented frames, and their local minimum interior angle must improve by more than
+`1e-8` radians. Full structure, geometry and intersection validation still applies.
+Each accepted flip consumes one topology edit from the same `max_edits` cap as
+splits and collapses. Flips retain all vertex positions, corner samples and outer
+disk edges exactly; both changed faces inherit the union of their ancestral faces.
+They can change the sampled surface between vertices on a nonplanar disk.
+
+The optional `curvature` settings derive a conservative material sizing field from
+the **frozen selected reference triangles**. They require
+`0 < min_target_length <= max_target_length <= 1e6` and `max_normal_angle` in
+`[1e-4, pi/2]` radians. At each shared reference-triangle edge, the suggestion is
+centroid spacing times `max_normal_angle` divided by normal angle, clamped to the
+two length bounds. Planar neighborhoods use the maximum. One-ring vertex minima
+and then triangle minima provide conservative support around a curved edge; each
+remesh vertex samples only its selected projection-hit triangle. Boundary edges
+of the reference domain have no inferred neighbor. Unselected reference faces
+never contribute normals, spacing or sizing.
+
+The effective target is the minimum of the carried uniform/authored target and
+the curvature suggestion. Insertions and collapses carry endpoint-mean targets,
+then may refine them at the projected position; redistribution can only refine
+its carried target. Thus curvature never coarsens an authored value, including
+values below `min_target_length`. The bounds constrain the curvature suggestion,
+not the authored field. A target already refined in a curved neighborhood remains
+refined when carried elsewhere. Normal variation is a sampled sizing heuristic;
+`max_normal_angle` is not a certified surface-error or curvature bound. Existing
+projection domains, coordinate audits, protection rules and resource caps apply.
+
+When `quality` is present, `RemeshReport.quality` records `flips`,
+`minimum_angle_before`, `minimum_angle_after` (radians over all patch triangles),
+and final effective `target_lengths`. These angle measurements describe the whole
+operation, which can also split, collapse and redistribute; only individual
+accepted flips promise the stated local improvement. `converged` remains a length
+criterion. A better minimum angle does not establish length convergence, and
+length convergence does not establish global mesh quality. The quality report is
+omitted when the policy is absent. Native checkpoints using the policy require
+the `remesh_quality_v1` capability; earlier commands retain their existing replay
+behavior.
+
 This operation produces triangles. It does not create quad edge flow, infer loops,
 solve poles, remesh an entire unselected component, fit an analytic surface, or
 ensure that triangle interiors follow a curved reference between projected
@@ -134,3 +182,14 @@ up to four descendants per source face. Nineteen protected edges, 20 fixed verti
 corner fields and projected area remain intact. The topology cap is reached with
 58 long and 29 short edges remaining, so convergence is correctly false. Both
 supplemental GLBs validate with zero errors and warnings.
+
+## Reference reuse
+
+Each remesh plan prepares the explicitly selected immutable reference once and
+reuses its triangulation, normals and spatial index for projection and curvature
+lookups. Hit queries and minimum-altitude placement audits share the same result.
+The cache belongs to one operation; it cannot survive into a changed reference or
+another document revision. Initial reference validation, selected-face restrictions,
+canonical ambiguity, authored f64 placement checks and final mesh validation remain
+unchanged. This accelerates CPU planning in either configured executor; it is not
+a GPU remeshing implementation.

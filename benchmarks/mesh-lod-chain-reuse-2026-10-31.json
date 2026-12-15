@@ -1,0 +1,317 @@
+{
+  "binary_sha256": "349ec35d69e02f89af80121c26ab8aa51d9e686f3f8e30ab96988c5b0d1164b8",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "repository_head": "ed039b5f7271b9139d87ac46df22839d736c0513",
+  "driver_sha256": "ce30f9d35656adec64fce44600e846860729cd9b090a07706b2595eba507f55c",
+  "scope": "CPU persistent-session JSONL latency; startup/setup/encoding excluded",
+  "warmups": 1,
+  "repeats": 3,
+  "cases": [
+    {
+      "name": "qem_chain_2",
+      "source_hash": "124d4d39a8cbc07d626c87bb1cec80b5728f42a0b35e69534105b18519d2ad10",
+      "request_hash": "1711ae28b0434d02f7626e6d39d030b436cbb4c3eb0077e4cfdc89599d175c7d",
+      "result_hash": "c3aace7c6ff0d1dcae769daa2be20311aa3b0ff5996b146301e06786786d3e65",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        439.571833,
+        545.765417,
+        504.227584
+      ],
+      "candidate_ms": [
+        317.736333,
+        345.714041,
+        363.985
+      ],
+      "baseline_median_ms": 504.227584,
+      "candidate_median_ms": 345.714041,
+      "speedup": 1.4585105729043848,
+      "lod_evidence": [
+        {
+          "mesh_hash": "39871409d18b597bf979d083253212051ad9cf9f2878541b1d2a02f7f01b2df5",
+          "report_hash": "3231e2b0e04ca856f7604cb70573776d7e5db759720149eb2c0f11f057064563",
+          "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "vertices": 158,
+          "edges": 468,
+          "faces": 312
+        },
+        {
+          "mesh_hash": "8483b11bd0a35523705efd57ff7ddb3ecab2f556c9d881c5d84b033891fbbf8d",
+          "report_hash": "90bc872e540e45466bc781fb6179ada755c843fe4ab8fed7fc30b1194e4eaa30",
+          "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "vertices": 154,
+          "edges": 456,
+          "faces": 304
+        },
+        {
+          "mesh_hash": "62bb80ab8c59b02410c2f80e342561b97d4dd40fed96efdd603009897a343b21",
+          "report_hash": "9afb96842ce10c04e7ca7f27e9ab1173a4f9e3d9771d0a62d8fbeafe7c8817da",
+          "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "vertices": 150,
+          "edges": 444,
+          "faces": 296
+        }
+      ],
+      "source_unchanged": true,
+      "lod_result_files": [
+        "qem_chain_2-baseline-lods.json",
+        "qem_chain_2-candidate-lods.json"
+      ],
+      "per_level_reports": [
+        {
+          "actual_triangles": 312,
+          "candidate_attempts": 4,
+          "collapsed_edges": 4,
+          "logical_quads": 0,
+          "max_cluster_error": 0.16357984585631316,
+          "method": "qem",
+          "reduction_cost": 0.0006924812937426778,
+          "requested_triangles": 312,
+          "target_reached": true,
+          "termination": "target_reached"
+        },
+        {
+          "actual_triangles": 304,
+          "candidate_attempts": 8,
+          "collapsed_edges": 8,
+          "logical_quads": 0,
+          "max_cluster_error": 0.16410084585128862,
+          "method": "qem",
+          "reduction_cost": 0.001502239844982772,
+          "requested_triangles": 304,
+          "target_reached": true,
+          "termination": "target_reached"
+        },
+        {
+          "actual_triangles": 296,
+          "candidate_attempts": 12,
+          "collapsed_edges": 12,
+          "logical_quads": 0,
+          "max_cluster_error": 0.16410084585128862,
+          "method": "qem",
+          "reduction_cost": 0.0030662086913125393,
+          "requested_triangles": 296,
+          "target_reached": true,
+          "termination": "target_reached"
+        }
+      ]
+    },
+    {
+      "name": "quad_aware_chain_16",
+      "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+      "request_hash": "04c9cb238f9b8ad6e77a14222a32a32c1019da7e6a82d448190a01624931073d",
+      "result_hash": "221d534d5ea61f26e9d3d5257cb0c0f1afd406b842283d14b52ce02f4856f015",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        1139.70825,
+        1191.740833,
+        1077.765125
+      ],
+      "candidate_ms": [
+        726.830125,
+        733.294166,
+        620.648416
+      ],
+      "baseline_median_ms": 1139.70825,
+      "candidate_median_ms": 726.830125,
+      "speedup": 1.5680531265816755,
+      "lod_evidence": [
+        {
+          "mesh_hash": "fdaf9ecf83442d2d0af4a26ada663e85267591fadf7d00afd8752024726e1640",
+          "report_hash": "08403ee93b36cb932fd61533ac5e9ed40cac56bedf33d6c1afa1c92ef1eb88dd",
+          "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "vertices": 285,
+          "edges": 537,
+          "faces": 253
+        },
+        {
+          "mesh_hash": "1ccd63f2e068840cd93cdea4af6a69c7a68555a215f72c451b056e7b4b2f6944",
+          "report_hash": "3719c7e8a2c0f738f241bc4561eda8e1c14635908fcd3169fb37fb052dc00670",
+          "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "vertices": 281,
+          "edges": 529,
+          "faces": 249
+        },
+        {
+          "mesh_hash": "dece56c94790d815dd7c1371195ae0c72d03bf9fea6014fb743bc5f88f61328e",
+          "report_hash": "631f3a785a83fbf21279b921eeb6bcf3d9eaa260bb1f564b6f4a2c3c9270ac69",
+          "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "vertices": 277,
+          "edges": 521,
+          "faces": 245
+        }
+      ],
+      "source_unchanged": true,
+      "lod_result_files": [
+        "quad_aware_chain_16-baseline-lods.json",
+        "quad_aware_chain_16-candidate-lods.json"
+      ],
+      "per_level_reports": [
+        {
+          "actual_triangles": 504,
+          "candidate_attempts": 4,
+          "collapsed_edges": 4,
+          "logical_quads": 251,
+          "max_cluster_error": 0.125,
+          "method": "quad_aware",
+          "reduction_cost": 0.009062500000002825,
+          "requested_triangles": 504,
+          "target_reached": true,
+          "termination": "target_reached"
+        },
+        {
+          "actual_triangles": 496,
+          "candidate_attempts": 8,
+          "collapsed_edges": 8,
+          "logical_quads": 247,
+          "max_cluster_error": 0.125,
+          "method": "quad_aware",
+          "reduction_cost": 0.01812500000000284,
+          "requested_triangles": 496,
+          "target_reached": true,
+          "termination": "target_reached"
+        },
+        {
+          "actual_triangles": 488,
+          "candidate_attempts": 12,
+          "collapsed_edges": 12,
+          "logical_quads": 243,
+          "max_cluster_error": 0.125,
+          "method": "quad_aware",
+          "reduction_cost": 0.02718750000000285,
+          "requested_triangles": 488,
+          "target_reached": true,
+          "termination": "target_reached"
+        }
+      ]
+    }
+  ],
+  "baseline_sha256": "51ea78a18ece6c230ee94a59e17e03daf950edf77f682471db5e782ea42f883a",
+  "order": "alternating baseline/candidate; identical warmups and policies",
+  "status": "accepted",
+  "date": "2026-10-31",
+  "cpu": "Apple M5 Pro",
+  "baseline_report": "benchmarks/mesh-reduction-source-preparation-2026-10-31.json",
+  "source_state": "Working tree includes prior mesh-quality, remesh and reduction changes; binary/source hashes identify this pass. Repository HEAD alone does not identify the uncommitted implementation.",
+  "candidate_source_sha256": {
+    "crates/mesh-model/src/game/derived/quality.rs": "daa40940162681461799cce5e43db3547887d74fef3aa96e7baa12db460da13e",
+    "crates/mesh-model/src/spatial.rs": "2bdc259f3e3958741c8ed05ffe26d4b1a3f2c750b8d5f2c597ef5f101996b478",
+    "crates/mesh-model/tests/lod_quality.rs": "a3714cbad559981b7274732b04dcb5d70edab64bf4b9cbce4667d8ede9d7b64f",
+    "scripts/benchmark_mesh_processing.py": "ce30f9d35656adec64fce44600e846860729cd9b090a07706b2595eba507f55c"
+  },
+  "change": "QEM and quad-aware chains prepare immutable source mesh, contact proof, quadrics, source samples and triangle count once. Each level owns independent mutable state, counters and recency. Single-level and last-level calls consume preparation directly. Source/copy guards, error ordering, per-level budgets and midpoint behavior retained.",
+  "build_command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model -p mesh-cli --lib --test lod_quality --test spatial --test cli --no-run",
+  "benchmark_command": "python3 scripts/benchmark_mesh_processing.py --binary target/release/mesh-cli --compare artifacts/local/lod-chain-reuse-wgqw1x7z/baseline-cli --out artifacts/local/lod-chain-reuse-wgqw1x7z/paired --case qem_chain_2 --case quad_aware_chain_16",
+  "fixtures": {
+    "qem_chain_2": {
+      "surface": "icosphere",
+      "radius": 1,
+      "subdivisions": 2,
+      "source_triangles": 320,
+      "targets": [
+        312,
+        304,
+        296
+      ],
+      "max_error": 1,
+      "options": {
+        "method": "qem"
+      }
+    },
+    "quad_aware_chain_16": {
+      "surface": "grid",
+      "size": [
+        4,
+        4
+      ],
+      "divisions": [
+        16,
+        16
+      ],
+      "source_triangles": 512,
+      "targets": [
+        504,
+        496,
+        488
+      ],
+      "max_error": 1,
+      "options": {
+        "method": "quad_aware"
+      }
+    }
+  },
+  "verification": {
+    "tests": [
+      {
+        "name": "certificate",
+        "command": [
+          "target/release/deps/mesh_model-80664d906591ffa3",
+          "contact_certificate_tests",
+          "--nocapture"
+        ],
+        "executor": "CPU reference",
+        "returncode": 0,
+        "passed": 6,
+        "seconds": 1.253612541
+      },
+      {
+        "name": "lod_quality",
+        "command": [
+          "target/release/deps/lod_quality-277ae22ba20498ad",
+          "--nocapture"
+        ],
+        "executor": "CPU reference",
+        "returncode": 0,
+        "passed": 13,
+        "seconds": 10.01270875
+      },
+      {
+        "name": "spatial",
+        "command": [
+          "target/release/deps/spatial-f087e708ea65482c",
+          "--nocapture"
+        ],
+        "executor": "CPU reference",
+        "returncode": 0,
+        "passed": 6,
+        "seconds": 0.5385786660000011
+      },
+      {
+        "name": "cli",
+        "command": [
+          "target/release/deps/cli-3901cc2e5247a71a",
+          "mesh_quality_and_reduction_workflow_is_discoverable_and_read_only",
+          "--nocapture"
+        ],
+        "executor": "CPU reference",
+        "returncode": 0,
+        "passed": 1,
+        "seconds": 3.496230459
+      }
+    ],
+    "total_passed": 26,
+    "baseline_compatibility": {
+      "passed": 3,
+      "filter": "chain",
+      "executor": "CPU tests directly linked against pre-change model rlib before rebuilding",
+      "build_command": "rustc --edition=2024 --test -O crates/mesh-model/tests/lod_quality.rs -L dependency=target/release/deps --extern mesh_model=target/release/deps/libmesh_model-c16319d061bd6437.rlib --extern serde_json=target/release/deps/libserde_json-bd8505c9f1bff9b3.rlib -o artifacts/local/lod-chain-reuse-wgqw1x7z/baseline-regressions",
+      "binary_sha256": "e550e51a0cb01c5ef7a79efc74fc8d15676754575942b3558924f44193cbfffc"
+    },
+    "formatting": "cargo fmt --all --check passed",
+    "python": "Driver syntax and agent mock checks passed, including default-eight-case preservation, chain request shape, paired evidence and source immutability",
+    "full_workspace_suite": "not run",
+    "gpu_checks": "not run; CPU-only reduction-chain preparation",
+    "native_replay": "not run; read-only derivation has no persisted API/format changes"
+  },
+  "limitations": [
+    "Two bounded three-level CPU workloads; no general scaling, deep-reduction or GPU-kernel speed claim.",
+    "Baseline already contains source-preparation and first-collapse proof reuse, remeasured on the same multi-level requests. Compare paired timings within this report.",
+    "Levels still reduce independently from original source and retain separate work budgets. No cache crosses calls or revisions.",
+    "All raw samples are retained; local scheduling and load affect latency."
+  ]
+}

@@ -1,0 +1,327 @@
+{
+  "version": 1,
+  "provenance": "Authored planar curved handrail with independent reused vertical posts; meters and radians. Intentional .05 rail/post separation; no welded or finished railing claim. Optimization paused.",
+  "position_tolerance": 1e-05,
+  "station_tolerance": 1e-12,
+  "volume_tolerance": 1e-06,
+  "parts": [
+    {
+      "name": "rail",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "bend": {
+            "value": 0.5,
+            "min": 0.2,
+            "max": 1.2
+          }
+        },
+        "steps": [
+          {
+            "name": "bend_curve",
+            "action": {
+              "kind": "define_curve",
+              "spans": [
+                {
+                  "control_points": [
+                    [
+                      0,
+                      0,
+                      1.25
+                    ],
+                    [
+                      1.2,
+                      {
+                        "parameter": "bend"
+                      },
+                      1.25
+                    ],
+                    [
+                      2.8,
+                      {
+                        "parameter": "bend"
+                      },
+                      1.25
+                    ],
+                    [
+                      4,
+                      0,
+                      1.25
+                    ]
+                  ],
+                  "segments": 24
+                }
+              ]
+            }
+          },
+          {
+            "name": "route",
+            "action": {
+              "kind": "sample_curve_path",
+              "curve": "bend_curve"
+            }
+          },
+          {
+            "name": "section",
+            "action": {
+              "kind": "define_profile",
+              "outer": {
+                "kind": "rectangle",
+                "center": [
+                  0,
+                  0
+                ],
+                "size": [
+                  0.1,
+                  0.1
+                ]
+              },
+              "holes": []
+            }
+          },
+          {
+            "name": "handrail",
+            "action": {
+              "kind": "sweep_path_resources",
+              "path": "route",
+              "profile": "section",
+              "up": [
+                0,
+                0,
+                1
+              ],
+              "capped": true,
+              "material": 0
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "post",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "post",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.07,
+                  0.07,
+                  1.1
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                -0.65
+              ],
+              "material": 1
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "handrail",
+      "part": "rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "patterns": [
+    {
+      "name": "posts",
+      "part": "post",
+      "base_frame": {
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "pattern": {
+        "kind": "path",
+        "resource": {
+          "part": "rail",
+          "name": "route",
+          "kind": "path",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "distribution": {
+          "kind": "spacing",
+          "spacing": {
+            "kind": "reference",
+            "name": "spacing"
+          }
+        },
+        "start_margin": {
+          "kind": "literal",
+          "value": 0.25
+        },
+        "end_margin": {
+          "kind": "literal",
+          "value": 0.25
+        },
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "source_forward": [
+          1,
+          0,
+          0
+        ],
+        "source_up": [
+          0,
+          0,
+          1
+        ],
+        "target_up": [
+          0,
+          0,
+          1
+        ],
+        "orientation": "fixed_up",
+        "roll": {
+          "kind": "literal",
+          "value": 0
+        }
+      },
+      "tolerance": 1e-05
+    }
+  ],
+  "parametric": {
+    "parameters": {
+      "bend": {
+        "value": 0.5,
+        "min": 0.2,
+        "max": 1.2
+      },
+      "spacing": {
+        "value": 0.8,
+        "min": 0.5,
+        "max": 1.0
+      }
+    },
+    "derived": {},
+    "bindings": [
+      {
+        "kind": "part_parameter",
+        "part": "rail",
+        "parameter": "bend",
+        "value": {
+          "kind": "reference",
+          "name": "bend"
+        }
+      }
+    ]
+  },
+  "edited_parameters": {
+    "bend": 1.0,
+    "spacing": 0.6
+  },
+  "materials": {
+    "0": {
+      "base_color": [
+        0.16,
+        0.26,
+        0.33,
+        1
+      ],
+      "metallic": 0.7,
+      "roughness": 0.3,
+      "double_sided": false
+    },
+    "1": {
+      "base_color": [
+        0.67,
+        0.43,
+        0.19,
+        1
+      ],
+      "metallic": 0.6,
+      "roughness": 0.4,
+      "double_sided": false
+    }
+  }
+}

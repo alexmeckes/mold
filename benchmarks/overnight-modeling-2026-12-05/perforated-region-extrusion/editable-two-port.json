@@ -1,0 +1,112 @@
+{
+  "explicit-reference": {
+    "baseline": {
+      "volume": "3133/96",
+      "warp": "1",
+      "lift": "1/2",
+      "ports": {
+        "sensor": {
+          "aperture_open": true,
+          "wall_material": 71,
+          "hit": [
+            -0.5,
+            0.0,
+            0.25
+          ]
+        },
+        "coolant": {
+          "aperture_open": true,
+          "wall_material": 13,
+          "hit": [
+            0.5,
+            0.0,
+            0.25
+          ]
+        }
+      },
+      "painted_walls": 4
+    },
+    "edited": {
+      "volume": "5603/192",
+      "warp": "-1/2",
+      "lift": "1/4",
+      "ports": {
+        "sensor": {
+          "aperture_open": true,
+          "wall_material": 71,
+          "hit": [
+            -0.5,
+            0.0,
+            0.125
+          ]
+        },
+        "coolant": {
+          "aperture_open": true,
+          "wall_material": 13,
+          "hit": [
+            0.5,
+            0.0,
+            0.125
+          ]
+        }
+      },
+      "painted_walls": 4
+    },
+    "undo_redo_opposite_backend": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "baseline": {
+      "volume": "3133/96",
+      "warp": "1",
+      "lift": "1/2",
+      "ports": {
+        "sensor": {
+          "aperture_open": true,
+          "wall_material": 71,
+          "hit": [
+            -0.5,
+            0.0,
+            0.25
+          ]
+        },
+        "coolant": {
+          "aperture_open": true,
+          "wall_material": 13,
+          "hit": [
+            0.5,
+            0.0,
+            0.25
+          ]
+        }
+      },
+      "painted_walls": 4
+    },
+    "edited": {
+      "volume": "5603/192",
+      "warp": "-1/2",
+      "lift": "1/4",
+      "ports": {
+        "sensor": {
+          "aperture_open": true,
+          "wall_material": 71,
+          "hit": [
+            -0.5,
+            0.0,
+            0.125
+          ]
+        },
+        "coolant": {
+          "aperture_open": true,
+          "wall_material": 13,
+          "hit": [
+            0.5,
+            0.0,
+            0.125
+          ]
+        }
+      },
+      "painted_walls": 4
+    },
+    "undo_redo_opposite_backend": true
+  }
+}

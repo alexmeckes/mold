@@ -1,0 +1,63 @@
+{
+  "binary_sha256": "1142b81e598412d8c1cf0236c6f18ccfa8013125929aea198cf5fce3bb8d4e18",
+  "executor": "explicit-reference",
+  "method": "After compact load: compare inspect + inspect_program_path against one inspect_document_path. Repeat after parameter edit. Count UTF-8 JSONL including newline.",
+  "programs": {
+    "coolant-elbow-arc": [
+      {
+        "state": "reopened",
+        "revision": 1,
+        "points": 19,
+        "report_equal": true,
+        "original_response_bytes": [
+          661067,
+          1047
+        ],
+        "retained_response_bytes": 1109,
+        "original_request_bytes": 1462,
+        "retained_request_bytes": 148
+      },
+      {
+        "state": "edited",
+        "revision": 2,
+        "points": 13,
+        "report_equal": true,
+        "original_response_bytes": [
+          446506,
+          769
+        ],
+        "retained_response_bytes": 831,
+        "original_request_bytes": 1461,
+        "retained_request_bytes": 148
+      }
+    ],
+    "helix-spring": [
+      {
+        "state": "reopened",
+        "revision": 1,
+        "points": 49,
+        "report_equal": true,
+        "original_response_bytes": [
+          616561,
+          2156
+        ],
+        "retained_response_bytes": 2218,
+        "original_request_bytes": 879,
+        "retained_request_bytes": 148
+      },
+      {
+        "state": "edited",
+        "revision": 2,
+        "points": 49,
+        "report_equal": true,
+        "original_response_bytes": [
+          629712,
+          2332
+        ],
+        "retained_response_bytes": 2394,
+        "original_request_bytes": 878,
+        "retained_request_bytes": 148
+      }
+    ]
+  }
+}

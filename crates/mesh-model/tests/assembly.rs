@@ -17,6 +17,58 @@ fn source() -> PolyMesh {
     )
     .unwrap()
 }
+
+#[test]
+fn independent_parts_can_share_coordinates_and_ids_without_merging() {
+    let mesh = source();
+    let part = ResolvedPart {
+        mesh: mesh.clone(),
+        pivot: [0.; 3],
+        sockets: BTreeMap::from([("attach".into(), Frame::default())]),
+    };
+    let mut parts = BTreeMap::from([("first".into(), part.clone()), ("second".into(), part)]);
+    let instances = vec![
+        Instance {
+            name: "first_instance".into(),
+            part: "first".into(),
+            placement: Placement::Frame {
+                frame: Frame::default(),
+            },
+        },
+        Instance {
+            name: "second_instance".into(),
+            part: "second".into(),
+            placement: Placement::Snap {
+                target_instance: "first_instance".into(),
+                target_socket: "attach".into(),
+                source_socket: "attach".into(),
+            },
+        },
+    ];
+    let output = resolve_parts(parts.clone(), &instances).unwrap();
+    assert_eq!(output.parts["first"].mesh, mesh);
+    assert_eq!(output.parts["second"].mesh, mesh);
+    assert_eq!(output.instances[0].frame, output.instances[1].frame);
+    assert!(resolve_parts(parts.clone(), &[instances[1].clone(), instances[0].clone()]).is_err());
+    parts
+        .get_mut("second")
+        .unwrap()
+        .sockets
+        .get_mut("attach")
+        .unwrap()
+        .rotation[0][0] = 2.;
+    assert!(resolve_parts(parts.clone(), &instances).is_err());
+    parts.get_mut("second").unwrap().sockets.clear();
+    parts
+        .get_mut("second")
+        .unwrap()
+        .mesh
+        .vertices
+        .values_mut()
+        .next()
+        .unwrap()[0] = f32::NAN;
+    assert!(resolve_parts(parts, &instances[..1]).is_err());
+}
 #[test]
 fn local_pivot_snap_and_validation() {
     let m = source();

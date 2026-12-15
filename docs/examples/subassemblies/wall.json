@@ -1,0 +1,1434 @@
+{
+  "version": 1,
+  "provenance": "Three reusable nested hatch modules on an XY sci-fi wall, outward +Z. Whole existing hatch source/pattern definitions reused; deliberately separated components, no openings or finished mechanical-fit claim. Optimization paused.",
+  "position_tolerance": 1e-05,
+  "station_tolerance": 1e-12,
+  "volume_tolerance": 1e-06,
+  "parts": [
+    {
+      "name": "seal",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "width": {
+            "value": 2.4,
+            "min": 1.8,
+            "max": 3.4
+          },
+          "height": {
+            "value": 1.6,
+            "min": 1.2,
+            "max": 2.4
+          }
+        },
+        "steps": [
+          {
+            "name": "oval",
+            "action": {
+              "kind": "define_closed_curve",
+              "spans": [
+                {
+                  "control_points": [
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": 0.5,
+                        "offset": 0
+                      },
+                      0,
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": 0.5,
+                        "offset": 0
+                      },
+                      {
+                        "parameter": "height",
+                        "scale": 0.2761423749153968,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": 0.2761423749153968,
+                        "offset": 0
+                      },
+                      {
+                        "parameter": "height",
+                        "scale": 0.5,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      0,
+                      {
+                        "parameter": "height",
+                        "scale": 0.5,
+                        "offset": 0
+                      },
+                      0.4
+                    ]
+                  ],
+                  "segments": 8
+                },
+                {
+                  "control_points": [
+                    [
+                      0,
+                      {
+                        "parameter": "height",
+                        "scale": 0.5,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": -0.2761423749153968,
+                        "offset": 0
+                      },
+                      {
+                        "parameter": "height",
+                        "scale": 0.5,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": -0.5,
+                        "offset": 0
+                      },
+                      {
+                        "parameter": "height",
+                        "scale": 0.2761423749153968,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": -0.5,
+                        "offset": 0
+                      },
+                      0,
+                      0.4
+                    ]
+                  ],
+                  "segments": 8
+                },
+                {
+                  "control_points": [
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": -0.5,
+                        "offset": 0
+                      },
+                      0,
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": -0.5,
+                        "offset": 0
+                      },
+                      {
+                        "parameter": "height",
+                        "scale": -0.2761423749153968,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": -0.2761423749153968,
+                        "offset": 0
+                      },
+                      {
+                        "parameter": "height",
+                        "scale": -0.5,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      0,
+                      {
+                        "parameter": "height",
+                        "scale": -0.5,
+                        "offset": 0
+                      },
+                      0.4
+                    ]
+                  ],
+                  "segments": 8
+                },
+                {
+                  "control_points": [
+                    [
+                      0,
+                      {
+                        "parameter": "height",
+                        "scale": -0.5,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": 0.2761423749153968,
+                        "offset": 0
+                      },
+                      {
+                        "parameter": "height",
+                        "scale": -0.5,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": 0.5,
+                        "offset": 0
+                      },
+                      {
+                        "parameter": "height",
+                        "scale": -0.2761423749153968,
+                        "offset": 0
+                      },
+                      0.4
+                    ],
+                    [
+                      {
+                        "parameter": "width",
+                        "scale": 0.5,
+                        "offset": 0
+                      },
+                      0,
+                      0.4
+                    ]
+                  ],
+                  "segments": 8
+                }
+              ]
+            }
+          },
+          {
+            "name": "section",
+            "action": {
+              "kind": "define_profile",
+              "outer": {
+                "kind": "rectangle",
+                "center": [
+                  0,
+                  0
+                ],
+                "size": [
+                  0.08,
+                  0.08
+                ]
+              },
+              "holes": []
+            }
+          },
+          {
+            "name": "seal",
+            "action": {
+              "kind": "closed_sweep_resources",
+              "curve": "oval",
+              "profile": "section",
+              "initial_up": [
+                0,
+                0,
+                1
+              ],
+              "twist_turns": 0,
+              "material": 0
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "plate",
+      "program": {
+        "version": 1,
+        "parameters": {
+          "width": {
+            "value": 2.4,
+            "min": 1.8,
+            "max": 3.4
+          },
+          "height": {
+            "value": 1.6,
+            "min": 1.2,
+            "max": 2.4
+          }
+        },
+        "steps": [
+          {
+            "name": "thickness",
+            "action": {
+              "kind": "define_path",
+              "points": [
+                [
+                  0,
+                  0,
+                  0.28
+                ],
+                [
+                  0,
+                  0,
+                  0.34
+                ]
+              ]
+            }
+          },
+          {
+            "name": "outline",
+            "action": {
+              "kind": "define_profile",
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.5,
+                      "offset": -0.14
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.0,
+                      "offset": -0.0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.4903926402016152,
+                      "offset": -0.13730993925645227
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.09754516100806412,
+                      "offset": -0.027312645082257957
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.46193976625564337,
+                      "offset": -0.12934313455158017
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.1913417161825449,
+                      "offset": -0.05357568053111257
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.4157348061512726,
+                      "offset": -0.11640574572235635
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.2777851165098011,
+                      "offset": -0.07777983262274431
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.3535533905932738,
+                      "offset": -0.09899494936611666
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.35355339059327373,
+                      "offset": -0.09899494936611665
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.27778511650980114,
+                      "offset": -0.07777983262274432
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.4157348061512726,
+                      "offset": -0.11640574572235635
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.19134171618254492,
+                      "offset": -0.053575680531112585
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.46193976625564337,
+                      "offset": -0.12934313455158017
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.09754516100806417,
+                      "offset": -0.027312645082257968
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.4903926402016152,
+                      "offset": -0.13730993925645227
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 3.061616997868383e-17,
+                      "offset": -8.572527594031473e-18
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.5,
+                      "offset": -0.14
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.0975451610080641,
+                      "offset": 0.02731264508225795
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.4903926402016152,
+                      "offset": -0.13730993925645227
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.19134171618254486,
+                      "offset": 0.053575680531112564
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.46193976625564337,
+                      "offset": -0.12934313455158017
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.277785116509801,
+                      "offset": 0.07777983262274428
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.4157348061512727,
+                      "offset": -0.11640574572235636
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.35355339059327373,
+                      "offset": 0.09899494936611665
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.3535533905932738,
+                      "offset": -0.09899494936611666
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.4157348061512727,
+                      "offset": 0.11640574572235636
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.2777851165098011,
+                      "offset": -0.07777983262274431
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.46193976625564337,
+                      "offset": 0.12934313455158017
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.19134171618254495,
+                      "offset": -0.05357568053111259
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.4903926402016152,
+                      "offset": 0.13730993925645227
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 0.0975451610080643,
+                      "offset": -0.02731264508225801
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.5,
+                      "offset": 0.14
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": 6.123233995736766e-17,
+                      "offset": -1.7145055188062947e-17
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.4903926402016152,
+                      "offset": 0.13730993925645227
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.09754516100806418,
+                      "offset": 0.02731264508225797
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.4619397662556434,
+                      "offset": 0.12934313455158017
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.19134171618254484,
+                      "offset": 0.05357568053111256
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.41573480615127273,
+                      "offset": 0.11640574572235637
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.277785116509801,
+                      "offset": 0.07777983262274428
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.35355339059327384,
+                      "offset": 0.09899494936611669
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.35355339059327373,
+                      "offset": 0.09899494936611665
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.2777851165098011,
+                      "offset": 0.07777983262274431
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.4157348061512726,
+                      "offset": 0.11640574572235635
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.19134171618254517,
+                      "offset": 0.053575680531112654
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.46193976625564326,
+                      "offset": 0.1293431345515801
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.09754516100806433,
+                      "offset": 0.027312645082258016
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.49039264020161516,
+                      "offset": 0.13730993925645227
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -9.184850993605148e-17,
+                      "offset": 2.571758278209442e-17
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.5,
+                      "offset": 0.14
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.09754516100806415,
+                      "offset": -0.027312645082257964
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.4903926402016152,
+                      "offset": 0.13730993925645227
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.191341716182545,
+                      "offset": -0.053575680531112606
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.4619397662556433,
+                      "offset": 0.12934313455158014
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.2777851165098009,
+                      "offset": -0.07777983262274427
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.41573480615127273,
+                      "offset": 0.11640574572235637
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.3535533905932737,
+                      "offset": -0.09899494936611664
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.35355339059327384,
+                      "offset": 0.09899494936611669
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.4157348061512726,
+                      "offset": -0.11640574572235635
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.2777851165098011,
+                      "offset": 0.07777983262274431
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.46193976625564326,
+                      "offset": -0.1293431345515801
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.1913417161825452,
+                      "offset": 0.05357568053111266
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.49039264020161516,
+                      "offset": -0.13730993925645227
+                    },
+                    {
+                      "parameter": "height",
+                      "scale": -0.09754516100806436,
+                      "offset": 0.027312645082258023
+                    }
+                  ]
+                ]
+              },
+              "holes": []
+            }
+          },
+          {
+            "name": "plate",
+            "action": {
+              "kind": "sweep_path_resources",
+              "path": "thickness",
+              "profile": "outline",
+              "up": [
+                0,
+                1,
+                0
+              ],
+              "capped": true,
+              "material": 2
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "clip",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "clip",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  0.1,
+                  0.12,
+                  0.1
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0.14
+              ],
+              "material": 1
+            }
+          }
+        ]
+      },
+      "sockets": {}
+    },
+    {
+      "name": "wall",
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "wall",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "segmented_box",
+                "size": [
+                  12,
+                  3.2,
+                  0.12
+                ],
+                "divisions": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0.04
+              ],
+              "material": 3
+            }
+          }
+        ]
+      },
+      "sockets": {
+        "right_mount": {
+          "translation": [
+            4,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "seal",
+      "part": "seal",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "plate",
+      "part": "plate",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "wall",
+      "part": "wall",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "patterns": [
+    {
+      "name": "clips",
+      "part": "clip",
+      "base_frame": {
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "pattern": {
+        "kind": "closed_path",
+        "resource": {
+          "part": "seal",
+          "name": "oval",
+          "kind": "curve",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        "distribution": {
+          "kind": "count",
+          "count": {
+            "kind": "reference",
+            "name": "clip_count"
+          }
+        },
+        "offset": {
+          "kind": "reference",
+          "name": "start_offset"
+        },
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "source_forward": [
+          1,
+          0,
+          0
+        ],
+        "source_up": [
+          0,
+          0,
+          1
+        ],
+        "target_up": [
+          0,
+          0,
+          1
+        ],
+        "orientation": "fixed_up",
+        "roll": {
+          "kind": "literal",
+          "value": 0
+        },
+        "seam": {
+          "kind": "distribute"
+        }
+      },
+      "tolerance": 1e-05
+    }
+  ],
+  "parametric": {
+    "parameters": {
+      "width": {
+        "value": 2.4,
+        "min": 1.8,
+        "max": 3.4
+      },
+      "height": {
+        "value": 1.6,
+        "min": 1.2,
+        "max": 2.4
+      },
+      "clip_count": {
+        "value": 8,
+        "min": 4,
+        "max": 16
+      },
+      "start_offset": {
+        "value": 0.1,
+        "min": 0,
+        "max": 1
+      }
+    },
+    "derived": {},
+    "bindings": [
+      {
+        "kind": "part_parameter",
+        "part": "seal",
+        "parameter": "width",
+        "value": {
+          "kind": "reference",
+          "name": "width"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "seal",
+        "parameter": "height",
+        "value": {
+          "kind": "reference",
+          "name": "height"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "plate",
+        "parameter": "width",
+        "value": {
+          "kind": "reference",
+          "name": "width"
+        }
+      },
+      {
+        "kind": "part_parameter",
+        "part": "plate",
+        "parameter": "height",
+        "value": {
+          "kind": "reference",
+          "name": "height"
+        }
+      }
+    ]
+  },
+  "edited_parameters": {
+    "width": 3.0,
+    "height": 2.0,
+    "clip_count": 12,
+    "start_offset": 0.25
+  },
+  "materials": {
+    "0": {
+      "base_color": [
+        0.11,
+        0.18,
+        0.22,
+        1
+      ],
+      "metallic": 0.2,
+      "roughness": 0.7,
+      "double_sided": false
+    },
+    "1": {
+      "base_color": [
+        0.8,
+        0.5,
+        0.17,
+        1
+      ],
+      "metallic": 0.8,
+      "roughness": 0.3,
+      "double_sided": false
+    },
+    "2": {
+      "base_color": [
+        0.27,
+        0.39,
+        0.45,
+        1
+      ],
+      "metallic": 0.7,
+      "roughness": 0.4,
+      "double_sided": false
+    },
+    "3": {
+      "base_color": [
+        0.22,
+        0.24,
+        0.27,
+        1
+      ],
+      "metallic": 0.4,
+      "roughness": 0.7,
+      "double_sided": false
+    }
+  },
+  "groups": [
+    {
+      "name": "hatch",
+      "origin": {
+        "translation": [
+          0,
+          0,
+          0.28
+        ],
+        "rotation": [
+          [
+            1.0,
+            -0.0,
+            0
+          ],
+          [
+            0.0,
+            1.0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "sockets": {
+        "bottom": {
+          "translation": [
+            0,
+            0,
+            0.28
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "members": [
+        {
+          "kind": "instance",
+          "name": "plate"
+        },
+        {
+          "kind": "instance",
+          "name": "seal"
+        },
+        {
+          "kind": "pattern",
+          "name": "clips"
+        }
+      ],
+      "tolerance": 1e-05
+    },
+    {
+      "name": "module",
+      "origin": {
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          [
+            1.0,
+            -0.0,
+            0
+          ],
+          [
+            0.0,
+            1.0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "sockets": {
+        "mount": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "members": [
+        {
+          "kind": "group_instance",
+          "instance": {
+            "name": "hatch",
+            "group": "hatch",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0.28
+                ],
+                "rotation": [
+                  [
+                    1.0,
+                    -0.0,
+                    0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "tolerance": 1e-05
+    }
+  ],
+  "group_instances": [
+    {
+      "name": "service",
+      "group": "module",
+      "placement": {
+        "kind": "snap",
+        "target_instance": "wall",
+        "target_socket": "right_mount",
+        "offset": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        },
+        "source_socket": "mount"
+      }
+    }
+  ],
+  "group_patterns": [
+    {
+      "name": "row",
+      "group": "module",
+      "base_frame": {
+        "translation": [
+          -4,
+          0,
+          0
+        ],
+        "rotation": [
+          [
+            1.0,
+            -0.0,
+            0
+          ],
+          [
+            0.0,
+            1.0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      },
+      "pattern": {
+        "kind": "linear",
+        "count": {
+          "kind": "literal",
+          "value": 2
+        },
+        "spacing": [
+          {
+            "kind": "literal",
+            "value": 4
+          },
+          {
+            "kind": "literal",
+            "value": 0
+          },
+          {
+            "kind": "literal",
+            "value": 0
+          }
+        ]
+      },
+      "tolerance": 1e-05
+    }
+  ],
+  "edited_group_instances": [
+    {
+      "name": "service",
+      "group": "module",
+      "placement": {
+        "kind": "snap",
+        "target_instance": "wall",
+        "target_socket": "right_mount",
+        "offset": {
+          "translation": [
+            0,
+            0.25,
+            0.12
+          ],
+          "rotation": [
+            [
+              0.9781476007338057,
+              -0.20791169081775931,
+              0
+            ],
+            [
+              0.20791169081775931,
+              0.9781476007338057,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        },
+        "source_socket": "mount"
+      }
+    }
+  ],
+  "expected": {
+    "baseline": {
+      "width": 2.4,
+      "height": 1.6,
+      "clip_count": 8,
+      "offset": 0.1,
+      "service_translation": [
+        4,
+        0,
+        0
+      ],
+      "service_angle": 0
+    },
+    "edited": {
+      "width": 3.0,
+      "height": 2.0,
+      "clip_count": 12,
+      "offset": 0.25,
+      "service_translation": [
+        4,
+        0.25,
+        0.12
+      ],
+      "service_angle": 0.20943951023931953
+    }
+  }
+}

@@ -84,6 +84,18 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    PlaneCappedProfile {
+        params: Box<mesh_model::plane_capped_profile::Params<Scalar>>,
+    },
+    SeparableHeightGrid {
+        params: Box<mesh_model::separable_height_grid::Params<Scalar>>,
+    },
+    IndexedSurface {
+        params: Box<mesh_model::indexed_surface::Params<Scalar>>,
+    },
+    SampledSurface {
+        params: Box<mesh_model::sampled_surface::Params<Scalar>>,
+    },
     ResampleProfile {
         profile: String,
         outer: crate::program_surface_resources::ProfileSampling,
@@ -138,6 +150,41 @@ pub enum Action {
         #[serde(default)]
         material: u32,
     },
+    DefineClothoid {
+        start: [Scalar; 3],
+        start_direction: [Scalar; 3],
+        normal: [Scalar; 3],
+        length: Scalar,
+        start_curvature: Scalar,
+        end_curvature: Scalar,
+        segments: u32,
+    },
+    DefineCatenary {
+        start: [Scalar; 3],
+        end: [Scalar; 3],
+        gravity_direction: [Scalar; 3],
+        length: Scalar,
+        segments: u32,
+        max_chord_deficit: Scalar,
+    },
+    DefineArc {
+        center: [Scalar; 3],
+        normal: [Scalar; 3],
+        start_direction: [Scalar; 3],
+        radius: Scalar,
+        sweep_degrees: Scalar,
+        segments_per_quarter: u32,
+    },
+    DefineHelix {
+        radius: Scalar,
+        pitch: Scalar,
+        turns: Scalar,
+        segments_per_turn: u32,
+        #[serde(default)]
+        left_handed: bool,
+        #[serde(default)]
+        origin: [Scalar; 3],
+    },
     DefinePath {
         points: Vec<[Scalar; 3]>,
     },
@@ -183,10 +230,23 @@ pub enum Action {
         path: String,
         profile: String,
         up: [Scalar; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        endpoint_frames: Option<crate::program_paths::EndpointFrames>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        station_frames: Option<crate::program_paths::StationFrames>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start_tangent: Option<[Scalar; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_tangent: Option<[Scalar; 3]>,
         capped: bool,
         material: u32,
     },
     SweepResources {
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::multi_sweep::SideVPolicy::is_default"
+        )]
+        side_v_policy: mesh_model::multi_sweep::SideVPolicy,
         curve: String,
         profile: String,
         spans: Vec<crate::program_resources::SweepShape>,
@@ -270,6 +330,14 @@ pub enum Action {
         outputs: BTreeMap<String, Target>,
     },
     BooleanBody {
+        mode: BooleanKind,
+        body: String,
+        matrix: Box<[[Scalar; 3]; 3]>,
+        offset: [Scalar; 3],
+        #[serde(default)]
+        material: Option<u32>,
+    },
+    AttributedBooleanBody {
         mode: BooleanKind,
         body: String,
         matrix: Box<[[Scalar; 3]; 3]>,
@@ -425,6 +493,10 @@ pub enum Edit {
     BevelQuadCorner {
         params: crate::program_controlled_bevel::Corner,
     },
+    InsetPerforatedSurfaceRegion {
+        holes: Vec<crate::program_perforated_region_extrude::Hole>,
+        params: Box<crate::program_perforated_surface_inset::Params>,
+    },
     InsetSurfaceRegion {
         params: crate::program_curved_modeling::Inset,
     },
@@ -445,6 +517,9 @@ pub enum Edit {
     },
     ProfileQuadRow {
         params: Box<crate::program_support_rows::Profile>,
+    },
+    EdgePathSweep {
+        params: Box<crate::program_edge_path_sweep::Params>,
     },
     SolvedPartialQuadStripInsert {
         params: crate::program_subdivision::SolvedInsert,
@@ -830,10 +905,25 @@ pub enum Edit {
     DissolveVertices {},
     DissolveEdgesRegion {},
     DissolveFaces {},
+    KnifeSurfacePath {
+        points: Vec<[Scalar; 3]>,
+    },
+    CutSurfaceLoop {
+        points: Vec<[Scalar; 3]>,
+    },
     KnifePath {
         points: Vec<[Scalar; 3]>,
     },
+    KnifeVertexPath {
+        points: Vec<[Scalar; 3]>,
+    },
+    ConnectVertexPath {
+        vertices: Vec<Target>,
+    },
     SubdivideFaces {
+        segments: u32,
+    },
+    SubdivideSurfaceFaces {
         segments: u32,
     },
     InsetFacesIndividual {
@@ -843,11 +933,22 @@ pub enum Edit {
         distance: Scalar,
         scale: Scalar,
     },
+    SplitSurfaceEdges {
+        fractions: Vec<Scalar>,
+    },
     SplitEdges {
         fractions: Vec<Scalar>,
     },
     MergeVertices {
         target: crate::program_mesh_edit::MergeTarget,
+    },
+    CollapseEdgeTo {
+        target: crate::program_mesh_edit::MergeTarget,
+        max_displacement: Scalar,
+    },
+    RotateTriangleEdge {
+        max_deviation: Scalar,
+        max_normal_angle_degrees: Scalar,
     },
     BevelVertices {
         width: Scalar,
@@ -862,6 +963,10 @@ pub enum Edit {
     },
     ExtrudeCurvedRegion {
         params: crate::program_mesh_edit::ExtrudeCurvedRegion,
+    },
+    ExtrudePerforatedRegion {
+        holes: Vec<crate::program_perforated_region_extrude::Hole>,
+        params: Box<crate::program_mesh_edit::ExtrudeCurvedRegion>,
     },
     ExtrudeRegionTransform {
         params: crate::program_mesh_edit::ExtrudeRegionTransform,
@@ -946,6 +1051,30 @@ pub enum Edit {
         normal: [Scalar; 3],
         keep_original: bool,
     },
+    PlaneTrim {
+        params: Box<crate::program_plane_trim::Params>,
+    },
+    PartingCut {
+        params: Box<crate::program_parting_cut::Params>,
+    },
+    ExtrudeSection {
+        params: Box<crate::program_section_extrude::Params>,
+    },
+    StitchBoundaryLoops {
+        moving: Target,
+        params: Box<crate::program_stitch_boundary_loops::Params>,
+    },
+    CapBoundaryRegion {
+        holes: Vec<crate::program_cap_boundary_region::Hole>,
+        params: Box<mesh_model::cap_boundary_region::Params>,
+    },
+    MirrorWeld {
+        seam: Target,
+        params: Box<crate::program_mirror_weld::Params>,
+    },
+    CopyFaceRegion {
+        offset: [Scalar; 3],
+    },
     LinearArray {
         offset: [Scalar; 3],
         count: u32,
@@ -989,6 +1118,9 @@ pub enum Edit {
         params: Box<crate::program_detail::FittedPanel>,
     },
     ShellFinish {
+        params: crate::program_detail::ShellFinish,
+    },
+    ShellHoledSheet {
         params: crate::program_detail::ShellFinish,
     },
     SurfaceAttach {
@@ -1114,6 +1246,10 @@ pub enum Edit {
     Sweep {
         path: Vec<[Scalar; 3]>,
         initial_up: [Scalar; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start_tangent: Option<[Scalar; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_tangent: Option<[Scalar; 3]>,
         twist_degrees: Scalar,
     },
     Revolve {
@@ -1156,6 +1292,13 @@ pub enum Edit {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ProfileShape {
+    Superellipse {
+        center: [Scalar; 2],
+        width: Scalar,
+        height: Scalar,
+        exponent: Scalar,
+        segments: u32,
+    },
     RoundedRectangle {
         center: [Scalar; 2],
         size: [Scalar; 2],
@@ -1454,6 +1597,19 @@ impl ProfileShape {
     pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::profile::ProfileShape> {
         use mesh_model::profile::ProfileShape as Shape;
         Ok(match self {
+            Self::Superellipse {
+                center,
+                width,
+                height,
+                exponent,
+                segments,
+            } => Shape::Superellipse {
+                center: [center[0].evaluate_f64(p)?, center[1].evaluate_f64(p)?],
+                width: width.evaluate_f64(p)?,
+                height: height.evaluate_f64(p)?,
+                exponent: exponent.evaluate_f64(p)?,
+                segments: *segments,
+            },
             Self::RoundedRectangle {
                 center,
                 size,
@@ -1710,6 +1866,10 @@ impl Edit {
         match self {
             Self::MergeVertices {
                 target: crate::program_mesh_edit::MergeTarget::Vertex { target },
+            }
+            | Self::CollapseEdgeTo {
+                target: crate::program_mesh_edit::MergeTarget::Vertex { target },
+                ..
             } => Some(target),
             _ => None,
         }
@@ -1828,6 +1988,12 @@ impl Edit {
             Self::BevelQuadChain { params } => SelectionOperation::BevelQuadChain {
                 params: params.compile(p)?,
             },
+            Self::InsetPerforatedSurfaceRegion { params, .. } => {
+                SelectionOperation::InsetPerforatedSurfaceRegion {
+                    holes: vec![],
+                    params: Box::new(params.compile(p)?),
+                }
+            }
             Self::InsetSurfaceRegion { params } => SelectionOperation::InsetSurfaceRegion {
                 params: params.compile(p)?,
             },
@@ -1849,6 +2015,9 @@ impl Edit {
                 params: params.compile(p)?,
             },
             Self::ProfileQuadRow { params } => SelectionOperation::ProfileQuadRow {
+                params: Box::new(params.compile(p)?),
+            },
+            Self::EdgePathSweep { params } => SelectionOperation::EdgePathSweep {
                 params: Box::new(params.compile(p)?),
             },
             Self::SolvedPartialQuadStripInsert { params } => {
@@ -2513,10 +2682,25 @@ impl Edit {
             Self::DissolveVertices {} => SelectionOperation::DissolveVertices {},
             Self::DissolveEdgesRegion {} => SelectionOperation::DissolveEdgesRegion {},
             Self::DissolveFaces {} => SelectionOperation::DissolveFaces {},
+            Self::KnifeSurfacePath { points } => SelectionOperation::KnifeSurfacePath {
+                points: points.iter().map(|v| values(v, p)).collect::<Result<_>>()?,
+            },
+            Self::CutSurfaceLoop { points } => SelectionOperation::CutSurfaceLoop {
+                points: points.iter().map(|v| values(v, p)).collect::<Result<_>>()?,
+            },
             Self::KnifePath { points } => SelectionOperation::KnifePath {
                 points: points.iter().map(|v| values(v, p)).collect::<Result<_>>()?,
             },
+            Self::KnifeVertexPath { points } => SelectionOperation::KnifeVertexPath {
+                points: points.iter().map(|v| values(v, p)).collect::<Result<_>>()?,
+            },
+            Self::ConnectVertexPath { .. } => SelectionOperation::ConnectVertexPath {
+                vertices: Vec::new(),
+            },
             Self::SubdivideFaces { segments } => SelectionOperation::SubdivideFaces {
+                segments: *segments,
+            },
+            Self::SubdivideSurfaceFaces { segments } => SelectionOperation::SubdivideSurfaceFaces {
                 segments: *segments,
             },
             Self::InsetFacesIndividual { distance } => SelectionOperation::InsetFacesIndividual {
@@ -2528,6 +2712,12 @@ impl Edit {
                     scale: scale.evaluate(p)?,
                 }
             }
+            Self::SplitSurfaceEdges { fractions } => SelectionOperation::SplitSurfaceEdges {
+                fractions: fractions
+                    .iter()
+                    .map(|v| v.evaluate(p))
+                    .collect::<Result<_>>()?,
+            },
             Self::SplitEdges { fractions } => SelectionOperation::SplitEdges {
                 fractions: fractions
                     .iter()
@@ -2545,11 +2735,42 @@ impl Edit {
             Self::ExtrudeNormalRegion { params } => SelectionOperation::ExtrudeNormalRegion {
                 params: params.compile(p)?,
             },
+            Self::ExtrudePerforatedRegion { params, .. } => {
+                SelectionOperation::ExtrudePerforatedRegion {
+                    holes: vec![],
+                    params: Box::new(params.compile(p)?),
+                }
+            }
             Self::ExtrudeCurvedRegion { params } => SelectionOperation::ExtrudeCurvedRegion {
                 params: params.compile(p)?,
             },
             Self::ExtrudeRegionTransform { params } => SelectionOperation::ExtrudeRegionTransform {
                 params: params.compile(p)?,
+            },
+            Self::CollapseEdgeTo {
+                target,
+                max_displacement,
+            } => SelectionOperation::CollapseEdgeTo {
+                target: match target {
+                    crate::program_mesh_edit::MergeTarget::Vertex { .. } => {
+                        crate::mesh_edit::MergeTarget::Vertex {
+                            selection: String::new(),
+                        }
+                    }
+                    crate::program_mesh_edit::MergeTarget::Position { position } => {
+                        crate::mesh_edit::MergeTarget::Position {
+                            position: values(position, p)?,
+                        }
+                    }
+                },
+                max_displacement: max_displacement.evaluate(p)?,
+            },
+            Self::RotateTriangleEdge {
+                max_deviation,
+                max_normal_angle_degrees,
+            } => SelectionOperation::RotateTriangleEdge {
+                max_deviation: max_deviation.evaluate(p)?,
+                max_normal_angle_degrees: max_normal_angle_degrees.evaluate(p)?,
             },
             Self::MergeVertices { target } => SelectionOperation::MergeVertices {
                 target: match target {
@@ -2664,6 +2885,30 @@ impl Edit {
                 normal: values(normal, p)?,
                 keep_original: *keep_original,
             },
+            Self::ExtrudeSection { params } => SelectionOperation::ExtrudeSection {
+                params: Box::new(crate::program_section_extrude::compile(params, p)?),
+            },
+            Self::PartingCut { params } => SelectionOperation::PartingCut {
+                params: Box::new(crate::program_parting_cut::compile(params, p)?),
+            },
+            Self::PlaneTrim { params } => SelectionOperation::PlaneTrim {
+                params: Box::new(crate::program_plane_trim::compile(params, p)?),
+            },
+            Self::StitchBoundaryLoops { params, .. } => SelectionOperation::StitchBoundaryLoops {
+                moving: String::new(),
+                params: Box::new(params.compile(p)?),
+            },
+            Self::CapBoundaryRegion { params, .. } => SelectionOperation::CapBoundaryRegion {
+                holes: vec![],
+                params: params.clone(),
+            },
+            Self::MirrorWeld { params, .. } => SelectionOperation::MirrorWeld {
+                seam: String::new(),
+                params: Box::new(params.compile(p)?),
+            },
+            Self::CopyFaceRegion { offset } => SelectionOperation::CopyFaceRegion {
+                offset: values(offset, p)?,
+            },
             Self::LinearArray { offset, count } => SelectionOperation::LinearArray {
                 offset: values(offset, p)?,
                 count: *count,
@@ -2678,6 +2923,9 @@ impl Edit {
                 axis_direction: values(axis_direction, p)?,
                 step_degrees: step_degrees.evaluate(p)?,
                 count: *count,
+            },
+            Self::ShellHoledSheet { params } => SelectionOperation::ShellHoledSheet {
+                params: params.compile(p)?,
             },
             Self::ShellFinish { params } => SelectionOperation::ShellFinish {
                 params: params.compile(p)?,
@@ -2880,9 +3128,11 @@ impl Edit {
             Self::Sweep {
                 path,
                 initial_up,
+                start_tangent,
+                end_tangent,
                 twist_degrees,
             } => {
-                if !(2..=64).contains(&path.len()) {
+                if !mesh_model::sweep::PATH_STATIONS.contains(&path.len()) {
                     return Err(failure(None, "sweep requires 2..64 path points"));
                 }
                 SelectionOperation::Sweep {
@@ -2891,6 +3141,8 @@ impl Edit {
                         .map(|point| values(point, p))
                         .collect::<Result<_>>()?,
                     initial_up: values(initial_up, p)?,
+                    start_tangent: start_tangent.as_ref().map(|v| values(v, p)).transpose()?,
+                    end_tangent: end_tangent.as_ref().map(|v| values(v, p)).transpose()?,
                     twist_degrees: twist_degrees.evaluate(p)?,
                 }
             }
@@ -2982,6 +3234,13 @@ impl Program {
                 "program including body steps exceeds128 steps",
             ));
         }
+        let field_work = crate::program_sampled_surface::program_work(self)?;
+        if field_work > mesh_model::sampled_surface::MAX_EVALUATIONS {
+            return Err(failure(
+                None,
+                "program sampled surfaces exceed 2000000 node evaluations",
+            ));
+        }
         let mut body_names = BTreeSet::new();
         let mut resource_names = BTreeSet::new();
         let mut names = BTreeSet::new();
@@ -3001,7 +3260,11 @@ impl Program {
                         crate::program_surface_resources::validate_definition(self, &step.name)?;
                         resource_names.insert(step.name.clone());
                     }
-                    Action::DefinePath { .. }
+                    Action::DefineClothoid { .. }
+                    | Action::DefineCatenary { .. }
+                    | Action::DefineArc { .. }
+                    | Action::DefineHelix { .. }
+                    | Action::DefinePath { .. }
                     | Action::SampleCurvePath { .. }
                     | Action::DerivePath { .. }
                     | Action::JoinPaths { .. } => {
@@ -3025,7 +3288,9 @@ impl Program {
                     }
                     Action::Body { steps, outputs } => {
                         if steps.iter().any(|s| {
-                            matches!(s.action, Action::Body { .. } | Action::BooleanBody { .. })
+                            matches!(s.action,
+                                Action::Body { .. } | Action::BooleanBody { .. }
+                                | Action::AttributedBooleanBody { .. })
                         }) {
                             return Err(failure(
                                 None,
@@ -3060,12 +3325,8 @@ impl Program {
                         }
                         body_names.insert(step.name.clone());
                     }
-                    Action::BooleanBody {
-                        body,
-                        matrix,
-                        offset,
-                        ..
-                    } => {
+                    Action::BooleanBody { body, matrix, offset, .. }
+                    | Action::AttributedBooleanBody { body, matrix, offset, .. } => {
                         if !body_names.contains(body) {
                             return Err(failure(
                                 None,
@@ -3080,6 +3341,12 @@ impl Program {
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
                         crate::program_site_modeling::validate_targets(operation, target)?;
+                        if matches!(operation, Edit::CopyFaceRegion { .. })
+                            && (target.entity_kind != EntityKind::Face
+                                || target.min_count < 1 || target.max_count > 1024)
+                        {
+                            return Err(failure(Some(&step.name), "copy_face_region requires count-checked 1..1024 face targets"));
+                        }
                         if matches!(operation, Edit::TerrainStrip { .. })
                             && (target.entity_kind != EntityKind::Face
                                 || target.min_count < 1
@@ -3192,6 +3459,27 @@ impl Program {
                                 operation, target,
                             )?)
                             .chain(crate::program_subdivision::dependencies(operation, target)?)
+                            .chain(crate::program_edge_path_sweep::dependencies(
+                                operation, target,
+                            )?)
+                            .chain(crate::program_mirror_weld::dependencies(operation, target)?)
+                            .chain(crate::program_cap_boundary_region::dependencies(
+                                operation, target,
+                            )?)
+                            .chain(crate::program_stitch_boundary_loops::dependencies(
+                                operation, target,
+                            )?)
+                            .chain(crate::program_plane_trim::dependencies(operation, target)?)
+                            .chain(crate::program_parting_cut::dependencies(operation, target)?)
+                            .chain(crate::program_perforated_region_extrude::dependencies(
+                                operation, target,
+                            )?)
+                            .chain(crate::program_section_extrude::dependencies(
+                                operation, target,
+                            )?)
+                            .chain(crate::program_shell_holed_sheet::dependencies(
+                                operation, target,
+                            )?)
                             .chain(crate::program_surface_control::dependencies(
                                 operation, target,
                             )?)
@@ -3408,6 +3696,31 @@ impl Program {
                             pins.validate(&mesh_names)?;
                             dependencies.push(pins);
                         }
+                        if let Edit::ConnectVertexPath { vertices } = operation {
+                            if target.entity_kind != EntityKind::Face
+                                || target.min_count < 1
+                                || target.max_count > 128
+                                || !(2..=65).contains(&vertices.len())
+                            {
+                                return Err(failure(
+                                    None,
+                                    "connect_vertex_path requires 1..128 count-checked faces and 2..65 ordered vertex targets",
+                                ));
+                            }
+                            for vertex in vertices {
+                                if vertex.entity_kind != EntityKind::Vertex
+                                    || vertex.min_count != 1
+                                    || vertex.max_count != 1
+                                {
+                                    return Err(failure(
+                                        None,
+                                        "connect_vertex_path requires each ordered target to count-check exactly one vertex",
+                                    ));
+                                }
+                                vertex.validate(&mesh_names)?;
+                                dependencies.push(vertex);
+                            }
+                        }
                         if let Some(side) = operation.rip_target() {
                             if side.entity_kind != EntityKind::Face || side.min_count < 1 {
                                 return Err(failure(
@@ -3419,6 +3732,18 @@ impl Program {
                             dependencies.push(side);
                         }
 
+                        if matches!(
+                            operation,
+                            Edit::CollapseEdgeTo { .. } | Edit::RotateTriangleEdge { .. }
+                        ) && (target.entity_kind != EntityKind::Edge
+                            || target.min_count != 1
+                            || target.max_count != 1)
+                        {
+                            return Err(failure(
+                                None,
+                                "targeted topology cleanup requires exactly one count-checked edge",
+                            ));
+                        }
                         if let Some(merge_target) = operation.merge_target() {
                             dependencies.push(merge_target);
                             if merge_target.entity_kind != EntityKind::Vertex
@@ -3752,6 +4077,97 @@ impl Step {
             return Ok(Constructor::Mechanical(operation));
         }
         match &self.action {
+            Action::PlaneCappedProfile { params } => {
+                model(params.check_structure())?;
+                let points = |points: &[[Scalar; 2]]| {
+                    points
+                        .iter()
+                        .map(|v| Ok([v[0].evaluate_f64(p)?, v[1].evaluate_f64(p)?]))
+                        .collect::<Result<Vec<_>>>()
+                };
+                let plane = |v: &[Scalar; 3]| -> Result<[f64; 3]> {
+                    Ok([
+                        v[0].evaluate_f64(p)?,
+                        v[1].evaluate_f64(p)?,
+                        v[2].evaluate_f64(p)?,
+                    ])
+                };
+                let resolved = mesh_model::plane_capped_profile::Params {
+                    outer: points(&params.outer)?,
+                    holes: params
+                        .holes
+                        .iter()
+                        .map(|h| {
+                            Ok(mesh_model::plane_capped_profile::Hole {
+                                name: h.name.clone(),
+                                points: points(&h.points)?,
+                            })
+                        })
+                        .collect::<Result<Vec<_>>>()?,
+                    lower: plane(&params.lower)?,
+                    upper: plane(&params.upper)?,
+                    coordinate_bound: params.coordinate_bound.evaluate_f64(p)?,
+                    max_rounding_error: params.max_rounding_error.evaluate_f64(p)?,
+                    material: params.material,
+                    cap_triangulation: params.cap_triangulation,
+                };
+                Ok(Constructor::Mechanical(Operation::IndexedSurface {
+                    params: Box::new(model(resolved.lower())?),
+                }))
+            }
+            Action::SeparableHeightGrid { params } => {
+                model(params.check_structure())?;
+                let resolve = |values: &[Scalar]| {
+                    values
+                        .iter()
+                        .map(|v| v.evaluate_f64(p))
+                        .collect::<Result<Vec<_>>>()
+                };
+                let resolved = mesh_model::separable_height_grid::Params {
+                    x: resolve(&params.x)?,
+                    y: resolve(&params.y)?,
+                    f: resolve(&params.f)?,
+                    g: resolve(&params.g)?,
+                    base: params.base.evaluate_f64(p)?,
+                    bottom: params.bottom.evaluate_f64(p)?,
+                    coordinate_bound: params.coordinate_bound.evaluate_f64(p)?,
+                    max_rounding_error: params.max_rounding_error.evaluate_f64(p)?,
+                    material: params.material,
+                };
+                Ok(Constructor::Mechanical(Operation::IndexedSurface {
+                    params: Box::new(model(resolved.lower())?),
+                }))
+            }
+            Action::IndexedSurface { params } => {
+                model(params.check_structure())?;
+                let positions = params
+                    .positions
+                    .iter()
+                    .map(|q| {
+                        Ok([
+                            q[0].evaluate_f64(p)?,
+                            q[1].evaluate_f64(p)?,
+                            q[2].evaluate_f64(p)?,
+                        ])
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                Ok(Constructor::Mechanical(Operation::IndexedSurface {
+                    params: Box::new(mesh_model::indexed_surface::Params {
+                        positions,
+                        faces: params.faces.clone(),
+                        face_groups: params.face_groups.clone(),
+                        vertex_groups: params.vertex_groups.clone(),
+                        coordinate_bound: params.coordinate_bound.evaluate_f64(p)?,
+                        max_rounding_error: params.max_rounding_error.evaluate_f64(p)?,
+                        material: params.material,
+                    }),
+                }))
+            }
+            Action::SampledSurface { params } => {
+                Ok(Constructor::Mechanical(Operation::SampledSurface {
+                    params: Box::new(crate::program_sampled_surface::compile(params, p)?),
+                }))
+            }
             Action::ClosedSweepResources {
                 curve,
                 profile,
@@ -3777,6 +4193,10 @@ impl Step {
                 path,
                 profile,
                 up,
+                endpoint_frames,
+                station_frames,
+                start_tangent,
+                end_tangent,
                 capped,
                 material,
             } => Ok(Constructor::Mechanical(crate::program_paths::sweep(
@@ -3785,10 +4205,15 @@ impl Step {
                 path,
                 profile,
                 up,
+                *endpoint_frames,
+                *station_frames,
+                start_tangent.as_ref(),
+                end_tangent.as_ref(),
                 *capped,
                 *material,
             )?)),
             Action::SweepResources {
+                side_v_policy,
                 curve,
                 profile,
                 spans,
@@ -3797,7 +4222,15 @@ impl Step {
                 material,
             } => Ok(Constructor::Mechanical(Operation::MultiSweep {
                 params: crate::program_resources::sweep(
-                    p, &self.name, curve, profile, spans, up, *capped, *material,
+                    p,
+                    &self.name,
+                    curve,
+                    profile,
+                    spans,
+                    up,
+                    *capped,
+                    *material,
+                    *side_v_policy,
                 )?,
             })),
             Action::AppendProfileResource { profile } => {
@@ -4020,6 +4453,10 @@ impl Step {
                 segments: *segments,
             },
             Action::RetopoDrawQuad { .. }
+            | Action::PlaneCappedProfile { .. }
+            | Action::SeparableHeightGrid { .. }
+            | Action::IndexedSurface { .. }
+            | Action::SampledSurface { .. }
             | Action::AppendProfile { .. }
             | Action::GameConnect { .. }
             | Action::GameSurface { .. }
@@ -4042,6 +4479,10 @@ impl Step {
             | Action::TwoRailSweepResources { .. }
             | Action::OpenSectionSweepResources { .. }
             | Action::VariableOpenSweepResources { .. }
+            | Action::DefineClothoid { .. }
+            | Action::DefineCatenary { .. }
+            | Action::DefineArc { .. }
+            | Action::DefineHelix { .. }
             | Action::DefinePath { .. }
             | Action::SampleCurvePath { .. }
             | Action::DerivePath { .. }
@@ -4059,6 +4500,7 @@ impl Step {
             | Action::MechanicalFeature { .. }
             | Action::Body { .. }
             | Action::BooleanBody { .. }
+            | Action::AttributedBooleanBody { .. }
             | Action::Edit { .. }
             | Action::DefineComponent { .. }
             | Action::Loft { .. }
@@ -4092,6 +4534,9 @@ impl Step {
                 matrix,
                 offset,
                 material,
+            }
+            | Action::AttributedBooleanBody {
+                mode, body, matrix, offset, material,
             } => {
                 let content = bodies
                     .get(body)
@@ -4138,10 +4583,18 @@ impl Step {
                         }
                     })
                     .collect();
-                Operation::BooleanSolid {
-                    kind: *mode,
-                    operand: Box::new(operand),
-                    operand_roles,
+                if matches!(self.action, Action::AttributedBooleanBody { .. }) {
+                    Operation::AttributedBooleanSolid {
+                        kind: *mode,
+                        operand: Box::new(operand),
+                        operand_roles,
+                    }
+                } else {
+                    Operation::BooleanSolid {
+                        kind: *mode,
+                        operand: Box::new(operand),
+                        operand_roles,
+                    }
                 }
             }
             Action::Edit { target, operation } => {
@@ -4163,6 +4616,21 @@ impl Step {
                 crate::program_quad_bevel_route::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_detail_graph::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_profile_graph::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_edge_path_sweep::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_mirror_weld::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_cap_boundary_region::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_perforated_region_extrude::bind(
+                    operation,
+                    &mut compiled,
+                    c,
+                    &self.name,
+                )?;
+                crate::program_stitch_boundary_loops::bind(
+                    operation,
+                    &mut compiled,
+                    c,
+                    &self.name,
+                )?;
                 crate::program_quad_profile_network::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_profile_network_blended::bind(
                     operation,
@@ -4388,6 +4856,20 @@ impl Step {
                         _ => unreachable!("pin target only exists on pin operations"),
                     }
                 }
+                if let Edit::ConnectVertexPath { vertices } = operation {
+                    let mut names = Vec::with_capacity(vertices.len());
+                    for (index, vertex) in vertices.iter().enumerate() {
+                        let selected = vertex
+                            .resolve(c, &self.name)
+                            .map_err(|e| attach_step(&self.name, e))?;
+                        let name = format!("vertex_path:{}:{index}", self.name);
+                        c.selections.insert(name.clone(), selected);
+                        names.push(name);
+                    }
+                    if let SelectionOperation::ConnectVertexPath { vertices } = &mut compiled {
+                        *vertices = names;
+                    }
+                }
                 if let Some(side) = operation.rip_target() {
                     let selected = side
                         .resolve(c, &self.name)
@@ -4411,6 +4893,10 @@ impl Step {
                     c.selections.insert(target_name.clone(), selected);
                     if let SelectionOperation::MergeVertices {
                         target: crate::mesh_edit::MergeTarget::Vertex { selection },
+                    }
+                    | SelectionOperation::CollapseEdgeTo {
+                        target: crate::mesh_edit::MergeTarget::Vertex { selection },
+                        ..
                     } = &mut compiled
                     {
                         *selection = target_name;

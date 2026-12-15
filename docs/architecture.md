@@ -23,6 +23,13 @@ construct positions and corners; actual output is read back and validated before
 publication. There is no implicit CPU executor fallback. Retained GPU snapshots can
 reuse source buffers, but the document does not keep an entire edit sequence resident.
 Ordered maps and full snapshots implement storage/history today.
+[Placement-only subassembly edits](incremental-placement.md) additionally reuse a
+current-document preparation: immutable prototypes/group definitions and unchanged
+root subtrees. It is cleared or replaced when current state changes and is absent
+from native/history snapshots. [Parameter-only updates](incremental-parameters.md)
+reuse this proof only when evaluated changes are confined to group-pattern consumers;
+other changed consumers take full regeneration. This is not general incremental
+mesh regeneration.
 
 A separate triangle prototype implements resident edge splits, shared face patches,
 parallel dependent branches, incidence lookup, candidate scoring and winner-only

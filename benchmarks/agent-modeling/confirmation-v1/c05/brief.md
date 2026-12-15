@@ -1,0 +1,5 @@
+# c05 — Rounded creature hood surface
+
+Make one open rounded creature hood/head surface, without thickness or separate eyes/accessories. The neck opening points toward +Z. Use angular surface coordinates 0<=t<2*pi, 0.22<=p<=pi: X=0.25*sin(p)*cos(t) + sign(cos(t))*0.015*sin(p)^4*cos(t)^4; Y=0.20*sin(p)*sin(t); Z=0.35*cos(p). Close the rounded pole at p=pi; leave the small neck ring at p=0.22 open. Cheeks swell symmetrically near +/-X. The result is one connected disk with exactly one boundary loop, outward facing. Smooth shape is required, exact parameter sampling is not. Maximum 10,000 exported triangles. Bounds and bidirectional physical surface tolerance: 0.003 m.
+
+Follow the common delivery contract supplied by the supervisor: metres, right-handed Z-up, one connected triangulated `model.obj` and editable native artifact. Native polygons and any construction method are allowed. No materials or UV work is requested. Preserve the stated frame. Surface tolerance includes approximation error; use enough geometry to meet it.

@@ -1,0 +1,60 @@
+[
+  {
+    "adapter": null,
+    "backend": "explicit-reference",
+    "before": "7ef8f9f4a20c531f257b071b34bfff76e3d4d02cb273bd6156800602f5c1c1ac",
+    "trials": [
+      [
+        "overlap",
+        false,
+        "geometric_intersection"
+      ],
+      [
+        "longer",
+        true,
+        null
+      ],
+      [
+        "swap",
+        false,
+        "program_failed"
+      ]
+    ],
+    "change": 0.1773220747889023,
+    "accepted_change": 0.008561903318684649,
+    "after": "00d008b9507d75361f7c056f4751d89773cfbd937b2e76d392fe290255b32194",
+    "reopened_edit": "e4b222b58e89c63cbd79468c1b82c8a7e6c57aad3028229e07c8d0b6f54cef46"
+  },
+  {
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "before": "7ef8f9f4a20c531f257b071b34bfff76e3d4d02cb273bd6156800602f5c1c1ac",
+    "trials": [
+      [
+        "overlap",
+        false,
+        "geometric_intersection"
+      ],
+      [
+        "longer",
+        true,
+        null
+      ],
+      [
+        "swap",
+        false,
+        "program_failed"
+      ]
+    ],
+    "change": 0.1773220747889023,
+    "accepted_change": 0.008561903318684649,
+    "after": "00d008b9507d75361f7c056f4751d89773cfbd937b2e76d392fe290255b32194",
+    "reopened_edit": "e4b222b58e89c63cbd79468c1b82c8a7e6c57aad3028229e07c8d0b6f54cef46"
+  }
+]

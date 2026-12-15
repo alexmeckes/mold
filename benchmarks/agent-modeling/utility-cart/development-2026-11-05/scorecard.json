@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "trial": "utility-cart-sdk",
+  "model": "gpt-6.1-sol",
+  "pairs": 1,
+  "kernel_binary_sha256": "27cf2d8bf42b2ba87128965d0e2697d404371545613d2afeb4db984cc801a38e",
+  "grader_sha256": "1aba015d44a8f25c0b3fcae85766807038a4a7dd559a49e5ef73b83982b4d842",
+  "arms": {
+    "kernel": {
+      "initial": {
+        "usage": {
+          "started_utc": "2026-11-05T15:10:20.866Z",
+          "tool_calls": 9,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 378935,
+            "cached_input_tokens": 354304,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3195,
+            "reasoning_output_tokens": 228,
+            "total_tokens": 382130
+          },
+          "submitted_utc": "2026-11-05T15:11:56.623Z",
+          "elapsed_seconds": 95.798,
+          "tool_wait_seconds": 3.327
+        },
+        "passed": true,
+        "triangles": 84,
+        "pieces": 7,
+        "reopened_oriented_triangles_equal": true,
+        "hashes": {
+          "model.mesh.json": "a39a057fd2d7d8a7e1abdec7d4b659d61bcb64686cc9bc3aa8b90312d245a2b3",
+          "model.glb": "99495c3a3e7236b786f26bd239729dce0fa05364616367146903f3d9b11c026a"
+        }
+      },
+      "revised": {
+        "usage": {
+          "started_utc": "2026-11-05T15:13:02.259Z",
+          "tool_calls": 3,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 203840,
+            "cached_input_tokens": 201216,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 937,
+            "reasoning_output_tokens": 51,
+            "total_tokens": 204777
+          },
+          "submitted_utc": "2026-11-05T15:13:31.789Z",
+          "elapsed_seconds": 29.53,
+          "tool_wait_seconds": 1.587
+        },
+        "passed": true,
+        "triangles": 84,
+        "pieces": 7,
+        "reopened_oriented_triangles_equal": true,
+        "hashes": {
+          "model.mesh.json": "a6ec881814ee5b3f15a503003c5f1f21d0c7fd1d1a408a781020d0f60fe75780",
+          "model.glb": "891141638f603d7189a2f3f1bb86daf00866e7cedaf98446824b75e5b68a438f"
+        }
+      }
+    },
+    "blender": {
+      "initial": {
+        "usage": {
+          "started_utc": "2026-11-05T15:11:38.655Z",
+          "tool_calls": 4,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 136433,
+            "cached_input_tokens": 132352,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2320,
+            "reasoning_output_tokens": 384,
+            "total_tokens": 138753
+          },
+          "submitted_utc": "2026-11-05T15:12:43.167Z",
+          "elapsed_seconds": 64.567,
+          "tool_wait_seconds": 2.8
+        },
+        "passed": true,
+        "triangles": 84,
+        "pieces": 7,
+        "reopened_oriented_triangles_equal": true,
+        "hashes": {
+          "model.blend": "12dd6282779fd4f511f98ce51e7d5df0cd3f791567961dfffcec8b4716a91af0",
+          "model.glb": "e05fb36431ec718bcd6f578bfe6f2b6b8afa490cabaa89aa570a9db0ca9ece63"
+        }
+      },
+      "revised": {
+        "usage": {
+          "started_utc": "2026-11-05T15:13:50.585Z",
+          "tool_calls": 2,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 90469,
+            "cached_input_tokens": 88704,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 678,
+            "reasoning_output_tokens": 0,
+            "total_tokens": 91147
+          },
+          "submitted_utc": "2026-11-05T15:14:14.861Z",
+          "elapsed_seconds": 24.277,
+          "tool_wait_seconds": 1.242
+        },
+        "passed": true,
+        "triangles": 84,
+        "pieces": 7,
+        "reopened_oriented_triangles_equal": true,
+        "hashes": {
+          "model.blend": "b3aaeac05e676cdf50bb3f36e80531ab84f8a84db173ef7e55fa1f5bf5e5ba5d",
+          "model.glb": "58373afd1498a6a803a0ad4654a35143f8030f6c782dc1a44e22fb31a5c1fea1"
+        }
+      }
+    }
+  }
+}

@@ -593,3 +593,53 @@ fn conservative_collapse_rejects_surviving_triangle_inversion() {
         .0;
     assert!(plan(&split, &Operation::EdgeCollapse { edge }).is_err());
 }
+
+#[test]
+fn topology_edge_and_corner_tables_keep_ordered_rejections() {
+    let source = box_mesh();
+    let face_id = *source.faces.keys().next().unwrap();
+    let mut mesh = source.clone();
+    for edge in mesh.edges.values_mut() {
+        edge.vertices.reverse();
+    }
+    validate_topology(&mesh).unwrap();
+
+    // A malformed face must reject before the missing edge is inspected.
+    mesh.edges.pop_first();
+    let original = mesh.faces[&face_id].vertices.clone();
+    for a in 0..original.len() {
+        for b in a + 1..original.len() {
+            let mut corners = original.clone();
+            corners[b] = corners[a];
+            mesh.faces.get_mut(&face_id).unwrap().vertices = corners;
+            let err = validate_topology(&mesh).unwrap_err().to_string();
+            assert!(err.contains("repeated polygon vertex"), "{err}");
+        }
+    }
+    mesh.faces.get_mut(&face_id).unwrap().vertices = original;
+    let err = validate_topology(&mesh).unwrap_err().to_string();
+    assert!(err.contains("edge table does not match polygon boundaries"), "{err}");
+
+    let first = mesh.edges.first_key_value().unwrap().1.vertices;
+    let last = *mesh.edges.last_key_value().unwrap().0;
+    mesh.edges.get_mut(&last).unwrap().vertices = [first[1], first[0]];
+    let err = validate_topology(&mesh).unwrap_err().to_string();
+    assert!(err.contains("invalid edge metadata"), "{err}");
+}
+
+#[test]
+fn public_evaluation_validates_the_supplied_recipe_source() {
+    let source = box_mesh();
+    let op = Operation::SetMaterial {
+        faces: source.faces.keys().copied().collect(),
+        material: 12,
+    };
+    let mut recipe = plan(&source, &op).unwrap();
+    let isolated = VertexId(recipe.source.next_id);
+    recipe.source.next_id += 1;
+    recipe.source.vertices.insert(isolated, [3., 2., 1.]);
+    let reason = validate(&recipe.source).unwrap_err().to_string();
+    assert!(reason.contains("isolated vertex"), "{reason}");
+    assert_eq!(evaluate_reference(&recipe).unwrap_err().to_string(), reason);
+    assert_eq!(plan(&recipe.source, &op).unwrap_err().to_string(), reason);
+}

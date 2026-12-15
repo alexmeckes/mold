@@ -1,0 +1,34 @@
+{
+  "explicit-reference": {
+    "source_volume": "2509/96",
+    "source_top_triangles": 26,
+    "named_edges": {
+      "sensor": 4,
+      "coolant": 4
+    },
+    "legacy": "operation 0: unsupported operation: quad junction must retain exactly one oriented disk boundary",
+    "missing": "operation 0: unsupported operation: perforated extrusion needs exactly one outer rim and every declared inner cycle",
+    "misowned": "operation 0: invalid model: perforated extrusion named inner rims overlap",
+    "result_volume": "3133/96",
+    "volume_gain": "13/2",
+    "both_named_walls_hit": true,
+    "both_apertures_open": true,
+    "outer_wall_hit": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "source_volume": "2509/96",
+    "source_top_triangles": 26,
+    "named_edges": {
+      "sensor": 4,
+      "coolant": 4
+    },
+    "legacy": "operation 0: unsupported operation: quad junction must retain exactly one oriented disk boundary",
+    "missing": "operation 0: unsupported operation: perforated extrusion needs exactly one outer rim and every declared inner cycle",
+    "misowned": "operation 0: invalid model: perforated extrusion named inner rims overlap",
+    "result_volume": "3133/96",
+    "volume_gain": "13/2",
+    "both_named_walls_hit": true,
+    "both_apertures_open": true,
+    "outer_wall_hit": true
+  }
+}

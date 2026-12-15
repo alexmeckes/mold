@@ -1,0 +1,29 @@
+{
+  "seed": 62061109,
+  "order": [
+    {
+      "case": "c06",
+      "first_tool": "kernel"
+    },
+    {
+      "case": "c01",
+      "first_tool": "blender"
+    },
+    {
+      "case": "c02",
+      "first_tool": "kernel"
+    },
+    {
+      "case": "c05",
+      "first_tool": "blender"
+    },
+    {
+      "case": "c03",
+      "first_tool": "kernel"
+    },
+    {
+      "case": "c04",
+      "first_tool": "blender"
+    }
+  ]
+}

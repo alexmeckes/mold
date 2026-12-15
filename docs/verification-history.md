@@ -1,5 +1,225 @@
 # Recorded verification
 
+The [paired authoring follow-up](../benchmarks/agent-modeling/astra-verified-edits/results/README.md)
+records 96 accepted revisions on the updated CPU reference build and Blender
+5.1.1. All six scores reproduced from the saved files and clocks.
+
+The [batch editing trial](../benchmarks/agent-modeling/astra-first-edit/results/README.md)
+records 144 accepted revisions across two SDKs and Blender. The subsequent
+[verification replay](../benchmarks/agent-modeling/edit-verification/README.md)
+compares full and compact discovery with the same Rust binary and quality
+checks. All 48 matched revisions retained the same meshes after switching
+between the CPU reference executor and Apple M5 Pro Metal in both orders.
+
+The [UV policy report](../artifacts/uv-quality-policy/README.md) records 14 CPU
+model tests, three reference CLI tests and five Python transport tests. A named
+panel fails explicit anisotropy/atlas limits despite correct density, then passes
+the unchanged policy after UV reprojection. Geometry and other attributes remain
+unchanged; native roundtrip and the reopened report are exact. Assessments preserve
+document state/history. GPU, visual and performance checks were not run.
+
+The [saved GLB fidelity report](../artifacts/saved-glb-fidelity/README.md) records
+14 CPU model tests, five reference CLI tests and 15 Python transport tests.
+Read-only verification accepts the retained textured panel with reports identical
+to its pre-write checks. UV, roughness and PNG corruptions all pass the generic
+geometry check but fail owned fidelity. Input files, source/history and retained
+hashes stay unchanged. A CLI diagnostic-field test correction is recorded. GPU,
+visual and performance checks were not run.
+
+The [embedded PNG export report](../artifacts/embedded-png-export/README.md)
+records 14 CPU model tests, four reference CLI tests and ten Python transport
+tests. Explicit texture inputs are validated in Rust, embedded unchanged and
+checked through their material bindings before publication. The frozen panel
+exports two triangles and one PNG with zero fidelity mismatches; geometry and
+independent quality/attribute reports match the previous run exactly. Default
+untextured export remains byte-identical. Invalid inputs and image substitutions
+reject. A workflow-driver field-access correction is recorded in the evidence.
+GPU, visual and performance checks were not run.
+
+The [tangent/PBR fidelity report](../artifacts/tangent-pbr-fidelity/README.md)
+records 15 CPU model tests, three reference CLI tests and nine Python transport
+tests. The owned export gate now checks exact tangent vec4s/compatibility markers,
+PBR factors/alpha semantics and texture URI bindings. Focused tests reject altered
+frames, material values and texture references while preserving mirrored UVs and
+explicit degenerate-UV fallback. The frozen panel has zero mismatches and identical
+GLB bytes and independent quality reports. Texture pixels/packaging, independent
+MikkTSpace certification and visual quality remain outside scope. GPU, visual and
+performance checks were not run.
+
+The [owned GLB fidelity report](../artifacts/glb-fidelity/README.md) records 13
+CPU model tests, three reference CLI tests and nine Python transport tests.
+The frozen panel passes exact encoded attribute/material/layout checks with six
+checked corners and zero mismatches; GLB bytes and existing independent reports
+remain identical to the prior run. Deliberate attribute corruption, signed-zero
+changes, missing channels, material swaps and scene drift are rejected. Failed
+fidelity withholds bytes. GPU, visual and performance checks were not run.
+
+The [optional triangle-stage pipeline report](../artifacts/flip-quality-pipeline/README.md)
+records 28 model tests, three CPU reference CLI tests and seven Python transport
+tests. With the frozen panel and identical quality limits, collapse-first repair
+fails at the two-triangle floor while one opt-in flip permits accepted LOD and
+GLB export. Vertex positions and source document remain unchanged. Independent
+post-roundtrip Rust quality/attribute reports and the saved GLB check match the
+returned reports. GPU, visual and performance checks were not run.
+
+The [count-preserving triangle repair report](../artifacts/triangle-quality-repair/README.md)
+records 16 model tests, one CLI test and four Python transport tests. The frozen
+skewed panel passes its authored policy after one planar flip at unchanged vertex
+and triangle counts. Initial/final quality and protected-attribute reports equal
+independent Rust inspections after native roundtrip. Tests cover exact affine
+fields, protected edges, nonplanar rejection, no-op, deterministic work bounds
+and global quality plateaus. GPU and visual checks were not run.
+
+The [quality-gated GLB export report](../artifacts/quality-lod-export/README.md)
+records nine focused model tests, one CLI integration test and seven Python
+transport tests. Both frozen assets export at their exact targets under unchanged
+quality limits; saved-file checks exactly equal the in-memory pre-write checks.
+The CLI test covers rejected exports, stale revisions, existing files and
+symlinks, temporary cleanup, and unchanged source/history. GPU and visual checks
+were not run.
+
+The [quality-gated LOD pipeline](../artifacts/quality-lod-pipeline/README.md)
+records 23 focused model tests, one CLI test and three Python transport tests.
+Its single Rust command accepts the frozen housing at 324 triangles after repair
+and the pod at 180, with unchanged limits. Final original-reference quality and
+protected-attribute reports equal independent post-roundtrip Rust inspections.
+Controlled regression cases reject cumulative drift, protected-field damage and
+non-exact targets. GPU, visual and full-workspace checks were not run.
+
+The [source quality repair report](../artifacts/quality-repair/README.md) records
+49 focused model tests, one read-only/revision/discovery CLI test, and the frozen
+pod/housing repair-to-LOD workflow. The housing reaches a full quality pass at
+376 triangles using three atomic three-edge groups, then a guarded LOD reaches
+324. Both final assets pass the original-reference screen and exact protected
+attribute/native checks. Visual and GPU checks were not run.
+
+The [whole-surface LOD guard report](../artifacts/lod-surface-guards/README.md)
+records 42 focused CPU tests and a three-policy comparison on the frozen pod
+and housing. The guarded pod reaches 180 triangles and passes all unchanged
+screen limits; the housing guard rejects pre-existing source shape violations.
+Protected fields and native roundtrips are exact, and the guard report equals
+an independent post-roundtrip inspection. GPU and visual checks were not run.
+
+The [LOD fidelity comparison](../artifacts/lod-fidelity/README.md) records 34
+focused CPU tests and two equal-count pod/housing comparisons with exact
+protected fields and native roundtrips. Local normal and UV metrics improve,
+but the pod still fails the unchanged distance screen; legacy defaults remain.
+Visual review was unavailable because browser access was disabled. No GPU or
+performance claim is made.
+
+The [incremental parameter report](incremental-parameters.md) records 79 focused
+tests and a 22-request-per-executor CPU/Metal spacing/count workflow with exact
+hierarchy agreement. Paired benchmarks change derived spacing and grow 61→71
+modules, preserving source documents, unrelated placements and native histories.
+One test's incorrect warm/full diagnostic-parity expectation was corrected after
+an old/new executable oracle confirmed both legacy error orders; production code
+stayed frozen. Scoped formatting passes. Full workspace tests and Clippy were not
+run; cold costs are separate from warm medians.
+
+The [incremental placement report](incremental-placement.md) records 98 focused
+integration tests, the two repaired native capability unit tests, and a 17-request
+CPU/Metal placement-and-snap recovery workflow with exact hierarchy agreement.
+Paired 3/61-module benchmarks preserve complete results, native histories and
+unrelated source/placement data across nine edits. Cold calls and live RSS are
+reported separately from warm medians. Source hashes stayed frozen; scoped
+formatting passed. No full workspace or Clippy run was performed.
+
+The [runtime performance report](mesh-runtime-performance.md) records 157 focused
+integration tests, 12 spatial unit tests and exact CPU/Metal smoke agreement.
+Paired old/new executables preserve complete results across 21 asset-operation and
+10 processing cases, including GLB/native bytes and materialized remesh outputs.
+The unchanged document library-test target fails compilation on missing `json!`
+imports; the newly built model tests ran directly. Scoped formatting passes with
+pre-existing module ordering preserved. Full workspace tests and Clippy were not
+run. The report retains initial probe/build issues separately from accepted timing.
+Optimization was explicitly authorized for this pass; historical entries below
+retain their original scope.
+
+The [subassembly report](../artifacts/subassemblies/README.md) records 79 focused
+Rust tests and a first-attempt 69-request CPU reference three-hatch workflow.
+Shared dimensions and clip counts update all three nested modules; one service
+copy moves independently through a socket offset. Four source meshes support
+31→43 leaves; unchanged clip/wall sources, structured preview paths, independent
+geometry, selected clearances, GLB hierarchy and native recovery pass. An earlier
+closed-pattern checkpoint resaves byte-exactly, and the six-request guide example
+passes. Root reviewed exported geometry at shared camera/scale. Review corrections
+preceded the build; subsequent changes were CLI-test formatting only. No actual
+GPU, full-workspace or performance suite ran; optimization remains paused.
+
+The [closed-loop asset-pattern report](../artifacts/closed-asset-patterns/README.md)
+records 65 focused Rust tests and one first-attempt 82-request CPU reference
+oval-hatch workflow. A single width/height/count/physical-offset edit regenerates
+the plate and seal, while eight→twelve clips preserve their source exactly.
+Independent geometry, all cyclic station gaps, selected last/first and clip/seal
+clearances, shared GLB meshes, preview isolation and native recovery pass.
+An actual earlier surface-attachment checkpoint resaves byte-exactly, and the
+three-request guide example passes. Review caught and guarded a wrapped-distance
+round-to-endpoint case before the build; its regression passes. No source changed
+during verification. Root inspected exported geometry at a shared camera/scale.
+No actual GPU, full-workspace or performance suite ran; optimization stays paused.
+
+The [surface-driven asset report](../artifacts/surface-asset-attachments/README.md)
+records 52 focused Rust tests and one first-attempt 90-request CPU reference
+curved-cover workflow. Six reusable fasteners and a socket-mounted bracket follow
+the target bow edit while their source meshes, IDs and revisions remain exact.
+Independent contact/barycentric/frame/geometry checks, selected clearances,
+preview isolation, shared GLB meshes and native recovery pass. A real earlier
+curve-pattern checkpoint resaves byte-exactly, and the four-request guide example
+passes. The initial CLI test incorrectly compared the enclosing asset revision
+across publication; its test-only correction checks the advancing asset revision
+and unchanged part revision separately. Initial and corrected logs are retained;
+engine code, fixture and numeric gates were unchanged. Root reviewed exported
+geometry at a shared camera/scale. No GPU, full-workspace or performance suite ran.
+
+The [curve-following asset-pattern report](../artifacts/curve-asset-patterns/README.md)
+records 39 unique focused Rust tests and the corrected 75-request CPU reference
+railing workflow. A shared bend/spacing edit regenerates the rail and changes
+five→seven posts while preserving the post source exactly. Independent sampled
+stations, geometry, selected gaps, shared export meshes, preview isolation and
+native recovery pass. An actual older pattern checkpoint resaves byte-exactly.
+The initial tamper-test checksum and redundant exact-axis workflow assertion
+failed; both verification-only corrections and failed logs are retained. Engine
+code, authored geometry and frozen tolerances were unchanged by those corrections.
+Root reviewed exported geometry at a shared camera/scale, including the intended
+post/rail gap. No actual GPU, full-workspace or performance suite ran.
+
+The [local asset-pattern report](../artifacts/asset-patterns/README.md) records
+33 unique focused Rust tests and one explicit CPU reference vent workflow.
+Width/count/tilt changes preserve fixed sources and share one louver export mesh;
+selected clearance, preview isolation, undo/redo and native recovery pass. An older
+parameterized-building checkpoint loads/resaves byte-exactly. The initial native
+capability error lost its required names; the diagnostic was restored and its
+focused rerun passes. No guard or tolerance changed. No actual GPU, full workspace
+or performance suite ran; optimization remains paused.
+
+The [parametric local-assets report](../artifacts/parametric-assets/README.md)
+records 19 unique focused Rust tests and one explicit CPU reference building
+workflow. Shared width/height edits preserve eight source documents exactly,
+regenerate five sources and move three instances, including a snapped cornice.
+Preview, invalid-candidate rollback, undo/redo and native reopen pass. A real older
+checkpoint loads/resaves byte-exactly. Initial CLI fixture conflicts and their
+test-only correction are retained; no guard or tolerance was relaxed. No actual
+GPU, full workspace or performance suite ran for this asset-orchestration change.
+
+The [local-parts report](../artifacts/local-parts/README.md) records 14 unique
+focused Rust tests (4 model, 7 document, 3 CLI), an executed JSONL example and
+independent-source building/creature workflows. The creature passes on explicit
+CPU reference and Apple M5 Pro / Metal with exact final meshes and GLB bytes.
+The building passes authored dimensions, isolated height edits and native recovery;
+its old-staged-artifact comparison remains failed at the unchanged `1e-5` gate.
+Initial test assertions and workflow failures remain in the archive with corrected
+reruns and the coordinate diagnosis. No full workspace or performance suite ran;
+optimization remains paused.
+
+The [three practical asset trials](../artifacts/asset-modeling-trials/README.md)
+record a vented housing, an editable door/window module and a creature head on
+explicit CPU reference execution. Geometry and native recovery pass within each
+reported scope; building/head overlap uses separate assembly parts, and the
+housing's original export precision gate remains failed. Retained reports include
+all initial rejections, client corrections and rendered export review. Focused
+API checks accompany clearer assembly routing and constructor discovery;
+optimization remains paused.
+
 The [precise solid-union report](../artifacts/precise-solid-union/README.md)
 records a small two-state angled bracket on explicit CPU reference and Apple M5
 Pro / Metal. Both states produce exactly matching meshes, fields and GLBs, one

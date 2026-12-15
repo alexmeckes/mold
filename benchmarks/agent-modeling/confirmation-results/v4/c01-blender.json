@@ -1,0 +1,215 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T20:47:05.429Z",
+      "tool_calls": 6,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 191633,
+        "cached_input_tokens": 187520,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2376,
+        "reasoning_output_tokens": 269,
+        "total_tokens": 194009
+      },
+      "submitted_utc": "2026-11-05T20:48:00.295Z",
+      "elapsed_seconds": 54.949,
+      "tool_wait_seconds": 6.272
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 54.949,
+    "grade": {
+      "case": "c01",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 18,
+        "triangles": 32,
+        "euler": 2,
+        "volume_m3": 0.018387,
+        "surface_area_m2": 0.6681124497463168
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 8.662684953848441e-17,
+        "target_to_export": 7.759955708496826e-17
+      },
+      "surface_probe_counts": [
+        582,
+        582
+      ],
+      "occupancy_probes": 590
+    },
+    "native_reexport_grade": {
+      "case": "c01",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 18,
+        "triangles": 32,
+        "euler": 2,
+        "volume_m3": 0.018387,
+        "surface_area_m2": 0.6681124497463168
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 8.662684953848441e-17,
+        "target_to_export": 7.759955708496826e-17
+      },
+      "surface_probe_counts": [
+        582,
+        582
+      ],
+      "occupancy_probes": 590,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "236bc2d7dfc1203872c9fab5734dde8e107d597702f1b1e30896a3dbea0a660d",
+      "model.obj": "c9badfa9071f4bece6c9b9aa17b65ac103a2c0a3e4dffa0daeb74b5cc11df061",
+      "initial-reopened.obj": "c9badfa9071f4bece6c9b9aa17b65ac103a2c0a3e4dffa0daeb74b5cc11df061"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T20:48:11.256Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 153579,
+        "cached_input_tokens": 133632,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2070,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 155649
+      },
+      "submitted_utc": "2026-11-05T20:48:50.663Z",
+      "elapsed_seconds": 39.405,
+      "tool_wait_seconds": 4.08
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 39.405,
+    "grade": {
+      "case": "c01",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 18,
+        "triangles": 32,
+        "euler": 2,
+        "volume_m3": 0.020979,
+        "surface_area_m2": 0.7468976010912988
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 9.01632683878555e-17,
+        "target_to_export": 1.0221956111222494e-16
+      },
+      "surface_probe_counts": [
+        632,
+        634
+      ],
+      "occupancy_probes": 592
+    },
+    "native_reexport_grade": {
+      "case": "c01",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 18,
+        "triangles": 32,
+        "euler": 2,
+        "volume_m3": 0.020979,
+        "surface_area_m2": 0.7468976010912988
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 9.01632683878555e-17,
+        "target_to_export": 1.0221956111222494e-16
+      },
+      "surface_probe_counts": [
+        632,
+        634
+      ],
+      "occupancy_probes": 592,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "b1f2e55a49409869e63d49dffe8a95bfb26356c00c86b26a73e6625421738162",
+      "revised.obj": "988648cbeba939403d2539b12d7a391e4298eb03e5a1ed28ff9c3ec489dd6415",
+      "revised-reopened.obj": "988648cbeba939403d2539b12d7a391e4298eb03e5a1ed28ff9c3ec489dd6415"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "IntegralHatchet": {
+          "vertices": 18,
+          "polygons": 11,
+          "connectivity": "bf2b6da2fec58b8c994acba6081a71a65e5c4d0278b0c9d0d7f7a215c674ab86",
+          "positions": "3504c9a7441e5484576ac709a293c2b5e7747595e28d207c7a85ea3e033a4619",
+          "data": "IntegralHatchetMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 18,
+            "polygons": 11,
+            "connectivity": "bf2b6da2fec58b8c994acba6081a71a65e5c4d0278b0c9d0d7f7a215c674ab86",
+            "positions": "3504c9a7441e5484576ac709a293c2b5e7747595e28d207c7a85ea3e033a4619"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'Ordered XZ profile extruded uniformly along Y'",
+            "profile_xz": "'[[-0.06, 0], [0.06, 0], [0.06, 0.68], [0.36, 0.74], [0.36, 0.99], [0.06, 0.91], [-0.17, 0.91], [-0.17, 0.72], [-0.06, 0.68]]'",
+            "y_min": "-0.045",
+            "y_max": "0.045"
+          }
+        }
+      },
+      {
+        "IntegralHatchet": {
+          "vertices": 18,
+          "polygons": 11,
+          "connectivity": "bf2b6da2fec58b8c994acba6081a71a65e5c4d0278b0c9d0d7f7a215c674ab86",
+          "positions": "9c82abb18fe29394a3dcf0322f4b7707448f885b87c9109d45d63b7a21853c6c",
+          "data": "IntegralHatchetMesh",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 18,
+            "polygons": 11,
+            "connectivity": "bf2b6da2fec58b8c994acba6081a71a65e5c4d0278b0c9d0d7f7a215c674ab86",
+            "positions": "9c82abb18fe29394a3dcf0322f4b7707448f885b87c9109d45d63b7a21853c6c"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction": "'Ordered XZ profile extruded uniformly along Y'",
+            "profile_xz": "'[[-0.06, 0], [0.06, 0], [0.06, 0.68], [0.48, 0.74], [0.48, 0.99], [0.06, 0.91], [-0.17, 0.91], [-0.17, 0.72], [-0.06, 0.68]]'",
+            "y_min": "-0.045",
+            "y_max": "0.045",
+            "revision": "'Blade edge extended from X=0.36 to 0.48 by moving the four existing extrusion vertices'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

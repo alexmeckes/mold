@@ -1,0 +1,6 @@
+{"command":"describe_operation","operation":"mirror","detail":"compact"}
+{"command":"apply","expected_revision":0,"request_id":"half-box","commands":[{"command":"operation","operation":{"kind":"indexed_surface","parameters":{"params":{"positions":[[0,-1,0],[1,-1,0],[1,1,0],[0,1,0],[0,-1,1],[1,-1,1],[1,1,1],[0,1,1]],"faces":[[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[1,2,6,5]],"coordinate_bound":2,"max_rounding_error":0,"material":2}}},"output_prefix":"half"}]}
+{"command":"get_mesh"}
+{"command":"apply","expected_revision":1,"request_id":"mirror-contact","commands":[{"command":"apply_to_target","target":{"source":{"kind":"output","step":"half","role":"faces"},"entity_kind":"face","min_count":5,"max_count":5},"operation":{"kind":"mirror","origin":[0,0,0],"normal":[1,0,0],"keep_original":true},"output_prefix":"mirror"}]}
+{"command":"get_mesh"}
+{"command":"inspect","detail":"compact"}

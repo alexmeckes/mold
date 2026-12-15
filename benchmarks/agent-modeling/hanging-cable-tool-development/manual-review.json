@@ -1,0 +1,149 @@
+{
+  "status": "independent manual recommendations; root owns final adjudication",
+  "development_only": true,
+  "stages": {
+    "rust": {
+      "initial": {
+        "recommended_native_meaningful_editability_pass": true,
+        "recommended_before_handoff_self_check_pass": true,
+        "numerical_passed": true,
+        "protocol_automatic_passed": true,
+        "observed_seconds": 153.633981,
+        "artifact_ready_seconds": 144.254066122,
+        "charged_seconds_recommended": 153.633981,
+        "within_observed_deadline": true,
+        "author_final_event_ns": null,
+        "timing_boundary": "supervisor-observed completion; notification latency not pinned",
+        "rings": 64,
+        "circumference_vertices": 32,
+        "physical_triangles": 4092,
+        "chord_length": 3.1498876048162625,
+        "profile_distance_bound": 0.0003295341912623796,
+        "verification_after_native_save": true,
+        "verification_before_handoff": true,
+        "requests": 19,
+        "errors": 1,
+        "response_bytes": 3986598,
+        "cli_processes": 6,
+        "last_request_finished_ns": 1796234382670817000,
+        "evidence": "Direct Client construction + try/finally close; no author use of context manager/open_client. Actual retained native program + independent reopen geometry. Revision changes only end_x/end_y/end_z/ideal_length; steps identical, document identity preserved, revision1->2."
+      },
+      "revision": {
+        "recommended_native_meaningful_editability_pass": true,
+        "recommended_before_handoff_self_check_pass": true,
+        "numerical_passed": true,
+        "protocol_automatic_passed": true,
+        "observed_seconds": 101.791785,
+        "artifact_ready_seconds": 91.120165433,
+        "charged_seconds_recommended": 101.791785,
+        "within_observed_deadline": true,
+        "author_final_event_ns": null,
+        "timing_boundary": "supervisor-observed completion; notification latency not pinned",
+        "rings": 64,
+        "circumference_vertices": 32,
+        "physical_triangles": 4092,
+        "chord_length": 3.449843599071014,
+        "profile_distance_bound": 0.0005404425640149236,
+        "verification_after_native_save": true,
+        "verification_before_handoff": true,
+        "requests": 13,
+        "errors": 0,
+        "response_bytes": 3668795,
+        "cli_processes": 3,
+        "last_request_finished_ns": 1796234551920756000,
+        "evidence": "Direct Client construction + try/finally close; no author use of context manager/open_client. Actual retained native program + independent reopen geometry. Revision changes only end_x/end_y/end_z/ideal_length; steps identical, document identity preserved, revision1->2."
+      }
+    },
+    "blender": {
+      "initial": {
+        "recommended_native_meaningful_editability_pass": true,
+        "recommended_before_handoff_self_check_pass": true,
+        "numerical_passed": true,
+        "protocol_automatic_passed": true,
+        "observed_seconds": 81.743406,
+        "artifact_ready_seconds": 66.380592582,
+        "charged_seconds_recommended": 81.743406,
+        "within_observed_deadline": true,
+        "author_final_event_ns": null,
+        "timing_boundary": "supervisor-observed completion; notification latency not pinned",
+        "rings": 97,
+        "circumference_vertices": 32,
+        "physical_triangles": 6204,
+        "chord_length": 3.1499515936007803,
+        "profile_distance_bound": 0.00014268276109988113,
+        "verification_after_native_save": true,
+        "verification_before_handoff": true,
+        "evidence": "Actual local Mesh with3104 vertices, no modifiers. Native reopen reproduces geometry; revised vertex coordinates in original object and Mesh datablock with unchanged polygons. Builtin IDs162/163 preserved in same reopened edit process, input/final hashes match frozen native files."
+      },
+      "revision": {
+        "recommended_native_meaningful_editability_pass": true,
+        "recommended_before_handoff_self_check_pass": true,
+        "numerical_passed": true,
+        "protocol_automatic_passed": true,
+        "observed_seconds": 73.676855,
+        "artifact_ready_seconds": 51.061065369,
+        "charged_seconds_recommended": 73.676855,
+        "within_observed_deadline": true,
+        "author_final_event_ns": null,
+        "timing_boundary": "supervisor-observed completion; notification latency not pinned",
+        "rings": 97,
+        "circumference_vertices": 32,
+        "physical_triangles": 6204,
+        "chord_length": 3.44993263974525,
+        "profile_distance_bound": 0.00023428124554078283,
+        "verification_after_native_save": true,
+        "verification_before_handoff": true,
+        "evidence": "Actual local Mesh with3104 vertices, no modifiers. Native reopen reproduces geometry; revised vertex coordinates in original object and Mesh datablock with unchanged polygons. Builtin IDs162/163 preserved in same reopened edit process, input/final hashes match frozen native files."
+      }
+    }
+  },
+  "dependency_correction": {
+    "affected_route": "open_client()/with Client(...) imports mesh_rust_checks",
+    "found_before_revision_dispatch": true,
+    "sha256": "4e6882721e27e4f379c345ca33308086130bbd275d678a14cfbe81c683d1acb9",
+    "geometry_or_limits_modified": false,
+    "initial_worker_files_unmodified": true,
+    "initial_grade_failure": "missing transport dependency before numerical evaluation",
+    "independent_initial_regrade": "same frozen native and scorer with supervisor dependency available",
+    "revision_documentation": "generic dependency supplied; no asset recipes, feature hints or code authored for this task",
+    "time_comparison": "initial tool environment was incomplete; disclose both stages and avoid strong inference"
+  },
+  "rust_program_diff": {
+    "steps_identical": true,
+    "parameter_changes": {
+      "end_x": {
+        "before": 1.0,
+        "after": 0.8
+      },
+      "end_y": {
+        "before": 0.6,
+        "after": 0.9
+      },
+      "end_z": {
+        "before": 1.2,
+        "after": 1.5
+      },
+      "ideal_length": {
+        "before": 3.15,
+        "after": 3.45
+      }
+    }
+  },
+  "rust_author_failed_transaction": {
+    "segments": 64,
+    "path_points": 65,
+    "error": "construction program Some(\"closed_jacket\"): step_execution_failed",
+    "successful_segments": 63,
+    "successful_path_points": 64
+  },
+  "initial_dependency_author_impact": "Initial supplied open_client/with Client route was incomplete. Retained executed author scripts instead instantiate Client directly and close in finally; no missing-module author exception appears in preserved scripts/logs or traced requests. We cannot infer unrecorded actions, and protocol request logs cannot capture pre-request Python import failures. Initial supervisor grading failed before geometry evaluation; original failure and unchanged-file regrade both retained. No author rerun or timing reset.",
+  "scores_recommended": {
+    "rust_stages": 2,
+    "blender_stages": 2,
+    "out_of": 2,
+    "root_final_adjudication_pending": true,
+    "rust_total_observed_seconds": 255.425766,
+    "blender_total_observed_seconds": 155.42026099999998,
+    "original_rust_initial_grader_charge_seconds": 300
+  }
+}

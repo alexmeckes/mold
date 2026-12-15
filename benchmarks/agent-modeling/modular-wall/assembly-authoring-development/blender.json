@@ -1,0 +1,1467 @@
+{
+  "stages": {
+    "initial": {
+      "elapsed_seconds": 40.375,
+      "passed": true,
+      "usage": {
+        "started_utc": "2026-11-05T20:22:12.974Z",
+        "tool_calls": 3,
+        "model": "gpt-6.1-sol",
+        "reasoning": "medium",
+        "tokens": {
+          "input_tokens": 106277,
+          "cached_input_tokens": 102912,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1791,
+          "reasoning_output_tokens": 27,
+          "total_tokens": 108068
+        },
+        "submitted_utc": "2026-11-05T20:22:53.180Z",
+        "elapsed_seconds": 40.375,
+        "tool_wait_seconds": 7.603
+      },
+      "geometry": {
+        "passed": true,
+        "stage": "initial",
+        "triangles": 108,
+        "drawn_pieces": 9,
+        "pieces": [
+          {
+            "node": 0,
+            "bounds_m": [
+              [
+                -3.0,
+                -0.09999999999999999,
+                0.0
+              ],
+              [
+                -0.7999999999999999,
+                0.09999999999999999,
+                2.1999999999999997
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 1,
+            "bounds_m": [
+              [
+                0.7999999999999999,
+                -0.09999999999999999,
+                0.0
+              ],
+              [
+                3.0,
+                0.09999999999999999,
+                2.1999999999999997
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 2,
+            "bounds_m": [
+              [
+                -3.0,
+                -0.09999999999999999,
+                2.1999999999999997
+              ],
+              [
+                3.0,
+                0.09999999999999999,
+                3.0
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 3,
+            "bounds_m": [
+              [
+                -2.9499999999999997,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -2.283333,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 4,
+            "bounds_m": [
+              [
+                -2.233333,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -1.566667,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 5,
+            "bounds_m": [
+              [
+                -1.516667,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -0.85,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 6,
+            "bounds_m": [
+              [
+                0.85,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                1.516667,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 7,
+            "bounds_m": [
+              [
+                1.566667,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                2.233333,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 8,
+            "bounds_m": [
+              [
+                2.283333,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                2.9499999999999997,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "reopened_geometry": {
+        "passed": true,
+        "stage": "initial",
+        "triangles": 108,
+        "drawn_pieces": 9,
+        "pieces": [
+          {
+            "node": 0,
+            "bounds_m": [
+              [
+                -3.0,
+                -0.09999999999999999,
+                0.0
+              ],
+              [
+                -0.7999999999999999,
+                0.09999999999999999,
+                2.1999999999999997
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 1,
+            "bounds_m": [
+              [
+                0.7999999999999999,
+                -0.09999999999999999,
+                0.0
+              ],
+              [
+                3.0,
+                0.09999999999999999,
+                2.1999999999999997
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 2,
+            "bounds_m": [
+              [
+                -3.0,
+                -0.09999999999999999,
+                2.1999999999999997
+              ],
+              [
+                3.0,
+                0.09999999999999999,
+                3.0
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 3,
+            "bounds_m": [
+              [
+                -2.9499999999999997,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -2.283333,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 4,
+            "bounds_m": [
+              [
+                -2.233333,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -1.566667,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 5,
+            "bounds_m": [
+              [
+                -1.516667,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -0.85,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 6,
+            "bounds_m": [
+              [
+                0.85,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                1.516667,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 7,
+            "bounds_m": [
+              [
+                1.566667,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                2.233333,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 8,
+            "bounds_m": [
+              [
+                2.283333,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                2.9499999999999997,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "same_reopened_oriented_triangles": true,
+      "hashes": {
+        "wall.blend": "1c505a37bb230e4c9e8d0e5557e76abfffe6a91a7a3d544600456efbf5064721",
+        "wall.glb": "77dec491e67fc04b611e69193e57c3eeb9c6f0ee24231cbbe0cccf6cf494c631",
+        "initial-supervisor.glb": "77dec491e67fc04b611e69193e57c3eeb9c6f0ee24231cbbe0cccf6cf494c631"
+      },
+      "charged_seconds": 40.375
+    },
+    "edit": {
+      "elapsed_seconds": 38.322,
+      "passed": true,
+      "usage": {
+        "started_utc": "2026-11-05T20:23:15.170Z",
+        "tool_calls": 3,
+        "model": "gpt-6.1-sol",
+        "reasoning": "medium",
+        "tokens": {
+          "input_tokens": 117331,
+          "cached_input_tokens": 115712,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1584,
+          "reasoning_output_tokens": 0,
+          "total_tokens": 118915
+        },
+        "submitted_utc": "2026-11-05T20:23:53.493Z",
+        "elapsed_seconds": 38.322,
+        "tool_wait_seconds": 11.064
+      },
+      "geometry": {
+        "passed": true,
+        "stage": "revised",
+        "triangles": 108,
+        "drawn_pieces": 9,
+        "pieces": [
+          {
+            "node": 0,
+            "bounds_m": [
+              [
+                -3.0,
+                -0.09999999999999999,
+                0.0
+              ],
+              [
+                -1.0,
+                0.09999999999999999,
+                2.1999999999999997
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 1,
+            "bounds_m": [
+              [
+                1.0,
+                -0.09999999999999999,
+                0.0
+              ],
+              [
+                3.0,
+                0.09999999999999999,
+                2.1999999999999997
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 2,
+            "bounds_m": [
+              [
+                -3.0,
+                -0.09999999999999999,
+                2.1999999999999997
+              ],
+              [
+                3.0,
+                0.09999999999999999,
+                3.0
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 3,
+            "bounds_m": [
+              [
+                -2.9499999999999997,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -2.35,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 4,
+            "bounds_m": [
+              [
+                -2.3,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -1.7,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 5,
+            "bounds_m": [
+              [
+                -1.65,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -1.05,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 6,
+            "bounds_m": [
+              [
+                1.05,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                1.65,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 7,
+            "bounds_m": [
+              [
+                1.7,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                2.3,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 8,
+            "bounds_m": [
+              [
+                2.35,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                2.9499999999999997,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "reopened_geometry": {
+        "passed": true,
+        "stage": "revised",
+        "triangles": 108,
+        "drawn_pieces": 9,
+        "pieces": [
+          {
+            "node": 0,
+            "bounds_m": [
+              [
+                -3.0,
+                -0.09999999999999999,
+                0.0
+              ],
+              [
+                -1.0,
+                0.09999999999999999,
+                2.1999999999999997
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 1,
+            "bounds_m": [
+              [
+                1.0,
+                -0.09999999999999999,
+                0.0
+              ],
+              [
+                3.0,
+                0.09999999999999999,
+                2.1999999999999997
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 2,
+            "bounds_m": [
+              [
+                -3.0,
+                -0.09999999999999999,
+                2.1999999999999997
+              ],
+              [
+                3.0,
+                0.09999999999999999,
+                3.0
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 3,
+            "bounds_m": [
+              [
+                -2.9499999999999997,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -2.35,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 4,
+            "bounds_m": [
+              [
+                -2.3,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -1.7,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 5,
+            "bounds_m": [
+              [
+                -1.65,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                -1.05,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 6,
+            "bounds_m": [
+              [
+                1.05,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                1.65,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 7,
+            "bounds_m": [
+              [
+                1.7,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                2.3,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          },
+          {
+            "node": 8,
+            "bounds_m": [
+              [
+                2.35,
+                -0.13999999999999999,
+                0.09999999999999999
+              ],
+              [
+                2.9499999999999997,
+                -0.09999999999999999,
+                2.1
+              ]
+            ],
+            "triangles": 12,
+            "cap_triangles": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          }
+        ]
+      },
+      "same_reopened_oriented_triangles": true,
+      "hashes": {
+        "wall.blend": "38378aaa5f5f27d79625bfc9fdc1ec5c6b53530c0141550349652543f63232cf",
+        "wall.glb": "a31d6fe181a14955ae135fd71c93d6dc519191d8443018c95c540ffb28e28003",
+        "edit-supervisor.glb": "a31d6fe181a14955ae135fd71c93d6dc519191d8443018c95c540ffb28e28003"
+      },
+      "input_hash_preserved": true,
+      "charged_seconds": 38.322
+    }
+  },
+  "native_source_observations": [
+    {
+      "Wall_Left_Infill": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "682491e598b39cf04a9c30e73f45bc742799ec9f797e32c80cfcd19a3b49ae22",
+        "data": "Wall_Left_Infill_Mesh",
+        "transform": "f656e69cdb835fe72d2cce73ec5eade4fa77142085cb092b5279216153014812",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "682491e598b39cf04a9c30e73f45bc742799ec9f797e32c80cfcd19a3b49ae22"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Wall_Right_Infill": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "682491e598b39cf04a9c30e73f45bc742799ec9f797e32c80cfcd19a3b49ae22",
+        "data": "Wall_Right_Infill_Mesh",
+        "transform": "48ee6dc4d4806ef1f7aac7b543a107c91ce11e48cd863f9c0628f67ea96fba8a",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "682491e598b39cf04a9c30e73f45bc742799ec9f797e32c80cfcd19a3b49ae22"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Wall_Full_Width_Lintel": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "887ce98dae7cd7889d13243e945127669da8743764c9c0cd350d1e7548a50ac7",
+        "data": "Wall_Full_Width_Lintel_Mesh",
+        "transform": "0bae62d1d19d0c81644de1bd0feec0cf087c58b03ff5ba1f402943d37108b8dd",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "887ce98dae7cd7889d13243e945127669da8743764c9c0cd350d1e7548a50ac7"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Left_01": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc",
+        "data": "Facing_Left_01_Mesh",
+        "transform": "34dd7907edbfabdd2d378e03266969c4166255d26ade071db51fa4eb3518a06d",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Left_02": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc",
+        "data": "Facing_Left_02_Mesh",
+        "transform": "db04dc63cf58def5ee6f6c302aa5c15316d7dc250f796070c4d3925f32f075e5",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Left_03": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc",
+        "data": "Facing_Left_03_Mesh",
+        "transform": "e060154269d97427072e9217661515eae0d13f72f97555cad4eaacc77091ec98",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Right_01": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc",
+        "data": "Facing_Right_01_Mesh",
+        "transform": "2698911043ddbc7c7749f9ddd28ccbf403ecdecac0657661ba8ea0eedf0e4a2e",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Right_02": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc",
+        "data": "Facing_Right_02_Mesh",
+        "transform": "be235e63bc5272429dcf195ac235bd41ecb1cee1d29be367c732cbec4baa7e24",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Right_03": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc",
+        "data": "Facing_Right_03_Mesh",
+        "transform": "59cb04bc6c0bcdd4f41b524943dd9e1cb73ba43e42b4195faf0547649c92ba78",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "c105754f443e8e4180aaf03d10d125f399166da1afdab3171799627ca8d5aacc"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      }
+    },
+    {
+      "Wall_Left_Infill": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "05ce6abc3f8cbd8b7ee7956a0a8126ea209aa0a09c80c0b249243379e5dd3da3",
+        "data": "Wall_Left_Infill_Mesh",
+        "transform": "707f5d0048695b25c0ce4cf4da1dad6473c82916e675279c1364764679bfd549",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "05ce6abc3f8cbd8b7ee7956a0a8126ea209aa0a09c80c0b249243379e5dd3da3"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Wall_Right_Infill": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "05ce6abc3f8cbd8b7ee7956a0a8126ea209aa0a09c80c0b249243379e5dd3da3",
+        "data": "Wall_Right_Infill_Mesh",
+        "transform": "5a282692d2cffb90d77188b09c1103b443bfe743cd3bec79434f01df89c7cca2",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "05ce6abc3f8cbd8b7ee7956a0a8126ea209aa0a09c80c0b249243379e5dd3da3"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Wall_Full_Width_Lintel": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "887ce98dae7cd7889d13243e945127669da8743764c9c0cd350d1e7548a50ac7",
+        "data": "Wall_Full_Width_Lintel_Mesh",
+        "transform": "0bae62d1d19d0c81644de1bd0feec0cf087c58b03ff5ba1f402943d37108b8dd",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "887ce98dae7cd7889d13243e945127669da8743764c9c0cd350d1e7548a50ac7"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Left_01": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a",
+        "data": "Facing_Left_01_Mesh",
+        "transform": "fb3b81a957b91bbf19bcdc343f67ca699528e336ae2a441d80bd3947eb6e3b68",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Left_02": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a",
+        "data": "Facing_Left_02_Mesh",
+        "transform": "515016c6bf034d4ba92d32455991e56f33091770d6ee9178a294a4d3b54c681e",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Left_03": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a",
+        "data": "Facing_Left_03_Mesh",
+        "transform": "25e2d98fe2af1c09d6d3b9379d0810ddbe4bb9c689d0aa305954267bbeb09e3d",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Right_01": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a",
+        "data": "Facing_Right_01_Mesh",
+        "transform": "b04ff4428e7f6b8bdbb0e28ef3e217fe045ee39cb0389b5595018ac82f9f805a",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Right_02": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a",
+        "data": "Facing_Right_02_Mesh",
+        "transform": "698b31872c5a31378d87a6586006aa5498c30689b96db9c116930fe878fc4a12",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      },
+      "Facing_Right_03": {
+        "vertices": 8,
+        "polygons": 6,
+        "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+        "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a",
+        "data": "Facing_Right_03_Mesh",
+        "transform": "0a5d9efb1a3d0f2001374fc8ecaab93f49b83ec93768731b049c1a3fb152e71e",
+        "evaluated": {
+          "vertices": 8,
+          "polygons": 6,
+          "connectivity": "f7ce25b2ab646f085a78fa4d98ea0ce6e5f3bc7e4b9431c48c4d54dc33bed232",
+          "positions": "0087c8ac76f261f197eab3195caee578aa9532a1755d2529264c77ad12ddc09a"
+        },
+        "modifiers": [],
+        "custom_parameters": {}
+      }
+    }
+  ]
+}

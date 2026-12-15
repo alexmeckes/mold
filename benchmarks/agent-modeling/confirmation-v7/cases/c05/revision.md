@@ -1,0 +1,3 @@
+# Withheld native edit — c05
+
+Widen the existing tunnel only on its negative-X side by moving that wall from X=-0.16 to X=-0.26, retaining its floor Z=0.16, ceiling Z=0.30 and both Y mouth planes. Keep the positive-X wall at X=0.16, every top plane/crease, all exterior bounds and the entire bottom unchanged. The affected mouth edges and tunnel floor/ceiling extend to meet the moved wall; no surface above the tunnel changes. Reopen and meaningfully edit the original retained native model, preserve its identity and unaffected features, save revised native, then reopen and export revised.obj in a second fresh process. Original physical gates and limits apply. Budget 360 seconds including completion response.

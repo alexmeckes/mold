@@ -48,6 +48,7 @@ pub struct GpuContext {
     pipelines: [wgpu::ComputePipeline; 4],
     id: u64,
     timestamp_status: profiling::TimestampStatus,
+    residual_pipeline: std::sync::Mutex<Option<precise::ResidualPipeline>>,
 }
 #[derive(Clone)]
 pub struct GpuMesh {
@@ -159,6 +160,7 @@ impl GpuContext {
             pipelines,
             id: NEXT.fetch_add(1, Ordering::Relaxed),
             timestamp_status,
+            residual_pipeline: std::sync::Mutex::new(None),
         })
     }
     pub fn adapter_info(&self) -> &wgpu::AdapterInfo {

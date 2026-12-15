@@ -1,0 +1,88 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T15:31:23.894Z",
+      "tool_calls": 13,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 497425,
+        "cached_input_tokens": 477440,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3951,
+        "reasoning_output_tokens": 1530,
+        "total_tokens": 501376
+      },
+      "submitted_utc": "2026-11-05T15:33:55.571Z",
+      "elapsed_seconds": 151.774,
+      "tool_wait_seconds": 19.515
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 151.774,
+    "grade": {
+      "passed": true,
+      "case": "c05",
+      "stage": "initial",
+      "family": "organic-surface",
+      "triangles": 9120,
+      "surface_tolerance_m": 0.003,
+      "max_candidate_to_reference_m": 0.0006162549042860744,
+      "max_reference_to_candidate_m": 0.000612304598629022,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required"
+    },
+    "native_reexport_grade": {
+      "passed": true,
+      "case": "c05",
+      "stage": "initial",
+      "family": "organic-surface",
+      "triangles": 9120,
+      "surface_tolerance_m": 0.003,
+      "max_candidate_to_reference_m": 0.0006162549042860744,
+      "max_reference_to_candidate_m": 0.000612304598629022,
+      "volume_m3": null,
+      "native_gate": "separate fresh-process reopen/revision evidence required",
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.mesh.json": "5f8d6e7577859ca470f095106fa92fc5de86e76a278ecf080e366e936e16bcdb",
+      "model.obj": "09c2cd4a063e4cac9dc1c5056e04feae1dfb7642913dd42d23813c052c588efc",
+      "initial-reopened.obj": "09c2cd4a063e4cac9dc1c5056e04feae1dfb7642913dd42d23813c052c588efc"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T15:36:30.170Z",
+      "tool_calls": 34,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 2093029,
+        "cached_input_tokens": 2026368,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 6948,
+        "reasoning_output_tokens": 2384,
+        "total_tokens": 2099977
+      },
+      "tool_wait_seconds": 125.82
+    },
+    "deadline_missed": true,
+    "passed_automated": false,
+    "charged_seconds": 360,
+    "grade": {
+      "passed": false,
+      "error": "missing export"
+    },
+    "native_reexport_grade": {
+      "passed": false,
+      "error": "missing export"
+    },
+    "hashes": {}
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": false
+  }
+}

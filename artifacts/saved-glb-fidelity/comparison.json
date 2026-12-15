@@ -1,0 +1,606 @@
+{
+  "recorded_date": "2026-11-27",
+  "workflow": {
+    "executor": "mesh-cli --reference; cpu-asset-derivation",
+    "binary_sha256": "2ebb2dfe7aa90bd2a987d887a075ce9b685d4695f2259fb8f6c0395550d5b58d",
+    "importer_sha256": "786991d30ede2483415312d4e8f47afbe6e7c238402171f66800e54db48eb42d",
+    "retained_inputs_sha256": {
+      "artifacts/embedded-png-export/comparison.json": "635d08ad0c83f8b5ddcc216b49703458d7f931055059dd72b8dd78b157054f98",
+      "artifacts/embedded-png-export/textured-panel.glb": "1ad6a0c7b3a6705417993f75942d172a6434385acde2afa6fd8ed1eea4b61e5f",
+      "artifacts/triangle-quality-repair/source.json": "3eed86471d42a4a9191e6ffa96708f08e29391c4b93c02e89b083b1a89a6cdcd",
+      "artifacts/modular-game-assets/verified/panel.png": "cf0c443dba3ca1becf7ee13e72d5cdd8745b7345d800986b2a58d296e7862198"
+    },
+    "visual": "not reviewed",
+    "performance": "not measured",
+    "source_roundtrip_exact": {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 65,
+      "vertices": 4,
+      "faces": 2,
+      "edges": 5,
+      "passed": true
+    },
+    "verification_without_pipeline": {
+      "valid": {
+        "response": {
+          "backend": "cpu-asset-derivation",
+          "bytes_read": 2120,
+          "document_changed": false,
+          "document_id": "2e92dcadf3783006e0a777b195efb178",
+          "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/embedded-png-export/textured-panel.glb",
+          "read_only": true,
+          "result": {
+            "export_check": {
+              "bounds": {
+                "max": [
+                  2.0,
+                  0.25000000000000006,
+                  2.220446049250313e-16
+                ],
+                "min": [
+                  -2.0,
+                  -1.0000000000000002,
+                  -5.551115123125783e-17
+                ]
+              },
+              "coordinate_system": "native_z_up_metres",
+              "counts": {
+                "decoded_triangles": 2,
+                "drawn_triangles": 2,
+                "instances": 1
+              },
+              "instances": [
+                {
+                  "bounds": {
+                    "max": [
+                      2.0,
+                      0.25000000000000006,
+                      2.220446049250313e-16
+                    ],
+                    "min": [
+                      -2.0,
+                      -1.0000000000000002,
+                      -5.551115123125783e-17
+                    ]
+                  },
+                  "counts": {
+                    "boundary_edges": 4,
+                    "closed": false,
+                    "closed_outward": false,
+                    "component_signed_volumes": null,
+                    "component_volumes_truncated": false,
+                    "components": 1,
+                    "consistently_oriented": true,
+                    "degenerate_triangles": 0,
+                    "duplicate_triangles": 0,
+                    "minimum_component_signed_volume": null,
+                    "nonmanifold_edges": 0,
+                    "nonmanifold_vertices": 0,
+                    "position_vertices": 4,
+                    "signed_volume": null,
+                    "triangles": 2,
+                    "winding_conflicts": 0
+                  },
+                  "mesh": 0,
+                  "mesh_name": "",
+                  "name": "asset",
+                  "node": 0
+                }
+              ],
+              "issues": [],
+              "ok": true
+            },
+            "export_failures": [],
+            "export_fidelity": {
+              "checked_corners": 6,
+              "checked_images": 1,
+              "checked_triangles": 2,
+              "mismatches": {
+                "color_0": 0,
+                "material": 0,
+                "material_properties": 0,
+                "normal": 0,
+                "position": 0,
+                "structure": 0,
+                "tangent": 0,
+                "tangent_space": 0,
+                "texcoord_0": 0,
+                "texcoord_1": 0,
+                "texture_contents": 0
+              },
+              "passed": true,
+              "scope": "owned_single_mesh_f32_corner_attributes_tangents_material_properties_assignment_scene_and_exact_embedded_png_bytes; excludes_decoded_pixel_and_renderer_certification",
+              "witnesses": []
+            },
+            "verified": true
+          },
+          "revision": 0,
+          "verified": true
+        },
+        "generic_geometry_ok": true,
+        "file_sha256": "1ad6a0c7b3a6705417993f75942d172a6434385acde2afa6fd8ed1eea4b61e5f",
+        "file_unchanged": true
+      },
+      "texcoord_0": {
+        "response": {
+          "backend": "cpu-asset-derivation",
+          "bytes_read": 2120,
+          "document_changed": false,
+          "document_id": "2e92dcadf3783006e0a777b195efb178",
+          "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/saved-glb-fidelity-iczp7li8/corrupt-texcoord_0.glb",
+          "read_only": true,
+          "result": {
+            "export_check": {
+              "bounds": {
+                "max": [
+                  2.0,
+                  0.25000000000000006,
+                  2.220446049250313e-16
+                ],
+                "min": [
+                  -2.0,
+                  -1.0000000000000002,
+                  -5.551115123125783e-17
+                ]
+              },
+              "coordinate_system": "native_z_up_metres",
+              "counts": {
+                "decoded_triangles": 2,
+                "drawn_triangles": 2,
+                "instances": 1
+              },
+              "instances": [
+                {
+                  "bounds": {
+                    "max": [
+                      2.0,
+                      0.25000000000000006,
+                      2.220446049250313e-16
+                    ],
+                    "min": [
+                      -2.0,
+                      -1.0000000000000002,
+                      -5.551115123125783e-17
+                    ]
+                  },
+                  "counts": {
+                    "boundary_edges": 4,
+                    "closed": false,
+                    "closed_outward": false,
+                    "component_signed_volumes": null,
+                    "component_volumes_truncated": false,
+                    "components": 1,
+                    "consistently_oriented": true,
+                    "degenerate_triangles": 0,
+                    "duplicate_triangles": 0,
+                    "minimum_component_signed_volume": null,
+                    "nonmanifold_edges": 0,
+                    "nonmanifold_vertices": 0,
+                    "position_vertices": 4,
+                    "signed_volume": null,
+                    "triangles": 2,
+                    "winding_conflicts": 0
+                  },
+                  "mesh": 0,
+                  "mesh_name": "",
+                  "name": "asset",
+                  "node": 0
+                }
+              ],
+              "issues": [],
+              "ok": true
+            },
+            "export_failures": [
+              "attribute_fidelity"
+            ],
+            "export_fidelity": {
+              "checked_corners": 6,
+              "checked_images": 1,
+              "checked_triangles": 2,
+              "mismatches": {
+                "color_0": 0,
+                "material": 0,
+                "material_properties": 0,
+                "normal": 0,
+                "position": 0,
+                "structure": 0,
+                "tangent": 0,
+                "tangent_space": 0,
+                "texcoord_0": 1,
+                "texcoord_1": 0,
+                "texture_contents": 0
+              },
+              "passed": false,
+              "scope": "owned_single_mesh_f32_corner_attributes_tangents_material_properties_assignment_scene_and_exact_embedded_png_bytes; excludes_decoded_pixel_and_renderer_certification",
+              "witnesses": [
+                {
+                  "channel": "TEXCOORD_0",
+                  "corner": 0,
+                  "primitive": 0,
+                  "reason": "value_bits",
+                  "triangle": 0
+                }
+              ]
+            },
+            "verified": false
+          },
+          "revision": 0,
+          "verified": false
+        },
+        "generic_geometry_ok": true,
+        "file_sha256": "9ef062f082b254ce11794b8a0631f946430a78c5dbf092bf2c0779e3039f3683",
+        "file_unchanged": true
+      },
+      "material_properties": {
+        "response": {
+          "backend": "cpu-asset-derivation",
+          "bytes_read": 2120,
+          "document_changed": false,
+          "document_id": "2e92dcadf3783006e0a777b195efb178",
+          "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/saved-glb-fidelity-iczp7li8/corrupt-material_properties.glb",
+          "read_only": true,
+          "result": {
+            "export_check": {
+              "bounds": {
+                "max": [
+                  2.0,
+                  0.25000000000000006,
+                  2.220446049250313e-16
+                ],
+                "min": [
+                  -2.0,
+                  -1.0000000000000002,
+                  -5.551115123125783e-17
+                ]
+              },
+              "coordinate_system": "native_z_up_metres",
+              "counts": {
+                "decoded_triangles": 2,
+                "drawn_triangles": 2,
+                "instances": 1
+              },
+              "instances": [
+                {
+                  "bounds": {
+                    "max": [
+                      2.0,
+                      0.25000000000000006,
+                      2.220446049250313e-16
+                    ],
+                    "min": [
+                      -2.0,
+                      -1.0000000000000002,
+                      -5.551115123125783e-17
+                    ]
+                  },
+                  "counts": {
+                    "boundary_edges": 4,
+                    "closed": false,
+                    "closed_outward": false,
+                    "component_signed_volumes": null,
+                    "component_volumes_truncated": false,
+                    "components": 1,
+                    "consistently_oriented": true,
+                    "degenerate_triangles": 0,
+                    "duplicate_triangles": 0,
+                    "minimum_component_signed_volume": null,
+                    "nonmanifold_edges": 0,
+                    "nonmanifold_vertices": 0,
+                    "position_vertices": 4,
+                    "signed_volume": null,
+                    "triangles": 2,
+                    "winding_conflicts": 0
+                  },
+                  "mesh": 0,
+                  "mesh_name": "",
+                  "name": "asset",
+                  "node": 0
+                }
+              ],
+              "issues": [],
+              "ok": true
+            },
+            "export_failures": [
+              "attribute_fidelity"
+            ],
+            "export_fidelity": {
+              "checked_corners": 6,
+              "checked_images": 1,
+              "checked_triangles": 2,
+              "mismatches": {
+                "color_0": 0,
+                "material": 0,
+                "material_properties": 1,
+                "normal": 0,
+                "position": 0,
+                "structure": 0,
+                "tangent": 0,
+                "tangent_space": 0,
+                "texcoord_0": 0,
+                "texcoord_1": 0,
+                "texture_contents": 0
+              },
+              "passed": false,
+              "scope": "owned_single_mesh_f32_corner_attributes_tangents_material_properties_assignment_scene_and_exact_embedded_png_bytes; excludes_decoded_pixel_and_renderer_certification",
+              "witnesses": [
+                {
+                  "channel": "material_properties",
+                  "corner": 0,
+                  "primitive": 0,
+                  "reason": "roughness_factor",
+                  "triangle": 0
+                }
+              ]
+            },
+            "verified": false
+          },
+          "revision": 0,
+          "verified": false
+        },
+        "generic_geometry_ok": true,
+        "file_sha256": "07c32b92bf3903a1603bd58175f9ad50c0fe42d1a2c98ddc6f28788de4d5d967",
+        "file_unchanged": true
+      },
+      "texture_contents": {
+        "response": {
+          "backend": "cpu-asset-derivation",
+          "bytes_read": 2120,
+          "document_changed": false,
+          "document_id": "2e92dcadf3783006e0a777b195efb178",
+          "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/saved-glb-fidelity-iczp7li8/corrupt-texture_contents.glb",
+          "read_only": true,
+          "result": {
+            "export_check": {
+              "bounds": {
+                "max": [
+                  2.0,
+                  0.25000000000000006,
+                  2.220446049250313e-16
+                ],
+                "min": [
+                  -2.0,
+                  -1.0000000000000002,
+                  -5.551115123125783e-17
+                ]
+              },
+              "coordinate_system": "native_z_up_metres",
+              "counts": {
+                "decoded_triangles": 2,
+                "drawn_triangles": 2,
+                "instances": 1
+              },
+              "instances": [
+                {
+                  "bounds": {
+                    "max": [
+                      2.0,
+                      0.25000000000000006,
+                      2.220446049250313e-16
+                    ],
+                    "min": [
+                      -2.0,
+                      -1.0000000000000002,
+                      -5.551115123125783e-17
+                    ]
+                  },
+                  "counts": {
+                    "boundary_edges": 4,
+                    "closed": false,
+                    "closed_outward": false,
+                    "component_signed_volumes": null,
+                    "component_volumes_truncated": false,
+                    "components": 1,
+                    "consistently_oriented": true,
+                    "degenerate_triangles": 0,
+                    "duplicate_triangles": 0,
+                    "minimum_component_signed_volume": null,
+                    "nonmanifold_edges": 0,
+                    "nonmanifold_vertices": 0,
+                    "position_vertices": 4,
+                    "signed_volume": null,
+                    "triangles": 2,
+                    "winding_conflicts": 0
+                  },
+                  "mesh": 0,
+                  "mesh_name": "",
+                  "name": "asset",
+                  "node": 0
+                }
+              ],
+              "issues": [],
+              "ok": true
+            },
+            "export_failures": [
+              "attribute_fidelity"
+            ],
+            "export_fidelity": {
+              "checked_corners": 6,
+              "checked_images": 1,
+              "checked_triangles": 2,
+              "mismatches": {
+                "color_0": 0,
+                "material": 0,
+                "material_properties": 0,
+                "normal": 0,
+                "position": 0,
+                "structure": 0,
+                "tangent": 0,
+                "tangent_space": 0,
+                "texcoord_0": 0,
+                "texcoord_1": 0,
+                "texture_contents": 1
+              },
+              "passed": false,
+              "scope": "owned_single_mesh_f32_corner_attributes_tangents_material_properties_assignment_scene_and_exact_embedded_png_bytes; excludes_decoded_pixel_and_renderer_certification",
+              "witnesses": [
+                {
+                  "channel": "texture_contents",
+                  "corner": 0,
+                  "primitive": 0,
+                  "reason": "png_bytes",
+                  "triangle": 0
+                }
+              ]
+            },
+            "verified": false
+          },
+          "revision": 0,
+          "verified": false
+        },
+        "generic_geometry_ok": true,
+        "file_sha256": "c9a48693f12646a0c05640e07a62dc217a84d440377b1e8eda75221e49f738f3",
+        "file_unchanged": true
+      }
+    },
+    "pipeline_evidence": {
+      "file": "artifacts/flip-quality-pipeline/comparison.json",
+      "json_path": "enabled_export.result.pipeline",
+      "file_sha256": "215c3a04d1416f03a2611516a84dd02a2f84b4a469542e16790da9f39093a54b",
+      "canonical_pipeline_sha256": "09b8f792031f48f565857e95b1b9edd96ff94489c94ba74843c6f768736ad361",
+      "exact_equality_with_this_run": true,
+      "exact_equality_with_all_verifications": true
+    },
+    "source_unchanged_exact": {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 65,
+      "vertices": 4,
+      "faces": 2,
+      "edges": 5,
+      "passed": true
+    },
+    "valid_verified": true,
+    "corrupted_files_rejected": 3,
+    "prewrite_reports_exact": true,
+    "retained_inputs_unchanged": true
+  },
+  "verification_request": {
+    "command": "verify_quality_lod_export",
+    "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/embedded-png-export/textured-panel.glb",
+    "options": {
+      "pipeline": {
+        "target_triangles": 2,
+        "max_error": 0,
+        "lod": {
+          "method": "qem"
+        },
+        "limits": {
+          "minimum_triangle_shape": 0.3,
+          "minimum_triangle_angle_degrees": 10,
+          "maximum_triangle_edge_ratio": 4,
+          "maximum_sampled_distance": 1e-06,
+          "maximum_sampled_normal_deviation_degrees": 0,
+          "quality": {
+            "max_samples_per_direction": 256,
+            "max_triangle_tests": 2000000,
+            "hotspot_limit": 16
+          },
+          "max_evaluations": 128
+        },
+        "triangle_repair": {}
+      },
+      "export": {
+        "materials": {
+          "0": {
+            "base_color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "metallic": 0.25,
+            "roughness": 0.5,
+            "double_sided": true,
+            "base_color_texture": {
+              "uri": "panel.png",
+              "tex_coord": 0
+            }
+          }
+        }
+      }
+    },
+    "expected_revision": 0,
+    "texture_files": {
+      "panel.png": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modular-game-assets/verified/panel.png"
+    }
+  },
+  "validation": {
+    "commands": [
+      {
+        "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model --test quality_export_verify --test quality_export --test embedded_texture_fidelity --test embedded_textures",
+        "exit_code": 0,
+        "executor": "CPU",
+        "log": "artifacts/local/saved-glb-validation-tuw25kid/model.log"
+      },
+      {
+        "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model --lib game::derived::quality::export::tests",
+        "exit_code": 0,
+        "executor": "CPU",
+        "log": "artifacts/local/saved-glb-validation-tuw25kid/byte-gate.log"
+      },
+      {
+        "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-cli --test quality_export_verify --test textured_quality_export",
+        "exit_code": 0,
+        "executor": "CPU reference",
+        "log": "artifacts/local/saved-glb-validation-tuw25kid/cli.log"
+      },
+      {
+        "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-cli --test cli quality_lod_",
+        "exit_code": 0,
+        "executor": "CPU reference",
+        "log": "artifacts/local/saved-glb-validation-tuw25kid/cli-regression.log"
+      },
+      {
+        "command": "CARGO_PROFILE_RELEASE_LTO=off cargo build --locked --release -p mesh-cli",
+        "exit_code": 0,
+        "executor": "build",
+        "log": "artifacts/local/saved-glb-validation-tuw25kid/build.log"
+      },
+      {
+        "command": "PYTHONPATH=sdk/python python3 -m unittest scripts/test_mesh_quality_export_verify.py scripts/test_mesh_quality_export.py scripts/test_mesh_quality_lod.py",
+        "exit_code": 0,
+        "executor": "Python transport",
+        "log": "artifacts/local/saved-glb-validation-tuw25kid/python.log"
+      },
+      {
+        "command": "PYTHONPATH=sdk/python python3 scripts/review_saved_quality_export.py",
+        "exit_code": 0,
+        "executor": "CPU reference",
+        "log": "artifacts/local/saved-glb-validation-tuw25kid/workflow.log"
+      }
+    ],
+    "passed_test_counts": {
+      "model": 14,
+      "cli": 5,
+      "python_transport": 15
+    },
+    "not_run": [
+      "GPU",
+      "visual",
+      "full workspace",
+      "Clippy",
+      "performance"
+    ],
+    "static": {
+      "command": "python3 artifacts/local/saved-glb-validation-tuw25kid/static_checks.py",
+      "exit_code": 0,
+      "log": "artifacts/local/saved-glb-validation-tuw25kid/static.log",
+      "result": "PASS: scoped Rustfmt, four Python ASTs, 488 local links, 10 JSON/JSONL examples, retained JSON, git diff --check"
+    },
+    "initial_cli_attempt": {
+      "exit_code": 101,
+      "log": "artifacts/local/saved-glb-validation-tuw25kid/cli-initial.log",
+      "cause": "Test expected stale_revision in error.code instead of the established diagnostic.code field. Guard behavior was correct; assertion corrected and focused CLI tests rerun successfully."
+    }
+  },
+  "source_sha256": {
+    "crates/mesh-model/src/game/export.rs": "c50c6d96bbd98e6e7ee9d0484c79a51ecf7de913c0841712355d46848be4a39a",
+    "crates/mesh-model/src/game/derived/quality/export.rs": "e5773895cd02a196cc6b676fbac7bb2ead2e1b223e4bdea00c7da9939457dea5",
+    "crates/mesh-cli/src/quality_verify.rs": "907445918a5473e4056469d733d30919b1af9eead0478dced191432850dd5412",
+    "crates/mesh-cli/src/main.rs": "632a48500d9c1263583ff4b305c47066514a8ce6aa44e510ba4161ba472bfaba",
+    "crates/mesh-cli/src/protocol.rs": "f1a96574744714e60ec6446546995e325aea40f6482f47548f222cfd63c274f2",
+    "sdk/python/mesh_quality_lod.py": "985b48fa1a2f354875a60d1cee99f2ee1da40f2e785146989ed312df854635de",
+    "scripts/review_saved_quality_export.py": "4a896bc5a9c1dbf42dbdfd8cd7c82a8c120afa65413a028bab3fb450384ea4aa"
+  },
+  "local_run": "artifacts/local/saved-glb-fidelity-iczp7li8",
+  "validation_logs": "artifacts/local/saved-glb-validation-tuw25kid"
+}

@@ -1,0 +1,592 @@
+{
+  "version": 1,
+  "parameters": {
+    "turns": {
+      "value": 1.375,
+      "min": 1.3,
+      "max": 1.6
+    }
+  },
+  "steps": [
+    {
+      "name": "outer",
+      "action": {
+        "kind": "sampled_surface",
+        "params": {
+          "u": {
+            "range": [
+              0,
+              {
+                "parameter": "turns"
+              }
+            ],
+            "segments": 48,
+            "periodic": false
+          },
+          "v": {
+            "range": [
+              0,
+              6.283185307179586
+            ],
+            "segments": 16,
+            "periodic": true
+          },
+          "position": [
+            {
+              "op": "add",
+              "left": {
+                "op": "mul",
+                "left": {
+                  "op": "scalar",
+                  "value": 0.5
+                },
+                "right": {
+                  "op": "cos",
+                  "arg": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 6.283185307179586
+                    },
+                    "right": {
+                      "op": "u"
+                    }
+                  }
+                }
+              },
+              "right": {
+                "op": "add",
+                "left": {
+                  "op": "mul",
+                  "left": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.05
+                    },
+                    "right": {
+                      "op": "cos",
+                      "arg": {
+                        "op": "v"
+                      }
+                    }
+                  },
+                  "right": {
+                    "op": "cos",
+                    "arg": {
+                      "op": "mul",
+                      "left": {
+                        "op": "scalar",
+                        "value": 6.283185307179586
+                      },
+                      "right": {
+                        "op": "u"
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "op": "mul",
+                  "left": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.05
+                    },
+                    "right": {
+                      "op": "sin",
+                      "arg": {
+                        "op": "v"
+                      }
+                    }
+                  },
+                  "right": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": -0.09506052544080679
+                    },
+                    "right": {
+                      "op": "sin",
+                      "arg": {
+                        "op": "mul",
+                        "left": {
+                          "op": "scalar",
+                          "value": 6.283185307179586
+                        },
+                        "right": {
+                          "op": "u"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "op": "add",
+              "left": {
+                "op": "mul",
+                "left": {
+                  "op": "scalar",
+                  "value": 0.5
+                },
+                "right": {
+                  "op": "sin",
+                  "arg": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 6.283185307179586
+                    },
+                    "right": {
+                      "op": "u"
+                    }
+                  }
+                }
+              },
+              "right": {
+                "op": "add",
+                "left": {
+                  "op": "mul",
+                  "left": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.05
+                    },
+                    "right": {
+                      "op": "cos",
+                      "arg": {
+                        "op": "v"
+                      }
+                    }
+                  },
+                  "right": {
+                    "op": "sin",
+                    "arg": {
+                      "op": "mul",
+                      "left": {
+                        "op": "scalar",
+                        "value": 6.283185307179586
+                      },
+                      "right": {
+                        "op": "u"
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "op": "mul",
+                  "left": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.05
+                    },
+                    "right": {
+                      "op": "sin",
+                      "arg": {
+                        "op": "v"
+                      }
+                    }
+                  },
+                  "right": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.09506052544080679
+                    },
+                    "right": {
+                      "op": "cos",
+                      "arg": {
+                        "op": "mul",
+                        "left": {
+                          "op": "scalar",
+                          "value": 6.283185307179586
+                        },
+                        "right": {
+                          "op": "u"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "op": "add",
+              "left": {
+                "op": "mul",
+                "left": {
+                  "op": "scalar",
+                  "value": 0.3
+                },
+                "right": {
+                  "op": "u"
+                }
+              },
+              "right": {
+                "op": "mul",
+                "left": {
+                  "op": "mul",
+                  "left": {
+                    "op": "scalar",
+                    "value": 0.05
+                  },
+                  "right": {
+                    "op": "sin",
+                    "arg": {
+                      "op": "v"
+                    }
+                  }
+                },
+                "right": {
+                  "op": "scalar",
+                  "value": -0.9954714945707475
+                }
+              }
+            }
+          ],
+          "orientation": "v_cross_u",
+          "coordinate_bound": 2.0,
+          "max_rounding_error": 2e-07,
+          "material": 2
+        }
+      }
+    },
+    {
+      "name": "inner",
+      "action": {
+        "kind": "sampled_surface",
+        "params": {
+          "u": {
+            "range": [
+              0,
+              {
+                "parameter": "turns"
+              }
+            ],
+            "segments": 48,
+            "periodic": false
+          },
+          "v": {
+            "range": [
+              0,
+              6.283185307179586
+            ],
+            "segments": 16,
+            "periodic": true
+          },
+          "position": [
+            {
+              "op": "add",
+              "left": {
+                "op": "mul",
+                "left": {
+                  "op": "scalar",
+                  "value": 0.5
+                },
+                "right": {
+                  "op": "cos",
+                  "arg": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 6.283185307179586
+                    },
+                    "right": {
+                      "op": "u"
+                    }
+                  }
+                }
+              },
+              "right": {
+                "op": "add",
+                "left": {
+                  "op": "mul",
+                  "left": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.032
+                    },
+                    "right": {
+                      "op": "cos",
+                      "arg": {
+                        "op": "v"
+                      }
+                    }
+                  },
+                  "right": {
+                    "op": "cos",
+                    "arg": {
+                      "op": "mul",
+                      "left": {
+                        "op": "scalar",
+                        "value": 6.283185307179586
+                      },
+                      "right": {
+                        "op": "u"
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "op": "mul",
+                  "left": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.032
+                    },
+                    "right": {
+                      "op": "sin",
+                      "arg": {
+                        "op": "v"
+                      }
+                    }
+                  },
+                  "right": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": -0.09506052544080679
+                    },
+                    "right": {
+                      "op": "sin",
+                      "arg": {
+                        "op": "mul",
+                        "left": {
+                          "op": "scalar",
+                          "value": 6.283185307179586
+                        },
+                        "right": {
+                          "op": "u"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "op": "add",
+              "left": {
+                "op": "mul",
+                "left": {
+                  "op": "scalar",
+                  "value": 0.5
+                },
+                "right": {
+                  "op": "sin",
+                  "arg": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 6.283185307179586
+                    },
+                    "right": {
+                      "op": "u"
+                    }
+                  }
+                }
+              },
+              "right": {
+                "op": "add",
+                "left": {
+                  "op": "mul",
+                  "left": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.032
+                    },
+                    "right": {
+                      "op": "cos",
+                      "arg": {
+                        "op": "v"
+                      }
+                    }
+                  },
+                  "right": {
+                    "op": "sin",
+                    "arg": {
+                      "op": "mul",
+                      "left": {
+                        "op": "scalar",
+                        "value": 6.283185307179586
+                      },
+                      "right": {
+                        "op": "u"
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "op": "mul",
+                  "left": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.032
+                    },
+                    "right": {
+                      "op": "sin",
+                      "arg": {
+                        "op": "v"
+                      }
+                    }
+                  },
+                  "right": {
+                    "op": "mul",
+                    "left": {
+                      "op": "scalar",
+                      "value": 0.09506052544080679
+                    },
+                    "right": {
+                      "op": "cos",
+                      "arg": {
+                        "op": "mul",
+                        "left": {
+                          "op": "scalar",
+                          "value": 6.283185307179586
+                        },
+                        "right": {
+                          "op": "u"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "op": "add",
+              "left": {
+                "op": "mul",
+                "left": {
+                  "op": "scalar",
+                  "value": 0.3
+                },
+                "right": {
+                  "op": "u"
+                }
+              },
+              "right": {
+                "op": "mul",
+                "left": {
+                  "op": "mul",
+                  "left": {
+                    "op": "scalar",
+                    "value": 0.032
+                  },
+                  "right": {
+                    "op": "sin",
+                    "arg": {
+                      "op": "v"
+                    }
+                  }
+                },
+                "right": {
+                  "op": "scalar",
+                  "value": -0.9954714945707475
+                }
+              }
+            }
+          ],
+          "orientation": "u_cross_v",
+          "coordinate_bound": 2.0,
+          "max_rounding_error": 2e-07,
+          "material": 2
+        }
+      }
+    },
+    {
+      "name": "start",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "outer",
+            "role": "edges.u_start"
+          },
+          "entity_kind": "edge",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "adaptive_quad_bridge",
+          "second": {
+            "source": {
+              "kind": "output",
+              "step": "inner",
+              "role": "edges.u_start"
+            },
+            "entity_kind": "edge",
+            "min_count": 16,
+            "max_count": 16
+          },
+          "params": {
+            "first_anchor": [
+              0,
+              0,
+              10
+            ],
+            "second_anchor": [
+              0,
+              0,
+              10
+            ],
+            "anchor_tolerance": 10.0,
+            "transition_starts": []
+          }
+        }
+      }
+    },
+    {
+      "name": "end",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "outer",
+            "role": "edges.u_end"
+          },
+          "entity_kind": "edge",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "adaptive_quad_bridge",
+          "second": {
+            "source": {
+              "kind": "output",
+              "step": "inner",
+              "role": "edges.u_end"
+            },
+            "entity_kind": "edge",
+            "min_count": 16,
+            "max_count": 16
+          },
+          "params": {
+            "first_anchor": [
+              0,
+              0,
+              10
+            ],
+            "second_anchor": [
+              0,
+              0,
+              10
+            ],
+            "anchor_tolerance": 10.0,
+            "transition_starts": []
+          }
+        }
+      }
+    }
+  ]
+}

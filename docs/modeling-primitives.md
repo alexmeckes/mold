@@ -18,6 +18,7 @@ program `profile` actions and loft sections. Coordinates are in XY.
 | `rounded_rectangle` | `center`, `size`, `radius`, `segments`. Both size components must exceed `2*radius > 0`; 1–15 segments per quarter arc. Each corner includes both tangent endpoints, for `4*(segments+1)` vertices. |
 | `slot` | `center`, total `length`, `width`, `segments`. Length is along X and must exceed width > 0; 2–31 segments per semicircle, for `2*(segments+1)` vertices. |
 | `regular_polygon` | `center`, circumradius `radius`, `sides` (3–64), `rotation_degrees` within ±3600. |
+| `superellipse` | `center`, full `width` and `height`, `exponent` from 2 through 8, and 4–64 `segments` divisible by four. See [sensor bezels](#superellipse-sensor-bezels). |
 
 All dimensions and center/rotation entries accept program scalars; segment/side counts
 are literal. Exact cardinal angles in slots and regular polygons use exact 0/±1 sine
@@ -25,6 +26,41 @@ and cosine values. Other angles use f64 sampling before conversion to f32. The n
 constructors reject rounding error greater than `2e-6 * radius` or coordinates beyond
 `1e8 * radius` (slot radius is width/2). They also undergo normal profile validity checks.
 Sampling remains explicit; the constructor does not silently increase resolution.
+
+### Superellipse sensor bezels
+
+Use a superellipse when a footprint needs a fixed width and height while its
+corners change shape. At exponent 2 the outline is an ellipse. Increasing the
+exponent fills out the corners. An ordinary program can use this shape as its
+outer boundary or as a named hole. This example assumes a declared `exponent`
+parameter.
+
+```json
+{"kind":"profile","outer":{"kind":"superellipse","center":[0,0],"width":1.625,"height":1.15625,"exponent":{"parameter":"exponent"},"segments":32},"holes":[{"name":"aperture","shape":{"kind":"circle","center":[0,0],"radius":0.55,"segments":32}}]}
+```
+
+With local coordinates relative to the center, the authored points satisfy
+`abs(2*x/width)^exponent + abs(2*y/height)^exponent = 1`. Sampling starts at
+the rightmost point and proceeds counterclockwise through all four axis extrema.
+Four segments sample only those extrema, so changing the exponent has no effect
+on that mesh. Use at least eight to capture the corner change. Centers,
+dimensions and exponent are evaluated in f64. Ordinary mesh storage is f32,
+with conversion error bounded by `2e-6` times the smaller half-dimension.
+
+Extrude the profile and use `solid.hole_walls.aperture` to select the inner
+wall independently. The [battery bezel workflow](../scripts/review_superellipse_bezel.py)
+mounts the extruded part on the sensor socket and edits only its outer exponent.
+Run `python3 scripts/review_superellipse_bezel.py` with a release CLI built.
+
+Compare the [ellipse](../artifacts/superellipse-bezel/exponent-2.html) and
+[exponent-4 bezel](../artifacts/superellipse-bezel/exponent-4.html). The
+1.625 × 1.15625 footprint and all 64 opening vertices stayed fixed across the
+edit, save, and replay. The minimum measured clearance between the sampled
+lens rim and the aperture edges was 0.049759 model units in both shapes.
+The [comparison report](../artifacts/superellipse-bezel/comparison.json)
+records the reference and wgpu results. Apply the
+[assembly commands](../artifacts/superellipse-bezel/assembly-commands.json) to
+a fresh asset session to edit it, or import the [GLB](../artifacts/superellipse-bezel/bezel.glb).
 
 ## Offset and hollow extrusion
 

@@ -1,0 +1,62 @@
+{
+  "cli_sha256": "bafa5c1fef26a4388fc18fbe70669377f021407be768a7631b184dbcd3474e0f",
+  "method": "A rejected atomic definition and a successful retry with the same request id. The intended 80 mm square section, world placements, radii and numeric limits are held fixed. Only the handrail source coordinate system and compensating instance translation change.",
+  "executors": {
+    "explicit-reference": {
+      "first_revision": 0,
+      "rejected_rendered_diagnostic": "local part \"handrail\": construction program Some(\"surface\"): step_execution_failed [code=asset_part_failed, part=handrail -> code=program_failed, step=surface, condition=step_execution_failed -> code=unsupported_operation, condition=sweep f32 affine position exceeds relative extent error bound 2e-6]",
+      "status_after_rejection_equal": true,
+      "reused_request_id": "define-slender-cap",
+      "corrected_revision": 1,
+      "duplicate_replayed": true,
+      "proof": {
+        "span_m": 6.0,
+        "bend_rad": 0.6000000000000001,
+        "post_count": 5,
+        "shared_post_meshes": 1,
+        "max_post_origin_error_m": 2.219272573326041e-07,
+        "max_post_heading_error_rad": 2.3832498567056018e-08,
+        "max_top_rail_alignment_error_m": 2.219272573326041e-07,
+        "max_deck_corner_error_m": 4.164001578680217e-07,
+        "max_rail_corner_error_m": 1.9132240175873865e-07,
+        "max_rail_width_axis_error_rad": 2.5004534822859897e-06,
+        "max_rail_up_axis_error_rad": 0.0
+      }
+    },
+    "wgpu recipe construction + CPU logical planning/validation": {
+      "first_revision": 0,
+      "rejected_rendered_diagnostic": "local part \"handrail\": construction program Some(\"surface\"): step_execution_failed [code=asset_part_failed, part=handrail -> code=program_failed, step=surface, condition=step_execution_failed -> code=unsupported_operation, condition=sweep f32 affine position exceeds relative extent error bound 2e-6]",
+      "status_after_rejection_equal": true,
+      "reused_request_id": "define-slender-cap",
+      "corrected_revision": 1,
+      "duplicate_replayed": true,
+      "proof": {
+        "span_m": 6.0,
+        "bend_rad": 0.6000000000000001,
+        "post_count": 5,
+        "shared_post_meshes": 1,
+        "max_post_origin_error_m": 2.219272573326041e-07,
+        "max_post_heading_error_rad": 2.3832498567056018e-08,
+        "max_top_rail_alignment_error_m": 2.219272573326041e-07,
+        "max_deck_corner_error_m": 4.164001578680217e-07,
+        "max_rail_corner_error_m": 1.9132240175873865e-07,
+        "max_rail_width_axis_error_rad": 2.5004534822859897e-06,
+        "max_rail_up_axis_error_rad": 0.0
+      }
+    }
+  },
+  "human_readable_exception": {
+    "before": "local part \"handrail\": construction program Some(\"surface\"): step_execution_failed",
+    "after": "local part \"handrail\": construction program Some(\"surface\"): step_execution_failed [code=asset_part_failed, part=handrail -> code=program_failed, step=surface, condition=step_execution_failed -> code=unsupported_operation, condition=sweep f32 affine position exceeds relative extent error bound 2e-6]",
+    "before_characters": 82,
+    "after_characters": 300,
+    "response_identity_and_data_unchanged": true,
+    "ordinary_projection_rendering_exactly_unchanged": true,
+    "bounds": {
+      "depth": 4,
+      "field_chars": 240,
+      "base_chars": 480,
+      "total_chars": 1536
+    }
+  }
+}

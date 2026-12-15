@@ -483,7 +483,7 @@ pub(crate) fn feature_stack_metadata() -> Value {
     })
 }
 fn capability_metadata(active: bool) -> Value {
-    let mut metadata = json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_solid_union","precise_plane_trim","precise_plane_bisect","precise_profile_cut","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components; precise_profile_solid takes immutable authored binary64 XY loops directly without f32 source widening","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect_section","precise_inspect","precise_inspect_features","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place","apply_to_target:precise_solid_union","apply_to_target:precise_plane_trim","apply_to_target:precise_plane_bisect","apply_to_target:precise_profile_cut","apply_to_target:precise_open_boundary","apply_to_target:precise_cap_boundary","apply_to_target:precise_resample_boundary","apply_to_target:precise_bridge_loops","apply_to_target:precise_stitch_loops","apply_to_target:precise_solid_detail","apply_to_target:precise_rim_chamfer","apply_to_target:precise_rounded_solid_detail","apply_to_target:precise_rim_fillet","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_feature_stack"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]});
+    let mut metadata = json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_solid_union","precise_plane_trim","precise_plane_bisect","precise_profile_cut","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components; precise_profile_solid takes immutable authored binary64 XY loops directly without f32 source widening","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect_section","precise_inspect","precise_inspect_features","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command","describe_task"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place","apply_to_target:precise_solid_union","apply_to_target:precise_plane_trim","apply_to_target:precise_plane_bisect","apply_to_target:precise_profile_cut","apply_to_target:precise_open_boundary","apply_to_target:precise_cap_boundary","apply_to_target:precise_resample_boundary","apply_to_target:precise_bridge_loops","apply_to_target:precise_stitch_loops","apply_to_target:precise_solid_detail","apply_to_target:precise_rim_chamfer","apply_to_target:precise_rounded_solid_detail","apply_to_target:precise_rim_fillet","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_feature_stack"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]});
     metadata["solid_union"] = json!({"native_capability":"precise_solid_union_v1","maximum_operand_faces":mesh_model::precise::cutting::MAX_UNION_OPERAND_FACES,"maximum_operand_triangles":mesh_model::precise::cutting::MAX_UNION_OPERAND_TRIANGLES,"tool_placement":"required finite proper rigid f64 matrix and offset, applied privately; input mesh remains valid and overlap is never published","operands":"two distinct count-checked complete closed outward convex solid face targets in the same precise mesh","overlap":"strict transverse overlap; coplanar support facets and ambiguous contacts reject","programs":false});
     metadata["cutting"] = json!({"native_capability":"precise_cutting_v1","inspection":"precise_inspect_section","read_only_inspection":true,"maximum_source_faces":mesh_model::precise::cutting::MAX_SOURCE_FACES,"maximum_source_triangles":mesh_model::precise::cutting::MAX_SOURCE_TRIANGLES,"maximum_working_corners":32768,"maximum_reusable_profile_total_corners":64,"target":"count-checked complete closed oriented face component","programs":false});
     metadata["feature_stack"] = feature_stack_metadata();
@@ -876,6 +876,11 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
 }
 
 #[cfg(test)]
+const FULL_CAPABILITIES: Request = Request::Capabilities {
+    detail: crate::protocol::ResponseDetail::Full,
+};
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]
@@ -885,6 +890,7 @@ mod tests {
             let description = s
                 .execute(Request::DescribeOperation {
                     operation: operation.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             assert_eq!(description["requires_precise_session"], true);
@@ -898,13 +904,15 @@ mod tests {
             );
             assert!(description["schemas"]["program_action"].is_null());
             assert!(
-                s.execute(Request::Capabilities {}).unwrap()["precise_only_operations"][operation]
+                s.execute(FULL_CAPABILITIES).unwrap()["precise_only_operations"][operation]
                     .is_object()
             );
         }
         for command in ["precise_apply", "precise_prepare"] {
             let schema = s
                 .execute(Request::DescribeCommand {
+                    detail: crate::protocol::ResponseDetail::Full,
+                    scope: None,
                     command_name: command.into(),
                 })
                 .unwrap()
@@ -1013,7 +1021,7 @@ mod tests {
     #[test]
     fn precise_feature_batch_discovery_and_protocol_round_trip() {
         let mut s = Session::new(true).unwrap();
-        let caps = s.execute(Request::Capabilities {}).unwrap();
+        let caps = s.execute(FULL_CAPABILITIES).unwrap();
         let metadata = &caps["precise_geometry"]["feature_stack"]["batch_edits"];
         assert_eq!(metadata["minimum_edits"], 1);
         assert_eq!(metadata["maximum_edits"], 32);
@@ -1030,6 +1038,8 @@ mod tests {
         );
         assert!(
             s.execute(Request::DescribeCommand {
+                detail: crate::protocol::ResponseDetail::Full,
+                scope: None,
                 command_name: "precise_apply".into()
             })
             .unwrap()
@@ -1165,12 +1175,14 @@ mod tests {
                     .contains("exact binary64 shell orientation/nesting"))
         );
         assert!(description["schemas"]["program_action"].is_null());
-        assert!(s.execute(Request::Capabilities {}).unwrap()["precise_only_operations"]["precise_solid_detail"].is_object());
+        assert!(s.execute(FULL_CAPABILITIES).unwrap()["precise_only_operations"]["precise_solid_detail"].is_object());
         let schema = s.execute(Request::Schema {}).unwrap().to_string();
         assert!(schema.contains("edit_solid_detail"));
         assert!(schema.contains("precise_solid_detail"));
         let command = s
             .execute(Request::DescribeCommand {
+                detail: crate::protocol::ResponseDetail::Full,
+                scope: None,
                 command_name: "precise_apply".into(),
             })
             .unwrap()
@@ -1319,13 +1331,13 @@ mod tests {
                     .contains("exact binary64 shell orientation/nesting"))
         );
         assert!(description["schemas"]["operation"].is_null());
-        let caps = s.execute(Request::Capabilities {}).unwrap();
+        let caps = s.execute(FULL_CAPABILITIES).unwrap();
         assert!(caps["precise_only_operations"]["precise_rim_chamfer"].is_object());
         s.execute(Request::PreciseBegin {
             expected_revision: 0,
         })
         .unwrap();
-        let caps = s.execute(Request::Capabilities {}).unwrap();
+        let caps = s.execute(FULL_CAPABILITIES).unwrap();
         assert!(
             caps["operations"]
                 .as_array()
@@ -1358,12 +1370,13 @@ mod tests {
                 })
                 .unwrap();
             }
-            let caps = s.execute(Request::Capabilities {}).unwrap();
+            let caps = s.execute(FULL_CAPABILITIES).unwrap();
             let schema = s.execute(Request::Schema {}).unwrap();
             for op in operations {
                 let description = s
                     .execute(Request::DescribeOperation {
                         operation: op.into(),
+                        detail: Default::default(),
                     })
                     .unwrap();
                 assert_eq!(
@@ -1409,10 +1422,11 @@ mod tests {
                 })
                 .unwrap();
             }
-            let caps = s.execute(Request::Capabilities {}).unwrap();
+            let caps = s.execute(FULL_CAPABILITIES).unwrap();
             let description = s
                 .execute(Request::DescribeOperation {
                     operation: "precise_solid_union".into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             assert_eq!(
@@ -1468,7 +1482,7 @@ mod tests {
                 })
                 .unwrap();
             }
-            let caps = s.execute(Request::Capabilities {}).unwrap();
+            let caps = s.execute(FULL_CAPABILITIES).unwrap();
             let schema = s.execute(Request::Schema {}).unwrap();
             for operation in [
                 "precise_revolve",
@@ -1479,6 +1493,7 @@ mod tests {
                 let description = s
                     .execute(Request::DescribeOperation {
                         operation: operation.into(),
+                        detail: Default::default(),
                     })
                     .unwrap();
                 assert_eq!(
@@ -1532,6 +1547,7 @@ mod tests {
         let describe = s
             .execute(Request::DescribeOperation {
                 operation: "precise_profile_solid".into(),
+                detail: Default::default(),
             })
             .unwrap();
         assert_eq!(describe["requires_precise_session"], true);
@@ -1540,7 +1556,7 @@ mod tests {
             "precise_profile_solids_v1"
         );
         assert!(describe["schemas"]["document_command"].is_object());
-        let caps = s.execute(Request::Capabilities {}).unwrap();
+        let caps = s.execute(FULL_CAPABILITIES).unwrap();
         assert!(caps["precise_only_operations"]["precise_profile_solid"].is_object());
         let schema = s.execute(Request::Schema {}).unwrap();
         assert!(schema.to_string().contains("edit_profile_solid"));
@@ -1969,6 +1985,7 @@ mod tests {
             let description = s
                 .execute(Request::DescribeOperation {
                     operation: operation.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             assert_eq!(description["geometry"], "precise_polygon_mesh_v1");
@@ -2114,13 +2131,16 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         assert_eq!(
             s.execute(Request::DescribeOperation {
-                operation: "precise_place".into()
+                operation: "precise_place".into(),
+                detail: Default::default(),
             })
             .unwrap()["requires_precise_session"],
             true
         );
         assert!(
             s.execute(Request::DescribeCommand {
+                detail: crate::protocol::ResponseDetail::Full,
+                scope: None,
                 command_name: "precise_export_glb".into()
             })
             .unwrap()["result_payload_schema"]
@@ -2194,11 +2214,12 @@ mod tests {
             })
             .unwrap();
         assert_eq!(replay["receipt"]["replayed"], true);
-        let cap = s.execute(Request::Capabilities {}).unwrap();
+        let cap = s.execute(FULL_CAPABILITIES).unwrap();
         assert_eq!(cap["precise_geometry"]["subdivision"], true);
         let description = s
             .execute(Request::DescribeOperation {
                 operation: "subdivide".into(),
+                detail: Default::default(),
             })
             .unwrap();
         assert_eq!(
@@ -2220,8 +2241,13 @@ mod tests {
         })
         .unwrap();
         assert!(s.execute(Request::GetMesh {}).is_err());
-        assert!(s.execute(Request::Inspect {}).is_err());
-        let cap = s.execute(Request::Capabilities {}).unwrap();
+        assert!(
+            s.execute(Request::Inspect {
+                detail: crate::protocol::ResponseDetail::Full
+            })
+            .is_err()
+        );
+        let cap = s.execute(FULL_CAPABILITIES).unwrap();
         assert_eq!(
             cap["operations"],
             json!([
@@ -2258,7 +2284,8 @@ mod tests {
         );
         assert!(
             s.execute(Request::DescribeOperation {
-                operation: "extrude".into()
+                operation: "extrude".into(),
+                detail: Default::default(),
             })
             .is_err()
         );
@@ -2279,6 +2306,8 @@ mod tests {
         );
         let v = s
             .execute(Request::DescribeCommand {
+                detail: crate::protocol::ResponseDetail::Full,
+                scope: None,
                 command_name: "precise_prepare".into(),
             })
             .unwrap();
@@ -2332,7 +2361,7 @@ mod tests {
             .unwrap();
         assert_eq!(replay["receipt"]["replayed"], true);
         assert_eq!(replay["current_revision"], 1);
-        let cap = s.execute(Request::Capabilities {}).unwrap();
+        let cap = s.execute(FULL_CAPABILITIES).unwrap();
         assert_eq!(cap["revision"], 1);
         assert_eq!(cap["document_id"], s.precise.as_ref().unwrap().id());
         assert_ne!(cap["document_id"], s.document.id());
@@ -2347,6 +2376,7 @@ mod tests {
         let description = s
             .execute(Request::DescribeOperation {
                 operation: "dimensional_profile_junction".into(),
+                detail: Default::default(),
             })
             .unwrap();
         assert_eq!(description["geometry"], "precise_polygon_mesh_v1");
@@ -2410,6 +2440,7 @@ mod cutting_protocol_tests {
             let description = s
                 .execute(Request::DescribeOperation {
                     operation: operation.into(),
+                    detail: Default::default(),
                 })
                 .unwrap();
             assert_eq!(
@@ -2432,12 +2463,14 @@ mod cutting_protocol_tests {
                 1e-12
             );
             assert!(
-                s.execute(Request::Capabilities {}).unwrap()["precise_only_operations"][operation]
+                s.execute(FULL_CAPABILITIES).unwrap()["precise_only_operations"][operation]
                     .is_object()
             );
         }
         let description = s
             .execute(Request::DescribeCommand {
+                detail: crate::protocol::ResponseDetail::Full,
+                scope: None,
                 command_name: "precise_inspect_section".into(),
             })
             .unwrap();
@@ -2470,7 +2503,7 @@ mod cutting_protocol_tests {
         let reused: mesh_model::precise::profile_solid::ProfileSource =
             serde_json::from_value(profile).unwrap();
         assert_eq!(reused.holes.len(), 1);
-        let discovery = s.execute(Request::Capabilities {}).unwrap();
+        let discovery = s.execute(FULL_CAPABILITIES).unwrap();
         assert_eq!(
             discovery["precise_geometry"]["cutting"]["native_capability"],
             "precise_cutting_v1"

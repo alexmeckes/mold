@@ -1,0 +1,270 @@
+{
+  "scope": "Post-run supplemental harness diagnostics; frozen development scorecard remains failed.",
+  "blender_export_validation": {
+    "exporter_sha256": "9f030ec2df850b3e8c4d1cdf37e859c308aee7864ae6da9ee34da69a9244435b",
+    "comparison_source_sha256": "27627a1b295e4ce99c968cd0855b04f6d155e2fbeca6a1bc82f1af3a0a04098e",
+    "comparison_policy": "Unchanged frozen compare(), including strict 1e-7 m distance",
+    "stages": {
+      "initial": {
+        "passed": true,
+        "exact_oriented_free_triangle_multiset": false,
+        "symmetric_sampled_surface_distance_m": [
+          6.938893903907228e-18,
+          6.938893903907228e-18
+        ],
+        "areas": [
+          1.1310993792598323,
+          1.1310993792598338
+        ],
+        "signed_volumes": [
+          0.026495998224631404,
+          0.026495998224631414
+        ],
+        "triangle_counts": [
+          156,
+          156
+        ],
+        "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof.",
+        "frozen_hashes_preserved": {
+          "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/blender/initial/native.blend": "29509b845493cd26e478936fd536b2b27cae71d7e0f17a3ff7a4fce62fa3687c",
+          "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/blender/initial/model.obj": "09bedabc6cf8b87dde5d224294b75fc2ac55d89e41a13e4ef855e7faec2a3d2a"
+        },
+        "reopened_sha256": "92c646bdaa1fb9997f1e5bfb4940ca9b30d679494ab41f26fb93af110ecc8170"
+      },
+      "revised": {
+        "passed": true,
+        "exact_oriented_free_triangle_multiset": false,
+        "symmetric_sampled_surface_distance_m": [
+          6.938893903907228e-18,
+          6.938893903907228e-18
+        ],
+        "areas": [
+          1.143291486643989,
+          1.1432914866439907
+        ],
+        "signed_volumes": [
+          0.027344955220560793,
+          0.02734495522056081
+        ],
+        "triangle_counts": [
+          156,
+          156
+        ],
+        "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof.",
+        "frozen_hashes_preserved": {
+          "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/blender/edit/revised-native.blend": "e024f7cbfdf53ce426d3e093ea4832e678e435449cccf7dfdffdab1c87b1c241",
+          "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/blender/edit/revised.obj": "9514d724e2492f3453dac17ad30d890ac2a6ec0edb0e2e27328156744e6451f9"
+        },
+        "reopened_sha256": "d52ad75f34c0a16da1c907f13620aec0922414b7681bf5580fcc2ea06d7ae72f"
+      }
+    },
+    "fixture": {
+      "passed": true,
+      "triangles": 16,
+      "vertices": 16,
+      "bounds": [
+        [
+          0.0010000000474974513,
+          0.0,
+          0.0
+        ],
+        [
+          0.03200000151991844,
+          0.003000000142492354,
+          0.004000000189989805
+        ]
+      ],
+      "signed_volume_m3": 5.666667474123385e-09,
+      "expected_signed_volume_m3": 5.666667474123377e-09,
+      "stored_metres_per_blender_unit": 0.0010000000474974513,
+      "native_sha256_before": "542d35da02a48019e691afae99c80af20fd215a5dff5c91dc17af1d6001643d6",
+      "native_sha256_after": "542d35da02a48019e691afae99c80af20fd215a5dff5c91dc17af1d6001643d6",
+      "output_overwrite_rejected": true,
+      "output_unchanged_after_rejection": true,
+      "coverage": [
+        "evaluated_array_modifier",
+        "linked_mesh",
+        "collection_instance",
+        "mirrored_winding",
+        "nonuniform_scale_translation",
+        "scene_metres_scale"
+      ]
+    },
+    "passed": true
+  },
+  "blender_rounding_comparison": {
+    "initial": {
+      "old_six_decimal": {
+        "passed": false,
+        "exact_oriented_free_triangle_multiset": false,
+        "symmetric_sampled_surface_distance_m": [
+          2.3867321983857695e-07,
+          3.214025062385878e-07
+        ],
+        "areas": [
+          1.1310993792598323,
+          1.1311006052133097
+        ],
+        "signed_volumes": [
+          0.026495998224631404,
+          0.026496045843159986
+        ],
+        "triangle_counts": [
+          156,
+          156
+        ],
+        "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+      },
+      "precise": {
+        "passed": true,
+        "exact_oriented_free_triangle_multiset": false,
+        "symmetric_sampled_surface_distance_m": [
+          6.938893903907228e-18,
+          6.938893903907228e-18
+        ],
+        "areas": [
+          1.1310993792598323,
+          1.1310993792598338
+        ],
+        "signed_volumes": [
+          0.026495998224631404,
+          0.026495998224631414
+        ],
+        "triangle_counts": [
+          156,
+          156
+        ],
+        "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof.",
+        "frozen_hashes_preserved": {
+          "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/blender/initial/native.blend": "29509b845493cd26e478936fd536b2b27cae71d7e0f17a3ff7a4fce62fa3687c",
+          "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/blender/initial/model.obj": "09bedabc6cf8b87dde5d224294b75fc2ac55d89e41a13e4ef855e7faec2a3d2a"
+        },
+        "reopened_sha256": "92c646bdaa1fb9997f1e5bfb4940ca9b30d679494ab41f26fb93af110ecc8170"
+      },
+      "old_sha256": "905f19adbb3b73dbfff65164faadd98077587a66c720c316dfff6dd40c3bff2f"
+    },
+    "revised": {
+      "old_six_decimal": {
+        "passed": false,
+        "exact_oriented_free_triangle_multiset": false,
+        "symmetric_sampled_surface_distance_m": [
+          2.5984746533412205e-07,
+          3.214025062385878e-07
+        ],
+        "areas": [
+          1.143291486643989,
+          1.1432926810523008
+        ],
+        "signed_volumes": [
+          0.027344955220560793,
+          0.02734500247123999
+        ],
+        "triangle_counts": [
+          156,
+          156
+        ],
+        "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+      },
+      "precise": {
+        "passed": true,
+        "exact_oriented_free_triangle_multiset": false,
+        "symmetric_sampled_surface_distance_m": [
+          6.938893903907228e-18,
+          6.938893903907228e-18
+        ],
+        "areas": [
+          1.143291486643989,
+          1.1432914866439907
+        ],
+        "signed_volumes": [
+          0.027344955220560793,
+          0.02734495522056081
+        ],
+        "triangle_counts": [
+          156,
+          156
+        ],
+        "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof.",
+        "frozen_hashes_preserved": {
+          "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/blender/edit/revised-native.blend": "e024f7cbfdf53ce426d3e093ea4832e678e435449cccf7dfdffdab1c87b1c241",
+          "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/blender/edit/revised.obj": "9514d724e2492f3453dac17ad30d890ac2a6ec0edb0e2e27328156744e6451f9"
+        },
+        "reopened_sha256": "d52ad75f34c0a16da1c907f13620aec0922414b7681bf5580fcc2ea06d7ae72f"
+      },
+      "old_sha256": "2cc84929f5d3ebc16cfacb2811a135b89a68b5b7afcfaf3df4bcd5055c495f6d"
+    }
+  },
+  "kernel_unit_reopen": {
+    "scope": "Supplemental post-run reopen using each sealed receipt declared scale. Original frozen scores preserved.",
+    "stages": {
+      "initial": {
+        "passed": true,
+        "declared_scale": 0.001,
+        "scale_source": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/kernel/initial/original-receipt.json",
+        "receipt_sha256": "04ceaa0744784a81c960f7db7f5e61820ffde8ba022c42f4717fc394f808ebdf",
+        "native_sha256": "bcaa99f797176d6f4bd870b59a24e2de3ac4074c9bf043ec6e5cc1ad3cc77e21",
+        "native_preserved": true,
+        "obj_sha256": "956e71794445ae6ad90b7e8f668644ecf66d16395b0c1112f9c605897970559b",
+        "comparison": {
+          "passed": true,
+          "exact_oriented_free_triangle_multiset": true,
+          "symmetric_sampled_surface_distance_m": [
+            0.0,
+            0.0
+          ],
+          "areas": [
+            1.1310994501375855,
+            1.1310994501375855
+          ],
+          "signed_volumes": [
+            0.02649600058688938,
+            0.02649600058688938
+          ],
+          "triangle_counts": [
+            152,
+            152
+          ],
+          "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+        }
+      },
+      "edit": {
+        "passed": true,
+        "declared_scale": 0.001,
+        "scale_source": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/kernel/edit/revised-receipt.json",
+        "receipt_sha256": "bd8305dfca0e17a6a37fcda435cb2ecc0829a504133ec1f0ab9c155ed6838223",
+        "native_sha256": "77e5d4d7ede475294f609739f43b3d22c25d9a2dc484c114640ad7fd6b1b857c",
+        "native_preserved": true,
+        "obj_sha256": "acb2faefb53e9a7b2dbe22b3a63cf0ef9c2d68aa9033b291010f784be08ecd7f",
+        "comparison": {
+          "passed": true,
+          "exact_oriented_free_triangle_multiset": true,
+          "symmetric_sampled_surface_distance_m": [
+            0.0,
+            0.0
+          ],
+          "areas": [
+            1.143291559280886,
+            1.143291559280886
+          ],
+          "signed_volumes": [
+            0.027344957701678024,
+            0.027344957701678024
+          ],
+          "triangle_counts": [
+            152,
+            152
+          ],
+          "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+        }
+      }
+    }
+  },
+  "measurement_diagnostics": {
+    "command": "python3 -B scripts/test_mesh_measure.py",
+    "executor": "explicit CPU reference, release mesh-cli",
+    "runner": "/root",
+    "tests": 5,
+    "passed": true,
+    "seconds": 0.239
+  }
+}

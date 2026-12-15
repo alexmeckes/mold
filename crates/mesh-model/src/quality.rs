@@ -1,0 +1,483 @@
+//! Bounded read-only quality diagnostics on represented polygon triangulations.
+//!
+//! Shape and edge statistics cover the whole input. Reference comparisons use
+//! deterministic finite interior samples and approximate point/triangle queries;
+//! they do not certify Hausdorff distance, analytic continuity or appearance.
+use crate::{EdgeId, FaceId, ModelError, PolyMesh, Triangulation, VertexId};
+use serde::{Deserialize, Serialize};
+
+pub const MAX_TRIANGLES: usize = 8192;
+pub const MAX_VERTICES: usize = 16384;
+pub const MAX_EDGES: usize = 24576;
+pub const MAX_SAMPLES: usize = 4096;
+pub const MAX_TRIANGLE_TESTS: usize = 2_000_000;
+pub const MAX_HOTSPOTS: usize = 64;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Options {
+    /// Maximum deterministic interior samples in each comparison direction.
+    #[schemars(range(min = 1, max = 4096))]
+    pub max_samples_per_direction: usize,
+    /// Combined point/triangle tests in both directions. Exhaustion rejects;
+    /// sampling is never silently reduced to fit this budget.
+    #[schemars(range(min = 1, max = 2000000))]
+    pub max_triangle_tests: usize,
+    #[schemars(range(min = 1, max = 64))]
+    pub hotspot_limit: usize,
+}
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            max_samples_per_direction: 256,
+            max_triangle_tests: MAX_TRIANGLE_TESTS,
+            hotspot_limit: 16,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Distribution {
+    pub count: usize,
+    pub min: f64,
+    pub max: f64,
+    pub mean: f64,
+    pub rms: f64,
+    /// Nearest-rank quantiles, with no interpolation.
+    pub p05: f64,
+    pub median: f64,
+    pub p95: f64,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct TriangleRef {
+    /// Index in this mesh's represented triangulation; revision-scoped.
+    pub triangle: usize,
+    pub face: FaceId,
+    pub vertices: [VertexId; 3],
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct TriangleQuality {
+    pub source: TriangleRef,
+    /// 4 sqrt(3) area / sum(edge length squared); 1 is equilateral.
+    pub shape: f64,
+    pub minimum_angle_degrees: f64,
+    /// Longest / shortest triangle edge; 1 is equilateral.
+    pub edge_ratio: f64,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct EdgeQuality {
+    pub edge: EdgeId,
+    pub vertices: [VertexId; 2],
+    pub length: f64,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ReferenceSample {
+    pub sample: usize,
+    pub source: TriangleRef,
+    pub target: TriangleRef,
+    pub source_point: [f64; 3],
+    pub target_point: [f64; 3],
+    pub distance: f64,
+    /// Oriented geometric triangle normals, in [0,180]; no shading normals.
+    pub normal_deviation_degrees: f64,
+    pub nearest_boundary_fallback: bool,
+    /// More than one target has exactly equal nearest computed f64 distance.
+    pub equal_distance_tie: bool,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct DirectionReport {
+    pub source_triangles: usize,
+    pub target_triangles: usize,
+    pub sampled_source_triangles: usize,
+    pub samples: usize,
+    pub triangle_tests: usize,
+    /// All fallback tests, including target triangles that were not nearest.
+    pub boundary_fallback_tests: usize,
+    pub nearest_boundary_fallback_samples: usize,
+    pub equal_distance_tie_samples: usize,
+    pub distance: Distribution,
+    pub normal_deviation_degrees: Distribution,
+    pub distance_hotspots: Vec<ReferenceSample>,
+    pub normal_hotspots: Vec<ReferenceSample>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ReferenceScope {
+    SampledNotCertified,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ReferenceReport {
+    pub scope: ReferenceScope,
+    /// Combined maximum of the two sampled directions, not Hausdorff distance.
+    pub maximum_sampled_distance: f64,
+    pub maximum_sampled_normal_deviation_degrees: f64,
+    pub triangle_tests: usize,
+    pub candidate_to_reference: DirectionReport,
+    pub reference_to_candidate: DirectionReport,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Report {
+    pub vertices: usize,
+    pub polygon_faces: usize,
+    pub polygon_edges: usize,
+    pub represented_triangles: usize,
+    pub options: Options,
+    /// None only when the represented triangulation is empty.
+    pub triangle_shape: Option<Distribution>,
+    pub triangle_minimum_angle_degrees: Option<Distribution>,
+    pub triangle_edge_ratio: Option<Distribution>,
+    /// Logical polygon edges only; excludes triangulation diagonals.
+    pub polygon_edge_length: Option<Distribution>,
+    pub shape_hotspots: Vec<TriangleQuality>,
+    pub angle_hotspots: Vec<TriangleQuality>,
+    pub shortest_edges: Vec<EdgeQuality>,
+    pub longest_edges: Vec<EdgeQuality>,
+    /// Absent unless the caller explicitly supplies an immutable reference.
+    pub reference: Option<ReferenceReport>,
+}
+
+fn invalid(message: &str) -> ModelError {
+    ModelError::Invalid(message.into())
+}
+fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|i| a[i] - b[i])
+}
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|i| a[i] * b[i]).sum()
+}
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn length(a: [f64; 3]) -> f64 {
+    dot(a, a).sqrt()
+}
+fn distribution(mut values: Vec<f64>) -> Option<Distribution> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_by(f64::total_cmp);
+    let n = values.len();
+    let quantile = |percent: usize| values[(n * percent).div_ceil(100).saturating_sub(1)];
+    Some(Distribution {
+        count: n,
+        min: values[0],
+        max: values[n - 1],
+        mean: values.iter().sum::<f64>() / n as f64,
+        rms: (values.iter().map(|v| v * v).sum::<f64>() / n as f64).sqrt(),
+        p05: quantile(5),
+        median: quantile(50),
+        p95: quantile(95),
+    })
+}
+struct Triangle {
+    source: TriangleRef,
+    points: [[f64; 3]; 3],
+    normal: [f64; 3],
+    quality: TriangleQuality,
+}
+pub(crate) fn bounded_triangulation(mesh: &PolyMesh) -> Result<Triangulation, ModelError> {
+    if mesh.vertices.len() > MAX_VERTICES
+        || mesh.edges.len() > MAX_EDGES
+        || mesh.faces.len() > MAX_TRIANGLES
+    {
+        return Err(invalid("mesh quality entity budget exceeded"));
+    }
+    let mut estimate = 0usize;
+    for face in mesh.faces.values() {
+        // Check before triangulation/validation allocation. Existing polygon and
+        // hole limits remain authoritative inside validate_topology.
+        estimate = estimate
+            .checked_add(face.vertices.len().saturating_sub(2))
+            .and_then(|n| n.checked_add(face.hole_starts.len().checked_mul(2)?))
+            .ok_or_else(|| invalid("mesh quality triangle count overflow"))?;
+        if estimate > MAX_TRIANGLES {
+            return Err(invalid("mesh quality triangle budget exceeded"));
+        }
+        if face
+            .vertices
+            .iter()
+            .any(|id| !mesh.vertices.contains_key(id))
+        {
+            return Err(invalid("mesh quality face references missing vertex"));
+        }
+    }
+    if mesh.edges.values().any(|edge| {
+        edge.vertices
+            .iter()
+            .any(|id| !mesh.vertices.contains_key(id))
+    }) {
+        return Err(invalid("mesh quality edge references missing vertex"));
+    }
+    // Structural, attribute and represented triangle checks, without the
+    // unrelated potentially large all-surface intersection-pair traversal.
+    crate::validated_topology_triangulation(mesh)
+}
+fn triangles(mesh: &PolyMesh) -> Result<Vec<Triangle>, ModelError> {
+    let triangulation = bounded_triangulation(mesh)?;
+    triangulation
+        .mesh
+        .triangles
+        .iter()
+        .enumerate()
+        .map(|(i, indices)| {
+            let points = indices.map(|v| triangulation.mesh.positions[v as usize].map(f64::from));
+            let source = TriangleRef {
+                triangle: i,
+                face: triangulation.triangle_faces[i],
+                vertices: indices.map(|v| triangulation.vertex_ids[v as usize]),
+            };
+            let area_vector = cross(sub(points[1], points[0]), sub(points[2], points[0]));
+            let area2 = length(area_vector);
+            let edges =
+                std::array::from_fn::<_, 3, _>(|k| length(sub(points[(k + 1) % 3], points[k])));
+            if area2 <= 0. || !area2.is_finite() || edges.iter().any(|v| !v.is_finite() || *v <= 0.)
+            {
+                return Err(invalid(
+                    "mesh quality requires finite nondegenerate represented triangles",
+                ));
+            }
+            let normal = area_vector.map(|v| v / area2);
+            let shape =
+                (2. * 3f64.sqrt() * area2 / edges.iter().map(|v| v * v).sum::<f64>()).clamp(0., 1.);
+            let minimum_angle_degrees = (0..3)
+                .map(|k| {
+                    area2
+                        .atan2(dot(
+                            sub(points[(k + 1) % 3], points[k]),
+                            sub(points[(k + 2) % 3], points[k]),
+                        ))
+                        .to_degrees()
+                })
+                .fold(180., f64::min);
+            let edge_ratio = edges.iter().copied().fold(0., f64::max)
+                / edges.iter().copied().fold(f64::INFINITY, f64::min);
+            Ok(Triangle {
+                source: source.clone(),
+                points,
+                normal,
+                quality: TriangleQuality {
+                    source,
+                    shape,
+                    minimum_angle_degrees,
+                    edge_ratio,
+                },
+            })
+        })
+        .collect()
+}
+fn sample_count(triangles: usize, options: &Options) -> usize {
+    options.max_samples_per_direction.min(4 * triangles)
+}
+fn direction(
+    source: &[Triangle],
+    target: &[Triangle],
+    options: &Options,
+) -> Result<DirectionReport, ModelError> {
+    let count = sample_count(source.len(), options);
+    let mut samples = Vec::with_capacity(count);
+    let mut boundary_fallback_tests = 0;
+    for i in 0..count {
+        // Stratify by represented triangle index, then use up to four interior
+        // barycentric points per triangle. No boundary-normal correspondence is
+        // inferred at shared corners. This is not area-weighted sampling.
+        let triangle_index = if count < source.len() {
+            i * source.len() / count
+        } else {
+            i % source.len()
+        };
+        let triangle = &source[triangle_index];
+        let barycentric = match i / source.len() {
+            0 => [1. / 3.; 3],
+            1 => [0.6, 0.2, 0.2],
+            2 => [0.2, 0.6, 0.2],
+            _ => [0.2, 0.2, 0.6],
+        };
+        let point =
+            std::array::from_fn(|k| (0..3).map(|j| barycentric[j] * triangle.points[j][k]).sum());
+        let mut best = None;
+        let mut tied = false;
+        for (j, other) in target.iter().enumerate() {
+            let (closest, fallback) = crate::spatial::nearest_triangle(other.points, point);
+            boundary_fallback_tests += usize::from(fallback);
+            let distance2 = dot(sub(point, closest), sub(point, closest));
+            if !distance2.is_finite() || closest.iter().any(|v| !v.is_finite()) {
+                return Err(invalid(
+                    "mesh quality nearest query produced nonfinite result",
+                ));
+            }
+            match best {
+                Some((_, _, best_distance2, _)) if distance2 > best_distance2 => {}
+                Some((_, _, best_distance2, _)) if distance2 == best_distance2 => tied = true,
+                _ => {
+                    best = Some((j, closest, distance2, fallback));
+                    tied = false;
+                }
+            }
+        }
+        let (j, closest, distance2, fallback) = best
+            .ok_or_else(|| invalid("mesh quality reference comparison requires nonempty meshes"))?;
+        let other = &target[j];
+        // atan2 preserves small deviations and normal orientation.
+        let angle = length(cross(triangle.normal, other.normal))
+            .atan2(dot(triangle.normal, other.normal))
+            .to_degrees();
+        samples.push(ReferenceSample {
+            sample: i,
+            source: triangle.source.clone(),
+            target: other.source.clone(),
+            source_point: point,
+            target_point: closest,
+            distance: distance2.sqrt(),
+            normal_deviation_degrees: angle,
+            nearest_boundary_fallback: fallback,
+            equal_distance_tie: tied,
+        });
+    }
+    let distance = distribution(samples.iter().map(|s| s.distance).collect())
+        .ok_or_else(|| invalid("mesh quality comparison requires samples"))?;
+    let normal_deviation_degrees =
+        distribution(samples.iter().map(|s| s.normal_deviation_degrees).collect())
+            .ok_or_else(|| invalid("mesh quality comparison requires samples"))?;
+    let mut distance_hotspots = samples.clone();
+    distance_hotspots.sort_by(|a, b| {
+        b.distance
+            .total_cmp(&a.distance)
+            .then(a.sample.cmp(&b.sample))
+    });
+    distance_hotspots.truncate(options.hotspot_limit);
+    let mut normal_hotspots = samples.clone();
+    normal_hotspots.sort_by(|a, b| {
+        b.normal_deviation_degrees
+            .total_cmp(&a.normal_deviation_degrees)
+            .then(a.sample.cmp(&b.sample))
+    });
+    normal_hotspots.truncate(options.hotspot_limit);
+    Ok(DirectionReport {
+        source_triangles: source.len(),
+        target_triangles: target.len(),
+        sampled_source_triangles: count.min(source.len()),
+        samples: count,
+        triangle_tests: count * target.len(),
+        boundary_fallback_tests,
+        nearest_boundary_fallback_samples: samples
+            .iter()
+            .filter(|s| s.nearest_boundary_fallback)
+            .count(),
+        equal_distance_tie_samples: samples.iter().filter(|s| s.equal_distance_tie).count(),
+        distance,
+        normal_deviation_degrees,
+        distance_hotspots,
+        normal_hotspots,
+    })
+}
+
+/// Inspect without modifying either input. Reference coordinates are used
+/// exactly as represented: no fitting, recentering, rounding or registration.
+/// Topology/attributes/triangles validate, but this is not an intersection audit.
+pub fn inspect(
+    mesh: &PolyMesh,
+    reference: Option<&PolyMesh>,
+    options: &Options,
+) -> Result<Report, ModelError> {
+    if !(1..=MAX_SAMPLES).contains(&options.max_samples_per_direction)
+        || !(1..=MAX_TRIANGLE_TESTS).contains(&options.max_triangle_tests)
+        || !(1..=MAX_HOTSPOTS).contains(&options.hotspot_limit)
+    {
+        return Err(invalid("mesh quality options exceed finite budgets"));
+    }
+    let source = triangles(mesh)?;
+    let reference_report = if let Some(reference) = reference {
+        let target = triangles(reference)?;
+        if source.is_empty() || target.is_empty() {
+            return Err(invalid(
+                "mesh quality reference comparison requires nonempty meshes",
+            ));
+        }
+        let work = sample_count(source.len(), options) * target.len()
+            + sample_count(target.len(), options) * source.len();
+        if work > options.max_triangle_tests {
+            return Err(invalid(
+                "mesh quality point/triangle work budget exceeded; explicitly reduce sampling or supply smaller meshes",
+            ));
+        }
+        let forward = direction(&source, &target, options)?;
+        let reverse = direction(&target, &source, options)?;
+        Some(ReferenceReport {
+            scope: ReferenceScope::SampledNotCertified,
+            maximum_sampled_distance: forward.distance.max.max(reverse.distance.max),
+            maximum_sampled_normal_deviation_degrees: forward
+                .normal_deviation_degrees
+                .max
+                .max(reverse.normal_deviation_degrees.max),
+            triangle_tests: work,
+            candidate_to_reference: forward,
+            reference_to_candidate: reverse,
+        })
+    } else {
+        None
+    };
+    let mut edges = mesh
+        .edges
+        .iter()
+        .map(|(&edge, e)| EdgeQuality {
+            edge,
+            vertices: e.vertices,
+            length: length(sub(
+                mesh.vertices[&e.vertices[0]].map(f64::from),
+                mesh.vertices[&e.vertices[1]].map(f64::from),
+            )),
+        })
+        .collect::<Vec<_>>();
+    if edges
+        .iter()
+        .any(|e| !e.length.is_finite() || e.length <= 0.)
+    {
+        return Err(invalid(
+            "mesh quality requires finite nonzero polygon edges",
+        ));
+    }
+    let polygon_edge_length = distribution(edges.iter().map(|e| e.length).collect());
+    edges.sort_by(|a, b| a.length.total_cmp(&b.length).then(a.edge.cmp(&b.edge)));
+    let shortest_edges = edges.iter().take(options.hotspot_limit).cloned().collect();
+    edges.sort_by(|a, b| b.length.total_cmp(&a.length).then(a.edge.cmp(&b.edge)));
+    edges.truncate(options.hotspot_limit);
+    let mut shape_hotspots = source.iter().map(|t| t.quality.clone()).collect::<Vec<_>>();
+    shape_hotspots.sort_by(|a, b| {
+        a.shape
+            .total_cmp(&b.shape)
+            .then(a.source.triangle.cmp(&b.source.triangle))
+    });
+    shape_hotspots.truncate(options.hotspot_limit);
+    let mut angle_hotspots = source.iter().map(|t| t.quality.clone()).collect::<Vec<_>>();
+    angle_hotspots.sort_by(|a, b| {
+        a.minimum_angle_degrees
+            .total_cmp(&b.minimum_angle_degrees)
+            .then(a.source.triangle.cmp(&b.source.triangle))
+    });
+    angle_hotspots.truncate(options.hotspot_limit);
+    Ok(Report {
+        vertices: mesh.vertices.len(),
+        polygon_faces: mesh.faces.len(),
+        polygon_edges: mesh.edges.len(),
+        represented_triangles: source.len(),
+        options: options.clone(),
+        triangle_shape: distribution(source.iter().map(|t| t.quality.shape).collect()),
+        triangle_minimum_angle_degrees: distribution(
+            source
+                .iter()
+                .map(|t| t.quality.minimum_angle_degrees)
+                .collect(),
+        ),
+        triangle_edge_ratio: distribution(source.iter().map(|t| t.quality.edge_ratio).collect()),
+        polygon_edge_length,
+        shape_hotspots,
+        angle_hotspots,
+        shortest_edges,
+        longest_edges: edges,
+        reference: reference_report,
+    })
+}

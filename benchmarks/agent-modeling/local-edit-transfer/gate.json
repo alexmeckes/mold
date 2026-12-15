@@ -1,0 +1,21 @@
+{
+  "kind": "One disclosed foot workflow to diagnose transfer of retained box modeling and local edits. Cannot qualify the candidate for held-out confirmation. No retries; inspect choice of construction and edit after scoring.",
+  "order": {
+    "order": [
+      {
+        "case": "c05",
+        "suite": "confirmation-v6",
+        "first_tool": "blender"
+      }
+    ]
+  },
+  "files": {
+    "confirmation-v6/cases/c05/brief.md": "3a1e3f00f5873bd6339873e8a0075bbbfcd770ad428423a1169ba3048084d954",
+    "confirmation-v6/cases/c05/revision.md": "d90f227e0bb2271b9d174800188f29db8fcf2f731e700de2fd70e78743912c9e"
+  },
+  "grader_sha256": {
+    "confirmation-v6": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9"
+  },
+  "rule": "Same Sol 6.1 medium, 720/360 second caps, fresh agents, same original brief and withheld edit, signed native and physical checks. Measure both stages and disclose changed/unusable measurements. Existing three-workflow promotion gate remains in force.",
+  "shared_handoff": "Both arms have the same standalone contact and interval checkers and sealing tool."
+}

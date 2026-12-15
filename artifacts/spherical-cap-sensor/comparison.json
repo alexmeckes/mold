@@ -1,0 +1,103 @@
+{
+  "driver": "scripts/review_spherical_cap.py",
+  "cli_sha256": "45edbdba6a61501a5094169901d4b0cf7dae76ddf7773d51e13f10792a53ca23",
+  "identical_sensor_meshes": true,
+  "reports": {
+    "reference": {
+      "executor": "explicit-reference",
+      "mount_translation": [
+        0.375,
+        0.03125,
+        0.625
+      ],
+      "rim_fixed_all_cases": true,
+      "editable_after_reopen": true,
+      "cases": {
+        "open_low": {
+          "rise": 0.2,
+          "apex_world_z": 0.8250000029802322,
+          "rim_vertices": 32,
+          "base_faces": 0,
+          "boundary_loops": 1,
+          "boundary_edges": 32,
+          "dome_faces": 192
+        },
+        "open_high": {
+          "rise": 0.4,
+          "apex_world_z": 1.0250000059604645,
+          "rim_vertices": 32,
+          "base_faces": 0,
+          "boundary_loops": 1,
+          "boundary_edges": 32,
+          "dome_faces": 192
+        },
+        "closed_low": {
+          "rise": 0.2,
+          "apex_world_z": 0.8250000029802322,
+          "rim_vertices": 32,
+          "base_faces": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "dome_faces": 192
+        },
+        "closed_high": {
+          "rise": 0.4,
+          "apex_world_z": 1.0250000059604645,
+          "rim_vertices": 32,
+          "base_faces": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "dome_faces": 192
+        }
+      }
+    },
+    "wgpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "mount_translation": [
+        0.375,
+        0.03125,
+        0.625
+      ],
+      "rim_fixed_all_cases": true,
+      "editable_after_reopen": true,
+      "cases": {
+        "open_low": {
+          "rise": 0.2,
+          "apex_world_z": 0.8250000029802322,
+          "rim_vertices": 32,
+          "base_faces": 0,
+          "boundary_loops": 1,
+          "boundary_edges": 32,
+          "dome_faces": 192
+        },
+        "open_high": {
+          "rise": 0.4,
+          "apex_world_z": 1.0250000059604645,
+          "rim_vertices": 32,
+          "base_faces": 0,
+          "boundary_loops": 1,
+          "boundary_edges": 32,
+          "dome_faces": 192
+        },
+        "closed_low": {
+          "rise": 0.2,
+          "apex_world_z": 0.8250000029802322,
+          "rim_vertices": 32,
+          "base_faces": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "dome_faces": 192
+        },
+        "closed_high": {
+          "rise": 0.4,
+          "apex_world_z": 1.0250000059604645,
+          "rim_vertices": 32,
+          "base_faces": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "dome_faces": 192
+        }
+      }
+    }
+  }
+}

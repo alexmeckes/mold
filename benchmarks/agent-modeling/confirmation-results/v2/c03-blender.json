@@ -1,0 +1,212 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T16:56:11.626Z",
+      "tool_calls": 10,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 319226,
+        "cached_input_tokens": 313088,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3659,
+        "reasoning_output_tokens": 662,
+        "total_tokens": 322885
+      },
+      "submitted_utc": "2026-11-05T16:58:15.538Z",
+      "elapsed_seconds": 124.101,
+      "tool_wait_seconds": 11.934
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 124.101,
+    "grade": {
+      "case": "c03",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 70,
+        "triangles": 136,
+        "euler": 2,
+        "volume_m3": 1.1651999999999998,
+        "surface_area_m2": 8.676
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1274368112207335e-16
+      },
+      "surface_probe_counts": [
+        6098,
+        6098
+      ],
+      "occupancy_probes": 594
+    },
+    "native_reexport_grade": {
+      "case": "c03",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 70,
+        "triangles": 136,
+        "euler": 2,
+        "volume_m3": 1.1651999999999998,
+        "surface_area_m2": 8.676
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1274368112207335e-16
+      },
+      "surface_probe_counts": [
+        6098,
+        6098
+      ],
+      "occupancy_probes": 594,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "3a510c9658744a29a14bab01eefb95d113404ee6a892a6d393645e6c5539c5fb",
+      "model.obj": "3d5d78b3e843d1202decbc5c25bfe86e9b942715b866dae6a2053fa68a085322",
+      "initial-reopened.obj": "3d5d78b3e843d1202decbc5c25bfe86e9b942715b866dae6a2053fa68a085322"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T16:58:40.857Z",
+      "tool_calls": 5,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 197744,
+        "cached_input_tokens": 195328,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1895,
+        "reasoning_output_tokens": 89,
+        "total_tokens": 199639
+      },
+      "submitted_utc": "2026-11-05T16:59:36.019Z",
+      "elapsed_seconds": 55.163,
+      "tool_wait_seconds": 5.222
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 55.163,
+    "grade": {
+      "case": "c03",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 70,
+        "triangles": 136,
+        "euler": 2,
+        "volume_m3": 1.4315999999999998,
+        "surface_area_m2": 10.116
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1274368112207335e-16
+      },
+      "surface_probe_counts": [
+        7002,
+        7002
+      ],
+      "occupancy_probes": 591
+    },
+    "native_reexport_grade": {
+      "case": "c03",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 70,
+        "triangles": 136,
+        "euler": 2,
+        "volume_m3": 1.4315999999999998,
+        "surface_area_m2": 10.116
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.006,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1274368112207335e-16
+      },
+      "surface_probe_counts": [
+        7002,
+        7002
+      ],
+      "occupancy_probes": 591,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "62756d7e050732f8862f0ab16cb91ae0c30b7b7a7bd198aece14b672080eb85a",
+      "revised.obj": "4f18ec4e4a49114954ea1053dbf1410260255eb90d0edf470a15ff72dff44d00",
+      "revised-reopened.obj": "4f18ec4e4a49114954ea1053dbf1410260255eb90d0edf470a15ff72dff44d00"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "LoadingStair": {
+          "vertices": 70,
+          "polygons": 68,
+          "connectivity": "6d7a2ce9c2dad5d2d5b680ebd16f007dc20c9c9619ad4a2b007f874021bb44ab",
+          "positions": "96b674c4cf6a86b764382d328c743b41ec84ed4a81a659356ddab35a55bb9b9f",
+          "data": "LoadingStairBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 70,
+            "polygons": 68,
+            "connectivity": "6d7a2ce9c2dad5d2d5b680ebd16f007dc20c9c9619ad4a2b007f874021bb44ab",
+            "positions": "96b674c4cf6a86b764382d328c743b41ec84ed4a81a659356ddab35a55bb9b9f"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction_parameters": "'{\"width\": 1.4, \"tread_run\": 0.35, \"rise\": 0.2, \"end_x\": 1.7, \"landing_start\": 1.05, \"curb_width\": 0.12, \"curb_height\": 0.2}'",
+            "construction_source": "'LoadingStairConstruction.py'",
+            "model_identity": "'c03-loading-stair-original'"
+          }
+        }
+      },
+      {
+        "LoadingStair": {
+          "vertices": 70,
+          "polygons": 68,
+          "connectivity": "6d7a2ce9c2dad5d2d5b680ebd16f007dc20c9c9619ad4a2b007f874021bb44ab",
+          "positions": "3e32ddcbf6cc2a09803b1568d006c2d6986b6d8979dc03a5c2cad0c340500ffa",
+          "data": "LoadingStairBoundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 70,
+            "polygons": 68,
+            "connectivity": "6d7a2ce9c2dad5d2d5b680ebd16f007dc20c9c9619ad4a2b007f874021bb44ab",
+            "positions": "3e32ddcbf6cc2a09803b1568d006c2d6986b6d8979dc03a5c2cad0c340500ffa"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "construction_parameters": "'{\"width\": 1.4, \"tread_run\": 0.35, \"rise\": 0.2, \"end_x\": 2.0, \"landing_start\": 1.05, \"curb_width\": 0.12, \"curb_height\": 0.2}'",
+            "construction_source": "'LoadingStairConstruction.py'",
+            "model_identity": "'c03-loading-stair-original'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

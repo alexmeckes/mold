@@ -1,0 +1,3 @@
+# Withheld native edit — c03
+
+Move only the outer polygon vertex at angle zero from X=0.55 to 0.67 on the bottom and top boundaries; Y stays zero and its top Z follows Z=0.12+0.10*X. Keep all other outer vertices, the entire inner polygon, the flat bottom and inclined top planes unchanged. This creates one local outward lobe and modifies its two adjacent wall segments and annular regions. Reopen and meaningfully edit the original retained native model, preserve its identity and unaffected features, save revised native, then reopen and export in a second fresh process. Original physical gates and limits apply. Budget 360 seconds including completion response.

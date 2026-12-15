@@ -1,0 +1,16 @@
+{
+  "asset": "vented electrical housing base",
+  "units": "millimetres by author convention",
+  "outer_bounds": [[0,0,0],[120,80,35]],
+  "wall": 3,
+  "floor": 3,
+  "open_top": true,
+  "rim_chamfer": 0.75,
+  "ventilation": {"count":2,"footprint":[80,8],"corner_radius":2,"front_y":0,"rear_y":80,"x_range":[20,100],"z_range":[13,21],"rim_radius":0.4},
+  "connector": {"plane_x":120,"y_range":[30,50],"z_range":[14,22],"chamfer":0.4},
+  "label": {"plane_y":0,"x_range":[20,100],"z_range":[28,32],"depth":0.7,"chamfer":0.2},
+  "mounting_pad": {"xy_bounds":[[10,10],[18,18]],"base_z":3,"height":5,"chamfer":0.5},
+  "acceptance": {"one_component":true,"boundary_edges":0,"outer_bounds_max_error":0.000002,"all_features_present":true,"native_mesh_reopen_exact":true,"export_max_world_error":0.000002},
+  "excluded": ["lid", "fasteners", "connector hardware", "electrical or manufacturing certification"],
+  "frozen_before_first_geometry_attempt": true
+}

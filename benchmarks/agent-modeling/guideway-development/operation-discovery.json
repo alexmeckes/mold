@@ -1,0 +1,189 @@
+{
+  "previous": {
+    "clothoid": {
+      "result_count": 1,
+      "first": [
+        {
+          "matched_field": "name",
+          "matched_value": "define_clothoid",
+          "next_request": {
+            "command": "describe_operation",
+            "detail": "compact",
+            "operation": "define_clothoid"
+          },
+          "operation": "define_clothoid",
+          "scope": "program_action_only"
+        }
+      ],
+      "response_bytes": 691
+    },
+    "Euler spiral": {
+      "result_count": 0,
+      "first": [],
+      "response_bytes": 480
+    },
+    "rail easement": {
+      "result_count": 0,
+      "first": [],
+      "response_bytes": 481
+    },
+    "easement": {
+      "result_count": 0,
+      "first": [],
+      "response_bytes": 476
+    },
+    "spiral": {
+      "result_count": 0,
+      "first": [],
+      "response_bytes": 474
+    },
+    "circle": {
+      "result_count": 8,
+      "first": [
+        {
+          "matched_field": "outer.kind",
+          "matched_value": "circle",
+          "next_request": {
+            "command": "describe_operation",
+            "detail": "compact",
+            "operation": "define_profile"
+          },
+          "operation": "define_profile",
+          "scope": "program_action_only",
+          "variant_required_fields": [
+            "center",
+            "radius",
+            "segments"
+          ]
+        }
+      ],
+      "response_bytes": 2694
+    },
+    "rectangular hole": {
+      "result_count": 0,
+      "first": [],
+      "response_bytes": 484
+    }
+  },
+  "updated": {
+    "clothoid": {
+      "result_count": 1,
+      "first": [
+        {
+          "matched_field": "name",
+          "matched_value": "define_clothoid",
+          "next_request": {
+            "command": "describe_operation",
+            "detail": "compact",
+            "operation": "define_clothoid"
+          },
+          "operation": "define_clothoid",
+          "scope": "program_action_only"
+        }
+      ],
+      "response_bytes": 746
+    },
+    "Euler spiral": {
+      "result_count": 1,
+      "first": [
+        {
+          "match_kind": "domain_phrase",
+          "matched_field": "search_terms",
+          "matched_value": "Euler spiral",
+          "next_request": {
+            "command": "describe_operation",
+            "detail": "compact",
+            "operation": "define_clothoid"
+          },
+          "operation": "define_clothoid",
+          "scope": "program_action_only"
+        }
+      ],
+      "response_bytes": 784
+    },
+    "rail easement": {
+      "result_count": 3,
+      "first": [
+        {
+          "match_kind": "domain_phrase",
+          "matched_field": "search_terms",
+          "matched_value": "rail easement",
+          "next_request": {
+            "command": "describe_operation",
+            "detail": "compact",
+            "operation": "define_clothoid"
+          },
+          "operation": "define_clothoid",
+          "scope": "program_action_only"
+        }
+      ],
+      "response_bytes": 1239
+    },
+    "easement": {
+      "result_count": 1,
+      "first": [
+        {
+          "match_kind": "domain_phrase",
+          "matched_field": "search_terms",
+          "matched_value": "rail easement",
+          "next_request": {
+            "command": "describe_operation",
+            "detail": "compact",
+            "operation": "define_clothoid"
+          },
+          "operation": "define_clothoid",
+          "scope": "program_action_only"
+        }
+      ],
+      "response_bytes": 781
+    },
+    "spiral": {
+      "result_count": 1,
+      "first": [
+        {
+          "match_kind": "domain_phrase",
+          "matched_field": "search_terms",
+          "matched_value": "Euler spiral",
+          "next_request": {
+            "command": "describe_operation",
+            "detail": "compact",
+            "operation": "define_clothoid"
+          },
+          "operation": "define_clothoid",
+          "scope": "program_action_only"
+        }
+      ],
+      "response_bytes": 778
+    },
+    "circle": {
+      "result_count": 8,
+      "first": [
+        {
+          "matched_field": "outer.kind",
+          "matched_value": "circle",
+          "next_request": {
+            "command": "describe_operation",
+            "detail": "compact",
+            "operation": "define_profile"
+          },
+          "operation": "define_profile",
+          "scope": "program_action_only",
+          "variant_required_fields": [
+            "center",
+            "radius",
+            "segments"
+          ]
+        }
+      ],
+      "response_bytes": 2749
+    },
+    "rectangular hole": {
+      "result_count": 0,
+      "first": [],
+      "response_bytes": 539
+    }
+  },
+  "canonical_and_profile_queries_preserved": true,
+  "all_followups_executed": true,
+  "exact_aliases_rejected": true
+}

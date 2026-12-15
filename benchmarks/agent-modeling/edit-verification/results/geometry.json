@@ -1,0 +1,262 @@
+{
+  "binary": "225a653088ac17e7d579889fdc80ce5fcdcb48b0125389f0eb7e632c5acb7324",
+  "executors": [
+    {
+      "adapter": null,
+      "backend": "explicit-reference"
+    },
+    {
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "backend": "wgpu recipe construction + CPU logical planning/validation"
+    }
+  ],
+  "matches": {
+    "1/b/first/bracket.native.json": {
+      "mesh": "4c5383ec334c107c7d0e3bcc26bb9f45c51b0879bddc0a70963578d07a989f52",
+      "obj": "b359d4a2876a23c54e3cd7d6345219e074e9efb22efef320ab0a52496d720a7b",
+      "program": "042af1017165ab286a2f030854efcfb571831e52f133db295ac2edfb62f8ecd1"
+    },
+    "1/b/first/foot.native.json": {
+      "mesh": "0bb014fdc58aacd80522c9d7bd48bc0330a7cb5a0916ef0445241ea348a28918",
+      "obj": "9433ff5d4bc58463716754a567109800e453d78080665754f9e5043b3ca858b9",
+      "program": "c964295aae674352003c7c6476f7c32b909729621c237d3ee840afca0e359da4"
+    },
+    "1/b/first/spire.native.json": {
+      "mesh": "ec78260aa2a28f723e34f3adac099d3a16d544ab58b8a54abde61be43ce4ead9",
+      "obj": "7a9148d70831ffa863b061af0c6f4cdabc5c554d924696f43b9aa56972b06490",
+      "program": "69a5a3dc48e72abc325497d3fab6cfa3d2411751bc4d6764e84edbb465ca8549"
+    },
+    "1/b/first/tile.native.json": {
+      "mesh": "444fcb759cfec02ce99f7050bf6624e59f080b8a2f372fa1b6f8c6ae7e79a01c",
+      "obj": "36bbd8e568651022ca4d144ddcc0d35c5d431e620c5c064d1f6f073a5238fdad",
+      "program": "42954ada5dd97a1ad88611e27210c539cf916df479f766cf171491210d99bcc1"
+    },
+    "1/b/second/bracket.native.json": {
+      "mesh": "b05d087081cd0798ad2b22e96fbe13621606216b6e2d9b7b33aaf07fd8d83b99",
+      "obj": "f93b58900d57662545e61591e8465a69a82ff372a203537b75d0371f4e50dc30",
+      "program": "193ace3912ba8cca71f31a7faae5e0b15dd5397288b018eb518e6f95e0715b16"
+    },
+    "1/b/second/foot.native.json": {
+      "mesh": "24abb9bf44f83c87b738457c3fb09bf80cc97887491b5f6bac74465ebf0ff2af",
+      "obj": "ba5c3ed14aa51171b51d8b1762fa0072dfb901956733a86b226127d954293a85",
+      "program": "30de94f41cda2c1ac7bb5917ab9ef059658a352aec45a243ed245dd82eeb4434"
+    },
+    "1/b/second/spire.native.json": {
+      "mesh": "75b248db93d5944e2f9a30e92bcc8b68124156b2d268a4fc8bc274a91c9c9f6d",
+      "obj": "ffbe5bd4e52a3dbfebdac9c875fd1947da677949f6f207a0eb75a5756255e790",
+      "program": "527b15c16beb756f81cb014b20ad888f2721f20b52f4197475c60e5055813353"
+    },
+    "1/b/second/tile.native.json": {
+      "mesh": "7aceb42cea6ab6a91d077f0ed11c1b4e5fb822ef5f75ed7129ecf5f056d50dde",
+      "obj": "d0f344b010542ebe4c1b1e9f2ccf67c20d7d57e73bbc8962fbffb792a6dd2e0b",
+      "program": "bc72cfd1c24f29ef3f2e81b2061450e3df28368a2b7a535f79ed608d720acda4"
+    },
+    "2/b/first/bracket.native.json": {
+      "mesh": "e14d66b5fafd8dbdbe2623077cd46646951cdf2b436efe2f50c3f2b69763c3e6",
+      "obj": "46b811c67897e58bf9edc1221e11edfa6a59979dcf7f8fb8d71d15d347fa2856",
+      "program": "e25bf9c3ade944408d56db24732726d5d345dc2384eaa040c799b73080d9b498"
+    },
+    "2/b/first/foot.native.json": {
+      "mesh": "095c89251f9603e88de2c867551179e9a82133b6d424092f0f12b44725fa91fe",
+      "obj": "c24033c99f6b68a214eb6a66858a79ee78347256f79909a7b4ec385514349474",
+      "program": "697a9a7e5024f954e59a55c126f1fc4808e81a1ae520daee063d96b724b368f3"
+    },
+    "2/b/first/spire.native.json": {
+      "mesh": "9fa0c38301b23fc5ff1edb0316da8edf66e4cdcd1878d14435f7c266f4108423",
+      "obj": "544935c345c009e4607e01512d29a830168dbe2f651fc74c80e5f8f1346ea357",
+      "program": "1cc8aecb1bbc9953ed169ecceccff61c3edb2e9b77a0db6267d313e06061bbac"
+    },
+    "2/b/first/tile.native.json": {
+      "mesh": "1f5a7013f3b734ea45464e48d82af8abafcb6e50c195bf67fd32e0868f851ed7",
+      "obj": "8f7a1f1e145db90c1078df84e9ce4cb9f9bcab95c08f91eff329d1213727390f",
+      "program": "86d103d54910edc6c957062664db0e259d4f1de26fef6cc177b38fceba8871ca"
+    },
+    "2/b/second/bracket.native.json": {
+      "mesh": "745835948ac4d652ed3c82ba48b6b6a779528370629be7d65001e8a948e3e526",
+      "obj": "1b6aa937d874d00de8d97b65c2339d909c0c86dc1482b6f88c31eeb0971eb410",
+      "program": "53a9f639e41820b6cac36011a5e14f2f2ce332f9b7b1237b0ab7711d1b5e7999"
+    },
+    "2/b/second/foot.native.json": {
+      "mesh": "6d74278ebe166711832333e033079d31f06da199c65f629b8daf851aeede8b1f",
+      "obj": "b545b6e3e6e4ab9b6f9851dd0eb723bc641f6b0463afa7955cb39a5987d0beb4",
+      "program": "26d0623ce2b585732a62c432930ead1c9dea12be455668024e7f05379458ab6c"
+    },
+    "2/b/second/spire.native.json": {
+      "mesh": "ec907d6b12230b08e2daec38c2abcc36ab5ca9154c330291b6faf4325ff8f0ad",
+      "obj": "f783393a946bf90aa90dc59826673512489206f58f38ee30f7eff12721beebbf",
+      "program": "8eed02dad8a8212380fb1d4a1016e7d08f638ed3cf92cfac2cc50f5dcaa6e0c8"
+    },
+    "2/b/second/tile.native.json": {
+      "mesh": "b462d7d6228fda52408d539cd5545915454c7e1a24a7c728f223f0ff12e58767",
+      "obj": "4023ab3f72f0ef84ca76ecfa4a7d04bb353a03051a2bda465dbf5eb94efd1e53",
+      "program": "9bb8aea588efbd55f3e44587e69dd952c5a7c31570916e4140b47b7ae9cac11e"
+    },
+    "3/b/first/bracket.native.json": {
+      "mesh": "3691db74e6005a1e3ccf97c9f33fae8fe9cdd6814897930418662e8cc0f50652",
+      "obj": "9b1c867ba50f5cfda78d164efe1755cf5e444ef87951f116e1c4d4af66ec4693",
+      "program": "0b38cd73fd4a284431086d64a70c165c498ec597d57b958c18a6b50213c83852"
+    },
+    "3/b/first/foot.native.json": {
+      "mesh": "15cbb0e328bbf12ba9adbbd83c7cf4ed658139a0480b6eca9955265dcd88ea3f",
+      "obj": "ea7f02f02840e4a483a190a3d4a3a1347e0cd0a680a2dd60a916001cd3be8a69",
+      "program": "b0a8ed370546030dba9943a4e01862742472e32f6232de28b9a9c4d52e168286"
+    },
+    "3/b/first/spire.native.json": {
+      "mesh": "b86c814b512ecceb61b33bb82b7306c964d793a12de0d3306d0da6ea1e67ae29",
+      "obj": "7b1c6bb94e0803669e2032911dfde0cb1b210852ab44ac14b1d945a294982b13",
+      "program": "78d6eb9cd61265501903aebc15d19cd9c93f631b59ae1a8ea147d96e600e54a7"
+    },
+    "3/b/first/tile.native.json": {
+      "mesh": "fa337dad7a1d15041eeba0c9be207f1f3edb7de49712241ef3de4ffba5aed459",
+      "obj": "a2a6237328d40666f8d916f64ed444d1d031c0c44f4fdbc3a81abb1c116ee762",
+      "program": "03dae71b61b270ed766f08297c7482b072e317d21aa6420ba297be65704adba0"
+    },
+    "3/b/second/bracket.native.json": {
+      "mesh": "3112ef3b26162a24d85f33899641a8e2b25608153cd8cf52420cbd2054287149",
+      "obj": "9f2a28c7fa7b4cee3a1cb16e7ae1abfe4f335adbea430507f6ae56151eb90e3f",
+      "program": "953641c091affb230274d56506d77f1e179e85c02c2859a58e529b6d3c4e568a"
+    },
+    "3/b/second/foot.native.json": {
+      "mesh": "ce01cdb08a7e9bfb45e495d9d050a5111c735daa49a6a50e5d06d434b92b1b1e",
+      "obj": "47a90fda6b26aaa71025a4e3848fc27fdac21ed595d8a216446a04439d921020",
+      "program": "8286924b717e6b0d1fbe952cf6771139c7b9502fb52163d64a28681a385622a4"
+    },
+    "3/b/second/spire.native.json": {
+      "mesh": "fd2cdb4c901ce79ff92006e385a3dc227df37bb3df9769c13fa8fe48bbc82c4b",
+      "obj": "6bf522120abefb6a150b2330a542d1615b71883084646affc004b0c0c5d059bf",
+      "program": "a2535aeb004613f9e2d30efa061d45203c5aaad44facd5c3a7bd4b42f5ecfe9f"
+    },
+    "3/b/second/tile.native.json": {
+      "mesh": "202103b17455445697917e0471436bdc5204388d9499ed7b89a8298912647f8b",
+      "obj": "91f5055982f84e8434184dc2c0fd5648ef1ab424631d8cbc2ded971ba96cc36e",
+      "program": "0fe42e6b538841c3c68975a9df38b55172397345dbc3de8684d985e16a84c865"
+    },
+    "4/b/first/bracket.native.json": {
+      "mesh": "d4716db65a410386ad0e1fe2e595ce62f0990aec2f19f8420235e25dfe91ff47",
+      "obj": "ef8e2d1a786d5d49f9b087c73a3de814e00c5cd192f7874a73954e35c51ccf0d",
+      "program": "10fd74e1f76f2b59e14eb506a646f72f99439a4e38e06a060a273c787a808cd3"
+    },
+    "4/b/first/foot.native.json": {
+      "mesh": "5f1af1a087a694ce12f0b5214713a4acbe2748e273a1d33ff124f7b76598466f",
+      "obj": "91d2bf502602a082130b3c0511302dd38eecdb38696b404a286423fe15fe1c37",
+      "program": "69abd0f7cb44fedafe097fb340baf7802d23622635cdc2d1aadc861efea74436"
+    },
+    "4/b/first/spire.native.json": {
+      "mesh": "703deae5c066487c92471420cdea3d6df2848006964658772076baf396a38b3c",
+      "obj": "916fffb8e7c3982b469cb20bf302860d39c67969ecb70bf290cc188084306176",
+      "program": "bf64a3f457acd3dd1ce7748892ad1807f59a08260a840c124cbcc3a1310b7528"
+    },
+    "4/b/first/tile.native.json": {
+      "mesh": "dfb079b26ae9c09d5d931526bb521e8b95a2b2f82306ed61cad0472fccb40ba0",
+      "obj": "1b1080632b9a143675119b32759d7eee93b39ca5aeec619931c62c835eccf00e",
+      "program": "d7b09699232a3450b541ad5cc7af3636ef6c1f8b2570a89b008e54231839ddc3"
+    },
+    "4/b/second/bracket.native.json": {
+      "mesh": "229425cfa492a60a2f32aeb3897075d6c654bfe3fc6ce75252261d160323a413",
+      "obj": "eff8ebf6f7d8a80174fbedd6c5f1e3e34fafbfee442c0d97acd6f143b1bf1ec7",
+      "program": "cbb032d4ee453e04c9b71790d00fefcea021ebe21418baf5befffc27588c099a"
+    },
+    "4/b/second/foot.native.json": {
+      "mesh": "bad430b52fde2adc5101f16edb3f2bb6026a2739d455a6f6eec5fa448bc615af",
+      "obj": "3fb0de751f887e496a94924d381eeaf306c85dac0b04e4c9f31a464fb40bb0e7",
+      "program": "ccba1c292e69ffda30f446f16b3525b0c7a0630ca5bdfb326b5dc9d87f025a62"
+    },
+    "4/b/second/spire.native.json": {
+      "mesh": "e52bc7ebc1c96469e58bbc2b513294555456c237b0d8f4cd91cdbe07dbe178f9",
+      "obj": "0e4b9dbfd3fa6e4b1a3e8a10dc21772b36b1e2868f930e6995f97b5129eefe88",
+      "program": "7b57011c80d8c580bbb1f02c831cb292fe8aae69d2edc322779437c5a015214c"
+    },
+    "4/b/second/tile.native.json": {
+      "mesh": "05758ab39e41f370924e42010cdcd28578f16b14e5f49f278b50898e32c2cdda",
+      "obj": "21c604c50792eed1be202793b32ca28ddeed580da668db5aec12877904f7916d",
+      "program": "8c247b93122b278639bc6299c43a3f328e429b034ede88b6c9b275a5edccc032"
+    },
+    "5/b/first/bracket.native.json": {
+      "mesh": "17be575e0b1c6d331dec3298d179724a8fb5987d2bab81220cd4df1dc5f1b10d",
+      "obj": "0df72ca4baeeb453b7f0f45ad04f6fc3df752abcf854099452890fd9df4e770a",
+      "program": "302dd6f0767223238108c41aec38dc310b19f419e3d4d19610e482fdfd80177d"
+    },
+    "5/b/first/foot.native.json": {
+      "mesh": "6ab84cce9d1a2186d3d50ea85beea098d386f4c8fb93dfbff32cecdb43aec54d",
+      "obj": "4d3e1712eaf1e9ea5e894c887433594ee4f8d9f59c49bcb280613f8caa902772",
+      "program": "7b34be904c59be7db03594d942e7cb68f9186fe01507e33007823e124f8a6524"
+    },
+    "5/b/first/spire.native.json": {
+      "mesh": "bff942c36480e560be65546d0101522255324eccb157495b0ea0bc7999df3728",
+      "obj": "79254761c3f6cecd37e7812142d146700fc3e7f5bccb03c2022436fddb7488c2",
+      "program": "564876bc25cfbc4a946fa9369d94e8d67cb6c8d614f5c27f326bdfe7fa1c7767"
+    },
+    "5/b/first/tile.native.json": {
+      "mesh": "6e8d795da936f87bed10fab1365b3ea6f66863e9ec247e88719c7c22f5ac55f9",
+      "obj": "8e2f667f84ea235c1af23bc81d25fd9d84d4377e19a4b565e0e8eafab57a30a6",
+      "program": "7318087566ab926245ef6315efac38701e439b8229c1ff9b8f70736f22fe6ab5"
+    },
+    "5/b/second/bracket.native.json": {
+      "mesh": "ecdc9f1dd4ca790debb5e69bce5f3f3b7910086a2100785dc9a0ac72046360bb",
+      "obj": "65124db1c1fcac11a586b3695ee249d66f6c7de2b55a86b8ed813c00d4a4c8cd",
+      "program": "3a3cae0ffb175e597d6ffa9b46e38b028c08092069830ab5a681a1ab640625da"
+    },
+    "5/b/second/foot.native.json": {
+      "mesh": "4e3cf0765ce9816c72cb233ac41d600335e247c2fde089c4953a6878c2decbc9",
+      "obj": "b8c69eb2220fcff540c9fea326c94705dc0f959782dedd0ef52527fda5bb4e90",
+      "program": "e0fadd307e3dbfcddaf0c97a6655dc1df75894ac42e91c395fe5d43e86ccc122"
+    },
+    "5/b/second/spire.native.json": {
+      "mesh": "0846da34e0cd9be8a73cd28fdfd2c01d2811d80f8fe1e4c2db799c64d2e7f080",
+      "obj": "4063ded0de2cd113090c0892c11f2182d350178ad7c465483c930431a1841b2f",
+      "program": "da64a865bba276ef8005c00d829accdafe006acedd142c251aa35331a83e793c"
+    },
+    "5/b/second/tile.native.json": {
+      "mesh": "20b82022314d20168c75f46521c99454a4f4c610d0cffcb1f63478eb9a946f41",
+      "obj": "bf17329c9fc5ba190732f2b331b52f8c2dbba9cf710293d9559e28eb740f2f57",
+      "program": "1e5ca08a017ef79f838b644ad41048b4874bd708baefc8682908085bd12ec2dd"
+    },
+    "6/b/first/bracket.native.json": {
+      "mesh": "70ee1fbdbaf458abaae8d7621c8f31bbff8add62af2a50a973f118d4d19fa2d2",
+      "obj": "908310ea1236c9bf6f70d8b2126132273c85bbc917c82d3cfbb05c33568f5be4",
+      "program": "4203ecf8ebfa9b7bd3d2e6c66d49894ce3714dffe79e4b0c862544e6abf8c7a7"
+    },
+    "6/b/first/foot.native.json": {
+      "mesh": "30c1f39ecb12715fd86666ec8d9022302acbc104c2f9f0624be1199a888479cd",
+      "obj": "9ae7e9b7703b50ce5c5a67c8426c495fc23ccbeadb2cbdc78711959c6bc1179e",
+      "program": "ed3dbc91cbf904ac7ec29e6ddbfeca96b73b50c6c8c2e3d78f48371d874ce9de"
+    },
+    "6/b/first/spire.native.json": {
+      "mesh": "24a875bd541e7d9ba45b733d2b3d3652392fb19210578558058064013c3e4796",
+      "obj": "a19a9f20485fa9d3e265e22786f64f890d359a2cafc22c7b6152e2736d83e650",
+      "program": "ab61603b826e2aeb6cc661840c198b273988987df16129c031b29331d51cdd7d"
+    },
+    "6/b/first/tile.native.json": {
+      "mesh": "e466072516c0fff7a09988e0e8a29d3bb374edc36de5b5b091f3ad1a028dec0e",
+      "obj": "658d21c47c73b38717f6e11cff74b154afaefb5c3aaaa8c7117b5f0cd62468ce",
+      "program": "fe45ec8b890d6872196baab14707d1fa532646cfe62c07df512e9a06693ccc78"
+    },
+    "6/b/second/bracket.native.json": {
+      "mesh": "1754541e9105d88b3737353076dfd670f9c2d12e4723b7eddc7a5ea44b54287f",
+      "obj": "b80c8ebbd0f4c5e4a2581550e97fdda0553474854065a06469fd67b7110b664e",
+      "program": "baea37c6fc815e1e00cabd896935cfa0419c585f11f0b3df916c0b0ad133595e"
+    },
+    "6/b/second/foot.native.json": {
+      "mesh": "020dd3700263e7a94022d1731cb54b471b74a0a623085998db6360815f1e3251",
+      "obj": "596037fb1e9de120becb8db6f75ccf7abcc140f6b553fed758dbf418a2cea244",
+      "program": "e16621b02fdc923c1aabf87fe3ca5dc9dfcc20d13f4ced984ddf63ef9967bad7"
+    },
+    "6/b/second/spire.native.json": {
+      "mesh": "1f1974cc8dbc0eb08c8ef44f3112db147637bf21f40dfca3ea73f7ef8fa57607",
+      "obj": "5946edeccfcf89e6e4e18753e795fc1a247575cdcdc305df260d5147565d98a1",
+      "program": "9e5b1efc5194b96b4d0e41f30ccd9397aaf3040b97d005abab39e0064445b8c6"
+    },
+    "6/b/second/tile.native.json": {
+      "mesh": "7c881f3a77fade74ef9175bea215578ba179a3cc305e150ebcbfc80d95f478c6",
+      "obj": "2f84f9638f84880db40e04ffd246deaaba37509e5e65715383bae7a19fe77705",
+      "program": "b808850a81ccee40b1e5f154bd9f4e33647e77464db2972bfee798d9850a4eea"
+    }
+  },
+  "script": "d528f6acd000fa5f3ea73c3aedbe12cb3308f65d53ffd9c9ea4fbd0eac937846"
+}

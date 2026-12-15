@@ -1,0 +1,246 @@
+{
+  "version": 1,
+  "parameters": {
+    "radius": {
+      "value": 0.5,
+      "min": 0.45,
+      "max": 0.6
+    },
+    "pitch": {
+      "value": 0.3,
+      "min": 0.25,
+      "max": 0.4
+    }
+  },
+  "steps": [
+    {
+      "name": "dense_coil",
+      "action": {
+        "kind": "define_helix",
+        "radius": {
+          "parameter": "radius",
+          "scale": 1
+        },
+        "pitch": {
+          "parameter": "pitch",
+          "scale": 1
+        },
+        "turns": 1.375,
+        "segments_per_turn": 96
+      }
+    },
+    {
+      "name": "coil",
+      "action": {
+        "kind": "derive_path",
+        "path": "dense_coil",
+        "edit": {
+          "kind": "simplify",
+          "max_deviation": 0.0045,
+          "max_stations": 64,
+          "preserve_endpoint_chords": true
+        }
+      }
+    },
+    {
+      "name": "hose_section",
+      "action": {
+        "kind": "define_profile",
+        "outer": {
+          "kind": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "radius": 0.05,
+          "segments": 16
+        },
+        "holes": [
+          {
+            "name": "bore",
+            "shape": {
+              "kind": "circle",
+              "center": [
+                0,
+                0
+              ],
+              "radius": 0.032,
+              "segments": 16
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "hose",
+      "action": {
+        "kind": "sweep_path_resources",
+        "path": "coil",
+        "profile": "hose_section",
+        "up": [
+          1,
+          0,
+          0
+        ],
+        "capped": true,
+        "material": 2,
+        "start_tangent": [
+          0,
+          {
+            "parameter": "radius",
+            "scale": 6.283185307179586
+          },
+          {
+            "parameter": "pitch",
+            "scale": 1
+          }
+        ],
+        "end_tangent": [
+          {
+            "parameter": "radius",
+            "scale": -4.442882938158372
+          },
+          {
+            "parameter": "radius",
+            "scale": -4.442882938158361
+          },
+          {
+            "parameter": "pitch",
+            "scale": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "sleeve_section",
+      "action": {
+        "kind": "define_profile",
+        "outer": {
+          "kind": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "radius": 0.07,
+          "segments": 16
+        },
+        "holes": [
+          {
+            "name": "bore",
+            "shape": {
+              "kind": "circle",
+              "center": [
+                0,
+                0
+              ],
+              "radius": 0.051,
+              "segments": 16
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "start_sleeve_path",
+      "action": {
+        "kind": "define_path",
+        "points": [
+          [
+            {
+              "parameter": "radius",
+              "scale": 1
+            },
+            {
+              "parameter": "radius",
+              "scale": -0.15707963267948966
+            },
+            {
+              "parameter": "pitch",
+              "scale": -0.025
+            }
+          ],
+          [
+            {
+              "parameter": "radius",
+              "scale": 1
+            },
+            {
+              "parameter": "radius",
+              "scale": 0
+            },
+            {
+              "parameter": "pitch",
+              "scale": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "name": "start_sleeve",
+      "action": {
+        "kind": "sweep_path_resources",
+        "path": "start_sleeve_path",
+        "profile": "sleeve_section",
+        "up": [
+          1,
+          0,
+          0
+        ],
+        "capped": true,
+        "material": 2
+      }
+    },
+    {
+      "name": "end_sleeve_path",
+      "action": {
+        "kind": "define_path",
+        "points": [
+          [
+            {
+              "parameter": "radius",
+              "scale": -0.7071067811865467
+            },
+            {
+              "parameter": "radius",
+              "scale": 0.7071067811865485
+            },
+            {
+              "parameter": "pitch",
+              "scale": 1.375
+            }
+          ],
+          [
+            {
+              "parameter": "radius",
+              "scale": -0.818178854640506
+            },
+            {
+              "parameter": "radius",
+              "scale": 0.5960347077325895
+            },
+            {
+              "parameter": "pitch",
+              "scale": 1.4
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "name": "end_sleeve",
+      "action": {
+        "kind": "sweep_path_resources",
+        "path": "end_sleeve_path",
+        "profile": "sleeve_section",
+        "up": [
+          1,
+          0,
+          0
+        ],
+        "capped": true,
+        "material": 2
+      }
+    }
+  ]
+}

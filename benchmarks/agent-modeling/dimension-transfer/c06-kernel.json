@@ -1,0 +1,195 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T21:31:26.366Z",
+      "tool_calls": 7,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 271822,
+        "cached_input_tokens": 243456,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1052,
+        "reasoning_output_tokens": 42,
+        "total_tokens": 272874
+      },
+      "submitted_utc": "2026-11-05T21:32:00.661Z",
+      "elapsed_seconds": 34.383,
+      "tool_wait_seconds": 9.118
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 34.383,
+    "grade": {
+      "case": "c06",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 32,
+        "triangles": 60,
+        "euler": 2,
+        "volume_m3": 0.13858161875871852,
+        "surface_area_m2": 1.417923496277299
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.005,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.1959751611953127e-08,
+        "target_to_export": 1.8919768542183264e-08
+      },
+      "surface_probe_counts": [
+        1186,
+        1187
+      ],
+      "occupancy_probes": 638
+    },
+    "native_reexport_grade": {
+      "case": "c06",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 32,
+        "triangles": 60,
+        "euler": 2,
+        "volume_m3": 0.13858161875871852,
+        "surface_area_m2": 1.417923496277299
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.005,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.1959751611953127e-08,
+        "target_to_export": 1.8919768542183264e-08
+      },
+      "surface_probe_counts": [
+        1186,
+        1187
+      ],
+      "occupancy_probes": 638,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.mesh.json": "e1a10709b02cd8213551c32f985395fb674edd50011bd3de57137e872e70b808",
+      "model.obj": "9cc00843ef889beaf5c95736d78a525e60f9a0045060c493286212b04ae0d47e",
+      "initial-reopened.obj": "9cc00843ef889beaf5c95736d78a525e60f9a0045060c493286212b04ae0d47e"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T21:32:35.339Z",
+      "tool_calls": 5,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 256688,
+        "cached_input_tokens": 252800,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 927,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 257615
+      },
+      "submitted_utc": "2026-11-05T21:33:01.883Z",
+      "elapsed_seconds": 26.543,
+      "tool_wait_seconds": 3.331
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 26.543,
+    "grade": {
+      "case": "c06",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 32,
+        "triangles": 60,
+        "euler": 2,
+        "volume_m3": 0.17490993664324647,
+        "surface_area_m2": 1.610975777561023
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.005,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.1959683333947e-08,
+        "target_to_export": 1.823047356091745e-08
+      },
+      "surface_probe_counts": [
+        1314,
+        1315
+      ],
+      "occupancy_probes": 644
+    },
+    "native_reexport_grade": {
+      "case": "c06",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 32,
+        "triangles": 60,
+        "euler": 2,
+        "volume_m3": 0.17490993664324647,
+        "surface_area_m2": 1.610975777561023
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.005,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.1959683333947e-08,
+        "target_to_export": 1.823047356091745e-08
+      },
+      "surface_probe_counts": [
+        1314,
+        1315
+      ],
+      "occupancy_probes": 644,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.mesh.json": "fa2f7047068a95260362b2a8a9489fa0b00be28cb6bf1bde635bfb23bc29c94e",
+      "revised.obj": "e5ee9404ce67a5d16629295ed95d46aa1e132bd8c930a80790209e1d0ff2c43f",
+      "revised-reopened.obj": "e5ee9404ce67a5d16629295ed95d46aa1e132bd8c930a80790209e1d0ff2c43f"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "same_document": true,
+    "revision_increment": 1,
+    "same_vertex_domain": false,
+    "same_faces": false,
+    "same_edges": false,
+    "vertices_changed": 32,
+    "program_edit": {
+      "same_base": true,
+      "same_step_names_and_kinds": true,
+      "changed_path_count": 1,
+      "changed_paths": [
+        [
+          "parameters",
+          "ring_3_height",
+          "value"
+        ]
+      ],
+      "parameter_changes": {
+        "ring_3_height": [
+          {
+            "max": 0.9,
+            "min": -0.2,
+            "value": 0.45
+          },
+          {
+            "max": 0.9,
+            "min": -0.2,
+            "value": 0.58
+          }
+        ]
+      }
+    }
+  }
+}

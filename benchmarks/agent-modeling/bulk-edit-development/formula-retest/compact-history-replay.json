@@ -1,0 +1,348 @@
+{
+  "ok": true,
+  "executor": "reference",
+  "source_document_id": "7062b6417e44e32f617dc97a6a768fe1",
+  "original_revision": 1,
+  "revised_revision": 2,
+  "undone_saved_revision": 3,
+  "redone_revision": 4,
+  "initial_full_envelope_exact_equal": true,
+  "original_request_id": "414700a6-3ebc-4085-a6fa-d74165ea43c1",
+  "new_request_id": "compact-cloth-wave-014",
+  "default_initial_save_bytes_identical_to_original": true,
+  "full_request_receipts_retained": true,
+  "independent_reloads": 3,
+  "replay_preserved_including_undone_request": true,
+  "conflicting_request_rejected_without_mutation": true,
+  "default_pretty_save_64mib_rejection_preserved": true,
+  "failed_default_save_existing_destination_preserved": true,
+  "revised_obj_matches_development_reference": true,
+  "undo_obj_matches_initial": true,
+  "redo_and_independent_redo_obj_match_revised": true,
+  "files": {
+    "mesh-cli": {
+      "bytes": 104190704,
+      "sha256": "59e4050988bf3aa9549ec97ccbfb7000e741e8b647a85d45e444b669406ad4c5"
+    },
+    "source-initial.native.mesh.json": {
+      "bytes": 40512761,
+      "sha256": "09795bddbbf46627fadd6c0a8b6d0ff143ec29c86815879388cc720162ea1267"
+    },
+    "initial.default.native.json": {
+      "bytes": 40512761,
+      "sha256": "09795bddbbf46627fadd6c0a8b6d0ff143ec29c86815879388cc720162ea1267"
+    },
+    "initial.full.compact.native.json": {
+      "bytes": 11628297,
+      "sha256": "b97d80e4895de20e13011f774ac5e07d774d4af55feb6650af22f0e572917226"
+    },
+    "revised.full.compact.native.json": {
+      "bytes": 25083213,
+      "sha256": "a6d4c3f7c56bb4e1018645cc2bf132068efb5196a31914cb780a1c070d0b6d6d"
+    },
+    "undone.full.compact.native.json": {
+      "bytes": 24982212,
+      "sha256": "57850b6cd5133e409399c504e9ea9af6ce8f85244b0d99f9f349ea9cf3ba6999"
+    },
+    "initial.obj": {
+      "bytes": 2970151,
+      "sha256": "29f57cbea59aaead98a39e80854c810c0ddce890b0440c20ef10481a7273d02f"
+    },
+    "initial-reloaded.obj": {
+      "bytes": 2970151,
+      "sha256": "29f57cbea59aaead98a39e80854c810c0ddce890b0440c20ef10481a7273d02f"
+    },
+    "revised.obj": {
+      "bytes": 2965259,
+      "sha256": "4ddc37ad4ef299daff936df504e6f9b0ce0bdd32cf96020454a5cb590122c0a3"
+    },
+    "revised-reloaded.obj": {
+      "bytes": 2965259,
+      "sha256": "4ddc37ad4ef299daff936df504e6f9b0ce0bdd32cf96020454a5cb590122c0a3"
+    },
+    "undone.obj": {
+      "bytes": 2970151,
+      "sha256": "29f57cbea59aaead98a39e80854c810c0ddce890b0440c20ef10481a7273d02f"
+    },
+    "redone.obj": {
+      "bytes": 2965259,
+      "sha256": "4ddc37ad4ef299daff936df504e6f9b0ce0bdd32cf96020454a5cb590122c0a3"
+    },
+    "redone-independent.obj": {
+      "bytes": 2965259,
+      "sha256": "4ddc37ad4ef299daff936df504e6f9b0ce0bdd32cf96020454a5cb590122c0a3"
+    }
+  },
+  "request_timings": [
+    {
+      "session": "author",
+      "command": "describe_command",
+      "seconds": 2.08775975,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "describe_command",
+      "seconds": 0.031068000000000318,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "describe_command",
+      "seconds": 0.03099191599999962,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "describe_command",
+      "seconds": 0.05226166699999979,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "describe_operation",
+      "seconds": 0.038640625000000206,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "load",
+      "seconds": 1.049860417,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "inspect",
+      "seconds": 0.39402129200000013,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "export_obj",
+      "seconds": 0.3267837079999998,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "save_compact",
+      "seconds": 0.8141376250000008,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "save",
+      "seconds": 0.8410594580000001,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "inspect",
+      "seconds": 0.319734875,
+      "ok": true
+    },
+    {
+      "session": "initial-reload",
+      "command": "load",
+      "seconds": 0.9619632500000002,
+      "ok": true
+    },
+    {
+      "session": "initial-reload",
+      "command": "inspect",
+      "seconds": 0.320345249999999,
+      "ok": true
+    },
+    {
+      "session": "initial-reload",
+      "command": "apply",
+      "seconds": 0.0771317499999995,
+      "ok": true
+    },
+    {
+      "session": "initial-reload",
+      "command": "inspect",
+      "seconds": 0.21367779200000037,
+      "ok": true
+    },
+    {
+      "session": "initial-reload",
+      "command": "export_obj",
+      "seconds": 0.32470245899999917,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "apply",
+      "seconds": 1.7296317089999995,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "inspect",
+      "seconds": 0.31812658299999974,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "save",
+      "seconds": 1.7439962500000004,
+      "ok": false
+    },
+    {
+      "session": "author",
+      "command": "inspect",
+      "seconds": 0.3436856670000008,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "save_compact",
+      "seconds": 1.487136542,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "inspect",
+      "seconds": 0.29846245800000126,
+      "ok": true
+    },
+    {
+      "session": "author",
+      "command": "export_obj",
+      "seconds": 0.27678400000000103,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "load",
+      "seconds": 1.5129163749999996,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "inspect",
+      "seconds": 0.4261982499999988,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "export_obj",
+      "seconds": 0.31774791600000185,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "apply",
+      "seconds": 0.11481608400000098,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "apply",
+      "seconds": 0.14495745800000037,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "inspect",
+      "seconds": 0.2588517500000016,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "apply",
+      "seconds": 0.0011453330000001927,
+      "ok": false
+    },
+    {
+      "session": "revised-reload",
+      "command": "inspect",
+      "seconds": 0.4375758750000003,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "undo",
+      "seconds": 0.20421754200000208,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "inspect",
+      "seconds": 0.20716824999999872,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "export_obj",
+      "seconds": 0.33088691700000084,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "save_compact",
+      "seconds": 1.6416777919999994,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "inspect",
+      "seconds": 0.5181302500000022,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "redo",
+      "seconds": 0.21876304199999907,
+      "ok": true
+    },
+    {
+      "session": "revised-reload",
+      "command": "export_obj",
+      "seconds": 0.31051904099999916,
+      "ok": true
+    },
+    {
+      "session": "redo-branch-reload",
+      "command": "load",
+      "seconds": 1.6267435839999997,
+      "ok": true
+    },
+    {
+      "session": "redo-branch-reload",
+      "command": "inspect",
+      "seconds": 0.2069382080000004,
+      "ok": true
+    },
+    {
+      "session": "redo-branch-reload",
+      "command": "apply",
+      "seconds": 0.11706195800000074,
+      "ok": true
+    },
+    {
+      "session": "redo-branch-reload",
+      "command": "inspect",
+      "seconds": 0.24188354099999998,
+      "ok": true
+    },
+    {
+      "session": "redo-branch-reload",
+      "command": "redo",
+      "seconds": 0.3770480410000019,
+      "ok": true
+    },
+    {
+      "session": "redo-branch-reload",
+      "command": "inspect",
+      "seconds": 0.19928545799999853,
+      "ok": true
+    },
+    {
+      "session": "redo-branch-reload",
+      "command": "export_obj",
+      "seconds": 0.3391179169999994,
+      "ok": true
+    }
+  ]
+}

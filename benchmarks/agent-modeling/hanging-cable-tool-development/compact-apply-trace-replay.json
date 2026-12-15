@@ -1,0 +1,66 @@
+{
+  "cli_sha256": "e2d34cac495f803982fd49c76cfa6f62f513e28b28f71220f3349c0c769e7575",
+  "executor": "explicit-reference",
+  "full": [
+    {
+      "request_id": "b231f485-7256-44c0-96bb-ebd3dc98e1de",
+      "revision": 1,
+      "current_revision": 1,
+      "replayed": false,
+      "backend": "explicit-reference",
+      "bytes": 1107645
+    },
+    {
+      "request_id": "4933afde-ea92-443f-bfcc-e3922241a873",
+      "revision": 2,
+      "current_revision": 2,
+      "replayed": false,
+      "backend": "explicit-reference",
+      "bytes": 1474658
+    },
+    {
+      "request_id": "b231f485-7256-44c0-96bb-ebd3dc98e1de",
+      "revision": 1,
+      "current_revision": 2,
+      "replayed": true,
+      "backend": "explicit-reference",
+      "bytes": 1107644
+    }
+  ],
+  "compact": [
+    {
+      "request_id": "b231f485-7256-44c0-96bb-ebd3dc98e1de",
+      "revision": 1,
+      "current_revision": 1,
+      "replayed": false,
+      "backend": "explicit-reference",
+      "bytes": 2416
+    },
+    {
+      "request_id": "4933afde-ea92-443f-bfcc-e3922241a873",
+      "revision": 2,
+      "current_revision": 2,
+      "replayed": false,
+      "backend": "explicit-reference",
+      "bytes": 2416
+    },
+    {
+      "request_id": "b231f485-7256-44c0-96bb-ebd3dc98e1de",
+      "revision": 1,
+      "current_revision": 2,
+      "replayed": true,
+      "backend": "explicit-reference",
+      "bytes": 2415
+    }
+  ],
+  "matching_mesh_hashes": [
+    "f7c400ae635d384e5dd9023b0d3b7396be6b33163012ee636217ad4a9e333e50",
+    "684e49d60880c6c51da5a52a5faf9385119d5dbc39928761711403e809748694",
+    "684e49d60880c6c51da5a52a5faf9385119d5dbc39928761711403e809748694"
+  ],
+  "stages": [
+    "initial build",
+    "withheld native parameter revision",
+    "replay initial request after revision"
+  ]
+}

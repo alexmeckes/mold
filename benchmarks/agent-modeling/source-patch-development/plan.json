@@ -1,0 +1,21 @@
+{
+  "classification": "Development, edit-only. The held-out batch is already closed.",
+  "case": "v4 c06 spacecraft stabilizer foot",
+  "procedure": "Fresh agent per arm receives the original v4 native authored with its own tool, initial geometry specification, revision, common native contract and generic tool instructions. One attempt per arm. Launch Blender first as in v4 c06. Exclude external grading. Grade submitted and freshly reopened OBJ using frozen v4 revised rules and inspect native continuity. Report both attempts regardless of outcome.",
+  "cap_seconds": 360,
+  "model": "gpt-6.1-sol",
+  "reasoning": "medium",
+  "executor": {
+    "kernel": "CPU reference",
+    "blender": "headless 5.1.1"
+  },
+  "sha256": {
+    "curation": "fb1b2a408d73eb7e5b61a4410ca1699371f2ccbc89b8e7c296daad821ddf5bc6",
+    "kernel_original": "2329679660dd0d31b0a39963f244bc12d41c23c15a60133228d8bae877e9dc2c",
+    "blender_original": "ca522edee726c85bbd842c2bfd5cb356ba7987ab58d7ccd69b080f249d54cd59",
+    "mesh-cli": "76e8c229be2eaa3ed6b4f8587fc51783f810e8b95382ecc4295aad6391dba78d",
+    "interface.tar.gz": "cf6cb5dfdd14c5afdf4f04d15bec642e18c5cbf055665862dc12058c0dc36043",
+    "brief.md": "72844caf74a291513e2e93f1d2fdd4c673a8c3a823ab7faeae78ca6b01f460b6",
+    "revision.md": "9e3cb1bfb30ae242aecb3de1f175b05779c61c3f052e629b21efe4cef9fa3c30"
+  }
+}

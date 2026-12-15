@@ -28,6 +28,9 @@ fn profile(holes: bool) -> PolyMesh {
 }
 fn op(m: &PolyMesh, path: Vec<[f32; 3]>, twist: f32) -> Operation {
     Operation::Sweep {
+        station_tangents: None,
+        start_tangent: None,
+        end_tangent: None,
         face: *m.faces.keys().next().unwrap(),
         path,
         initial_up: [0., 1., 0.],

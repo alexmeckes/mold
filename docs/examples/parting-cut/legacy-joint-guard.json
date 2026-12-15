@@ -1,0 +1,38 @@
+{
+  "explicit-reference": {
+    "center": "805240837/536870912",
+    "physical_width": "53673983/67108864",
+    "negative": {
+      "plane": "268435461/268435456",
+      "max_corner_error": "175/8589934592",
+      "min_published_feature": 0.0580298110947634,
+      "faces": 44
+    },
+    "positive": {
+      "plane": "8191/4096",
+      "max_corner_error": "0",
+      "min_published_feature": 5.63400676755905e-05,
+      "faces": 44
+    },
+    "joint_bound_upper": 1.1268013535118099e-10,
+    "lower_target_error_over_joint_bound": 180.8010014916979
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "center": "805240837/536870912",
+    "physical_width": "53673983/67108864",
+    "negative": {
+      "plane": "268435461/268435456",
+      "max_corner_error": "175/8589934592",
+      "min_published_feature": 0.0580298110947634,
+      "faces": 44
+    },
+    "positive": {
+      "plane": "8191/4096",
+      "max_corner_error": "0",
+      "min_published_feature": 5.63400676755905e-05,
+      "faces": 44
+    },
+    "joint_bound_upper": 1.1268013535118099e-10,
+    "lower_target_error_over_joint_bound": 180.8010014916979
+  }
+}

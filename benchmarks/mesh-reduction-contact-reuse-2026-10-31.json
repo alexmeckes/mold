@@ -1,0 +1,477 @@
+{
+  "binary_sha256": "7d5dce5c86270206be5d844226b97e506590c98ae0ae8c1163622a0e2ef829ef",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "repository_head": "ed039b5f7271b9139d87ac46df22839d736c0513",
+  "driver_sha256": "fef1c509e38bb8177171d7f00b2e68ead2ea08e30b0588831c7d2d33add343b7",
+  "scope": "CPU persistent-session JSONL latency; startup/setup/encoding excluded",
+  "warmups": 1,
+  "repeats": 3,
+  "cases": [
+    {
+      "name": "qem_2",
+      "source_hash": "124d4d39a8cbc07d626c87bb1cec80b5728f42a0b35e69534105b18519d2ad10",
+      "request_hash": "fceedd815b0d7d092b5f1be2d52ba1c677329b163985fb6e931b4d1a5e99ccb1",
+      "result_hash": "ade099a47cbbfbe20d8b15ec0f9e39b4f3a0117f946447f63d6f7f12c23fd584",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        446.563208,
+        443.5125,
+        421.621375
+      ],
+      "candidate_ms": [
+        254.371583,
+        246.180417,
+        242.594041
+      ],
+      "baseline_median_ms": 443.5125,
+      "candidate_median_ms": 246.180417,
+      "speedup": 1.8015750619189177,
+      "lod_evidence": [
+        {
+          "mesh_hash": "39871409d18b597bf979d083253212051ad9cf9f2878541b1d2a02f7f01b2df5",
+          "report_hash": "3231e2b0e04ca856f7604cb70573776d7e5db759720149eb2c0f11f057064563",
+          "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "vertices": 158,
+          "edges": 468,
+          "faces": 312
+        }
+      ],
+      "source_unchanged": true,
+      "lod_result_files": [
+        "qem_2-baseline-lods.json",
+        "qem_2-candidate-lods.json"
+      ],
+      "report_fields": {
+        "actual_triangles": 312,
+        "candidate_attempts": 4,
+        "collapsed_edges": 4,
+        "logical_quads": 0,
+        "max_cluster_error": 0.16357984585631316,
+        "method": "qem",
+        "reduction_cost": 0.0006924812937426778,
+        "requested_triangles": 312,
+        "target_reached": true,
+        "termination": "target_reached"
+      }
+    },
+    {
+      "name": "quad_aware_16",
+      "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+      "request_hash": "3d2293ebd2c9bd1f2d37c584d8ccbd6dfa8f371ff7f48fff2c8da7509ed648e3",
+      "result_hash": "55e3176161f645dab034a641706fbae55e067333466991ee3d1e082ff183ded7",
+      "exact_result_match": true,
+      "materialized_mesh_hash": null,
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        1051.99725,
+        937.811542,
+        938.508
+      ],
+      "candidate_ms": [
+        551.130916,
+        522.784291,
+        516.757167
+      ],
+      "baseline_median_ms": 938.508,
+      "candidate_median_ms": 522.784291,
+      "speedup": 1.7952107899125835,
+      "lod_evidence": [
+        {
+          "mesh_hash": "fdaf9ecf83442d2d0af4a26ada663e85267591fadf7d00afd8752024726e1640",
+          "report_hash": "08403ee93b36cb932fd61533ac5e9ed40cac56bedf33d6c1afa1c92ef1eb88dd",
+          "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "vertices": 285,
+          "edges": 537,
+          "faces": 253
+        }
+      ],
+      "source_unchanged": true,
+      "lod_result_files": [
+        "quad_aware_16-baseline-lods.json",
+        "quad_aware_16-candidate-lods.json"
+      ],
+      "report_fields": {
+        "actual_triangles": 504,
+        "candidate_attempts": 4,
+        "collapsed_edges": 4,
+        "logical_quads": 251,
+        "max_cluster_error": 0.125,
+        "method": "quad_aware",
+        "reduction_cost": 0.009062500000002825,
+        "requested_triangles": 504,
+        "target_reached": true,
+        "termination": "target_reached"
+      }
+    }
+  ],
+  "baseline_sha256": "46a7341f5d16487d1cbca0f4c4dcdf930ad3074aa1689e4df4e7573c375775bd",
+  "order": "alternating baseline/candidate; identical warmups and policies",
+  "status": "accepted",
+  "date": "2026-10-31",
+  "cpu": "Apple M5 Pro",
+  "source_state": "Working tree including prior mesh-quality/remesh changes; binary and changed source hashes identify this pass. Repository HEAD alone does not identify these uncommitted changes.",
+  "candidate_source_sha256": {
+    "crates/mesh-model/src/spatial.rs": "6e468b479fdf56448fc5bc4067844f7a913867bba39c7a9507f50cde63528ecd",
+    "crates/mesh-model/src/game/derived/quality.rs": "5058f57c4f7977af691ff19e212b1cd1e750144992b5493e241b33b2a8dfa982",
+    "crates/mesh-model/tests/lod_quality.rs": "baca2dbd832a5fc73f3c46b9b7aab5f5c29b35921f8a7c6c0b843bea2ccc4957",
+    "scripts/benchmark_mesh_processing.py": "fef1c509e38bb8177171d7f00b2e68ead2ea08e30b0588831c7d2d33add343b7"
+  },
+  "change": "Operation-local contact certificate reuse in QEM and quad-aware reduction; unchanged physical triangles reuse legal contact results. All structural checks, broadphase pairs and budgets, exact changed-pair predicates, collapse ordering, attempts and quality limits retained.",
+  "build_command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model -p mesh-cli --lib --test lod_quality --test spatial --test cli --no-run",
+  "benchmark_command": "python3 scripts/benchmark_mesh_processing.py --binary target/release/mesh-cli --compare artifacts/local/reduction-perf-tvovv6_5/baseline-cli --out artifacts/local/reduction-perf-tvovv6_5/paired --case qem_2 --case quad_aware_16",
+  "fixtures": {
+    "qem_2": {
+      "surface": "icosphere",
+      "radius": 1,
+      "subdivisions": 2,
+      "source_triangles": 320,
+      "target_triangles": 312,
+      "max_error": 1,
+      "options": {
+        "method": "qem"
+      }
+    },
+    "quad_aware_16": {
+      "surface": "grid",
+      "size": [
+        4,
+        4
+      ],
+      "divisions": [
+        16,
+        16
+      ],
+      "source_triangles": 512,
+      "target_triangles": 504,
+      "max_error": 1,
+      "options": {
+        "method": "quad_aware"
+      }
+    }
+  },
+  "verification": {
+    "tests": [
+      {
+        "name": "certificate",
+        "command": [
+          "target/release/deps/mesh_model-80664d906591ffa3",
+          "contact_certificate_tests",
+          "--nocapture"
+        ],
+        "executor": "CPU reference",
+        "returncode": 0,
+        "passed": 4
+      },
+      {
+        "name": "lod_quality",
+        "command": [
+          "target/release/deps/lod_quality-277ae22ba20498ad",
+          "--nocapture"
+        ],
+        "executor": "CPU reference",
+        "returncode": 0,
+        "passed": 7,
+        "seconds": 2.9104995419999997
+      },
+      {
+        "name": "spatial",
+        "command": [
+          "target/release/deps/spatial-f087e708ea65482c",
+          "--nocapture"
+        ],
+        "executor": "CPU reference",
+        "returncode": 0,
+        "passed": 6,
+        "seconds": 0.31897212500000016
+      },
+      {
+        "name": "cli",
+        "command": [
+          "target/release/deps/cli-3901cc2e5247a71a",
+          "mesh_quality_and_reduction_workflow_is_discoverable_and_read_only",
+          "--nocapture"
+        ],
+        "executor": "CPU reference",
+        "returncode": 0,
+        "passed": 1,
+        "seconds": 3.131835792
+      }
+    ],
+    "total_passed": 18,
+    "formatting": "cargo fmt --all --check passed",
+    "python": "Benchmark driver syntax and agent mock mismatch checks passed",
+    "full_workspace_suite": "not run",
+    "gpu_checks": "not run; CPU-only read-only LOD derivation change",
+    "native_replay": "not run; read-only derivation has no persisted API/format changes"
+  },
+  "profiling": {
+    "scope": "Instrumented baseline CPU model diagnostics; not final paired latency evidence",
+    "cases": [
+      {
+        "name": "qem_2",
+        "runs": [
+          {
+            "total_ns": 624673000,
+            "stages": {
+              "candidate_full_validation": {
+                "nanoseconds": 428994626,
+                "calls": 4
+              },
+              "candidate_link": {
+                "nanoseconds": 3928375,
+                "calls": 4
+              },
+              "candidate_materialization": {
+                "nanoseconds": 841292,
+                "calls": 4
+              },
+              "candidate_orientation": {
+                "nanoseconds": 508625,
+                "calls": 4
+              },
+              "candidate_topology": {
+                "nanoseconds": 2613958,
+                "calls": 4
+              },
+              "scoring_and_sorting": {
+                "nanoseconds": 5415750,
+                "calls": 4
+              },
+              "setup_legacy": {
+                "nanoseconds": 173696791,
+                "calls": 1
+              },
+              "source_quadrics": {
+                "nanoseconds": 1726750,
+                "calls": 1
+              },
+              "triangle_count": {
+                "nanoseconds": 4412375,
+                "calls": 4
+              }
+            }
+          },
+          {
+            "total_ns": 601672541,
+            "stages": {
+              "candidate_full_validation": {
+                "nanoseconds": 359449584,
+                "calls": 4
+              },
+              "candidate_link": {
+                "nanoseconds": 4775125,
+                "calls": 4
+              },
+              "candidate_materialization": {
+                "nanoseconds": 529083,
+                "calls": 4
+              },
+              "candidate_orientation": {
+                "nanoseconds": 441333,
+                "calls": 4
+              },
+              "candidate_topology": {
+                "nanoseconds": 4412792,
+                "calls": 4
+              },
+              "scoring_and_sorting": {
+                "nanoseconds": 5407124,
+                "calls": 4
+              },
+              "setup_legacy": {
+                "nanoseconds": 216587875,
+                "calls": 1
+              },
+              "source_quadrics": {
+                "nanoseconds": 1167250,
+                "calls": 1
+              },
+              "triangle_count": {
+                "nanoseconds": 7028125,
+                "calls": 4
+              }
+            }
+          },
+          {
+            "total_ns": 614515666,
+            "stages": {
+              "candidate_full_validation": {
+                "nanoseconds": 384948375,
+                "calls": 4
+              },
+              "candidate_link": {
+                "nanoseconds": 4736417,
+                "calls": 4
+              },
+              "candidate_materialization": {
+                "nanoseconds": 629916,
+                "calls": 4
+              },
+              "candidate_orientation": {
+                "nanoseconds": 597458,
+                "calls": 4
+              },
+              "candidate_topology": {
+                "nanoseconds": 2306000,
+                "calls": 4
+              },
+              "scoring_and_sorting": {
+                "nanoseconds": 5541750,
+                "calls": 4
+              },
+              "setup_legacy": {
+                "nanoseconds": 207641667,
+                "calls": 1
+              },
+              "source_quadrics": {
+                "nanoseconds": 2136500,
+                "calls": 1
+              },
+              "triangle_count": {
+                "nanoseconds": 3924499,
+                "calls": 4
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "quad_aware_16",
+        "runs": [
+          {
+            "total_ns": 1465016584,
+            "stages": {
+              "candidate_full_validation": {
+                "nanoseconds": 895443708,
+                "calls": 4
+              },
+              "candidate_link": {
+                "nanoseconds": 15383043,
+                "calls": 4
+              },
+              "candidate_materialization": {
+                "nanoseconds": 542126,
+                "calls": 4
+              },
+              "candidate_orientation": {
+                "nanoseconds": 3945415,
+                "calls": 4
+              },
+              "candidate_topology": {
+                "nanoseconds": 1972667,
+                "calls": 4
+              },
+              "scoring_and_sorting": {
+                "nanoseconds": 5925459,
+                "calls": 4
+              },
+              "setup_legacy": {
+                "nanoseconds": 463899209,
+                "calls": 1
+              },
+              "source_quadrics": {
+                "nanoseconds": 53399208,
+                "calls": 1
+              },
+              "triangle_count": {
+                "nanoseconds": 20223335,
+                "calls": 4
+              }
+            }
+          },
+          {
+            "total_ns": 1496567583,
+            "stages": {
+              "candidate_full_validation": {
+                "nanoseconds": 966314457,
+                "calls": 4
+              },
+              "candidate_link": {
+                "nanoseconds": 18126083,
+                "calls": 4
+              },
+              "candidate_materialization": {
+                "nanoseconds": 1287667,
+                "calls": 4
+              },
+              "candidate_orientation": {
+                "nanoseconds": 1139209,
+                "calls": 4
+              },
+              "candidate_topology": {
+                "nanoseconds": 2243833,
+                "calls": 4
+              },
+              "scoring_and_sorting": {
+                "nanoseconds": 4326250,
+                "calls": 4
+              },
+              "setup_legacy": {
+                "nanoseconds": 431887583,
+                "calls": 1
+              },
+              "source_quadrics": {
+                "nanoseconds": 50381208,
+                "calls": 1
+              },
+              "triangle_count": {
+                "nanoseconds": 16830624,
+                "calls": 4
+              }
+            }
+          },
+          {
+            "total_ns": 1495117500,
+            "stages": {
+              "candidate_full_validation": {
+                "nanoseconds": 909863000,
+                "calls": 4
+              },
+              "candidate_link": {
+                "nanoseconds": 14502500,
+                "calls": 4
+              },
+              "candidate_materialization": {
+                "nanoseconds": 566084,
+                "calls": 4
+              },
+              "candidate_orientation": {
+                "nanoseconds": 1141625,
+                "calls": 4
+              },
+              "candidate_topology": {
+                "nanoseconds": 2542625,
+                "calls": 4
+              },
+              "scoring_and_sorting": {
+                "nanoseconds": 5922959,
+                "calls": 4
+              },
+              "setup_legacy": {
+                "nanoseconds": 493476708,
+                "calls": 1
+              },
+              "source_quadrics": {
+                "nanoseconds": 44489000,
+                "calls": 1
+              },
+              "triangle_count": {
+                "nanoseconds": 18526875,
+                "calls": 4
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "limitations": [
+    "Two bounded workloads, four accepted collapses each; no general scaling or GPU-kernel speed claim.",
+    "Warm persistent-session CPU JSONL latency includes transport, engine execution and decoding; excludes startup, setup and encoding.",
+    "Instrumented baseline profiling is diagnostic and distinct from paired latency measurement.",
+    "Initial source setup and full candidate structural/broadphase traversal remain."
+  ]
+}

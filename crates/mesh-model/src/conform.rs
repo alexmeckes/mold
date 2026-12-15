@@ -22,6 +22,8 @@ pub enum NormalPolicy {
     HitTriangle,
     #[default]
     InterpolatedSmooth,
+    /// Oriented area normal of the complete represented logical face, including holes.
+    LogicalFace,
 }
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
@@ -103,6 +105,20 @@ pub(crate) fn inspect_projection_with_geometric_normals(
     geometric: bool,
 ) -> Result<ProjectionReport, ModelError> {
     validate(target)?;
+    validate_projection_points(points, max_distance)?;
+    PreparedProjection::new_validated(target, geometric, normal_policy)?.inspect_validated(
+        points,
+        projection,
+        max_distance,
+        normal_policy,
+        ambiguity,
+    )
+}
+
+pub(crate) fn validate_projection_points(
+    points: &[[f64; 3]],
+    max_distance: f32,
+) -> Result<(), ModelError> {
     if points.is_empty()
         || points.len() > 1024
         || points.iter().flatten().any(|x| !x.is_finite())
@@ -114,119 +130,249 @@ pub(crate) fn inspect_projection_with_geometric_normals(
             "projection requires1..1024 finite points and distance in(0,1e6]",
         ));
     }
-    let t = triangulate(target)?;
-    if t.mesh.triangles.is_empty() || t.mesh.triangles.len() > 2048 {
-        return Err(unsupported("projection target requires1..2048 triangles"));
+    Ok(())
+}
+
+/// Operation-local acceleration for an immutable represented target. The query
+/// loop is shared with the public inspector so hit ordering and diagnostics match.
+pub(crate) struct PreparedProjection {
+    pub(crate) triangles: Triangulation,
+    normals: Vec<[[f32; 3]; 3]>,
+    geometric_normals: Option<Vec<[[f64; 3]; 3]>>,
+    logical_normals: Option<BTreeMap<FaceId, [f64; 3]>>,
+    index: spatial::SpatialIndex,
+}
+impl PreparedProjection {
+    /// Caller validates the target and first query in the public inspector order.
+    pub(crate) fn new_validated(
+        target: &PolyMesh,
+        geometric: bool,
+        normal_policy: NormalPolicy,
+    ) -> Result<Self, ModelError> {
+        if geometric && normal_policy == NormalPolicy::LogicalFace {
+            return Err(unsupported(
+                "logical_face cannot be combined with geometric vertex-chart normals",
+            ));
+        }
+        let triangles = triangulate(target)?;
+        if triangles.mesh.triangles.is_empty() || triangles.mesh.triangles.len() > 2048 {
+            return Err(unsupported("projection target requires1..2048 triangles"));
+        }
+        let normals = shading::corner_normals(target)?;
+        let geometric_normals = if geometric {
+            Some(area_weighted_geometric_normals(target)?)
+        } else {
+            None
+        };
+        let logical_normals = if normal_policy == NormalPolicy::LogicalFace {
+            Some(
+                target
+                    .faces
+                    .iter()
+                    .map(|(&id, face)| Ok((id, unit(logical_face_area_vector(target, face)?)?)))
+                    .collect::<Result<BTreeMap<_, _>, ModelError>>()?,
+            )
+        } else {
+            None
+        };
+        let index = spatial::SpatialIndex::new(target)?;
+        Ok(Self {
+            triangles,
+            normals,
+            geometric_normals,
+            logical_normals,
+            index,
+        })
     }
-    let normals = shading::corner_normals(target)?;
-    let geometric_normals = if geometric {
-        Some(area_weighted_geometric_normals(target)?)
-    } else {
-        None
-    };
-    let index = spatial::SpatialIndex::new(target)?;
-    let mut samples = Vec::new();
-    for (point_index, point) in points.iter().enumerate() {
-        let hit = match projection {
-            Projection::Nearest => index.nearest(*point)?,
-            Projection::Directional { direction } => {
-                index.ray_cast(*point, direction.map(f64::from))?
-            }
+
+    pub(crate) fn inspect(
+        &self,
+        points: &[[f64; 3]],
+        projection: &Projection,
+        max_distance: f32,
+        normal_policy: NormalPolicy,
+        ambiguity: AmbiguityPolicy,
+    ) -> Result<ProjectionReport, ModelError> {
+        validate_projection_points(points, max_distance)?;
+        self.inspect_validated(points, projection, max_distance, normal_policy, ambiguity)
+    }
+
+    fn inspect_validated(
+        &self,
+        points: &[[f64; 3]],
+        projection: &Projection,
+        max_distance: f32,
+        normal_policy: NormalPolicy,
+        ambiguity: AmbiguityPolicy,
+    ) -> Result<ProjectionReport, ModelError> {
+        let t = &self.triangles;
+        let normals = &self.normals;
+        let logical_normal = |face: FaceId| {
+            self.logical_normals
+                .as_ref()
+                .and_then(|normals| normals.get(&face))
+                .copied()
+                .ok_or_else(|| unsupported("projection was not prepared for logical_face normals"))
         };
-        let Some(hit) = hit.filter(|h| h.distance <= f64::from(max_distance)) else {
-            samples.push(None);
-            continue;
-        };
-        let tri = t.mesh.triangles[hit.triangle];
-        let xyz = tri.map(|v| t.mesh.positions[v as usize].map(f64::from));
-        let weights = barycentric(hit.point, xyz)?;
-        let feature = (0..3)
-            .filter(|&k| weights[k] > 1e-5)
-            .map(|k| tri[k])
-            .collect::<Vec<_>>();
-        let mut candidates = Vec::new();
-        if feature.len() < 3 {
-            // Feature weights are normalized, nonnegative, and never extrapolated
-            // into an incident triangle which the selected ray did not hit.
-            let total: f64 = (0..3)
-                .filter(|k| feature.contains(&tri[*k]))
-                .map(|k| weights[k].max(0.))
-                .sum();
-            for (i, other) in t.mesh.triangles.iter().enumerate() {
-                if feature.iter().all(|v| other.contains(v)) {
-                    let w = other.map(|v| {
-                        tri.iter()
-                            .position(|x| *x == v)
-                            .filter(|_| feature.contains(&v))
-                            .map_or(0., |k| weights[k].max(0.) / total)
-                    });
-                    let n = if let Some(normals) = &geometric_normals {
-                        interpolate_precise_normal(normals[i], w)?
-                    } else {
-                        match normal_policy {
-                            NormalPolicy::InterpolatedSmooth => interpolate_normal(normals[i], w)?,
-                            NormalPolicy::HitTriangle => {
-                                let p = other.map(|v| t.mesh.positions[v as usize]);
-                                unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))?
+        let geometric_normals = &self.geometric_normals;
+        let index = &self.index;
+        let mut samples = Vec::new();
+        for (point_index, point) in points.iter().enumerate() {
+            let hit = match projection {
+                Projection::Nearest => index.nearest(*point)?,
+                Projection::Directional { direction } => {
+                    index.ray_cast(*point, direction.map(f64::from))?
+                }
+            };
+            let Some(hit) = hit.filter(|h| h.distance <= f64::from(max_distance)) else {
+                samples.push(None);
+                continue;
+            };
+            let tri = t.mesh.triangles[hit.triangle];
+            let xyz = tri.map(|v| t.mesh.positions[v as usize].map(f64::from));
+            let weights = barycentric(hit.point, xyz)?;
+            let feature = (0..3)
+                .filter(|&k| weights[k] > 1e-5)
+                .map(|k| tri[k])
+                .collect::<Vec<_>>();
+            let mut candidates = Vec::new();
+            if feature.len() < 3 {
+                // Feature weights are normalized, nonnegative, and never extrapolated
+                // into an incident triangle which the selected ray did not hit.
+                let total: f64 = (0..3)
+                    .filter(|k| feature.contains(&tri[*k]))
+                    .map(|k| weights[k].max(0.))
+                    .sum();
+                for (i, other) in t.mesh.triangles.iter().enumerate() {
+                    if feature.iter().all(|v| other.contains(v)) {
+                        let w = other.map(|v| {
+                            tri.iter()
+                                .position(|x| *x == v)
+                                .filter(|_| feature.contains(&v))
+                                .map_or(0., |k| weights[k].max(0.) / total)
+                        });
+                        let n = if normal_policy == NormalPolicy::LogicalFace {
+                            logical_normal(t.triangle_faces[i])?
+                        } else if let Some(normals) = geometric_normals {
+                            interpolate_precise_normal(normals[i], w)?
+                        } else {
+                            match normal_policy {
+                                NormalPolicy::InterpolatedSmooth => {
+                                    interpolate_normal(normals[i], w)?
+                                }
+                                NormalPolicy::LogicalFace => logical_normal(t.triangle_faces[i])?,
+                                NormalPolicy::HitTriangle => {
+                                    let p = other.map(|v| t.mesh.positions[v as usize]);
+                                    unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))?
+                                }
                             }
-                        }
-                    };
-                    candidates.push((t.triangle_faces[i], i, n));
+                        };
+                        candidates.push((t.triangle_faces[i], i, n));
+                    }
                 }
             }
-        }
-        candidates.sort_by_key(|c| (c.0, c.1));
-        let smooth = if let Some(normals) = &geometric_normals {
-            interpolate_precise_normal(normals[hit.triangle], weights)?
-        } else {
-            interpolate_normal(normals[hit.triangle], weights)?
-        };
-        let disagreement = candidates
-            .iter()
-            .flat_map(|a| {
-                candidates
-                    .iter()
-                    .map(move |b| dot(dsub(a.2, b.2), dsub(a.2, b.2)).sqrt())
-            })
-            .fold(0., f64::max);
-        let ambiguous = disagreement > 1e-3;
-        if ambiguous && ambiguity == AmbiguityPolicy::Reject {
-            return Err(unsupported(format!(
-                "projection normal ambiguity at sample{point_index}, face{}, triangle{}, feature{:?}, disagreement{disagreement}",
-                hit.face.0,
-                hit.triangle,
-                feature
-                    .iter()
-                    .map(|v| t.vertex_ids[*v as usize].0)
-                    .collect::<Vec<_>>()
-            )));
-        }
-        let normal = match normal_policy {
-            _ if !candidates.is_empty() => candidates[0].2,
-            _ if geometric_normals.is_some() => smooth,
-            NormalPolicy::HitTriangle => unit(cross(dsub(xyz[1], xyz[0]), dsub(xyz[2], xyz[0])))?,
-            NormalPolicy::InterpolatedSmooth => smooth,
-        };
-        samples.push(Some(ProjectionSample {
-            face: hit.face,
-            triangle: hit.triangle,
-            normal_face: candidates.first().map_or(hit.face, |x| x.0),
-            normal_triangle: candidates.first().map_or(hit.triangle, |x| x.1),
-            point: hit.point,
-            barycentric: weights,
-            normal,
-            feature_vertices: if feature.len() < 3 {
-                feature.iter().map(|v| t.vertex_ids[*v as usize]).collect()
+            candidates.sort_by_key(|c| (c.0, c.1));
+            let smooth = if normal_policy == NormalPolicy::LogicalFace {
+                logical_normal(hit.face)?
+            } else if let Some(normals) = geometric_normals {
+                interpolate_precise_normal(normals[hit.triangle], weights)?
             } else {
-                vec![]
-            },
-            feature_candidates: candidates.len(),
-            normal_disagreement: disagreement,
-            ambiguous,
-        }));
+                interpolate_normal(normals[hit.triangle], weights)?
+            };
+            let disagreement = candidates
+                .iter()
+                .flat_map(|a| {
+                    candidates
+                        .iter()
+                        .map(move |b| dot(dsub(a.2, b.2), dsub(a.2, b.2)).sqrt())
+                })
+                .fold(0., f64::max);
+            let ambiguous = disagreement > 1e-3;
+            if ambiguous && ambiguity == AmbiguityPolicy::Reject {
+                return Err(unsupported(format!(
+                    "projection normal ambiguity at sample{point_index}, face{}, triangle{}, feature{:?}, disagreement{disagreement}",
+                    hit.face.0,
+                    hit.triangle,
+                    feature
+                        .iter()
+                        .map(|v| t.vertex_ids[*v as usize].0)
+                        .collect::<Vec<_>>()
+                )));
+            }
+            let normal = match normal_policy {
+                _ if !candidates.is_empty() => candidates[0].2,
+                _ if geometric_normals.is_some() => smooth,
+                NormalPolicy::HitTriangle => {
+                    unit(cross(dsub(xyz[1], xyz[0]), dsub(xyz[2], xyz[0])))?
+                }
+                NormalPolicy::InterpolatedSmooth | NormalPolicy::LogicalFace => smooth,
+            };
+            samples.push(Some(ProjectionSample {
+                face: hit.face,
+                triangle: hit.triangle,
+                normal_face: candidates.first().map_or(hit.face, |x| x.0),
+                normal_triangle: candidates.first().map_or(hit.triangle, |x| x.1),
+                point: hit.point,
+                barycentric: weights,
+                normal,
+                feature_vertices: if feature.len() < 3 {
+                    feature.iter().map(|v| t.vertex_ids[*v as usize]).collect()
+                } else {
+                    vec![]
+                },
+                feature_candidates: candidates.len(),
+                normal_disagreement: disagreement,
+                ambiguous,
+            }));
+        }
+        Ok(ProjectionReport { samples })
     }
-    Ok(ProjectionReport { samples })
 }
+/// Twice the represented oriented face area, independent of triangulation.
+/// A common local origin avoids cancellation between large translated coordinates;
+/// clockwise named holes subtract their area through their existing winding.
+fn logical_face_area_vector(target: &PolyMesh, face: &PolyFace) -> Result<[f64; 3], ModelError> {
+    let points = face
+        .vertices
+        .iter()
+        .map(|vertex| {
+            target
+                .vertices
+                .get(vertex)
+                .copied()
+                .map(|point| point.map(f64::from))
+                .ok_or_else(|| invalid("logical face references missing vertex"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut origin = *points
+        .first()
+        .ok_or_else(|| invalid("logical face has no corners"))?;
+    for &point in &points {
+        if point < origin {
+            origin = point;
+        }
+    }
+    let mut area = [0.; 3];
+    let mut correction = [0.; 3];
+    for range in face.ring_ranges()? {
+        let ring = &points[range];
+        for (a, b) in ring
+            .iter()
+            .zip(ring.iter().cycle().skip(1))
+            .take(ring.len())
+        {
+            let term = cross(dsub(*a, origin), dsub(*b, origin));
+            for axis in 0..3 {
+                let adjusted = term[axis] - correction[axis];
+                let sum = area[axis] + adjusted;
+                correction[axis] = (sum - area[axis]) - adjusted;
+                area[axis] = sum;
+            }
+        }
+    }
+    Ok(area)
+}
+
 fn interpolate_precise_normal(n: [[f64; 3]; 3], w: [f64; 3]) -> Result<[f64; 3], ModelError> {
     unit(std::array::from_fn(|k| {
         (0..3).map(|j| n[j][k] * w[j]).sum()
@@ -649,5 +795,40 @@ mod precise_projection_tests {
         let before = precise.samples[0].as_ref().unwrap().point;
         let after = actual.samples[0].as_ref().unwrap().point;
         assert!((after[0] - before[0] - 1e-9).abs() < 1e-13);
+    }
+}
+
+#[cfg(test)]
+mod logical_face_area_tests {
+    use super::*;
+    #[test]
+    fn oriented_holes_subtract_from_the_complete_logical_face_area() {
+        let mesh = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Profile {
+                    profile: Profile {
+                        outer: ProfileShape::Rectangle {
+                            center: [0.; 2],
+                            size: [8., 6.],
+                        },
+                        holes: vec![ProfileHole {
+                            name: "hole".into(),
+                            shape: ProfileShape::Rectangle {
+                                center: [0.; 2],
+                                size: [2., 1.],
+                            },
+                        }],
+                    },
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let face = mesh.faces.values().next().unwrap();
+        assert_eq!(
+            logical_face_area_vector(&mesh, face).unwrap(),
+            [0., 0., 92.]
+        );
     }
 }

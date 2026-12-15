@@ -23,13 +23,22 @@ pub(crate) fn source_budget(source: &PolyMesh) -> Result<(), ModelError> {
 }
 
 pub(crate) fn represented(p: [f64; 3], scale: f64) -> Result<[f32; 3], ModelError> {
+    represented_or_else(p, scale, |_, _, _| {
+        unsupported("extrusion exceeds dimension-relative f32 placement bound")
+    })
+}
+
+pub(crate) fn represented_or_else(
+    p: [f64; 3],
+    scale: f64,
+    failure: impl FnOnce(usize, f64, f32) -> ModelError,
+) -> Result<[f32; 3], ModelError> {
     let q = p.map(|v| v as f32);
-    if p.iter().zip(q).any(|(a, b)| {
-        !b.is_finite() || a.abs() > scale * 1e8 || (a - f64::from(b)).abs() > scale * 2e-6
-    }) {
-        return Err(unsupported(
-            "extrusion exceeds dimension-relative f32 placement bound",
-        ));
+    for axis in 0..3 {
+        let (a, b) = (p[axis], q[axis]);
+        if !b.is_finite() || a.abs() > scale * 1e8 || (a - f64::from(b)).abs() > scale * 2e-6 {
+            return Err(failure(axis, a, b));
+        }
     }
     Ok(q)
 }

@@ -1,0 +1,79 @@
+{
+  "suite": "confirmation-v2",
+  "previous_confirmation_looks": [
+    "v1: kernel 0/6 time wins, 3/6 revised passes; all cases retained"
+  ],
+  "curation_freeze_sha256": "64bba84bc09d163c8939eab056239bd2a8e98e5aa34b1ea95565388905766725",
+  "decision_rule": "# Agent effectiveness target\n\nFor this project, a meaningful advantage means at least 25% lower median paired\nend-to-end agent time (build plus a withheld native revision) against headless\nBlender Python, with equal or better autonomous acceptance. Time both stages,\nincluding discovery, scripting, export and self-checks. Exclude waiting between\nstages and external grading. Preserve timeouts and failures (charge the stage\ncap). Use the same model, reasoning, quality checks, available generic docs,\nmachine and budgets. Custom reusable public interfaces are allowed; prohibit\nasset-specific recipes, grader access and cross-agent communication.\n\nUse the modular wall as a development comparison. Freeze a candidate interface\nbefore a confirmation batch. Require six independently specified held-out briefs\nspanning at least three game-modeling families, both tools meeting the quality\ngate on every pair, and a kernel win on all six (one-sided paired sign test,\np=1/64 against equiprobable wins). Also require the 25% median threshold.\nThis measures the sampled workflows with this model. Fix the brief list, limits\nand grading contracts before starting confirmation. Keep confirmations separate\nfrom development runs; retain failed batches and disclose repeated looks before\nmaking a statistical claim. No timing inference from deterministic CLI replays.\n",
+  "binary_sha256": "59e4050988bf3aa9549ec97ccbfb7000e741e8b647a85d45e444b669406ad4c5",
+  "interface_files": {
+    "blender.md": "3ed2b098b78f5e45a27f1cebe051ba8ac77fcc2c2c294f34d0c01a6c7a9b8ddf",
+    "contract.md": "14eec69435431b24575da3ee124f2bc85d5a1f6b960c38b9495c7e50feda7952",
+    "sdk/README.md": "cfca953f5a0b08ece2f868bcc55b1b50399eece8bdcf1872750e9bb95cc56352",
+    "sdk/delivery.md": "7831939d973fa04649078e904293df9b38256322c2ebc59ba371fe64b3139b14",
+    "sdk/field-check.md": "08d614066b646a00049eb220051bb627d190cca7e0a295c6ffe1877915051d27",
+    "sdk/fields.md": "94c4275f546a13dcaaecb5cd3a5c12f4d596b533ec8be91d1c2c0c989e267eb7",
+    "sdk/measure.md": "9e2af2fabff481f46f8b8d2227422d137c9a15628d2d4dc8a07907a963773573",
+    "sdk/mesh_author.py": "1de42d46b32e23a4d0b4da96d0284ad7b162c6c0c54261e05e830a2d6240f848",
+    "sdk/mesh_delivery.py": "2eb7a11c4dde694d8dc07e0f54eb2cf297d579ccd15fdc1066a34a9d0c9dec47",
+    "sdk/mesh_field.py": "13a221307ec37e07869a380e22976327fec8d16440bdb5fa034e36c9e87cac2d",
+    "sdk/mesh_field_check.py": "6cc022d5ee9f87decac5b6fd9871673c96700dc8a15d3344de490916e696d3bf",
+    "sdk/mesh_kernel.py": "26af51a9bbae3190ed456ed7a322daf8872731126a29cf2505bae642c5fc8519",
+    "sdk/mesh_layout.py": "2707e68edb2e444b71328a0e9a6623c68ef79f653d77f2d91373cb2ef304d006",
+    "sdk/mesh_measure.py": "6312cf70928d14a27a163e481c13e0338adb0c0817bb3841d0dd0b5309e1f9e2",
+    "sdk/mesh_output.py": "3ce1b8336c514c4007dbdda7218732de46e122c165d10788bf56c9c0cf98b0ff",
+    "sdk/mesh_polygon.py": "a07c4008ad69964703ba9e63539151a33d11481bf63f54837e51dae5eca1a4a8",
+    "sdk/mesh_profile.py": "4f48308bafe2ea757740016b2e218aa09baa42bd498d21378c3013c3c010f50a",
+    "sdk/mesh_program.py": "887c10b7e25ef8f9ee96fb73a155aa9b998fb6b7ba492d84967e7269dfc3465c",
+    "sdk/mesh_solid.py": "c1b6519b5712ca9ee83eae147c4587101cafd6a23f3c70347e4a5ee1f8fb3979",
+    "sdk/mesh_solid_cli.py": "6f8f0612d9384be8a60ad138e0e61752468c07a3362839578313ee20e670b603",
+    "sdk/mesh_source_edit.py": "4261e7c3b335178f1f13d621979fa1d7687c33f52464216721608f2aa75a9eb4",
+    "sdk/mesh_surface.py": "71db76f0066b2be1719bc8ad8beec40a06d6a3e2030c02df8e95319de5712801",
+    "sdk/polygons.md": "c3b272d968b7a705f2d71ce51d20bb22b22118e5b52b18add61fd563d74edfac",
+    "sdk/profiles.md": "83e9f135b4f5f22adfcf78d3071aa5e260691bb7c20e1ab598caa50363517445",
+    "sdk/programs.md": "9593d50be114c3cfd72cb21957a5ce47d67ddd26356f70487795af8bc9e2110b",
+    "sdk/solid-cli.md": "c33fc3a6ea8574b5f87abed2be0313c39f88ff76373ff44391e1f41e0795c409",
+    "sdk/solids.md": "303a03ef8fd9eae3c49dfc0c1cb59977da4aea668092c567f1de6f4c7c129806",
+    "sdk/source-edit.md": "6bdc3ecd80b100c54b4e1eefa492d82218aa2d460e844720e0f2c8e4d977d168",
+    "sdk/surfaces.md": "7b170fcc4cbfc2d72cea4509a51ecbb55b40777324d9d2dd2030e5164fb84932"
+  },
+  "order": {
+    "seed": 52061105,
+    "order": [
+      {
+        "case": "c04",
+        "first_tool": "kernel"
+      },
+      {
+        "case": "c02",
+        "first_tool": "kernel"
+      },
+      {
+        "case": "c06",
+        "first_tool": "blender"
+      },
+      {
+        "case": "c05",
+        "first_tool": "blender"
+      },
+      {
+        "case": "c01",
+        "first_tool": "kernel"
+      },
+      {
+        "case": "c03",
+        "first_tool": "blender"
+      }
+    ]
+  },
+  "model": "gpt-6.1-sol",
+  "reasoning": "medium",
+  "caps_seconds": [
+    720,
+    360
+  ],
+  "kernel_executor": "reference",
+  "blender": "5.1.1 headless native bpy",
+  "isolation": "Separate assigned folders by instruction on shared host; fresh contestant per brief/tool, same contestant for revision in fresh tool process. Initial artifact and completed process trace frozen before revision. Independent native reopening and grade. No performance tuning during the batch.",
+  "grade_policy": "Charge each failed stage cap. Disclose any shared host activity. Native review supplements the frozen automated grader. No unpublished exclusions or substitutions."
+}

@@ -1,0 +1,3 @@
+# Withheld native edit — c06
+
+Shorten only the spike on face BCD, opposite vertex A. Its tip becomes T=F+0.30*N instead of F+0.46*N, with F and N still from that original face. Keep A, B, C and D and every other spike tip unchanged. Only the three physical facets surrounding this one tip change; preserve all other spike geometry and inward valleys. Reopen and meaningfully edit the original retained native model, preserve its identity and unaffected features, save revised native, then reopen and export revised.obj in a second fresh process. Original physical gates and limits apply. Budget 360 seconds including completion response.

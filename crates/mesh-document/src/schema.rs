@@ -1,7 +1,10 @@
 //! Discoverable input shapes and explicit semantic contracts for API clients.
 //! Schemas describe syntax; planning still checks geometry, bounds and topology.
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::OnceLock,
+};
 
 /// The wire names of all direct operations, derived from the serde-backed schema.
 pub fn operation_names() -> Vec<String> {
@@ -13,58 +16,77 @@ pub fn operation_names() -> Vec<String> {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error(
-    "unknown operation {operation:?}; discover valid names with capabilities.operations or schema"
-)]
+#[error("unknown operation {operation:?}")]
 pub struct UnknownOperation {
     pub operation: String,
+}
+
+// Full discovery shares a fixed set of immutable source trees. Compact discovery
+// does not call these helpers; focused responses still clone only reachable defs.
+fn full_operation_source() -> &'static Value {
+    static SOURCE: OnceLock<Value> = OnceLock::new();
+    SOURCE.get_or_init(|| {
+        serde_json::to_value(schemars::schema_for!(mesh_model::Operation))
+            .expect("operation schema serializes")
+    })
+}
+fn full_selection_source() -> &'static Value {
+    static SOURCE: OnceLock<Value> = OnceLock::new();
+    SOURCE.get_or_init(|| {
+        serde_json::to_value(schemars::schema_for!(crate::SelectionOperation))
+            .expect("selection operation schema serializes")
+    })
+}
+fn full_action_source() -> &'static Value {
+    static SOURCE: OnceLock<Value> = OnceLock::new();
+    SOURCE.get_or_init(|| {
+        serde_json::to_value(schemars::schema_for!(crate::program::Action)).expect("action schema")
+    })
+}
+fn full_edit_source() -> &'static Value {
+    static SOURCE: OnceLock<Value> = OnceLock::new();
+    SOURCE.get_or_init(|| {
+        serde_json::to_value(schemars::schema_for!(crate::program::Edit)).expect("edit schema")
+    })
 }
 
 /// A focused semantic contract and independently usable input schemas.
 /// A null selection schema means the direct operation has no same-named selection form.
 pub fn describe_operation(operation: &str) -> Result<Value, UnknownOperation> {
-    let direct = serde_json::to_value(schemars::schema_for!(mesh_model::Operation))
-        .expect("operation schema serializes");
-    if program_resource_contracts().get(operation).is_some() {
-        let actions = serde_json::to_value(schemars::schema_for!(crate::program::Action))
-            .expect("action schema");
-        let edits =
-            serde_json::to_value(schemars::schema_for!(crate::program::Edit)).expect("edit schema");
-        let action_schema = focused_variant(&actions, operation);
-        let edit_schema = focused_variant(&edits, operation);
+    if let Some(contract) = program_resource_contract(operation) {
+        let action_schema = focused_variant(full_action_source(), operation);
+        let edit_schema = focused_variant(full_edit_source(), operation);
         let examples = if action_schema.is_some() {
-            json!({"program_action": program_resource_contracts()[operation]["example"]})
+            json!({"program_action": contract["example"]})
         } else {
-            json!({"program_edit": program_resource_contracts()[operation]["example"]})
+            json!({"program_edit": contract["example"]})
         };
         return Ok(json!({
             "schema_version": 1, "operation": operation,
-            "contract": program_resource_contracts()[operation],
+            "contract": contract,
             "schemas": {"operation": null, "selection_operation": null, "program_edit": edit_schema,
                 "program_action": action_schema},
             "examples": examples,
-            "program_usage": "Program-only form. An edit belongs inside an edit action with a count-checked target. Definitions use their step name; consumers resolve earlier definitions in the same lexical program/body scope."
+            "program_usage": if matches!(operation, "separable_height_grid" | "plane_capped_profile") { "Ordinary Program constructor action only, with controls inside params; lowers to IndexedSurface and retains its named output conventions. Not a direct operation, selection edit or precise feature." } else { "Program-only form. An edit belongs inside an edit action with a count-checked target. Definitions use their step name; consumers resolve earlier definitions in the same lexical program/body scope." }
         }));
     }
-    let direct = focused_variant(&direct, operation).ok_or_else(|| UnknownOperation {
-        operation: operation.to_owned(),
-    })?;
-    let selection = serde_json::to_value(schemars::schema_for!(crate::SelectionOperation))
-        .expect("selection operation schema serializes");
-    let contracts = contracts();
-    let edit =
-        serde_json::to_value(schemars::schema_for!(crate::program::Edit)).expect("edit schema");
-    let action =
-        serde_json::to_value(schemars::schema_for!(crate::program::Action)).expect("action schema");
+    let direct =
+        focused_variant(full_operation_source(), operation).ok_or_else(|| UnknownOperation {
+            operation: operation.to_owned(),
+        })?;
+    let selection = full_selection_source();
+    let contracts = contracts_source();
+    let edit = full_edit_source();
+    let action = full_action_source();
     Ok(json!({
         "schema_version": 1,
         "operation": operation,
         "contract": contracts[operation],
         "schemas": {
             "operation": direct,
-            "selection_operation": focused_variant(&selection, operation),
-            "program_edit": focused_variant(&edit, operation),
-            "program_action": focused_variant(&action, operation)
+            "selection_operation": focused_variant(selection, operation),
+            "program_edit": focused_variant(edit, operation),
+            "program_action": focused_variant(action, operation)
         },
         "examples": {"direct_operation": contracts[operation]["example"]},
         "program_usage": "A program_edit belongs inside an edit action with a count-checked target; program_action is a complete action. Null means no same-named form."
@@ -97,24 +119,16 @@ pub fn focused_schema(schema: &Value, tag: &str, name: &str) -> Option<Value> {
         .clone();
     // A generated recursive reference to `#` denotes the complete original
     // enum, not the variant replacing it at the focused document root.
-    let mut source = schema.clone();
+    let source = schema.as_object()?;
+    if let Some(definitions) = source.get("$defs") {
+        definitions.as_object()?;
+    }
     let mut root_name = "__focused_root".to_owned();
-    while source["$defs"].get(&root_name).is_some() {
+    while schema["$defs"].get(&root_name).is_some() {
         root_name.push('_');
     }
     let root_reference = format!("#/$defs/{root_name}");
-    let mut original_root = source.clone();
-    original_root.as_object_mut()?.remove("$defs");
-    original_root.as_object_mut()?.remove("$schema");
-    rebase_root_refs(&mut source, &root_reference);
-    rebase_root_refs(&mut original_root, &root_reference);
     rebase_root_refs(&mut focused, &root_reference);
-    source
-        .as_object_mut()?
-        .entry("$defs")
-        .or_insert_with(|| json!({}))
-        .as_object_mut()?
-        .insert(root_name, original_root);
     let mut pending = BTreeSet::new();
     collect_definition_refs(&focused, &mut pending);
     let mut definitions = BTreeMap::new();
@@ -122,14 +136,43 @@ pub fn focused_schema(schema: &Value, tag: &str, name: &str) -> Option<Value> {
         if definitions.contains_key(&reference) {
             continue;
         }
-        let definition = source
-            .pointer(
+        // Most requests reach only a small part of the generated bundle. Clone
+        // those definitions on demand; materialize the full enum only for `#`.
+        let mut definition = if reference == root_reference {
+            Value::Object(
+                source
+                    .iter()
+                    .filter(|(name, _)| !matches!(name.as_str(), "$defs" | "$schema"))
+                    .map(|(name, value)| (name.clone(), value.clone()))
+                    .collect(),
+            )
+        } else {
+            let pointer = if let Some(pointer) = reference.strip_prefix(&root_reference)
+                && pointer.starts_with('/')
+            {
+                // A pointer into the synthetic enum resolves against its root
+                // copy, which excludes the bundle's definitions and dialect.
+                assert!(
+                    !matches!(pointer.split('/').nth(1), Some("$defs" | "$schema")),
+                    "generated schema reference resolves"
+                );
+                pointer
+            } else {
                 reference
                     .strip_prefix('#')
-                    .expect("local definition reference"),
-            )
-            .expect("generated schema reference resolves")
-            .clone();
+                    .expect("local definition reference")
+            };
+            let mut value = schema
+                .pointer(pointer)
+                .expect("generated schema reference resolves")
+                .clone();
+            // Pointer targets can themselves be the scalar `$ref` field.
+            if pointer.ends_with("/$ref") && value.as_str() == Some("#") {
+                value = Value::String(root_reference.clone());
+            }
+            value
+        };
+        rebase_root_refs(&mut definition, &root_reference);
         collect_definition_refs(&definition, &mut pending);
         definitions.insert(reference, definition);
     }
@@ -206,6 +249,7 @@ pub fn bundle() -> Value {
             "preflight_report": schemars::schema_for!(mesh_model::diagnostics::PreflightReport),
             "model_diagnostic": schemars::schema_for!(mesh_model::diagnostics::Diagnostic),
             "current_checkpoint_report": schemars::schema_for!(crate::CurrentCheckpointReport),
+            "dimension_target": schemars::schema_for!(crate::DimensionTarget),
             "surface_support_params": schemars::schema_for!(mesh_model::surface_support::SurfaceSupportParams),
             "surface_support_report": schemars::schema_for!(mesh_model::surface_support::SurfaceSupportReport),
             "surface_trace_report": schemars::schema_for!(mesh_model::surface_trace::Report),
@@ -240,16 +284,25 @@ pub fn bundle() -> Value {
             "surface_path_report": schemars::schema_for!(mesh_model::surface_path::PathReport),
             "fitted_panel_report": schemars::schema_for!(mesh_model::fitted_panel::Report),
             "projection_report": schemars::schema_for!(mesh_model::conform::ProjectionReport),
+            "attribute_preservation_options": schemars::schema_for!(mesh_model::attribute_preservation::Options),
+            "attribute_preservation_report": schemars::schema_for!(mesh_model::attribute_preservation::Report),
             "uv_diagnostics": schemars::schema_for!(mesh_model::game::uv_diagnostics::Report),
+            "lod_options": schemars::schema_for!(mesh_model::game::derived::LodOptions),
+            "quality_lod": schemars::schema_for!(mesh_model::game::derived::QualityLod),
+            "lod_diagnostics": schemars::schema_for!(mesh_model::game::derived::LodDiagnostics),
+            "lod_feasibility": schemars::schema_for!(mesh_model::game::derived::LodFeasibility),
+            "lod_assessment_options": schemars::schema_for!(mesh_model::game::derived::LodAssessmentOptions),
+            "lod_assessment": schemars::schema_for!(mesh_model::game::derived::LodAssessment),
             "glb_options": schemars::schema_for!(mesh_model::game::export::Options)
         },
         "contracts": contracts(),
         "game_contracts": game_contracts(),
         "program_resource_contracts": program_resource_contracts(),
         "derived_asset_contracts": {
+            "inspect_lod_feasibility": "CPU read-only preflight for 1..8 decreasing positive targets and midpoint/qem/quad_aware (default midpoint). QEM/quad-aware protected-vertex floor uses persistent seam/crease endpoints only, with verified closed connected oriented genus-zero manifold topology; initial attribute pins are not assumed persistent. Optional max_error adds a checkable vertex-displacement packing floor under the same topology and cluster-preservation requirements. No initially eligible edges separately proves an unmet target impossible. Other targets are not_proven_impossible, never guaranteed reachable. See lod-diagnostics.md.",
             "character": "Read-only derived CPU skinning, normalized editable influences, explicit barycentric weight transfer, sparse morph targets, discrete STEP clips and glTF skin/morph export. Source revision, topology and rest-content guards are mandatory. Definition JSON saves separately from native cage; rest changes require explicit rebind or transfer. Pose reports inspect represented triangles, not continuous swept motion.",
             "character_surface": "Read-only CPU subdivision with retained cage, explicit bounded levels and serializable world-space detail residuals. Detail IDs are scoped to the hierarchy and level; topology/field changes reject rebuild. Current-cage equality required before evaluation; explicit rebuild after compatible position edits. Explicit reference mesh/face subset bounds retopology projection.",
-            "generate_lods": "CPU midpoint collapse; <=2048 vertices/4096 source polygons, <=4096 candidate attempts, 1..8 decreasing targets. Pins boundaries, seams, creases, material/shading and UV/color discontinuities. Interpolates continuous corner attributes. Reports actual counts and target_reached. max_error bounds original cluster vertices relative to their representative, not Hausdorff surface distance.",
+            "generate_lods": "CPU read-only reduction; omitted options preserves midpoint behavior, options.method selects midpoint/qem/quad_aware. QEM ranks immutable plane/continuous attribute costs; quad_aware retains surviving logical quads (tri/quad inputs only), not all-quad output. <=2048 vertices/4096 source polygons, <=4096 candidate attempts per level, 1..8 decreasing targets. Pins boundaries, seams, creases, material/shading and UV/color discontinuities. Interpolates continuous corner attributes. Reports actual counts and target_reached. max_error bounds original cluster vertices relative to their representative, not Hausdorff surface distance. Optional assessment computes source feasibility before reduction without short circuit, then full geometry validation and sampled source/LOD comparisons; explicit optional thresholds separate sampled pass/fail from target attainment. No thresholds means not_evaluated. QEM/quad-aware diagnostics distinguish first-placement rejection counters from generation-stage protected-edge skips. Optional fidelity weights and limits compare surviving physical triangles to their immutable source triangles. report_fidelity enables the same comparison without changing reduction. See lod-diagnostics.md and lod-fidelity.md.",
             "extract_region": "Read-only named face extraction preserving IDs and all attributes; explicit cap=open only, no inferred closing surfaces.",
             "project_surface_path": "Read-only directional projection of planar open/closed polylines into actual per-triangle intervals; selected single-valued disk <=128 triangles. Rejects uncovered, layered, grazing and out-of-range intervals; <=4096 trace pieces. Coordinates are f64 diagnostics, not new topology.",
             "inspect_fitted_panel": "Read-only full candidate fitting and validation from complete open source faces and disjoint selected target faces; source-to-hit contacts, achieved near/far normal offsets, thickness, panel bounds, conservative represented-triangle separation bounds. Same validation as atomic fitted_panel. Inspection errors leave revision and allocator unchanged.",
@@ -311,19 +364,97 @@ pub fn game_contracts() -> Value {
     serde_json::from_str(include_str!("game-contracts.json")).expect("checked-in game contracts")
 }
 
+fn contracts_source() -> &'static Value {
+    static SOURCE: OnceLock<Value> = OnceLock::new();
+    SOURCE.get_or_init(|| {
+        serde_json::from_str(include_str!("operation-contracts.json"))
+            .expect("checked-in contracts")
+    })
+}
+fn program_resource_contracts_source() -> &'static Value {
+    static SOURCE: OnceLock<Value> = OnceLock::new();
+    SOURCE.get_or_init(|| {
+        serde_json::from_str(include_str!("program-resource-contracts.json"))
+            .expect("embedded resource contracts are valid JSON")
+    })
+}
+/// Borrow one immutable direct contract without cloning or reparsing its registry.
+pub fn operation_contract(operation: &str) -> Option<&'static Value> {
+    contracts_source().get(operation)
+}
+/// Borrow one immutable program-only contract. This does not initialize the
+/// independent direct-operation registry.
+pub fn program_resource_contract(operation: &str) -> Option<&'static Value> {
+    program_resource_contracts_source().get(operation)
+}
+/// Return an independently mutable owned registry, preserving the public API.
 pub fn contracts() -> Value {
-    serde_json::from_str(include_str!("operation-contracts.json")).expect("checked-in contracts")
+    contracts_source().clone()
 }
 
 /// Program-only authoring contracts; these are not direct mesh operations.
+/// The returned tree is independently mutable by its caller.
 pub fn program_resource_contracts() -> Value {
-    serde_json::from_str(include_str!("program-resource-contracts.json"))
-        .expect("embedded resource contracts are valid JSON")
+    program_resource_contracts_source().clone()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn focused_schema_preserves_escaped_cyclic_definitions_and_collisions() {
+        let schema = json!({
+            "$schema": "dialect",
+            "oneOf": [
+                {"properties":{"kind":{"const":"cycle"},"value":{"$ref":"#/$defs/a~1b~0c"}}},
+                {"properties":{"kind":{"const":"root"},"child":{"$ref":"#"}}}
+            ],
+            "$defs": {
+                "a/b~c": {"$ref":"#/$defs/Link"},
+                "Link": {"$ref":"#/$defs/a~1b~0c"},
+                "__focused_root": {"type":"integer"},
+                "__focused_root_": {"type":"boolean"},
+                "Unused": {"type":"string"}
+            }
+        });
+        let cycle = focused_schema(&schema, "kind", "cycle").unwrap();
+        assert_eq!(
+            cycle,
+            json!({
+                "$schema":"dialect",
+                "properties":{"kind":{"const":"cycle"},"value":{"$ref":"#/$defs/a~1b~0c"}},
+                "$defs": {
+                    "a/b~c": {"$ref":"#/$defs/Link"},
+                    "Link": {"$ref":"#/$defs/a~1b~0c"}
+                }
+            })
+        );
+        let root = focused_schema(&schema, "kind", "root").unwrap();
+        assert_eq!(
+            root["properties"]["child"]["$ref"],
+            "#/$defs/__focused_root__"
+        );
+        let mut original_root = schema.clone();
+        original_root.as_object_mut().unwrap().remove("$defs");
+        original_root.as_object_mut().unwrap().remove("$schema");
+        original_root["oneOf"][1]["properties"]["child"]["$ref"] =
+            json!("#/$defs/__focused_root__");
+        assert_eq!(root["$defs"]["__focused_root__"], original_root);
+        assert_eq!(root["$defs"].as_object().unwrap().len(), 3);
+        assert!(focused_schema(&schema, "kind", "absent").is_none());
+    }
+
+    #[test]
+    fn focused_schema_preserves_definition_free_shapes_and_invalid_defs() {
+        let mut schema = json!({"oneOf":[{"properties":{"kind":{"const":"plain"}}}]});
+        assert_eq!(
+            focused_schema(&schema, "kind", "plain").unwrap(),
+            json!({"properties":{"kind":{"const":"plain"}},"$schema":null})
+        );
+        schema["$defs"] = Value::Null;
+        assert!(focused_schema(&schema, "kind", "plain").is_none());
+    }
+
     #[test]
     fn focused_operation_schemas_have_only_reachable_resolved_definitions() {
         // Recursive children may be any original variant, even though the
@@ -409,11 +540,10 @@ mod tests {
     }
 
     #[test]
-    fn unknown_operation_has_discovery_guidance() {
+    fn unknown_operation_preserves_the_requested_name() {
         let error = describe_operation("not_an_operation").unwrap_err();
         assert_eq!(error.operation, "not_an_operation");
-        assert!(error.to_string().contains("capabilities.operations"));
-        assert!(error.to_string().contains("schema"));
+        assert_eq!(error.to_string(), r#"unknown operation "not_an_operation""#);
     }
 
     #[test]
@@ -991,5 +1121,115 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!(serde_json::to_value(op).unwrap()["kind"], name);
         }
+    }
+    #[test]
+    fn full_operation_source_reuse_preserves_independent_trees_and_errors() {
+        let sources = [
+            full_operation_source(),
+            full_selection_source(),
+            full_action_source(),
+            full_edit_source(),
+        ];
+        let fresh = [
+            serde_json::to_value(schemars::schema_for!(mesh_model::Operation)).unwrap(),
+            serde_json::to_value(schemars::schema_for!(crate::SelectionOperation)).unwrap(),
+            serde_json::to_value(schemars::schema_for!(crate::program::Action)).unwrap(),
+            serde_json::to_value(schemars::schema_for!(crate::program::Edit)).unwrap(),
+        ];
+        for (cached, uncached) in sources.iter().zip(&fresh) {
+            assert_eq!(*cached, uncached);
+        }
+        for name in [
+            "append_profile",
+            "boolean",
+            "game_surface",
+            "define_arc",
+            "curve_repeat_resource",
+        ] {
+            let original = describe_operation(name).unwrap();
+            let mut private = original.clone();
+            private["schemas"]["operation"] = json!({"caller":"mutation"});
+            private["contract"] = Value::Null;
+            assert_ne!(private, original);
+            assert_eq!(describe_operation(name).unwrap(), original, "{name}");
+        }
+        for (cached, uncached) in sources.iter().zip(&fresh) {
+            assert_eq!(*cached, uncached);
+        }
+        assert_eq!(
+            describe_operation("not_an_operation")
+                .unwrap_err()
+                .to_string(),
+            r#"unknown operation "not_an_operation""#
+        );
+    }
+}
+
+#[cfg(test)]
+mod borrowed_contract_tests {
+    use super::*;
+    #[test]
+    fn borrowed_operation_contracts_match_frozen_registries_and_owned_mutation_is_independent() {
+        let direct: Value = serde_json::from_str(include_str!("operation-contracts.json")).unwrap();
+        let resources: Value =
+            serde_json::from_str(include_str!("program-resource-contracts.json")).unwrap();
+        assert_eq!(contracts_source(), &direct);
+        assert_eq!(program_resource_contracts_source(), &resources);
+        for (name, value) in direct.as_object().unwrap() {
+            let borrowed = operation_contract(name).unwrap();
+            assert_eq!(borrowed, value);
+            assert!(std::ptr::eq(borrowed, operation_contract(name).unwrap()));
+        }
+        for (name, value) in resources.as_object().unwrap() {
+            let borrowed = program_resource_contract(name).unwrap();
+            assert_eq!(borrowed, value);
+            assert!(std::ptr::eq(
+                borrowed,
+                program_resource_contract(name).unwrap()
+            ));
+        }
+        let mut owned = contracts();
+        owned["copy_face_region"]["example"] = json!({"caller":"private"});
+        owned.as_object_mut().unwrap().remove("extrude");
+        let mut owned_resources = program_resource_contracts();
+        owned_resources["define_arc"]["example"] = Value::Null;
+        assert_ne!(owned, direct);
+        assert_ne!(owned_resources, resources);
+        assert_eq!(contracts(), direct);
+        assert_eq!(program_resource_contracts(), resources);
+        assert!(operation_contract("not_an_operation").is_none());
+        assert!(program_resource_contract("not_an_operation").is_none());
+    }
+    #[test]
+    fn borrowed_operation_contracts_full_direct_resource_and_current_operations_are_identical() {
+        for name in [
+            "extrude",
+            "copy_face_region",
+            "attributed_boolean_solid",
+            "inset_perforated_surface_region",
+            "define_arc",
+            "attributed_boolean_body",
+        ] {
+            let expected = program_resource_contract(name)
+                .or_else(|| operation_contract(name))
+                .unwrap();
+            let result = describe_operation(name).unwrap();
+            assert_eq!(&result["contract"], expected);
+            if program_resource_contract(name).is_some() {
+                assert!(result["schemas"]["operation"].is_null());
+            } else {
+                assert!(!result["schemas"]["operation"].is_null());
+            }
+            let mut private = result.clone();
+            private["contract"] = Value::Null;
+            assert_ne!(private, result);
+            assert_eq!(&describe_operation(name).unwrap()["contract"], expected);
+        }
+        assert_eq!(
+            describe_operation("not_an_operation")
+                .unwrap_err()
+                .to_string(),
+            r#"unknown operation "not_an_operation""#
+        );
     }
 }

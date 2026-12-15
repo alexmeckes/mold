@@ -206,3 +206,53 @@ fn named_namespace_collisions_fail_even_when_entities_match() {
             .contains("ambiguous")
     );
 }
+
+#[test]
+fn normal_semantic_queries_and_program_edits_accept_extreme_direction_scales() {
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    let program:Program=serde_json::from_value(json!({"version":1,"parameters":{"height":{"value":2.,"min":1.,"max":4.}},"steps":[
+        {"name":"body","action":{"kind":"box","size":[2.,2.,{"parameter":"height"}]}},
+        {"name":"top_finish","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0.,0.,1e-300],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"set_material","material":7}}}
+    ]})).unwrap();
+    document
+        .apply_commands(
+            "scaled-normal-program",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+    for height in [2., 3.] {
+        if height == 3. {
+            document
+                .apply_commands(
+                    "scaled-normal-edit",
+                    vec![Command::SetParameters {
+                        values: std::collections::BTreeMap::from([("height".into(), height)]),
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+        }
+        let mut expected = None;
+        for magnitude in [1., 1e-300, 1e-160, 1e300, f64::MAX] {
+            let query: Target = serde_json::from_value(top()).unwrap();
+            let mut query = serde_json::to_value(query).unwrap();
+            query["source"]["query"]["direction"] = json!([0., 0., magnitude]);
+            let query: Target = serde_json::from_value(query).unwrap();
+            let resolved = document.resolve_target(&query).unwrap();
+            assert_eq!(resolved.candidate_count, 1);
+            assert!(
+                matches!(resolved.candidates[0].entity,EntityRef::Face(face) if document.mesh().faces[&face].material==7)
+            );
+            match &expected {
+                None => expected = Some(resolved.candidates),
+                Some(expected) => assert_eq!(&resolved.candidates, expected),
+            }
+        }
+    }
+    let native = document.to_json().unwrap();
+    assert_eq!(
+        Document::from_json(&native).unwrap().to_json().unwrap(),
+        native
+    );
+}

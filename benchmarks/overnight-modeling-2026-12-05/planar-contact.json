@@ -1,0 +1,165 @@
+{
+  "plate": {
+    "scope": "Reference JSONL resize elapsed through complete receipt decoding. Fresh loaded processes; same full geometry read before resize.",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "warmups": 1,
+    "alternating_pairs": 6,
+    "binary_sha256": [
+      "3c41f09844bc8a81783d394b437c3676f5a80caec73c00d93e562faa84de7eb9",
+      "f583456bf75e1d9e6b8493ba76671f23dfc98d559e38d4c10c581e5123c1c65b"
+    ],
+    "commands_sha256": "2a0cccbb10aa4c3d87bfef1b72ed04f20a5923c6602ecf7c5c025eb2acd206a0",
+    "driver_sha256": "b2d210371e8898a5afa0090cfa10cfa6f3b075bd6422fae7da26cc754b9b4dc7",
+    "source_sha256": "c0e984182d2cb2894a33b689ee722097129bae08e4c49c81d493132f72b1d4ab",
+    "milliseconds": [
+      [
+        308.38375,
+        310.821625,
+        310.573792,
+        306.871333,
+        313.991333,
+        323.82325
+      ],
+      [
+        199.98675,
+        202.061334,
+        201.541916,
+        208.344459,
+        208.701958,
+        201.843583
+      ]
+    ],
+    "median_ms": [
+      310.6977085,
+      201.95245849999998
+    ],
+    "exact_receipt_mesh_reads_rejection_and_checkpoint_sha256": {
+      "resized_receipt": "18c5746217a79a11eadbb0ae80fef6f9c9e7bb902937587f27e791e63fedd798",
+      "inspect": "a0e536886ac0a878c0851e5d6139c9bedd97acd57c45a065acdb425980edea48",
+      "witness_13": "22476113523fe1e41a44c2df09e52a2da40ddb3c849a4ef808287a0800a1957a",
+      "witness_14": "22476113523fe1e41a44c2df09e52a2da40ddb3c849a4ef808287a0800a1957a",
+      "witness_15": "22476113523fe1e41a44c2df09e52a2da40ddb3c849a4ef808287a0800a1957a",
+      "witness_16": "22476113523fe1e41a44c2df09e52a2da40ddb3c849a4ef808287a0800a1957a",
+      "witness_17": "ddb2408c31e58308a78abf47f2a2744e6bc063898f65ce65610635712441a552",
+      "witness_18": "979b299a039cbd32773d039acbf8a7b904ed5decc8bbb36cf3429fb6b70f72b3",
+      "final_mesh": "0b7a584fb0f875803cbe9daac55e84217c34960de4c8d56966a838e2b50157eb",
+      "overlap_rejection": "1bc08ec620aad3c6379eac6d11f3fcd7511bfc1e55dd9f71da4d1e9ffdb346b5",
+      "checkpoint": "7b2c5a6532f24bf7bed003842ac9e920c557bd7a14d37768015606258993392e"
+    },
+    "topology": {
+      "vertices": 140,
+      "edges": 212,
+      "faces": 74,
+      "triangles": 292,
+      "boundary_edges": 0,
+      "components": 1,
+      "euler_characteristic": -6
+    },
+    "analytic_volume": 60.97757238262847
+  },
+  "hatch": {
+    "status": "pass",
+    "scope": "Paired warm 2.4 -> 2.7 width edit on the exact retained 62-module input.\n\nCPU JSONL transport, execution and decoding are timed. Each operation independently\nreloads and warms its initial state with the same hierarchy query. One excluded\nwarmup precedes three alternating pairs; saves and verification are untimed.\n",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "warmups": 1,
+    "repeats": 3,
+    "driver_sha256": "af1cc0c232748601a52698f03e25ec9694f9de165f5bf3d41819eb81a94e113b",
+    "fixture_sha256": "58246abdc833bfca90337be6761606ecc712f59fe2040f8da0bf9e20036393fe",
+    "binaries": [
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/exact-quad-cli",
+        "sha256": "3c41f09844bc8a81783d394b437c3676f5a80caec73c00d93e562faa84de7eb9"
+      },
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/planar-edge-cli",
+        "sha256": "f583456bf75e1d9e6b8493ba76671f23dfc98d559e38d4c10c581e5123c1c65b"
+      }
+    ],
+    "operations": [
+      {
+        "operation": "warm-preview",
+        "milliseconds": [
+          [
+            36.961375,
+            36.221875,
+            46.559042
+          ],
+          [
+            36.549958,
+            28.05275,
+            28.734125
+          ]
+        ],
+        "median_ms": [
+          36.961375,
+          28.734125
+        ],
+        "speedup": 1.2863233176580111,
+        "exact_complete_response_bytes": true
+      },
+      {
+        "operation": "warm-apply",
+        "milliseconds": [
+          [
+            26.69975,
+            27.694459,
+            27.329959
+          ],
+          [
+            22.667375,
+            18.662875,
+            19.520042
+          ]
+        ],
+        "median_ms": [
+          27.329959,
+          19.520042
+        ],
+        "speedup": 1.4000973461020216,
+        "exact_complete_response_bytes": true
+      }
+    ],
+    "physical_checks": {
+      "wall_opening": "not applicable: wall is an unchanged eight-vertex box",
+      "panel_dimensions_and_outline": true,
+      "seal_section_and_fit": true,
+      "independently_sampled_closed_path": true,
+      "clip_positions_and_tangents": 496,
+      "sampled_path_length": 6.855245417529316,
+      "width": 2.7,
+      "preserved_sources": [
+        "wall",
+        "clip"
+      ]
+    },
+    "complete_response_sha256": {
+      "discovery:c341f3ba076e436fbe4443dd30341bcda2c773f7b3197b03cb63b706a402515b": "ecee81f682429e88d99d6df2878c1372d09e4902124aef1ce0339d46289fe70a",
+      "discovery:e83a07950c278de0192e5b586e899e7e5e07010426471cb1a4c97813e8048e08": "1061d55de4e24e09e55695abaa61a3a122870ef91077ae9c2c313b435fd4d06c",
+      "discovery:bfce0326370ba9f2e5fa77ef9bb99274aa2274eda7a3d170d4ccd7906c5254bb": "fef439d11ea35429bf555b029a8a5ce4e87d01c6726965d9a29f4cf411dc0271",
+      "discovery:4d3dedc0ea2afb93575fd2c1e3cd6d68e21502245580dd6246ecca1428d252d7": "5555976b470ef05ab0dde24f1d87ac96e6f1c7ef7b7aa61b6758850dd33b3506",
+      "discovery:443f92aaa73c746319babefd851602b001f8159621927cefcbfd266e8ca00462": "5cb25b80a79e1f6eca27441c2765573031b9f93f8317fc266d6cc76d7f598180",
+      "discovery:a96e34d59a941f58faac99e6987ac9c08102475686104db01f8e10185bfc6589": "e513c5cbc2bbfa20a7d2af1955126a22a70614840a3f7fe58c7b3ac4a3327f4e",
+      "discovery:bf156a9e769a3e0c9a9e1f6da7d849d45b1af9639bdc37ed3a3c24564b353b69": "3669dcb5cce44f7f436ad7d90fd60cd4e373e291f51e5db91f16632a9a67c11f",
+      "initial:load": "e9314c0875b005f646e88b30d8121c5964e3a6c08e3df56e4226a74cf13d8327",
+      "initial:hierarchy": "fa0358de9c3e21516c3aa82eeb6ec316075de31896129975ab53a1e6dacd31c0",
+      "preview": "b9774f321d74fd4e0b5ed9d9a662a52e312703b0e5a24802b97036e24df4defd",
+      "apply": "a3101fa4defea2371fa72516ed216ba482ab4d8d39683bc6e35425b298c35d2f",
+      "applied:mesh:wall": "b15d5351f395e596f9fed579533b5ecc5f451488e2de976219faac14a6214642",
+      "applied:mesh:seal": "636ed5e8f603014b30a236d35f8674606b61fc686e58a20d8361b47db4343482",
+      "applied:mesh:plate": "89cdbbc1e8477774fef90164604182ec6be107cc9ba3aaf6e24dbe6f11aa8dbc",
+      "applied:mesh:clip": "26a35901f86676decb6b81847a903f731bfdd255103855da8365e848bc88c863",
+      "applied:assemble": "b2918a94c0501b2ef2d5102e144c4cc0a7f14261ceb396c5d5f94cf7380cf116",
+      "applied:hierarchy": "d00b484caab0351e0e51f86bc9c3db6e3fda45e79ec2e1d95ee067b33ed6a732",
+      "reopened:load": "5c318a1c7face27d8fb7b6c5b8a849bd5fe887c56e75fac1bf9228af2ef78fb8"
+    },
+    "preview_native_private": true,
+    "applied_native_exact": true,
+    "applied_meshes_and_assemblies_exact": true,
+    "reopened_native_exact": true
+  },
+  "checks": {
+    "spatial_model_tests": 21,
+    "mirror_weld_tests": 6,
+    "mirror_physical_equal": true
+  }
+}

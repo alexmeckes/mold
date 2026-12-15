@@ -1,0 +1,585 @@
+{
+  "scope": "Retained precise enclosure; full requests exclude fixture loading, follow-up reads and verification. Construction and first parameter edit measured separately.",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "pairs": 7,
+  "warmups": 1,
+  "source_manifests": {
+    "manifest.json": {
+      "version": 1,
+      "frozen_before_execution": true,
+      "optimization": "paused",
+      "fixtures": {
+        "enclosure": {
+          "sha256": "a15842d741e5b0fa36ace66c6df0576e7d4ca6bdf0684dc2796a3a80c8940b1e"
+        }
+      },
+      "tolerance": 2e-06,
+      "outer": [
+        [
+          0,
+          0
+        ],
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "slot": [
+        [
+          3,
+          3
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          6,
+          5
+        ],
+        [
+          6,
+          3
+        ]
+      ],
+      "stations": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          0.375
+        ],
+        [
+          3,
+          0.625
+        ],
+        [
+          3.5,
+          0.625
+        ]
+      ],
+      "floor": 0.5,
+      "wall": 0.5,
+      "changed_wall": 0.625,
+      "section_area_coefficients": [
+        106,
+        54,
+        0
+      ],
+      "expected_volumes": {
+        "enclosure": 134.84375,
+        "regenerated": 155.09375,
+        "draft": 348.375,
+        "stepped": 418.25
+      },
+      "controls": {
+        "draft": {
+          "height": 3,
+          "top_offset": 0.375
+        },
+        "stepped": {
+          "stations": [
+            [
+              0,
+              0
+            ],
+            [
+              3,
+              0.375
+            ],
+            [
+              3,
+              0.625
+            ],
+            [
+              3.5,
+              0.625
+            ]
+          ]
+        }
+      }
+    },
+    "controls-manifest.json": {
+      "version": 1,
+      "frozen_before_first_new_engine_execution": true,
+      "original_fixture_sha256": "a15842d741e5b0fa36ace66c6df0576e7d4ca6bdf0684dc2796a3a80c8940b1e",
+      "fixtures": {
+        "enclosure-controls": {
+          "sha256": "36b6b928427b3a9f54557db831dec961013a81e5628cb73455fc7cb0294bdc63"
+        }
+      },
+      "changed_stations": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          0.25
+        ],
+        [
+          3,
+          0.625
+        ],
+        [
+          4,
+          0.625
+        ]
+      ],
+      "changed_wall": 0.625,
+      "expected_changed_volume": 171.6875
+    }
+  },
+  "release_sha256": [
+    "d133d5dfeb081086f8e326377b5069f960504ff0d5e2505e0cf8ce3db7b12e96",
+    "5c3ad8835af553d49bb692687a7fd1e36392d28ebc82572230f1056a3aa66a72"
+  ],
+  "executors": {
+    "explicit-reference": {
+      "draft": {
+        "milliseconds": [
+          [
+            [
+              2.474292,
+              2.368791
+            ],
+            [
+              2.470375,
+              2.146208
+            ],
+            [
+              2.50875,
+              2.137917
+            ],
+            [
+              2.559875,
+              2.265417
+            ],
+            [
+              2.560875,
+              2.49
+            ],
+            [
+              3.159333,
+              2.573125
+            ],
+            [
+              2.697125,
+              2.340542
+            ]
+          ],
+          [
+            [
+              2.611625,
+              2.408458
+            ],
+            [
+              2.548458,
+              2.4115
+            ],
+            [
+              2.479375,
+              2.14125
+            ],
+            [
+              2.522333,
+              2.373042
+            ],
+            [
+              2.472667,
+              2.143458
+            ],
+            [
+              2.70375,
+              2.751042
+            ],
+            [
+              2.836959,
+              2.463417
+            ]
+          ]
+        ],
+        "median_ms": {
+          "construct": [
+            2.559875,
+            2.548458
+          ],
+          "edit": [
+            2.340542,
+            2.408458
+          ]
+        },
+        "physical": {
+          "construct": {
+            "maximum_position_error": 0.0,
+            "signed_volume": 348.375,
+            "expected_signed_volume": 348.375,
+            "absolute_volume_error": 0.0,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": 0,
+            "quality_passed": true,
+            "complete_mesh_sha256": "7de9ad56b50c07cbd9b6497bb6e858eacab3ca4ee9d3f920279e0e67400c6448"
+          },
+          "edit": {
+            "maximum_position_error": 0.0,
+            "signed_volume": 451.0,
+            "expected_signed_volume": 451.0,
+            "absolute_volume_error": 0.0,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": 0,
+            "quality_passed": true,
+            "complete_mesh_sha256": "44afda82072683ef168b74c634e29174f91785c47b5edde9e45e0e974594dcfb"
+          }
+        },
+        "matched": {
+          "construct_complete_receipt": "16155d1ef312bc4bfbb3c32728b55b00f85b002dd6063679ac1502f60db9443d",
+          "construct_replay": "3401bd2b554727a2278df7b91896384368ac824992cf6945ab049a529714b039",
+          "edit_complete_receipt": "b33a9db301a159eaaa4f83ab7053d79a1b116cabac22e32da4812e5081ab6a79",
+          "edit_replay": "25958eec5e514c91b335379bf306da3c09ce17f6cdf633335143c4fee628c437",
+          "invalid": "1fd37831368c167c19ba470442e039c47625145654dbaca6c8bb4bc2d675a7da",
+          "native_file_bytes": "53a0de149756583f3bce8d24640813df1a4deac2a6141fe0892127db6941829e"
+        }
+      },
+      "hollow-controls": {
+        "milliseconds": [
+          [
+            [
+              8.451834,
+              11.342083
+            ],
+            [
+              8.483125,
+              11.106375
+            ],
+            [
+              8.492875,
+              11.071083
+            ],
+            [
+              8.537125,
+              11.107542
+            ],
+            [
+              8.557458,
+              15.054334
+            ],
+            [
+              8.6685,
+              11.12625
+            ],
+            [
+              8.591666,
+              11.12525
+            ]
+          ],
+          [
+            [
+              8.401292,
+              11.086083
+            ],
+            [
+              8.51625,
+              10.959875
+            ],
+            [
+              8.882,
+              11.127125
+            ],
+            [
+              11.801209,
+              15.372375
+            ],
+            [
+              8.58525,
+              11.937541
+            ],
+            [
+              8.598375,
+              11.16125
+            ],
+            [
+              9.334167,
+              10.943291
+            ]
+          ]
+        ],
+        "median_ms": {
+          "construct": [
+            8.537125,
+            8.598375
+          ],
+          "edit": [
+            11.12525,
+            11.127125
+          ]
+        },
+        "physical": {
+          "construct": {
+            "maximum_position_error": 0.0,
+            "signed_volume": 134.84375,
+            "expected_signed_volume": 134.84375,
+            "absolute_volume_error": 0.0,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": 0,
+            "quality_passed": true,
+            "complete_mesh_sha256": "0a6b92140eb4d92993cf7846f7c11faee6bab73f44cafca489ce2d874cc3d530"
+          },
+          "edit": {
+            "maximum_position_error": 8.881784197001252e-16,
+            "signed_volume": 171.68749999999994,
+            "expected_signed_volume": 171.6875,
+            "absolute_volume_error": 5.684341886080802e-14,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": 0,
+            "quality_passed": true,
+            "complete_mesh_sha256": "affabdf844a9d95466b54e2b536a61b57ccb896b3faa204902f2bb6ec31a1fd1"
+          }
+        },
+        "matched": {
+          "construct_complete_receipt": "48c349e4ccf9fb35ed605a87a304e16086ed90028c6db65103e3911a9b73db50",
+          "construct_replay": "811c6b1fbf211c1dcd0cfc60cde8707c419a2bb49c5a212a81d76403ae3e2a4b",
+          "edit_complete_receipt": "fc139fe70852021a68158a7ba14a4920662a503b9f0040299f9424e65fe7bc68",
+          "edit_replay": "d0a9bb74591caebfb4d21017268fd25e56f998ff2201a443dcf022b60fe41691",
+          "invalid": "a47b31ea9dee2a43fa34fed7e672c9820ae00ce62333e1d4e25c0d97bdda2961",
+          "native_file_bytes": "5f9a599ac02854bdc402d092b4d00262c504c426cfc539f24bd175a3592d4128"
+        }
+      }
+    },
+    "wgpu recipe construction + CPU logical planning/validation": {
+      "draft": {
+        "milliseconds": [
+          [
+            [
+              5.869625,
+              3.105791
+            ],
+            [
+              5.841459,
+              3.251542
+            ],
+            [
+              5.984083,
+              3.07575
+            ],
+            [
+              5.950875,
+              3.13225
+            ],
+            [
+              5.885958,
+              3.239208
+            ],
+            [
+              5.878125,
+              3.032167
+            ],
+            [
+              6.04425,
+              3.275917
+            ]
+          ],
+          [
+            [
+              5.865625,
+              3.446875
+            ],
+            [
+              5.757333,
+              3.02725
+            ],
+            [
+              5.796,
+              3.268125
+            ],
+            [
+              6.035375,
+              3.114208
+            ],
+            [
+              5.990875,
+              3.313458
+            ],
+            [
+              6.066833,
+              3.221667
+            ],
+            [
+              5.820208,
+              3.228125
+            ]
+          ]
+        ],
+        "median_ms": {
+          "construct": [
+            5.885958,
+            5.865625
+          ],
+          "edit": [
+            3.13225,
+            3.228125
+          ]
+        },
+        "physical": {
+          "construct": {
+            "maximum_position_error": 0.0,
+            "signed_volume": 348.375,
+            "expected_signed_volume": 348.375,
+            "absolute_volume_error": 0.0,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": 0,
+            "quality_passed": true,
+            "complete_mesh_sha256": "7de9ad56b50c07cbd9b6497bb6e858eacab3ca4ee9d3f920279e0e67400c6448"
+          },
+          "edit": {
+            "maximum_position_error": 0.0,
+            "signed_volume": 451.0,
+            "expected_signed_volume": 451.0,
+            "absolute_volume_error": 0.0,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": 0,
+            "quality_passed": true,
+            "complete_mesh_sha256": "44afda82072683ef168b74c634e29174f91785c47b5edde9e45e0e974594dcfb"
+          }
+        },
+        "matched": {
+          "construct_complete_receipt": "bf90c3c507b468565dbb03361d7fbb5a6acf950b0849682aeefcac4d10f650df",
+          "construct_replay": "ecb431ed298ae199be33d5df66e77be552fd7cfad92d5a885b8b2bbc5a110acd",
+          "edit_complete_receipt": "5ae9c89ca8ab58c272e93db692d3d27889cd4e6e69c030be4563a04b22163b57",
+          "edit_replay": "2dd83d9e9573fbaac01f5b119a6c96f11939d1b6083aa19ab84f5fdf7abf5913",
+          "invalid": "1fd37831368c167c19ba470442e039c47625145654dbaca6c8bb4bc2d675a7da",
+          "native_file_bytes": "b2bca4404bf425ec75b885ba9240b4fd41d59d488edd85ea8926618abe71c498"
+        }
+      },
+      "hollow-controls": {
+        "milliseconds": [
+          [
+            [
+              12.673334,
+              12.973
+            ],
+            [
+              13.077375,
+              12.896875
+            ],
+            [
+              13.019583,
+              13.79075
+            ],
+            [
+              12.939917,
+              14.031041
+            ],
+            [
+              13.24575,
+              13.196708
+            ],
+            [
+              12.743,
+              12.322792
+            ],
+            [
+              13.05775,
+              12.410042
+            ]
+          ],
+          [
+            [
+              12.624625,
+              13.1565
+            ],
+            [
+              12.7735,
+              13.5015
+            ],
+            [
+              12.592792,
+              12.908166
+            ],
+            [
+              13.050583,
+              12.444208
+            ],
+            [
+              13.2845,
+              13.466167
+            ],
+            [
+              12.617708,
+              12.977542
+            ],
+            [
+              12.840042,
+              12.958833
+            ]
+          ]
+        ],
+        "median_ms": {
+          "construct": [
+            13.019583,
+            12.7735
+          ],
+          "edit": [
+            12.973,
+            12.977542
+          ]
+        },
+        "physical": {
+          "construct": {
+            "maximum_position_error": 0.0,
+            "signed_volume": 134.84375,
+            "expected_signed_volume": 134.84375,
+            "absolute_volume_error": 0.0,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": 0,
+            "quality_passed": true,
+            "complete_mesh_sha256": "0a6b92140eb4d92993cf7846f7c11faee6bab73f44cafca489ce2d874cc3d530"
+          },
+          "edit": {
+            "maximum_position_error": 8.881784197001252e-16,
+            "signed_volume": 171.68749999999994,
+            "expected_signed_volume": 171.6875,
+            "absolute_volume_error": 5.684341886080802e-14,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": 0,
+            "quality_passed": true,
+            "complete_mesh_sha256": "affabdf844a9d95466b54e2b536a61b57ccb896b3faa204902f2bb6ec31a1fd1"
+          }
+        },
+        "matched": {
+          "construct_complete_receipt": "7d369d345fc164135bd99e9b95df2398f3d21a437f4219f9b4e2b4719b01f38c",
+          "construct_replay": "a898d51792cbdba5d6c61f4088f9dab7e9ada5f5dc2c2e967632482b0f1ca39b",
+          "edit_complete_receipt": "d261d3f1792f1564d38864b734117dab59fbe921f92bc1ad9ebe525b1a1bd3e0",
+          "edit_replay": "51b5b0d99ac96ade0b65bdc2e8a1577b655febcfe054ee1e5e5069e2dc687bfe",
+          "invalid": "a47b31ea9dee2a43fa34fed7e672c9820ae00ce62333e1d4e25c0d97bdda2961",
+          "native_file_bytes": "bcda347748af632f132e4a0384f1bdbe113e7646b64413acbe435f6ac151c113"
+        }
+      }
+    }
+  }
+}

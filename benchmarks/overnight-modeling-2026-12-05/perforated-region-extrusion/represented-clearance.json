@@ -1,0 +1,80 @@
+{
+  "explicit-reference/crossing": {
+    "status": "published surfaces disjoint",
+    "shim_minus_intended": [
+      "-31/268435456",
+      "1/268435456",
+      "-31/268435456"
+    ],
+    "shim_minus_published": [
+      "-127/268435456",
+      "-95/268435456",
+      "-127/268435456"
+    ]
+  },
+  "explicit-reference/below": {
+    "status": "published surfaces disjoint",
+    "shim_minus_intended": [
+      "-287/268435456",
+      "-255/268435456",
+      "-287/268435456"
+    ],
+    "shim_minus_published": [
+      "-383/268435456",
+      "-351/268435456",
+      "-383/268435456"
+    ]
+  },
+  "explicit-reference/above": {
+    "status": "published surfaces disjoint",
+    "shim_minus_intended": [
+      "225/268435456",
+      "257/268435456",
+      "225/268435456"
+    ],
+    "shim_minus_published": [
+      "129/268435456",
+      "161/268435456",
+      "129/268435456"
+    ]
+  },
+  "wgpu recipe construction + CPU logical planning/validation/crossing": {
+    "status": "published surfaces disjoint",
+    "shim_minus_intended": [
+      "-31/268435456",
+      "1/268435456",
+      "-31/268435456"
+    ],
+    "shim_minus_published": [
+      "-127/268435456",
+      "-95/268435456",
+      "-127/268435456"
+    ]
+  },
+  "wgpu recipe construction + CPU logical planning/validation/below": {
+    "status": "published surfaces disjoint",
+    "shim_minus_intended": [
+      "-287/268435456",
+      "-255/268435456",
+      "-287/268435456"
+    ],
+    "shim_minus_published": [
+      "-383/268435456",
+      "-351/268435456",
+      "-383/268435456"
+    ]
+  },
+  "wgpu recipe construction + CPU logical planning/validation/above": {
+    "status": "published surfaces disjoint",
+    "shim_minus_intended": [
+      "225/268435456",
+      "257/268435456",
+      "225/268435456"
+    ],
+    "shim_minus_published": [
+      "129/268435456",
+      "161/268435456",
+      "129/268435456"
+    ]
+  }
+}

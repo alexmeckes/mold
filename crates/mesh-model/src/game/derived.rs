@@ -1,5 +1,19 @@
 //! Conservative CPU asset derivation; no performance claim or silent target miss.
 use super::*;
+mod assessment;
+mod quality;
+pub use assessment::*;
+pub use quality::{
+    LodDiagnostics, LodFidelity, LodMethod, LodOptions, LodQualityGuardReport, LodQualityLimits,
+    QualityLod, QualityLodExportFailure, QualityLodExportOptions, QualityLodExportResult,
+    QualityLodExportVerification, QualityLodPipelineOptions, QualityLodPipelineResult,
+    QualityLodPipelineStatus, QualityRepairOptions, QualityRepairResult, QualityRepairViolation,
+    RejectionCounts, TriangleQualityRepairBudget, TriangleQualityRepairOptions,
+    TriangleQualityRepairRejections, TriangleQualityRepairResult, TriangleQualityRepairTermination,
+    derive_quality_lod, export_quality_lod, export_quality_lod_with_textures,
+    lod_chain_with_options, repair_mesh_quality, repair_triangle_quality, simplify_with_options,
+    verify_quality_lod_export,
+};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Lod {
@@ -13,7 +27,14 @@ pub struct Lod {
 /// Greedy midpoint collapse. Protected vertices never move. Error limits each
 /// cluster's displacement from every original vertex, not surface Hausdorff error.
 pub fn simplify(source: &PolyMesh, target: usize, max_error: f32) -> Result<Lod, ModelError> {
-    validate(source)?;
+    simplify_legacy(source, target, max_error).map(|(lod, _, _)| lod)
+}
+// Source validation precedes these legacy limits for every reduction method.
+fn check_simplify_parameters(
+    source: &PolyMesh,
+    target: usize,
+    max_error: f32,
+) -> Result<(), ModelError> {
     if source.vertices.len() > 2048
         || source.faces.len() > 4096
         || target == 0
@@ -24,6 +45,12 @@ pub fn simplify(source: &PolyMesh, target: usize, max_error: f32) -> Result<Lod,
             "simplify needs target >0, finite nonnegative error, <=2048 vertices/4096 faces",
         ));
     }
+    Ok(())
+}
+
+// Keep the exact allocation and edge-rebuild order even when a caller retains
+// the original polygons: exhaustion and copy-validation failures are observable.
+fn triangulated_copy(source: &PolyMesh) -> Result<PolyMesh, ModelError> {
     let mut m = source.clone();
     // Triangulate copies using the declared diagonals, preserving boundary metadata.
     m.faces.clear();
@@ -66,6 +93,17 @@ pub fn simplify(source: &PolyMesh, target: usize, max_error: f32) -> Result<Lod,
         }
     }
     rebuild_edges(&mut m)?;
+    Ok(m)
+}
+
+fn simplify_legacy(
+    source: &PolyMesh,
+    target: usize,
+    max_error: f32,
+) -> Result<(Lod, f64, usize), ModelError> {
+    validate(source)?;
+    check_simplify_parameters(source, target, max_error)?;
+    let mut m = triangulated_copy(source)?;
     validate(&m)?;
     let mut clusters = m
         .vertices
@@ -199,21 +237,35 @@ pub fn simplify(source: &PolyMesh, target: usize, max_error: f32) -> Result<Lod,
         }
     }
     let actual = triangulate(&m)?.mesh.triangles.len();
-    Ok(Lod {
-        mesh: m,
-        requested_triangles: target,
-        actual_triangles: actual,
-        target_reached: actual <= target,
-        collapsed_edges: collapsed,
-        termination: if actual <= target {
-            "target_reached"
-        } else if attempts >= 4096 {
-            "work_budget"
-        } else {
-            "protected_or_error_limit"
-        }
-        .into(),
-    })
+    let cluster_error = clusters
+        .iter()
+        .flat_map(|(v, points)| {
+            let representative = m.vertices[v];
+            points.iter().map(move |p| {
+                let d = sub(*p, representative);
+                dot(d, d).sqrt()
+            })
+        })
+        .fold(0.0_f64, f64::max);
+    Ok((
+        Lod {
+            mesh: m,
+            requested_triangles: target,
+            actual_triangles: actual,
+            target_reached: actual <= target,
+            collapsed_edges: collapsed,
+            termination: if actual <= target {
+                "target_reached"
+            } else if attempts >= 4096 {
+                "work_budget"
+            } else {
+                "protected_or_error_limit"
+            }
+            .into(),
+        },
+        cluster_error,
+        attempts,
+    ))
 }
 pub fn lod_chain(
     source: &PolyMesh,

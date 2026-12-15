@@ -1,0 +1,5 @@
+# Withheld native revision — c01
+
+The level designer needs a taller, broader upper barrier to stop taller vehicles. Reopen your original native barrier and edit its retained cross-section. Keep the base width X=±0.34, base lip Z=0.12 and Y end planes unchanged. Move both shoulder corners to X=±0.18, Z=0.57, and make the upper walls vertical at X=±0.18 up to a flat top at Z=1.05. Keep straight slopes from the fixed base lip to the new shoulder and keep the rest of the model's original identity/construction. No added separate cap or replacement barrier.
+
+Use the same world frame, geometric tolerance, triangle limit and physical quality policy as the initial stage. You have 6 minutes including native reopen, retained-model edit, native save, second reopen/export and autonomous checks. Deliver `revised-native.*` and triangulated `revised.obj`; the export produced after the second reopen must pass independently. The supervisor must retain evidence of the original model being meaningfully edited and reopened.

@@ -8,7 +8,10 @@ mod curves;
 pub mod derived;
 mod edit;
 mod prism_fillet;
+mod quad_sphere;
 mod region_edit;
+mod rounded_box;
+mod spherical_cap;
 pub use region_edit::{RegionCap, extract};
 pub mod curved_uv;
 pub mod uv_authoring;
@@ -17,6 +20,8 @@ pub mod export;
 mod quad;
 mod uv;
 pub mod uv_diagnostics;
+pub mod uv_quality;
+mod uv_strip;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -79,6 +84,13 @@ impl Attributes {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Surface {
+    SphericalCap {
+        rim_diameter: f64,
+        rise: f64,
+        segments: u32,
+        rings: u32,
+        capped: bool,
+    },
     BezierSweep {
         control_points: [[f32; 3]; 4],
         segments: u32,
@@ -99,6 +111,15 @@ pub enum Surface {
     Grid {
         size: [f32; 2],
         divisions: [u32; 2],
+    },
+    RoundedBox {
+        size: [f32; 3],
+        radius: f32,
+        segments: u32,
+    },
+    QuadSphere {
+        radii: [f32; 3],
+        divisions: u32,
     },
     SegmentedBox {
         size: [f32; 3],
@@ -184,6 +205,29 @@ pub enum Edit {
     UnwrapCharts {
         padding: f32,
         channel: u32,
+    },
+    UnfoldUvStrip {
+        channel: u32,
+        texture_size: [u32; 2],
+        pixels_per_unit: f64,
+        start_edge: [[f64; 3]; 2],
+        anchor: [f64; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seam_edge: Option<[[f64; 3]; 2]>,
+        #[serde(
+            default = "uv_strip::default_rows",
+            skip_serializing_if = "uv_strip::is_default_rows"
+        )]
+        rows: u32,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        seam_path: Vec<[f64; 3]>,
+    },
+    StraightenPlanarUv {
+        channel: u32,
+        texture_size: [u32; 2],
+        pixels_per_unit: f64,
+        direction_edge: [[f64; 3]; 2],
+        anchor: [f64; 3],
     },
     TexelDensity {
         channel: u32,
@@ -332,7 +376,7 @@ fn vertices(m: &PolyMesh, fs: &[FaceId]) -> Result<BTreeSet<VertexId>, ModelErro
     }
     Ok(vs)
 }
-fn counts(m: &PolyMesh) -> Result<BTreeMap<[VertexId; 2], usize>, ModelError> {
+pub(crate) fn counts(m: &PolyMesh) -> Result<BTreeMap<[VertexId; 2], usize>, ModelError> {
     let mut out = BTreeMap::new();
     for f in m.faces.values() {
         for (i, j) in f.boundary_corner_pairs()? {
@@ -450,7 +494,15 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
         }
     }
     rebuild_edges(&mut m)?;
-    mark_seams(source, &mut m)?;
+    if !matches!(
+        op,
+        GameOperation::Edit {
+            edit: Edit::StraightenPlanarUv { .. } | Edit::UnfoldUvStrip { .. },
+            ..
+        }
+    ) {
+        mark_seams(source, &mut m)?;
+    }
     validate(&m)?;
     let mut p = explicit_plan(source, m, roles)?;
     p.vertex_roles.extend(vertex_roles);
@@ -476,6 +528,24 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
         }
         p.edge_roles
             .insert("border".into(), border.into_iter().collect());
+    }
+    if matches!(
+        op,
+        GameOperation::Create {
+            surface: Surface::SphericalCap { .. },
+            ..
+        }
+    ) {
+        let rim: BTreeSet<_> = p.vertex_roles["rim"].iter().copied().collect();
+        p.edge_roles.insert(
+            "rim".into(),
+            p.topology
+                .edges
+                .iter()
+                .filter(|(_, edge)| edge.vertices.iter().all(|v| rim.contains(v)))
+                .map(|(&id, _)| id)
+                .collect(),
+        );
     }
     p.provenance.extend(
         ancestry
@@ -589,6 +659,7 @@ pub(crate) fn explicit_plan(
         source: source.clone(),
         topology: m,
         positions,
+        literal_positions: false,
         faces,
         output_roles: roles,
         vertex_roles: BTreeMap::from([("created".into(), created), ("border".into(), boundary)]),

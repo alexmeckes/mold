@@ -1,0 +1,32 @@
+{
+  "design": {
+    "briefs.py": "1abccf1a07fa13b0a992a4bc217ec151ab3609e47c23cc757a2be371f8820624",
+    "compare.py": "822989e87a6a9e955993341edab07f26ed02957825a84235172d8237e6ca8b9e",
+    "protocol.md": "eb62a508f67f811fa122e39f8cf9286f19341e7933b0c3b98065a850e2327456"
+  },
+  "freezes": {
+    "blue": "bf4410126a4e8a814ee1184042f59bc933a13a5fa54d675131b1039c3289de49",
+    "red": "bbf33cfb9e2273e9528d2adcf528a7ec73c6e94f4d18b105730b10f067eb663c"
+  },
+  "physical": {
+    "README.md": "d0e0c4c4245bc4496e64530d3874b01089ad3d97d9c45d827c2e1b2b55d6b77a",
+    "author_package.py": "f2ce17382628cecc5756740084892dafbeab5e176cbed74c12dd2bfbd5f84e34",
+    "control_check.py": "4f85122ed6f62b75c43f9c68cb25832c6110f5c447c54c96271c242cb93f5fcd",
+    "curation-provenance.md": "6548ddbbc1353c2d0c18b38c7cf1c7b1717e3f5e666de8a27323d0e48e9b04de",
+    "freeze_package.py": "cda2d8cf2be20ce6313954afbbdca00c440e6ad62f1a85b71e874d88d93095a5",
+    "grade.py": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+    "native-audit.md": "d9cc92d85af97ff5f6a68aa937ef461d5b1ef1be7836dde92fdcec28aa33af00",
+    "protocol.md": "ff44bd06a4431cf8204d3b08e275e2843c5c589d5b6839d945508bf9a96dbd8f",
+    "targets.py": "eea476548809de4c7ec018de2564f6697b60e93eb4abf514eecb6749b50fe847",
+    "test_grade.py": "c84b1d25e050f9f75804dac82910cd4b0e6900279ac6fbc9ea172c9ccd7d13cb",
+    "verify_freeze.py": "77fe39901da32c7bc46a77e230e8ce54cf32b7e5dd063d101ac1da93497712fd"
+  },
+  "shared": {
+    "author.py": "1c29dad6c83a2e96f683943abd63908218a47a5134718806d1588ef3b630f7fe",
+    "briefs.py": "0eaf4f9bca0257617dec018cf09ad48733eb7824d0bdb3a861e74eca80bfafc0",
+    "grade.py": "5248cd92a25649fc74fabeb1a99091ce85b218e8f32828a440d15f30e8c8c78c",
+    "protocol.md": "ef3472c31f127f7ad04c659bc5ea4335b26465f042d7dc2d0903c33b1a71c2b6",
+    "reopen.py": "b3eebd3ff9091c8d9eb0485ccf752e1fbdaadd0adc3fb80552838d32a6c5b03e",
+    "trial.py": "d3b155130b977978dd10e7042e3e54b23efeb9fd267e5e16f0ae3aa4821bf857"
+  }
+}

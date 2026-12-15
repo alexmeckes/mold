@@ -259,6 +259,8 @@ fn sweep_selection_is_single_face_and_schema_is_strict() {
                 operation: SelectionOperation::Sweep {
                     path: vec![[0.; 3], [0., 0., 3.]],
                     initial_up: [0., 1., 0.],
+                    start_tangent: None,
+                    end_tangent: None,
                     twist_degrees: 0.,
                 },
                 output_prefix: None,

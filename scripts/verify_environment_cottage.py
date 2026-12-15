@@ -3,6 +3,7 @@
 import argparse
 import copy
 import hashlib
+import html
 import json
 import math
 import re
@@ -52,6 +53,10 @@ def placed_snapshot(source, resolved):
     """Expand kernel-derived triangles for display only; never republish this mesh."""
     out = dict(document='environment-assembly', revision=source['revision'], backend=source['backend'],
                positions=[], triangles=[], triangle_faces=[], corner_normals=[], faces=[], edges=[])
+    if 'corner_uvs' in source:
+        out['corner_uvs'] = []
+    if 'viewer' in source:
+        out['viewer'] = copy.deepcopy(source['viewer'])
     face_table = {f['id']: f for f in source['faces']}
     for instance in resolved['instances']:
         part = resolved['parts'][instance['part']]
@@ -67,6 +72,8 @@ def placed_snapshot(source, resolved):
         for i in triangle_slots:
             out['triangles'].append([remap[v] for v in source['triangles'][i]])
             out['triangle_faces'].append(instance['name']+':'+source['triangle_faces'][i])
+            if 'corner_uvs' in source:
+                out['corner_uvs'].append(copy.deepcopy(source['corner_uvs'][i]))
             out['corner_normals'].append([rotate(frame['rotation'], n) for n in source['corner_normals'][i]])
         out['edges'].extend([[remap[a], remap[b]] for a, b in source['edges'] if a in remap and b in remap])
         out['faces'].extend([dict(face_table[fid], id=instance['name']+':'+fid,
@@ -75,26 +82,32 @@ def placed_snapshot(source, resolved):
     return out
 
 
-def write_view(path, snapshot, materials):
+def write_view(path, snapshot, materials, *, title="Cottage environment · assembled parts"):
+    """Write an assembly preview using the viewer's optional display settings.
+
+    Instance-qualified display IDs are labels, never document entity references.
+    Keep renderer configuration in the snapshot rather than rewriting JavaScript.
+    Material factors use the exporter's linear base-color / metallic / roughness
+    semantics. Copy only supplied factors: display-only colors do not establish
+    authored physical properties, and a face material index alone supplies none.
+    """
+    viewer = copy.deepcopy(snapshot.get('viewer', {}))
+    properties = viewer.setdefault('material_properties', {})
+    colors = viewer.setdefault('materials', {})
+    for key, material in materials.items():
+        key = str(key)
+        properties.setdefault(key, {}).update({
+            field: copy.deepcopy(material[field])
+            for field in ('base_color', 'metallic', 'roughness') if field in material})
+        if 'base_color' in material:
+            colors[key] = copy.deepcopy(material['base_color'][:3])
+    viewer.update(selection_mode='assembly', wireframe=False)
+    snapshot = dict(snapshot, viewer=viewer)
     template = (ROOT/'crates/mesh-cli/assets/viewer.html').read_text()
-    template = template.replace('__MESH_SNAPSHOT__', json.dumps(snapshot).replace('<', '\\u003c'))
-    template = template.replace('Geometry inspection', 'Cottage environment · assembled parts')
-    template = template.replace('id="wire" checked', 'id="wire"')
-    template = template.replace('@media(max-width:700px)', '@media(max-width:900px)')
-    template = template.replace('palette[material%palette.length]',
-                                json.dumps({k: v['base_color'][:3] for k, v in materials.items()})+'[material]')
-    # Render IDs are instance-qualified labels, never document entity references.
-    start, end = template.index('function select(id)'), template.index('function pick(event)')
-    template = template[:start] + '''function select(id){selected=id;colorize();
-const panel=document.getElementById('selection');panel.replaceChildren();
-const face=snapshot.faces.find(f=>f.id===id),p=document.createElement('p');
-p.textContent=face?`${face.instance} · part ${face.part} · material ${face.material}`:'Select a part in the viewport.';
-panel.append(p);draw()}
-''' + template[end:]
-    template = template.replace('Selected face', 'Selected part').replace(
-        'References include the document and revision.', 'Labels identify assembly instances.')
+    template = template.replace('Geometry inspection', html.escape(title))
     template = template.replace('This is an immutable snapshot. Edits run through the headless command interface.',
         'Assembly preview. Parts may deliberately overlap; this is not a mesh union. Edit the saved program and assembly through the headless API.')
+    template = template.replace('__MESH_SNAPSHOT__', json.dumps(snapshot).replace('<', '\\u003c'))
     path.write_text(template)
 
 

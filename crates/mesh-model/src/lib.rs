@@ -2,6 +2,7 @@
 //! Logical polygon modeling and bounded GPU construction recipes.
 pub mod adaptive_quad_bridge;
 pub mod arap_deform;
+pub mod attribute_preservation;
 pub mod authored_curve;
 pub mod authored_path;
 pub mod authored_surface_profiles;
@@ -9,6 +10,8 @@ pub mod branch_graph;
 pub mod branch_network;
 pub mod branch_surface;
 pub mod building_roof;
+pub mod cap_boundary_region;
+pub mod catenary;
 pub mod character_detail;
 pub mod character_remesh;
 pub mod character_retopology;
@@ -16,12 +19,29 @@ pub mod character_shape;
 pub mod character_skin;
 pub mod character_topology;
 pub mod character_weights;
+pub mod closed_asset_pattern;
+pub mod clothoid;
 pub mod connected_quad_bevel;
+pub mod copy_face_region;
+pub mod curve_asset_pattern;
+pub mod edge_path_sweep;
 pub mod frond;
+pub mod indexed_surface;
 pub mod leaf_blade;
+pub mod mirror_weld;
+pub mod parting_cut;
 pub mod path_deform;
+pub mod perforated_region_extrude;
+pub mod plane_capped_profile;
+pub mod plane_trim;
 pub mod profile_transition;
 pub mod rail_surface;
+pub mod sampled_surface;
+pub mod section_extrude;
+pub mod separable_height_grid;
+pub mod stage_timing;
+pub mod stitch_boundary_loops;
+pub mod surface_asset_attachment;
 pub use profile_transition::{
     PathLoftParams, PathLoftStation, TransitionHole, TransitionLoop, TransitionProfile,
     TransitionSection,
@@ -69,6 +89,7 @@ pub mod inset_surface_region;
 pub mod irregular_quad_fill;
 pub mod partial_quad_strip_insert;
 pub mod partial_quad_strip_remove;
+pub mod perforated_surface_inset;
 pub mod precise;
 pub mod profile_junction_patch;
 pub mod profile_quad_row;
@@ -113,12 +134,15 @@ pub mod attached_curve_extrude;
 mod attribute_transfer;
 pub mod boundary_extrude;
 pub mod boundary_resample;
+pub mod connect_vertex_path;
 pub mod curved_bridge;
 pub mod curved_region_extrude;
+pub mod curved_triangle_rotate;
 pub mod custom_profile_bevel;
 pub mod dissolve;
 pub mod edge_offset;
 pub mod edge_split;
+pub mod export_checks;
 pub mod extrude_normal_region;
 pub mod face_conversion;
 pub mod face_subdivide;
@@ -135,7 +159,11 @@ pub mod rounded_vertex_bevel;
 pub mod shrink_fatten;
 pub mod spherize;
 pub mod spin_extrude;
+pub mod subassemblies;
+pub mod surface_edge_split;
+pub mod surface_knife;
 pub mod surface_wireframe;
+pub mod targeted_collapse;
 pub mod vertex_bevel;
 pub mod vertex_slide;
 pub mod wireframe;
@@ -158,6 +186,7 @@ impl BevelAttributePolicy {
     }
 }
 pub mod collision;
+pub mod quality;
 use serde::{Deserialize, Serialize};
 pub mod bevel;
 pub mod bevel_profile;
@@ -231,6 +260,7 @@ pub mod sweep;
 pub use profile::{Profile, ProfileHole, ProfileShape};
 pub mod queries;
 pub mod spatial;
+mod topology_ids;
 use std::collections::{BTreeMap, BTreeSet};
 macro_rules! id {
     ($n:ident) => {
@@ -453,6 +483,12 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    IndexedSurface {
+        params: Box<indexed_surface::Params>,
+    },
+    SampledSurface {
+        params: Box<sampled_surface::Params>,
+    },
     QuadPatchReplace {
         faces: Vec<FaceId>,
         params: Box<quad_patch_replace::QuadPatchReplaceParams>,
@@ -460,6 +496,11 @@ pub enum Operation {
     InsetSurfaceRegion {
         faces: Vec<FaceId>,
         params: inset_surface_region::Params,
+    },
+    InsetPerforatedSurfaceRegion {
+        faces: Vec<FaceId>,
+        holes: Vec<perforated_region_extrude::NamedHole>,
+        params: Box<perforated_surface_inset::Params>,
     },
     BevelQuadChain {
         edges: Vec<EdgeId>,
@@ -1091,11 +1132,31 @@ pub enum Operation {
     DissolveFaces {
         faces: Vec<FaceId>,
     },
+    KnifeSurfacePath {
+        faces: Vec<FaceId>,
+        points: Vec<[f32; 3]>,
+    },
+    CutSurfaceLoop {
+        faces: Vec<FaceId>,
+        points: Vec<[f32; 3]>,
+    },
     KnifePath {
         faces: Vec<FaceId>,
         points: Vec<[f32; 3]>,
     },
+    KnifeVertexPath {
+        faces: Vec<FaceId>,
+        points: Vec<[f32; 3]>,
+    },
+    ConnectVertexPath {
+        faces: Vec<FaceId>,
+        vertices: Vec<VertexId>,
+    },
     SubdivideFaces {
+        faces: Vec<FaceId>,
+        segments: u32,
+    },
+    SubdivideSurfaceFaces {
         faces: Vec<FaceId>,
         segments: u32,
     },
@@ -1108,6 +1169,10 @@ pub enum Operation {
         distance: f32,
         scale: f32,
     },
+    SplitSurfaceEdges {
+        edges: Vec<EdgeId>,
+        fractions: Vec<f32>,
+    },
     SplitEdges {
         edges: Vec<EdgeId>,
         fractions: Vec<f32>,
@@ -1115,6 +1180,16 @@ pub enum Operation {
     MergeVertices {
         vertices: Vec<VertexId>,
         target: merge_vertices::Target,
+    },
+    CollapseEdgeTo {
+        edge: EdgeId,
+        target: merge_vertices::Target,
+        max_displacement: f32,
+    },
+    RotateTriangleEdge {
+        edge: EdgeId,
+        max_deviation: f32,
+        max_normal_angle_degrees: f32,
     },
     BevelVertices {
         vertices: Vec<VertexId>,
@@ -1129,6 +1204,11 @@ pub enum Operation {
     ExtrudeNormalRegion {
         faces: Vec<FaceId>,
         params: extrude_normal_region::Params,
+    },
+    ExtrudePerforatedRegion {
+        faces: Vec<FaceId>,
+        holes: Vec<perforated_region_extrude::NamedHole>,
+        params: Box<curved_region_extrude::Params>,
     },
     ExtrudeCurvedRegion {
         faces: Vec<FaceId>,
@@ -1238,11 +1318,48 @@ pub enum Operation {
         params: PathLoftParams,
         material: u32,
     },
+    StitchBoundaryLoops {
+        primary: Vec<EdgeId>,
+        moving: Vec<EdgeId>,
+        params: Box<stitch_boundary_loops::Params>,
+    },
+    PartingCut {
+        faces: Vec<FaceId>,
+        params: Box<parting_cut::Params>,
+    },
+    PlaneTrim {
+        faces: Vec<FaceId>,
+        params: Box<plane_trim::Params>,
+    },
+    ExtrudeSection {
+        faces: Vec<FaceId>,
+        params: Box<section_extrude::Params>,
+    },
+    CapBoundaryRegion {
+        outer: Vec<EdgeId>,
+        holes: Vec<cap_boundary_region::NamedHole>,
+        params: Box<cap_boundary_region::Params>,
+    },
+    MirrorWeld {
+        faces: Vec<FaceId>,
+        seam: Vec<EdgeId>,
+        params: Box<mirror_weld::Params>,
+    },
+    EdgePathSweep {
+        edges: Vec<EdgeId>,
+        params: Box<edge_path_sweep::Params>,
+    },
     OpenPathSweep {
         profile: Profile,
         path: Vec<[f32; 3]>,
         initial_up: [f32; 3],
         twist_degrees: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start_tangent: Option<[f32; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_tangent: Option<[f32; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        station_tangents: Option<Vec<[f32; 3]>>,
         material: u32,
     },
     ClosedCurveSweep {
@@ -1276,6 +1393,12 @@ pub enum Operation {
         #[serde(default)]
         operand_roles: BTreeMap<String, Vec<FaceId>>,
     },
+    AttributedBooleanSolid {
+        kind: BooleanKind,
+        operand: Box<PolyMesh>,
+        #[serde(default)]
+        operand_roles: BTreeMap<String, Vec<FaceId>>,
+    },
     Boolean {
         kind: BooleanKind,
         operand: Box<PolyMesh>,
@@ -1285,6 +1408,10 @@ pub enum Operation {
         origin: [f32; 3],
         normal: [f32; 3],
         keep_original: bool,
+    },
+    CopyFaceRegion {
+        faces: Vec<FaceId>,
+        offset: [f32; 3],
     },
     LinearArray {
         faces: Vec<FaceId>,
@@ -1395,6 +1522,10 @@ pub enum Operation {
         faces: Vec<FaceId>,
         params: shell_finish::ShellParams,
     },
+    ShellHoledSheet {
+        faces: Vec<FaceId>,
+        params: shell_finish::ShellParams,
+    },
     PathDeform {
         faces: Vec<FaceId>,
         params: path_deform::PathDeformParams,
@@ -1489,6 +1620,12 @@ pub enum Operation {
         path: Vec<[f32; 3]>,
         initial_up: [f32; 3],
         twist_degrees: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start_tangent: Option<[f32; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_tangent: Option<[f32; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        station_tangents: Option<Vec<[f32; 3]>>,
     },
     Revolve {
         face: FaceId,
@@ -1517,6 +1654,12 @@ pub enum Operation {
     SetCornerUvs {
         face: FaceId,
         uvs: Vec<[f32; 2]>,
+    },
+    /// Atomic authored f64 targets for existing ordinary-mesh vertices.
+    SetVertexPositions {
+        updates: Vec<VertexPositionUpdate>,
+        coordinate_bound: f64,
+        max_rounding_error: f64,
     },
     Transform {
         vertices: Vec<VertexId>,
@@ -1556,6 +1699,12 @@ pub enum Operation {
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct VertexPositionUpdate {
+    pub vertex: VertexId,
+    pub position: [f64; 3],
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct PositionTerm {
     pub source: VertexId,
     pub weight: f32,
@@ -1567,6 +1716,13 @@ pub struct PositionRecipe {
     pub terms: Vec<PositionTerm>,
     pub matrix: [[f32; 3]; 3],
     pub offset: [f32; 3],
+}
+impl PositionRecipe {
+    pub fn is_literal(&self) -> bool {
+        self.terms.is_empty()
+            && self.matrix == IDENTITY
+            && self.offset.iter().all(|x| x.is_finite())
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1609,6 +1765,10 @@ pub struct FaceRecipe {
 pub struct OperationPlan {
     pub source: PolyMesh,
     pub topology: PolyMesh,
+    /// A literal plan publishes each finite recipe offset with its original f32 bits.
+    /// Ordinary affine plans retain the original multiply/add evaluation.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub literal_positions: bool,
     pub positions: Vec<PositionRecipe>,
     pub faces: Vec<FaceRecipe>,
     pub output_roles: BTreeMap<String, Vec<FaceId>>,
@@ -1769,7 +1929,7 @@ fn face_projection(m: &PolyMesh, f: &PolyFace) -> Result<(Vec<[f32; 2]>, f64), M
     Ok((projected, area.signum()))
 }
 fn orient(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> i8 {
-    mesh_core::orient2d(a, b, c).unwrap_or(0)
+    mesh_core::orient2d_filtered(a, b, c).unwrap_or(0)
 }
 fn on_segment(a: [f32; 2], b: [f32; 2], p: [f32; 2]) -> bool {
     orient(a, b, p) == 0 && (0..2).all(|k| p[k] >= a[k].min(b[k]) && p[k] <= a[k].max(b[k]))
@@ -1787,6 +1947,23 @@ fn intersect(a: [f32; 2], b: [f32; 2], c: [f32; 2], d: [f32; 2]) -> bool {
         || on_segment(c, d, a)
         || on_segment(c, d, b)
 }
+/// Recognize the complete oriented incidence of one triangle or a split quad.
+/// The general boundary audit handles every other triangle list.
+fn simple_face_boundary(corners: usize, triangles: &[[usize; 3]]) -> bool {
+    fn same_winding(triangle: [usize; 3], [a, b, c]: [usize; 3]) -> bool {
+        triangle == [a, b, c] || triangle == [b, c, a] || triangle == [c, a, b]
+    }
+    match (corners, triangles) {
+        (3, &[triangle]) => same_winding(triangle, [0, 1, 2]),
+        (4, &[first, second]) => (0..4).any(|a| {
+            let b = (a + 1) % 4;
+            let c = (a + 2) % 4;
+            let d = (a + 3) % 4;
+            same_winding(first, [a, b, c]) && same_winding(second, [a, c, d])
+        }),
+        _ => false,
+    }
+}
 pub fn face_triangles(m: &PolyMesh, f: &PolyFace) -> Result<Vec<[usize; 3]>, ModelError> {
     if let Some(diagonal) = f.quad_diagonal {
         return quad::triangles(m, f, diagonal);
@@ -1797,6 +1974,9 @@ pub fn face_triangles(m: &PolyMesh, f: &PolyFace) -> Result<Vec<[usize; 3]>, Mod
         return Err(invalid(
             "triangulation triangle count does not match polygon holes",
         ));
+    }
+    if f.hole_starts.is_empty() && simple_face_boundary(f.vertices.len(), &triangles) {
+        return Ok(triangles);
     }
     let mut incidence: BTreeMap<(usize, usize), Vec<(usize, usize)>> = BTreeMap::new();
     for t in &triangles {
@@ -1868,6 +2048,11 @@ pub fn triangulate(m: &PolyMesh) -> Result<Triangulation, ModelError> {
     Ok(result)
 }
 pub fn validate_topology(m: &PolyMesh) -> Result<(), ModelError> {
+    validated_topology_triangulation(m).map(|_| ())
+}
+/// Keep the triangulation already checked by the complete topology validator.
+/// The public validator retains its result type and the same rejection order.
+pub(crate) fn validated_topology_triangulation(m: &PolyMesh) -> Result<Triangulation, ModelError> {
     m.game_attributes.validate(m)?;
     if m.next_id == 0 {
         return Err(invalid("persistent ID high-water mark must be nonzero"));
@@ -1878,21 +2063,23 @@ pub fn validate_topology(m: &PolyMesh) -> Result<(), ModelError> {
     if m.vertices.values().flatten().any(|x| !x.is_finite()) {
         return Err(invalid("nonfinite position"));
     }
-    let mut ids = BTreeSet::new();
-    for id in m
-        .vertices
-        .keys()
-        .map(|v| v.0)
-        .chain(m.faces.keys().map(|v| v.0))
-        .chain(m.edges.keys().map(|v| v.0))
-    {
-        if id == 0 || id >= m.next_id || !ids.insert(id) {
-            return Err(invalid("persistent ID uniqueness/high-water violation"));
-        }
+    if !topology_ids::valid(m) {
+        return Err(invalid("persistent ID uniqueness/high-water violation"));
     }
-    let mut wanted = BTreeSet::new();
+    // Only membership matters for these edge tables. Diagnostics are produced
+    // while visiting the original ordered faces and edges.
+    let mut wanted = std::collections::HashSet::new();
     for f in m.faces.values() {
-        if f.vertices.iter().copied().collect::<BTreeSet<_>>().len() != f.vertices.len() {
+        let corners = &f.vertices;
+        let repeated = if corners.len() <= 4 {
+            corners
+                .iter()
+                .enumerate()
+                .any(|(i, v)| corners[..i].contains(v))
+        } else {
+            corners.iter().collect::<BTreeSet<_>>().len() != corners.len()
+        };
+        if repeated {
             return Err(invalid("repeated polygon vertex"));
         }
         if f.corner_uvs.iter().flatten().any(|v| !v.is_finite()) {
@@ -1902,7 +2089,7 @@ pub fn validate_topology(m: &PolyMesh) -> Result<(), ModelError> {
             wanted.insert(key([f.vertices[a], f.vertices[b]]));
         }
     }
-    let mut found = BTreeSet::new();
+    let mut found = std::collections::HashSet::new();
     for e in m.edges.values() {
         if e.vertices[0] == e.vertices[1]
             || !e.crease.is_finite()
@@ -1916,7 +2103,8 @@ pub fn validate_topology(m: &PolyMesh) -> Result<(), ModelError> {
         return Err(invalid("edge table does not match polygon boundaries"));
     }
     let t = triangulate(m)?;
-    mesh_core::validate_mesh(&t.mesh).map_err(|e| invalid(e.to_string()))
+    mesh_core::validate_mesh(&t.mesh).map_err(|e| invalid(e.to_string()))?;
+    Ok(t)
 }
 pub fn validate(m: &PolyMesh) -> Result<(), ModelError> {
     m.game_attributes.validate(m)?;
@@ -2104,8 +2292,66 @@ fn disk_boundary(
 /// independently on CPU as a precondition check. Production publication still
 /// requires GPU recipe evaluation and validation of its actual returned mesh.
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
+    plan_with_reference_output(source, operation, None)
+}
+
+/// The standard planner already evaluates its recipes for validation. A nested
+/// builder that needs this exact mesh can take ownership of that evaluation.
+fn plan_with_reference_output(
+    source: &PolyMesh,
+    operation: &Operation,
+    reference_output: Option<&mut Option<PolyMesh>>,
+) -> Result<OperationPlan, ModelError> {
+    if let Operation::IndexedSurface { params } = operation {
+        return indexed_surface::build(source, params);
+    }
+    if let Operation::SampledSurface { params } = operation {
+        return sampled_surface::build(source, params);
+    }
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::CopyFaceRegion { faces, offset } => {
+            return copy_face_region::build(source, faces, *offset);
+        }
+        Operation::ShellHoledSheet { faces, params } => {
+            let out = shell_finish::finish_holed_sheet(source, faces, params)?;
+            let mut plan = detail_plan::finish(source, out.mesh, out.roles, out.provenance)?;
+            plan.literal_positions = true;
+            return Ok(plan);
+        }
+        Operation::StitchBoundaryLoops {
+            primary,
+            moving,
+            params,
+        } => {
+            return stitch_boundary_loops::build(source, primary, moving, params);
+        }
+        Operation::PartingCut { faces, params } => {
+            return parting_cut::build(source, faces, params);
+        }
+        Operation::PlaneTrim { faces, params } => {
+            return plane_trim::build(source, faces, params);
+        }
+        Operation::ExtrudeSection { faces, params } => {
+            return section_extrude::build(source, faces, params);
+        }
+        Operation::CapBoundaryRegion {
+            outer,
+            holes,
+            params,
+        } => {
+            return cap_boundary_region::build(source, outer, holes, params);
+        }
+        Operation::MirrorWeld {
+            faces,
+            seam,
+            params,
+        } => {
+            return mirror_weld::build(source, faces, seam, params);
+        }
+        Operation::EdgePathSweep { edges, params } => {
+            return edge_path_sweep::build(source, edges, params);
+        }
         Operation::TwoRailSweep { params } => return rail_surface::two_rail(source, params),
         Operation::OpenSectionSweep { params } => return rail_surface::open(source, params),
         Operation::VariableOpenSweep { params } => {
@@ -2123,6 +2369,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         }
         Operation::InsetSurfaceRegion { faces, params } => {
             return inset_surface_region::build(source, faces, params);
+        }
+        Operation::InsetPerforatedSurfaceRegion {
+            faces,
+            holes,
+            params,
+        } => {
+            return perforated_surface_inset::build(source, faces, holes, params);
         }
         Operation::BevelQuadChain { edges, params } => {
             return quad_chain_bevel::build(source, edges, params);
@@ -2757,9 +3010,24 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         }
         Operation::DissolveEdgesRegion { edges } => return dissolve::build_edges(source, edges),
         Operation::DissolveFaces { faces } => return dissolve::build_faces(source, faces),
+        Operation::KnifeSurfacePath { faces, points } => {
+            return surface_knife::build_path(source, faces, points);
+        }
+        Operation::CutSurfaceLoop { faces, points } => {
+            return surface_knife::build_loop(source, faces, points);
+        }
         Operation::KnifePath { faces, points } => return knife_path::build(source, faces, points),
+        Operation::KnifeVertexPath { faces, points } => {
+            return knife_path::build_vertex_path(source, faces, points);
+        }
+        Operation::ConnectVertexPath { faces, vertices } => {
+            return connect_vertex_path::build(source, faces, vertices);
+        }
         Operation::SubdivideFaces { faces, segments } => {
             return face_subdivide::build(source, faces, *segments);
+        }
+        Operation::SubdivideSurfaceFaces { faces, segments } => {
+            return face_subdivide::build_surface(source, faces, *segments);
         }
         Operation::InsetFacesIndividual { faces, distance } => {
             return individual_faces::inset(source, faces, *distance);
@@ -2769,11 +3037,33 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             distance,
             scale,
         } => return individual_faces::extrude(source, faces, *distance, *scale),
+        Operation::SplitSurfaceEdges { edges, fractions } => {
+            return surface_edge_split::build(source, edges, fractions);
+        }
         Operation::SplitEdges { edges, fractions } => {
             return edge_split::build(source, edges, fractions);
         }
         Operation::MergeVertices { vertices, target } => {
             return merge_vertices::build(source, vertices, target);
+        }
+        Operation::CollapseEdgeTo {
+            edge,
+            target,
+            max_displacement,
+        } => {
+            return targeted_collapse::plan(source, *edge, target, *max_displacement);
+        }
+        Operation::RotateTriangleEdge {
+            edge,
+            max_deviation,
+            max_normal_angle_degrees,
+        } => {
+            return curved_triangle_rotate::build(
+                source,
+                *edge,
+                *max_deviation,
+                *max_normal_angle_degrees,
+            );
         }
         Operation::BevelVertices {
             vertices,
@@ -2787,6 +3077,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         } => return boundary_extrude::build(source, edges, *offset, *segments),
         Operation::ExtrudeNormalRegion { faces, params } => {
             return extrude_normal_region::build(source, faces, params);
+        }
+        Operation::ExtrudePerforatedRegion {
+            faces,
+            holes,
+            params,
+        } => {
+            return curved_region_extrude::build_perforated(source, faces, holes, params);
         }
         Operation::ExtrudeCurvedRegion { faces, params } => {
             return curved_region_extrude::build(source, faces, params);
@@ -2844,6 +3141,14 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::MultiSweep { .. }
                 | Operation::TwoRailSweep { .. }
                 | Operation::OpenSectionSweep { .. }
+                | Operation::StitchBoundaryLoops { .. }
+                | Operation::ShellHoledSheet { .. }
+                | Operation::PartingCut { .. }
+                | Operation::PlaneTrim { .. }
+                | Operation::ExtrudeSection { .. }
+                | Operation::CapBoundaryRegion { .. }
+                | Operation::MirrorWeld { .. }
+                | Operation::EdgePathSweep { .. }
                 | Operation::OpenPathSweep { .. }
                 | Operation::ClosedCurveSweep { .. }
                 | Operation::ShellFinish { .. }
@@ -2871,6 +3176,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::FilletNetwork { .. }
                 | Operation::Boolean { .. }
                 | Operation::BooleanSolid { .. }
+                | Operation::AttributedBooleanSolid { .. }
                 | Operation::AppendProfile { .. }
                 | Operation::ProfileOffsetMiter { .. }
                 | Operation::ProfileExtrudeDraft { .. }
@@ -2879,6 +3185,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::ProfileOffsetJoined { .. }
                 | Operation::ProfileOffsetBand { .. }
                 | Operation::Transform { .. }
+                | Operation::SetVertexPositions { .. }
                 | Operation::SetMaterial { .. }
                 | Operation::SetFaceShading { .. }
                 | Operation::SetQuadDiagonal { .. }
@@ -2982,6 +3289,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::CopyFaceRegion { .. }
+        | Operation::IndexedSurface { .. }
+        | Operation::SampledSurface { .. }
         | Operation::TerrainCorridor { .. }
         | Operation::TerrainEarthwork { .. }
         | Operation::RetainingWall { .. }
@@ -3003,6 +3313,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::QuadPatchReplace { .. }
         | Operation::InsetCurvedRegion { .. }
         | Operation::InsetSurfaceRegion { .. }
+        | Operation::InsetPerforatedSurfaceRegion { .. }
         | Operation::BevelQuadChain { .. }
         | Operation::BevelQuadChainControlled { .. }
         | Operation::QuadProfileGraph { .. }
@@ -3084,6 +3395,14 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::AttachedLoft { .. }
         | Operation::AttachedChainLoft { .. }
         | Operation::VariableOpenSweep { .. }
+        | Operation::StitchBoundaryLoops { .. }
+        | Operation::ShellHoledSheet { .. }
+        | Operation::PartingCut { .. }
+        | Operation::PlaneTrim { .. }
+        | Operation::ExtrudeSection { .. }
+        | Operation::CapBoundaryRegion { .. }
+        | Operation::MirrorWeld { .. }
+        | Operation::EdgePathSweep { .. }
         | Operation::NonplanarQuadFill { .. }
         | Operation::VariableShell { .. }
         | Operation::AngledProfileBevel { .. }
@@ -3114,15 +3433,24 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::DissolveVertices { .. }
         | Operation::DissolveEdgesRegion { .. }
         | Operation::DissolveFaces { .. }
+        | Operation::KnifeSurfacePath { .. }
+        | Operation::CutSurfaceLoop { .. }
+        | Operation::SplitSurfaceEdges { .. }
         | Operation::KnifePath { .. }
+        | Operation::ConnectVertexPath { .. }
+        | Operation::KnifeVertexPath { .. }
+        | Operation::SubdivideSurfaceFaces { .. }
         | Operation::SubdivideFaces { .. }
         | Operation::InsetFacesIndividual { .. }
         | Operation::ExtrudeFacesIndividual { .. }
         | Operation::SplitEdges { .. }
         | Operation::MergeVertices { .. }
+        | Operation::CollapseEdgeTo { .. }
+        | Operation::RotateTriangleEdge { .. }
         | Operation::BevelVertices { .. }
         | Operation::ExtrudeEdges { .. }
         | Operation::ExtrudeNormalRegion { .. }
+        | Operation::ExtrudePerforatedRegion { .. }
         | Operation::ExtrudeCurvedRegion { .. }
         | Operation::ExtrudeRegionTransform { .. } => unreachable!("handled above"),
         Operation::AppendProfile { profile } => return append_profile::build(source, profile),
@@ -3347,6 +3675,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             path,
             initial_up,
             twist_degrees,
+            start_tangent,
+            end_tangent,
+            station_tangents,
             material,
         } => {
             return sweep::append_open(
@@ -3355,6 +3686,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 path,
                 *initial_up,
                 *twist_degrees,
+                *start_tangent,
+                *end_tangent,
+                station_tangents.as_deref(),
                 *material,
             );
         }
@@ -3440,6 +3774,23 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             operand_roles,
         } => {
             let result = boolean::apply_solid(
+                source,
+                &mut m,
+                *kind,
+                operand,
+                operand_roles,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            named_edge_pairs = result.edge_roles;
+        }
+        Operation::AttributedBooleanSolid {
+            kind,
+            operand,
+            operand_roles,
+        } => {
+            let result = boolean::apply_attributed_solid(
                 source,
                 &mut m,
                 *kind,
@@ -3870,6 +4221,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             path,
             initial_up,
             twist_degrees,
+            start_tangent,
+            end_tangent,
+            station_tangents,
         } => {
             let result = sweep::apply(
                 source,
@@ -3878,6 +4232,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 path,
                 *initial_up,
                 *twist_degrees,
+                *start_tangent,
+                *end_tangent,
+                station_tangents.as_deref(),
                 &mut recipes,
                 &mut provenance,
             )?;
@@ -3996,6 +4353,54 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 );
             }
             roles.insert("faces".into(), m.faces.keys().copied().collect());
+        }
+        Operation::SetVertexPositions {
+            updates,
+            coordinate_bound,
+            max_rounding_error,
+        } => {
+            if updates.is_empty() || updates.len() > 100_000 {
+                return Err(invalid("set_vertex_positions requires 1..100000 updates"));
+            }
+            let mut selected = BTreeSet::new();
+            let mut authored_change = false;
+            let mut represented_change = false;
+            for update in updates {
+                if !selected.insert(update.vertex) {
+                    return Err(invalid("duplicate set_vertex_positions target"));
+                }
+                let source_position = source
+                    .vertices
+                    .get(&update.vertex)
+                    .ok_or_else(|| invalid("missing set_vertex_positions target"))?;
+                let mut position = [0.; 3];
+                for axis in 0..3 {
+                    position[axis] = mesh_core::checked_f32(
+                        update.position[axis],
+                        *coordinate_bound,
+                        *max_rounding_error,
+                    )
+                    .map_err(|error| invalid(format!("set_vertex_positions: {error}")))?;
+                    authored_change |= update.position[axis] != f64::from(source_position[axis]);
+                    represented_change |= position[axis] != source_position[axis];
+                }
+                recipes.insert(
+                    update.vertex,
+                    PositionRecipe {
+                        vertex: update.vertex,
+                        terms: vec![],
+                        matrix: IDENTITY,
+                        offset: position,
+                    },
+                );
+            }
+            // Individual small components may round within the authored error
+            // budget. Reject only a wholly erased nonzero batch movement.
+            if authored_change && !represented_change {
+                return Err(invalid(
+                    "set_vertex_positions movement is entirely erased by f32 rounding",
+                ));
+            }
         }
         Operation::Transform {
             vertices,
@@ -4775,14 +5180,19 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         source: source.clone(),
         topology: m,
         positions,
+        literal_positions: false,
         faces: face_recipes,
         output_roles: roles,
         vertex_roles,
         edge_roles,
         provenance,
     };
-    let evaluated = evaluate_reference(&result)?;
-    if matches!(operation, Operation::BooleanSolid { .. }) {
+    // This private plan owns an unchanged clone of the source validated above.
+    let evaluated = evaluate_with_validated_source(&result)?;
+    if matches!(
+        operation,
+        Operation::BooleanSolid { .. } | Operation::AttributedBooleanSolid { .. }
+    ) {
         solid_orientation::certify(&evaluated)?;
     }
     if let Operation::EdgeCollapse { edge } = operation {
@@ -4808,11 +5218,18 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             }
         }
     }
+    if let Some(output) = reference_output {
+        *output = Some(evaluated);
+    }
     Ok(result)
 }
 /// Independent CPU recipe oracle, used for planning checks and tests only.
 pub fn evaluate_reference(plan: &OperationPlan) -> Result<PolyMesh, ModelError> {
     validate(&plan.source)?;
+    evaluate_with_validated_source(plan)
+}
+
+fn evaluate_with_validated_source(plan: &OperationPlan) -> Result<PolyMesh, ModelError> {
     let position_ids = plan
         .positions
         .iter()
@@ -4848,6 +5265,15 @@ pub fn evaluate_reference(plan: &OperationPlan) -> Result<PolyMesh, ModelError> 
             || r.terms.iter().any(|t| !t.weight.is_finite())
         {
             return Err(invalid("nonfinite position recipe coefficients"));
+        }
+        if plan.literal_positions {
+            if !r.is_literal() {
+                return Err(invalid(
+                    "literal positions require finite offsets and unmodified constant recipes",
+                ));
+            }
+            m.vertices.insert(r.vertex, r.offset);
+            continue;
         }
         let mut p = [0f32; 3];
         for term in &r.terms {
@@ -4973,6 +5399,35 @@ pub fn evaluate_reference(plan: &OperationPlan) -> Result<PolyMesh, ModelError> 
     Ok(m)
 }
 
+// Preserve the established division arithmetic for well-scaled directions.
+// Only squared norms which overflow, underflow or become subnormal need scaling.
+fn normal_query_direction(direction: [f64; 3]) -> Option<[f64; 3]> {
+    if direction.iter().any(|value| !value.is_finite()) {
+        return None;
+    }
+    let squared = dot(direction, direction);
+    if squared.is_normal() {
+        let length = squared.sqrt();
+        return Some(direction.map(|value| value / length));
+    }
+    let scale = direction.iter().map(|value| value.abs()).fold(0., f64::max);
+    if scale == 0. {
+        return None;
+    }
+    // A power-of-two divisor rescales finite binary inputs exactly. Using the
+    // largest component itself would introduce an extra rounding step and can
+    // move an inclusive angular threshold by one ULP under dyadic rescaling.
+    let exponent = scale.to_bits() & 0x7ff0_0000_0000_0000;
+    let scale = if exponent == 0 {
+        f64::MIN_POSITIVE
+    } else {
+        f64::from_bits(exponent)
+    };
+    let scaled = direction.map(|value| value / scale);
+    let length = dot(scaled, scaled).sqrt();
+    Some(scaled.map(|value| value / length))
+}
+
 /// Deterministic metadata query over validated logical face normals. This does
 /// not execute geometry; documents can persist the query instead of resolved IDs.
 pub fn select_normal(
@@ -4980,18 +5435,14 @@ pub fn select_normal(
     direction: [f64; 3],
     min_dot: f64,
 ) -> Result<Vec<FaceId>, ModelError> {
-    let length = dot(direction, direction).sqrt();
-    if !length.is_finite()
-        || length == 0.
-        || !min_dot.is_finite()
-        || !(-1.0..=1.0).contains(&min_dot)
-    {
+    let direction = normal_query_direction(direction);
+    if direction.is_none() || !min_dot.is_finite() || !(-1.0..=1.0).contains(&min_dot) {
         return Err(invalid(
             "normal query requires finite nonzero direction and min_dot in [-1,1]",
         ));
     }
     validate(m)?;
-    let direction = direction.map(|x| x / length);
+    let direction = direction.expect("validated finite nonzero query direction");
     let mut selected = vec![];
     for (&id, f) in &m.faces {
         let origin = m.vertices[&f.vertices[0]];
@@ -5020,4 +5471,94 @@ pub fn select_faces_by_normal(
     min_dot: f64,
 ) -> Result<Vec<FaceId>, ModelError> {
     select_normal(m, direction, min_dot)
+}
+
+#[cfg(test)]
+mod normal_query_scaling_tests {
+    use super::*;
+    #[test]
+    fn normal_query_well_scaled_direction_bits_match_established_arithmetic() {
+        for direction in [
+            [0., 0., 1.],
+            [3., -4., 12.],
+            [0.1, -7., 2.],
+            [1e-100, -1e-100, 0.],
+            [1e100, 1e100, 1e100],
+            [f64::MIN_POSITIVE.sqrt(), 0., 0.],
+        ] {
+            let squared = dot(direction, direction);
+            assert!(squared.is_normal());
+            let expected = direction.map(|value| value / squared.sqrt());
+            assert_eq!(
+                normal_query_direction(direction).unwrap().map(f64::to_bits),
+                expected.map(f64::to_bits)
+            );
+        }
+    }
+    #[test]
+    fn normal_query_scaled_direction_does_not_use_inaccurate_subnormal_squared_norm() {
+        let expected = [1., 1., 0.].map(|value| value / 2_f64.sqrt());
+        let subnormal_squared = dot([1e-160, 1e-160, 0.], [1e-160, 1e-160, 0.]);
+        assert!(subnormal_squared.is_subnormal());
+        for value in [f64::from_bits(1), 1e-300, 1e-160, 1e300, f64::MAX] {
+            let actual = normal_query_direction([value, value, 0.]).unwrap();
+            // Non-dyadic magnitudes can round the scaled squared norm by one
+            // ULP; exact threshold invariance is covered for dyadic rescaling.
+            for (actual, expected) in actual.into_iter().zip(expected) {
+                assert!(actual.to_bits().abs_diff(expected.to_bits()) <= 1);
+            }
+        }
+        for direction in [
+            [0.; 3],
+            [-0.; 3],
+            [f64::NAN, 0., 1.],
+            [0., f64::INFINITY, 1.],
+        ] {
+            assert!(normal_query_direction(direction).is_none());
+        }
+    }
+}
+
+#[cfg(test)]
+mod simple_face_boundary_tests {
+    use super::simple_face_boundary;
+
+    #[test]
+    fn matches_oriented_edge_counts_for_all_triangle_and_quad_index_sequences() {
+        for corners in [3usize, 4] {
+            let count = 3 * (corners - 2);
+            for mut code in 0..corners.pow(count as u32) {
+                let mut triangles = Vec::new();
+                let mut directed = [[0u8; 4]; 4];
+                for _ in 0..corners - 2 {
+                    let t: [usize; 3] = std::array::from_fn(|_| {
+                        let v = code % corners;
+                        code /= corners;
+                        v
+                    });
+                    for i in 0..3 {
+                        directed[t[i]][t[(i + 1) % 3]] += 1;
+                    }
+                    triangles.push(t);
+                }
+                let valid = (0..corners).all(|a| {
+                    (0..corners).all(|b| {
+                        let edges = directed[a][b];
+                        if a == b || a == (b + 1) % corners {
+                            edges == 0
+                        } else if b == (a + 1) % corners {
+                            edges == 1
+                        } else {
+                            edges == directed[b][a] && edges <= 1
+                        }
+                    })
+                });
+                assert_eq!(
+                    simple_face_boundary(corners, &triangles),
+                    valid,
+                    "{triangles:?}"
+                );
+            }
+        }
+    }
 }

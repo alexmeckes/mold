@@ -1,0 +1,134 @@
+{
+  "scope": "two archived source/reduced pairs; no reducer or speed benchmark",
+  "executor": "mesh-cli --reference; cpu_diagnostic read-only audits",
+  "archive": "benchmarks/mesh-deep-lod-assets-2026-10-31-evidence.tar.gz",
+  "archive_sha256": "1a0e9df5d25911933ecca46491aef56a5af17db43474030b28f4279ef333b12a",
+  "binary_sha256": "397ee80d3a427252fbfdd234db40abab8d429adb7a188cf044b900596fbfbb1e",
+  "importer_sha256": "786991d30ede2483415312d4e8f47afbe6e7c238402171f66800e54db48eb42d",
+  "review_limits": {
+    "minimum_triangle_shape": 0.2,
+    "minimum_triangle_angle_degrees": 7,
+    "maximum_triangle_edge_ratio": 8,
+    "maximum_sampled_distance": 0.05,
+    "maximum_sampled_normal_deviation_degrees": 45
+  },
+  "review_limit_origin": "new explicitly declared bounded screen; not original archived acceptance limits",
+  "assets": {
+    "curved_pod": {
+      "archive_members_sha256": {
+        "measured/curved_pod/source.json": "d1866ba1be9ed680ea8334513cf7ab0e03d6aff778319bf4e667b518fddd1d6d",
+        "measured/curved_pod/lod-75.json": "d1fd1652897a59362ce414882e2f415ec43757c950fa738ef7bd9c2f6bf0f1e4",
+        "measured/curved_pod/lod-75-quality.json": "8944009be7ce157e10784941f386e4e7dac628f9d85f41dd9854ed2d48d3b7c6",
+        "measured/curved_pod/policy.json": "6b3449b7a830f37372d4306f655a05a1e718e7dd5318c9f1753cfe623dea6fe4"
+      },
+      "native_roundtrip_exact": {
+        "source": {
+          "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+          "f32_scalars": 6486,
+          "vertices": 122,
+          "faces": 240,
+          "edges": 360,
+          "passed": true,
+          "input_json_sha256": "d1866ba1be9ed680ea8334513cf7ab0e03d6aff778319bf4e667b518fddd1d6d"
+        },
+        "candidate": {
+          "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+          "f32_scalars": 4866,
+          "vertices": 92,
+          "faces": 180,
+          "edges": 270,
+          "passed": true,
+          "input_json_sha256": "c6bb639314a57bd46379f31cd1025f029c9b37101a15b74ce17d04b9fb4bba56"
+        }
+      },
+      "exact_protected_audit": "pass",
+      "sampled_quality": "pass",
+      "represented_triangles": 180,
+      "intentional_damage_guard": "rejected_valid_uv_edit",
+      "intentional_damage": {
+        "vertex": 1,
+        "uv0_component_before": 0.0,
+        "uv0_component_after": 0.125
+      },
+      "camera": {
+        "world_center": [
+          -0.08500000000000008,
+          0.0,
+          0.011699999999999988
+        ],
+        "world_distance": 7.00418707177357,
+        "yaw": -0.9,
+        "pitch": 0.55,
+        "vertical_fov_degrees": 45,
+        "lighting": "unchanged viewer camera-relative studio",
+        "material": "unchanged viewer clay / authored normals / UV0 checker"
+      },
+      "inputs_unchanged": true,
+      "visual_outcome": "visible_regressions_need_surface_quality_work"
+    },
+    "hard_surface_housing": {
+      "archive_members_sha256": {
+        "measured/hard_surface_housing/source.json": "941562696ecd56a748a4b5d6f2d5daa8754001bc2c51c90a422b8e72a7205076",
+        "measured/hard_surface_housing/lod-75.json": "ab47cd74fea68fbd1ffa7f6c770d83be884577f38040faf8fa232e05c264614d",
+        "measured/hard_surface_housing/lod-75-quality.json": "726dc5221c1d1c724e3bb7ea61d3ebc44fafca22ece208ff70cedaf4f4d6b304",
+        "measured/hard_surface_housing/policy.json": "1b8609064d778f962bdae9f2b8205dd19147f8d535849bef1284fe6cf3195083"
+      },
+      "native_roundtrip_exact": {
+        "source": {
+          "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+          "f32_scalars": 8406,
+          "vertices": 218,
+          "faces": 240,
+          "edges": 456,
+          "passed": true,
+          "input_json_sha256": "941562696ecd56a748a4b5d6f2d5daa8754001bc2c51c90a422b8e72a7205076"
+        },
+        "candidate": {
+          "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+          "f32_scalars": 6510,
+          "vertices": 164,
+          "faces": 192,
+          "edges": 354,
+          "passed": true,
+          "input_json_sha256": "d39727206071446871f31f237481f14b80e30270739cf2d53f8bdf9756c184ed"
+        }
+      },
+      "exact_protected_audit": "pass",
+      "sampled_quality": "pass",
+      "represented_triangles": 324,
+      "intentional_damage_guard": "rejected_valid_uv_edit",
+      "intentional_damage": {
+        "vertex": 1,
+        "uv0_component_before": 0.0,
+        "uv0_component_after": 0.125
+      },
+      "camera": {
+        "world_center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "world_distance": 6.310092233874241,
+        "yaw": -0.9,
+        "pitch": 0.55,
+        "vertical_fov_degrees": 45,
+        "lighting": "unchanged viewer camera-relative studio",
+        "material": "unchanged viewer clay / authored normals / UV0 checker"
+      },
+      "inputs_unchanged": true,
+      "visual_outcome": "no_obvious_regression_in_reviewed_views"
+    }
+  },
+  "visual_review": "reviewed; separate findings in visual-review.json",
+  "gpu_checks": "not run",
+  "driver_corrections": [
+    {
+      "issue": "Raw f64 JSON parse equality rejected equivalent declared f32 decimal spellings",
+      "resolution": "Exact IEEE f32 bits compared only in declared represented fields; all other types/values exact; no geometry/tolerance changes"
+    },
+    {
+      "issue": "LOD archive result envelope was passed to PolyMesh importer",
+      "resolution": "Retain full envelope; import its mesh field unchanged"
+    }
+  ]
+}

@@ -14,9 +14,26 @@ pub struct Span {
     /// Cubic Bezier rotation controls, in radians about the path tangent.
     pub twist: [f32; 4],
 }
+/// Longitudinal sidewall material coordinates; geometry and cap UVs are unaffected.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SideVPolicy {
+    #[default]
+    ChordDistance,
+    StationIndex,
+}
+impl SideVPolicy {
+    pub fn is_default(&self) -> bool {
+        *self == Self::ChordDistance
+    }
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
+    #[serde(default, skip_serializing_if = "SideVPolicy::is_default")]
+    pub side_v_policy: SideVPolicy,
     /// Simple counterclockwise outer polygon, without a repeated closing point.
     pub profile: Vec<[f32; 2]>,
     /// Named holes, sampled and normalized clockwise by the owned profile machinery.
@@ -79,6 +96,7 @@ struct Station {
 /// profile perimeter and sampled centerline arclength, with a corner UV seam.
 pub fn build(params: &Params) -> Result<Output, ModelError> {
     let Params {
+        side_v_policy,
         profile,
         spans,
         holes,
@@ -260,8 +278,16 @@ pub fn build(params: &Params) -> Result<Output, ModelError> {
         let total = *perimeter.last().unwrap();
         let mut loop_faces = vec![];
         for i in 0..rings.len() - 1 {
-            let v0 = (stations[i].distance / length) as f32;
-            let v1 = (stations[i + 1].distance / length) as f32;
+            let (v0, v1) = match side_v_policy {
+                SideVPolicy::ChordDistance => (
+                    (stations[i].distance / length) as f32,
+                    (stations[i + 1].distance / length) as f32,
+                ),
+                SideVPolicy::StationIndex => (
+                    (i as f64 / (rings.len() - 1) as f64) as f32,
+                    ((i + 1) as f64 / (rings.len() - 1) as f64) as f32,
+                ),
+            };
             for j in range.clone() {
                 let n = if j + 1 == range.end {
                     range.start

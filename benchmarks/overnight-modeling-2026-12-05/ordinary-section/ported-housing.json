@@ -1,0 +1,102 @@
+{
+  "status": "passed",
+  "binary_sha256": "2eb1d6c890b050541c06c523f637a8e29b9aeed73796e007b276d0dda4a27d38",
+  "fixture_sha256": "677b886cc7fab8e44a19a4b5074a2fb744a71d517ba58e8f06cf89c2ffc7c4d5",
+  "scope": "ordinary read-only section; CPU exact solver; no performance claim",
+  "executors": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "section": {
+        "outer_corners": 5,
+        "holes": 1,
+        "hole_corners": 4,
+        "physical_area": 7.446673209865681,
+        "source_faces": 17,
+        "world_ring_error_bound": 1e-12,
+        "profile_frame_error_bound": 2e-12
+      },
+      "published_and_private_unchanged": true,
+      "checkpoint_bytes_including_receipts_unchanged": true,
+      "program_editable": true,
+      "original_token_published": true,
+      "consumed_and_discarded_rejected": true,
+      "replay_preserved": true,
+      "gasket": {
+        "poses": [
+          {
+            "thickness": 0.09375,
+            "expected_volume": 0.6981256134249076,
+            "actual_volume": 0.6981255658845744
+          },
+          {
+            "thickness": 0.125,
+            "expected_volume": 0.9308341512332101,
+            "actual_volume": 0.9308340878460992
+          }
+        ],
+        "topology": "closed annulus, chi=0",
+        "coordinate_space": "local plane frame"
+      }
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "section": {
+        "outer_corners": 5,
+        "holes": 1,
+        "hole_corners": 4,
+        "physical_area": 7.446673209865681,
+        "source_faces": 17,
+        "world_ring_error_bound": 1e-12,
+        "profile_frame_error_bound": 2e-12
+      },
+      "published_and_private_unchanged": true,
+      "checkpoint_bytes_including_receipts_unchanged": true,
+      "program_editable": true,
+      "original_token_published": true,
+      "consumed_and_discarded_rejected": true,
+      "replay_preserved": true,
+      "gasket": {
+        "poses": [
+          {
+            "thickness": 0.09375,
+            "expected_volume": 0.6981256134249076,
+            "actual_volume": 0.6981255658845744
+          },
+          {
+            "thickness": 0.125,
+            "expected_volume": 0.9308341512332101,
+            "actual_volume": 0.9308340878460992
+          }
+        ],
+        "topology": "closed annulus, chi=0",
+        "coordinate_space": "local plane frame"
+      }
+    }
+  },
+  "cpu_gpu_pairs": [
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 1309,
+      "vertices": 34,
+      "faces": 37,
+      "edges": 71,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 189,
+      "vertices": 18,
+      "faces": 11,
+      "edges": 27,
+      "passed": true
+    }
+  ]
+}

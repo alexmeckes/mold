@@ -1,0 +1,525 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-31",
+  "status": "verified_bounded_cpu_workflow",
+  "scope": "Additive LOD diagnostics, conservative feasibility and opt-in sampled quality assessment; no optimization or geometry-policy change.",
+  "executor": "CPU public model API and explicit reference JSONL; GPU not run",
+  "repository_head": "ed039b5f7271b9139d87ac46df22839d736c0513",
+  "working_tree": "Prior accepted uncommitted work preserved; source hashes identify this run.",
+  "cpu": "Apple M5 Pro",
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "source_sha256": {
+    "crates/mesh-model/src/game/derived.rs": "3d3ef608a974059e2a8668e082d9819f670263f44ac77a9ba4303fdd975fb495",
+    "crates/mesh-model/src/game/derived/quality.rs": "58b74d29effb4d122bb8ad1dccdb25d1349053e2a57f1afac5bacceaf5db788c",
+    "crates/mesh-model/src/game/derived/assessment.rs": "021f91658d0e3cb8fd71f5fd40abc00c3aa40757f344e055f878d4834d069a85",
+    "crates/mesh-model/tests/lod_assessment.rs": "39cdcb26013a45927effbed1548e51de1880f28e2939f3e6c38d2286618abea0",
+    "crates/mesh-model/tests/lod_diagnostics.rs": "a5b4245980d9eff190667feef2ad533154ff2987a7b4fb3502be3230f0d5c361",
+    "crates/mesh-cli/src/main.rs": "c5d73ed7c1b2d82958b7b52cd852c44811655eb233333ef2e11c2fe8019b445f",
+    "crates/mesh-cli/src/protocol.rs": "dbbc05938f8bfaf8a216dd590233c4037f980dcc55185c9b6add325f41d39315",
+    "crates/mesh-cli/src/agent_api.rs": "2d22c83a79f6dfe126111d5a2fdc79bcb0bd0687bc028886c75f4181d7c23133",
+    "crates/mesh-cli/src/capabilities.rs": "b39835f759b9fdc7eefc90fde8307ec2b88cd7096561c0ac6742aab63cbd0c1e",
+    "crates/mesh-cli/tests/cli.rs": "43359317328132dfa35683a6eb44ae65886c539f1696a84ab4cf0e5b40b42259",
+    "crates/mesh-document/src/schema.rs": "1eebaba30d420e539284e97a992cf157673bb97a7b442025133d6d4f02610eb9",
+    "crates/mesh-model/examples/deep_lod_assets.rs": "7584b081af6df7a901fd57171a303c6850d13bc3690c0afe209e53ce3343758f",
+    "crates/mesh-model/examples/deep_lod_assets/fixtures.rs": "bbab02a76a4d1a500af72d8af5bb86c678e46671b4fe7e65e76c2d7325759522",
+    "Cargo.lock": "f509c008e9a9b3aa3097d9e9b7ebc321b935cd4684d568f40f03d3b316e10eec",
+    "rust-toolchain.toml": "887f9be066a15585a2c583578e84b0fcb541126d81546276bad3d2ff00d61167"
+  },
+  "verification": {
+    "test_only_correction": "Initial isolated-vertex test expected validity; existing validator correctly rejects it. Corrected the assertion and reran assessment tests. Initial failure log retained; kernel unchanged.",
+    "focused_tests": {
+      "model-tests": 25,
+      "cli-tests": 2
+    },
+    "total_passed": 27,
+    "rustfmt_changed_files": "passed",
+    "documentation_links_and_json_examples": "passed",
+    "git_diff_check": "passed",
+    "full_workspace_tests": "not run",
+    "gpu_tests": "not run",
+    "native_replay": "not run; read-only API changes"
+  },
+  "commands": [
+    "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model -p mesh-cli --test lod_diagnostics --test lod_assessment --test lod_quality --test cli --no-run",
+    "Direct execution of fresh Cargo-built lod_diagnostics-e27ae25496d2e9e9 and lod_quality-277ae22ba20498ad under target/release/deps; see model-tests.log",
+    "rustc --edition=2024 -O --test crates/mesh-model/tests/lod_assessment.rs -L dependency=target/release/deps --extern mesh_model=target/release/deps/libmesh_model-c16319d061bd6437.rlib -o artifacts/local/lod-diagnostics-jyk_zbrp/lod-assessment-test",
+    "artifacts/local/lod-diagnostics-jyk_zbrp/lod-assessment-test",
+    "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-cli --test cli quality",
+    "rustc --edition=2024 -O crates/mesh-model/examples/deep_lod_assets.rs -L dependency=target/release/deps --extern mesh_model=target/release/deps/libmesh_model-c16319d061bd6437.rlib --extern serde=target/release/deps/libserde-6d1dc5c282c33ece.rlib --extern serde_json=target/release/deps/libserde_json-bd8505c9f1bff9b3.rlib -o artifacts/local/lod-diagnostics-jyk_zbrp/deep-lod-assets",
+    "artifacts/local/lod-diagnostics-jyk_zbrp/deep-lod-assets --out artifacts/local/lod-diagnostics-jyk_zbrp/workflow --maximum-sampled-distance 0.05 --maximum-sampled-normal-deviation-degrees 45",
+    "python3 artifacts/local/lod-diagnostics-jyk_zbrp/verify_workflow.py"
+  ],
+  "quality_threshold_scope": "Illustrative caller-authored 0.05 metre / 45 degree sampled limits for these fixtures, not defaults or universal production gates. Original reduction policies unchanged.",
+  "workflow": {
+    "baseline_archive": "benchmarks/mesh-deep-lod-assets-2026-10-31-evidence.tar.gz",
+    "baseline_sha256": "1a0e9df5d25911933ecca46491aef56a5af17db43474030b28f4279ef333b12a",
+    "all_six_outputs_identical_except_new_diagnostics": true,
+    "levels": [
+      {
+        "asset": "curved_pod",
+        "percent": 75,
+        "old_mesh_and_report_exact_except_new_diagnostics": true,
+        "sampled_quality_report_exact": true,
+        "protected_features_passed": true,
+        "target": 180,
+        "actual": 180,
+        "attempts": 30,
+        "diagnostics": {
+          "rejections": {
+            "displacement": 0,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "last_pass_rejections": {
+            "displacement": 0,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "passes": 30,
+          "last_pass_attempts": 1,
+          "last_pass_collapsed_edges": 1,
+          "protected_edge_skips": 1879,
+          "last_pass_protected_edge_skips": 59,
+          "budget_exhausted": false
+        },
+        "assessment": {
+          "actual_triangles": 180,
+          "distance_status": "pass",
+          "geometry_valid": true,
+          "method": "qem",
+          "normal_deviation_status": "pass",
+          "requested_triangles": 180,
+          "sampled_quality": "pass",
+          "target_reached": true
+        },
+        "maximum_sampled_distance": 0.04562621631958034,
+        "maximum_sampled_normal_deviation_degrees": 40.88623507860299
+      },
+      {
+        "asset": "curved_pod",
+        "percent": 50,
+        "old_mesh_and_report_exact_except_new_diagnostics": true,
+        "sampled_quality_report_exact": true,
+        "protected_features_passed": true,
+        "target": 120,
+        "actual": 120,
+        "attempts": 72,
+        "diagnostics": {
+          "rejections": {
+            "displacement": 12,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "last_pass_rejections": {
+            "displacement": 0,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "passes": 60,
+          "last_pass_attempts": 1,
+          "last_pass_collapsed_edges": 1,
+          "protected_edge_skips": 3622,
+          "last_pass_protected_edge_skips": 56,
+          "budget_exhausted": false
+        },
+        "assessment": {
+          "actual_triangles": 120,
+          "distance_status": "fail",
+          "geometry_valid": true,
+          "method": "qem",
+          "normal_deviation_status": "pass",
+          "requested_triangles": 120,
+          "sampled_quality": "fail",
+          "target_reached": true
+        },
+        "maximum_sampled_distance": 0.07764495594282964,
+        "maximum_sampled_normal_deviation_degrees": 41.04070478725714
+      },
+      {
+        "asset": "curved_pod",
+        "percent": 25,
+        "old_mesh_and_report_exact_except_new_diagnostics": true,
+        "sampled_quality_report_exact": true,
+        "protected_features_passed": true,
+        "target": 60,
+        "actual": 66,
+        "attempts": 554,
+        "diagnostics": {
+          "rejections": {
+            "displacement": 465,
+            "topology_link": 2,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "last_pass_rejections": {
+            "displacement": 273,
+            "topology_link": 2,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "passes": 88,
+          "last_pass_attempts": 275,
+          "last_pass_collapsed_edges": 0,
+          "protected_edge_skips": 5051,
+          "last_pass_protected_edge_skips": 44,
+          "budget_exhausted": false
+        },
+        "assessment": {
+          "actual_triangles": 66,
+          "distance_status": "fail",
+          "geometry_valid": true,
+          "method": "qem",
+          "normal_deviation_status": "fail",
+          "requested_triangles": 60,
+          "sampled_quality": "fail",
+          "target_reached": false
+        },
+        "maximum_sampled_distance": 0.14603575572800254,
+        "maximum_sampled_normal_deviation_degrees": 115.9387488353875
+      },
+      {
+        "asset": "hard_surface_housing",
+        "percent": 75,
+        "old_mesh_and_report_exact_except_new_diagnostics": true,
+        "sampled_quality_report_exact": true,
+        "protected_features_passed": true,
+        "target": 324,
+        "actual": 324,
+        "attempts": 846,
+        "diagnostics": {
+          "rejections": {
+            "displacement": 792,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "last_pass_rejections": {
+            "displacement": 20,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "passes": 54,
+          "last_pass_attempts": 21,
+          "last_pass_collapsed_edges": 1,
+          "protected_edge_skips": 16416,
+          "last_pass_protected_edge_skips": 304,
+          "budget_exhausted": false
+        },
+        "assessment": {
+          "actual_triangles": 324,
+          "distance_status": "pass",
+          "geometry_valid": true,
+          "method": "quad_aware",
+          "normal_deviation_status": "pass",
+          "requested_triangles": 324,
+          "sampled_quality": "pass",
+          "target_reached": true
+        },
+        "maximum_sampled_distance": 3.93370586206372e-08,
+        "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05
+      },
+      {
+        "asset": "hard_surface_housing",
+        "percent": 50,
+        "old_mesh_and_report_exact_except_new_diagnostics": true,
+        "sampled_quality_report_exact": true,
+        "protected_features_passed": true,
+        "target": 216,
+        "actual": 296,
+        "attempts": 1169,
+        "diagnostics": {
+          "rejections": {
+            "displacement": 1101,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "last_pass_rejections": {
+            "displacement": 94,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "passes": 69,
+          "last_pass_attempts": 94,
+          "last_pass_collapsed_edges": 0,
+          "protected_edge_skips": 20976,
+          "last_pass_protected_edge_skips": 304,
+          "budget_exhausted": false
+        },
+        "assessment": {
+          "actual_triangles": 296,
+          "distance_status": "pass",
+          "geometry_valid": true,
+          "method": "quad_aware",
+          "normal_deviation_status": "pass",
+          "requested_triangles": 216,
+          "sampled_quality": "pass",
+          "target_reached": false
+        },
+        "maximum_sampled_distance": 3.93370586206372e-08,
+        "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05
+      },
+      {
+        "asset": "hard_surface_housing",
+        "percent": 25,
+        "old_mesh_and_report_exact_except_new_diagnostics": true,
+        "sampled_quality_report_exact": true,
+        "protected_features_passed": true,
+        "target": 108,
+        "actual": 296,
+        "attempts": 1169,
+        "diagnostics": {
+          "rejections": {
+            "displacement": 1101,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "last_pass_rejections": {
+            "displacement": 94,
+            "topology_link": 0,
+            "orientation": 0,
+            "contact_intersection": 0,
+            "validation": 0,
+            "target_undershoot": 0,
+            "no_progress": 0
+          },
+          "passes": 69,
+          "last_pass_attempts": 94,
+          "last_pass_collapsed_edges": 0,
+          "protected_edge_skips": 20976,
+          "last_pass_protected_edge_skips": 304,
+          "budget_exhausted": false
+        },
+        "assessment": {
+          "actual_triangles": 296,
+          "distance_status": "pass",
+          "geometry_valid": true,
+          "method": "quad_aware",
+          "normal_deviation_status": "pass",
+          "requested_triangles": 108,
+          "sampled_quality": "pass",
+          "target_reached": false
+        },
+        "maximum_sampled_distance": 3.93370586206372e-08,
+        "maximum_sampled_normal_deviation_degrees": 3.796921493523276e-05
+      }
+    ]
+  },
+  "feasibility": {
+    "curved_pod": {
+      "excluded_uncertain_protected_vertices": 0,
+      "floor_unavailable_reasons": [],
+      "method": "qem",
+      "necessary_triangle_floor": 20,
+      "no_initially_eligible_edges": false,
+      "persistent_protected_vertices": 12,
+      "protected_vertices": 12,
+      "source_triangles": 240,
+      "targets": [
+        {
+          "proof": null,
+          "requested_triangles": 180,
+          "status": "not_proven_impossible"
+        },
+        {
+          "proof": null,
+          "requested_triangles": 120,
+          "status": "not_proven_impossible"
+        },
+        {
+          "proof": null,
+          "requested_triangles": 60,
+          "status": "not_proven_impossible"
+        }
+      ],
+      "topology": {
+        "closed": true,
+        "connected": true,
+        "distinct_triangles": true,
+        "euler_characteristic_two": true,
+        "no_isolated_vertices": true,
+        "nonempty": true,
+        "one_cycle_vertex_links": true,
+        "oriented": true
+      }
+    },
+    "hard_surface_housing": {
+      "excluded_uncertain_protected_vertices": 0,
+      "floor_unavailable_reasons": [],
+      "method": "quad_aware",
+      "necessary_triangle_floor": 236,
+      "no_initially_eligible_edges": false,
+      "persistent_protected_vertices": 120,
+      "protected_vertices": 120,
+      "source_triangles": 432,
+      "targets": [
+        {
+          "proof": null,
+          "requested_triangles": 324,
+          "status": "not_proven_impossible"
+        },
+        {
+          "proof": "below_persistent_protected_vertex_floor",
+          "requested_triangles": 216,
+          "status": "impossible"
+        },
+        {
+          "proof": "below_persistent_protected_vertex_floor",
+          "requested_triangles": 108,
+          "status": "impossible"
+        }
+      ],
+      "topology": {
+        "closed": true,
+        "connected": true,
+        "distinct_triangles": true,
+        "euler_characteristic_two": true,
+        "no_isolated_vertices": true,
+        "nonempty": true,
+        "one_cycle_vertex_links": true,
+        "oriented": true
+      }
+    }
+  },
+  "source_policies": {
+    "curved_pod": {
+      "assessment_options": {
+        "maximum_sampled_distance": 0.05,
+        "maximum_sampled_normal_deviation_degrees": 45.0,
+        "quality": {
+          "hotspot_limit": 16,
+          "max_samples_per_direction": 4096,
+          "max_triangle_tests": 2000000
+        }
+      },
+      "executor": "cpu_model_public_api",
+      "levels_independent_from_original": true,
+      "lod_options": {
+        "attribute_weight": 1.0,
+        "feature_weight": 1.0,
+        "method": "qem",
+        "near_equal_relative": 1e-06
+      },
+      "max_error": 0.4120109975337982,
+      "max_error_scope": "original cluster vertex displacement; not surface Hausdorff",
+      "protections": "unchanged built-in boundary, seam, crease, material/shading and UV/color discontinuity pins",
+      "quality_options": {
+        "hotspot_limit": 16,
+        "max_samples_per_direction": 4096,
+        "max_triangle_tests": 2000000
+      },
+      "shape_comparison_scope": "sampled_not_certified",
+      "source_specification": "240 triangles; ten 12-sided elliptical rings plus two poles; asymmetric tapered canister with a gently bent axis; smooth shading, one cylindrical UV0 meridian seam, continuous UV1 and vertex-color accent; no crease or material boundary",
+      "target_percent_of_original": [
+        75,
+        50,
+        25
+      ],
+      "target_rounding": "floor(original_triangles*percent/100)",
+      "targets": [
+        180,
+        120,
+        60
+      ]
+    },
+    "hard_surface_housing": {
+      "assessment_options": {
+        "maximum_sampled_distance": 0.05,
+        "maximum_sampled_normal_deviation_degrees": 45.0,
+        "quality": {
+          "hotspot_limit": 16,
+          "max_samples_per_direction": 4096,
+          "max_triangle_tests": 2000000
+        }
+      },
+      "executor": "cpu_model_public_api",
+      "levels_independent_from_original": true,
+      "lod_options": {
+        "attribute_weight": 1.0,
+        "feature_weight": 1.0,
+        "method": "quad_aware",
+        "near_equal_relative": 1e-06
+      },
+      "max_error": 0.3711819052696228,
+      "max_error_scope": "original cluster vertex displacement; not surface Hausdorff",
+      "protections": "unchanged built-in boundary, seam, crease, material/shading and UV/color discontinuity pins",
+      "quality_options": {
+        "hotspot_limit": 16,
+        "max_samples_per_direction": 4096,
+        "max_triangle_tests": 2000000
+      },
+      "shape_comparison_scope": "sampled_not_certified",
+      "source_specification": "432 triangles from 192 logical quads and 48 cap triangles; seven axial stations, 8 chamfer-profile corners subdivided 3 times, two coplanar inset cap rings; authored crease/UV island boundaries, three materials, continuous UV1 and per-material colors",
+      "target_percent_of_original": [
+        75,
+        50,
+        25
+      ],
+      "target_rounding": "floor(original_triangles*percent/100)",
+      "targets": [
+        324,
+        216,
+        108
+      ]
+    }
+  },
+  "limitations": [
+    "Quality pass is finite sampled evidence, not Hausdorff or rendered appearance certification.",
+    "Impossible is a necessary-condition proof; not_proven_impossible never promises a reachable target.",
+    "Protected floor excludes potentially transient attribute-only pins.",
+    "Rejections count first failure under existing guard order, not independent reasons for every candidate.",
+    "Midpoint retains legacy behavior without per-placement diagnostics; older serialized QualityLod values may omit diagnostics.",
+    "No performance or GPU scaling claim."
+  ],
+  "evidence_archive": {
+    "path": "benchmarks/mesh-lod-diagnostics-2026-10-31-evidence.tar.gz",
+    "sha256": "97f370bc40bc2dce1b6be34d58c95a18f59551854b711e87b37afcc5751fad93",
+    "bytes": 308355
+  },
+  "binary_sha256": {
+    "target/release/mesh-cli": "139cc3e54c9af11d0d4100c53e33ab021abb6d5c9b7db6d2db1d98ea6dd9d784",
+    "artifacts/local/lod-diagnostics-jyk_zbrp/deep-lod-assets": "a8fd0ee22d0fb7eb53a99cc6cddd651f04abe489097b897dbe2c132bf84b6079",
+    "target/release/deps/libmesh_model-c16319d061bd6437.rlib": "03e4dca7f47db74d9b34fc82c25b46137dcca5a447da3b9abb55bc3078e1e232",
+    "artifacts/local/lod-diagnostics-jyk_zbrp/lod-assessment-test": "7755a329cf681875b106db54887366eb826839f55b3daea753ac33c577a0485b"
+  }
+}

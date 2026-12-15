@@ -1,0 +1,463 @@
+{
+  "scope": "Untimed disclosed v7 workflow replay; no agent speed claim.",
+  "binary_sha256": "af4bf87ac5a45ee36fa0bf9cc4922a234d2143a9e07188fece2ed35c0bc5a17c",
+  "grader_sha256": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+  "runs": {
+    "reference": {
+      "handwheel": {
+        "same_document": true,
+        "revision_delta": 1,
+        "drawing_changes": {
+          "changed": true,
+          "total_changes": 4,
+          "returned_changes": 4,
+          "changes": [
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "holes",
+                0,
+                "points",
+                0,
+                0,
+                "scale"
+              ],
+              "old": 0.8660254037844387,
+              "new": 0.7071067811865476
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "holes",
+                0,
+                "points",
+                0,
+                1,
+                "scale"
+              ],
+              "old": 0.49999999999999994,
+              "new": 0.7071067811865475
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "holes",
+                0,
+                "points",
+                7,
+                0,
+                "scale"
+              ],
+              "old": 0.8660254037844387,
+              "new": 0.7071067811865476
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "holes",
+                0,
+                "points",
+                7,
+                1,
+                "scale"
+              ],
+              "old": 0.49999999999999994,
+              "new": 0.7071067811865475
+            }
+          ],
+          "truncated": false,
+          "before_sha256": "04c2b2856dd227439979c012b2294cf1802a2deed9d46c0f5bfd09e869c61d27",
+          "after_sha256": "6f0ee08e15947b5e2312f934ea7f0d7f57a0a2b219ca7e3663fc80bc4fd2fcec"
+        },
+        "backend": "explicit-reference",
+        "adapter": null,
+        "initial": {
+          "passed": true,
+          "receipt_checked": true,
+          "second_process_export": true,
+          "contacts": 0,
+          "obj_sha256": "770bda7e75fc308b2c1118beec9f887041a88fc21c47e744cbdf982abbeb47eb",
+          "triangles": 152
+        },
+        "revised": {
+          "passed": true,
+          "receipt_checked": true,
+          "second_process_export": true,
+          "contacts": 0,
+          "obj_sha256": "e35f29a6e0f3ec194ee84a0cfd3da7be3e883c65fcd4fda62163e7804ca24429",
+          "triangles": 152
+        }
+      },
+      "impeller": {
+        "same_document": true,
+        "revision_delta": 1,
+        "drawing_changes": {
+          "changed": true,
+          "total_changes": 8,
+          "returned_changes": 8,
+          "changes": [
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                8,
+                0
+              ],
+              "old": -0.09899494936611666,
+              "new": -0.024378415782721097
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                8,
+                1
+              ],
+              "old": -0.24041630560342614,
+              "new": -0.25885457856473154
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                9,
+                0
+              ],
+              "old": 0.24041630560342617,
+              "new": 0.2009679343545065
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                9,
+                1
+              ],
+              "old": 0.09899494936611662,
+              "new": 0.16496026600755337
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                10,
+                0
+              ],
+              "old": 0.09899494936611666,
+              "new": 0.024378415782721097
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                10,
+                1
+              ],
+              "old": 0.24041630560342614,
+              "new": 0.25885457856473154
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                11,
+                0
+              ],
+              "old": -0.24041630560342617,
+              "new": -0.2009679343545065
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                11,
+                1
+              ],
+              "old": -0.09899494936611662,
+              "new": -0.16496026600755337
+            }
+          ],
+          "truncated": false,
+          "before_sha256": "cdd799419d3ed886c0b392614f17ea316aebbd253a38dcb2091cc939b0687b0a",
+          "after_sha256": "e2c540ac7a031b39aaee6773c9c177d62d1dcbdb54a41d3966ac315073c602a8"
+        },
+        "backend": "explicit-reference",
+        "adapter": null,
+        "initial": {
+          "passed": true,
+          "receipt_checked": true,
+          "second_process_export": true,
+          "contacts": 0,
+          "obj_sha256": "048216bfe0d44adb02b2b330bf82fa2e4ac8d424d20954e6e0980b865f11d079",
+          "triangles": 36
+        },
+        "revised": {
+          "passed": true,
+          "receipt_checked": true,
+          "second_process_export": true,
+          "contacts": 0,
+          "obj_sha256": "7b23127073a28a54c9ab3924af9844bf01ced634c5290856a6f132a44342663e",
+          "triangles": 36
+        }
+      }
+    },
+    "metal": {
+      "handwheel": {
+        "same_document": true,
+        "revision_delta": 1,
+        "drawing_changes": {
+          "changed": true,
+          "total_changes": 4,
+          "returned_changes": 4,
+          "changes": [
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "holes",
+                0,
+                "points",
+                0,
+                0,
+                "scale"
+              ],
+              "old": 0.8660254037844387,
+              "new": 0.7071067811865476
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "holes",
+                0,
+                "points",
+                0,
+                1,
+                "scale"
+              ],
+              "old": 0.49999999999999994,
+              "new": 0.7071067811865475
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "holes",
+                0,
+                "points",
+                7,
+                0,
+                "scale"
+              ],
+              "old": 0.8660254037844387,
+              "new": 0.7071067811865476
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "holes",
+                0,
+                "points",
+                7,
+                1,
+                "scale"
+              ],
+              "old": 0.49999999999999994,
+              "new": 0.7071067811865475
+            }
+          ],
+          "truncated": false,
+          "before_sha256": "04c2b2856dd227439979c012b2294cf1802a2deed9d46c0f5bfd09e869c61d27",
+          "after_sha256": "6f0ee08e15947b5e2312f934ea7f0d7f57a0a2b219ca7e3663fc80bc4fd2fcec"
+        },
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "initial": {
+          "passed": true,
+          "receipt_checked": true,
+          "second_process_export": true,
+          "contacts": 0,
+          "obj_sha256": "770bda7e75fc308b2c1118beec9f887041a88fc21c47e744cbdf982abbeb47eb",
+          "triangles": 152
+        },
+        "revised": {
+          "passed": true,
+          "receipt_checked": true,
+          "second_process_export": true,
+          "contacts": 0,
+          "obj_sha256": "e35f29a6e0f3ec194ee84a0cfd3da7be3e883c65fcd4fda62163e7804ca24429",
+          "triangles": 152
+        }
+      },
+      "impeller": {
+        "same_document": true,
+        "revision_delta": 1,
+        "drawing_changes": {
+          "changed": true,
+          "total_changes": 8,
+          "returned_changes": 8,
+          "changes": [
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                8,
+                0
+              ],
+              "old": -0.09899494936611666,
+              "new": -0.024378415782721097
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                8,
+                1
+              ],
+              "old": -0.24041630560342614,
+              "new": -0.25885457856473154
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                9,
+                0
+              ],
+              "old": 0.24041630560342617,
+              "new": 0.2009679343545065
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                9,
+                1
+              ],
+              "old": 0.09899494936611662,
+              "new": 0.16496026600755337
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                10,
+                0
+              ],
+              "old": 0.09899494936611666,
+              "new": 0.024378415782721097
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                10,
+                1
+              ],
+              "old": 0.24041630560342614,
+              "new": 0.25885457856473154
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                11,
+                0
+              ],
+              "old": -0.24041630560342617,
+              "new": -0.2009679343545065
+            },
+            {
+              "kind": "replaced",
+              "old_present": true,
+              "new_present": true,
+              "path": [
+                "positions",
+                11,
+                1
+              ],
+              "old": -0.09899494936611662,
+              "new": -0.16496026600755337
+            }
+          ],
+          "truncated": false,
+          "before_sha256": "cdd799419d3ed886c0b392614f17ea316aebbd253a38dcb2091cc939b0687b0a",
+          "after_sha256": "e2c540ac7a031b39aaee6773c9c177d62d1dcbdb54a41d3966ac315073c602a8"
+        },
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "initial": {
+          "passed": true,
+          "receipt_checked": true,
+          "second_process_export": true,
+          "contacts": 0,
+          "obj_sha256": "048216bfe0d44adb02b2b330bf82fa2e4ac8d424d20954e6e0980b865f11d079",
+          "triangles": 36
+        },
+        "revised": {
+          "passed": true,
+          "receipt_checked": true,
+          "second_process_export": true,
+          "contacts": 0,
+          "obj_sha256": "7b23127073a28a54c9ab3924af9844bf01ced634c5290856a6f132a44342663e",
+          "triangles": 36
+        }
+      }
+    }
+  }
+}

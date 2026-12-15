@@ -15,6 +15,57 @@ pub struct PreciseMeshV1 {
     pub next_id: u64,
 }
 
+/// Compare all finite mesh payload bits, excluding only the allocator high-water mark.
+/// Returns `None` for nonfinite payloads; callers needing serializer equality must
+/// retain their original serialization path for that unsupported domain. This does
+/// not validate geometry. Numeric IDs, corner/ring order and channel presence count.
+pub fn finite_bits_equal_ignoring_allocator(a: &PreciseMeshV1, b: &PreciseMeshV1) -> Option<bool> {
+    fn finite(mesh: &PreciseMeshV1) -> bool {
+        // Exhaustive patterns force review if any serializable payload grows.
+        let PreciseMeshV1 {
+            game_attributes,
+            vertices,
+            faces,
+            edges,
+            next_id: _,
+        } = mesh;
+        let game::Attributes { colors, uv1 } = game_attributes;
+        vertices.values().flatten().all(|x| x.is_finite())
+            && faces.values().all(|face| {
+                let PolyFace {
+                    quad_diagonal: _,
+                    shading: _,
+                    vertices: _,
+                    corner_uvs,
+                    material: _,
+                    hole_starts: _,
+                    hole_names: _,
+                } = face;
+                corner_uvs.iter().flatten().all(|x| x.is_finite())
+            })
+            && edges.values().all(|edge| {
+                let PolyEdge {
+                    vertices: _,
+                    seam: _,
+                    crease,
+                } = edge;
+                crease.is_finite()
+            })
+            && colors.values().flatten().flatten().all(|x| x.is_finite())
+            && uv1.values().flatten().flatten().all(|x| x.is_finite())
+    }
+    if !finite(a) || !finite(b) {
+        return None;
+    }
+    Some(
+        a.vertices.keys().eq(b.vertices.keys())
+            && reconstruction::field_bits_equal(a, b)
+            && a.vertices
+                .iter()
+                .all(|(id, p)| p.map(f64::to_bits) == b.vertices[id].map(f64::to_bits)),
+    )
+}
+
 impl Default for PreciseMeshV1 {
     fn default() -> Self {
         Self {
@@ -188,7 +239,7 @@ pub mod fairing;
 pub mod influence;
 pub mod placement;
 pub mod profile_solid;
-mod profile_triangulation;
+pub(crate) mod profile_triangulation;
 mod quad;
 pub mod queries;
 pub mod reconstruction;
@@ -263,6 +314,10 @@ pub(crate) fn triangles(mesh: &PreciseMeshV1) -> Result<Vec<PreciseTriangle>, Mo
     Ok(out)
 }
 pub fn validate(mesh: &PreciseMeshV1) -> Result<(), ModelError> {
+    validated_triangles(mesh).map(drop)
+}
+
+fn validated_triangles(mesh: &PreciseMeshV1) -> Result<Vec<PreciseTriangle>, ModelError> {
     mesh.game_attributes.validate_faces(&mesh.faces)?;
     if mesh.vertices.len() > 100000 || mesh.faces.len() > 100000 {
         return Err(unsupported("100000 entity budget"));
@@ -318,17 +373,35 @@ pub fn validate(mesh: &PreciseMeshV1) -> Result<(), ModelError> {
     if wanted != found {
         return Err(invalid("edge table does not match polygon boundaries"));
     }
+    #[derive(Default)]
+    struct Fan {
+        faces: Vec<FaceId>,
+        links: Vec<(FaceId, FaceId)>,
+        boundary_edges: usize,
+    }
+    let mut fans = BTreeMap::<VertexId, Fan>::new();
     let mut incidence: BTreeMap<[VertexId; 2], Vec<(FaceId, VertexId, VertexId)>> = BTreeMap::new();
     for (&id, f) in &mesh.faces {
+        for &v in &f.vertices {
+            fans.entry(v).or_default().faces.push(id);
+        }
         for (a, b) in f.boundary_corner_pairs()? {
             let (a, b) = (f.vertices[a], f.vertices[b]);
             incidence.entry(key([a, b])).or_default().push((id, a, b));
         }
     }
-    for owners in incidence.values() {
+    for (pair, owners) in incidence {
         match owners.as_slice() {
-            [_] => (),
-            [(_, a, b), (_, c, d)] if a == d && b == c => (),
+            [_] => {
+                for v in pair {
+                    fans.get_mut(&v).unwrap().boundary_edges += 1;
+                }
+            }
+            [(left, a, b), (right, c, d)] if a == d && b == c => {
+                for v in pair {
+                    fans.get_mut(&v).unwrap().links.push((*left, *right));
+                }
+            }
             _ => {
                 return Err(invalid(
                     "precise faces require oriented manifold edge incidence",
@@ -336,34 +409,18 @@ pub fn validate(mesh: &PreciseMeshV1) -> Result<(), ModelError> {
             }
         }
     }
-    for &v in mesh.vertices.keys() {
-        let incident = mesh
-            .faces
-            .iter()
-            .filter_map(|(&id, f)| f.vertices.contains(&v).then_some(id))
-            .collect::<BTreeSet<_>>();
-        if incident.is_empty() {
-            continue;
-        }
-        let mut adjacency: BTreeMap<FaceId, Vec<FaceId>> = BTreeMap::new();
-        let mut boundary_count = 0;
-        for (pair, owners) in &incidence {
-            if !pair.contains(&v) {
-                continue;
-            }
-            match owners.as_slice() {
-                [_] => boundary_count += 1,
-                [(a, _, _), (b, _, _)] => {
-                    adjacency.entry(*a).or_default().push(*b);
-                    adjacency.entry(*b).or_default().push(*a);
-                }
-                _ => unreachable!(),
-            }
-        }
-        if boundary_count != 0 && boundary_count != 2 {
+    // Only vertices belonging to faces have a fan. Isolated precise vertices
+    // remain valid. The ordered map preserves the prior first-error order.
+    for fan in fans.into_values() {
+        if fan.boundary_edges != 0 && fan.boundary_edges != 2 {
             return Err(invalid("precise vertex boundary fan branches"));
         }
-        let mut pending = vec![*incident.first().unwrap()];
+        let mut adjacency = BTreeMap::<FaceId, Vec<FaceId>>::new();
+        for (a, b) in fan.links {
+            adjacency.entry(a).or_default().push(b);
+            adjacency.entry(b).or_default().push(a);
+        }
+        let mut pending = vec![fan.faces[0]];
         let mut visited = BTreeSet::new();
         while let Some(f) = pending.pop() {
             if visited.insert(f)
@@ -372,18 +429,27 @@ pub fn validate(mesh: &PreciseMeshV1) -> Result<(), ModelError> {
                 pending.extend(next);
             }
         }
-        if visited != incident {
+        // Face connectivity was checked above. Each face contributes once per
+        // vertex and every link joins two members of that same incident set.
+        if visited.len() != fan.faces.len() {
             return Err(invalid(
                 "precise vertex incident faces do not form a connected fan",
             ));
         }
     }
     let ts = triangles(mesh)?;
-    spatial::reject_precise_triangles(mesh, &ts)
+    spatial::reject_precise_triangles(mesh, &ts)?;
+    Ok(ts)
 }
 pub fn validate_plan(plan: &PreciseOperationPlanV1) -> Result<(), ModelError> {
+    validate_plan_triangles(plan).map(drop)
+}
+
+fn validate_plan_triangles(
+    plan: &PreciseOperationPlanV1,
+) -> Result<Vec<PreciseTriangle>, ModelError> {
     validate(&plan.source)?;
-    validate(&plan.topology)?;
+    let ideal = validated_triangles(&plan.topology)?;
     for check in &plan.geometry_checks {
         if let PreciseGeometryCheckV1::UnionPlacement { check } = check {
             cutting::union::check_binding(plan, check)?;
@@ -553,17 +619,18 @@ pub fn validate_plan(plan: &PreciseOperationPlanV1) -> Result<(), ModelError> {
             ));
         }
     }
-    Ok(())
+    Ok(ideal)
 }
 pub fn publish(
     plan: &PreciseOperationPlanV1,
     outputs: &[PreciseResidualPairV1],
 ) -> Result<PreciseMeshV1, ModelError> {
-    validate_plan(plan)?;
+    let ideal_triangles = validate_plan_triangles(plan)?;
     if outputs.len() != plan.positions.len() {
         return Err(invalid("precise executor result count mismatch"));
     }
     let mut mesh = plan.topology.clone();
+    let mut exact_positions = true;
     for (r, &q) in plan.positions.iter().zip(outputs) {
         let p = decode_residual_pair(r.anchor, q);
         if q.iter().flatten().any(|x| !x.is_finite())
@@ -581,15 +648,23 @@ pub fn publish(
                 r.max_error
             )));
         }
-        mesh.vertices.insert(r.vertex, p);
+        let target = mesh.vertices.get_mut(&r.vertex).expect("validated recipe vertex");
+        exact_positions &= target.map(f64::to_bits) == p.map(f64::to_bits);
+        *target = p;
     }
-    validate(&mesh)?;
-    dimensional::geometry_checks(&plan.geometry_checks, &mesh)?;
+    // The private clone differs only at decoded recipe positions. Exact bit
+    // agreement (including signed zero) preserves the validated topology,
+    // contact result, triangle diagonals and every requested geometry check.
+    let changed_triangles = if exact_positions {
+        None
+    } else {
+        let triangles = validated_triangles(&mesh)?;
+        dimensional::geometry_checks(&plan.geometry_checks, &mesh)?;
+        Some(triangles)
+    };
     dimensional::publication_audit(plan, &mesh)?;
-    for ((_, ids, ideal), (_, actual_ids, actual)) in triangles(&plan.topology)?
-        .into_iter()
-        .zip(triangles(&mesh)?)
-    {
+    let actual_triangles = changed_triangles.as_deref().unwrap_or(&ideal_triangles);
+    for ((_, ids, ideal), (_, actual_ids, actual)) in ideal_triangles.iter().zip(actual_triangles) {
         if ids != actual_ids
             || dot(
                 cross(sub(ideal[1], ideal[0]), sub(ideal[2], ideal[0])),
@@ -696,6 +771,41 @@ mod tests {
         mesh
     }
     #[test]
+    fn indexed_precise_fans_keep_isolated_vertices_and_topology_diagnostics() {
+        fn from_triangles(triangles: &[[usize; 3]]) -> PreciseMeshV1 {
+            let mut mesh = PolyMesh::default();
+            let vertices = [
+                [0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.],
+                [-1., 0., 0.], [0., -1., 0.], [0., 0., -1.],
+            ].map(|point| add_vertex(&mut mesh, point).unwrap());
+            for triangle in triangles {
+                add_face(
+                    &mut mesh, triangle.map(|i| vertices[i]).to_vec(), vec![[0.; 2]; 3], 0,
+                ).unwrap();
+            }
+            rebuild_edges(&mut mesh).unwrap();
+            PreciseMeshV1::from(&mesh)
+        }
+        fn reason(mesh: &PreciseMeshV1) -> String {
+            match validate(mesh) {
+                Err(ModelError::Invalid(text)) => text,
+                other => panic!("expected invalid precise topology, got {other:?}"),
+            }
+        }
+        let tetra = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+        validate(&from_triangles(&[])).unwrap();
+        validate(&from_triangles(&[[0, 1, 2]])).unwrap();
+        validate(&from_triangles(&tetra)).unwrap();
+        let mut two = tetra.to_vec();
+        two.extend([[0, 4, 5], [0, 6, 4], [0, 5, 6], [4, 6, 5]]);
+        assert_eq!(reason(&from_triangles(&two)),
+            "precise vertex incident faces do not form a connected fan");
+        assert_eq!(reason(&from_triangles(&[[0, 1, 2], [0, 4, 5]])),
+            "precise vertex boundary fan branches");
+        assert_eq!(reason(&from_triangles(&[[0, 1, 2], [0, 1, 3], [0, 4, 5]])),
+            "precise faces require oriented manifold edge incidence");
+    }
+    #[test]
     fn canonical_geometry_survives_below_world_f32_spacing() {
         let mesh = small_triangle();
         assert_eq!(
@@ -797,6 +907,63 @@ mod tests {
         plan.provenance.insert(FaceId(999), vec![FaceId(4)]);
         assert!(validate_plan(&plan).is_err());
     }
+    #[test]
+    fn precise_publication_checks_actual_sub_f32_contact_and_accepts_a_real_gap() {
+        let gap = 2f64.powi(-40);
+        let mut source = PolyMesh::default();
+        for z in [0., gap as f32] {
+            let ids = [[0., 0., z], [1., 0., z], [0., 1., z]]
+                .map(|p| crate::add_vertex(&mut source, p).unwrap());
+            crate::add_face(&mut source, ids.to_vec(), vec![[0.; 2]; 3], 0).unwrap();
+        }
+        crate::rebuild_edges(&mut source).unwrap();
+        let mut source = PreciseMeshV1::from(&source);
+        // A genuinely authored sub-binary32 ordinate on both sheets.
+        for p in source.vertices.values_mut() {
+            p[2] += 1.;
+        }
+        let ids = source.faces.values().last().unwrap().vertices.clone();
+        let plan = PreciseOperationPlanV1 {
+            topology: source.clone(),
+            positions: ids
+                .iter()
+                .map(|&vertex| PrecisePositionRecipeV1 {
+                    vertex,
+                    anchor_vertex: vertex,
+                    anchor: source.vertices[&vertex],
+                    target: source.vertices[&vertex],
+                    residual: [0.; 3],
+                    offset: [0.; 3],
+                    max_error: 2. * gap,
+                })
+                .collect(),
+            source,
+            authored_anchors: BTreeMap::new(),
+            geometry_checks: vec![],
+            audit: None,
+            output_roles: BTreeMap::new(),
+            edge_roles: BTreeMap::new(),
+            vertex_roles: BTreeMap::new(),
+            provenance: BTreeMap::new(),
+        };
+        let outputs = |z: f64| vec![[[0., 0., z as f32], [0.; 3]]; 3];
+        let same = publish(&plan, &outputs(0.)).unwrap();
+        assert_eq!(same, plan.topology);
+        let separated = publish(&plan, &outputs(-gap / 2.)).unwrap();
+        assert_eq!(separated.vertices[&ids[0]][2], 1. + gap / 2.);
+        let contact = publish(&plan, &outputs(-gap)).unwrap_err();
+        assert!(
+            matches!(contact, ModelError::Intersection { .. }),
+            "{contact:?}"
+        );
+        let mismatch = publish(&plan, &outputs(4. * gap)).unwrap_err();
+        assert!(
+            mismatch
+                .to_string()
+                .contains("dimension-relative placement bound")
+        );
+    }
+
     #[test]
     fn finite_operands_with_overflowing_two_sum_reject_before_publication() {
         let source = small_triangle();

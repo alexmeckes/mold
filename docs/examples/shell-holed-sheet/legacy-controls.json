@@ -1,0 +1,270 @@
+{
+  "explicit-reference": {
+    "straight": {
+      "one_face": {
+        "diagnostic": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "code": "unsupported_operation",
+            "condition": "shell requires faces without polygon holes; triangulate holes first",
+            "operation": {
+              "kind": "shell_finish",
+              "parameters": {
+                "faces": [
+                  13
+                ],
+                "params": {
+                  "material": 7,
+                  "rim": {
+                    "kind": "straight"
+                  },
+                  "thickness": 0.25
+                }
+              }
+            },
+            "operation_index": 0
+          },
+          "code": "program_failed",
+          "condition": "step_execution_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "case"
+        },
+        "error": "construction program Some(\"case\"): step_execution_failed",
+        "ok": false,
+        "revision": 0
+      },
+      "triangulated": {
+        "volume": 9.249999999999996,
+        "expected_volume": 9.25,
+        "faces": 40,
+        "holed_faces": 0,
+        "euler": -2
+      }
+    },
+    "chamfer": {
+      "one_face": {
+        "diagnostic": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "code": "unsupported_operation",
+            "condition": "shell requires faces without polygon holes; triangulate holes first",
+            "operation": {
+              "kind": "shell_finish",
+              "parameters": {
+                "faces": [
+                  13
+                ],
+                "params": {
+                  "material": 7,
+                  "rim": {
+                    "kind": "chamfer",
+                    "width": 0.0625
+                  },
+                  "thickness": 0.25
+                }
+              }
+            },
+            "operation_index": 0
+          },
+          "code": "program_failed",
+          "condition": "step_execution_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "case"
+        },
+        "error": "construction program Some(\"case\"): step_execution_failed",
+        "ok": false,
+        "revision": 0
+      },
+      "triangulated": {
+        "volume": 9.108723958333334,
+        "expected_volume": 9.108723958333332,
+        "faces": 64,
+        "holed_faces": 0,
+        "euler": -2
+      }
+    },
+    "round": {
+      "one_face": {
+        "diagnostic": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "code": "unsupported_operation",
+            "condition": "shell requires faces without polygon holes; triangulate holes first",
+            "operation": {
+              "kind": "shell_finish",
+              "parameters": {
+                "faces": [
+                  13
+                ],
+                "params": {
+                  "material": 7,
+                  "rim": {
+                    "kind": "round",
+                    "segments": 3,
+                    "width": 0.0625
+                  },
+                  "thickness": 0.25
+                }
+              }
+            },
+            "operation_index": 0
+          },
+          "code": "program_failed",
+          "condition": "step_execution_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "case"
+        },
+        "error": "construction program Some(\"case\"): step_execution_failed",
+        "ok": false,
+        "revision": 0
+      },
+      "triangulated": {
+        "volume": 9.179449065138408,
+        "expected_volume": 9.179449202211078,
+        "faces": 112,
+        "holed_faces": 0,
+        "euler": -2
+      }
+    }
+  },
+  "wgpu recipe construction + CPU logical planning/validation": {
+    "straight": {
+      "one_face": {
+        "diagnostic": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "code": "unsupported_operation",
+            "condition": "shell requires faces without polygon holes; triangulate holes first",
+            "operation": {
+              "kind": "shell_finish",
+              "parameters": {
+                "faces": [
+                  13
+                ],
+                "params": {
+                  "material": 7,
+                  "rim": {
+                    "kind": "straight"
+                  },
+                  "thickness": 0.25
+                }
+              }
+            },
+            "operation_index": 0
+          },
+          "code": "program_failed",
+          "condition": "step_execution_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "case"
+        },
+        "error": "construction program Some(\"case\"): step_execution_failed",
+        "ok": false,
+        "revision": 0
+      },
+      "triangulated": {
+        "volume": 9.249999999999996,
+        "expected_volume": 9.25,
+        "faces": 40,
+        "holed_faces": 0,
+        "euler": -2
+      }
+    },
+    "chamfer": {
+      "one_face": {
+        "diagnostic": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "code": "unsupported_operation",
+            "condition": "shell requires faces without polygon holes; triangulate holes first",
+            "operation": {
+              "kind": "shell_finish",
+              "parameters": {
+                "faces": [
+                  13
+                ],
+                "params": {
+                  "material": 7,
+                  "rim": {
+                    "kind": "chamfer",
+                    "width": 0.0625
+                  },
+                  "thickness": 0.25
+                }
+              }
+            },
+            "operation_index": 0
+          },
+          "code": "program_failed",
+          "condition": "step_execution_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "case"
+        },
+        "error": "construction program Some(\"case\"): step_execution_failed",
+        "ok": false,
+        "revision": 0
+      },
+      "triangulated": {
+        "volume": 9.108723958333334,
+        "expected_volume": 9.108723958333332,
+        "faces": 64,
+        "holed_faces": 0,
+        "euler": -2
+      }
+    },
+    "round": {
+      "one_face": {
+        "diagnostic": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "code": "unsupported_operation",
+            "condition": "shell requires faces without polygon holes; triangulate holes first",
+            "operation": {
+              "kind": "shell_finish",
+              "parameters": {
+                "faces": [
+                  13
+                ],
+                "params": {
+                  "material": 7,
+                  "rim": {
+                    "kind": "round",
+                    "segments": 3,
+                    "width": 0.0625
+                  },
+                  "thickness": 0.25
+                }
+              }
+            },
+            "operation_index": 0
+          },
+          "code": "program_failed",
+          "condition": "step_execution_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "case"
+        },
+        "error": "construction program Some(\"case\"): step_execution_failed",
+        "ok": false,
+        "revision": 0
+      },
+      "triangulated": {
+        "volume": 9.179449065138408,
+        "expected_volume": 9.179449202211078,
+        "faces": 112,
+        "holed_faces": 0,
+        "euler": -2
+      }
+    }
+  }
+}

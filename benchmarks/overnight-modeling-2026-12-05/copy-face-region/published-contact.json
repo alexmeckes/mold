@@ -1,0 +1,82 @@
+{
+  "explicit-reference/crossing": {
+    "intended_gaps": [
+      "-9/67108864",
+      "-17/268435456",
+      "-9/67108864"
+    ],
+    "represented_gaps": [
+      "-3/134217728",
+      "13/268435456",
+      "-3/134217728"
+    ],
+    "reported": "published contact rejected",
+    "diagnostic": "operation 0: geometric intersections: [IntersectionDiagnostic { faces: [FaceId(228), FaceId(260)], triangles: [100, 105], kind: NonCoplanarContact }]"
+  },
+  "explicit-reference/above": {
+    "intended_gaps": [
+      "55/67108864",
+      "239/268435456",
+      "55/67108864"
+    ],
+    "represented_gaps": [
+      "125/134217728",
+      "269/268435456",
+      "125/134217728"
+    ],
+    "reported": "separated displacement accepted"
+  },
+  "explicit-reference/below": {
+    "intended_gaps": [
+      "-73/67108864",
+      "-273/268435456",
+      "-73/67108864"
+    ],
+    "represented_gaps": [
+      "-131/134217728",
+      "-243/268435456",
+      "-131/134217728"
+    ],
+    "reported": "separated displacement accepted"
+  },
+  "wgpu recipe construction + CPU logical planning/validation/crossing": {
+    "intended_gaps": [
+      "-9/67108864",
+      "-17/268435456",
+      "-9/67108864"
+    ],
+    "represented_gaps": [
+      "-3/134217728",
+      "13/268435456",
+      "-3/134217728"
+    ],
+    "reported": "published contact rejected",
+    "diagnostic": "operation 0: geometric intersections: [IntersectionDiagnostic { faces: [FaceId(228), FaceId(260)], triangles: [100, 105], kind: NonCoplanarContact }]"
+  },
+  "wgpu recipe construction + CPU logical planning/validation/above": {
+    "intended_gaps": [
+      "55/67108864",
+      "239/268435456",
+      "55/67108864"
+    ],
+    "represented_gaps": [
+      "125/134217728",
+      "269/268435456",
+      "125/134217728"
+    ],
+    "reported": "separated displacement accepted"
+  },
+  "wgpu recipe construction + CPU logical planning/validation/below": {
+    "intended_gaps": [
+      "-73/67108864",
+      "-273/268435456",
+      "-73/67108864"
+    ],
+    "represented_gaps": [
+      "-131/134217728",
+      "-243/268435456",
+      "-131/134217728"
+    ],
+    "reported": "separated displacement accepted"
+  }
+}

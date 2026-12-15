@@ -1,0 +1,47 @@
+{
+  "driver": "scripts/review_superellipse_bezel.py",
+  "cli_sha256": "3b5fcf47d409b8f5d869fb53fd7dfe3e9bea11531f071cf49ca0a754f4431e00",
+  "identical_bezel_meshes": true,
+  "reports": {
+    "reference": {
+      "executor": "explicit-reference",
+      "width": 1.625,
+      "height": 1.15625,
+      "thickness": 0.09375,
+      "opening_diameter": 1.1,
+      "fixed_opening_vertices": 64,
+      "minimum_lens_rim_to_aperture_edge_clearance": 0.0497592180953808,
+      "local_diagonal_xy": {
+        "2": [
+          0.5745242834091187,
+          0.408796101808548
+        ],
+        "4": [
+          0.6832283139228821,
+          0.48614323139190674
+        ]
+      },
+      "save_reopen_reedit": true
+    },
+    "wgpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "width": 1.625,
+      "height": 1.15625,
+      "thickness": 0.09375,
+      "opening_diameter": 1.1,
+      "fixed_opening_vertices": 64,
+      "minimum_lens_rim_to_aperture_edge_clearance": 0.0497592180953808,
+      "local_diagonal_xy": {
+        "2": [
+          0.5745242834091187,
+          0.408796101808548
+        ],
+        "4": [
+          0.6832283139228821,
+          0.48614323139190674
+        ]
+      },
+      "save_reopen_reedit": true
+    }
+  }
+}

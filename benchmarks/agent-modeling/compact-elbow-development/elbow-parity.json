@@ -1,0 +1,299 @@
+{
+  "driver": "scripts/benchmark_compact_responses.py",
+  "binary_sha256": "ec52cb5bc63ca09ccdc809c142cc54418f3697cc51d68f1e0acf7005315a06c3",
+  "seed": "seed-135.mesh.json",
+  "seed_sha256": "9452e537b53807f4542d76a8377c213478a554df07ca32d221d2232869316d1e",
+  "wire_bytes_include_newline": true,
+  "topology_goal": {
+    "vertices": 416,
+    "edges": 1184,
+    "faces": 770,
+    "components": 1,
+    "closed_components": 1
+  },
+  "timing_policy": "single run diagnostic, no performance conclusion",
+  "resident_latency": {
+    "executor": "explicit-reference",
+    "units": "milliseconds",
+    "method": "one resident process, one warmup per mode, six measured pairs in alternating order, seed reloaded outside measurement; total is the three request round trips through JSON decode",
+    "samples": {
+      "full": [
+        {
+          "discovery": 72.89245799999833,
+          "prepare": 961.4199160000042,
+          "commit": 66.91320800000256,
+          "total": 1101.225582000005
+        },
+        {
+          "discovery": 63.46008299999539,
+          "prepare": 898.8449999999943,
+          "commit": 65.39637499999884,
+          "total": 1027.7014579999886
+        },
+        {
+          "discovery": 59.41079200000132,
+          "prepare": 950.1408749999953,
+          "commit": 62.51095800000428,
+          "total": 1072.062625000001
+        },
+        {
+          "discovery": 63.849541999999815,
+          "prepare": 878.5750410000048,
+          "commit": 57.00487499999696,
+          "total": 999.4294580000017
+        },
+        {
+          "discovery": 65.63391600000301,
+          "prepare": 967.9018750000025,
+          "commit": 65.51875000000251,
+          "total": 1099.054541000008
+        },
+        {
+          "discovery": 60.96220800000651,
+          "prepare": 939.5703340000025,
+          "commit": 74.40237499999824,
+          "total": 1074.9349170000073
+        }
+      ],
+      "compact": [
+        {
+          "discovery": 2.335750000000303,
+          "prepare": 927.2080000000003,
+          "commit": 65.09012499999756,
+          "total": 994.6338749999982
+        },
+        {
+          "discovery": 3.8097500000020545,
+          "prepare": 863.0596250000053,
+          "commit": 56.44500000000363,
+          "total": 923.3143750000111
+        },
+        {
+          "discovery": 2.2094999999993092,
+          "prepare": 911.2887080000007,
+          "commit": 46.3686249999995,
+          "total": 959.8668329999995
+        },
+        {
+          "discovery": 3.635250000002088,
+          "prepare": 865.9052080000009,
+          "commit": 46.569750000003296,
+          "total": 916.1102080000063
+        },
+        {
+          "discovery": 2.7645420000013132,
+          "prepare": 852.5248750000003,
+          "commit": 52.96420900000243,
+          "total": 908.253626000004
+        },
+        {
+          "discovery": 2.780875000006233,
+          "prepare": 937.5715410000041,
+          "commit": 49.85462500000182,
+          "total": 990.2070410000122
+        }
+      ]
+    },
+    "median": {
+      "full": {
+        "discovery": 63.654812499997604,
+        "prepare": 944.8556044999989,
+        "commit": 65.45756250000068,
+        "total": 1073.4987710000041
+      },
+      "compact": {
+        "discovery": 2.7727085000037732,
+        "prepare": 888.5969580000008,
+        "commit": 51.40941700000212,
+        "total": 941.5906040000052
+      }
+    }
+  },
+  "backends_mesh_exact": true,
+  "reports": {
+    "reference": {
+      "full": {
+        "executor": "explicit-reference",
+        "detail": "default_full",
+        "discovery": {
+          "response_bytes": 208488,
+          "elapsed_seconds": 0.07433220900000004
+        },
+        "prepare": {
+          "response_bytes": 700895,
+          "elapsed_seconds": 0.9760833329999996
+        },
+        "commit": {
+          "response_bytes": 363304,
+          "elapsed_seconds": 0.07519433300000022
+        },
+        "replay_prepare": {
+          "response_bytes": 416889,
+          "elapsed_seconds": 0.03160295800000057
+        },
+        "geometry": {
+          "angle": 90,
+          "stations": 13,
+          "inlet": [
+            0.5,
+            0.0,
+            0.0
+          ],
+          "outlet": [
+            0.0,
+            0.5,
+            0.0
+          ],
+          "maximum_section_radius_error": {
+            "outer_walls": 3.037678916739672e-08,
+            "hole_walls.bore": 3.551435186210927e-08
+          }
+        },
+        "fixed_inlet_vertices": 32,
+        "continuous_bore_probe_clear": true,
+        "replay_stale_discard_reopen_passed": true,
+        "failed_goal_and_stale_token_rejected": true,
+        "committed_state": "reference-full/committed.mesh.json",
+        "committed_state_sha256": "c9386e882b60cb73a8faef6d488b19f48a8a6272f8c19b0aac0737d53825f642"
+      },
+      "compact": {
+        "executor": "explicit-reference",
+        "detail": "compact",
+        "discovery": {
+          "response_bytes": 2905,
+          "elapsed_seconds": 0.012402250000000947
+        },
+        "prepare": {
+          "response_bytes": 2774,
+          "elapsed_seconds": 0.8363569169999998
+        },
+        "commit": {
+          "response_bytes": 2773,
+          "elapsed_seconds": 0.05288758399999871
+        },
+        "replay_prepare": {
+          "response_bytes": 2765,
+          "elapsed_seconds": 0.0015532500000006166
+        },
+        "geometry": {
+          "angle": 90,
+          "stations": 13,
+          "inlet": [
+            0.5,
+            0.0,
+            0.0
+          ],
+          "outlet": [
+            0.0,
+            0.5,
+            0.0
+          ],
+          "maximum_section_radius_error": {
+            "outer_walls": 3.037678916739672e-08,
+            "hole_walls.bore": 3.551435186210927e-08
+          }
+        },
+        "fixed_inlet_vertices": 32,
+        "continuous_bore_probe_clear": true,
+        "replay_stale_discard_reopen_passed": true,
+        "failed_goal_and_stale_token_rejected": true,
+        "committed_state": "reference-compact/committed.mesh.json",
+        "committed_state_sha256": "c9386e882b60cb73a8faef6d488b19f48a8a6272f8c19b0aac0737d53825f642"
+      },
+      "native_state_identical": true,
+      "mesh_identical": true
+    },
+    "wgpu": {
+      "full": {
+        "executor": "wgpu recipe construction + CPU logical planning/validation",
+        "detail": "default_full",
+        "discovery": {
+          "response_bytes": 208488,
+          "elapsed_seconds": 0.11269324999999952
+        },
+        "prepare": {
+          "response_bytes": 701095,
+          "elapsed_seconds": 0.9161142089999998
+        },
+        "commit": {
+          "response_bytes": 363544,
+          "elapsed_seconds": 0.061093457999998435
+        },
+        "replay_prepare": {
+          "response_bytes": 416889,
+          "elapsed_seconds": 0.02847799999999978
+        },
+        "geometry": {
+          "angle": 90,
+          "stations": 13,
+          "inlet": [
+            0.5,
+            0.0,
+            0.0
+          ],
+          "outlet": [
+            0.0,
+            0.5,
+            0.0
+          ],
+          "maximum_section_radius_error": {
+            "outer_walls": 3.037678916739672e-08,
+            "hole_walls.bore": 3.551435186210927e-08
+          }
+        },
+        "fixed_inlet_vertices": 32,
+        "continuous_bore_probe_clear": true,
+        "replay_stale_discard_reopen_passed": true,
+        "failed_goal_and_stale_token_rejected": true,
+        "committed_state": "wgpu-full/committed.mesh.json",
+        "committed_state_sha256": "310f28ad3df6e6e244dd1bbc5df6e3c4589d98b15145efd35a8c575576b8230e"
+      },
+      "compact": {
+        "executor": "wgpu recipe construction + CPU logical planning/validation",
+        "detail": "compact",
+        "discovery": {
+          "response_bytes": 2905,
+          "elapsed_seconds": 0.049147292000000675
+        },
+        "prepare": {
+          "response_bytes": 2774,
+          "elapsed_seconds": 0.8926720830000008
+        },
+        "commit": {
+          "response_bytes": 2813,
+          "elapsed_seconds": 0.04815654200000097
+        },
+        "replay_prepare": {
+          "response_bytes": 2765,
+          "elapsed_seconds": 0.0011302089999993825
+        },
+        "geometry": {
+          "angle": 90,
+          "stations": 13,
+          "inlet": [
+            0.5,
+            0.0,
+            0.0
+          ],
+          "outlet": [
+            0.0,
+            0.5,
+            0.0
+          ],
+          "maximum_section_radius_error": {
+            "outer_walls": 3.037678916739672e-08,
+            "hole_walls.bore": 3.551435186210927e-08
+          }
+        },
+        "fixed_inlet_vertices": 32,
+        "continuous_bore_probe_clear": true,
+        "replay_stale_discard_reopen_passed": true,
+        "failed_goal_and_stale_token_rejected": true,
+        "committed_state": "wgpu-compact/committed.mesh.json",
+        "committed_state_sha256": "310f28ad3df6e6e244dd1bbc5df6e3c4589d98b15145efd35a8c575576b8230e"
+      },
+      "native_state_identical": true,
+      "mesh_identical": true
+    }
+  }
+}

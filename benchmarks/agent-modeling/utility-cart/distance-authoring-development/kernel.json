@@ -1,0 +1,91 @@
+{
+  "stages": {
+    "initial": {
+      "elapsed_seconds": 36.791,
+      "passed": true,
+      "usage": {
+        "started_utc": "2026-11-05T20:32:56.624Z",
+        "tool_calls": 5,
+        "model": "gpt-6.1-sol",
+        "reasoning": "medium",
+        "tokens": {
+          "input_tokens": 182903,
+          "cached_input_tokens": 167552,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 1335,
+          "reasoning_output_tokens": 114,
+          "total_tokens": 184238
+        },
+        "submitted_utc": "2026-11-05T20:33:33.220Z",
+        "elapsed_seconds": 36.791,
+        "tool_wait_seconds": 8.131
+      },
+      "geometry": {
+        "passed": true,
+        "drawn_pieces": 7,
+        "triangles": 84
+      },
+      "reopened_geometry": {
+        "passed": true,
+        "drawn_pieces": 7,
+        "triangles": 84
+      },
+      "same_reopened_oriented_triangles": true,
+      "hashes": {
+        "model.mesh.json": "2ce4eb0f74af4cd8fdeb882d86b31e4a8cc5c819b5a0ce6c56932355590b56ab",
+        "model.glb": "ba2ecfaca99a8dfa787565d319fe7fd2178073c13ff9d7efd3c61cce5a7fdaab",
+        "initial-supervisor.glb": "ba2ecfaca99a8dfa787565d319fe7fd2178073c13ff9d7efd3c61cce5a7fdaab"
+      },
+      "charged_seconds": 36.791
+    },
+    "edit": {
+      "elapsed_seconds": 19.553,
+      "passed": true,
+      "usage": {
+        "started_utc": "2026-11-05T20:34:28.017Z",
+        "tool_calls": 2,
+        "model": "gpt-6.1-sol",
+        "reasoning": "medium",
+        "tokens": {
+          "input_tokens": 120903,
+          "cached_input_tokens": 119296,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 778,
+          "reasoning_output_tokens": 11,
+          "total_tokens": 121681
+        },
+        "submitted_utc": "2026-11-05T20:34:47.570Z",
+        "elapsed_seconds": 19.553,
+        "tool_wait_seconds": 3.236
+      },
+      "geometry": {
+        "passed": true,
+        "drawn_pieces": 7,
+        "triangles": 84
+      },
+      "reopened_geometry": {
+        "passed": true,
+        "drawn_pieces": 7,
+        "triangles": 84
+      },
+      "same_reopened_oriented_triangles": true,
+      "hashes": {
+        "model.mesh.json": "3aebb24b5096089dcb878882fc3a94e0ac057e2f36cf2fd57f9008bf2fcfcafb",
+        "model.glb": "af5f5de649ad15f16f1c080db4b6077ce0607883889271e510ce6805c6c5c7f9",
+        "edit-supervisor.glb": "af5f5de649ad15f16f1c080db4b6077ce0607883889271e510ce6805c6c5c7f9"
+      },
+      "input_hash_preserved": true,
+      "charged_seconds": 19.553
+    }
+  },
+  "native_source_observations": [
+    {
+      "id": "2c3cdfe0d98b191f12915477854409c2",
+      "revision": 1
+    },
+    {
+      "id": "2c3cdfe0d98b191f12915477854409c2",
+      "revision": 2
+    }
+  ]
+}

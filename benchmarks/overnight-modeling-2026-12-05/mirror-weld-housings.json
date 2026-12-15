@@ -1,0 +1,231 @@
+{
+  "status": "passed",
+  "binary_sha256": "b161fd00d4c578cc10211a2d1caf5d61bdd10b187ca56f7616608d5d688a9223",
+  "fixture_sha256": "0a5c0fcc067af8755c72b05fad12fdecf1960fb6a5acf3027397e44a95d78e0e",
+  "scope": "ordinary axis-aligned mirror weld of explicit seam; closed chamfer-roof block, no hollow shell or performance claim",
+  "executors": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "poses": [
+        {
+          "offset": 0,
+          "reach": 1,
+          "vertices": 16,
+          "edges": 26,
+          "faces": 12,
+          "boundary_edges": 0,
+          "components": 1,
+          "euler_characteristic": 2,
+          "signed_volume": 1.984375,
+          "expected_volume": 1.984375,
+          "exact_coordinate_symmetry": true,
+          "exact_plane_seam_vertices": 4
+        },
+        {
+          "offset": 0.125,
+          "reach": 1.25,
+          "vertices": 16,
+          "edges": 26,
+          "faces": 12,
+          "boundary_edges": 0,
+          "components": 1,
+          "euler_characteristic": 2,
+          "signed_volume": 2.234375,
+          "expected_volume": 2.234375,
+          "exact_coordinate_symmetry": true,
+          "exact_plane_seam_vertices": 4
+        }
+      ],
+      "preview_discard": true,
+      "replay": true,
+      "unrounded_plane_atomic_rejection": true,
+      "undo_redo": true,
+      "native_reopen_exact": true,
+      "old_reader_error": {
+        "code": "document_error",
+        "condition_excerpt": "unknown variant `mirror_weld`",
+        "ok": false
+      }
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "poses": [
+        {
+          "offset": 0,
+          "reach": 1,
+          "vertices": 16,
+          "edges": 26,
+          "faces": 12,
+          "boundary_edges": 0,
+          "components": 1,
+          "euler_characteristic": 2,
+          "signed_volume": 1.984375,
+          "expected_volume": 1.984375,
+          "exact_coordinate_symmetry": true,
+          "exact_plane_seam_vertices": 4
+        },
+        {
+          "offset": 0.125,
+          "reach": 1.25,
+          "vertices": 16,
+          "edges": 26,
+          "faces": 12,
+          "boundary_edges": 0,
+          "components": 1,
+          "euler_characteristic": 2,
+          "signed_volume": 2.234375,
+          "expected_volume": 2.234375,
+          "exact_coordinate_symmetry": true,
+          "exact_plane_seam_vertices": 4
+        }
+      ],
+      "preview_discard": true,
+      "replay": true,
+      "unrounded_plane_atomic_rejection": true,
+      "undo_redo": true,
+      "native_reopen_exact": true,
+      "old_reader_error": {
+        "code": "document_error",
+        "condition_excerpt": "unknown variant `mirror_weld`",
+        "ok": false
+      }
+    }
+  },
+  "cpu_gpu_pairs": [
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 178,
+      "vertices": 16,
+      "faces": 12,
+      "edges": 26,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 178,
+      "vertices": 16,
+      "faces": 12,
+      "edges": 26,
+      "passed": true
+    }
+  ],
+  "six_tapered_housings": {
+    "explicit-reference/x/positive": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "explicit-reference/x/negative": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "explicit-reference/y/positive": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "explicit-reference/y/negative": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "explicit-reference/z/positive": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "explicit-reference/z/negative": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "wgpu recipe construction + CPU logical planning/validation/x/positive": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "wgpu recipe construction + CPU logical planning/validation/x/negative": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "wgpu recipe construction + CPU logical planning/validation/y/positive": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "wgpu recipe construction + CPU logical planning/validation/y/negative": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "wgpu recipe construction + CPU logical planning/validation/z/positive": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    },
+    "wgpu recipe construction + CPU logical planning/validation/z/negative": {
+      "vertices": 15,
+      "edges": 25,
+      "faces": 12,
+      "shared_seam_edges": 5,
+      "paired_face_rings": 6,
+      "expected_volume": 3.9143880208333335,
+      "observed_volume": 3.9143880208333335
+    }
+  },
+  "example_jsonl_requests": 5
+}

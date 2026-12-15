@@ -1,0 +1,233 @@
+{
+  "arms": {
+    "a": "unprompted",
+    "b": "hint",
+    "c": "Blender"
+  },
+  "groups": [
+    {
+      "a": {
+        "first": 22.030994,
+        "total": 26.31266,
+        "elapsed": 26.31266,
+        "first_passed": 4,
+        "attempts": 2,
+        "retries": 0,
+        "failed_runs": 0,
+        "execution": 0.39272799999999997,
+        "python_source_tokens": 350,
+        "second": 4.281666,
+        "second_passed": 4
+      },
+      "b": {
+        "first": 16.151288,
+        "total": 20.606562,
+        "elapsed": 20.606562,
+        "first_passed": 4,
+        "attempts": 2,
+        "retries": 0,
+        "failed_runs": 0,
+        "execution": 0.632958,
+        "python_source_tokens": 368,
+        "second": 4.455274,
+        "second_passed": 4
+      },
+      "c": {
+        "first": 10.882734,
+        "total": 16.574841,
+        "elapsed": 16.574841,
+        "first_passed": 4,
+        "attempts": 2,
+        "retries": 0,
+        "failed_runs": 0,
+        "execution": 0.944284,
+        "python_source_tokens": 564,
+        "second": 5.692107,
+        "second_passed": 4
+      }
+    },
+    {
+      "a": {
+        "first": 20.571406,
+        "total": 25.093035999999998,
+        "elapsed": 25.093035999999998,
+        "first_passed": 4,
+        "attempts": 3,
+        "retries": 1,
+        "failed_runs": 1,
+        "execution": 0.44811100000000004,
+        "python_source_tokens": 350,
+        "second": 4.52163,
+        "second_passed": 4
+      },
+      "b": {
+        "first": 15.442368,
+        "total": 23.650699,
+        "elapsed": 23.650699,
+        "first_passed": 4,
+        "attempts": 3,
+        "retries": 1,
+        "failed_runs": 0,
+        "execution": 0.624758,
+        "python_source_tokens": 414,
+        "second": 8.208331,
+        "second_passed": 4
+      },
+      "c": {
+        "first": 11.710286,
+        "total": 16.693887,
+        "elapsed": 16.693887,
+        "first_passed": 4,
+        "attempts": 2,
+        "retries": 0,
+        "failed_runs": 0,
+        "execution": 1.609564,
+        "python_source_tokens": 660,
+        "second": 4.983601,
+        "second_passed": 4
+      }
+    },
+    {
+      "a": {
+        "first": 25.98262,
+        "total": 34.667595,
+        "elapsed": 34.667595,
+        "first_passed": 4,
+        "attempts": 3,
+        "retries": 1,
+        "failed_runs": 1,
+        "execution": 0.353254,
+        "python_source_tokens": 318,
+        "second": 8.684975,
+        "second_passed": 4
+      },
+      "b": {
+        "first": 15.169252,
+        "total": 19.615947,
+        "elapsed": 19.615947,
+        "first_passed": 4,
+        "attempts": 3,
+        "retries": 1,
+        "failed_runs": 0,
+        "execution": 0.5333600000000001,
+        "python_source_tokens": 304,
+        "second": 4.446695,
+        "second_passed": 4
+      },
+      "c": {
+        "first": 10.741291,
+        "total": 16.49969,
+        "elapsed": 16.49969,
+        "first_passed": 4,
+        "attempts": 2,
+        "retries": 0,
+        "failed_runs": 0,
+        "execution": 1.4157959999999998,
+        "python_source_tokens": 588,
+        "second": 5.758399,
+        "second_passed": 4
+      }
+    },
+    {
+      "a": {
+        "first": 25.882878,
+        "total": 30.643247000000002,
+        "elapsed": 30.643247000000002,
+        "first_passed": 4,
+        "attempts": 2,
+        "retries": 0,
+        "failed_runs": 0,
+        "execution": 0.367467,
+        "python_source_tokens": 420,
+        "second": 4.760369,
+        "second_passed": 4
+      },
+      "b": {
+        "first": 17.414276,
+        "total": 22.318835,
+        "elapsed": 22.318835,
+        "first_passed": 4,
+        "attempts": 2,
+        "retries": 0,
+        "failed_runs": 0,
+        "execution": 0.593458,
+        "python_source_tokens": 322,
+        "second": 4.904559,
+        "second_passed": 4
+      },
+      "c": {
+        "first": 11.391654,
+        "total": 18.284249000000003,
+        "elapsed": 18.284249000000003,
+        "first_passed": 4,
+        "attempts": 2,
+        "retries": 0,
+        "failed_runs": 0,
+        "execution": 2.0749519999999997,
+        "python_source_tokens": 648,
+        "second": 6.892595,
+        "second_passed": 4
+      }
+    }
+  ],
+  "totals": {
+    "a": {
+      "first": 94.467898,
+      "total": 116.716538,
+      "elapsed": 116.716538,
+      "first_passed": 16,
+      "attempts": 10,
+      "retries": 2,
+      "failed_runs": 2,
+      "execution": 1.56156,
+      "python_source_tokens": 1438,
+      "second": 22.248639999999998,
+      "second_passed": 16
+    },
+    "b": {
+      "first": 64.17718400000001,
+      "total": 86.192043,
+      "elapsed": 86.192043,
+      "first_passed": 16,
+      "attempts": 10,
+      "retries": 2,
+      "failed_runs": 0,
+      "execution": 2.3845340000000004,
+      "python_source_tokens": 1408,
+      "second": 22.014859,
+      "second_passed": 16
+    },
+    "c": {
+      "first": 44.725965,
+      "total": 68.052667,
+      "elapsed": 68.052667,
+      "first_passed": 16,
+      "attempts": 8,
+      "retries": 0,
+      "failed_runs": 0,
+      "execution": 6.044595999999999,
+      "python_source_tokens": 2460,
+      "second": 23.326702,
+      "second_passed": 16
+    }
+  },
+  "median_paired_ratios": {
+    "a_over_b": {
+      "first": 1.42517086144874,
+      "second": 0.9658169856004484,
+      "total": 1.3249419180798563
+    },
+    "a_over_c": {
+      "first": 2.1482450684355614,
+      "second": 0.8297564282153655,
+      "total": 1.6317214479042934
+    },
+    "b_over_c": {
+      "first": 1.4481788805576277,
+      "second": 0.7774605813817888,
+      "total": 1.2319512616291188
+    }
+  },
+  "model_tokens": null,
+  "all_tool_calls": null
+}

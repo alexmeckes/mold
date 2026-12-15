@@ -1,0 +1,359 @@
+[
+  {
+    "command": "define_part",
+    "name": "deck",
+    "program": {
+      "version": 1,
+      "parameters": {
+        "length": {
+          "value": 6.0,
+          "min": 4.0,
+          "max": 9.0
+        }
+      },
+      "steps": [
+        {
+          "name": "route",
+          "action": {
+            "kind": "define_clothoid",
+            "start": [
+              0,
+              0,
+              0
+            ],
+            "start_direction": [
+              1,
+              0,
+              0
+            ],
+            "normal": [
+              0,
+              0,
+              1
+            ],
+            "length": {
+              "parameter": "length"
+            },
+            "start_curvature": 0.1,
+            "end_curvature": 0.1,
+            "segments": 48
+          }
+        },
+        {
+          "name": "section",
+          "action": {
+            "kind": "define_profile",
+            "outer": {
+              "kind": "rectangle",
+              "center": [
+                0,
+                0
+              ],
+              "size": [
+                1.2,
+                0.12
+              ]
+            },
+            "holes": []
+          }
+        },
+        {
+          "name": "surface",
+          "action": {
+            "kind": "sweep_path_resources",
+            "path": "route",
+            "profile": "section",
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "station_frames": "analytic_clothoid",
+            "capped": true,
+            "material": 0
+          }
+        }
+      ]
+    }
+  },
+  {
+    "command": "define_part",
+    "name": "handrail",
+    "program": {
+      "version": 1,
+      "parameters": {
+        "length": {
+          "value": 6.0,
+          "min": 4.0,
+          "max": 9.0
+        }
+      },
+      "steps": [
+        {
+          "name": "route",
+          "action": {
+            "kind": "define_clothoid",
+            "start": [
+              0,
+              0,
+              0
+            ],
+            "start_direction": [
+              1,
+              0,
+              0
+            ],
+            "normal": [
+              0,
+              0,
+              1
+            ],
+            "length": {
+              "parameter": "length"
+            },
+            "start_curvature": 0.1,
+            "end_curvature": 0.1,
+            "segments": 48
+          }
+        },
+        {
+          "name": "section",
+          "action": {
+            "kind": "define_profile",
+            "outer": {
+              "kind": "rectangle",
+              "center": [
+                0.55,
+                1.1
+              ],
+              "size": [
+                0.24,
+                0.12
+              ]
+            },
+            "holes": []
+          }
+        },
+        {
+          "name": "surface",
+          "action": {
+            "kind": "sweep_path_resources",
+            "path": "route",
+            "profile": "section",
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "station_frames": "analytic_clothoid",
+            "capped": true,
+            "material": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "command": "define_part",
+    "name": "post",
+    "program": {
+      "version": 1,
+      "parameters": {},
+      "steps": [
+        {
+          "name": "upright",
+          "action": {
+            "kind": "box",
+            "size": [
+              0.07,
+              0.07,
+              1.1
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "command": "set_instances",
+    "instances": [
+      {
+        "name": "deck",
+        "part": "deck",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "handrail",
+        "part": "handrail",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "set_patterns",
+    "patterns": [
+      {
+        "name": "uprights",
+        "part": "post",
+        "base_frame": {
+          "translation": [
+            0,
+            0.55,
+            0.55
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        },
+        "tolerance": 1e-06,
+        "pattern": {
+          "kind": "path",
+          "resource": {
+            "part": "deck",
+            "name": "route",
+            "kind": "clothoid"
+          },
+          "distribution": {
+            "kind": "spacing",
+            "spacing": {
+              "kind": "literal",
+              "value": 1.5
+            }
+          },
+          "start_margin": {
+            "kind": "literal",
+            "value": 0
+          },
+          "end_margin": {
+            "kind": "literal",
+            "value": 0
+          },
+          "anchor": [
+            0,
+            0,
+            0
+          ],
+          "source_forward": [
+            1,
+            0,
+            0
+          ],
+          "source_up": [
+            0,
+            0,
+            1
+          ],
+          "target_up": [
+            0,
+            0,
+            1
+          ],
+          "orientation": "fixed_up",
+          "roll": {
+            "kind": "literal",
+            "value": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "set_parametric",
+    "definition": {
+      "parameters": {
+        "span": {
+          "value": 6.0,
+          "min": 4.0,
+          "max": 9.0
+        }
+      },
+      "derived": {},
+      "bindings": [
+        {
+          "kind": "part_parameter",
+          "part": "deck",
+          "parameter": "length",
+          "value": {
+            "kind": "reference",
+            "name": "span"
+          }
+        },
+        {
+          "kind": "part_parameter",
+          "part": "handrail",
+          "parameter": "length",
+          "value": {
+            "kind": "reference",
+            "name": "span"
+          }
+        }
+      ]
+    }
+  }
+]

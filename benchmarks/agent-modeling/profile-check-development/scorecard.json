@@ -1,0 +1,31 @@
+{
+  "classification": "One disclosed task, fresh full build and hidden edit per tool, shared host. Historical 6-pair held-out score stays separate.",
+  "case": "Triple-slot drainage grate",
+  "arms": {
+    "kernel": {
+      "build_seconds": 57.302,
+      "edit_seconds": 31.593,
+      "total_seconds": 88.895,
+      "native_and_geometry_passed": true,
+      "reopen_oriented_triangles_equal": true,
+      "triangles": [
+        72,
+        72
+      ],
+      "native_review": "Three original width parameters changed from .07 to .11. Document, retained base and all other program fields preserved. Used extruded_profile verification on initial and revised exports."
+    },
+    "blender": {
+      "build_seconds": 57.513,
+      "edit_seconds": 35.035,
+      "total_seconds": 92.548,
+      "native_and_geometry_passed": true,
+      "reopen_oriented_triangles_equal": true,
+      "triangles": [
+        136,
+        136
+      ],
+      "native_review": "Moved 48 existing vertices in X and updated the original width property. Object, mesh datablock, connectivity, transform and exterior dimensions preserved."
+    }
+  },
+  "kernel_time_reduction_percent": 3.947
+}

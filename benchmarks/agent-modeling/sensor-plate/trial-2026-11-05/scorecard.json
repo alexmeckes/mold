@@ -1,0 +1,394 @@
+{
+  "brief": "Optical sensor plate",
+  "trials_per_arm": 1,
+  "arms": {
+    "baseline": {
+      "initial": {
+        "usage": {
+          "started_utc": "2026-11-05T11:25:27.401Z",
+          "tool_calls": 11,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 569584,
+            "cached_input_tokens": 459904,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3409,
+            "reasoning_output_tokens": 274,
+            "total_tokens": 572993
+          },
+          "submitted_utc": "2026-11-05T11:27:11.579Z",
+          "elapsed_seconds": 104.232,
+          "tool_wait_seconds": 17.873
+        },
+        "raw_grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14983.255995689911,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14983.255995689911,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "native_audit": {
+          "oriented_triangles_equal": true,
+          "count": 300,
+          "source_sha256": "0a16ec224247c236d9d373648ef4e1bade8ba08b9e802c5ce70116a13d4bd8c9",
+          "submitted_obj_sha256": "30835fef5b4a22f8ea2e7cf15410de2a85e79ad4a2d1b984911283995fd664ef",
+          "reopened_obj_sha256": "30835fef5b4a22f8ea2e7cf15410de2a85e79ad4a2d1b984911283995fd664ef"
+        },
+        "within_budget": true
+      },
+      "revised": {
+        "usage": {
+          "started_utc": "2026-11-05T11:32:47.491Z",
+          "tool_calls": 5,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 400806,
+            "cached_input_tokens": 398464,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 1648,
+            "reasoning_output_tokens": 97,
+            "total_tokens": 402454
+          },
+          "submitted_utc": "2026-11-05T11:33:37.745Z",
+          "elapsed_seconds": 50.254,
+          "tool_wait_seconds": 5.314
+        },
+        "raw_grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14695.255896489913,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14695.255896489913,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "native_audit": {
+          "oriented_triangles_equal": true,
+          "count": 300,
+          "source_sha256": "e878b1a341182f98d12704c3946d752be8e6eae5fc74f74b4a6ebff1f5e80d77",
+          "submitted_obj_sha256": "4850d7b166933d1b775a7d1e9b3d6d87f85f18ef6692c8ce5ce476035ecd6dfc",
+          "reopened_obj_sha256": "4850d7b166933d1b775a7d1e9b3d6d87f85f18ef6692c8ce5ce476035ecd6dfc"
+        },
+        "within_budget": true
+      },
+      "totals": {
+        "elapsed_seconds": 154.486,
+        "tool_calls": 16,
+        "tool_wait_seconds": 23.187,
+        "output_tokens": 5057
+      }
+    },
+    "updated": {
+      "initial": {
+        "usage": {
+          "started_utc": "2026-11-05T11:30:45.305Z",
+          "tool_calls": 14,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 784373,
+            "cached_input_tokens": 737536,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 3153,
+            "reasoning_output_tokens": 170,
+            "total_tokens": 787526
+          },
+          "submitted_utc": "2026-11-05T11:32:27.605Z",
+          "elapsed_seconds": 102.347,
+          "tool_wait_seconds": 8.623
+        },
+        "raw_grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14983.255913147681,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14983.255913147681,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "native_audit": {
+          "oriented_triangles_equal": true,
+          "count": 300,
+          "source_sha256": "e9cfe0de6f2b20d98049667837bd06405244732dc7f24108db9987b04bb9192e",
+          "submitted_obj_sha256": "89b0ef3b0f62000c558f557c0d02d4d369cc17049e62367597c0d9e79df618ce",
+          "reopened_obj_sha256": "89b0ef3b0f62000c558f557c0d02d4d369cc17049e62367597c0d9e79df618ce"
+        },
+        "within_budget": true
+      },
+      "revised": {
+        "usage": {
+          "started_utc": "2026-11-05T11:32:52.569Z",
+          "tool_calls": 4,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 368641,
+            "cached_input_tokens": 363904,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 1607,
+            "reasoning_output_tokens": 111,
+            "total_tokens": 370248
+          },
+          "submitted_utc": "2026-11-05T11:33:39.327Z",
+          "elapsed_seconds": 46.758,
+          "tool_wait_seconds": 5.201
+        },
+        "raw_grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14695.255913147681,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14695.255913147681,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "native_audit": {
+          "oriented_triangles_equal": true,
+          "count": 300,
+          "source_sha256": "634e0a195d2cf200fa5fefd0020cd15b183974a3bc7bd180d96867058d8baac9",
+          "submitted_obj_sha256": "64c266166745b5009e145f436f9809687b22c65c2192c1fc6f9cab61f4c3747b",
+          "reopened_obj_sha256": "64c266166745b5009e145f436f9809687b22c65c2192c1fc6f9cab61f4c3747b"
+        },
+        "within_budget": true
+      },
+      "totals": {
+        "elapsed_seconds": 149.105,
+        "tool_calls": 18,
+        "tool_wait_seconds": 13.824,
+        "output_tokens": 4760
+      }
+    },
+    "blender": {
+      "initial": {
+        "usage": {
+          "started_utc": "2026-11-05T11:27:35.475Z",
+          "tool_calls": 3,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 105671,
+            "cached_input_tokens": 102656,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 2155,
+            "reasoning_output_tokens": 453,
+            "total_tokens": 107826
+          },
+          "submitted_utc": "2026-11-05T11:28:28.566Z",
+          "elapsed_seconds": 53.139,
+          "tool_wait_seconds": 3.526
+        },
+        "raw_grade": {
+          "passed": false,
+          "error": "wrong diameter"
+        },
+        "grade": {
+          "passed": true,
+          "triangles": 302,
+          "volume_mm3": 14983.27414,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "native_audit": {
+          "oriented_triangles_equal": true,
+          "count": 302,
+          "source_sha256": "9bfd13c9b3afb87e26b35dd0d3f2d35bec7079de5894b37ae2391b42782d58b1",
+          "submitted_obj_sha256": "46f5635727b9c1a830cf081e07293b26054ba34388931ca9b2d4f6edc929f7f7",
+          "reopened_obj_sha256": "46f5635727b9c1a830cf081e07293b26054ba34388931ca9b2d4f6edc929f7f7"
+        },
+        "within_budget": true
+      },
+      "revised": {
+        "usage": {
+          "started_utc": "2026-11-05T11:32:56.974Z",
+          "tool_calls": 2,
+          "model": "gpt-6.1-sol",
+          "reasoning": "medium",
+          "tokens": {
+            "input_tokens": 85781,
+            "cached_input_tokens": 84736,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 834,
+            "reasoning_output_tokens": 8,
+            "total_tokens": 86615
+          },
+          "submitted_utc": "2026-11-05T11:33:21.238Z",
+          "elapsed_seconds": 24.264,
+          "tool_wait_seconds": 1.615
+        },
+        "raw_grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14695.2744,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "grade": {
+          "passed": true,
+          "triangles": 300,
+          "volume_mm3": 14695.2744,
+          "bounds_mm": [
+            [
+              -42.0,
+              -24.0,
+              0.0
+            ],
+            [
+              42.0,
+              24.0,
+              4.0
+            ]
+          ]
+        },
+        "native_audit": {
+          "oriented_triangles_equal": true,
+          "count": 300,
+          "source_sha256": "9bdc4157c125ad2e94c9e119d9282805f9942cb1575ddd6080f27ccae6301a10",
+          "submitted_obj_sha256": "c70e1b336bd0fccb80aeab65e6c2945b7393c400e65ed3e332acceece21634fe",
+          "reopened_obj_sha256": "c70e1b336bd0fccb80aeab65e6c2945b7393c400e65ed3e332acceece21634fe"
+        },
+        "within_budget": true
+      },
+      "totals": {
+        "elapsed_seconds": 77.403,
+        "tool_calls": 5,
+        "tool_wait_seconds": 5.141,
+        "output_tokens": 2989
+      }
+    }
+  },
+  "sha256": {
+    "brief.md": "e011c4eb4132969beed50b5af74f5e9f23904f0ce5c65d1e80bb4eb3b69ff681",
+    "protocol.md": "107bbf5e4ee4b1dd65b4c04287f4f519716d8542333007039431246f9d6746ca",
+    "revision.md": "8292afccf680a12451b7932f00ee1b9c103342615a7435963952dbf1646425a0",
+    "grader.py": "634bfb47eb7013c3e8e9617d26fd024e1f1e957e4ebf6891445f056ac0e40af5",
+    "grader_preregistered.py": "6b8989b1a2698ccc492fa92cfe397d8079d8911535c2c74f0fccf1b370acc490"
+  },
+  "kernel_sha256": {
+    "baseline": "089c11a349b560dc420cfec24132c5c83b06d67351fcb0d8422cd94e8695ca47",
+    "updated": "ee8d4d53e05a339e95739b9f3acdbf5d2f29bcf4c6c3b43ae83b76ab7d574bde"
+  }
+}

@@ -1,0 +1,298 @@
+{
+  "reduction": {
+    "binary_sha256": "b859bc950eb4d4d8ddb1744391d32b8530c3926f196f4cf0e72aa84ed651a124",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "repository_head": "ed039b5f7271b9139d87ac46df22839d736c0513",
+    "driver_sha256": "ce30f9d35656adec64fce44600e846860729cd9b090a07706b2595eba507f55c",
+    "scope": "CPU persistent-session JSONL latency; startup/setup/encoding excluded",
+    "warmups": 1,
+    "repeats": 5,
+    "cases": [
+      {
+        "name": "qem_2",
+        "source_hash": "124d4d39a8cbc07d626c87bb1cec80b5728f42a0b35e69534105b18519d2ad10",
+        "request_hash": "fceedd815b0d7d092b5f1be2d52ba1c677329b163985fb6e931b4d1a5e99ccb1",
+        "result_hash": "8e075b2959b42bcea7cd46996471c5505354ca59b7ad755287a83ccd06fb8b2c",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          16.381667,
+          13.587834,
+          13.857667,
+          14.115583,
+          13.633542
+        ],
+        "candidate_ms": [
+          12.273459,
+          12.901792,
+          12.725916,
+          12.388084,
+          12.508417
+        ],
+        "baseline_median_ms": 13.857667,
+        "candidate_median_ms": 12.508417,
+        "speedup": 1.1078673664301406,
+        "lod_evidence": [
+          {
+            "mesh_hash": "39871409d18b597bf979d083253212051ad9cf9f2878541b1d2a02f7f01b2df5",
+            "report_hash": "2f18b47a4ef07d9545f79d8c4bf149ebc93ac5f8d836845c2f2d0a95fe93d021",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 158,
+            "edges": 468,
+            "faces": 312
+          }
+        ],
+        "source_unchanged": true
+      },
+      {
+        "name": "quad_aware_16",
+        "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+        "request_hash": "3d2293ebd2c9bd1f2d37c584d8ccbd6dfa8f371ff7f48fff2c8da7509ed648e3",
+        "result_hash": "d1775377874526f3f5d6ef1822aa41a8e3d78478430e763d984472dfc10edc4a",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          58.954083,
+          60.374792,
+          58.309375,
+          61.38075,
+          60.719125
+        ],
+        "candidate_ms": [
+          57.2245,
+          59.597583,
+          56.419792,
+          56.304708,
+          55.221167
+        ],
+        "baseline_median_ms": 60.374792,
+        "candidate_median_ms": 56.419792,
+        "speedup": 1.0700995140145146,
+        "lod_evidence": [
+          {
+            "mesh_hash": "fdaf9ecf83442d2d0af4a26ada663e85267591fadf7d00afd8752024726e1640",
+            "report_hash": "0f6b59ddd21752bcecdf025e1f36e95e96e546275cdb603427b5c08a36012c2d",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 285,
+            "edges": 537,
+            "faces": 253
+          }
+        ],
+        "source_unchanged": true
+      },
+      {
+        "name": "qem_chain_2",
+        "source_hash": "124d4d39a8cbc07d626c87bb1cec80b5728f42a0b35e69534105b18519d2ad10",
+        "request_hash": "1711ae28b0434d02f7626e6d39d030b436cbb4c3eb0077e4cfdc89599d175c7d",
+        "result_hash": "42dce49caa49cc580d58aedc40d62d0e31836de5d0c3a58b600004fd32d000a8",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          59.927833,
+          60.037125,
+          60.665709,
+          60.193709,
+          59.465958
+        ],
+        "candidate_ms": [
+          54.65275,
+          53.948166,
+          53.994417,
+          53.392167,
+          53.711791
+        ],
+        "baseline_median_ms": 60.037125,
+        "candidate_median_ms": 53.948166,
+        "speedup": 1.1128668396252803,
+        "lod_evidence": [
+          {
+            "mesh_hash": "39871409d18b597bf979d083253212051ad9cf9f2878541b1d2a02f7f01b2df5",
+            "report_hash": "2f18b47a4ef07d9545f79d8c4bf149ebc93ac5f8d836845c2f2d0a95fe93d021",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 158,
+            "edges": 468,
+            "faces": 312
+          },
+          {
+            "mesh_hash": "8483b11bd0a35523705efd57ff7ddb3ecab2f556c9d881c5d84b033891fbbf8d",
+            "report_hash": "66430250fff92c1b63c01888b75cac78f1016c09260d76c8e6e2cb8d249a1902",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 154,
+            "edges": 456,
+            "faces": 304
+          },
+          {
+            "mesh_hash": "62bb80ab8c59b02410c2f80e342561b97d4dd40fed96efdd603009897a343b21",
+            "report_hash": "84c02beadc85b7fb0ea6b7106e70fde41b2ae0ae3a65bb73d1d904f66adada54",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 150,
+            "edges": 444,
+            "faces": 296
+          }
+        ],
+        "source_unchanged": true
+      },
+      {
+        "name": "quad_aware_chain_16",
+        "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+        "request_hash": "04c9cb238f9b8ad6e77a14222a32a32c1019da7e6a82d448190a01624931073d",
+        "result_hash": "7bcbe151cbcb12103822f4525be3d94a7c9ae8440ba238dc51bd712aa43cf925",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          155.280125,
+          156.693208,
+          157.298,
+          157.518166,
+          161.921875
+        ],
+        "candidate_ms": [
+          149.742583,
+          148.822125,
+          148.215791,
+          150.162834,
+          150.513084
+        ],
+        "baseline_median_ms": 157.298,
+        "candidate_median_ms": 149.742583,
+        "speedup": 1.050456034940976,
+        "lod_evidence": [
+          {
+            "mesh_hash": "fdaf9ecf83442d2d0af4a26ada663e85267591fadf7d00afd8752024726e1640",
+            "report_hash": "0f6b59ddd21752bcecdf025e1f36e95e96e546275cdb603427b5c08a36012c2d",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 285,
+            "edges": 537,
+            "faces": 253
+          },
+          {
+            "mesh_hash": "1ccd63f2e068840cd93cdea4af6a69c7a68555a215f72c451b056e7b4b2f6944",
+            "report_hash": "e8262db87341847a6fea22186bb26723a23d096a951b8fd38346f39d5bb41ebe",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 281,
+            "edges": 529,
+            "faces": 249
+          },
+          {
+            "mesh_hash": "dece56c94790d815dd7c1371195ae0c72d03bf9fea6014fb743bc5f88f61328e",
+            "report_hash": "12682842678da02c2cc111b955ffcf179a943d7c628a51cd8aacfbb730fa1727",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 277,
+            "edges": 521,
+            "faces": 245
+          }
+        ],
+        "source_unchanged": true
+      }
+    ],
+    "baseline_sha256": "336c8ab273959c36a5dd144197dcec704f7fc20fde274730cb4c27b8cea2556d",
+    "order": "alternating baseline/candidate; identical warmups and policies"
+  },
+  "hatch": {
+    "status": "pass",
+    "scope": "Paired warm 2.4 -> 2.7 width edit on the exact retained 62-module input.\n\nCPU JSONL transport, execution and decoding are timed. Each operation independently\nreloads and warms its initial state with the same hierarchy query. One excluded\nwarmup precedes three alternating pairs; saves and verification are untimed.\n",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "warmups": 1,
+    "repeats": 3,
+    "driver_sha256": "af1cc0c232748601a52698f03e25ec9694f9de165f5bf3d41819eb81a94e113b",
+    "fixture_sha256": "58246abdc833bfca90337be6761606ecc712f59fe2040f8da0bf9e20036393fe",
+    "binaries": [
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/edge-cli",
+        "sha256": "336c8ab273959c36a5dd144197dcec704f7fc20fde274730cb4c27b8cea2556d"
+      },
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/incidence-cli",
+        "sha256": "b859bc950eb4d4d8ddb1744391d32b8530c3926f196f4cf0e72aa84ed651a124"
+      }
+    ],
+    "operations": [
+      {
+        "operation": "warm-preview",
+        "milliseconds": [
+          [
+            99.004083,
+            100.218292,
+            107.328667
+          ],
+          [
+            105.494875,
+            99.055084,
+            97.789833
+          ]
+        ],
+        "median_ms": [
+          100.218292,
+          99.055084
+        ],
+        "speedup": 1.0117430418816262,
+        "exact_complete_response_bytes": true
+      },
+      {
+        "operation": "warm-apply",
+        "milliseconds": [
+          [
+            96.013834,
+            89.964417,
+            98.68825
+          ],
+          [
+            91.502292,
+            89.846208,
+            86.931709
+          ]
+        ],
+        "median_ms": [
+          96.013834,
+          89.846208
+        ],
+        "speedup": 1.0686464808843128,
+        "exact_complete_response_bytes": true
+      }
+    ],
+    "physical_checks": {
+      "wall_opening": "not applicable: wall is an unchanged eight-vertex box",
+      "panel_dimensions_and_outline": true,
+      "seal_section_and_fit": true,
+      "independently_sampled_closed_path": true,
+      "clip_positions_and_tangents": 496,
+      "sampled_path_length": 6.855245417529316,
+      "width": 2.7,
+      "preserved_sources": [
+        "wall",
+        "clip"
+      ]
+    },
+    "complete_response_sha256": {
+      "discovery:c341f3ba076e436fbe4443dd30341bcda2c773f7b3197b03cb63b706a402515b": "e5b1e3ad234e54a54cb14e15dc68b8bccfb25b09d680ffa92f54a6ee56a0998a",
+      "discovery:e83a07950c278de0192e5b586e899e7e5e07010426471cb1a4c97813e8048e08": "dab5a27d935b050c93abc1b5bbacf200e3f31e203c1f4bb38bc72d6e2f5e3ca7",
+      "discovery:bfce0326370ba9f2e5fa77ef9bb99274aa2274eda7a3d170d4ccd7906c5254bb": "31e4804a0f5d82ba915e16b77e3ec440a00270c4d76efc89b99b30aef356c29d",
+      "discovery:4d3dedc0ea2afb93575fd2c1e3cd6d68e21502245580dd6246ecca1428d252d7": "17ac1822854529317a9c0e24275cb1e9fb1c8ca4b04d746cca2bf0ad4628dd78",
+      "discovery:443f92aaa73c746319babefd851602b001f8159621927cefcbfd266e8ca00462": "03216e4bcef8a4a5d38c4a854cbd244a84e32fabb2db12681cd86cf3952607cf",
+      "discovery:a96e34d59a941f58faac99e6987ac9c08102475686104db01f8e10185bfc6589": "e513c5cbc2bbfa20a7d2af1955126a22a70614840a3f7fe58c7b3ac4a3327f4e",
+      "discovery:bf156a9e769a3e0c9a9e1f6da7d849d45b1af9639bdc37ed3a3c24564b353b69": "3669dcb5cce44f7f436ad7d90fd60cd4e373e291f51e5db91f16632a9a67c11f",
+      "initial:load": "e9314c0875b005f646e88b30d8121c5964e3a6c08e3df56e4226a74cf13d8327",
+      "initial:hierarchy": "fa0358de9c3e21516c3aa82eeb6ec316075de31896129975ab53a1e6dacd31c0",
+      "preview": "b9774f321d74fd4e0b5ed9d9a662a52e312703b0e5a24802b97036e24df4defd",
+      "apply": "a3101fa4defea2371fa72516ed216ba482ab4d8d39683bc6e35425b298c35d2f",
+      "applied:mesh:wall": "b15d5351f395e596f9fed579533b5ecc5f451488e2de976219faac14a6214642",
+      "applied:mesh:seal": "636ed5e8f603014b30a236d35f8674606b61fc686e58a20d8361b47db4343482",
+      "applied:mesh:plate": "89cdbbc1e8477774fef90164604182ec6be107cc9ba3aaf6e24dbe6f11aa8dbc",
+      "applied:mesh:clip": "26a35901f86676decb6b81847a903f731bfdd255103855da8365e848bc88c863",
+      "applied:assemble": "b2918a94c0501b2ef2d5102e144c4cc0a7f14261ceb396c5d5f94cf7380cf116",
+      "applied:hierarchy": "d00b484caab0351e0e51f86bc9c3db6e3fda45e79ec2e1d95ee067b33ed6a732",
+      "reopened:load": "5c318a1c7face27d8fb7b6c5b8a849bd5fe887c56e75fac1bf9228af2ef78fb8"
+    },
+    "preview_native_private": true,
+    "applied_native_exact": true,
+    "applied_meshes_and_assemblies_exact": true,
+    "reopened_native_exact": true
+  },
+  "identical_edge_workflow": true,
+  "exhaustive_index_lists": 4123
+}

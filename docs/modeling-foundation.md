@@ -142,6 +142,14 @@ checks schema, integrity, IDs and history. Files are bounded to 64 MiB; saving w
 and syncs a same-directory temporary file before rename. The checksum detects
 corruption; it is not an authentication mechanism.
 
+Ordinary `save` writes indented JSON. Use
+`{"command":"save_compact","path":"artifacts/local/my-session/full.native.json"}`
+to retain the same complete history and replay receipts without JSON indentation.
+The schema, payload, checksum, structural checks, atomic writer and **64 MiB encoded
+file bound** stay the same; ordinary `load` opens either encoding. This changes only
+JSON whitespace and preserves undo/redo, request identity and authored values.
+Rust clients use `Document::to_compact_json` or `Document::save_compact`.
+
 Use [`save_current`](current-state-checkpoints.md) for an explicit current-state
 copy without historical snapshots or replay receipts. The live document stays
 unchanged; consumed request IDs remain rejection barriers in the saved copy.

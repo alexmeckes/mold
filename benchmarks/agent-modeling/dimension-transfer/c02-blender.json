@@ -1,0 +1,232 @@
+{
+  "initial": {
+    "usage": {
+      "started_utc": "2026-11-05T21:36:10.321Z",
+      "tool_calls": 7,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 225693,
+        "cached_input_tokens": 220800,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3618,
+        "reasoning_output_tokens": 611,
+        "total_tokens": 229311
+      },
+      "submitted_utc": "2026-11-05T21:37:16.770Z",
+      "elapsed_seconds": 66.503,
+      "tool_wait_seconds": 6.398
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 66.503,
+    "grade": {
+      "case": "c02",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 60,
+        "triangles": 116,
+        "euler": 2,
+        "volume_m3": 0.25699200000000005,
+        "surface_area_m2": 7.016
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        4964,
+        4964
+      ],
+      "occupancy_probes": 602
+    },
+    "native_reexport_grade": {
+      "case": "c02",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 60,
+        "triangles": 116,
+        "euler": 2,
+        "volume_m3": 0.25699200000000005,
+        "surface_area_m2": 7.016
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        4964,
+        4964
+      ],
+      "occupancy_probes": 602,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "native.blend": "700163224d75d69b51fd70f565a85c687654427b02fd289450e17d474058405f",
+      "model.obj": "48ad579406426f1fabafd059d6f5c11ec6db7a6f09396d067af77e86950fdfd6",
+      "initial-reopened.obj": "48ad579406426f1fabafd059d6f5c11ec6db7a6f09396d067af77e86950fdfd6"
+    }
+  },
+  "revised": {
+    "usage": {
+      "started_utc": "2026-11-05T21:37:26.864Z",
+      "tool_calls": 4,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 164428,
+        "cached_input_tokens": 162304,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2406,
+        "reasoning_output_tokens": 111,
+        "total_tokens": 166834
+      },
+      "submitted_utc": "2026-11-05T21:38:11.237Z",
+      "elapsed_seconds": 44.371,
+      "tool_wait_seconds": 4.21
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 44.371,
+    "grade": {
+      "case": "c02",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 60,
+        "triangles": 116,
+        "euler": 2,
+        "volume_m3": 0.25699200000000005,
+        "surface_area_m2": 7.015999999999998
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        4972,
+        4972
+      ],
+      "occupancy_probes": 601
+    },
+    "native_reexport_grade": {
+      "case": "c02",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 60,
+        "triangles": 116,
+        "euler": 2,
+        "volume_m3": 0.25699200000000005,
+        "surface_area_m2": 7.015999999999998
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.003,
+      "sampled_surface_max_m": {
+        "export_to_target": 1.1102230246251565e-16,
+        "target_to_export": 1.1102230246251565e-16
+      },
+      "surface_probe_counts": [
+        4972,
+        4972
+      ],
+      "occupancy_probes": 601,
+      "identical_export_bytes": true
+    },
+    "hashes": {
+      "revised-native.blend": "e817fa6344f919a370bd82843d694a2c8116af2ed6cb7d8a69bf2f844bc585a8",
+      "revised.obj": "a6f74a230f92664b703a69c83e22fd7cba01fb0442a510b67abb0c2325de5732",
+      "revised-reopened.obj": "a6f74a230f92664b703a69c83e22fd7cba01fb0442a510b67abb0c2325de5732"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "source": [
+      {
+        "Open utility shelf": {
+          "vertices": 60,
+          "polygons": 58,
+          "connectivity": "8b9dd7de7e39d3259aa9d2d1571c5b829b40c9ffc249c9ea338e7abe6f04f466",
+          "positions": "07c39fae31785273021715cdbb02b908d2ddb95058aa75092dfa6d11f0a836df",
+          "data": "Shelf material boundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 60,
+            "polygons": 58,
+            "connectivity": "8b9dd7de7e39d3259aa9d2d1571c5b829b40c9ffc249c9ea338e7abe6f04f466",
+            "positions": "07c39fae31785273021715cdbb02b908d2ddb95058aa75092dfa6d11f0a836df"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "xmin": "-0.5",
+            "xmax": "0.5",
+            "front": "-0.3",
+            "back": "0.3",
+            "bottom": "0.0",
+            "height": "1.2",
+            "side_thickness": "0.08",
+            "back_thickness": "0.08",
+            "base_thickness": "0.08",
+            "shelf_bottom": "0.6",
+            "shelf_thickness": "0.06",
+            "native_identity": "'c02-open-utility-shelf-original'",
+            "construction": "'Boundary of parameterized rectangular panel union; exposed faces only'"
+          }
+        }
+      },
+      {
+        "Open utility shelf": {
+          "vertices": 60,
+          "polygons": 58,
+          "connectivity": "8b9dd7de7e39d3259aa9d2d1571c5b829b40c9ffc249c9ea338e7abe6f04f466",
+          "positions": "a5f78ef327798336b818ee2c85710dc31182549ffa1cfe081360487faa5dca7c",
+          "data": "Shelf material boundary",
+          "transform": "2163c9d76567ed72097e8c4d524c30a2163c6be4ef7565c48b3eb350242b07ae",
+          "evaluated": {
+            "vertices": 60,
+            "polygons": 58,
+            "connectivity": "8b9dd7de7e39d3259aa9d2d1571c5b829b40c9ffc249c9ea338e7abe6f04f466",
+            "positions": "a5f78ef327798336b818ee2c85710dc31182549ffa1cfe081360487faa5dca7c"
+          },
+          "modifiers": [],
+          "custom_parameters": {
+            "xmin": "-0.5",
+            "xmax": "0.5",
+            "front": "-0.3",
+            "back": "0.3",
+            "bottom": "0.0",
+            "height": "1.2",
+            "side_thickness": "0.08",
+            "back_thickness": "0.08",
+            "base_thickness": "0.08",
+            "shelf_bottom": "0.72",
+            "shelf_thickness": "0.06",
+            "native_identity": "'c02-open-utility-shelf-original'",
+            "construction": "'Boundary of parameterized rectangular panel union; exposed faces only'"
+          }
+        }
+      }
+    ],
+    "same_objects": true,
+    "same_connectivity": true,
+    "source_geometry_changed": true
+  }
+}

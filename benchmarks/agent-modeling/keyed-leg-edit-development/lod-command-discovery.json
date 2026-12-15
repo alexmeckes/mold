@@ -1,0 +1,129 @@
+{
+  "executor": "explicit-reference session, CPU asset derivation",
+  "binary_sha256": "e976b2542003a1acbf26e085033fdc064fd573e3dcd478598e3bdf9570d6982c",
+  "cases": [
+    {
+      "request": {
+        "command": "describe_operation",
+        "operation": "decimate"
+      },
+      "rejection_code": "unknown_operation",
+      "earlier_rejection_bytes": 474,
+      "rejection_bytes": 802,
+      "guide_bytes": 1458,
+      "canonical_description_bytes": {
+        "inspect_lod_feasibility": 1400,
+        "generate_lods": 811
+      },
+      "ambiguous": false
+    },
+    {
+      "request": {
+        "command": "describe_operation",
+        "operation": "reduce"
+      },
+      "rejection_code": "unknown_operation",
+      "earlier_rejection_bytes": 466,
+      "rejection_bytes": 794,
+      "guide_bytes": 1458,
+      "canonical_description_bytes": {
+        "inspect_lod_feasibility": 1400,
+        "generate_lods": 811
+      },
+      "ambiguous": false
+    },
+    {
+      "request": {
+        "command": "describe_operation",
+        "operation": "simplify"
+      },
+      "rejection_code": "unknown_operation",
+      "earlier_rejection_bytes": 474,
+      "rejection_bytes": 1177,
+      "guide_bytes": 1458,
+      "canonical_description_bytes": {
+        "inspect_lod_feasibility": 1400,
+        "generate_lods": 811
+      },
+      "ambiguous": true
+    },
+    {
+      "request": {
+        "command": "describe_command",
+        "name": "reduce"
+      },
+      "rejection_code": "unknown_command",
+      "earlier_rejection_bytes": 587,
+      "rejection_bytes": 929,
+      "guide_bytes": 1458,
+      "canonical_description_bytes": {
+        "inspect_lod_feasibility": 1400,
+        "generate_lods": 811
+      },
+      "ambiguous": false
+    },
+    {
+      "request": {
+        "command": "describe_command",
+        "command_name": "derive_lod"
+      },
+      "rejection_code": "unknown_command",
+      "earlier_rejection_bytes": 599,
+      "rejection_bytes": 941,
+      "guide_bytes": 1458,
+      "canonical_description_bytes": {
+        "inspect_lod_feasibility": 1400,
+        "generate_lods": 811
+      },
+      "ambiguous": false
+    },
+    {
+      "request": {
+        "command": "describe_command",
+        "command_name": "inspect_lod"
+      },
+      "rejection_code": "unknown_command",
+      "earlier_rejection_bytes": 602,
+      "rejection_bytes": 944,
+      "guide_bytes": 1458,
+      "canonical_description_bytes": {
+        "inspect_lod_feasibility": 1400,
+        "generate_lods": 811
+      },
+      "ambiguous": false
+    },
+    {
+      "request": {
+        "command": "describe_command",
+        "command_name": "derive_lod_level"
+      },
+      "rejection_code": "unknown_command",
+      "earlier_rejection_bytes": 617,
+      "rejection_bytes": 959,
+      "guide_bytes": 1458,
+      "canonical_description_bytes": {
+        "inspect_lod_feasibility": 1400,
+        "generate_lods": 811
+      },
+      "ambiguous": false
+    },
+    {
+      "request": {
+        "command": "describe_command",
+        "command_name": "lod"
+      },
+      "rejection_code": "unknown_command",
+      "earlier_rejection_bytes": 578,
+      "rejection_bytes": 920,
+      "guide_bytes": 1458,
+      "canonical_description_bytes": {
+        "inspect_lod_feasibility": 1400,
+        "generate_lods": 811
+      },
+      "ambiguous": false
+    }
+  ],
+  "keyed_leg_triangle_floor": 186,
+  "rock_observed_triangles": 76,
+  "scope": "Wire sizes and executable discovery replay. No timing inference."
+}

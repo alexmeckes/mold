@@ -34,6 +34,22 @@ pub(crate) fn build(
     faces: &[FaceId],
     p: &Params,
 ) -> Result<OperationPlan, ModelError> {
+    build_internal(source, faces, p, None)
+}
+pub(crate) fn build_perforated(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    holes: &[perforated_region_extrude::NamedHole],
+    p: &Params,
+) -> Result<OperationPlan, ModelError> {
+    build_internal(source, faces, p, Some(holes))
+}
+fn build_internal(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    p: &Params,
+    holes: Option<&[perforated_region_extrude::NamedHole]>,
+) -> Result<OperationPlan, ModelError> {
     if p.offset
         .iter()
         .chain(&p.direction)
@@ -52,7 +68,11 @@ pub(crate) fn build(
         ));
     }
     boundary_extrude::source_budget(source)?;
-    let r = curved_region(source, faces, p.direction)?;
+    let r = if let Some(holes) = holes {
+        perforated_region_extrude::region(source, faces, holes, p.direction, "perforated extrusion")?
+    } else {
+        curved_region(source, faces, p.direction)?
+    };
     let solid = closed(source)?;
     if solid {
         solid_orientation::certify(source)?;
@@ -121,6 +141,7 @@ pub(crate) fn build(
     }
     let boundary = r.rings.iter().flatten().copied().collect::<BTreeSet<_>>();
     let mut mesh = source.clone();
+    let mut intended_positions = BTreeMap::new();
     let mut rings = vec![boundary.iter().map(|&v| (v, v)).collect::<BTreeMap<_, _>>()];
     let mut sides = vec![];
     let mut walls = vec![vec![]; r.rings.len()];
@@ -142,13 +163,21 @@ pub(crate) fn build(
             let u = dot(d, x) * sx;
             let vlocal = dot(d, y) * sy;
             let w = dot(d, r.normal);
-            let target = std::array::from_fn(|k| {
+            let mut target = std::array::from_fn(|k| {
                 f64::from(p.pivot[k])
                     + x[k] * (u * cos - vlocal * sin)
                     + y[k] * (u * sin + vlocal * cos)
                     + r.normal[k] * w
                     + t * offset[k]
             });
+            if holes.is_some() {
+                for k in 0..3 {
+                    // Physical equality does not discard an authored -0 payload.
+                    if target[k] == f64::from(source.vertices[&v][k]) {
+                        target[k] = f64::from(source.vertices[&v][k]);
+                    }
+                }
+            }
             let q = boundary_extrude::represented(target, scale)?;
             // The local normal displacement must survive f32 conversion.
             let displacement = dot(sub(q, source.vertices[&v]), r.normal);
@@ -157,7 +186,11 @@ pub(crate) fn build(
                     "represented extrusion ring leaves its prescribed plane",
                 ));
             }
-            ring.insert(v, add_vertex(&mut mesh, q)?);
+            let created = add_vertex(&mut mesh, q)?;
+            ring.insert(v, created);
+            if holes.is_some() {
+                intended_positions.insert(created, target);
+            }
         }
         let previous = &rings[(segment - 1) as usize];
         for (ri, boundary_ring) in r.rings.iter().enumerate() {
@@ -191,7 +224,17 @@ pub(crate) fn build(
     }
     for id in &r.faces {
         if mesh.faces[id].vertices.len() == 4 && mesh.faces[id].quad_diagonal.is_none() {
-            mesh.faces.get_mut(id).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+            let diagonal = if holes.is_some() {
+                let triangles = face_triangles(source, &source.faces[id])?;
+                if triangles.iter().all(|t| t.contains(&0) && t.contains(&2)) {
+                    QuadDiagonal::ZeroTwo
+                } else {
+                    QuadDiagonal::OneThree
+                }
+            } else {
+                QuadDiagonal::ZeroTwo
+            };
+            mesh.faces.get_mut(id).unwrap().quad_diagonal = Some(diagonal);
         }
         face_triangles(&mesh, &mesh.faces[id])?;
     }
@@ -235,6 +278,23 @@ pub(crate) fn build(
     for (i, name) in r.hole_names.iter().enumerate() {
         roles.insert(format!("hole_walls.{name}"), walls[i + 1].clone());
     }
+    if holes.is_some() {
+        let affected = r.faces.iter().chain(&roles["sides"]).copied().collect();
+        perforated_region_extrude::audit(&mesh, &intended_positions, &affected)?;
+        roles.insert(
+            "faces".into(),
+            r.faces.iter().chain(&roles["sides"]).copied().collect(),
+        );
+        roles.insert(
+            "untouched".into(),
+            source
+                .faces
+                .keys()
+                .filter(|id| !r.faces.contains(*id))
+                .copied()
+                .collect(),
+        );
+    }
     validate(&mesh)?;
 
     if solid {
@@ -261,6 +321,24 @@ pub(crate) fn build(
         .collect();
     boundary_extrude::install_edge_role(&mut plan, "top", &top_pairs);
     boundary_extrude::install_edge_role(&mut plan, "root", &root_pairs);
+    if holes.is_some() {
+        plan.literal_positions = true;
+        for (index, name) in r.hole_names.iter().enumerate() {
+            let ring = &r.rings[index + 1];
+            let root = ring
+                .iter()
+                .enumerate()
+                .map(|(i, a)| key([*a, ring[(i + 1) % ring.len()]]))
+                .collect();
+            let cap = ring
+                .iter()
+                .enumerate()
+                .map(|(i, a)| key([top[a], top[&ring[(i + 1) % ring.len()]]]))
+                .collect();
+            boundary_extrude::install_edge_role(&mut plan, &format!("root.{name}"), &root);
+            boundary_extrude::install_edge_role(&mut plan, &format!("top.{name}"), &cap);
+        }
+    }
     plan.vertex_roles
         .insert("top".into(), vertices.iter().map(|v| top[v]).collect());
     for (i, ring) in rings.iter().enumerate().skip(1) {

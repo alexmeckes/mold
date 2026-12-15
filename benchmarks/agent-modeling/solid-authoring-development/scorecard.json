@@ -1,0 +1,19 @@
+{
+  "development_only": true,
+  "case": "c01",
+  "arms": {
+    "kernel": {
+      "initial_seconds": 60.149,
+      "edit_seconds": 77.271,
+      "total_seconds": 137.42,
+      "native_and_geometry_pass_per_frozen_protocol": true
+    },
+    "blender": {
+      "initial_seconds": 54.703,
+      "edit_seconds": 43.845,
+      "total_seconds": 98.548,
+      "native_and_geometry_pass_per_frozen_protocol": true
+    }
+  },
+  "limitations": "Shared machine with concurrent compilation. Repeated v1 brief. Kernel agent translated three authored parameter ranges along with their values; report is not a successful original-range parameter edit."
+}

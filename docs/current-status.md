@@ -1,13 +1,348 @@
 # Current modeling status
 
-Core modeling is the current focus; optimization is paused. This guide summarizes
+The current focus is geometric fidelity and mesh quality. Earlier performance
+results below remain scoped to their recorded experiments. This guide summarizes
 acceptance boundaries, with links to the retained reports that establish them.
 Use the [feature index](README.md) for contracts, runtime `describe_operation`,
 `describe_command` and `schema` for request shapes, and
 [verification history](verification-history.md) for recorded
 checks. Historical results apply to their recorded source, binary and fixture scope.
 
+## Mesh quality
+
+The read-only [UV quality assessment](uv-quality.md) applies explicit caller limits
+for raw-UV anisotropy, texel density and its variation, overlap, degenerate or
+mirrored triangles and out-of-tile charts. Rust owns acceptance and bounded defect
+witnesses. JSONL and Python expose the same report. Callers can also supply
+`options.uv_quality` to [GLB export and verification](quality-lod-export.md) to
+require those limits across every face of the derived candidate.
+The [retained panel workflow](../artifacts/uv-quality-policy/README.md) catches
+4:1 UV stretch despite correct density, then passes after reprojection to 1:1
+under the same policy. Density remains 512 texels per world unit; geometry and
+other attributes stay unchanged, and the report survives native roundtrip exactly.
+
+[Quality-ranked profile caps](../sdk/python/plane-capped-profiles.md) preserve
+authored coordinates and legacy default topology while offering an explicit
+`quality_ears_v1` policy. On the [retained handwheel](../artifacts/cap-quality/README.md),
+minimum triangle shape improves from 3.40e-9 to 0.127 and minimum angle from
+1.17e-7° to 4.77°, at the same vertex and triangle counts. The original physical
+checks pass, and CPU reference and Metal produce identical quality meshes.
+This is one fixture, not a universal triangulation guarantee.
+
+The [SDK quality assessment](../sdk/python/mesh-quality.md) applies caller-selected
+triangle shape/angle/edge-ratio and sampled surface distance/normal limits to the
+revision-guarded diagnostic. It retains the reference, policy and complete report;
+it does not certify visual appearance or analytic surface fidelity.
+
+The [protected-attribute API](attribute-preservation.md) audits current, supplied
+or retained prepared meshes against explicit source vertex identities. Its Python
+guard rejects failures before the caller commits the checked token. In the
+[two-asset review](../artifacts/attribute-quality/README.md), both archived 75% LODs
+preserve their protected fields, and deliberate UV damage is rejected. Native
+roundtrips are exact in the declared representation. Fixed clay, normals and UV
+views still show increased faceting and checker distortion on the reduced pod;
+the housing has no obvious regression in the reviewed views. That review used the
+legacy reducer; sampled or protected-field acceptance does not imply visual acceptance.
+
+[Opt-in LOD fidelity controls](lod-fidelity.md) score and limit surviving
+triangle normal and UV chart changes against immutable sources. The earlier
+[equal-count comparison](../artifacts/lod-fidelity/README.md) exposed a surface
+distance regression despite improved local metrics. The new
+[whole-surface guard comparison](../artifacts/lod-surface-guards/README.md)
+returns the pod at the same 180 triangles with sampled distance 0.042296, inside
+the unchanged 0.05 screen, while retaining improved normal/UV measurements.
+The housing guard rejects its source because its original triangles already
+fail the requested shape screen. These guards preserve explicit limits; they
+do not repair an initially failing source. Legacy defaults remain unchanged,
+and this measured pod result is not a universal quality or visual guarantee.
+
+[Bounded source repair](quality-repair.md) now handles initially failing shape
+quality through guarded collapses and atomic groups of up to four opposite
+quad edges. In the [repair workflow](../artifacts/quality-repair/README.md), the
+housing repairs from 432 to 376 triangles, then reaches a guarded 324-triangle
+LOD. Minimum angle improves from 4.458° to 7.932°; all five unchanged limits pass
+against the original archived source. Protected fields and native roundtrips
+remain exact. The passing pod is an exact repair no-op and reaches 180 triangles.
+This is a bounded heuristic, not a universal repair guarantee; per-stage
+cluster-displacement bounds do not establish a combined displacement bound.
+
+The [quality-gated LOD pipeline](quality-lod-pipeline.md) composes repair and
+reduction in Rust, then independently checks the final candidate against the
+original source. Acceptance requires an exact triangle target, the supplied
+quality limits and protected-attribute preservation. Gate outcomes remain
+separate; a missed target or failed screen never becomes an accepted result.
+The command is revision-checked and read-only, with thin Python transport.
+The [recorded workflow](../artifacts/quality-lod-pipeline/README.md) accepts the
+housing at 324 triangles and the pod at 180 under the unchanged screen; returned
+reports exactly match independent post-roundtrip Rust inspections.
+
+[Quality-gated GLB export](quality-lod-export.md) now derives, checks and writes
+an accepted LOD directly, without loading a candidate into another document.
+The [recorded export workflow](../artifacts/quality-lod-export/README.md) writes
+the housing at 324 triangles and the pod at 180 under unchanged limits. Saved
+GLB reports exactly match the pre-write checks. Sources stay unchanged; existing
+files are never overwritten. Only zero pivot is currently supported. The guarded
+route rejects unresolved external texture references. Its explicit `texture_files`
+mode packages validated static PNGs directly into the GLB; no sidecars are needed.
+
+An additional Rust export-fidelity gate compares actual GLB accessor bits with
+the accepted candidate's positions, split normals, per-material tangent frames,
+UV0/UV1 and colors, including optional-channel defaults. It also checks tangent
+compatibility markers, authored PBR factors/alpha semantics, texture URI bindings,
+material assignment and the owned single-mesh scene layout. Publication requires
+that report to pass. With explicit PNG inputs it also validates bounded image
+content and compares exact compressed bytes through material/image bindings.
+The default URI-only mode cannot certify external image contents. Texture
+appearance and renderer behavior remain unverified. Tangent expectations
+share the encoder's MikkTSpace/fallback calculation, so the check establishes
+serialization fidelity, not independent certification of that algorithm.
+The [tangent/PBR workflow](../artifacts/tangent-pbr-fidelity/README.md) extends the
+[earlier fidelity evidence](../artifacts/glb-fidelity/README.md). Focused corruption
+tests catch attribute and material damage that passes geometry-only checks.
+See the [embedded PNG workflow](../artifacts/embedded-png-export/README.md) for
+the self-contained export path and its bounded input contract.
+
+`verify_quality_lod_export` rederives the accepted candidate from the current
+ordinary source and caller-supplied options, then checks the actual saved GLB.
+It applies the same geometry/count and attribute/material/PNG fidelity gates
+without encoding or writing files. Revision checks precede bounded file reads;
+source, history and request ledger remain unchanged. This verifies the supplied
+source/options/texture inputs, not historical provenance or visual appearance.
+See the [saved-file comparison](../artifacts/saved-glb-fidelity/README.md) for
+valid-file acceptance and deliberate corruptions missed by geometry-only checks.
+
+[Count-preserving triangle repair](triangle-quality-repair.md) adds bounded
+planar edge flips with exact rational affine UV/color checks. In the
+[skewed-panel workflow](../artifacts/triangle-quality-repair/README.md), one flip
+improves minimum shape from 0.144 to 0.815 and minimum angle from 7.13° to 33.69°,
+while retaining four vertices and two triangles. Protected fields and native
+roundtrips pass exactly. Curved/non-affine patches and protected removed edges
+are rejected. The standalone derivation remains read-only. The LOD pipeline and
+GLB export can opt in through `triangle_repair`, inheriting the exact quality
+limits before collapse repair; omitted options retain the previous behavior.
+The [pipeline comparison](../artifacts/flip-quality-pipeline/README.md) accepts
+and exports the same panel at two triangles, where collapse-first repair fails
+at that floor. The original source remains unchanged; independent Rust reports
+and the saved GLB check match the returned results exactly.
+
+## Runtime performance
+
+[Prepared asset commits](deep-runtime-performance.md#publishing-an-inspected-asset-edit)
+publish an inspected candidate with zero additional geometry executions. On the
+62-module hatch width edit, the full CPU reference review-and-publish sequence
+fell from 602 ms to 320 ms. Both routes produced byte-identical native saves on
+each tested executor, including Apple M5 Pro / Metal.
+
+[Live source geometry edits](deep-runtime-performance.md#live-source-geometry-edits)
+reuse exact contact checks while rebuilding parts in warm grouped assets. Widening
+the 62-module hatch improved CPU reference preview from 1,033 ms to 316 ms and
+apply from 1,007 ms to 285 ms. The checked geometry includes the inset plate,
+32 seal sections and 496 clip placements. The workflow also passes on Metal.
+
+[Native reopening](deep-runtime-performance.md#reopening-an-asset-with-edit-history)
+reuses successful exact contact checks within a load. On the retained hatch
+history fixture, reopening plus first preview improved from 3.96 s to 1.02 s
+in the paired CPU reference run.
+
+[Deeper runtime preparation](deep-runtime-performance.md) retains current grouped
+preparation after full native validation and replay, allowing the first supported
+edit after load to reuse it. Undo/redo still invalidate preparation; ungrouped
+assets retain their full path. Hierarchy and preview lookups use name indexes,
+JSON responses move normalized mesh values, and grouped prototype resolution
+retains the immutable proof produced by the same full validation call. Successful
+response schemas, native contracts, authored arithmetic and geometry guards remain
+unchanged. Multiply invalid edits after load can now use the existing warm-route
+first diagnostic; rejection remains atomic. On the retained 62-module fixtures, first-after-load preview improves 16–17×
+and apply 37–49×; timed loading plus first preview improves 1.35–1.43×. Warm
+preview remains effectively flat on this busy host. All 58 focused tests and the
+CPU/Metal workflow pass. The measurements below describe their historical implementations;
+their `cold_*` fields for the first call after load need not describe a cold call
+in the current engine.
+
+[Prototype-pattern parameter updates](incremental-patterns.md) extend immutable
+source reuse to linear, grid, radial, path, closed-path and surface patterns in
+warm grouped parameter-only batches. Changed patterns regenerate member frames;
+unchanged pattern frames are retained after the original count, index, name and
+preflight checks. All placements are revalidated and the complete dependent
+hierarchy is recomposed. Changed source or surface-socket consumers, mixed batches,
+cold preparation and ungrouped assets retain full regeneration. In the recorded
+62-module hatch fixture, changing clips from 8 to 12 improves warm apply from 283 ms to
+9.31 ms; changing the closed-path offset improves 269 ms to 6.09 ms. Complete
+responses/native histories and source geometry remain exact. These are paired
+observations with unrelated builds active. All 29 focused tests and the 24-request
+CPU/Metal workflow pass. The historical measurements below cover their original
+binding, group-only and direct-placement experiments.
+
+[Instance/socket parameter updates](incremental-bindings.md) extend immutable source
+reuse to translation, rotation and socket bindings in warm grouped assets. All
+placements are revalidated and the full hierarchy is rebuilt, including dependent
+snaps and group copies. In that recorded experiment, changed source,
+prototype-pattern or surface-socket consumers, cold or ungrouped assets and mixed
+command batches used full regeneration.
+On the 62-module fixture, warm apply improves 49.38× for socket edits, 44.63× for
+translation and 64.95× for rotation, with exact responses/native histories and
+unchanged source meshes. These are paired observations with unrelated builds active;
+the recorded cold calls retain full regeneration. All 104 focused tests and the
+CPU/Metal binding and recovery workflow pass. The historical measurements below cover their original
+group-only and direct-placement paths.
+
+[Incremental group-pattern parameters](incremental-parameters.md) extend current-only
+preparation to pure parameter batches whose other consumer values remain bitwise
+unchanged. On the 61-module fixture, warm spacing preview improves 6.29× and apply
+123.61×; growing to 71 modules improves preview 9.38× and apply 60.84×. Responses,
+native histories and all source documents remain exact. Recorded cold calls are
+essentially unchanged; geometry/prototype/socket consumers used full regeneration in that
+recorded experiment. All 79 focused tests and the paired CPU/Metal
+parameter/recovery workflow pass.
+
+[Incremental subassembly placement](incremental-placement.md) now reuses current
+source/group preparation for exclusive `set_group_instances` batches. Moving one
+module among 61 improves warm CPU preview from 859 ms to 28.8 ms and apply from
+408 ms to 2.37 ms, with exact responses/native histories, four unchanged source
+documents and 721 unchanged hierarchy nodes. Recorded cold calls remain much slower.
+The previous missing-import test-build issue is fixed; 100 focused tests and CPU/Metal
+placement/recovery smoke pass.
+
+The [measured runtime pass](mesh-runtime-performance.md) removes repeated hierarchy,
+export and exact-contact preparation. On retained CPU fixtures, previews improve
+3.20–3.25×, a 32-material export 41.55×, QEM 1.82× and remeshing 1.41×. Complete
+responses, export bytes and meshes remain exact under unchanged policies. These
+are local fixture measurements; Metal correctness smoke passes, but GPU kernel
+performance was not measured.
+
+## Bounded mesh processing
+
+[Measured reference and contact reuse](mesh-processing-performance.md) reduces CPU
+remesh and reduction latency on their retained fixtures, with exact reports and
+geometry. QEM and quad-aware LOD chains now share immutable preparation while each
+level reduces independently from the original source. The retained three-level
+chains improved 1.46× and 1.57× against the prior source-preparation version, with
+unchanged quality policies. Earlier allocation and quality-scoring experiments
+without consistent gains were reverted.
+
+[Deeper game-asset LOD diagnostics](deep-lod-assets.md) reach 180/120/66 triangles
+from a 240-triangle pod and 324/296/296 from a 432-triangle housing at requested
+75%/50%/25% targets. All six outputs pass full validation and protected-feature
+audits; those checks do not establish visual quality. The housing's pinned vertices
+make its two lower targets impossible. No kernel optimization was added in this pass.
+
+[LOD diagnostics](lod-diagnostics.md) now expose cumulative and final-pass QEM/
+quad-aware rejection counts, conservative target-feasibility proofs, and optional
+sampled-quality assessment. Geometry validity, target attainment and supplied
+quality thresholds are separate outcomes. Midpoint retains its existing behavior
+and has no per-placement rejection counts. These additions do not alter reduction
+policies or claim a performance improvement.
+
+[Mesh quality inspection](mesh-quality.md) reports complete represented triangle
+shape/edge statistics and optional sampled bidirectional reference distances.
+These CPU diagnostics are not intersection audits or certified surface-error bounds.
+[LOD reduction](game-assets.md#export-and-derived-meshes) offers explicit QEM and
+quad-aware policies; the latter retains surviving authored quads without promising
+all-quad topology. Existing midpoint requests remain compatible.
+[Triangle remeshing](character-remesh.md) has optional guarded angle-improving flips
+and frozen-reference curvature sizing, including authored-density refinement.
+Length convergence and quality measurements are separate. These are ordinary
+represented-mesh capabilities; they do not extend the precise feature stack.
+
 ## Modeling and precision paths
+
+[Reusable subassemblies](subassemblies.md) retain named groups, origins,
+nested copies, mounting sockets and linear/grid/radial group patterns. Structured
+paths distinguish stable hierarchy locations from revision-scoped flat labels.
+The [three-hatch wall workflow](../artifacts/subassemblies/README.md) passes CPU
+reference checks: one shared resize updates every hatch, while a socket offset
+moves only the service module. Four source meshes support 31→43 visible leaves;
+GLB hierarchy, private preview, selected clearances and recovery pass. Parts remain
+separate, with deliberate stand-off and no mechanical-fit or motion-clearance claim.
+
+[Closed-loop asset patterns](closed-asset-patterns.md) add cyclic count/spacing,
+physical start offsets and explicit transported-frame seam closure, with no
+endpoint duplicate. The [oval-hatch workflow](../artifacts/closed-asset-patterns/README.md)
+passes CPU reference checks for one width/height/count/offset edit: the plate and
+seal regenerate, eight→twelve clips reuse an exact source, and cyclic gaps,
+selected static clearances and recovery pass. Distances use sampled chords;
+closure correction does not remove tangent corners. These remain separate parts,
+without a weld, all-pairs clearance or finished mechanical-fit claim.
+
+[Surface-driven asset instances and sockets](surface-asset-attachments.md) project
+reusable parts onto count-checked target faces and derive local sockets for
+existing snaps. Reports expose source identities, contact vertex triples, normals
+and frames; private previews preserve published state. The
+[curved-cover workflow](../artifacts/surface-asset-attachments/README.md) passes
+CPU reference checks as its bow changes: six fasteners and a bracket follow the
+surface while both detail source documents remain exact. Selected clearances and
+native recovery pass. These are independent parts with deliberate stand-off,
+without an automatic weld, footprint fit or all-pairs collision guarantee.
+
+[Curve-following asset patterns](curve-asset-patterns.md) place reusable parts on
+named open curves or sampled paths, with count/spacing, margins and fixed-up or
+transported frames. Source edits and placements publish atomically; station
+reports expose distances, frames and source identities. The
+[curved-railing workflow](../artifacts/curve-asset-patterns/README.md) passes CPU
+reference checks for a shared bend/spacing edit, five→seven unchanged-source
+posts, selected gaps and recovery. Distances measure sampled chords. This fixture
+has an intentional post/rail gap and does not establish joined geometry, all-pairs
+clearance or GPU execution.
+
+[Local asset patterns](asset-patterns.md) provide bounded linear/grid/radial
+instances and absolute pivot rotations, with stable index membership and explicit
+addition/removal previews. Scoped `asset_inspect_clearance` reuses the existing
+CPU pair diagnostic. The [adjustable vent workflow](../artifacts/asset-patterns/README.md)
+passes CPU reference geometry, selected gaps and recovery; it uses a linear pattern,
+while grid/radial placement is covered by focused tests. No GPU or performance
+claim follows from this orchestration addition.
+
+[Local part documents](local-parts.md) now keep ordinary programs, named outputs,
+rigid instances and history in one asset checkpoint. Independent sources can
+share local coordinates without staging. Scoped inspection, atomic part/placement
+edits, undo/redo and native recovery are implemented. The [recorded workflows](../artifacts/local-parts/README.md)
+pass authored building checks and CPU/Metal creature checks; the building's old
+staged-artifact comparison retains its original rounding discrepancy. Precise
+parts and automatic welding are outside this interface.
+[Shared asset parameters](parametric-assets.md) add explicit bounded expression
+dependencies, ordinary program bindings, parametric translations/sockets and
+read-only validated change previews. The [recorded door/window resize](../artifacts/parametric-assets/README.md)
+passes on explicit CPU reference with eight unchanged sources and exact native
+recovery. They do not infer geometric constraints.
+
+[Three practical asset trials](asset-modeling-trials.md) exercise the existing APIs
+on a vented housing, an editable door/window wall and a creature head. Building
+and head assemblies complete with native recovery; housing geometry passes but
+its original GLB precision gate fails. Two trials require explicit assembly
+placement for intentionally overlapping parts. Intersection guidance and focused
+`profile` / `game_surface` discovery now address the observed routing friction;
+geometry guards are unchanged. This pass is CPU-reference-only and makes no
+production-appearance or performance claim.
+
+[Local topology cleanup](local-topology-cleanup.md) adds authored-target mixed-face
+edge contraction and curved triangle rotation with explicit motion/surface bounds.
+The forearm workflow passes eight stages with exact CPU-reference/Metal mesh
+agreement and native reopening. [Retained evidence](../artifacts/local-topology-cleanup/summary.json)
+records 33 focused CPU tests plus the paired workflow. Both edits are explicitly
+shape-changing; protected metadata, incompatible charts, invalid topology and
+intersections reject. Historical collapse, flip and vertex-merge operations retain
+their contracts. The workflow is an open faceted patch without thickness or a
+rendered appearance claim; optimization remains paused.
+
+[Surface triangle cutting](surface-triangle-cutting.md) adds edge splits and
+explicit open/closed paths across stored quad folds, with named inside/outside
+regions and preserved physical-triangle fields. The shoulder workflow passes
+seven stages with exact CPU-reference/Metal mesh agreement and native reopening;
+[evidence](../artifacts/surface-triangle-cutting/summary.json) records 38 focused
+CPU tests plus the paired workflow. The existing inset guard rejects refining
+the boundary before the authored width; the accepted sequence insets first and
+then refines, with source and dimensions unchanged. This is an open faceted patch,
+without thickness or a rendered appearance claim.
+
+The [armor panel workflow](armor-plate-modeling.md) composes explicit ordered
+vertex connections, exact-vertex knife cuts and physical-triangle surface
+refinement with inset and extrusion. Its five stages match exactly on CPU
+reference and Apple M5 Pro / Metal; both native checkpoints reopen exactly.
+[Retained evidence](../artifacts/armor-plate-primitives/summary.json) records
+32 focused CPU tests plus the paired workflow. Historical `knife_path` and
+`subdivide_faces` keep their original contracts. This pass adds ordinary modeling
+capabilities, with optimization paused; the open plate does not establish solid
+thickness or general warped-face cutting.
 
 Ordinary modeling uses represented f32 positions, bounded operations and editable
 Scalar programs. Construction, topology editing, mechanical features, characters,

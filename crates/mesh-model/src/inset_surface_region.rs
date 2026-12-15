@@ -177,7 +177,30 @@ pub fn build(
     faces: &[FaceId],
     params: &Params,
 ) -> Result<OperationPlan, ModelError> {
-    if !(2..=32).contains(&faces.len()) || !(1..=4).contains(&params.rings.len()) {
+    build_internal(source, faces, &params.rings, None)
+}
+
+pub(crate) fn build_perforated(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    holes: &[perforated_region_extrude::NamedHole],
+    params: &perforated_surface_inset::Params,
+) -> Result<OperationPlan, ModelError> {
+    build_internal(
+        source,
+        faces,
+        &params.rings,
+        Some((holes, params.direction)),
+    )
+}
+
+fn build_internal(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    ring_specs: &[Ring],
+    perforated: Option<(&[perforated_region_extrude::NamedHole], [f32; 3])>,
+) -> Result<OperationPlan, ModelError> {
+    if !(2..=32).contains(&faces.len()) || !(1..=4).contains(&ring_specs.len()) {
         return Err(invalid(
             "surface inset requires 2..32 source triangle/quad faces and 1..4 rings",
         ));
@@ -186,6 +209,21 @@ pub fn build(
         return Err(unsupported("surface inset exceeds bounded source topology"));
     }
     boundary_extrude::source_budget(source)?;
+    let represent = |p, scale, vertex: VertexId, scope: &str| {
+        if perforated.is_none() {
+            return boundary_extrude::represented(p, scale);
+        }
+        boundary_extrude::represented_or_else(p, scale, |axis, intended, rounded| {
+            let error = (intended - f64::from(rounded)).abs();
+            unsupported(format!(
+                "perforated inset exceeds dimension-relative f32 placement bound: {scope}_vertex={} axis={axis} target={intended:e} rounded={:e} error={error:e} max_error={:e} coordinate_limit={:e} local_feature={scale:e}",
+                vertex.0,
+                f64::from(rounded),
+                scale * 2e-6,
+                scale * 1e8
+            ))
+        })
+    };
     let selected = select_faces(source, faces)?;
     if selected.len() != faces.len() {
         return Err(invalid("surface inset faces must be distinct"));
@@ -202,7 +240,21 @@ pub fn build(
             Ok(f.vertices.clone())
         })
         .collect::<Result<Vec<_>, ModelError>>()?;
-    let (boundary, internal) = quad_junction::disk(&polygons, None)?;
+    let (boundaries, internal) = if let Some((holes, direction)) = perforated {
+        let checked =
+            perforated_region_extrude::region(source, faces, holes, direction, "perforated inset")?;
+        let boundary_pairs = checked.owners.keys().copied().collect::<BTreeSet<_>>();
+        let internal = polygons
+            .iter()
+            .flat_map(|q| (0..q.len()).map(|i| key([q[i], q[(i + 1) % q.len()]])))
+            .filter(|pair| !boundary_pairs.contains(pair))
+            .collect();
+        (checked.rings, internal)
+    } else {
+        let (boundary, internal) = quad_junction::disk(&polygons, None)?;
+        (vec![boundary], internal)
+    };
+    let boundary = boundaries.iter().flatten().copied().collect::<Vec<_>>();
     let vertices = polygons.iter().flatten().copied().collect::<BTreeSet<_>>();
     let boundary_set = boundary.iter().copied().collect::<BTreeSet<_>>();
     let interior = vertices
@@ -210,8 +262,8 @@ pub fn build(
         .copied()
         .collect::<Vec<_>>();
     let n = boundary.len();
-    let guides = n * params.rings.len() + interior.len();
-    let count = n * params.rings.len() + selected.len();
+    let guides = n * ring_specs.len() + interior.len();
+    let count = n * ring_specs.len() + selected.len();
     if !(4..=64).contains(&n)
         || guides > 64
         || count > 64
@@ -330,7 +382,7 @@ pub fn build(
     let mut feature = min_edge;
     let mut previous_width = 0.;
     let mut previous_depth = 0.;
-    for ring in &params.rings {
+    for ring in ring_specs {
         let width = f64::from(ring.width);
         let depth = f64::from(ring.depth);
         if !width.is_finite() || width <= previous_width || !depth.is_finite() {
@@ -361,50 +413,53 @@ pub fn build(
     }
     let mut precise = BTreeMap::new();
     let mut rings = vec![boundary.clone()];
-    for ring in &params.rings {
+    for ring in ring_specs {
         let mut ids = vec![];
-        for (i, &v) in boundary.iter().enumerate() {
-            let p = source.vertices[&v].map(f64::from);
-            let normal = normals[&v];
-            let incoming = tangent(
-                diff(
-                    p,
-                    source.vertices[&boundary[(i + n - 1) % n]].map(f64::from),
-                ),
-                normal,
-            )?;
-            let outgoing = tangent(
-                diff(source.vertices[&boundary[(i + 1) % n]].map(f64::from), p),
-                normal,
-            )?;
-            let a = cross(normal, incoming);
-            let b = cross(normal, outgoing);
-            let denominator = 1. + dot(a, b);
-            if denominator <= 1. / 32. {
-                return Err(unsupported(
-                    "surface inset tangent miter exceeds eight widths",
-                ));
+        for boundary in &boundaries {
+            let n = boundary.len();
+            for (i, &v) in boundary.iter().enumerate() {
+                let p = source.vertices[&v].map(f64::from);
+                let normal = normals[&v];
+                let incoming = tangent(
+                    diff(
+                        p,
+                        source.vertices[&boundary[(i + n - 1) % n]].map(f64::from),
+                    ),
+                    normal,
+                )?;
+                let outgoing = tangent(
+                    diff(source.vertices[&boundary[(i + 1) % n]].map(f64::from), p),
+                    normal,
+                )?;
+                let a = cross(normal, incoming);
+                let b = cross(normal, outgoing);
+                let denominator = 1. + dot(a, b);
+                if denominator <= 1. / 32. {
+                    return Err(unsupported(
+                        "surface inset tangent miter exceeds eight widths",
+                    ));
+                }
+                let shift =
+                    std::array::from_fn(|k| (a[k] + b[k]) * f64::from(ring.width) / denominator);
+                let hit = sample(&triangles, &incidence, v, p, shift, min_edge)?;
+                let hit_normal = unit(std::array::from_fn(|k| {
+                    (0..3)
+                        .map(|j| normals[&hit.ids[j]][k] * hit.weights[j])
+                        .sum()
+                }))?;
+                let exact =
+                    std::array::from_fn(|k| hit.point[k] + hit_normal[k] * f64::from(ring.depth));
+                let id = add_vertex(&mut mesh, represent(exact, feature, v, "source")?)?;
+                precise.insert(id, exact);
+                uv.insert(id, interpolate(&uv, &hit)?);
+                if has_uv1 {
+                    uv1.insert(id, interpolate(&uv1, &hit)?);
+                }
+                if has_colors {
+                    colors.insert(id, interpolate(&colors, &hit)?);
+                }
+                ids.push(id);
             }
-            let shift =
-                std::array::from_fn(|k| (a[k] + b[k]) * f64::from(ring.width) / denominator);
-            let hit = sample(&triangles, &incidence, v, p, shift, min_edge)?;
-            let hit_normal = unit(std::array::from_fn(|k| {
-                (0..3)
-                    .map(|j| normals[&hit.ids[j]][k] * hit.weights[j])
-                    .sum()
-            }))?;
-            let exact =
-                std::array::from_fn(|k| hit.point[k] + hit_normal[k] * f64::from(ring.depth));
-            let id = add_vertex(&mut mesh, boundary_extrude::represented(exact, feature)?)?;
-            precise.insert(id, exact);
-            uv.insert(id, interpolate(&uv, &hit)?);
-            if has_uv1 {
-                uv1.insert(id, interpolate(&uv1, &hit)?);
-            }
-            if has_colors {
-                colors.insert(id, interpolate(&colors, &hit)?);
-            }
-            ids.push(id);
         }
         rings.push(ids);
     }
@@ -416,9 +471,9 @@ pub fn build(
     for &v in &interior {
         let p = source.vertices[&v];
         let exact = std::array::from_fn(|k| {
-            f64::from(p[k]) + normals[&v][k] * f64::from(params.rings.last().unwrap().depth)
+            f64::from(p[k]) + normals[&v][k] * f64::from(ring_specs.last().unwrap().depth)
         });
-        let id = add_vertex(&mut mesh, boundary_extrude::represented(exact, feature)?)?;
+        let id = add_vertex(&mut mesh, represent(exact, feature, v, "source")?)?;
         precise.insert(id, exact);
         cap_map.insert(v, id);
         uv.insert(id, uv[&v]);
@@ -433,17 +488,18 @@ pub fn build(
     let mut cap_diagonals = vec![];
     let mut expected = vec![];
     for pair in rings.windows(2) {
-        for i in 0..n {
-            new_faces.push(vec![
-                pair[0][i],
-                pair[0][(i + 1) % n],
-                pair[1][(i + 1) % n],
-                pair[1][i],
-            ]);
-            cap_diagonals.push(None);
-            expected.push(unit(std::array::from_fn(|k| {
-                normals[&boundary[i]][k] + normals[&boundary[(i + 1) % n]][k]
-            }))?);
+        let mut offset = 0;
+        for boundary_ring in &boundaries {
+            for i in 0..boundary_ring.len() {
+                let a = offset + i;
+                let b = offset + (i + 1) % boundary_ring.len();
+                new_faces.push(vec![pair[0][a], pair[0][b], pair[1][b], pair[1][a]]);
+                cap_diagonals.push(None);
+                expected.push(unit(std::array::from_fn(|k| {
+                    normals[&boundary[a]][k] + normals[&boundary[b]][k]
+                }))?);
+            }
+            offset += boundary_ring.len();
         }
     }
     for id in &selected {
@@ -460,7 +516,9 @@ pub fn build(
         }
         expected.push(unit(normal)?);
     }
-    quad_junction::disk(&new_faces, Some(&boundary))?;
+    if perforated.is_none() {
+        quad_junction::disk(&new_faces, Some(&boundary))?;
+    }
     let mut added = vec![];
     for ((q, normal), cap_diagonal) in new_faces.into_iter().zip(expected).zip(cap_diagonals) {
         let id = add_face(
@@ -545,8 +603,12 @@ pub fn build(
         }
         added.push(id);
     }
+    if let Some((holes, direction)) = perforated {
+        perforated_region_extrude::region(&mesh, &added, holes, direction, "perforated inset")?;
+        perforated_surface_inset::audit_projection(&mesh, &precise, &added, direction)?;
+    }
     for (&v, &p) in &precise {
-        let represented = boundary_extrude::represented(p, feature)?;
+        let represented = represent(p, feature, v, "candidate")?;
         if represented != mesh.vertices[&v] {
             return Err(unsupported("surface inset inconsistent represented target"));
         }
@@ -555,7 +617,7 @@ pub fn build(
     rebuild_edges(&mut mesh)?;
     // Check both original f64 targets and the actual represented publication.
     spatial::reject_intersections_with_positions(&mesh, &precise)?;
-    let band_count = n * params.rings.len();
+    let band_count = n * ring_specs.len();
     let mut roles = BTreeMap::from([
         ("faces".into(), added.clone()),
         ("cap".into(), added[band_count..].to_vec()),
@@ -564,23 +626,75 @@ pub fn build(
     for (i, ids) in added[..band_count].chunks(n).enumerate() {
         roles.insert(format!("band_{}", i + 1), ids.to_vec());
     }
+    if let Some((holes, _)) = perforated {
+        let mut offset = 0;
+        for (cycle, boundary_ring) in boundaries.iter().enumerate() {
+            let band = (0..ring_specs.len())
+                .flat_map(|level| {
+                    added[level * n + offset..level * n + offset + boundary_ring.len()]
+                        .iter()
+                        .copied()
+                })
+                .collect();
+            let name = if cycle == 0 {
+                "outer_bands".into()
+            } else {
+                format!("hole_bands.{}", holes[cycle - 1].name)
+            };
+            roles.insert(name, band);
+            offset += boundary_ring.len();
+        }
+        roles.insert(
+            "untouched".into(),
+            source
+                .faces
+                .keys()
+                .filter(|id| !selected.contains(id))
+                .copied()
+                .collect(),
+        );
+    }
     let parents = selected.iter().copied().collect::<Vec<_>>();
     let provenance = added.iter().map(|&id| (id, parents.clone())).collect();
     let mut plan = detail_plan::finish(source, mesh, roles, provenance)?;
     let mut all_pairs = BTreeSet::new();
     for (i, ring) in rings.iter().enumerate() {
-        let pairs = (0..n)
-            .map(|j| key([ring[j], ring[(j + 1) % n]]))
-            .collect::<BTreeSet<_>>();
+        let mut pairs = BTreeSet::new();
+        let mut offset = 0;
+        for (cycle, boundary_ring) in boundaries.iter().enumerate() {
+            let points = &ring[offset..offset + boundary_ring.len()];
+            let cycle_pairs = (0..points.len())
+                .map(|j| key([points[j], points[(j + 1) % points.len()]]))
+                .collect::<BTreeSet<_>>();
+            pairs.extend(&cycle_pairs);
+            if let Some((holes, _)) = perforated {
+                let name = if cycle == 0 {
+                    "outer".into()
+                } else {
+                    format!("holes.{}", holes[cycle - 1].name)
+                };
+                boundary_extrude::install_edge_role(
+                    &mut plan,
+                    &format!("loop_{i}.{name}"),
+                    &cycle_pairs,
+                );
+                plan.vertex_roles
+                    .insert(format!("loop_{i}.{name}"), points.to_vec());
+            }
+            offset += boundary_ring.len();
+        }
         all_pairs.extend(&pairs);
         boundary_extrude::install_edge_role(&mut plan, &format!("loop_{i}"), &pairs);
         plan.vertex_roles.insert(format!("loop_{i}"), ring.clone());
-        if i == 0 || i == params.rings.len() {
+        if i == 0 || i == ring_specs.len() {
             let name = if i == 0 { "outer" } else { "inner" };
             boundary_extrude::install_edge_role(&mut plan, name, &pairs);
             plan.vertex_roles.insert(name.into(), ring.clone());
         }
     }
     boundary_extrude::install_edge_role(&mut plan, "loops", &all_pairs);
+    if perforated.is_some() {
+        plan.literal_positions = true;
+    }
     Ok(plan)
 }

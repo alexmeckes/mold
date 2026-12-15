@@ -1,0 +1,185 @@
+{
+  "driver": "scripts/review_preserve_face_boundary.py",
+  "cli_sha256": "e402ca1baadb8d0b11824232efe125398c9e1691de1d7168c9aafeb1570a14ea",
+  "source": "artifacts/rounded-box-battery/program.json",
+  "source_sha256": "e89e82adc3d07a7accf85f85bfbf56df40e4e59775788f8c56cfd3861b0e13bb",
+  "identical_reference_gpu_meshes": true,
+  "reports": {
+    "reference": {
+      "executor": "explicit-reference",
+      "adapter": null,
+      "initial": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 14.164897988778739
+      },
+      "revised": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 13.296587522561172
+      },
+      "boundary_goal": {
+        "passed": true,
+        "results": [
+          {
+            "index": 0,
+            "measured": [
+              1.0,
+              1.0,
+              16.0,
+              16.0,
+              1.0
+            ],
+            "message": "exact represented oriented face boundaries; independently resolved semantic targets; measured base/candidate ring counts, base/candidate corner counts, matched rings; no ID preservation claim",
+            "passed": true
+          }
+        ]
+      },
+      "protected_floor_ids_regenerated": true,
+      "private_candidate_independently_checked": true,
+      "floor_positions_unchanged": true,
+      "native_roundtrip_exact": true,
+      "request_replayed_after_reopen": true,
+      "editable_after_reopen": true,
+      "rejections": {
+        "floor_motion": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "same_bounds_hidden_corner_motion": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "hole_name_mismatch": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "wrong_cardinality": {
+          "code": "document_error",
+          "published": false
+        }
+      }
+    },
+    "wgpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "initial": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 14.164897988778739
+      },
+      "revised": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 13.296587522561172
+      },
+      "boundary_goal": {
+        "passed": true,
+        "results": [
+          {
+            "index": 0,
+            "measured": [
+              1.0,
+              1.0,
+              16.0,
+              16.0,
+              1.0
+            ],
+            "message": "exact represented oriented face boundaries; independently resolved semantic targets; measured base/candidate ring counts, base/candidate corner counts, matched rings; no ID preservation claim",
+            "passed": true
+          }
+        ]
+      },
+      "protected_floor_ids_regenerated": true,
+      "private_candidate_independently_checked": true,
+      "floor_positions_unchanged": true,
+      "native_roundtrip_exact": true,
+      "request_replayed_after_reopen": true,
+      "editable_after_reopen": true,
+      "rejections": {
+        "floor_motion": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "same_bounds_hidden_corner_motion": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "hole_name_mismatch": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "wrong_cardinality": {
+          "code": "document_error",
+          "published": false
+        }
+      }
+    }
+  }
+}

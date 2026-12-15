@@ -1,0 +1,60 @@
+{
+  "explicit-reference/bare": {
+    "round_to_even_midpoint_corners": 0,
+    "volume": 44,
+    "cut_faces": 5,
+    "stock_faces": 17,
+    "physical_uv_color_corners": 0,
+    "preserved_signed_zero_corners": 0
+  },
+  "explicit-reference/affine": {
+    "round_to_even_midpoint_corners": 0,
+    "volume": 44,
+    "cut_faces": 5,
+    "stock_faces": 17,
+    "physical_uv_color_corners": 20,
+    "preserved_signed_zero_corners": 12
+  },
+  "explicit-reference/ties": {
+    "round_to_even_midpoint_corners": 8,
+    "volume": 44,
+    "cut_faces": 5,
+    "stock_faces": 17,
+    "physical_uv_color_corners": 20,
+    "preserved_signed_zero_corners": 12
+  },
+  "explicit-reference/single_bit": {
+    "rejected": true,
+    "diagnostic": "operation 0: unsupported operation: attributed Boolean RGBA must be exactly affine on each originating face",
+    "rollback": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation/bare": {
+    "round_to_even_midpoint_corners": 0,
+    "volume": 44,
+    "cut_faces": 5,
+    "stock_faces": 17,
+    "physical_uv_color_corners": 0,
+    "preserved_signed_zero_corners": 0
+  },
+  "wgpu recipe construction + CPU logical planning/validation/affine": {
+    "round_to_even_midpoint_corners": 0,
+    "volume": 44,
+    "cut_faces": 5,
+    "stock_faces": 17,
+    "physical_uv_color_corners": 20,
+    "preserved_signed_zero_corners": 12
+  },
+  "wgpu recipe construction + CPU logical planning/validation/ties": {
+    "round_to_even_midpoint_corners": 8,
+    "volume": 44,
+    "cut_faces": 5,
+    "stock_faces": 17,
+    "physical_uv_color_corners": 20,
+    "preserved_signed_zero_corners": 12
+  },
+  "wgpu recipe construction + CPU logical planning/validation/single_bit": {
+    "rejected": true,
+    "diagnostic": "operation 0: unsupported operation: attributed Boolean RGBA must be exactly affine on each originating face",
+    "rollback": true
+  }
+}

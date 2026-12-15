@@ -1,0 +1,44 @@
+{
+  "schema": "confirmation-v6-private-coverage-1",
+  "simple_silhouette_extrusions": 1,
+  "family_count": 6,
+  "selection_basis": "Common result geometry and construction/topology diversity only; no predicted tool advantage.",
+  "cases": [
+    {
+      "case": "c01",
+      "mechanism": "overhanging radial stem/cap",
+      "revision": "one intermediate cap radius",
+      "feasibility": "parallel homothetic polygon rings, positive radii, monotone Z; no self-intersection"
+    },
+    {
+      "case": "c02",
+      "mechanism": "sloped gable with raised integral chimney",
+      "revision": "chimney top +Z",
+      "feasibility": "piecewise linear roof graph with one raised rectangular prism region, no buried roof"
+    },
+    {
+      "case": "c03",
+      "mechanism": "varying-depth oval annulus, genus one",
+      "revision": "one outer corner +X",
+      "feasibility": "simple inner and outer polygons, positive separating gap and thickness; distinct flat bottom and inclined top, vertical walls"
+    },
+    {
+      "case": "c04",
+      "mechanism": "irregular triangular top over convex base",
+      "revision": "summit +X",
+      "feasibility": "summit strictly inside convex base; eight positive-area top graph triangles"
+    },
+    {
+      "case": "c05",
+      "mechanism": "fused branching foot, differing heights",
+      "revision": "one toe +Y",
+      "feasibility": "orthogonal exact cell boundary; positive toe gaps and shared heel interfaces"
+    },
+    {
+      "case": "c06",
+      "mechanism": "one concave silhouette extrusion",
+      "revision": "one bite corner -X",
+      "feasibility": "independently checked simple polygon, positive thickness and planar caps"
+    }
+  ]
+}

@@ -178,6 +178,9 @@ fn owned_open_holed_sweep_preserves_unrelated_geometry() {
     let planned = plan(
         &source,
         &Operation::OpenPathSweep {
+            station_tangents: None,
+            start_tangent: None,
+            end_tangent: None,
             profile,
             path: vec![[5., 0., 0.], [5., 0., 2.]],
             initial_up: [1., 0., 0.],

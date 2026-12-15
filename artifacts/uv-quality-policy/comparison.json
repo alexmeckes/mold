@@ -1,0 +1,358 @@
+{
+  "executor": "mesh-cli --reference; cpu-uv-quality",
+  "binary_sha256": "7693d5be53589bb1a7f6b11d8d30f89d290877a7aade14abaae2a885490f0746",
+  "options": {
+    "channel": 0,
+    "texture_size": [
+      1024,
+      1024
+    ],
+    "hotspot_limit": 16,
+    "limits": {
+      "maximum_anisotropy": 1.05,
+      "minimum_texels_per_unit": 500,
+      "maximum_texels_per_unit": 520,
+      "maximum_density_ratio": 1.01,
+      "maximum_overlap_pairs": 0,
+      "maximum_degenerate_triangles": 0,
+      "maximum_mirrored_triangles": 0,
+      "maximum_out_of_tile_charts": 0
+    }
+  },
+  "build_commands": [
+    {
+      "command": "operation",
+      "operation": {
+        "kind": "primitive",
+        "parameters": {
+          "kind": "plane",
+          "size": [
+            2,
+            2
+          ]
+        }
+      },
+      "output_prefix": "base"
+    },
+    {
+      "command": "select_output",
+      "name": "panel",
+      "role": "base.faces"
+    },
+    {
+      "command": "apply_to_selection",
+      "name": "panel",
+      "operation": {
+        "kind": "game",
+        "edit": {
+          "kind": "project_uv",
+          "channel": 0,
+          "projection": {
+            "kind": "planar",
+            "origin": [
+              -1,
+              -1,
+              0
+            ],
+            "u": [
+              1,
+              0,
+              0
+            ],
+            "v": [
+              0,
+              0.25,
+              0
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "visual": "not reviewed",
+  "performance": "not measured",
+  "repair_command": {
+    "command": "apply_to_selection",
+    "name": "panel",
+    "operation": {
+      "kind": "game",
+      "edit": {
+        "kind": "project_uv",
+        "channel": 0,
+        "projection": {
+          "kind": "planar",
+          "origin": [
+            -1,
+            -1,
+            0
+          ],
+          "u": [
+            0.5,
+            0,
+            0
+          ],
+          "v": [
+            0,
+            0.5,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "native_roundtrip_exact": {
+    "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+    "f32_scalars": 24,
+    "vertices": 4,
+    "faces": 1,
+    "edges": 4,
+    "passed": true
+  },
+  "before": {
+    "backend": "cpu-uv-quality",
+    "document_changed": false,
+    "document_id": "4cb36278e1e95fcf180810e8574e4231",
+    "read_only": true,
+    "report": {
+      "anisotropy_max": 4.0,
+      "chart_count": 1,
+      "checks": [
+        {
+          "actual": 4.0,
+          "limit": 1.05,
+          "metric": "maximum_anisotropy",
+          "passed": false
+        },
+        {
+          "actual": 512.0,
+          "limit": 500.0,
+          "metric": "minimum_texels_per_unit",
+          "passed": true
+        },
+        {
+          "actual": 512.0,
+          "limit": 520.0,
+          "metric": "maximum_texels_per_unit",
+          "passed": true
+        },
+        {
+          "actual": 1.0,
+          "limit": 1.01,
+          "metric": "maximum_density_ratio",
+          "passed": true
+        },
+        {
+          "actual": 0.0,
+          "limit": 0.0,
+          "metric": "maximum_overlap_pairs",
+          "passed": true
+        },
+        {
+          "actual": 0.0,
+          "limit": 0.0,
+          "metric": "maximum_degenerate_triangles",
+          "passed": true
+        },
+        {
+          "actual": 0.0,
+          "limit": 0.0,
+          "metric": "maximum_mirrored_triangles",
+          "passed": true
+        },
+        {
+          "actual": 1.0,
+          "limit": 0.0,
+          "metric": "maximum_out_of_tile_charts",
+          "passed": false
+        }
+      ],
+      "degenerate_triangles": 0,
+      "density_max": 512.0,
+      "density_min": 512.0,
+      "density_ratio": 1.0,
+      "mirrored_triangles": 0,
+      "options": {
+        "channel": 0,
+        "hotspot_limit": 16,
+        "limits": {
+          "maximum_anisotropy": 1.05,
+          "maximum_degenerate_triangles": 0,
+          "maximum_density_ratio": 1.01,
+          "maximum_mirrored_triangles": 0,
+          "maximum_out_of_tile_charts": 0,
+          "maximum_overlap_pairs": 0,
+          "maximum_texels_per_unit": 520.0,
+          "minimum_texels_per_unit": 500.0
+        },
+        "texture_size": [
+          1024,
+          1024
+        ]
+      },
+      "out_of_tile_charts": 1,
+      "overlap_pair_count": 0,
+      "passed": false,
+      "triangle_count": 2,
+      "witnesses": [
+        {
+          "actual": 4.0,
+          "face": 5,
+          "metric": "maximum_anisotropy",
+          "other_face": null,
+          "other_triangle": null,
+          "triangle": 0
+        },
+        {
+          "actual": 4.0,
+          "face": 5,
+          "metric": "maximum_anisotropy",
+          "other_face": null,
+          "other_triangle": null,
+          "triangle": 1
+        },
+        {
+          "actual": null,
+          "face": 5,
+          "metric": "maximum_out_of_tile_charts",
+          "other_face": null,
+          "other_triangle": null,
+          "triangle": null
+        }
+      ],
+      "witnesses_truncated": false
+    },
+    "revision": 1,
+    "selection": "panel"
+  },
+  "after": {
+    "backend": "cpu-uv-quality",
+    "document_changed": false,
+    "document_id": "4cb36278e1e95fcf180810e8574e4231",
+    "read_only": true,
+    "report": {
+      "anisotropy_max": 1.0,
+      "chart_count": 1,
+      "checks": [
+        {
+          "actual": 1.0,
+          "limit": 1.05,
+          "metric": "maximum_anisotropy",
+          "passed": true
+        },
+        {
+          "actual": 512.0,
+          "limit": 500.0,
+          "metric": "minimum_texels_per_unit",
+          "passed": true
+        },
+        {
+          "actual": 512.0,
+          "limit": 520.0,
+          "metric": "maximum_texels_per_unit",
+          "passed": true
+        },
+        {
+          "actual": 1.0,
+          "limit": 1.01,
+          "metric": "maximum_density_ratio",
+          "passed": true
+        },
+        {
+          "actual": 0.0,
+          "limit": 0.0,
+          "metric": "maximum_overlap_pairs",
+          "passed": true
+        },
+        {
+          "actual": 0.0,
+          "limit": 0.0,
+          "metric": "maximum_degenerate_triangles",
+          "passed": true
+        },
+        {
+          "actual": 0.0,
+          "limit": 0.0,
+          "metric": "maximum_mirrored_triangles",
+          "passed": true
+        },
+        {
+          "actual": 0.0,
+          "limit": 0.0,
+          "metric": "maximum_out_of_tile_charts",
+          "passed": true
+        }
+      ],
+      "degenerate_triangles": 0,
+      "density_max": 512.0,
+      "density_min": 512.0,
+      "density_ratio": 1.0,
+      "mirrored_triangles": 0,
+      "options": {
+        "channel": 0,
+        "hotspot_limit": 16,
+        "limits": {
+          "maximum_anisotropy": 1.05,
+          "maximum_degenerate_triangles": 0,
+          "maximum_density_ratio": 1.01,
+          "maximum_mirrored_triangles": 0,
+          "maximum_out_of_tile_charts": 0,
+          "maximum_overlap_pairs": 0,
+          "maximum_texels_per_unit": 520.0,
+          "minimum_texels_per_unit": 500.0
+        },
+        "texture_size": [
+          1024,
+          1024
+        ]
+      },
+      "out_of_tile_charts": 0,
+      "overlap_pair_count": 0,
+      "passed": true,
+      "triangle_count": 2,
+      "witnesses": [],
+      "witnesses_truncated": false
+    },
+    "revision": 2,
+    "selection": "panel"
+  },
+  "reopened_report_exact": true,
+  "assessments_read_only": true,
+  "geometry_and_other_attributes_unchanged": true,
+  "policy_unchanged": true,
+  "recorded_date": "2026-11-27",
+  "raw_workflow": "artifacts/local/uv-quality-policy-q2mam8f_",
+  "validation_logs": "artifacts/local/uv-quality-validation-_ae3s643",
+  "checks": {
+    "cpu_model": 14,
+    "cpu_reference_cli": 3,
+    "python_transport": 5,
+    "gpu": "not run",
+    "visual": "not run",
+    "performance": "not run",
+    "full_workspace": "not run",
+    "clippy": "not run"
+  },
+  "commands": [
+    "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-model --test uv_quality --test curved_uv",
+    "CARGO_PROFILE_RELEASE_LTO=off cargo test --locked --release -p mesh-cli --test uv_quality",
+    "PYTHONPATH=sdk/python python3 -m unittest scripts/test_mesh_uv_quality.py",
+    "PYTHONPATH=sdk/python python3 scripts/review_uv_quality.py"
+  ],
+  "source_sha256": {
+    "crates/mesh-model/src/game/uv_quality.rs": "845506b81f39c0714b7998b3330013b5eecca74bf8c5f24f814707522f8256b8",
+    "crates/mesh-model/src/game/uv_diagnostics.rs": "dc1910e0569d9f528418395fd88055ad74dc779e3d7d6b1bbc81aeca0f6ff910",
+    "crates/mesh-model/tests/uv_quality.rs": "41f1c0bc3ebaf9bb88dc791d53cbdcc5fc0e51ba15d8420e444839bdeea520ff",
+    "crates/mesh-cli/src/main.rs": "24250d9f2abdc8092f8c06da57119ef5694b8e822392ff4c56382ec86513885c",
+    "crates/mesh-cli/src/protocol.rs": "06fe5e14fc9baa004514a607ed61b8e399713bf17ce92a01d62a9aa3ee3ec246",
+    "crates/mesh-cli/src/agent_api.rs": "268bc5c4868789907756386b86daf9a1aa987999f2dccd6b8c1dfea8a6b130f9",
+    "crates/mesh-cli/src/capabilities.rs": "43dedc77e751fe80f84a2b5b18118dd0255168cafc5a2357ba8ae943726f9aaf",
+    "crates/mesh-cli/tests/uv_quality.rs": "5a51af4bfadc58dc0f5dd5264413a11380ed3963178553012963f1a0ade90df1",
+    "sdk/python/mesh_uv_quality.py": "3955870406126b77d6fc8a5a431264927ac5e3762cfacc5fa9f1df91fc34f657",
+    "scripts/test_mesh_uv_quality.py": "48551dd64f1ba895aea3fcba9ea70253606251d61fa4a7f2883f77dbd41e52e5",
+    "scripts/review_uv_quality.py": "dcef0342e5b82d547e13c00f50a87caf18dd2137990da546877b446ba3b27354"
+  },
+  "fixture_sha256": {
+    "before.json": "971a6745178aa02f020466a6b5c88b75b9c44b11c6e4e4ff8d016e2d9bf65816",
+    "after.json": "752f0732b7944d14a5116a36e67a8999655bfae8237032a79a3ea00938f3549d"
+  }
+}

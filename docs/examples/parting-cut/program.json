@@ -1,0 +1,412 @@
+{
+  "version": 1,
+  "parameters": {
+    "source_height": {
+      "value": 2.0,
+      "min": 1.75,
+      "max": 4
+    },
+    "center": {
+      "value": 1.0,
+      "min": 0.5,
+      "max": 1.5
+    },
+    "kerf_width": {
+      "value": 0.625,
+      "min": 0.125,
+      "max": 1.5
+    }
+  },
+  "steps": [
+    {
+      "name": "port",
+      "action": {
+        "kind": "indexed_surface",
+        "params": {
+          "positions": [
+            [
+              -2.0,
+              -1.0,
+              -1.5
+            ],
+            [
+              2.0,
+              -1.0,
+              1.5
+            ],
+            [
+              2.0,
+              1.0,
+              1.5
+            ],
+            [
+              -2.0,
+              1.0,
+              -1.5
+            ],
+            [
+              -1.0,
+              -0.75,
+              {
+                "parameter": "source_height",
+                "offset": -0.75
+              }
+            ],
+            [
+              1.0,
+              -0.75,
+              {
+                "parameter": "source_height",
+                "offset": 0.75
+              }
+            ],
+            [
+              1.0,
+              0.75,
+              {
+                "parameter": "source_height",
+                "offset": 0.75
+              }
+            ],
+            [
+              -1.0,
+              0.75,
+              {
+                "parameter": "source_height",
+                "offset": -0.75
+              }
+            ],
+            [
+              -0.625,
+              -0.375,
+              -0.46875
+            ],
+            [
+              0.625,
+              -0.375,
+              0.46875
+            ],
+            [
+              0.625,
+              0.375,
+              0.46875
+            ],
+            [
+              -0.625,
+              0.375,
+              -0.46875
+            ],
+            [
+              -0.375,
+              -0.25,
+              {
+                "parameter": "source_height",
+                "offset": -0.28125
+              }
+            ],
+            [
+              0.375,
+              -0.25,
+              {
+                "parameter": "source_height",
+                "offset": 0.28125
+              }
+            ],
+            [
+              0.375,
+              0.25,
+              {
+                "parameter": "source_height",
+                "offset": 0.28125
+              }
+            ],
+            [
+              -0.375,
+              0.25,
+              {
+                "parameter": "source_height",
+                "offset": -0.28125
+              }
+            ]
+          ],
+          "faces": [
+            [
+              0,
+              1,
+              5,
+              4
+            ],
+            [
+              9,
+              8,
+              12,
+              13
+            ],
+            [
+              1,
+              0,
+              8,
+              9
+            ],
+            [
+              4,
+              5,
+              13,
+              12
+            ],
+            [
+              1,
+              2,
+              6,
+              5
+            ],
+            [
+              10,
+              9,
+              13,
+              14
+            ],
+            [
+              2,
+              1,
+              9,
+              10
+            ],
+            [
+              5,
+              6,
+              14,
+              13
+            ],
+            [
+              2,
+              3,
+              7,
+              6
+            ],
+            [
+              11,
+              10,
+              14,
+              15
+            ],
+            [
+              3,
+              2,
+              10,
+              11
+            ],
+            [
+              6,
+              7,
+              15,
+              14
+            ],
+            [
+              3,
+              0,
+              4,
+              7
+            ],
+            [
+              8,
+              11,
+              15,
+              12
+            ],
+            [
+              0,
+              3,
+              11,
+              8
+            ],
+            [
+              7,
+              4,
+              12,
+              15
+            ]
+          ],
+          "material": 13,
+          "coordinate_bound": 32,
+          "max_rounding_error": 0,
+          "face_groups": {
+            "wall_a": [
+              0
+            ],
+            "wall_b": [
+              12
+            ],
+            "partial": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "source_uv1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "port",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "channel": 1,
+            "projection": {
+              "kind": "planar",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "u": [
+                1,
+                0,
+                0
+              ],
+              "v": [
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "source_colors",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "port",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.25,
+              0.5,
+              0.75,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "part",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "port",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "parting_cut",
+          "params": {
+            "plane": {
+              "origin": [
+                0,
+                0,
+                {
+                  "parameter": "center"
+                }
+              ],
+              "normal": [
+                -0.75,
+                0,
+                1
+              ]
+            },
+            "kerf_width": {
+              "parameter": "kerf_width"
+            },
+            "negative_material": 81,
+            "positive_material": 82,
+            "max_rounding_error": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "check_negative",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "part",
+            "role": "negative"
+          },
+          "entity_kind": "face",
+          "min_count": 44,
+          "max_count": 44
+        },
+        "operation": {
+          "kind": "set_face_shading",
+          "shading": "flat"
+        }
+      }
+    },
+    {
+      "name": "check_positive",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "part",
+            "role": "positive"
+          },
+          "entity_kind": "face",
+          "min_count": 44,
+          "max_count": 44
+        },
+        "operation": {
+          "kind": "set_face_shading",
+          "shading": "flat"
+        }
+      }
+    }
+  ]
+}

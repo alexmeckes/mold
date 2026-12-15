@@ -21,9 +21,18 @@ For a task in progress, jump to [construction](#construction-and-solid-operation
 - [Agent and client guide](agent-guide.md): choose an API layer, discover one operation, make semantic selections and recover transactions.
 - [Agent workflow](agent-workflow.md): ordinary-session count-checked targets, preflight diagnostics, goal-checked previews, candidate overlays and Python client.
 - [Contributing and verification](../CONTRIBUTING.md): setup, checks, evidence, and safe reruns.
+- [Practical asset trials](asset-modeling-trials.md): housing, building and organic composition results, blockers and assembly routing.
+- [Agent modeling benchmark](agent-modeling-benchmark.md) — enclosure and sensor plate build/revision trials, plus time to first edit on an index key.
 - [Verification scripts](../scripts/README.md): choose a current driver, diagnostic or transport test by scope.
 - [Modeling foundation and JSONL protocol](modeling-foundation.md): execution, transactions, selections, persistence and demo.
 - [Parameterized programs](parameterized-modeling.md): bounded scalars, named dependencies, regeneration and bake.
+- [Local parts and persistent assemblies](local-parts.md): independent local documents, named part edits, shared instances and one native asset checkpoint.
+- [Reusable subassemblies](subassemblies.md): shared multi-part groups, origins, sockets, nested copies, stable leaf paths and hierarchical GLB export.
+- [Shared asset parameters and previews](parametric-assets.md): bounded dependency expressions, part/placement/socket bindings and private validated change reports.
+- [Local asset patterns and rotations](asset-patterns.md): shared linear/grid/radial instances, pivoted rotations, count-change previews and scoped clearance queries.
+- [Curve-following asset patterns](curve-asset-patterns.md): named open curve/path resources, distance-based stations, fixed-up or transported frames and shared source instances.
+- [Closed-loop asset patterns](closed-asset-patterns.md): named closed cubic resources, cyclic count or spacing, physical offsets and explicit transported-frame seam policies.
+- [Surface-driven asset instances and sockets](surface-asset-attachments.md): selected target projection, reusable detail meshes, geometry-derived local sockets and scoped contact witnesses.
 - [Precise modeling](precise-modeling.md): opt-in f64 documents, explicit transaction/recovery commands and bounded fitting diagnostics.
 - [Editable precise feature stacks](precise-feature-stack.md): immutable-source profile/detail/rim/shell/placement regeneration and revision-guarded parameter inspection.
 - [Live component selections](live-component-selections.md): count-checked semantic seeds expanded against current topology.
@@ -44,7 +53,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Editable precise feature stacks](precise-feature-stack.md): persistent profile-solid/detail/rim/shell/placement parameters, immutable sources and atomic dependent regeneration.
 - [Precise solid detailing](precise-solid-detailing.md): planar pockets, through openings, integrated pads and physical rim/detail chamfers with editable f64 footprints.
 - [Precise rounded detailing](precise-rounded-detailing.md): rounded rectangular/capsule details, segmented convex and concave fillets and bounded miter-joined rims.
-- [Sampled path shaping](path-shaping.md): physical-distance trims, planar offsets, rounded corners and mesh deformation along named paths.
+- [Sampled path shaping](path-shaping.md) covers clothoid track transitions, catenaries, helices, path simplification, physical-distance trims, offsets and mesh deformation.
 
 - [Reusable curves and profiles](reusable-curves-profiles.md): named program definitions, sweep/profile consumers and f64 sample inspection.
 
@@ -63,10 +72,13 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 - [Edge subdivision and vertex welds](edge-split-merge.md): shared polygon boundary cuts and explicit target/position merges.
 - [Face conversion](face-conversion.md): deterministic polygon triangulation and explicit triangle-pair quads preserving the source diagonal.
-- [Selective face subdivision](face-subdivision.md): triangle lattices and quad grids with conforming neighbors and per-face field sampling.
+- [Selective face subdivision](face-subdivision.md): triangle lattices, planar quad grids and opt-in physical-triangle refinement of explicit quad surfaces.
 - [Individual face inset and extrusion](individual-faces.md): independent planar panels using their own normals and area-centroid scaling.
 - [Dissolve](dissolve.md): field-preserving redundant vertex removal and coplanar edge/face region merging.
-- [Surface-space knife paths](knife-path.md): bounded planar-face polyline cuts, noncoplanar transitions and closed islands.
+- [Surface-space knife paths](knife-path.md): bounded planar-face polyline cuts, exact existing-vertex paths, ordered semantic vertex connections and closed islands.
+- [Physical surface cuts](surface-triangle-cutting.md): conforming edge splits, authored paths across stored folds and classified internal loops.
+- [Targeted local cleanup](local-topology-cleanup.md): explicit endpoint/position edge contraction and bounded rotation of curved triangle pairs.
+- [Armor panel workflow](armor-plate-modeling.md): compose ordered vertex connections, exact-vertex cuts and physical surface refinement with inset and extrusion.
 - [Vertex slide](vertex-slide.md): simultaneous vertex motion on explicit or uniquely resolved adjacent edge rails.
 - [Local edge and vertex rip](rip.md): displaced fan separation with a separate count-checked side-face target.
 - [Vertex bevel](vertex-bevel.md): convex corner truncation with editable planar cap rings.
@@ -160,6 +172,9 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Surface-following regions](surface-following-modeling-plan.md): signed local-normal extrusion, width-driven projected insets and boundary-driven patch deformation.
 - [Normal region extrusion](extrude-normal-region.md): frozen source normal fields, taper and segmented walls.
 - [Width-driven curved inset](inset-curved-region.md): chart widths, source-triangle lifting and interior redistribution.
+- [Face-region copy](copy-face-region.md): derive a detached translated skin with exact source fields, then reuse existing shell tools.
+- [Attributed solid Booleans](attributed-boolean-solid.md): whole-body Scalar cutter placement with exact per-origin affine UV1/RGBA transfer.
+- [Perforated surface-region insets](inset-perforated-surface-region.md): intrinsic traced bands around explicit inner rims on a curved patch.
 - [Local surface-region insets](curved-modeling.md#surface-region-inset): tangent miters and bounded triangle traces on curved or concave quad disks.
 - [Boundary-driven patch fitting](fit-patch-boundary.md): polyline targets and pinned ARAP interior deformation.
 
@@ -204,7 +219,23 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 - [Cottage environment: house, tree and yard assembled from existing primitives](environment-cottage.md)
 
-- [Game surfaces, joining, UVs, colors, GLB, LODs and collision proxies](game-assets.md)
+- [Incremental prototype-pattern parameters](incremental-patterns.md): immutable source reuse for six prototype pattern kinds in warm grouped parameter-only edits, with selective frame generation and full hierarchy recomposition.
+- [Incremental instance/socket bindings](incremental-bindings.md): immutable source reuse for warm grouped translation, rotation and socket parameter edits, with full hierarchy recomposition.
+- [Incremental group-pattern parameters](incremental-parameters.md): dependency-based placement/count updates with conservative source fallback.
+- [Incremental subassembly placement](incremental-placement.md): current-only preparation and affected-root regeneration for group placement edits.
+- [Deeper runtime preparation](deep-runtime-performance.md): validated native-load preparation retention, indexed hierarchy/preview lookups, normalized JSON value moves and same-call assembly proof reuse.
+- [Mesh runtime performance](mesh-runtime-performance.md): paired preview, export and exact-predicate measurements with unchanged inputs and output hashes.
+- [Mesh-processing performance](mesh-processing-performance.md): measured remeshing and reduction improvements with unchanged quality policies.
+- [Deeper game-asset LODs](deep-lod-assets.md): frozen curved and hard-surface fixtures, protected-feature limits, sampled quality and CPU profiling.
+- [LOD diagnostics](lod-diagnostics.md): read-only protected-feature preflight, first-rejection counters and explicit sampled-quality assessment.
+- [Quality-gated GLB export](quality-lod-export.md): original-reference LOD acceptance, encoded geometry checks and atomic publication to a new file, with the source document unchanged.
+- [Quality-gated LOD pipeline](quality-lod-pipeline.md): one revision-checked derivation with separate repair, target, original-reference quality and protected-attribute outcomes.
+- [Count-preserving triangle repair](triangle-quality-repair.md): bounded planar edge flips with fixed positions/counts and exact affine UV/color gates.
+- [Source quality repair](quality-repair.md): read-only, revision-checked repair with bounded atomic quad strips and original-reference quality reports.
+- [LOD collapse fidelity](lod-fidelity.md): opt-in normal/UV ranking, whole-surface limits and explicit reduction work bounds.
+- [Explicit UV quality policies](uv-quality.md): read-only Rust assessment with caller-authored anisotropy, density, overlap and chart limits.
+- [Mesh quality diagnostics](mesh-quality.md): shape distributions, hotspots and explicitly sampled reference distances.
+- [Game surfaces, joining, UVs, colors, GLB, LODs and collision proxies](game-assets.md): optional QEM and quad-aware reduction.
 - [Modular game assets: quads, cables, finishing, transfer, parts/sockets and compound collision](modular-game-assets.md)
 - [Articulated game assets: regions, prismatic fillets, curved UVs, rigid joints and clips](articulated-game-assets.md)
 - [Finishing attributes](finishing-attributes.md): retained charts and explicit new bevel charts.
@@ -269,7 +300,7 @@ for their recorded revisions; use [contributing](../CONTRIBUTING.md) for current
 ## Historical GPU experiments
 
 These reports concern the separate triangle/candidate prototype. Their measurements
-do not establish performance for polygon modeling operations. Optimization is paused.
+do not establish performance for polygon modeling operations.
 
 1. [Runner usage and baseline](prototype-usage.md)
 2. [Storage and parallel branches](scaling-benchmark.md)
@@ -288,3 +319,21 @@ and drivers resolve their checkout or temporary output directories at runtime.
 - [Local quad pole relocation](quad-pole-relocate.md): explicit one-step 3/5 pair movement.
 
 Assembly diagnostics: [read-only named instance clearance](assembly-clearance.md).
+
+- [Exact protected attribute preservation](attribute-preservation.md): read-only
+  revision-guarded comparison and explicit pre-publication Python guard.
+
+- [Rust geometry checks](rust-geometry-checks.md): production export validation, measurement gates, and thin Python transport.
+
+- [Planar multiport caps](cap-boundary-region.md): one source-preserving polygon with named port holes and an editable two-port housing.
+
+- [Anchored boundary stitches](stitch-boundary-loops.md): join retained open rims onto a fixed primary seam, with exact f64 motion bounds and an editable fine-collar attachment.
+
+- [Read-only ordinary sections](inspect-section.md): query published or prepared live programs and reuse a hole-aware profile for an editable gasket.
+
+- [Selected attributed plane trim](plane-trim.md): authored f64 planes, bounded binary32 publication and an editable declared-quad through-port housing.
+- [Curved perforated-region extrusion](extrude-perforated-region.md): raise a warped annular vent bezel using explicit exactly count-checked inner rims and protected source corner fields.
+- [Physical-width parting cuts](parting-cut.md): retain both attributed capped halves, associative width/source edits and proven two-sided named descendants.
+- [Logical holed sheet shells](shell-holed-sheet.md): inward thickness and profiled rims while preserving logical named holes and per-ring source corner fields.
+- [Associative section extrusion](extrude-section.md): detached world-space mating plates with holes, authored plane/offset/thickness and source parameter regeneration.
+- [Protected polygon components](plane-trim-mixed.md): trim or inspect one closed triangle/quad housing while retaining a separate holed gland exactly.

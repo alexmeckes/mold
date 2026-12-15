@@ -1,0 +1,888 @@
+{
+  "driver": "scripts/review_preserve_face_boundary.py",
+  "cli_sha256": "cdefd50c0d3a8c4ba25cbb5bd3bceac527aead69820ed248e972dde410c6c6e5",
+  "source": "artifacts/rounded-box-battery/program.json",
+  "source_sha256": "e89e82adc3d07a7accf85f85bfbf56df40e4e59775788f8c56cfd3861b0e13bb",
+  "identical_reference_gpu_meshes": true,
+  "preserve_face_attributes": true,
+  "reports": {
+    "reference": {
+      "executor": "explicit-reference",
+      "adapter": null,
+      "initial": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 14.164897988778739
+      },
+      "revised": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 13.296587522561172
+      },
+      "boundary_goal": {
+        "passed": true,
+        "results": [
+          {
+            "index": 0,
+            "measured": [
+              1.0,
+              1.0,
+              16.0,
+              16.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "message": "oriented face rings with exact corner positions and bitwise UV0/UV1/RGBA, material and shading",
+            "passed": true
+          }
+        ]
+      },
+      "goal_kind": "preserve_face_attributes",
+      "floor_finish": {
+        "positions": [
+          [
+            1.25,
+            0.5,
+            0.625
+          ],
+          [
+            1.2332531213760376,
+            0.5625,
+            0.625
+          ],
+          [
+            1.1875,
+            0.6082531809806824,
+            0.625
+          ],
+          [
+            1.125,
+            0.625,
+            0.625
+          ],
+          [
+            -1.125,
+            0.625,
+            0.625
+          ],
+          [
+            -1.1875,
+            0.6082531809806824,
+            0.625
+          ],
+          [
+            -1.2332531213760376,
+            0.5625,
+            0.625
+          ],
+          [
+            -1.25,
+            0.5,
+            0.625
+          ],
+          [
+            -1.25,
+            -0.5,
+            0.625
+          ],
+          [
+            -1.2332531213760376,
+            -0.5625,
+            0.625
+          ],
+          [
+            -1.1875,
+            -0.6082531809806824,
+            0.625
+          ],
+          [
+            -1.125,
+            -0.625,
+            0.625
+          ],
+          [
+            1.125,
+            -0.625,
+            0.625
+          ],
+          [
+            1.1875,
+            -0.6082531809806824,
+            0.625
+          ],
+          [
+            1.2332531213760376,
+            -0.5625,
+            0.625
+          ],
+          [
+            1.25,
+            -0.5,
+            0.625
+          ]
+        ],
+        "material": 2,
+        "shading": "smooth",
+        "uv0": [
+          [
+            0.8125,
+            0.75
+          ],
+          [
+            0.808313250541687,
+            0.78125
+          ],
+          [
+            0.796875,
+            0.8041266202926636
+          ],
+          [
+            0.78125,
+            0.8125
+          ],
+          [
+            0.21875,
+            0.8125
+          ],
+          [
+            0.203125,
+            0.8041266202926636
+          ],
+          [
+            0.1916867196559906,
+            0.78125
+          ],
+          [
+            0.1875,
+            0.75
+          ],
+          [
+            0.1875,
+            0.25
+          ],
+          [
+            0.1916867196559906,
+            0.21875
+          ],
+          [
+            0.203125,
+            0.1958734095096588
+          ],
+          [
+            0.21875,
+            0.1875
+          ],
+          [
+            0.78125,
+            0.1875
+          ],
+          [
+            0.796875,
+            0.1958734095096588
+          ],
+          [
+            0.808313250541687,
+            0.21875
+          ],
+          [
+            0.8125,
+            0.25
+          ]
+        ],
+        "uv1": [
+          [
+            1.6875,
+            0.28125
+          ],
+          [
+            1.694751501083374,
+            0.3145933747291565
+          ],
+          [
+            1.683313250541687,
+            0.3431890904903412
+          ],
+          [
+            1.65625,
+            0.359375
+          ],
+          [
+            0.53125,
+            0.640625
+          ],
+          [
+            0.4958133101463318,
+            0.6400641202926636
+          ],
+          [
+            0.4614984393119812,
+            0.6229066252708435
+          ],
+          [
+            0.4375,
+            0.59375
+          ],
+          [
+            0.1875,
+            0.09375
+          ],
+          [
+            0.1802484393119812,
+            0.0604066401720047
+          ],
+          [
+            0.1916867047548294,
+            0.031810909509658813
+          ],
+          [
+            0.21875,
+            0.015625
+          ],
+          [
+            1.34375,
+            -0.265625
+          ],
+          [
+            1.379186749458313,
+            -0.2650640904903412
+          ],
+          [
+            1.413501501083374,
+            -0.2479066401720047
+          ],
+          [
+            1.4375,
+            -0.21875
+          ]
+        ],
+        "rgba": [
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ]
+        ]
+      },
+      "protected_floor_ids_regenerated": true,
+      "private_candidate_independently_checked": true,
+      "floor_positions_unchanged": true,
+      "native_roundtrip_exact": true,
+      "request_replayed_after_reopen": true,
+      "editable_after_reopen": true,
+      "rejections": {
+        "floor_motion": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "same_bounds_hidden_corner_motion": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "hole_name_mismatch": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "wrong_cardinality": {
+          "code": "document_error",
+          "published": false
+        },
+        "finish_changes": {
+          "material": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "shading": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "uv0": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "uv1": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "rgba": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "remove_uv1": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "remove_rgba": {
+            "code": "goal_failed",
+            "published": false
+          }
+        }
+      }
+    },
+    "wgpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "initial": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 14.164897988778739
+      },
+      "revised": {
+        "bounds": {
+          "max": [
+            2.0,
+            1.25,
+            0.75
+          ],
+          "min": [
+            -2.0,
+            -1.25,
+            -0.75
+          ]
+        },
+        "faces": 199,
+        "triangles": 300,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 2,
+        "signed_volume": 13.296587522561172
+      },
+      "boundary_goal": {
+        "passed": true,
+        "results": [
+          {
+            "index": 0,
+            "measured": [
+              1.0,
+              1.0,
+              16.0,
+              16.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "message": "oriented face rings with exact corner positions and bitwise UV0/UV1/RGBA, material and shading",
+            "passed": true
+          }
+        ]
+      },
+      "goal_kind": "preserve_face_attributes",
+      "floor_finish": {
+        "positions": [
+          [
+            1.25,
+            0.5,
+            0.625
+          ],
+          [
+            1.2332531213760376,
+            0.5625,
+            0.625
+          ],
+          [
+            1.1875,
+            0.6082531809806824,
+            0.625
+          ],
+          [
+            1.125,
+            0.625,
+            0.625
+          ],
+          [
+            -1.125,
+            0.625,
+            0.625
+          ],
+          [
+            -1.1875,
+            0.6082531809806824,
+            0.625
+          ],
+          [
+            -1.2332531213760376,
+            0.5625,
+            0.625
+          ],
+          [
+            -1.25,
+            0.5,
+            0.625
+          ],
+          [
+            -1.25,
+            -0.5,
+            0.625
+          ],
+          [
+            -1.2332531213760376,
+            -0.5625,
+            0.625
+          ],
+          [
+            -1.1875,
+            -0.6082531809806824,
+            0.625
+          ],
+          [
+            -1.125,
+            -0.625,
+            0.625
+          ],
+          [
+            1.125,
+            -0.625,
+            0.625
+          ],
+          [
+            1.1875,
+            -0.6082531809806824,
+            0.625
+          ],
+          [
+            1.2332531213760376,
+            -0.5625,
+            0.625
+          ],
+          [
+            1.25,
+            -0.5,
+            0.625
+          ]
+        ],
+        "material": 2,
+        "shading": "smooth",
+        "uv0": [
+          [
+            0.8125,
+            0.75
+          ],
+          [
+            0.808313250541687,
+            0.78125
+          ],
+          [
+            0.796875,
+            0.8041266202926636
+          ],
+          [
+            0.78125,
+            0.8125
+          ],
+          [
+            0.21875,
+            0.8125
+          ],
+          [
+            0.203125,
+            0.8041266202926636
+          ],
+          [
+            0.1916867196559906,
+            0.78125
+          ],
+          [
+            0.1875,
+            0.75
+          ],
+          [
+            0.1875,
+            0.25
+          ],
+          [
+            0.1916867196559906,
+            0.21875
+          ],
+          [
+            0.203125,
+            0.1958734095096588
+          ],
+          [
+            0.21875,
+            0.1875
+          ],
+          [
+            0.78125,
+            0.1875
+          ],
+          [
+            0.796875,
+            0.1958734095096588
+          ],
+          [
+            0.808313250541687,
+            0.21875
+          ],
+          [
+            0.8125,
+            0.25
+          ]
+        ],
+        "uv1": [
+          [
+            1.6875,
+            0.28125
+          ],
+          [
+            1.694751501083374,
+            0.3145933747291565
+          ],
+          [
+            1.683313250541687,
+            0.3431890904903412
+          ],
+          [
+            1.65625,
+            0.359375
+          ],
+          [
+            0.53125,
+            0.640625
+          ],
+          [
+            0.4958133101463318,
+            0.6400641202926636
+          ],
+          [
+            0.4614984393119812,
+            0.6229066252708435
+          ],
+          [
+            0.4375,
+            0.59375
+          ],
+          [
+            0.1875,
+            0.09375
+          ],
+          [
+            0.1802484393119812,
+            0.0604066401720047
+          ],
+          [
+            0.1916867047548294,
+            0.031810909509658813
+          ],
+          [
+            0.21875,
+            0.015625
+          ],
+          [
+            1.34375,
+            -0.265625
+          ],
+          [
+            1.379186749458313,
+            -0.2650640904903412
+          ],
+          [
+            1.413501501083374,
+            -0.2479066401720047
+          ],
+          [
+            1.4375,
+            -0.21875
+          ]
+        ],
+        "rgba": [
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ],
+          [
+            0.125,
+            0.375,
+            0.625,
+            0.875
+          ]
+        ]
+      },
+      "protected_floor_ids_regenerated": true,
+      "private_candidate_independently_checked": true,
+      "floor_positions_unchanged": true,
+      "native_roundtrip_exact": true,
+      "request_replayed_after_reopen": true,
+      "editable_after_reopen": true,
+      "rejections": {
+        "floor_motion": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "same_bounds_hidden_corner_motion": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "hole_name_mismatch": {
+          "code": "goal_failed",
+          "published": false
+        },
+        "wrong_cardinality": {
+          "code": "document_error",
+          "published": false
+        },
+        "finish_changes": {
+          "material": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "shading": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "uv0": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "uv1": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "rgba": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "remove_uv1": {
+            "code": "goal_failed",
+            "published": false
+          },
+          "remove_rgba": {
+            "code": "goal_failed",
+            "published": false
+          }
+        }
+      }
+    }
+  }
+}

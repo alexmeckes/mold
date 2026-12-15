@@ -1,0 +1,212 @@
+{
+  "explicit-reference/buried-in-ideal-cap": {
+    "rejected": true,
+    "diagnostic": "operation 0: unsupported operation: ordinary plane trim exact cap contacts unselected source geometry",
+    "protected_vertices": [
+      [
+        -1.25,
+        -0.125,
+        0.8359375
+      ],
+      [
+        -0.75,
+        -0.125,
+        0.8984375
+      ],
+      [
+        -1.0,
+        0.125,
+        0.8828125
+      ]
+    ]
+  },
+  "explicit-reference/one-f32-ulp-below": {
+    "rejected": false,
+    "diagnostic": null,
+    "protected_vertices": [
+      [
+        -1.25,
+        -0.125,
+        0.8359374403953552
+      ],
+      [
+        -0.75,
+        -0.125,
+        0.8984374403953552
+      ],
+      [
+        -1.0,
+        0.125,
+        0.8828124403953552
+      ]
+    ]
+  },
+  "explicit-reference/one-f32-ulp-above": {
+    "rejected": false,
+    "diagnostic": null,
+    "protected_vertices": [
+      [
+        -1.25,
+        -0.125,
+        0.8359375596046448
+      ],
+      [
+        -0.75,
+        -0.125,
+        0.8984375596046448
+      ],
+      [
+        -1.0,
+        0.125,
+        0.8828125596046448
+      ]
+    ]
+  },
+  "explicit-reference/inside-open-bore": {
+    "rejected": false,
+    "diagnostic": null,
+    "protected_vertices": [
+      [
+        -0.125,
+        -0.125,
+        0.9765625
+      ],
+      [
+        0.125,
+        -0.125,
+        1.0078125
+      ],
+      [
+        0.0,
+        0.125,
+        1.0078125
+      ]
+    ]
+  },
+  "explicit-reference/crossing": {
+    "rejected": true,
+    "diagnostic": "operation 0: geometric intersections: [IntersectionDiagnostic { faces: [FaceId(146), FaceId(254)], triangles: [17, 88], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(146), FaceId(255)], triangles: [17, 89], kind: NonCoplanarContact }]",
+    "protected_vertices": [
+      [
+        -1.25,
+        -0.125,
+        0.8203125
+      ],
+      [
+        -0.75,
+        -0.125,
+        0.9140625
+      ],
+      [
+        -1.0,
+        0.125,
+        0.8828125
+      ]
+    ]
+  },
+  "wgpu recipe construction + CPU logical planning/validation/buried-in-ideal-cap": {
+    "rejected": true,
+    "diagnostic": "operation 0: unsupported operation: ordinary plane trim exact cap contacts unselected source geometry",
+    "protected_vertices": [
+      [
+        -1.25,
+        -0.125,
+        0.8359375
+      ],
+      [
+        -0.75,
+        -0.125,
+        0.8984375
+      ],
+      [
+        -1.0,
+        0.125,
+        0.8828125
+      ]
+    ]
+  },
+  "wgpu recipe construction + CPU logical planning/validation/one-f32-ulp-below": {
+    "rejected": false,
+    "diagnostic": null,
+    "protected_vertices": [
+      [
+        -1.25,
+        -0.125,
+        0.8359374403953552
+      ],
+      [
+        -0.75,
+        -0.125,
+        0.8984374403953552
+      ],
+      [
+        -1.0,
+        0.125,
+        0.8828124403953552
+      ]
+    ]
+  },
+  "wgpu recipe construction + CPU logical planning/validation/one-f32-ulp-above": {
+    "rejected": false,
+    "diagnostic": null,
+    "protected_vertices": [
+      [
+        -1.25,
+        -0.125,
+        0.8359375596046448
+      ],
+      [
+        -0.75,
+        -0.125,
+        0.8984375596046448
+      ],
+      [
+        -1.0,
+        0.125,
+        0.8828125596046448
+      ]
+    ]
+  },
+  "wgpu recipe construction + CPU logical planning/validation/inside-open-bore": {
+    "rejected": false,
+    "diagnostic": null,
+    "protected_vertices": [
+      [
+        -0.125,
+        -0.125,
+        0.9765625
+      ],
+      [
+        0.125,
+        -0.125,
+        1.0078125
+      ],
+      [
+        0.0,
+        0.125,
+        1.0078125
+      ]
+    ]
+  },
+  "wgpu recipe construction + CPU logical planning/validation/crossing": {
+    "rejected": true,
+    "diagnostic": "operation 0: geometric intersections: [IntersectionDiagnostic { faces: [FaceId(146), FaceId(254)], triangles: [17, 88], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(146), FaceId(255)], triangles: [17, 89], kind: NonCoplanarContact }]",
+    "protected_vertices": [
+      [
+        -1.25,
+        -0.125,
+        0.8203125
+      ],
+      [
+        -0.75,
+        -0.125,
+        0.9140625
+      ],
+      [
+        -1.0,
+        0.125,
+        0.8828125
+      ]
+    ]
+  }
+}

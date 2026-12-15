@@ -32,7 +32,9 @@ fn certified_sign(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> Option<i8> {
         None
     }
 }
-fn orient2d_filtered(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> Result<i8, KernelError> {
+/// Exact orientation of three represented f32 points, using a certified binary64
+/// sign when available and the independent integer predicate for all uncertain signs.
+pub fn orient2d_filtered(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> Result<i8, KernelError> {
     if a.into_iter().chain(b).chain(c).any(|v| !v.is_finite()) {
         return Err(invalid("nonfinite predicate input"));
     }

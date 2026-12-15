@@ -1,0 +1,30 @@
+{
+  "scope": "New reference CLI process: current-format load, material edit, complete head mesh and compact inspection.",
+  "pairs": 5,
+  "rss_bytes": [
+    [
+      31457280,
+      32030720,
+      31981568,
+      31440896,
+      30851072
+    ],
+    [
+      30752768,
+      30654464,
+      31178752,
+      31358976,
+      30851072
+    ]
+  ],
+  "median_rss_bytes": [
+    31457280,
+    30851072
+  ],
+  "responses_sha256": "73b6a8abf7b16a0e97c0c2ea883e66f07cd47aa3c2e3ce5ce7d26623db1308ea",
+  "source_sha256": "352e295c4e3cb76b363cb96ebae1216c57465770bd97bfd59de6a72c964f58d0",
+  "releases_sha256": [
+    "2eb1d6c890b050541c06c523f637a8e29b9aeed73796e007b276d0dda4a27d38",
+    "8cc5bfd930dc43f823981c267fe0ee826b13b15e0b84075c673f8a7c69ed6353"
+  ]
+}

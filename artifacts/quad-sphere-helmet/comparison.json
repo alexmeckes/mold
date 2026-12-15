@@ -1,0 +1,68 @@
+{
+  "workflow": "scripts/review_quad_sphere.py",
+  "cli_sha256": "7ecc1245ae63e83ec748828d1a304b25656861ea40aa94ce006fbc666279c148",
+  "requested_vertex_thickness": 0.125,
+  "identical_meshes": true,
+  "reports": {
+    "reference": {
+      "executor": "explicit-reference",
+      "original": {
+        "outer_width": 1.75,
+        "visor_faces_removed": 8,
+        "visor_perimeter_edges": 12,
+        "quad_faces": 188,
+        "triangles": 376,
+        "components": 1,
+        "boundary_edges": 0,
+        "paired_stations": 95,
+        "minimum_thickness": 0.12499995882847069,
+        "maximum_thickness": 0.12500003664761256,
+        "signed_volume": 1.3751862725869475
+      },
+      "widened": {
+        "outer_width": 2.125,
+        "visor_faces_removed": 8,
+        "visor_perimeter_edges": 12,
+        "quad_faces": 188,
+        "triangles": 376,
+        "components": 1,
+        "boundary_edges": 0,
+        "paired_stations": 95,
+        "minimum_thickness": 0.1249999799217127,
+        "maximum_thickness": 0.12500003376361135,
+        "signed_volume": 1.5442377752208014
+      },
+      "editable_after_reopen": true
+    },
+    "wgpu": {
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "original": {
+        "outer_width": 1.75,
+        "visor_faces_removed": 8,
+        "visor_perimeter_edges": 12,
+        "quad_faces": 188,
+        "triangles": 376,
+        "components": 1,
+        "boundary_edges": 0,
+        "paired_stations": 95,
+        "minimum_thickness": 0.12499995882847069,
+        "maximum_thickness": 0.12500003664761256,
+        "signed_volume": 1.3751862725869475
+      },
+      "widened": {
+        "outer_width": 2.125,
+        "visor_faces_removed": 8,
+        "visor_perimeter_edges": 12,
+        "quad_faces": 188,
+        "triangles": 376,
+        "components": 1,
+        "boundary_edges": 0,
+        "paired_stations": 95,
+        "minimum_thickness": 0.1249999799217127,
+        "maximum_thickness": 0.12500003376361135,
+        "signed_volume": 1.5442377752208014
+      },
+      "editable_after_reopen": true
+    }
+  }
+}

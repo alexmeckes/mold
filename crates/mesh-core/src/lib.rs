@@ -6,6 +6,7 @@ mod changed_region;
 mod predicates;
 pub mod scoring;
 pub use changed_region::{ChangedRegionStats, PreparedValidation};
+pub use predicates::orient2d_filtered;
 pub use scoring::{ScorePolicy, materialized_score};
 pub mod validation;
 use num_bigint::BigInt;

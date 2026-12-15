@@ -1,0 +1,78 @@
+{
+  "passed": true,
+  "blender": "5.1.1",
+  "glb_sha256": "ee5b78fdf6c20b487119099d5eadb67e40e4c53a71540ab88424f41a860662b6",
+  "glb_bytes": 118348,
+  "method": "Blender factory-startup glTF importer. Compare every transformed imported vertex with the represented native world positions; require every source vertex and triangle count, all instance names and a single shared post datablock. 2 micrometre fixed world-position tolerance.",
+  "mesh_objects": 8,
+  "unique_meshes": 3,
+  "post_instances": 6,
+  "max_error_m": 7.329983286460267e-07,
+  "instances": {
+    "uprights[0]": {
+      "part": "post",
+      "unique_source_vertices": 8,
+      "imported_vertices": 36,
+      "triangles": 12,
+      "max_world_error_m": 2.43515476515952e-07,
+      "mesh_datablock": "post"
+    },
+    "uprights[1]": {
+      "part": "post",
+      "unique_source_vertices": 8,
+      "imported_vertices": 36,
+      "triangles": 12,
+      "max_world_error_m": 2.4124677659401714e-07,
+      "mesh_datablock": "post"
+    },
+    "uprights[2]": {
+      "part": "post",
+      "unique_source_vertices": 8,
+      "imported_vertices": 36,
+      "triangles": 12,
+      "max_world_error_m": 2.769551001450138e-07,
+      "mesh_datablock": "post"
+    },
+    "uprights[3]": {
+      "part": "post",
+      "unique_source_vertices": 8,
+      "imported_vertices": 36,
+      "triangles": 12,
+      "max_world_error_m": 4.588076398753095e-07,
+      "mesh_datablock": "post"
+    },
+    "uprights[4]": {
+      "part": "post",
+      "unique_source_vertices": 8,
+      "imported_vertices": 36,
+      "triangles": 12,
+      "max_world_error_m": 4.176956311805645e-07,
+      "mesh_datablock": "post"
+    },
+    "uprights[5]": {
+      "part": "post",
+      "unique_source_vertices": 8,
+      "imported_vertices": 36,
+      "triangles": 12,
+      "max_world_error_m": 7.329983286460267e-07,
+      "mesh_datablock": "post"
+    },
+    "deck": {
+      "part": "deck",
+      "unique_source_vertices": 196,
+      "imported_vertices": 1164,
+      "triangles": 388,
+      "max_world_error_m": 6.41020607470289e-07,
+      "mesh_datablock": "deck"
+    },
+    "handrail": {
+      "part": "handrail",
+      "unique_source_vertices": 196,
+      "imported_vertices": 1164,
+      "triangles": 388,
+      "max_world_error_m": 6.107658604359387e-07,
+      "mesh_datablock": "handrail"
+    }
+  },
+  "native_sha256": "8ea90d95958e83a356290912530cf9e3ff52c5bb93fad81d69eb378e198e8e02"
+}

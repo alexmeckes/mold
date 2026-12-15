@@ -1,0 +1,61 @@
+{
+  "decision": "reverted",
+  "reason": "No repeatable end-to-end speed advantage on this fixture.",
+  "fixture_sha256": "58246abdc833bfca90337be6761606ecc712f59fe2040f8da0bf9e20036393fe",
+  "methods": "Three runs of the retained hatch physical workflow with three measured pairs each; middle run reversed binary roles. Measure warm reference CPU source width edit 2.4 to 2.7.",
+  "all_physical_and_byte_checks_passed": true,
+  "operations": {
+    "warm-preview": {
+      "before_ms": [
+        105.496042,
+        97.6235,
+        102.275958,
+        112.698042,
+        109.37825,
+        105.361084,
+        101.234917,
+        99.938875,
+        100.438708
+      ],
+      "candidate_ms": [
+        119.386625,
+        100.222417,
+        103.489792,
+        102.322042,
+        103.473583,
+        98.871041,
+        117.309792,
+        98.580459,
+        100.894292
+      ],
+      "median_before_ms": 102.275958,
+      "median_candidate_ms": 102.322042
+    },
+    "warm-apply": {
+      "before_ms": [
+        94.409208,
+        92.425833,
+        95.485917,
+        90.993042,
+        94.0335,
+        92.153208,
+        93.343666,
+        90.198167,
+        90.388
+      ],
+      "candidate_ms": [
+        103.586208,
+        92.433583,
+        92.074166,
+        96.124917,
+        91.6205,
+        94.372666,
+        88.475958,
+        91.775208,
+        90.395416
+      ],
+      "median_before_ms": 92.425833,
+      "median_candidate_ms": 92.074166
+    }
+  }
+}

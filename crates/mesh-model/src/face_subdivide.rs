@@ -1,17 +1,30 @@
-//! Selective shape-preserving subdivision of ordinary planar triangles and quads.
+//! Selective shape-preserving subdivision of ordinary polygons and explicit quad surfaces.
 use super::*;
 
 type Weights = Vec<(usize, f64)>;
 
 /// `segments` is the number of equal intervals on every selected face edge.
 /// Ordinary convex planar quads receive bilinear grids; triangles receive
-/// barycentric grids. Incident unselected rings receive the shared edge samples.
+/// barycentric grids. Incident unselected ordinary rings receive shared edge
+/// samples. This historical entry rejects affected explicit-diagonal quads.
 pub(crate) fn build(
     source: &PolyMesh,
     faces: &[FaceId],
     segments: u32,
 ) -> Result<OperationPlan, ModelError> {
     build_with_edge_samples(source, faces, segments).map(|(plan, _)| plan)
+}
+
+/// Opt-in physical-triangle refinement for declared quad surfaces. Selected
+/// explicit quads refine both physical triangles; affected explicit neighbors
+/// receive centroid fans within those triangles. All fields are barycentric.
+/// Keeping this entry separate preserves the original replay semantics.
+pub(crate) fn build_surface(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    segments: u32,
+) -> Result<OperationPlan, ModelError> {
+    build_impl(source, faces, segments, true).map(|(plan, _)| plan)
 }
 
 pub(crate) type EdgeSamples = BTreeMap<[VertexId; 2], Vec<VertexId>>;
@@ -23,6 +36,15 @@ pub(crate) fn build_with_edge_samples(
     source: &PolyMesh,
     faces: &[FaceId],
     segments: u32,
+) -> Result<SampledPlan, ModelError> {
+    build_impl(source, faces, segments, false)
+}
+
+fn build_impl(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    segments: u32,
+    physical_quads: bool,
 ) -> Result<SampledPlan, ModelError> {
     if faces.is_empty() || faces.len() > 256 || !(2..=32).contains(&segments) {
         return Err(unsupported(
@@ -46,12 +68,18 @@ pub(crate) fn build_with_edge_samples(
         let rings = face.ring_ranges()?;
         source_triangles += face.vertices.len() + 2 * face.hole_starts.len() - 2;
         if selected.contains(&id) {
-            if !face.hole_starts.is_empty()
-                || !matches!(face.vertices.len(), 3 | 4)
-                || face.quad_diagonal.is_some()
+            if !physical_quads
+                && (!face.hole_starts.is_empty()
+                    || !matches!(face.vertices.len(), 3 | 4)
+                    || face.quad_diagonal.is_some())
             {
                 return Err(unsupported(
                     "subdivide_faces selected faces must be ordinary planar triangles or convex quads without holes or explicit diagonals",
+                ));
+            }
+            if !face.hole_starts.is_empty() || !matches!(face.vertices.len(), 3 | 4) {
+                return Err(unsupported(
+                    "subdivide_faces selected faces must be triangles or quads without holes; warped quads need explicit diagonals",
                 ));
             }
             for (i, j) in face.boundary_corner_pairs()? {
@@ -62,7 +90,7 @@ pub(crate) fn build_with_edge_samples(
             } else {
                 (n - 1) * (n - 2) / 2
             };
-            output_faces += n * n;
+            output_faces += n * n * if face.quad_diagonal.is_some() { 2 } else { 1 };
             output_triangles += n * n * (face.vertices.len() - 2);
         } else {
             output_triangles +=
@@ -82,7 +110,8 @@ pub(crate) fn build_with_edge_samples(
                     split.contains(&key([face.vertices[i], face.vertices[j]]))
                 })
                 .count();
-            if ring.len() + cuts * (n - 1) > 64 {
+            if (!physical_quads || face.quad_diagonal.is_none()) && ring.len() + cuts * (n - 1) > 64
+            {
                 return Err(unsupported(
                     "subdivide_faces conformed neighbor exceeds 64 corners per ring",
                 ));
@@ -91,9 +120,21 @@ pub(crate) fn build_with_edge_samples(
             affected |= cuts != 0;
         }
         if affected && face.quad_diagonal.is_some() {
-            return Err(unsupported(
-                "subdivide_faces cannot conform a neighbor with an explicit quad diagonal",
-            ));
+            if !physical_quads {
+                return Err(unsupported(
+                    "subdivide_faces cannot conform a neighbor with an explicit quad diagonal",
+                ));
+            }
+            // Each original physical triangle becomes a centroid fan. Its
+            // boundary gains only the selected neighbors' existing samples.
+            let cuts = face
+                .boundary_corner_pairs()?
+                .iter()
+                .filter(|&&(i, j)| split.contains(&key([face.vertices[i], face.vertices[j]])))
+                .count();
+            output_faces += 5 + cuts * (n - 1);
+            output_triangles += 4;
+            interiors += 2;
         }
     }
     if source_triangles > 16384
@@ -139,8 +180,34 @@ pub(crate) fn build_with_edge_samples(
     }
     let mut generated = vec![];
     let mut conformed = vec![];
+    let mut physical_triangles = vec![];
     let mut provenance = BTreeMap::new();
     for (&id, face) in &source.faces {
+        let affected_explicit = face.quad_diagonal.is_some()
+            && (selected.contains(&id)
+                || face.boundary_corner_pairs()?.iter().any(|&(i, j)| {
+                    samples.contains_key(&key([face.vertices[i], face.vertices[j]]))
+                }));
+        if affected_explicit {
+            let children = QuadRefinement {
+                source,
+                mesh: &mut mesh,
+                samples: &samples,
+                inserted: &mut inserted,
+                n,
+            }
+            .build(id, face, selected.contains(&id))?;
+            physical_triangles.extend(children.iter().copied());
+            for &child in &children {
+                provenance.insert(child, vec![id]);
+            }
+            if selected.contains(&id) {
+                generated.extend(children);
+            } else {
+                conformed.extend(children);
+            }
+            continue;
+        }
         if !selected.contains(&id) {
             let mut vertices = vec![];
             let mut weights = vec![];
@@ -267,12 +334,11 @@ pub(crate) fn build_with_edge_samples(
             interior.push(id);
         }
     }
-    let mut plan = detail_plan::finish(
-        source,
-        mesh,
-        BTreeMap::from([("faces".into(), generated), ("conformed".into(), conformed)]),
-        provenance,
-    )?;
+    let mut roles = BTreeMap::from([("faces".into(), generated), ("conformed".into(), conformed)]);
+    if !physical_triangles.is_empty() {
+        roles.insert("physical_triangles".into(), physical_triangles);
+    }
+    let mut plan = detail_plan::finish(source, mesh, roles, provenance)?;
     plan.vertex_roles.insert("inserted".into(), inserted);
     plan.edge_roles.insert("descendants".into(), descendants);
     plan.edge_roles.insert("interior".into(), interior);
@@ -300,6 +366,12 @@ fn represented(precise: [f64; 3], scale: f64) -> Result<[f32; 3], ModelError> {
 }
 
 fn selected_scale(source: &PolyMesh, face: &PolyFace, n: usize) -> Result<f64, ModelError> {
+    if face.quad_diagonal.is_some() {
+        return Ok(face_triangles(source, face)?
+            .into_iter()
+            .map(|triangle| triangle_scale(source, face, triangle, n))
+            .fold(f64::INFINITY, f64::min));
+    }
     let points = face
         .vertices
         .iter()
@@ -375,5 +447,191 @@ fn transfer(
         mesh.game_attributes
             .colors
             .insert(child, weights.iter().map(|w| weighted(values, w)).collect());
+    }
+}
+
+/// Minimum altitude bounds represented placement relative to each physical
+/// source triangle, including thin triangles on either side of a quad ridge.
+fn triangle_scale(source: &PolyMesh, face: &PolyFace, triangle: [usize; 3], n: usize) -> f64 {
+    let [a, b, c] = triangle.map(|i| source.vertices[&face.vertices[i]]);
+    let normal = cross(sub(b, a), sub(c, a));
+    let longest = [(a, b), (b, c), (c, a)]
+        .into_iter()
+        .map(|(a, b)| dot(sub(b, a), sub(b, a)).sqrt())
+        .fold(0., f64::max);
+    dot(normal, normal).sqrt() / longest / n as f64
+}
+
+struct QuadRefinement<'a> {
+    source: &'a PolyMesh,
+    mesh: &'a mut PolyMesh,
+    samples: &'a EdgeSamples,
+    inserted: &'a mut Vec<VertexId>,
+    n: usize,
+}
+
+impl QuadRefinement<'_> {
+    fn vertex(
+        &mut self,
+        face: &PolyFace,
+        weights: &Weights,
+        scale: f64,
+    ) -> Result<VertexId, ModelError> {
+        let precise = std::array::from_fn(|axis| {
+            weights
+                .iter()
+                .map(|&(i, weight)| {
+                    f64::from(self.source.vertices[&face.vertices[i]][axis]) * weight
+                })
+                .sum()
+        });
+        let vertex = add_vertex(self.mesh, represented(precise, scale)?)?;
+        self.inserted.push(vertex);
+        Ok(vertex)
+    }
+
+    fn child(
+        &mut self,
+        parent: FaceId,
+        face: &PolyFace,
+        corners: &[(VertexId, Weights)],
+    ) -> Result<FaceId, ModelError> {
+        let weights = corners.iter().map(|(_, w)| w.clone()).collect::<Vec<_>>();
+        let child = add_face(
+            self.mesh,
+            corners.iter().map(|(v, _)| *v).collect(),
+            weights
+                .iter()
+                .map(|w| weighted(&face.corner_uvs, w))
+                .collect(),
+            face.material,
+        )?;
+        self.mesh.faces.get_mut(&child).unwrap().shading = face.shading;
+        transfer(self.source, self.mesh, parent, child, &weights);
+        Ok(child)
+    }
+
+    fn build(
+        &mut self,
+        parent: FaceId,
+        face: &PolyFace,
+        selected: bool,
+    ) -> Result<Vec<FaceId>, ModelError> {
+        let triangles = face_triangles(self.source, face)?;
+        let ridge_scale = triangles
+            .iter()
+            .map(|&triangle| triangle_scale(self.source, face, triangle, self.n))
+            .fold(f64::INFINITY, f64::min);
+        self.mesh.faces.remove(&parent);
+        self.mesh.game_attributes.uv1.remove(&parent);
+        self.mesh.game_attributes.colors.remove(&parent);
+        let mut children = vec![];
+        // The internal diagonal is a shared physical ridge, never a bilinear
+        // cross-face interpolation. It needs one chain for both source triangles.
+        let mut diagonal = EdgeSamples::new();
+        for triangle in triangles {
+            let scale = triangle_scale(self.source, face, triangle, self.n);
+            if selected {
+                for k in 0..3 {
+                    let endpoints = key([
+                        face.vertices[triangle[k]],
+                        face.vertices[triangle[(k + 1) % 3]],
+                    ]);
+                    if self.samples.contains_key(&endpoints) || diagonal.contains_key(&endpoints) {
+                        continue;
+                    }
+                    let corners =
+                        endpoints.map(|v| face.vertices.iter().position(|p| *p == v).unwrap());
+                    let mut chain = vec![endpoints[0]];
+                    for i in 1..self.n {
+                        let t = i as f64 / self.n as f64;
+                        chain.push(self.vertex(
+                            face,
+                            &vec![(corners[0], 1. - t), (corners[1], t)],
+                            ridge_scale,
+                        )?);
+                    }
+                    chain.push(endpoints[1]);
+                    diagonal.insert(endpoints, chain);
+                }
+                let mut grid = BTreeMap::new();
+                for j in 0..=self.n {
+                    for i in 0..=self.n - j {
+                        let weights = vec![
+                            (triangle[0], (self.n - i - j) as f64 / self.n as f64),
+                            (triangle[1], i as f64 / self.n as f64),
+                            (triangle[2], j as f64 / self.n as f64),
+                        ];
+                        let boundary = if j == 0 {
+                            Some((triangle[0], triangle[1], i))
+                        } else if i + j == self.n {
+                            Some((triangle[1], triangle[2], j))
+                        } else if i == 0 {
+                            Some((triangle[2], triangle[0], self.n - j))
+                        } else {
+                            None
+                        };
+                        let vertex = if let Some((a, b, k)) = boundary {
+                            let endpoints = key([face.vertices[a], face.vertices[b]]);
+                            let chain = self
+                                .samples
+                                .get(&endpoints)
+                                .or_else(|| diagonal.get(&endpoints))
+                                .unwrap();
+                            edge_sample(chain, face.vertices[a], k, self.n)
+                        } else {
+                            self.vertex(face, &weights, scale)?
+                        };
+                        grid.insert((i, j), (vertex, weights));
+                    }
+                }
+                for j in 0..self.n {
+                    for i in 0..self.n - j {
+                        let corners = [
+                            grid[&(i, j)].clone(),
+                            grid[&(i + 1, j)].clone(),
+                            grid[&(i, j + 1)].clone(),
+                        ];
+                        children.push(self.child(parent, face, &corners)?);
+                        if i + j + 2 <= self.n {
+                            let corners = [
+                                grid[&(i + 1, j)].clone(),
+                                grid[&(i + 1, j + 1)].clone(),
+                                grid[&(i, j + 1)].clone(),
+                            ];
+                            children.push(self.child(parent, face, &corners)?);
+                        }
+                    }
+                }
+            } else {
+                let center_weights = triangle.into_iter().map(|i| (i, 1. / 3.)).collect();
+                let center = (self.vertex(face, &center_weights, scale)?, center_weights);
+                let mut boundary = vec![];
+                for k in 0..3 {
+                    let (a, b) = (triangle[k], triangle[(k + 1) % 3]);
+                    boundary.push((face.vertices[a], vec![(a, 1.)]));
+                    if let Some(chain) =
+                        self.samples.get(&key([face.vertices[a], face.vertices[b]]))
+                    {
+                        for i in 1..self.n {
+                            let t = i as f64 / self.n as f64;
+                            boundary.push((
+                                edge_sample(chain, face.vertices[a], i, self.n),
+                                vec![(a, 1. - t), (b, t)],
+                            ));
+                        }
+                    }
+                }
+                for k in 0..boundary.len() {
+                    let corners = [
+                        center.clone(),
+                        boundary[k].clone(),
+                        boundary[(k + 1) % boundary.len()].clone(),
+                    ];
+                    children.push(self.child(parent, face, &corners)?);
+                }
+            }
+        }
+        Ok(children)
     }
 }

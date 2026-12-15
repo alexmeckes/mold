@@ -15,10 +15,18 @@ fn offset(v: &mut Value, k: &str, base: usize) {
         v[k] = json!(i + base as u64);
     }
 }
-/// Exports prevalidated assembly output. Each part mesh is emitted once. Global
+/// Validates and exports assembly output. Each part mesh is emitted once. Global
 /// pivot must be zero; part pivots have already been baked into local meshes.
 pub fn glb(output: &assembly::Output, options: &export::Options) -> Result<Vec<u8>, ModelError> {
     assembly::validate_output(output)?;
+    glb_validated(output, options)
+}
+/// Only reached after a public export entry point has validated this immutable
+/// output, including every part's complete mesh and placed-position checks.
+fn glb_validated(
+    output: &assembly::Output,
+    options: &export::Options,
+) -> Result<Vec<u8>, ModelError> {
     if options.pivot != [0.; 3] {
         return Err(invalid(
             "assembly export uses part pivots; global pivot must be zero",
@@ -33,7 +41,7 @@ pub fn glb(output: &assembly::Output, options: &export::Options) -> Result<Vec<u
         (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
     let mut part_indices = BTreeMap::new();
     for (name, part) in &output.parts {
-        let bytes = export::glb(&part.mesh, options)?;
+        let bytes = export::glb_validated(&part.mesh, options)?;
         let jl = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
         let mut source: Value =
             serde_json::from_slice(&bytes[20..20 + jl]).map_err(|e| invalid(e.to_string()))?;
@@ -192,6 +200,106 @@ fn child(nodes: &mut [Value], parent: usize, index: usize) {
         .as_array_mut()
         .unwrap()
         .push(json!(index));
+}
+
+/// Export reusable subassemblies as parent nodes with local rigid transforms.
+/// Mesh buffers and attributes are shared by every occurrence of the same part.
+pub fn glb_subassemblies(
+    output: &crate::subassemblies::Output,
+    options: &export::Options,
+) -> Result<Vec<u8>, ModelError> {
+    use crate::subassemblies::{self, PathSegment};
+    // Local-part documents without group definitions retain the legacy wrapper.
+    if output.nodes.is_empty() {
+        return glb(&output.assembly, options);
+    }
+    subassemblies::validate_output(output)?;
+    // Hierarchies permit staged groups without leaves; export retains the
+    // stricter flat-assembly nonempty contract and its original diagnostic.
+    if output.assembly.instances.is_empty() {
+        assembly::validate_output(&output.assembly)?;
+    }
+    let bytes = glb_validated(&output.assembly, options)?;
+    // Keep the established flat export exactly intact for an ordinary forest.
+    if output
+        .nodes
+        .iter()
+        .all(|n| n.parent.is_none() && n.instance.is_some())
+    {
+        return Ok(bytes);
+    }
+    let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let mut root: Value =
+        serde_json::from_slice(&bytes[20..20 + length]).map_err(|e| invalid(e.to_string()))?;
+    let data = &bytes[28 + length..];
+    let meshes = output
+        .assembly
+        .parts
+        .keys()
+        .enumerate()
+        .map(|(i, n)| (n, i))
+        .collect::<BTreeMap<_, _>>();
+    let mut nodes = vec![root["nodes"][0].clone()];
+    nodes[0]["children"] = json!([]);
+    let frame_matrix = |frame: &subassemblies::Frame64| {
+        let r = frame.rotation;
+        let t = frame.translation;
+        json!([
+            r[0][0], r[1][0], r[2][0], 0., r[0][1], r[1][1], r[2][1], 0., r[0][2], r[1][2],
+            r[2][2], 0., t[0], t[1], t[2], 1.
+        ])
+    };
+    for node in &output.nodes {
+        let name = match node.path.last().unwrap() {
+            PathSegment::Named { name } => name.clone(),
+            PathSegment::PatternMember { pattern, index } => format!("{pattern}{index:?}"),
+        };
+        let mut exported = json!({"name":name,"matrix":frame_matrix(&node.local_frame),"extras":{"geometryPath":node.path,"geometrySource":node.source}});
+        if let Some(instance) = &node.instance {
+            let part = &output
+                .assembly
+                .instances
+                .iter()
+                .find(|i| &i.name == instance)
+                .unwrap()
+                .part;
+            exported["mesh"] = json!(meshes[part]);
+            exported["extras"]["geometryInstance"] = json!(instance);
+            exported["extras"]["geometryPart"] = json!(part);
+        } else {
+            exported["extras"]["geometryGroup"] = json!(true);
+        }
+        nodes.push(exported);
+    }
+    for (index, node) in output.nodes.iter().enumerate() {
+        let parent = node.parent.map_or(0, |p| p + 1);
+        child(&mut nodes, parent, index + 1);
+        for (name, frame) in &node.sockets {
+            let socket = nodes.len();
+            nodes.push(
+                json!({"name":name,"matrix":frame_matrix(frame),"extras":{"geometrySocket":true}}),
+            );
+            child(&mut nodes, index + 1, socket);
+        }
+    }
+    root["nodes"] = json!(nodes);
+    let mut json = serde_json::to_vec(&root).map_err(|e| invalid(e.to_string()))?;
+    while json.len() % 4 != 0 {
+        json.push(b' ');
+    }
+    let size = u32::try_from(28 + json.len() + data.len())
+        .map_err(|_| unsupported("subassembly GLB exceeds u32 length"))?;
+    let mut out = Vec::new();
+    out.extend(b"glTF");
+    out.extend(2u32.to_le_bytes());
+    out.extend(size.to_le_bytes());
+    out.extend((json.len() as u32).to_le_bytes());
+    out.extend(0x4e4f534au32.to_le_bytes());
+    out.extend(json);
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend(0x004e4942u32.to_le_bytes());
+    out.extend(data);
+    Ok(out)
 }
 fn animation_accessor(
     root: &mut Value,

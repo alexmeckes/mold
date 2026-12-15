@@ -1,0 +1,73 @@
+{
+  "status": "pass",
+  "optimization": "paused",
+  "binary_sha256": "6bd02da4ae0578339b63f9886cce1698bce563a118d34714e459a11b569e063d",
+  "tests": {
+    "unique_passed": 79,
+    "new": 14,
+    "cli": 20,
+    "document": 41,
+    "model": 18,
+    "executor": "CPU reference / CPU modeling and document checks",
+    "log": "evidence.tar.gz:focused-tests.log"
+  },
+  "workflow": {
+    "status": "pass",
+    "attempts": 1,
+    "requests": 69,
+    "executor": {
+      "name": "explicit-reference",
+      "adapter": null
+    },
+    "hatch_modules": 3,
+    "clip_instances": [
+      24,
+      36
+    ],
+    "leaf_instances": [
+      31,
+      43
+    ],
+    "source_meshes": 4,
+    "shared_clip_mesh": true,
+    "clip_and_wall_sources_exact": true,
+    "gates": {
+      "position_tolerance": 1e-05,
+      "station_tolerance": 1e-12,
+      "volume_tolerance": 1e-06
+    },
+    "maximum_source_vertex_error": 9.429852432241148e-08,
+    "maximum_world_corner_error": 2.3509387592213216e-07,
+    "maximum_frame_error": 2.3442033736387202e-07,
+    "maximum_volume_error": 1.773834270579755e-07,
+    "archive_run": "runs/reference"
+  },
+  "legacy": {
+    "status": "pass",
+    "executor": "CPU native recovery; no geometry execution",
+    "source": "artifacts/closed-asset-patterns/evidence.tar.gz:runs/reference/baseline.native.json",
+    "byte_exact_resave": true,
+    "sha256": "7ffe6a07ce451ed18706d2d6260e32cbf226ba18d838e0496551f511a0776e19",
+    "parts": 3,
+    "asset_revision": 1
+  },
+  "guide_example": {
+    "status": "pass",
+    "executor": "explicit-reference",
+    "requests": 6,
+    "copies": 2,
+    "shared_parts": 1,
+    "updated_source_width": 2,
+    "private_preview_valid": true
+  },
+  "visual_review": "Root inspected actual decoded exported GLB geometry in both states at shared camera/scale; three modules, shared resize and independently moved/rotated service module visible. Exported base colors with simplified directional shading; no PBR/UV acceptance.",
+  "not_run": [
+    "actual GPU",
+    "full workspace suite",
+    "performance suite"
+  ],
+  "source_changes_after_build": [
+    "crates/mesh-cli/tests/subassemblies.rs"
+  ],
+  "source_change_note": "CLI test rustfmt only after execution; original executed source retained; engine unchanged."
+}

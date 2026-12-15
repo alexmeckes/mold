@@ -1,0 +1,41 @@
+{
+  "status": "pass",
+  "executor": "explicit-reference",
+  "artifact_directory": "artifacts/local/asset-trial-building-run-20261031-05",
+  "report": "../../../../artifacts/local/asset-trial-building-run-20261031-05/report.json",
+  "attempt_index": "../../../../artifacts/local/asset-trial-building-run-20261031-05/attempts.json",
+  "binary_sha256": "3357242996e3c23830e4626fed743c9f2aa375cdc688a07c21c2cfcd483cd205",
+  "source_vertex_edge_face_counts": [
+    128,
+    196,
+    94
+  ],
+  "parts": 13,
+  "operations": [
+    "wall_outline",
+    "wall_solid",
+    "wall_upright",
+    "wall_part",
+    "door_leaf",
+    "door_panel_border",
+    "door_panel_recess",
+    "door_part",
+    "door_left_jamb",
+    "door_right_jamb",
+    "door_header",
+    "door_handle",
+    "window_left_jamb",
+    "window_right_jamb",
+    "window_mullion",
+    "window_top",
+    "window_bottom",
+    "window_sill",
+    "cornice"
+  ],
+  "limitations": [
+    "CPU reference only; GPU not run",
+    "Separate solids and intentional trim overlaps; no union or all-parts clearance certificate",
+    "No glass pane; window is an aperture",
+    "Native reopen checked once; no exhaustive history matrix"
+  ]
+}

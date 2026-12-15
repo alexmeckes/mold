@@ -1,0 +1,90 @@
+{
+  "scope": "Disclosed three-pair development comparison. Both arms receive identical optional generic hash/readonly handoff utility and documentation. Kernel gains drawing discovery, guarded multi-dimension editing and direct-output guidance. Prior attempts remain separate.",
+  "cases": [
+    {
+      "case": "c03",
+      "title": "Wedge-depth oval mooring link",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 74.52,
+        "edit_seconds": 41.3,
+        "total_seconds": 115.82,
+        "tool_calls": 15,
+        "generated_tokens": 5800
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 45.913,
+        "edit_seconds": 33.568,
+        "total_seconds": 79.481,
+        "tool_calls": 7,
+        "generated_tokens": 4100
+      },
+      "kernel_reduction_percent": -45.7203608409557
+    },
+    {
+      "case": "c05",
+      "title": "Cross bored junction block",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 61.369,
+        "edit_seconds": 35.595,
+        "total_seconds": 96.964,
+        "tool_calls": 12,
+        "generated_tokens": 4796
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 71.914,
+        "edit_seconds": 51.132,
+        "total_seconds": 123.046,
+        "tool_calls": 9,
+        "generated_tokens": 7400
+      },
+      "kernel_reduction_percent": 21.196950733871887
+    },
+    {
+      "case": "c01",
+      "title": "Tapered cargo-pod hull",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 41.212,
+        "edit_seconds": 30.349,
+        "total_seconds": 71.561,
+        "tool_calls": 12,
+        "generated_tokens": 3427
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 47.293,
+        "edit_seconds": 38.945,
+        "total_seconds": 86.238,
+        "tool_calls": 10,
+        "generated_tokens": 4743
+      },
+      "kernel_reduction_percent": 17.01917948004359
+    }
+  ],
+  "equal_full_acceptance": true,
+  "kernel_wins": 2,
+  "median_paired_reduction_percent": 17.01917948004359,
+  "development_gate_met": false
+}

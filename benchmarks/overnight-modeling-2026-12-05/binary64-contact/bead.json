@@ -1,0 +1,108 @@
+{
+  "scope": "SDK request through decoded compact receipt on a source-edge hatch. One fresh fixed source, untimed source mesh inspection, independent corner/radius and replay graders after timing.",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "fixture_sha256": "e9014b49d94c0c52ba4ac8a05ccf628b580a9a9e3aa514b9a71608436b110dcf",
+  "source_sha256": "eb1024b7bec5c0aaf6b910b23af9261c2019dcd33f754a8783005976e2edfdc1",
+  "binary_sha256": [
+    "1cd842d2525b106c7d969fc2e89a4317bc5b19acdf4cc51068bb99ae7900d96e",
+    "a35d7465527db3d576ffb1f1be30f8abdf11f56def5a2213aeba2f4e7da66da8"
+  ],
+  "excluded_warmup_pairs": 1,
+  "pairs": 7,
+  "edited_mesh_sha256": "84e2e80075b177fa06809be72964aaea7e74c9dd560e81b37478723e7ed5e63d",
+  "initial": {
+    "width": 2.4,
+    "radius": 0.04,
+    "minimum_clearance": 0.03999999910593033,
+    "source_vertices": 32,
+    "bead_vertices": 256,
+    "wall_faces": 512,
+    "max_boundary_error": 4.768371586472142e-08,
+    "max_ring_vertex_error": 4.883146321609033e-08,
+    "max_radius_error": 4.208666538191297e-08
+  },
+  "executors": {
+    "explicit-reference": {
+      "milliseconds": [
+        [
+          22.506208,
+          23.110542,
+          24.140792,
+          23.102291,
+          26.008625,
+          21.49975,
+          23.904542
+        ],
+        [
+          13.229958,
+          13.539958,
+          15.041083,
+          12.890958,
+          13.158667,
+          12.8535,
+          13.4365
+        ]
+      ],
+      "median_ms": [
+        23.110542,
+        13.229958
+      ],
+      "matched": {
+        "receipt": "e647f9c651f79e04310d17b165bde71d6b8fa1fd734432eff9fa7ec7c5b75c6a",
+        "native": "4f7487ca51401c7bb853238775e47b205dd8f66225044e760e007c31ecbcf327"
+      },
+      "physical": {
+        "width": 2.7,
+        "radius": 0.05,
+        "minimum_clearance": 0.029999999329447746,
+        "source_vertices": 32,
+        "bead_vertices": 256,
+        "wall_faces": 512,
+        "max_boundary_error": 4.6128115408520505e-08,
+        "max_ring_vertex_error": 6.172304823339052e-08,
+        "max_radius_error": 4.768371578839359e-08
+      }
+    },
+    "wgpu recipe construction + CPU logical planning/validation": {
+      "milliseconds": [
+        [
+          27.237083,
+          26.154291,
+          29.73,
+          26.232458,
+          25.471625,
+          26.149541,
+          25.9925
+        ],
+        [
+          17.180125,
+          17.25325,
+          17.14875,
+          17.396208,
+          17.252333,
+          17.404208,
+          17.423541
+        ]
+      ],
+      "median_ms": [
+        26.154291,
+        17.25325
+      ],
+      "matched": {
+        "receipt": "19e31321eb246c67d4324854aceb6113804dd4efef6b5da9c26119896ca7d04e",
+        "native": "84ef83a1963c63aa826eb22e30b72c09ee9850a6532c0f633f62fedec83abef0"
+      },
+      "physical": {
+        "width": 2.7,
+        "radius": 0.05,
+        "minimum_clearance": 0.029999999329447746,
+        "source_vertices": 32,
+        "bead_vertices": 256,
+        "wall_faces": 512,
+        "max_boundary_error": 4.6128115408520505e-08,
+        "max_ring_vertex_error": 6.172304823339052e-08,
+        "max_radius_error": 4.768371578839359e-08
+      }
+    }
+  }
+}

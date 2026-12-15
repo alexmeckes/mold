@@ -1,0 +1,217 @@
+{
+  "executor": "cpu_diagnostic",
+  "warmups_per_operation": 1,
+  "order": "alternating paired baseline/candidate",
+  "repeats": 9,
+  "policy": "unchanged default quality options; unchanged full contact audit",
+  "binary_sha256": {
+    "baseline": "2eb1d6c890b050541c06c523f637a8e29b9aeed73796e007b276d0dda4a27d38",
+    "candidate": "8cc5bfd930dc43f823981c267fe0ee826b13b15e0b84075c673f8a7c69ed6353"
+  },
+  "fixtures": [
+    {
+      "source": {
+        "name": "forearm",
+        "mesh": "artifacts/agent-workflow/baseline/reference/forearm_housing/grader-final.mesh.json",
+        "mesh_sha256": "d533bd908a0fb9d2c2d0638f84029a7d4f54ba93b2d048c75fee88ad732e3d6e",
+        "native": "artifacts/agent-workflow/baseline/reference/forearm_housing/continuation.native.json.gz",
+        "native_sha256": "75997839c58d1bd3138edc2fb2b62d555b87b3c137fbca00fb76be600d173347",
+        "native_json_sha256": "145229795a6d6d676e07974bf935ecfa09b0acbb283a19626402014b81c09a15",
+        "revision": 5,
+        "quads": 52,
+        "mesh_fnv1a64": "a7c5dc7c0a9dd3d6"
+      },
+      "operations": {
+        "current_mesh_full_contact": {
+          "request": {
+            "command": "intersections"
+          },
+          "response_sha256": "5c75771916b472e08ac6d71c383d065fb0587353797d465eb5129f4662e18fef",
+          "samples_ns": {
+            "baseline": [
+              909833,
+              830666,
+              814792,
+              788333,
+              796542,
+              774000,
+              793375,
+              789625,
+              784666
+            ],
+            "candidate": [
+              808875,
+              790709,
+              756542,
+              769584,
+              734167,
+              744166,
+              735333,
+              757458,
+              724250
+            ]
+          },
+          "median_ms": {
+            "baseline": 0.793375,
+            "candidate": 0.756542
+          },
+          "candidate_over_baseline": 0.953574287064755
+        }
+      },
+      "final_get_mesh_sha256": "18271ead0f7d87b8bf6d867d667ca41ad524d4d0d0b7b2598c68509ccdd9129f"
+    },
+    {
+      "source": {
+        "name": "head",
+        "mesh": "artifacts/agent-workflow/baseline/reference/head/grader-final.mesh.json",
+        "mesh_sha256": "ad37e5f1494e30619875f897f7b8297570798e99a28a7db06354057b903f5fa4",
+        "native": "artifacts/agent-workflow/baseline/reference/head/continuation.native.json.gz",
+        "native_sha256": "b51453088ee862ec03ede36ab5c7698c6de4a0b72711992c0c531b891eba32a4",
+        "native_json_sha256": "7c0a0a0b2edb917e9ff3ef3bd0554826e8ed2d5cbfa7b2e1293b0ebbc19e2a03",
+        "revision": 24,
+        "quads": 86,
+        "mesh_fnv1a64": "7a1c9ac353670e54"
+      },
+      "operations": {
+        "current_mesh_full_contact": {
+          "request": {
+            "command": "intersections"
+          },
+          "response_sha256": "9fedfa2f7ab5e9e4e11b68993dafdce9e1be56fee81b9007304d4cbed9967586",
+          "samples_ns": {
+            "baseline": [
+              463541,
+              414083,
+              407250,
+              393458,
+              392125,
+              383250,
+              376875,
+              369084,
+              380000
+            ],
+            "candidate": [
+              370667,
+              368750,
+              361000,
+              360542,
+              353709,
+              360375,
+              353875,
+              358417,
+              352959
+            ]
+          },
+          "median_ms": {
+            "baseline": 0.392125,
+            "candidate": 0.360375
+          },
+          "candidate_over_baseline": 0.9190309212623525
+        }
+      },
+      "final_get_mesh_sha256": "103940eef8caf92991271df9132f11c9fa5fc68b24ea2662fc7f75e285479cf8"
+    },
+    {
+      "source": {
+        "name": "doorway",
+        "mesh": "artifacts/agent-workflow/baseline/reference/scifi_doorway/grader-final.mesh.json",
+        "mesh_sha256": "3c83664ca5961f430b21f1bcb8299f6ed851096abe33a50f9e9f6cdad39fbd6b",
+        "native": "artifacts/agent-workflow/baseline/reference/scifi_doorway/continuation.native.json.gz",
+        "native_sha256": "d99ac1811934294f95044f5bd8defcbda6f630ae0e22202e44c40ee286ff9e56",
+        "native_json_sha256": "176019bf9f9cdce6d312bdfdc7632afcbdad21c5e9cca2509d3990632bed9f3c",
+        "revision": 5,
+        "quads": 128,
+        "mesh_fnv1a64": "aa035b4959ef5cb3"
+      },
+      "operations": {
+        "current_mesh_full_contact": {
+          "request": {
+            "command": "intersections"
+          },
+          "response_sha256": "16686bd0eafbad0111df198f3f218d01ae51d10374c374b47871d55376e85098",
+          "samples_ns": {
+            "baseline": [
+              857625,
+              805250,
+              811083,
+              782792,
+              788416,
+              758500,
+              781500,
+              757625,
+              775583
+            ],
+            "candidate": [
+              756750,
+              762542,
+              739208,
+              736500,
+              721708,
+              734917,
+              717583,
+              747291,
+              716458
+            ]
+          },
+          "median_ms": {
+            "baseline": 0.782792,
+            "candidate": 0.7365
+          },
+          "candidate_over_baseline": 0.9408629623194923
+        }
+      },
+      "final_get_mesh_sha256": "08952084c033229b422c93c17825244828ef8301d7484baec8a87c61b77e0758"
+    },
+    {
+      "source": {
+        "name": "head1376",
+        "mesh": "artifacts/subdivision-topology-tools/head-final/reference/head-smooth-level-2-mesh.json",
+        "mesh_sha256": "0d6bca0bc98419b6b1fc967447d2a3306ecf2a05962e3da55be24de3fe7a0003",
+        "native": "artifacts/subdivision-topology-tools/head-final/reference/head-smooth-level-2.native.json",
+        "native_sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+        "native_json_sha256": "585b6addc588be259ba9fa67b21a70c23f39e756d52902adeff99c905c1914cc",
+        "revision": 27,
+        "quads": 1376,
+        "mesh_fnv1a64": "f425c574a366241f"
+      },
+      "operations": {
+        "current_mesh_full_contact": {
+          "request": {
+            "command": "intersections"
+          },
+          "response_sha256": "4b633ea7d20e536606271ab6ce30a091744740958c2ee4224a6531d40a4fcd6e",
+          "samples_ns": {
+            "baseline": [
+              6639958,
+              7218333,
+              7184625,
+              6434000,
+              7232625,
+              7728083,
+              6988291,
+              7780792,
+              6942166
+            ],
+            "candidate": [
+              5983708,
+              6819791,
+              6115584,
+              6657500,
+              6095084,
+              7330083,
+              6678083,
+              7156542,
+              6608042
+            ]
+          },
+          "median_ms": {
+            "baseline": 7.184625,
+            "candidate": 6.6575
+          },
+          "candidate_over_baseline": 0.9266315221740871
+        }
+      },
+      "final_get_mesh_sha256": "e3c95478c295cb9bfc3d148bbd6315d24adf14609442a57558ce5ee6a9b53233"
+    }
+  ]
+}

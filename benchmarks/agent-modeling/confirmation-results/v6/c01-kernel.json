@@ -1,0 +1,233 @@
+{
+  "initial": {
+    "process": {
+      "started_utc": "2026-11-05T22:35:13.769680+00:00",
+      "native_path": "c01/kernel/initial/native.mesh.json",
+      "native_sha256": "b365423de3b32264491348e67622f6adceb940ea74494cd9922950c65c11aff6",
+      "submitted_sha256": "dcbce1862b2b06248217d590abdd9625d9ecd316f3a4f9a44604def47ec6924a",
+      "reviewer": "/root",
+      "pid": 89548,
+      "exit_status": 0,
+      "arguments": [
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/common/mesh-cli",
+        "run",
+        "--reference"
+      ],
+      "stdin": "{\"command\": \"load\", \"expected_revision\": 0, \"path\": \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/c01/kernel/initial/native.mesh.json\"}\n{\"command\": \"export_obj\", \"triangulated\": true, \"units\": \"metres\", \"metres_per_model_unit\": 1.0, \"path\": \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/c01/kernel/initial-reopened.obj\"}\n",
+      "transcript": "c01/kernel/initial-reopen.log",
+      "transcript_sha256": "cae7eefe1fdd8e0eec88b06d4b00acd8fc2c6f8e7c56206de372366eccfe33ec",
+      "finished_utc": "2026-11-05T22:35:13.803580+00:00",
+      "export_path": "c01/kernel/initial-reopened.obj",
+      "export_sha256": "dcbce1862b2b06248217d590abdd9625d9ecd316f3a4f9a44604def47ec6924a"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T22:34:13.736Z",
+      "tool_calls": 9,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 371934,
+        "cached_input_tokens": 347008,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2167,
+        "reasoning_output_tokens": 389,
+        "total_tokens": 374101
+      },
+      "submitted_utc": "2026-11-05T22:35:03.820Z",
+      "elapsed_seconds": 50.134,
+      "tool_wait_seconds": 6.088
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 50.134,
+    "grade": {
+      "case": "c01",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 72,
+        "triangles": 140,
+        "euler": 2,
+        "volume_m3": 0.12425200584254326,
+        "surface_area_m2": 1.524339914314575
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.4041936800203977e-08,
+        "target_to_export": 2.2953158970916765e-08
+      },
+      "surface_probe_counts": [
+        1654,
+        1654
+      ],
+      "occupancy_probes": 667
+    },
+    "native_reexport_grade": {
+      "case": "c01",
+      "stage": "initial",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 72,
+        "triangles": 140,
+        "euler": 2,
+        "volume_m3": 0.12425200584254326,
+        "surface_area_m2": 1.524339914314575
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.4041936800203977e-08,
+        "target_to_export": 2.2953158970916765e-08
+      },
+      "surface_probe_counts": [
+        1654,
+        1654
+      ],
+      "occupancy_probes": 667
+    },
+    "hashes": {
+      "native.mesh.json": "b365423de3b32264491348e67622f6adceb940ea74494cd9922950c65c11aff6",
+      "model.obj": "dcbce1862b2b06248217d590abdd9625d9ecd316f3a4f9a44604def47ec6924a",
+      "initial-reopened.obj": "dcbce1862b2b06248217d590abdd9625d9ecd316f3a4f9a44604def47ec6924a"
+    }
+  },
+  "revised": {
+    "process": {
+      "started_utc": "2026-11-05T22:36:02.609689+00:00",
+      "native_path": "c01/kernel/edit/revised-native.mesh.json",
+      "native_sha256": "834ff353099ad2cd08606bccf893807e4a299548b0c68f13226061626c11463d",
+      "submitted_sha256": "02d4c5450f3437ce05d9c39f11f06176ec979e069f2a0ac0ae068c5e1054473d",
+      "reviewer": "/root",
+      "pid": 91813,
+      "exit_status": 0,
+      "arguments": [
+        "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/common/mesh-cli",
+        "run",
+        "--reference"
+      ],
+      "stdin": "{\"command\": \"load\", \"expected_revision\": 0, \"path\": \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/c01/kernel/edit/revised-native.mesh.json\"}\n{\"command\": \"export_obj\", \"triangulated\": true, \"units\": \"metres\", \"metres_per_model_unit\": 1.0, \"path\": \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/confirm6-sxqfc52e/c01/kernel/revised-reopened.obj\"}\n",
+      "transcript": "c01/kernel/revised-reopen.log",
+      "transcript_sha256": "71b17338c6ab056241f7c44b3b5bea33ed1aa0e138370974564e4623259ff97c",
+      "finished_utc": "2026-11-05T22:36:02.655697+00:00",
+      "export_path": "c01/kernel/revised-reopened.obj",
+      "export_sha256": "02d4c5450f3437ce05d9c39f11f06176ec979e069f2a0ac0ae068c5e1054473d"
+    },
+    "usage": {
+      "started_utc": "2026-11-05T22:35:22.259Z",
+      "tool_calls": 6,
+      "model": "gpt-6.1-sol",
+      "reasoning": "medium",
+      "tokens": {
+        "input_tokens": 366108,
+        "cached_input_tokens": 359680,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1440,
+        "reasoning_output_tokens": 121,
+        "total_tokens": 367548
+      },
+      "submitted_utc": "2026-11-05T22:35:54.720Z",
+      "elapsed_seconds": 32.46,
+      "tool_wait_seconds": 4.411
+    },
+    "deadline_missed": false,
+    "passed_automated": true,
+    "charged_seconds": 32.46,
+    "grade": {
+      "case": "c01",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 72,
+        "triangles": 140,
+        "euler": 2,
+        "volume_m3": 0.14675001096031337,
+        "surface_area_m2": 1.8314561830367133
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.463835183943535e-08,
+        "target_to_export": 2.3937643091638418e-08
+      },
+      "surface_probe_counts": [
+        1846,
+        1846
+      ],
+      "occupancy_probes": 664
+    },
+    "native_reexport_grade": {
+      "case": "c01",
+      "stage": "revised",
+      "passed": true,
+      "native_gate": "not_evaluated",
+      "errors": [],
+      "mesh": {
+        "vertices": 72,
+        "triangles": 140,
+        "euler": 2,
+        "volume_m3": 0.14675001096031337,
+        "surface_area_m2": 1.8314561830367133
+      },
+      "expected_euler": 2,
+      "surface_tolerance_m": 0.004,
+      "sampled_surface_max_m": {
+        "export_to_target": 2.463835183943535e-08,
+        "target_to_export": 2.3937643091638418e-08
+      },
+      "surface_probe_counts": [
+        1846,
+        1846
+      ],
+      "occupancy_probes": 664
+    },
+    "hashes": {
+      "revised-native.mesh.json": "834ff353099ad2cd08606bccf893807e4a299548b0c68f13226061626c11463d",
+      "revised.obj": "02d4c5450f3437ce05d9c39f11f06176ec979e069f2a0ac0ae068c5e1054473d",
+      "revised-reopened.obj": "02d4c5450f3437ce05d9c39f11f06176ec979e069f2a0ac0ae068c5e1054473d"
+    }
+  },
+  "native_review": {
+    "initial_source_frozen": true,
+    "edit_input_is_frozen_native": true,
+    "distinct_export": true,
+    "same_document": true,
+    "revision_increment": 1,
+    "same_vertex_domain": false,
+    "same_faces": false,
+    "same_edges": false,
+    "vertices_changed": 72,
+    "program_edit": {
+      "same_base": true,
+      "same_step_names_and_kinds": true,
+      "changed_path_count": 1,
+      "changed_paths": [
+        [
+          "parameters",
+          "cap_equator_radius",
+          "value"
+        ]
+      ],
+      "parameter_changes": {
+        "cap_equator_radius": [
+          {
+            "max": 1.0,
+            "min": 0.01,
+            "value": 0.4
+          },
+          {
+            "max": 1.0,
+            "min": 0.01,
+            "value": 0.47
+          }
+        ]
+      }
+    }
+  }
+}

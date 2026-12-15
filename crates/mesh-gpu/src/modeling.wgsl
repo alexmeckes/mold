@@ -20,11 +20,15 @@ fn vertex_index(low:u32,high:u32)->u32 {
 }
 @compute @workgroup_size(64) fn construct_positions(@builtin(global_invocation_id) id:vec3<u32>){
  let v=id.x;if v>=plan.d[0]{return;}let p=12u+v*16u;var weighted:vec3<f32>=vec3<f32>(0.0);
+ let out=v*5u;result.d[out]=plan.d[p];result.d[out+1u]=plan.d[p+1u];
+ if plan.d[6u]!=0u {
+  for(var k=0u;k<3u;k++){result.d[out+2u+k]=plan.d[p+13u+k];}
+  return;
+ }
  for(var j=0u;j<plan.d[p+3u];j++){
   let term=plan.d[p+2u]+j*2u;let src=plan.d[term]*5u;let weight=bitcast<f32>(plan.d[term+1u]);
   for(var k=0u;k<3u;k++){let product=materialize(bitcast<f32>(source.d[src+2u+k])*weight);weighted[k]=materialize(weighted[k]+product);}
  }
- let out=v*5u;result.d[out]=plan.d[p];result.d[out+1u]=plan.d[p+1u];
  for(var row=0u;row<3u;row++){
   let m=p+4u+row*3u;let x=materialize(bitcast<f32>(plan.d[m])*weighted.x);let y=materialize(bitcast<f32>(plan.d[m+1u])*weighted.y);let z=materialize(bitcast<f32>(plan.d[m+2u])*weighted.z);
   let xy=materialize(x+y);let xyz=materialize(xy+z);let position=materialize(xyz+bitcast<f32>(plan.d[p+13u+row]));result.d[out+2u+row]=bitcast<u32>(position);

@@ -1,0 +1,36 @@
+{
+  "development_only": true,
+  "repeated_case_descriptions": true,
+  "timed_contestants_fresh": true,
+  "background_activity": "Shared machine, concurrent development and some compilation. Compare elapsed results descriptively.",
+  "cases": {
+    "c06": {
+      "kernel": {
+        "build": 114.638,
+        "edit": 75.769,
+        "total": 190.407,
+        "native_and_geometry_pass": true
+      },
+      "blender": {
+        "build": 52.342,
+        "edit": 47.942,
+        "total": 100.284,
+        "native_and_geometry_pass": true
+      }
+    },
+    "c04": {
+      "kernel": {
+        "build": 157.245,
+        "edit": 94.915,
+        "total": 252.16,
+        "native_and_geometry_pass": true
+      },
+      "blender": {
+        "build": 57.135,
+        "edit": 50.083,
+        "total": 107.218,
+        "native_and_geometry_pass": true
+      }
+    }
+  }
+}

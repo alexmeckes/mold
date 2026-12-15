@@ -1,0 +1,9 @@
+{
+  "status": "pass",
+  "executor": "explicit-reference",
+  "requests": 6,
+  "copies": 2,
+  "shared_parts": 1,
+  "updated_source_width": 2,
+  "private_preview_valid": true
+}

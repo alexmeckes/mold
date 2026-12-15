@@ -59,6 +59,7 @@ fn params(target_length: f32) -> RemeshParams {
         iterations: 1,
         max_edits: 1,
         relaxation: 0.,
+        quality: None,
     }
 }
 fn area(mesh: &PolyMesh) -> f64 {
@@ -328,6 +329,7 @@ fn density(mesh: &PolyMesh, value: impl Fn([f32; 3]) -> f32) -> DensityRemeshPar
         iterations: 1,
         max_edits: 256,
         relaxation: 0.,
+        quality: None,
     }
 }
 #[test]
@@ -421,4 +423,232 @@ fn density_field_requires_exact_distinct_positive_patch_coverage() {
     p.target_lengths[0].target_length = f32::NAN;
     assert!(build_density(&mesh, &faces, &[], &reference(), &p).is_err());
     assert_eq!(mesh, before);
+}
+
+fn flip_patch() -> PolyMesh {
+    fields(import(
+        "v 0 0 0\nv 1.5 0 0\nv 1.2 1 0\nv 0 1 0\nf 1 2 4\nf 2 3 4\n",
+    ))
+}
+fn flip_policy() -> RemeshQuality {
+    RemeshQuality {
+        edge_flips: true,
+        curvature: None,
+    }
+}
+#[test]
+fn quality_flip_improves_minimum_angle_without_moving_vertices_or_fields() {
+    let mesh = flip_patch();
+    let faces: Vec<_> = mesh.faces.keys().copied().collect();
+    let mut p = params(1.4);
+    let legacy = build_with_report(&mesh, &faces, &[], &reference(), &p).unwrap();
+    assert!(!legacy.report.changed);
+    assert!(legacy.report.quality.is_none());
+    p.quality = Some(flip_policy());
+    let result = build_with_report(&mesh, &faces, &[], &reference(), &p).unwrap();
+    let out = evaluate_reference(&result.plan).unwrap();
+    let quality = result.report.quality.unwrap();
+    assert_eq!(quality.flips, 1);
+    assert_eq!(
+        result.report.splits + result.report.collapses + result.report.moved_vertices as u32,
+        0
+    );
+    assert!(quality.minimum_angle_after > quality.minimum_angle_before + 0.05);
+    assert_eq!(out.vertices, mesh.vertices);
+    assert!((area(&out) - area(&mesh)).abs() < 1e-7);
+    assert!(result.report.budget_exhausted);
+    // Short fixed boundary edges still prevent length convergence after a good flip.
+    assert!(!result.report.converged);
+    for &id in &result.plan.edge_roles["protected"] {
+        assert_eq!(out.edges[&id], mesh.edges[&id]);
+    }
+    for (&id, face) in &out.faces {
+        assert_eq!(face.material, 7);
+        assert_eq!(face.shading, FaceShading::Smooth);
+        for (i, vertex) in face.vertices.iter().enumerate() {
+            assert_eq!(
+                face.corner_uvs[i],
+                [out.vertices[vertex][0], out.vertices[vertex][1]]
+            );
+            assert_eq!(
+                out.game_attributes.uv1[&id][i],
+                face.corner_uvs[i].map(|x| x * 0.25)
+            );
+            assert_eq!(out.game_attributes.colors[&id][i], [0.2, 0.4, 0.6, 1.]);
+        }
+        assert_eq!(
+            result.plan.provenance[&id]
+                .iter()
+                .copied()
+                .collect::<std::collections::BTreeSet<_>>(),
+            faces.iter().copied().collect()
+        );
+    }
+    validate(&out).unwrap();
+}
+#[test]
+fn quality_flips_preserve_every_protected_diagonal_and_optional_channel_membership() {
+    for protection in 0..9 {
+        let mut mesh = flip_patch();
+        let faces: Vec<_> = mesh.faces.keys().copied().collect();
+        let edge = *mesh
+            .edges
+            .iter()
+            .find(|(_, edge)| {
+                faces.iter().all(|id| {
+                    edge.vertices
+                        .iter()
+                        .all(|v| mesh.faces[id].vertices.contains(v))
+                })
+            })
+            .unwrap()
+            .0;
+        let shared = mesh.edges[&edge].vertices[0];
+        let corner = mesh.faces[&faces[1]]
+            .vertices
+            .iter()
+            .position(|v| *v == shared)
+            .unwrap();
+        match protection {
+            0 => mesh.edges.get_mut(&edge).unwrap().seam = true,
+            1 => mesh.edges.get_mut(&edge).unwrap().crease = 0.5,
+            2 => mesh.faces.get_mut(&faces[1]).unwrap().material = 8,
+            3 => mesh.faces.get_mut(&faces[1]).unwrap().shading = FaceShading::Flat,
+            4 => mesh.faces.get_mut(&faces[1]).unwrap().corner_uvs[corner][0] += 0.1,
+            5 => mesh.game_attributes.uv1.get_mut(&faces[1]).unwrap()[corner][0] += 0.1,
+            6 => mesh.game_attributes.colors.get_mut(&faces[1]).unwrap()[corner][0] += 0.1,
+            7 => {
+                mesh.game_attributes.uv1.remove(&faces[1]);
+            }
+            _ => {
+                mesh.game_attributes.colors.remove(&faces[1]);
+            }
+        }
+        let mut p = params(1.4);
+        p.quality = Some(flip_policy());
+        let result = build_with_report(&mesh, &faces, &[], &reference(), &p).unwrap();
+        assert_eq!(result.report.quality.unwrap().flips, 0);
+        assert!(!result.report.changed);
+        assert_eq!(evaluate_reference(&result.plan).unwrap(), mesh);
+    }
+}
+#[test]
+fn equal_angle_diagonal_is_not_flipped_and_old_params_roundtrip_without_quality() {
+    let mesh = grid(&[0., 1.], 1);
+    let faces: Vec<_> = mesh.faces.keys().copied().collect();
+    let mut p = params(1.1);
+    let encoded = serde_json::to_value(&p).unwrap();
+    assert!(encoded.get("quality").is_none());
+    assert_eq!(serde_json::from_value::<RemeshParams>(encoded).unwrap(), p);
+    p.quality = Some(flip_policy());
+    let result = build_with_report(&mesh, &faces, &[], &reference(), &p).unwrap();
+    assert_eq!(result.report.quality.unwrap().flips, 0);
+    assert!(!result.report.changed);
+}
+fn curved_reference() -> ReferenceSurface {
+    let mesh = fields(import(
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 1\nf 1 2 3\nf 2 1 4\n",
+    ));
+    ReferenceSurface {
+        faces: mesh.faces.keys().copied().collect(),
+        mesh,
+        max_distance: 1.,
+    }
+}
+fn curvature_policy() -> RemeshQuality {
+    RemeshQuality {
+        edge_flips: false,
+        curvature: Some(CurvatureSizing {
+            min_target_length: 0.1,
+            max_target_length: 2.,
+            max_normal_angle: 0.1,
+        }),
+    }
+}
+#[test]
+fn curvature_refines_from_frozen_selected_reference_and_never_coarsens_authored_targets() {
+    let reference = curved_reference();
+    let mesh = &reference.mesh;
+    let mut p = params(2.);
+    let legacy = build_with_report(mesh, &reference.faces, &[], &reference, &p).unwrap();
+    assert!(!legacy.report.changed);
+    p.quality = Some(curvature_policy());
+    let result = build_with_report(mesh, &reference.faces, &[], &reference, &p).unwrap();
+    assert_eq!(result.report.splits, 1);
+    assert!(
+        result
+            .report
+            .quality
+            .unwrap()
+            .target_lengths
+            .iter()
+            .all(|sample| (sample.target_length - 0.1).abs() < 1e-6)
+    );
+    let mut authored = density(mesh, |_| 0.05);
+    authored.max_edits = 1;
+    authored.quality = Some(curvature_policy());
+    let result =
+        build_density_with_report(mesh, &reference.faces, &[], &reference, &authored).unwrap();
+    assert!(
+        result
+            .report
+            .target_lengths
+            .iter()
+            .all(|sample| sample.target_length == 0.05)
+    );
+    // Excluding the folded triangle excludes its normal variation from sizing too.
+    let flat = fields(import("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"));
+    let mut selected = reference.clone();
+    selected.faces.truncate(1);
+    let faces: Vec<_> = flat.faces.keys().copied().collect();
+    let result = build_with_report(&flat, &faces, &[], &selected, &p).unwrap();
+    assert!(
+        result
+            .report
+            .quality
+            .unwrap()
+            .target_lengths
+            .iter()
+            .all(|sample| sample.target_length == 2.)
+    );
+    assert_eq!(reference, curved_reference());
+}
+#[test]
+fn curvature_settings_reject_invalid_bounds_and_angles() {
+    let mesh = fan();
+    let faces: Vec<_> = mesh.faces.keys().copied().collect();
+    for settings in [
+        CurvatureSizing {
+            min_target_length: 0.,
+            max_target_length: 1.,
+            max_normal_angle: 0.1,
+        },
+        CurvatureSizing {
+            min_target_length: 2.,
+            max_target_length: 1.,
+            max_normal_angle: 0.1,
+        },
+        CurvatureSizing {
+            min_target_length: 0.1,
+            max_target_length: f32::INFINITY,
+            max_normal_angle: 0.1,
+        },
+        CurvatureSizing {
+            min_target_length: 0.1,
+            max_target_length: 1.,
+            max_normal_angle: 0.,
+        },
+        CurvatureSizing {
+            min_target_length: 0.1,
+            max_target_length: 1.,
+            max_normal_angle: 2.,
+        },
+    ] {
+        let mut p = params(1.4);
+        p.quality = Some(RemeshQuality {
+            edge_flips: false,
+            curvature: Some(settings),
+        });
+        assert!(build(&mesh, &faces, &[], &reference(), &p).is_err());
+    }
 }

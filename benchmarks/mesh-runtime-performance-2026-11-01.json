@@ -1,0 +1,1450 @@
+{
+  "status": "pass_with_unrelated_test_build_limitation",
+  "date": "2026-11-01",
+  "scope": "CPU end-to-end runtime improvement; correctness smoke on actual Metal; no GPU kernel timing",
+  "rust_toolchain": "1.98.1",
+  "release_lto": "off",
+  "review": "Sol 6.1 execution in document, export and exact-predicate lanes; cross-review and root review/correction; empty group-only export rejection restored before accepted build",
+  "asset_runtime": {
+    "status": "pass",
+    "scope": "Persistent CPU reference JSONL; encode/setup/hash excluded; transport/execution/decode included; export/save include I/O",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "warmups": 1,
+    "repeats": 5,
+    "driver_sha256": "006e4ce39cfc6098f3bd9fd5d22b44077f24eb8276450e6a698b34a4a880a153",
+    "binaries": [
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/deep-performance-i861f4p3/baseline-mesh-cli",
+        "sha256": "6bd02da4ae0578339b63f9886cce1698bce563a118d34714e459a11b569e063d"
+      },
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli",
+        "sha256": "1cb2346abf9e6e2005cfe5b113e9ca3b204a85eb678482307c5b573d2cbb4cd0"
+      }
+    ],
+    "order": "alternating baseline/candidate per repetition",
+    "profiled": false,
+    "cases": [
+      {
+        "case": "hatch_3",
+        "fixture": {
+          "kind": "asset",
+          "revision": 1,
+          "modules": 3,
+          "baseline_leaves": 31,
+          "preview_leaves": 43,
+          "controls": [
+            {
+              "command": "set_asset_parameters",
+              "values": {
+                "width": 3.0,
+                "height": 2.0,
+                "clip_count": 12,
+                "start_offset": 0.25
+              }
+            },
+            {
+              "command": "set_group_instances",
+              "instances": [
+                {
+                  "name": "service",
+                  "group": "module",
+                  "placement": {
+                    "kind": "snap",
+                    "target_instance": "wall",
+                    "target_socket": "right_mount",
+                    "offset": {
+                      "translation": [
+                        0,
+                        0.25,
+                        0.12
+                      ],
+                      "rotation": [
+                        [
+                          0.9781476007338057,
+                          -0.20791169081775931,
+                          0
+                        ],
+                        [
+                          0.20791169081775931,
+                          0.9781476007338057,
+                          0
+                        ],
+                        [
+                          0,
+                          0,
+                          1
+                        ]
+                      ]
+                    },
+                    "source_socket": "mount"
+                  }
+                }
+              ]
+            }
+          ],
+          "materials": {
+            "0": {
+              "base_color": [
+                0.11,
+                0.18,
+                0.22,
+                1
+              ],
+              "metallic": 0.2,
+              "roughness": 0.7,
+              "double_sided": false
+            },
+            "1": {
+              "base_color": [
+                0.8,
+                0.5,
+                0.17,
+                1
+              ],
+              "metallic": 0.8,
+              "roughness": 0.3,
+              "double_sided": false
+            },
+            "2": {
+              "base_color": [
+                0.27,
+                0.39,
+                0.45,
+                1
+              ],
+              "metallic": 0.7,
+              "roughness": 0.4,
+              "double_sided": false
+            },
+            "3": {
+              "base_color": [
+                0.22,
+                0.24,
+                0.27,
+                1
+              ],
+              "metallic": 0.4,
+              "roughness": 0.7,
+              "double_sided": false
+            }
+          },
+          "fixture_hash": "fca00dcadbb223c42cca9cbd7ce1ab9e2ad22ad286e804961e7e166f290794f4"
+        },
+        "checkpoint_sha256": "0cd142aee0ec800bd2ae059b3b6b0dcfc58f1e9aa0bcf4fe174bb3ef1c185a3f",
+        "operations": [
+          {
+            "operation": "inspect",
+            "request_hash": "6eccd3b99fdf9b97c495e88ae92bb05b5d29c5c63dd459beab79c61b479a27ba",
+            "exact_result_match": true,
+            "result_hash": "a6240287fb87668db491bc2d7b3c10aa915ee751f7c0efa5834bc7db4504429c",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                4.430667,
+                5.205792,
+                2.970042,
+                8.304167,
+                4.528125
+              ],
+              [
+                2.517459,
+                2.904792,
+                2.797042,
+                2.912792,
+                5.180167
+              ]
+            ],
+            "median_ms": [
+              4.528125,
+              2.904792
+            ],
+            "speedup": 1.5588465542455363
+          },
+          {
+            "operation": "hierarchy",
+            "request_hash": "dc84929aab980a94e4a59cff433efb0d00bfe98002cfe3a649909dec82100003",
+            "exact_result_match": true,
+            "result_hash": "cf1c79a790058073027ae24fab2578aae7461679d66f3eccf5b137c506d7c2f6",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                621.927417,
+                598.54125,
+                610.086458,
+                585.096791,
+                587.867958
+              ],
+              [
+                337.125916,
+                363.087125,
+                354.379333,
+                346.729708,
+                331.979375
+              ]
+            ],
+            "median_ms": [
+              598.54125,
+              346.729708
+            ],
+            "speedup": 1.7262473799908715
+          },
+          {
+            "operation": "assemble",
+            "request_hash": "d06776260915356098eb7150059f781712d8a9318f91078959ce44ec2f0ff293",
+            "exact_result_match": true,
+            "result_hash": "ba20a92706a98e524ef4ebc10c54390c51fbcb248a28fcd133feeca8885ebf22",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                584.138041,
+                577.603708,
+                586.765917,
+                591.766583,
+                593.128625
+              ],
+              [
+                342.429041,
+                351.879709,
+                330.15825,
+                331.981542,
+                331.811
+              ]
+            ],
+            "median_ms": [
+              586.765917,
+              331.981542
+            ],
+            "speedup": 1.7674654845720308
+          },
+          {
+            "operation": "preview",
+            "request_hash": "d7aea67e29bdc2df7e639668c590b5df19b252401c36db01dcfbe3ace8849536",
+            "exact_result_match": true,
+            "result_hash": "e9215d3ee7711b78e267c2b036f6ca6fb88d2226541e993da1d2def549319870",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                5034.937584,
+                5733.252625,
+                5037.487041,
+                5045.020833,
+                4997.203125
+              ],
+              [
+                1771.254917,
+                1815.451833,
+                1543.72925,
+                1550.434125,
+                1541.630958
+              ]
+            ],
+            "median_ms": [
+              5037.487041,
+              1550.434125
+            ],
+            "speedup": 3.2490816344744737
+          },
+          {
+            "operation": "export",
+            "request_hash": "960a8428e2b5db53801abb32e36362fccd205332a1981f53bee6c0505279a126",
+            "exact_result_match": true,
+            "result_hash": "b48803cfc3b15e9b3a66d4d4dd0e52016fbb7a694c77f2647c6a22660262d7eb",
+            "file_hash": "4ebe41ce36bed085033725443715fd628cdd2412d762b4d0c677b9eea902cffa",
+            "milliseconds": [
+              [
+                1207.612917,
+                1240.999875,
+                1232.4655,
+                1221.337125,
+                1211.50975
+              ],
+              [
+                449.675917,
+                458.891459,
+                455.758042,
+                439.833292,
+                428.795
+              ]
+            ],
+            "median_ms": [
+              1221.337125,
+              449.675917
+            ],
+            "speedup": 2.7160385487132945
+          },
+          {
+            "operation": "save",
+            "request_hash": "94e91effd909519b5dc89262a3bf7e7a8d476e9a78a6161aad13ed120c24526a",
+            "exact_result_match": true,
+            "result_hash": "40dd26a07f097d72158ae6c0f788dce2881775c70448c51f3a8ce21e69d9e6c3",
+            "file_hash": "0cd142aee0ec800bd2ae059b3b6b0dcfc58f1e9aa0bcf4fe174bb3ef1c185a3f",
+            "milliseconds": [
+              [
+                447.822584,
+                425.828,
+                423.996833,
+                418.349125,
+                418.944666
+              ],
+              [
+                265.021083,
+                275.783542,
+                269.044833,
+                269.815375,
+                277.304459
+              ]
+            ],
+            "median_ms": [
+              423.996833,
+              269.815375
+            ],
+            "speedup": 1.5714331809297375
+          }
+        ],
+        "source_checkpoint_unchanged": true
+      },
+      {
+        "case": "hatch_31",
+        "fixture": {
+          "kind": "asset",
+          "revision": 1,
+          "modules": 31,
+          "baseline_leaves": 311,
+          "preview_leaves": 435,
+          "controls": [
+            {
+              "command": "set_asset_parameters",
+              "values": {
+                "width": 3.0,
+                "height": 2.0,
+                "clip_count": 12,
+                "start_offset": 0.25
+              }
+            },
+            {
+              "command": "set_group_instances",
+              "instances": [
+                {
+                  "name": "service",
+                  "group": "module",
+                  "placement": {
+                    "kind": "snap",
+                    "target_instance": "wall",
+                    "target_socket": "right_mount",
+                    "offset": {
+                      "translation": [
+                        0,
+                        0.25,
+                        0.12
+                      ],
+                      "rotation": [
+                        [
+                          0.9781476007338057,
+                          -0.20791169081775931,
+                          0
+                        ],
+                        [
+                          0.20791169081775931,
+                          0.9781476007338057,
+                          0
+                        ],
+                        [
+                          0,
+                          0,
+                          1
+                        ]
+                      ]
+                    },
+                    "source_socket": "mount"
+                  }
+                }
+              ]
+            }
+          ],
+          "materials": {
+            "0": {
+              "base_color": [
+                0.11,
+                0.18,
+                0.22,
+                1
+              ],
+              "metallic": 0.2,
+              "roughness": 0.7,
+              "double_sided": false
+            },
+            "1": {
+              "base_color": [
+                0.8,
+                0.5,
+                0.17,
+                1
+              ],
+              "metallic": 0.8,
+              "roughness": 0.3,
+              "double_sided": false
+            },
+            "2": {
+              "base_color": [
+                0.27,
+                0.39,
+                0.45,
+                1
+              ],
+              "metallic": 0.7,
+              "roughness": 0.4,
+              "double_sided": false
+            },
+            "3": {
+              "base_color": [
+                0.22,
+                0.24,
+                0.27,
+                1
+              ],
+              "metallic": 0.4,
+              "roughness": 0.7,
+              "double_sided": false
+            }
+          },
+          "fixture_hash": "26882903e500280f4c7e81430df057ba40bcdc9349ffc8137946fb9903e34c0d"
+        },
+        "checkpoint_sha256": "b0df393f5bc14ecc737d088d63d530767d1d677766ee0ea3652e851c2abf5678",
+        "operations": [
+          {
+            "operation": "inspect",
+            "request_hash": "6eccd3b99fdf9b97c495e88ae92bb05b5d29c5c63dd459beab79c61b479a27ba",
+            "exact_result_match": true,
+            "result_hash": "6720fe7e661e707fd76dd171966dfb72821c00b7ed7b651a56270ed79343146b",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                2.765583,
+                2.857042,
+                3.197792,
+                3.469208,
+                3.184583
+              ],
+              [
+                2.449875,
+                2.886458,
+                3.738083,
+                3.648125,
+                4.183208
+              ]
+            ],
+            "median_ms": [
+              3.184583,
+              3.648125
+            ],
+            "speedup": 0.8729369196505055
+          },
+          {
+            "operation": "hierarchy",
+            "request_hash": "dc84929aab980a94e4a59cff433efb0d00bfe98002cfe3a649909dec82100003",
+            "exact_result_match": true,
+            "result_hash": "f42aac3a1529536a90b8d89c064c491d5189f7a48eecfba7a54624441e650da3",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                617.464792,
+                577.242917,
+                588.176167,
+                692.763042,
+                733.518125
+              ],
+              [
+                348.96625,
+                345.794625,
+                376.474125,
+                393.45175,
+                422.345583
+              ]
+            ],
+            "median_ms": [
+              617.464792,
+              376.474125
+            ],
+            "speedup": 1.6401254455402479
+          },
+          {
+            "operation": "assemble",
+            "request_hash": "d06776260915356098eb7150059f781712d8a9318f91078959ce44ec2f0ff293",
+            "exact_result_match": true,
+            "result_hash": "f5ca995bdbe4ea89667d4cc6a8755a66d91ad4127d7ea56c0440a69f320dee10",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                662.924667,
+                646.193625,
+                657.724458,
+                693.000833,
+                709.469666
+              ],
+              [
+                375.594417,
+                365.83225,
+                366.808584,
+                387.64825,
+                416.2365
+              ]
+            ],
+            "median_ms": [
+              662.924667,
+              375.594417
+            ],
+            "speedup": 1.7650013871212573
+          },
+          {
+            "operation": "preview",
+            "request_hash": "d7aea67e29bdc2df7e639668c590b5df19b252401c36db01dcfbe3ace8849536",
+            "exact_result_match": true,
+            "result_hash": "0d6da9ede7a27c713e1b66dd832fb0ea72b6827fcbe6ba55a619afaedd74a4f0",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                4936.336833,
+                5025.734333,
+                4974.204042,
+                4096.523583,
+                5106.692334
+              ],
+              [
+                1550.409917,
+                1566.995875,
+                1556.670416,
+                1488.680792,
+                1554.513834
+              ]
+            ],
+            "median_ms": [
+              4974.204042,
+              1554.513834
+            ],
+            "speedup": 3.1998454649970003
+          },
+          {
+            "operation": "export",
+            "request_hash": "2d11fdeb09759feb13a8c6ca4a44696cf8ab9a9412e8d26a09859c7618282cb6",
+            "exact_result_match": true,
+            "result_hash": "c2e5c94bc08d65faa5d45867a3432c330d6b9bf9685da9eeae0d60209dc4a3ba",
+            "file_hash": "95b47fdfd8e92c6c01fe9379b73fe87d17d60dbee03f56c4e1eb172cd272cdb6",
+            "milliseconds": [
+              [
+                1366.561041,
+                1274.29525,
+                1252.504708,
+                1394.912333,
+                1250.081917
+              ],
+              [
+                485.173209,
+                478.582834,
+                461.526083,
+                471.685459,
+                436.18775
+              ]
+            ],
+            "median_ms": [
+              1274.29525,
+              471.685459
+            ],
+            "speedup": 2.701578405027745
+          },
+          {
+            "operation": "save",
+            "request_hash": "e63a2667076fe1ec534b6512561e79ab80ecb33c5b03d90a711e28b203830ae6",
+            "exact_result_match": true,
+            "result_hash": "a5ffb30437265efa667466b4f91d151beda61049d451ef039a432830a6a4f6a2",
+            "file_hash": "b0df393f5bc14ecc737d088d63d530767d1d677766ee0ea3652e851c2abf5678",
+            "milliseconds": [
+              [
+                412.250375,
+                424.131041,
+                422.312584,
+                426.360875,
+                436.288542
+              ],
+              [
+                271.217542,
+                273.802708,
+                263.520417,
+                272.466291,
+                274.419
+              ]
+            ],
+            "median_ms": [
+              424.131041,
+              272.466291
+            ],
+            "speedup": 1.5566367474059386
+          }
+        ],
+        "source_checkpoint_unchanged": true
+      },
+      {
+        "case": "hatch_61",
+        "fixture": {
+          "kind": "asset",
+          "revision": 1,
+          "modules": 61,
+          "baseline_leaves": 611,
+          "preview_leaves": 855,
+          "controls": [
+            {
+              "command": "set_asset_parameters",
+              "values": {
+                "width": 3.0,
+                "height": 2.0,
+                "clip_count": 12,
+                "start_offset": 0.25
+              }
+            },
+            {
+              "command": "set_group_instances",
+              "instances": [
+                {
+                  "name": "service",
+                  "group": "module",
+                  "placement": {
+                    "kind": "snap",
+                    "target_instance": "wall",
+                    "target_socket": "right_mount",
+                    "offset": {
+                      "translation": [
+                        0,
+                        0.25,
+                        0.12
+                      ],
+                      "rotation": [
+                        [
+                          0.9781476007338057,
+                          -0.20791169081775931,
+                          0
+                        ],
+                        [
+                          0.20791169081775931,
+                          0.9781476007338057,
+                          0
+                        ],
+                        [
+                          0,
+                          0,
+                          1
+                        ]
+                      ]
+                    },
+                    "source_socket": "mount"
+                  }
+                }
+              ]
+            }
+          ],
+          "materials": {
+            "0": {
+              "base_color": [
+                0.11,
+                0.18,
+                0.22,
+                1
+              ],
+              "metallic": 0.2,
+              "roughness": 0.7,
+              "double_sided": false
+            },
+            "1": {
+              "base_color": [
+                0.8,
+                0.5,
+                0.17,
+                1
+              ],
+              "metallic": 0.8,
+              "roughness": 0.3,
+              "double_sided": false
+            },
+            "2": {
+              "base_color": [
+                0.27,
+                0.39,
+                0.45,
+                1
+              ],
+              "metallic": 0.7,
+              "roughness": 0.4,
+              "double_sided": false
+            },
+            "3": {
+              "base_color": [
+                0.22,
+                0.24,
+                0.27,
+                1
+              ],
+              "metallic": 0.4,
+              "roughness": 0.7,
+              "double_sided": false
+            }
+          },
+          "fixture_hash": "74a7df0882e956b9032291716bd3e6a10cd69ec67f022333f834140efb7755ad"
+        },
+        "checkpoint_sha256": "800edbeb455e6f1b1f17ecab65fea3aab26b348ecb2d9475d418eeab0344a118",
+        "operations": [
+          {
+            "operation": "inspect",
+            "request_hash": "6eccd3b99fdf9b97c495e88ae92bb05b5d29c5c63dd459beab79c61b479a27ba",
+            "exact_result_match": true,
+            "result_hash": "89b3ec23cbdb454ef6fdce41fd3c5b3c49df79ce47229ac3817afdeed25f752b",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                3.231208,
+                3.445459,
+                3.573791,
+                3.142666,
+                2.741125
+              ],
+              [
+                2.444209,
+                2.733833,
+                2.677917,
+                2.372666,
+                2.39375
+              ]
+            ],
+            "median_ms": [
+              3.231208,
+              2.444209
+            ],
+            "speedup": 1.3219851493877979
+          },
+          {
+            "operation": "hierarchy",
+            "request_hash": "dc84929aab980a94e4a59cff433efb0d00bfe98002cfe3a649909dec82100003",
+            "exact_result_match": true,
+            "result_hash": "bc2a0add71928bc328db1374303753b1faa59f1d5754e2d0c68ebf7366ea727f",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                596.074625,
+                665.637417,
+                628.919042,
+                615.286792,
+                623.102666
+              ],
+              [
+                355.519042,
+                356.5775,
+                360.732542,
+                360.613875,
+                366.103417
+              ]
+            ],
+            "median_ms": [
+              623.102666,
+              360.613875
+            ],
+            "speedup": 1.7278943190968457
+          },
+          {
+            "operation": "assemble",
+            "request_hash": "d06776260915356098eb7150059f781712d8a9318f91078959ce44ec2f0ff293",
+            "exact_result_match": true,
+            "result_hash": "8f274a6fec18ed51c887ba1958b00da1b032995f56ee7599f056aa4044aa55a9",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                671.717541,
+                643.170167,
+                666.753625,
+                616.138,
+                607.930917
+              ],
+              [
+                387.385417,
+                423.450417,
+                395.342916,
+                373.490334,
+                376.870542
+              ]
+            ],
+            "median_ms": [
+              643.170167,
+              387.385417
+            ],
+            "speedup": 1.6602849223929355
+          },
+          {
+            "operation": "preview",
+            "request_hash": "d7aea67e29bdc2df7e639668c590b5df19b252401c36db01dcfbe3ace8849536",
+            "exact_result_match": true,
+            "result_hash": "b06e47fe36dce45199c59f36f98d7e7fe1a2602ea60c570726aa9e86f58accab",
+            "file_hash": null,
+            "milliseconds": [
+              [
+                5585.40675,
+                5075.701541,
+                5260.077042,
+                5033.738875,
+                5340.670333
+              ],
+              [
+                1617.655709,
+                1632.558791,
+                1623.258333,
+                1630.600875,
+                1680.820458
+              ]
+            ],
+            "median_ms": [
+              5260.077042,
+              1630.600875
+            ],
+            "speedup": 3.225851968219997
+          },
+          {
+            "operation": "export",
+            "request_hash": "10ebb903472e048443edd71ae8736a2325f1be2dcdbc1c81f2f5560e6aec3040",
+            "exact_result_match": true,
+            "result_hash": "1cdfcdc8f23545011a9e1c0657b51d6d02f0688e327d387acdd25243a798fe28",
+            "file_hash": "fb3f5887b387c6733778ac6780b079869567fca4b1ae74cc63ab734e504fed83",
+            "milliseconds": [
+              [
+                1254.281084,
+                1220.964291,
+                1196.639791,
+                1174.677542,
+                1208.54425
+              ],
+              [
+                456.639334,
+                451.511583,
+                446.093042,
+                439.770958,
+                439.576583
+              ]
+            ],
+            "median_ms": [
+              1208.54425,
+              446.093042
+            ],
+            "speedup": 2.709175298008795
+          },
+          {
+            "operation": "save",
+            "request_hash": "6a288ed3f276049871c2a17c7fcd4395a6248027024946f6223b02ac20fb0a31",
+            "exact_result_match": true,
+            "result_hash": "a1bc3ff8e4a01dd5115c12b260e215907895edc369b9a70123faca9214dc58d7",
+            "file_hash": "800edbeb455e6f1b1f17ecab65fea3aab26b348ecb2d9475d418eeab0344a118",
+            "milliseconds": [
+              [
+                446.627083,
+                449.036792,
+                484.8,
+                535.084542,
+                536.91475
+              ],
+              [
+                275.626875,
+                278.006959,
+                323.573458,
+                309.777625,
+                327.259542
+              ]
+            ],
+            "median_ms": [
+              484.8,
+              309.777625
+            ],
+            "speedup": 1.5649935982303436
+          }
+        ],
+        "source_checkpoint_unchanged": true
+      },
+      {
+        "case": "materials_1",
+        "fixture": {
+          "kind": "ordinary",
+          "revision": 2,
+          "materials": 1,
+          "faces": 64,
+          "source_hash": "3eb7e216fb47773502573dc5983192f70b6b0dcea2bdeb84855ab2c05d995982"
+        },
+        "checkpoint_sha256": "6d025a227f80b39d494973ab0c478ad296a6ced3545209fb3f84cc896fd7cc17",
+        "operations": [
+          {
+            "operation": "export",
+            "request_hash": "5b3f9a1e2ba238d48a22cbdcf6cb05d57f3abe094434c3aa04996cc0025b5e21",
+            "exact_result_match": true,
+            "result_hash": "1a46ed5b46a76f262de1a64141808bf121d44918d387f0b3bb6115f1278fd6c6",
+            "file_hash": "c0010ea7573ef124a5be48c135d8dcd33b56061ad58bc2389595d8319665a9bf",
+            "milliseconds": [
+              [
+                89.274875,
+                95.153667,
+                94.272208,
+                85.055792,
+                83.980417
+              ],
+              [
+                35.973333,
+                34.042541,
+                30.56925,
+                32.055125,
+                31.371041
+              ]
+            ],
+            "median_ms": [
+              89.274875,
+              32.055125
+            ],
+            "speedup": 2.7850421734434043
+          }
+        ]
+      },
+      {
+        "case": "materials_8",
+        "fixture": {
+          "kind": "ordinary",
+          "revision": 2,
+          "materials": 8,
+          "faces": 64,
+          "source_hash": "aa184dd1ea4754e4fe10d7b061a1137dfd39587ae18a894ca73255d1df4067e0"
+        },
+        "checkpoint_sha256": "335eea548d1ce9c11b030923488b9047c84e2cb060d49c5f0e10f1cc3a92ccca",
+        "operations": [
+          {
+            "operation": "export",
+            "request_hash": "eea3b9da79eeee87fb77bab65af50a77a65f867d15dd6c61b1b2118874cc624d",
+            "exact_result_match": true,
+            "result_hash": "43099db06142a43f99811daec800018338ccc127b399dde7f564a28e97f4d790",
+            "file_hash": "ae5a332380013d3cee4c39d34650dc07b2fc32c677ebec2309cacefc7a35c2f7",
+            "milliseconds": [
+              [
+                345.225208,
+                342.8665,
+                340.098958,
+                363.038125,
+                376.634709
+              ],
+              [
+                28.224583,
+                27.917375,
+                26.794459,
+                25.391834,
+                27.0345
+              ]
+            ],
+            "median_ms": [
+              345.225208,
+              27.0345
+            ],
+            "speedup": 12.769801845789639
+          }
+        ]
+      },
+      {
+        "case": "materials_32",
+        "fixture": {
+          "kind": "ordinary",
+          "revision": 2,
+          "materials": 32,
+          "faces": 64,
+          "source_hash": "05e47e72512a10cd800493872133344318c6f4df17721c2fc3d78b3b94c24194"
+        },
+        "checkpoint_sha256": "8fb32b2e21624b0a8e955584c29be4ad4301c8df1c569e72d4ae11d51dabe369",
+        "operations": [
+          {
+            "operation": "export",
+            "request_hash": "9a5023ec1ede715e4ffcb5dd8b455033654c2365b734bc106d8eb2403e79be73",
+            "exact_result_match": true,
+            "result_hash": "fba952892c9b597899d3264ab5b9c3d4779485eaa089f3206e8f682a2ea70de7",
+            "file_hash": "e5321fef126d820fa2a88ac1ae0d2f8291b57064fd855b301a910530441f9bf9",
+            "milliseconds": [
+              [
+                1259.6135,
+                1239.04725,
+                1253.881666,
+                1229.188542,
+                1237.109584
+              ],
+              [
+                27.331084,
+                28.565833,
+                32.237667,
+                29.824125,
+                30.762375
+              ]
+            ],
+            "median_ms": [
+              1239.04725,
+              29.824125
+            ],
+            "speedup": 41.54513334423056
+          }
+        ]
+      }
+    ]
+  },
+  "mesh_processing": {
+    "binary_sha256": "1cb2346abf9e6e2005cfe5b113e9ca3b204a85eb678482307c5b573d2cbb4cd0",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "repository_head": "ed039b5f7271b9139d87ac46df22839d736c0513",
+    "driver_sha256": "ce30f9d35656adec64fce44600e846860729cd9b090a07706b2595eba507f55c",
+    "scope": "CPU persistent-session JSONL latency; startup/setup/encoding excluded",
+    "warmups": 1,
+    "repeats": 3,
+    "cases": [
+      {
+        "name": "quality_16",
+        "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+        "request_hash": "40f377a0ca1472aeb0c840e9ddeb63780707cfac2e76ab93b8b7a85f7ce723c8",
+        "result_hash": "3849617245ff44b9635d531721a5165097c0c6c6897c5363c5601b501e32d97d",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          17.918875,
+          18.019167,
+          16.932709
+        ],
+        "candidate_ms": [
+          11.714792,
+          12.021166,
+          12.225208
+        ],
+        "baseline_median_ms": 17.918875,
+        "candidate_median_ms": 12.021166,
+        "speedup": 1.4906103950315637
+      },
+      {
+        "name": "quality_40",
+        "source_hash": "2fd6392aea75f7a5276ccee17cb5118962ac669744fd3599a7505edfe794477c",
+        "request_hash": "23f4bec2e33861920d7cd22c1483429ccabed315e559d918acf34fe4c31ea00e",
+        "result_hash": "fc9156aadad355ec3bf372cddf83c9d8793b44cef64283cf2a698dc0674ba23f",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          112.411167,
+          120.560333,
+          119.4125
+        ],
+        "candidate_ms": [
+          75.955291,
+          80.136333,
+          77.051834
+        ],
+        "baseline_median_ms": 119.4125,
+        "candidate_median_ms": 77.051834,
+        "speedup": 1.5497684325073948
+      },
+      {
+        "name": "qem_1",
+        "source_hash": "5d7ee14d7c3025dc6c1e8efa94ea7eacf5155df434a3f649566f2d5bbeac9ba1",
+        "request_hash": "edb5ab85ca71d1b4943e2ba9ed24f147837cb355ee0a736fdeb620e5809ac425",
+        "result_hash": "4794986efeb2fe6748272f17c36f50a5eb9b5bdc42f28e3114503d54bb35eb75",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          37.078084,
+          36.156708,
+          36.921459
+        ],
+        "candidate_ms": [
+          19.287583,
+          20.419042,
+          20.437791
+        ],
+        "baseline_median_ms": 36.921459,
+        "candidate_median_ms": 20.419042,
+        "speedup": 1.8081876221225264,
+        "lod_evidence": [
+          {
+            "mesh_hash": "a25e9420461cb4d29344367f96a3cd142ee26262045d8f793e5f9bbd79a33922",
+            "report_hash": "400ad7db1f3d5eacfb7c16cb12d9c3b4df05bb169bf5f91088b111a3cbb3926c",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 38,
+            "edges": 108,
+            "faces": 72
+          }
+        ],
+        "source_unchanged": true,
+        "lod_result_files": [
+          "qem_1-baseline-lods.json",
+          "qem_1-candidate-lods.json"
+        ]
+      },
+      {
+        "name": "qem_2",
+        "source_hash": "124d4d39a8cbc07d626c87bb1cec80b5728f42a0b35e69534105b18519d2ad10",
+        "request_hash": "fceedd815b0d7d092b5f1be2d52ba1c677329b163985fb6e931b4d1a5e99ccb1",
+        "result_hash": "8e075b2959b42bcea7cd46996471c5505354ca59b7ad755287a83ccd06fb8b2c",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          125.470959,
+          126.815709,
+          120.339792
+        ],
+        "candidate_ms": [
+          73.041917,
+          68.967792,
+          67.964584
+        ],
+        "baseline_median_ms": 125.470959,
+        "candidate_median_ms": 68.967792,
+        "speedup": 1.819268898734644,
+        "lod_evidence": [
+          {
+            "mesh_hash": "39871409d18b597bf979d083253212051ad9cf9f2878541b1d2a02f7f01b2df5",
+            "report_hash": "2f18b47a4ef07d9545f79d8c4bf149ebc93ac5f8d836845c2f2d0a95fe93d021",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 158,
+            "edges": 468,
+            "faces": 312
+          }
+        ],
+        "source_unchanged": true,
+        "lod_result_files": [
+          "qem_2-baseline-lods.json",
+          "qem_2-candidate-lods.json"
+        ]
+      },
+      {
+        "name": "quad_aware_8",
+        "source_hash": "c2e53e0cb2435ff08c26a8fbd65dc326b0c104590bff9dc2b467a4c819d6ee7e",
+        "request_hash": "044f1175f82d1fb5419fd2424bf0a9f444b996a3b864143063cf9e42308072e1",
+        "result_hash": "3dd778f387a2276db3a949493ce4250a1e0d27e3ec50c31122881e325b746582",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          68.852083,
+          66.371458,
+          67.021291
+        ],
+        "candidate_ms": [
+          46.717334,
+          51.875875,
+          49.066208
+        ],
+        "baseline_median_ms": 67.021291,
+        "candidate_median_ms": 49.066208,
+        "speedup": 1.3659358188022193,
+        "lod_evidence": [
+          {
+            "mesh_hash": "a823b51801d54909f1fe0598e9c9957586d27f58813ed512354bcad5efa8ab3e",
+            "report_hash": "6556b56b9b665c5948d49332d8a9aa58e25c6613bef6dd99fe4767c6cec3f214",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 77,
+            "edges": 137,
+            "faces": 61
+          }
+        ],
+        "source_unchanged": true,
+        "lod_result_files": [
+          "quad_aware_8-baseline-lods.json",
+          "quad_aware_8-candidate-lods.json"
+        ]
+      },
+      {
+        "name": "quad_aware_16",
+        "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+        "request_hash": "3d2293ebd2c9bd1f2d37c584d8ccbd6dfa8f371ff7f48fff2c8da7509ed648e3",
+        "result_hash": "d1775377874526f3f5d6ef1822aa41a8e3d78478430e763d984472dfc10edc4a",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          301.208875,
+          312.003792,
+          330.138417
+        ],
+        "candidate_ms": [
+          231.607583,
+          234.844291,
+          242.825292
+        ],
+        "baseline_median_ms": 312.003792,
+        "candidate_median_ms": 234.844291,
+        "speedup": 1.3285560005373942,
+        "lod_evidence": [
+          {
+            "mesh_hash": "fdaf9ecf83442d2d0af4a26ada663e85267591fadf7d00afd8752024726e1640",
+            "report_hash": "0f6b59ddd21752bcecdf025e1f36e95e96e546275cdb603427b5c08a36012c2d",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 285,
+            "edges": 537,
+            "faces": 253
+          }
+        ],
+        "source_unchanged": true,
+        "lod_result_files": [
+          "quad_aware_16-baseline-lods.json",
+          "quad_aware_16-candidate-lods.json"
+        ]
+      },
+      {
+        "name": "remesh_4",
+        "source_hash": "e44e29cec37392895d0414d2283dc433885a9a72aa431c2c9554d48e9374df19",
+        "request_hash": "474303d86cf26d22f3f9552117c8973923cfb1982443168a0dbe72c0902c9afb",
+        "result_hash": "4b305d0f62bb4ab3ece0c1782d9a89e98f0f46593c72582a8f8fc41eed9f0c85",
+        "exact_result_match": true,
+        "materialized_mesh_hash": "af2cf49878a8550bab9d55095c9e4486d4e1febb96370c309d6f2c17e943cdbf",
+        "baseline_native_replay_equal": true,
+        "baseline_ms": [
+          137.215708,
+          122.782584,
+          138.900917
+        ],
+        "candidate_ms": [
+          84.77225,
+          87.727209,
+          90.174958
+        ],
+        "baseline_median_ms": 137.215708,
+        "candidate_median_ms": 87.727209,
+        "speedup": 1.5641180149707032
+      },
+      {
+        "name": "remesh_8",
+        "source_hash": "1bef896988f1ca21b4aec230e399787fdfa41a8b38666c13b00ac5cadc12e789",
+        "request_hash": "0cf2df007c3d4cabb41adb7398b4fc5250211ae79bc695ca06a02ebc6a2e09d5",
+        "result_hash": "012c8c1cfe58074fcb2c6c2b6f7e7b127c0766e2de2253e44e396d2c2e5597c9",
+        "exact_result_match": true,
+        "materialized_mesh_hash": "c16cf343659495324adf5cfa500da2348eb5bc5b5ed2516db6869c5921aa8d99",
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          556.714125,
+          521.683,
+          510.437792
+        ],
+        "candidate_ms": [
+          366.727,
+          369.445125,
+          374.527
+        ],
+        "baseline_median_ms": 521.683,
+        "candidate_median_ms": 369.445125,
+        "speedup": 1.4120716845296035
+      },
+      {
+        "name": "qem_chain_2",
+        "source_hash": "124d4d39a8cbc07d626c87bb1cec80b5728f42a0b35e69534105b18519d2ad10",
+        "request_hash": "1711ae28b0434d02f7626e6d39d030b436cbb4c3eb0077e4cfdc89599d175c7d",
+        "result_hash": "42dce49caa49cc580d58aedc40d62d0e31836de5d0c3a58b600004fd32d000a8",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          301.39075,
+          306.405542,
+          297.391083
+        ],
+        "candidate_ms": [
+          186.321334,
+          195.401666,
+          188.382209
+        ],
+        "baseline_median_ms": 301.39075,
+        "candidate_median_ms": 188.382209,
+        "speedup": 1.5998896689867357,
+        "lod_evidence": [
+          {
+            "mesh_hash": "39871409d18b597bf979d083253212051ad9cf9f2878541b1d2a02f7f01b2df5",
+            "report_hash": "2f18b47a4ef07d9545f79d8c4bf149ebc93ac5f8d836845c2f2d0a95fe93d021",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 158,
+            "edges": 468,
+            "faces": 312
+          },
+          {
+            "mesh_hash": "8483b11bd0a35523705efd57ff7ddb3ecab2f556c9d881c5d84b033891fbbf8d",
+            "report_hash": "66430250fff92c1b63c01888b75cac78f1016c09260d76c8e6e2cb8d249a1902",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 154,
+            "edges": 456,
+            "faces": 304
+          },
+          {
+            "mesh_hash": "62bb80ab8c59b02410c2f80e342561b97d4dd40fed96efdd603009897a343b21",
+            "report_hash": "84c02beadc85b7fb0ea6b7106e70fde41b2ae0ae3a65bb73d1d904f66adada54",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 150,
+            "edges": 444,
+            "faces": 296
+          }
+        ],
+        "source_unchanged": true,
+        "lod_result_files": [
+          "qem_chain_2-baseline-lods.json",
+          "qem_chain_2-candidate-lods.json"
+        ]
+      },
+      {
+        "name": "quad_aware_chain_16",
+        "source_hash": "fac51516b57941c1b67494026ddccfb54fa2b147438616fb3118c69257786baa",
+        "request_hash": "04c9cb238f9b8ad6e77a14222a32a32c1019da7e6a82d448190a01624931073d",
+        "result_hash": "7bcbe151cbcb12103822f4525be3d94a7c9ae8440ba238dc51bd712aa43cf925",
+        "exact_result_match": true,
+        "materialized_mesh_hash": null,
+        "baseline_native_replay_equal": null,
+        "baseline_ms": [
+          653.20425,
+          623.089125,
+          627.222792
+        ],
+        "candidate_ms": [
+          488.360875,
+          495.712208,
+          476.114083
+        ],
+        "baseline_median_ms": 627.222792,
+        "candidate_median_ms": 488.360875,
+        "speedup": 1.284342837660777,
+        "lod_evidence": [
+          {
+            "mesh_hash": "fdaf9ecf83442d2d0af4a26ada663e85267591fadf7d00afd8752024726e1640",
+            "report_hash": "0f6b59ddd21752bcecdf025e1f36e95e96e546275cdb603427b5c08a36012c2d",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 285,
+            "edges": 537,
+            "faces": 253
+          },
+          {
+            "mesh_hash": "1ccd63f2e068840cd93cdea4af6a69c7a68555a215f72c451b056e7b4b2f6944",
+            "report_hash": "e8262db87341847a6fea22186bb26723a23d096a951b8fd38346f39d5bb41ebe",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 281,
+            "edges": 529,
+            "faces": 249
+          },
+          {
+            "mesh_hash": "dece56c94790d815dd7c1371195ae0c72d03bf9fea6014fb743bc5f88f61328e",
+            "report_hash": "12682842678da02c2cc111b955ffcf179a943d7c628a51cd8aacfbb730fa1727",
+            "game_attributes_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "vertices": 277,
+            "edges": 521,
+            "faces": 245
+          }
+        ],
+        "source_unchanged": true,
+        "lod_result_files": [
+          "quad_aware_chain_16-baseline-lods.json",
+          "quad_aware_chain_16-candidate-lods.json"
+        ]
+      }
+    ],
+    "baseline_sha256": "6bd02da4ae0578339b63f9886cce1698bce563a118d34714e459a11b569e063d",
+    "order": "alternating baseline/candidate; identical warmups and policies"
+  },
+  "verification": {
+    "focused_integration": {
+      "status": "pass",
+      "exit_code": 0,
+      "test_binaries": 30,
+      "passed": 157,
+      "failed": 0,
+      "ignored": 0,
+      "executors": "model/document CPU tests; CLI tests include explicit reference and GPU-default paths; separate smoke records actual adapter"
+    },
+    "spatial_unit": {
+      "status": "pass",
+      "executor": "CPU",
+      "passed": 12,
+      "filtered": 336,
+      "binary_sha256": "a32e10e7382d34806fa80fefd417a383c1b25cdcb34f118b8cdb99b649cdd37c",
+      "command": "target/release/deps/mesh_model-80664d906591ffa3 spatial::",
+      "build": "Fresh mesh-model test binary produced by combined Cargo command; mesh-document test target failed independently. See unit-build-scope.json and spatial-unit-tests.log."
+    },
+    "cpu_metal_smoke": {
+      "status": "pass",
+      "gpu_reference_mesh_exact": true,
+      "binary_sha256": "1cb2346abf9e6e2005cfe5b113e9ca3b204a85eb678482307c5b573d2cbb4cd0"
+    },
+    "metal_backend": {
+      "status": "pass",
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "requests": 22,
+      "discovery": true,
+      "idempotent_replay": true,
+      "stale_revision_rejection": true,
+      "preview_discard": true,
+      "undo_redo_native": true
+    },
+    "format_and_source": {
+      "frozen_source_files_checked": 873,
+      "changed_rust_files_formatted": 13,
+      "format_config": "skip_children=true,reorder_modules=false",
+      "format_exit_code": 0,
+      "unscoped_format_check": "existing module order in mesh-model/lib.rs differs; preserved unchanged module order",
+      "benchmark_python_syntax": "pass"
+    },
+    "combined_unit_build": {
+      "combined_lib_build": "mesh-document test compilation fails: 19 missing json! macro references in pre-existing native/tests.rs",
+      "native_tests_unchanged_from_baseline": true,
+      "native_tests_sha256": "9fbea0fffd775c062669afb27cebdf76d405ab31a353417d60cb3c419c005652",
+      "recovery": "Run freshly built mesh-model unit executable directly with spatial:: filter; preserve failed combined-build log; no unrelated edits or rebuild"
+    },
+    "full_workspace_tests": "not run",
+    "clippy": "not run",
+    "final_docs": {
+      "local_links_checked": 558,
+      "missing": [],
+      "diff_whitespace_check_exit_code": 0,
+      "frozen_source_and_binary_hashes_match": true,
+      "benchmark_driver_matches_recorded_snapshot": true
+    }
+  },
+  "paired_benchmark_exit_codes": {
+    "asset": 0,
+    "processing": 0
+  },
+  "source_freeze_files": 873,
+  "changes": [
+    "crates/mesh-document/src/local_parts/native.rs",
+    "crates/mesh-document/src/local_parts/parametric.rs",
+    "crates/mesh-document/src/local_parts/subassemblies.rs",
+    "crates/mesh-document/src/local_parts.rs",
+    "crates/mesh-document/tests/subassemblies.rs",
+    "crates/mesh-model/src/game/assembly_export.rs",
+    "crates/mesh-model/src/game/export.rs",
+    "crates/mesh-model/src/lib.rs",
+    "crates/mesh-model/src/quality.rs",
+    "crates/mesh-model/src/spatial.rs",
+    "crates/mesh-model/tests/assembly_export.rs",
+    "crates/mesh-model/tests/subassemblies.rs",
+    "crates/mesh-model/tests/tangent_export.rs"
+  ],
+  "limitations": [
+    "Measured combined patch, not per-change attribution",
+    "Local bounded fixtures, not universal speedups or asymptotic scaling",
+    "Inspection latencies do not show a consistent gain",
+    "LOD targets/policies unchanged: bounded shallow reductions and independent chains",
+    "Existing document library-test missing json! imports block that target; directly executed newly built model tests pass",
+    "Default formatting flags existing module ordering; scoped changed-code formatting passes"
+  ],
+  "evidence_archive": "mesh-runtime-performance-2026-11-01-evidence.tar.gz",
+  "retention": {
+    "archive_sha256": "1cc4447609e0c14d2f7e3eb66f5db9ccf44504b59c5891cb91dd3231ac25e3f5",
+    "archive_bytes": 3410999,
+    "verified_members": 176,
+    "raw_evidence_bytes": 73280807,
+    "disposable_baseline_binary_bytes": 103097808,
+    "archive_each_member_sha256_verified": true,
+    "scratch_directory_removed": true
+  }
+}

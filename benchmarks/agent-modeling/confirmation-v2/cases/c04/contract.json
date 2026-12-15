@@ -1,0 +1,13 @@
+{
+  "case": "c04",
+  "title": "Faceted guard shield",
+  "family": "Handheld game prop / stylized equipment",
+  "unit": "metre",
+  "axis": "Z-up",
+  "closed_material_boundary": true,
+  "connected_meshes": 1,
+  "triangle_limit": 3600,
+  "surface_tolerance_m": 0.004,
+  "initial_seconds": 720,
+  "revision_seconds": 360
+}

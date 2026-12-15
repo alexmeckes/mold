@@ -1,0 +1,51 @@
+{
+  "scope": "CPU reference precise edit, full JSONL request through parsed receipt. Fresh processes loaded from the archived discarded-preview state and inspected before the edit.",
+  "source_sha256": "1c596cd1f6c1c3505a42707f4c235c56e815d1bc2527d84e35baffe682ddbdd5",
+  "fixture": "artifacts/precise-profile-solids/workflow/reference/hollow-controls",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "binary_sha256": [
+    "bbcdd968551db68df93254cdb1c5c488386b705705ba9a93d89779d449977ef2",
+    "e57076aa736c651bde4a8726bc4784e2a29ee6be6750717d94cd84f6a0bf9cec"
+  ],
+  "excluded_warmup_pairs": 1,
+  "measured_pairs": 7,
+  "milliseconds": [
+    [
+      70.670917,
+      62.910375,
+      68.721541,
+      66.120625,
+      67.876833,
+      65.002459,
+      63.671292
+    ],
+    [
+      72.547084,
+      63.917334,
+      70.525584,
+      62.498125,
+      68.027042,
+      70.802042,
+      68.004208
+    ]
+  ],
+  "median_ms": [
+    66.120625,
+    68.027042
+  ],
+  "signed_volumes": [
+    134.84375,
+    171.6875
+  ],
+  "physical_triangles": 160,
+  "closed_directed_incidence": true,
+  "matched_sha256": {
+    "source_load": "f8dd2262287f0be41dc4572e8f99910c01796ccdba05c7d5065540588a7dc043",
+    "source_mesh": "f8727608ec198edad4b4c6075d919c7980e4758c6eebd20e9f2b2758eda5a5ab",
+    "edit_receipt": "d0703c1f3afd1b72b6c2b0ab46d0a17a5b14a4b0afeb43afcd10db2de4457c85",
+    "changed_mesh": "6c5cd912e1ae622a51c7da359334fa5a8c20473ae12b92e91e214adeace86ba9",
+    "features": "114b4af299cbbc73a84e6eacf99f2329abde28c96f8621a21f40a4a990f18895",
+    "invalid_solid_rejection": "5a7336348553af912de63a180354a4c4a2ef5c2b0e2fda5c9d58f0e492c6f93c",
+    "saved_native": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  }
+}

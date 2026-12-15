@@ -1,0 +1,164 @@
+{
+  "status": "passed",
+  "binary_sha256": "483d70319cb07ffd54a3fb411c35a850271bc47870e342a33bd7456c5f9be85d",
+  "fixture_sha256": "30a36ad8040a2419619df4c0caa74691281af388861592018f8a5cbad030995f",
+  "scope": "ordinary anchored retained fine-collar stitch; CPU topology and unchanged validation; no performance claim",
+  "executors": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "poses": [
+        {
+          "collar_length": 0.0625,
+          "bellows_scale": 1.125,
+          "vertices": 30,
+          "edges": 55,
+          "faces": 27,
+          "physical_triangles": 56,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "independent_volume": 4.3865966796875,
+          "expected_volume": 4.3865966796875,
+          "moved_corner_occurrences": 10,
+          "retired_moving_vertices": 5,
+          "actual_corner_displacement": 0.125,
+          "primary_coordinate_seam_exact": true,
+          "source_winding_and_corner_fields_preserved": true
+        },
+        {
+          "collar_length": 0.03125,
+          "bellows_scale": 1.1875,
+          "vertices": 30,
+          "edges": 55,
+          "faces": 27,
+          "physical_triangles": 56,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "independent_volume": 4.487228393554687,
+          "expected_volume": 4.4872283935546875,
+          "moved_corner_occurrences": 10,
+          "retired_moving_vertices": 5,
+          "actual_corner_displacement": 0.125,
+          "primary_coordinate_seam_exact": true,
+          "source_winding_and_corner_fields_preserved": true
+        }
+      ],
+      "preview_discard": true,
+      "replay": true,
+      "unrounded_f64_rejection_atomic": true,
+      "undo_redo": true,
+      "native_reopen_exact": true,
+      "old_reader_rejected": {
+        "reason": "unknown stitch_boundary_loops operation",
+        "revision": 0
+      },
+      "published_selection": {
+        "retained_primary_ids_and_bits": true,
+        "only_five_moving_vertices_and_edges_retired": true,
+        "every_face_corner_and_edge_policy_preserved": true,
+        "next_id_unchanged": true,
+        "legacy_rejection_atomic": true,
+        "private_preview": true
+      },
+      "asset": {
+        "native_reopen_exact": true,
+        "old_reader_rejected": {
+          "reason": "unknown stitch_boundary_loops operation",
+          "revision": 0
+        }
+      }
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "poses": [
+        {
+          "collar_length": 0.0625,
+          "bellows_scale": 1.125,
+          "vertices": 30,
+          "edges": 55,
+          "faces": 27,
+          "physical_triangles": 56,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "independent_volume": 4.3865966796875,
+          "expected_volume": 4.3865966796875,
+          "moved_corner_occurrences": 10,
+          "retired_moving_vertices": 5,
+          "actual_corner_displacement": 0.125,
+          "primary_coordinate_seam_exact": true,
+          "source_winding_and_corner_fields_preserved": true
+        },
+        {
+          "collar_length": 0.03125,
+          "bellows_scale": 1.1875,
+          "vertices": 30,
+          "edges": 55,
+          "faces": 27,
+          "physical_triangles": 56,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "independent_volume": 4.487228393554687,
+          "expected_volume": 4.4872283935546875,
+          "moved_corner_occurrences": 10,
+          "retired_moving_vertices": 5,
+          "actual_corner_displacement": 0.125,
+          "primary_coordinate_seam_exact": true,
+          "source_winding_and_corner_fields_preserved": true
+        }
+      ],
+      "preview_discard": true,
+      "replay": true,
+      "unrounded_f64_rejection_atomic": true,
+      "undo_redo": true,
+      "native_reopen_exact": true,
+      "old_reader_rejected": {
+        "reason": "unknown stitch_boundary_loops operation",
+        "revision": 0
+      },
+      "published_selection": {
+        "retained_primary_ids_and_bits": true,
+        "only_five_moving_vertices_and_edges_retired": true,
+        "every_face_corner_and_edge_policy_preserved": true,
+        "next_id_unchanged": true,
+        "legacy_rejection_atomic": true,
+        "private_preview": true
+      },
+      "asset": {
+        "native_reopen_exact": true,
+        "old_reader_rejected": {
+          "reason": "unknown stitch_boundary_loops operation",
+          "revision": 0
+        }
+      }
+    }
+  },
+  "cpu_gpu_pairs": [
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 365,
+      "vertices": 30,
+      "faces": 27,
+      "edges": 55,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 365,
+      "vertices": 30,
+      "faces": 27,
+      "edges": 55,
+      "passed": true
+    }
+  ]
+}

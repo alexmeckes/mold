@@ -63,3 +63,52 @@ numeric IDs. See the [agent guide](agent-guide.md) for revision and recovery rul
 
 CPU topology planning and CPU validation surround the selected reference or GPU recipe
 executor. GPU execution does not move the knife tracing algorithm onto the GPU.
+
+## Exact existing vertices and ordered connections
+
+Choose `knife_vertex_path` explicitly to allow exact existing source vertices as
+endpoints or transverse crossings. `knife_path` keeps its historical rejection of
+vertex contacts so retained checkpoints replay with the same contract. Both operate
+on ordinary planar polygons; neither is an ordinary command for a precise session.
+
+`knife_vertex_path` has the same face/point envelope as `knife_path`. A coordinate
+must exactly equal the represented source vertex to reuse it. Near misses are not
+snapped, rounded or welded. A path may pass through an existing shared vertex even
+when that vertex was not authored as a polyline control. An existing vertex may be
+an open endpoint within the selected domain; a newly inserted open endpoint still
+must lie on its perimeter. Disconnected coincident source vertices, ambiguous face
+fans, tangent contacts, reversals, overlaps and unsupported surface coverage reject.
+A path turning across a noncoplanar edge still needs an explicit control there.
+The selected face domain bounds traversal; the operation does not search for a path
+through arbitrary unselected faces.
+
+Use `connect_vertex_path` when the intended route is an ordered list of existing
+vertices. It traces straight surface-space segments between those exact vertices,
+with the same topology, affine-field, resource and ambiguity checks as
+`knife_vertex_path`; it does not find a shortest path. Repeat the first vertex at
+the end to close the path. Other repeated vertex IDs reject. The three interfaces
+carry different vertex addresses:
+
+| Interface | Ordered `vertices` field |
+| --- | --- |
+| Direct `Operation::ConnectVertexPath` | Live `VertexId` values; `faces` supplies the domain |
+| `SelectionOperation::ConnectVertexPath` | Names of selections, each containing exactly one vertex; the primary selection supplies faces |
+| Program `Edit::ConnectVertexPath` | Semantic `Target` values, each `entity_kind:"vertex"` with `min_count:1,max_count:1`; the edit target supplies 1–128 faces |
+
+Every ordered vertex target is independently resolved and count-checked on each
+regeneration. A single selection containing several vertices does not define an
+order. Use `describe_operation` for each envelope and run the
+[semantic example](examples/connect-vertex-path.jsonl):
+
+```sh
+cargo run --locked --release -p mesh-cli -- run --reference < docs/examples/connect-vertex-path.jsonl
+```
+
+Existing IDs and positions remain exact. Face-local affine UV0/UV1/RGBA fields,
+material, shading, seam/crease policies and source-face ancestry follow the knife
+contract above. `vertices.reused` lists exact retained vertices when nonempty;
+`vertices.inserted` lists only newly allocated samples. Other face and edge roles
+remain the same. Discover these roles again after regeneration. These two explicit
+operations require ordinary native capability `vertex_path_modeling_v1`, including
+retained program bodies, history and replay branches; they are separate from
+precise feature stacks and precise native capabilities.

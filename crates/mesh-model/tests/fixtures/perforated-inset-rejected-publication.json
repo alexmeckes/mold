@@ -1,0 +1,180 @@
+{
+  "scope": "Original authored targets preserved as rejection witnesses; no guard changes",
+  "cases": [
+    {
+      "name": "original_negative",
+      "quads": false,
+      "operation": {
+        "kind": "inset_perforated_surface_region",
+        "parameters": {
+          "faces": [
+            49,
+            50,
+            52,
+            53,
+            55,
+            56,
+            58,
+            59,
+            61,
+            62,
+            64,
+            65,
+            67,
+            68,
+            70,
+            71,
+            73,
+            74,
+            76,
+            77,
+            79,
+            80,
+            82,
+            83,
+            85,
+            86
+          ],
+          "holes": [
+            {
+              "name": "sensor",
+              "edges": [
+                138,
+                139,
+                142,
+                158
+              ]
+            },
+            {
+              "name": "coolant",
+              "edges": [
+                145,
+                146,
+                149,
+                166
+              ]
+            }
+          ],
+          "params": {
+            "direction": [
+              0,
+              0,
+              1
+            ],
+            "rings": [
+              {
+                "width": 0.0625,
+                "depth": -0.03125
+              }
+            ]
+          }
+        }
+      },
+      "expected_error": "extrusion exceeds dimension-relative f32 placement bound",
+      "analytical_publication": {
+        "quads": false,
+        "specs": [
+          [
+            0.0625,
+            -0.03125
+          ]
+        ],
+        "source_edge_scale": 1.0019512213675874,
+        "initial_feature": 0.03125,
+        "min_physical_triangle_altitude": 0.06322489988409974,
+        "final_feature": 0.03125,
+        "max_exact_Linfinity_rounding_error": "259419279/2251799813685248",
+        "maximum_rounding_error": 1.1520530263098294e-07,
+        "placement_bound": 6.25e-08,
+        "ratio": 1.843284842095727,
+        "minimum_intended_projected_cross": 0.05042469857355338,
+        "all_unique_intrinsic_traces": true
+      }
+    },
+    {
+      "name": "original_narrow_quads",
+      "quads": true,
+      "operation": {
+        "kind": "inset_perforated_surface_region",
+        "parameters": {
+          "faces": [
+            225,
+            226,
+            227,
+            228,
+            229,
+            230,
+            231,
+            232,
+            233,
+            234,
+            235,
+            236,
+            237
+          ],
+          "holes": [
+            {
+              "name": "sensor",
+              "edges": [
+                138,
+                139,
+                142,
+                158
+              ]
+            },
+            {
+              "name": "coolant",
+              "edges": [
+                145,
+                146,
+                149,
+                166
+              ]
+            }
+          ],
+          "params": {
+            "direction": [
+              0,
+              0,
+              1
+            ],
+            "rings": [
+              {
+                "width": 0.03125,
+                "depth": 0
+              },
+              {
+                "width": 0.0625,
+                "depth": -0.03125
+              }
+            ]
+          }
+        }
+      },
+      "expected_error": "extrusion exceeds dimension-relative f32 placement bound",
+      "analytical_publication": {
+        "quads": true,
+        "specs": [
+          [
+            0.03125,
+            0
+          ],
+          [
+            0.0625,
+            -0.03125
+          ]
+        ],
+        "source_edge_scale": 1.0019512213675874,
+        "initial_feature": 0.03125,
+        "min_physical_triangle_altitude": 0.030205399080485907,
+        "final_feature": 0.030205399080485907,
+        "max_exact_Linfinity_rounding_error": "120620373/1125899906842624",
+        "maximum_rounding_error": 1.0713241227477965e-07,
+        "placement_bound": 6.041079816097181e-08,
+        "ratio": 1.7733983912828382,
+        "minimum_intended_projected_cross": 0.021789367765442113,
+        "all_unique_intrinsic_traces": true
+      }
+    }
+  ]
+}

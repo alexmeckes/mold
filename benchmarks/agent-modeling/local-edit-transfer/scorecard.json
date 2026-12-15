@@ -1,0 +1,36 @@
+{
+  "scope": "One disclosed foot workflow to diagnose transfer of retained box modeling and local edits. Cannot qualify the candidate for held-out confirmation. No retries; inspect choice of construction and edit after scoring.",
+  "cases": [
+    {
+      "case": "c05",
+      "title": "Three-toed robot foot",
+      "kernel": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 38.001,
+        "edit_seconds": 30.624,
+        "total_seconds": 68.625,
+        "tool_calls": 14,
+        "generated_tokens": 2691
+      },
+      "blender": {
+        "stages_passed": [
+          true,
+          true
+        ],
+        "build_seconds": 64.986,
+        "edit_seconds": 51.287,
+        "total_seconds": 116.273,
+        "tool_calls": 11,
+        "generated_tokens": 6254
+      },
+      "kernel_reduction_percent": 40.97941912567836
+    }
+  ],
+  "equal_full_acceptance": true,
+  "kernel_wins": 1,
+  "median_paired_reduction_percent": 40.97941912567836,
+  "promotion_eligible": false
+}

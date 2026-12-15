@@ -37,6 +37,7 @@ fn distance(p: P2, a: P2, b: P2) -> f64 {
 struct Event {
     t: f64,
     edge: Option<([VertexId; 2], f64)>,
+    vertex: Option<VertexId>,
 }
 #[derive(Clone)]
 struct Piece {
@@ -83,11 +84,39 @@ impl FaceSpace {
         })
     }
 }
+// Vertex reuse is exact in represented source coordinates. The existing geometric
+// allowances below may classify a near contact, but may never snap it to a vertex.
+fn vertex_parameter(ends: &[[f64; 3]], position: [f32; 3]) -> Option<f64> {
+    let p = position.map(f64::from);
+    if p == ends[0] {
+        return Some(0.);
+    }
+    if p == ends[1] {
+        return Some(1.);
+    }
+    let d: [f64; 3] = std::array::from_fn(|k| ends[1][k] - ends[0][k]);
+    if [(0, 1), (0, 2), (1, 2)].into_iter().any(|(x, y)| {
+        terrain_strip::orient(
+            [ends[0][x], ends[0][y]],
+            [ends[1][x], ends[1][y]],
+            [p[x], p[y]],
+        ) != 0
+    }) {
+        return None;
+    }
+    let axis = (0..3).max_by(|&a, &b| d[a].abs().total_cmp(&d[b].abs()))?;
+    if p[axis] < ends[0][axis].min(ends[1][axis]) || p[axis] > ends[0][axis].max(ends[1][axis]) {
+        return None;
+    }
+    let t = (p[axis] - ends[0][axis]) / d[axis];
+    (t.is_finite() && (0. ..=1.).contains(&t)).then_some(t)
+}
 fn trace(
     source: &PolyMesh,
     faces: &BTreeMap<FaceId, FaceSpace>,
     points: &[[f64; 3]],
     owners: Option<&[FaceId]>,
+    vertex_aware: bool,
 ) -> Result<Vec<Piece>, ModelError> {
     let mut result = vec![];
     for (segment, ends) in points.windows(2).enumerate() {
@@ -114,7 +143,27 @@ fn trace(
             let a = project(ends[0]);
             let b = project(ends[1]);
             let d = minus(b, a);
-            let mut events = vec![Event { t: 0., edge: None }, Event { t: 1., edge: None }];
+            let mut events = vec![
+                Event {
+                    t: 0.,
+                    edge: None,
+                    vertex: None,
+                },
+                Event {
+                    t: 1.,
+                    edge: None,
+                    vertex: None,
+                },
+            ];
+            for &v in f.vertices.iter().filter(|_| vertex_aware) {
+                if let Some(t) = vertex_parameter(ends, source.vertices[&v]) {
+                    events.push(Event {
+                        t,
+                        edge: None,
+                        vertex: Some(v),
+                    });
+                }
+            }
             for (i, j) in f.boundary_corner_pairs()? {
                 let mut pair = [f.vertices[i], f.vertices[j]];
                 pair.sort();
@@ -141,13 +190,23 @@ fn trace(
                 let u = cross2(q, d) / den;
                 if (-1e-10..=1. + 1e-10).contains(&t) && (-1e-10..=1. + 1e-10).contains(&u) {
                     if u <= 1e-8 || u >= 1. - 1e-8 {
-                        return Err(unsupported(
-                            "knife_path boundary contacts must avoid existing vertices",
-                        ));
+                        if !vertex_aware {
+                            return Err(unsupported(
+                                "knife_path boundary contacts must avoid existing vertices",
+                            ));
+                        }
+                        let v = pair[usize::from(u >= 1. - 1e-8)];
+                        if vertex_parameter(ends, source.vertices[&v]).is_none() {
+                            return Err(unsupported(
+                                "knife_path near-vertex boundary contact is not exact",
+                            ));
+                        }
+                        continue;
                     }
                     events.push(Event {
                         t: t.clamp(0., 1.),
                         edge: Some((pair, u)),
+                        vertex: None,
                     });
                 }
             }
@@ -157,11 +216,22 @@ fn trace(
                 if let Some(last) = merged.last_mut()
                     && (event.t - last.t).abs() <= 1e-10
                 {
-                    if last.edge.is_some() && event.edge.is_some() && last.edge != event.edge {
+                    if (last.edge.is_some() && event.edge.is_some() && last.edge != event.edge)
+                        || (last.vertex.is_some()
+                            && event.vertex.is_some()
+                            && last.vertex != event.vertex)
+                        || (last.vertex.is_some() && event.edge.is_some())
+                        || (last.edge.is_some() && event.vertex.is_some())
+                        || ((last.vertex.is_some() || event.vertex.is_some()) && last.t != event.t)
+                    {
                         return Err(unsupported("knife_path boundary contact is ambiguous"));
                     }
                     if event.edge.is_some() {
                         last.edge = event.edge;
+                    }
+                    if event.vertex.is_some() {
+                        last.vertex = event.vertex;
+                        last.t = event.t;
                     }
                 } else {
                     merged.push(event);
@@ -273,6 +343,9 @@ impl Nodes {
         segment: usize,
         event: &Event,
     ) -> Result<VertexId, ModelError> {
+        if let Some(v) = event.vertex {
+            return Ok(v);
+        }
         if let Some((edge, t)) = event.edge {
             let entries = self.cuts.entry(edge).or_default();
             if let Some((_, v)) = entries.iter().find(|(old, _)| (t - old).abs() <= 1e-9) {
@@ -403,7 +476,26 @@ pub(crate) fn build(
     faces: &[FaceId],
     points: &[[f32; 3]],
 ) -> Result<OperationPlan, ModelError> {
-    build_internal(source, faces, points, None)
+    build_internal(source, faces, points, None, false, false)
+}
+
+/// Opt-in source-vertex contacts, retaining exact represented identities.
+pub(crate) fn build_vertex_path(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    points: &[[f32; 3]],
+) -> Result<OperationPlan, ModelError> {
+    build_internal(source, faces, points, None, true, false)
+}
+
+/// Surface knife's private physical-triangle view has already passed the source
+/// budget and validation before conversion. No public knife policy changes.
+pub(crate) fn build_surface(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    points: &[[f32; 3]],
+) -> Result<OperationPlan, ModelError> {
+    build_internal(source, faces, points, None, true, true)
 }
 
 /// Only surface_trace supplies these exact face-owned points. Plane clipping
@@ -421,7 +513,14 @@ pub(crate) fn build_traced(
         .iter()
         .map(|p| p.map(|x| x as f32))
         .collect::<Vec<_>>();
-    build_internal(source, faces, &rounded, Some((points, owners)))
+    build_internal(
+        source,
+        faces,
+        &rounded,
+        Some((points, owners)),
+        false,
+        false,
+    )
 }
 
 type ExactTrace<'a> = (&'a [[f64; 3]], &'a [FaceId]);
@@ -430,9 +529,11 @@ fn build_internal(
     faces: &[FaceId],
     points: &[[f32; 3]],
     exact: Option<ExactTrace<'_>>,
+    vertex_aware: bool,
+    physical_surface: bool,
 ) -> Result<OperationPlan, ModelError> {
     if faces.is_empty()
-        || faces.len() > 128
+        || faces.len() > if physical_surface { 256 } else { 128 }
         || points.len() < 2
         || points.len() > 65
         || points.iter().flatten().any(|x| !x.is_finite())
@@ -445,7 +546,11 @@ fn build_internal(
     if selected.len() != faces.len() || selected.iter().any(|id| !source.faces.contains_key(id)) {
         return Err(invalid("knife_path requires unique live faces"));
     }
-    dissolve::preflight(source)?;
+    if physical_surface {
+        validate(source)?;
+    } else {
+        dissolve::preflight(source)?;
+    }
     let spaces = selected
         .iter()
         .map(|&id| Ok((id, FaceSpace::new(source, id)?)))
@@ -458,7 +563,7 @@ fn build_internal(
     simple(points, closed, scale)?;
     let lifted = points.iter().map(|p| p.map(f64::from)).collect::<Vec<_>>();
     let (trace_points, owners) = exact.map_or((lifted.as_slice(), None), |(p, o)| (p, Some(o)));
-    let pieces = trace(source, &spaces, trace_points, owners)?;
+    let pieces = trace(source, &spaces, trace_points, owners, vertex_aware)?;
     if let Some((exact_points, _)) = exact {
         for (p, q) in exact_points.iter().zip(points) {
             boundary_extrude::represented(*p, scale)?;
@@ -481,6 +586,7 @@ fn build_internal(
     };
     let mut paths = BTreeMap::<FaceId, BTreeSet<[VertexId; 2]>>::new();
     let mut cut_pairs = BTreeSet::new();
+    let mut ordered = vec![];
     for p in &pieces {
         let a = nodes.node(source, &mut mesh, points, p.segment, &p.start)?;
         let b = nodes.node(source, &mut mesh, points, p.segment, &p.end)?;
@@ -490,6 +596,31 @@ fn build_internal(
             ));
         }
         cut_pairs.insert(key([a, b]));
+        ordered.push((p.segment, p.start.t, p.face, a, b));
+    }
+    ordered.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    for pair in ordered.windows(2).filter(|_| vertex_aware) {
+        if pair[0].4 != pair[1].3 {
+            return Err(unsupported(
+                "knife_path surface contacts must share a source vertex or edge",
+            ));
+        }
+        if source.vertices.contains_key(&pair[0].4) && pair[0].2 == pair[1].2 {
+            return Err(unsupported(
+                "knife_path cannot tangentially touch a face boundary",
+            ));
+        }
+    }
+    if closed && vertex_aware {
+        let first = ordered
+            .first()
+            .ok_or_else(|| unsupported("knife_path has no surface pieces"))?;
+        let last = ordered.last().unwrap();
+        if last.4 != first.3 || (source.vertices.contains_key(&last.4) && last.2 == first.2) {
+            return Err(unsupported(
+                "knife_path closing contact is disconnected or tangent",
+            ));
+        }
     }
     if nodes.inserted.len() > 1024 {
         return Err(unsupported("knife_path exceeds 1024 inserted vertices"));
@@ -506,17 +637,28 @@ fn build_internal(
         }
         for index in [0, points.len() - 1] {
             let endpoint = points[index];
-            let found = nodes.cuts.iter().any(|(edge, cuts)| {
-                selected_incidence[edge] == 1
-                    && cuts.iter().any(|&(_, v)| {
-                        let d = sub(mesh.vertices[&v], endpoint);
-                        dot(d, d) <= scale * scale * 1e-14
-                    })
-            });
+            let v = if index == 0 {
+                ordered[0].3
+            } else {
+                ordered.last().unwrap().4
+            };
+            // Existing topology can terminate a cut inside the domain: each
+            // incident face graph still has a complete source boundary there.
+            let at_vertex = vertex_aware && source.vertices.contains_key(&v);
+            let found = at_vertex
+                || nodes.cuts.iter().any(|(edge, cuts)| {
+                    selected_incidence[edge] == 1
+                        && cuts.iter().any(|&(_, v)| {
+                            let d = sub(mesh.vertices[&v], endpoint);
+                            dot(d, d) <= scale * scale * 1e-14
+                        })
+                });
             if !found {
-                return Err(unsupported(
-                    "open knife_path endpoints must lie on selected patch boundaries",
-                ));
+                return Err(unsupported(if vertex_aware {
+                    "open knife_vertex_path endpoints must be source vertices or lie on selected patch boundaries"
+                } else {
+                    "open knife_path endpoints must lie on selected patch boundaries"
+                }));
             }
         }
     }
@@ -581,9 +723,21 @@ fn build_internal(
                         samples.reverse();
                     }
                     for (t, v) in samples {
-                        let t = if f.vertices[i] == pair[0] { t } else { 1. - t };
                         vertices.push(v);
-                        weights.push(vec![(i, (1. - t) as f32), (j, t as f32)]);
+                        if physical_surface {
+                            // Every incident chart evaluates the same stored
+                            // source-edge parameter in canonical endpoint order.
+                            // Reversing a face ring must not re-evaluate 1-(1-t).
+                            let (a, b) = if f.vertices[i] == pair[0] {
+                                (i, j)
+                            } else {
+                                (j, i)
+                            };
+                            weights.push(vec![(a, (1. - t) as f32), (b, t as f32)]);
+                        } else {
+                            let t = if f.vertices[i] == pair[0] { t } else { 1. - t };
+                            weights.push(vec![(i, (1. - t) as f32), (j, t as f32)]);
+                        }
                     }
                 }
             }
@@ -678,6 +832,12 @@ fn build_internal(
                 for (v, w) in out.vertices.iter().zip(&mut stencils) {
                     if let Some(i) = f.vertices.iter().position(|p| p == v) {
                         *w = vec![(i, 1.)];
+                    } else if physical_surface && let Some(i) = vertices.iter().position(|p| p == v)
+                    {
+                        // Source-edge contacts have an exact owning edge
+                        // stencil. Independently rounding face-chart positions
+                        // would introduce ULP seams across a physical fold.
+                        *w = weights[i].clone();
                     }
                 }
                 out.corner_uvs = stencils
@@ -760,5 +920,26 @@ fn build_internal(
     )?;
     p.edge_roles.insert("cut".into(), cut);
     p.vertex_roles.insert("inserted".into(), nodes.inserted);
+    let reused = ordered
+        .iter()
+        .flat_map(|p| [p.3, p.4])
+        .filter(|v| source.vertices.contains_key(v))
+        .collect::<BTreeSet<_>>();
+    if !reused.is_empty() {
+        p.vertex_roles
+            .insert("reused".into(), reused.into_iter().collect());
+    }
     Ok(p)
+}
+
+#[cfg(test)]
+mod vertex_identity_tests {
+    use super::vertex_parameter;
+    #[test]
+    fn exact_collinearity_does_not_snap_when_float_subtraction_hides_offset() {
+        let large = f64::from(f32::MAX);
+        let ends = [[-large, -large, 0.], [large, large, 0.]];
+        assert_eq!(vertex_parameter(&ends, [0., 0., 0.]), Some(0.5));
+        assert_eq!(vertex_parameter(&ends, [0., f32::from_bits(1), 0.]), None);
+    }
 }

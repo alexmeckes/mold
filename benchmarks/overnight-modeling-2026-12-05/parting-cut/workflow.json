@@ -1,0 +1,1316 @@
+{
+  "status": "passed",
+  "timings": false,
+  "binary_sha256": "2f7162044a216bab941a7b5e65c11edff659bb3c23a651a8ae00a8d236f39455",
+  "fixture_sha256": "a9e77c89bbcc9e51d07aebb5802f79871cedc70ad464b51164a8f5e6d47b7655",
+  "executors": {
+    "reference": {
+      "poses": [
+        {
+          "backend": "explicit-reference",
+          "adapter": null,
+          "reversed_normal": false,
+          "poses": [
+            {
+              "center": "1",
+              "physical_width": "5/8",
+              "source_height": "2",
+              "halves": {
+                "negative": {
+                  "volume": "32103435/8388608",
+                  "signed_projected_cap_area": "724183/131072",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+                  "constructed_h": "39/64"
+                },
+                "positive": {
+                  "volume": "16331211/8388608",
+                  "signed_projected_cap_area": "-496983/131072",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+                  "constructed_h": "89/64"
+                }
+              },
+              "physical_gap": "5/8",
+              "retained_volume": "24217323/4194304",
+              "discarded_volume": "45574975/12582912",
+              "source_volume": "451/48",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                }
+              ]
+            },
+            {
+              "center": "5/4",
+              "physical_width": "5/16",
+              "source_height": "2",
+              "halves": {
+                "negative": {
+                  "volume": "406472715/67108864",
+                  "signed_projected_cap_area": "2361559/524288",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "f6a8b658e9778639542141f6523ea095344c5216203bb5fd1dda43838a99fd86",
+                  "constructed_h": "135/128"
+                },
+                "positive": {
+                  "volume": "350816609/201326592",
+                  "signed_projected_cap_area": "-1929559/524288",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "2ec50f7a6ace51acd4ae3929c541c2a465764f1e2300a41fba736141460cc8d7",
+                  "constructed_h": "185/128"
+                }
+              },
+              "physical_gap": "5/16",
+              "retained_volume": "785117377/100663296",
+              "discarded_volume": "160698175/100663296",
+              "source_volume": "451/48",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                }
+              ]
+            },
+            {
+              "center": "5/4",
+              "physical_width": "5/16",
+              "source_height": "4",
+              "halves": {
+                "negative": {
+                  "volume": "1806956235/268435456",
+                  "signed_projected_cap_area": "12001111/2097152",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "8b00e58403c3e50b0a0c0730fca8be1a6ee84feb361f9f5776a2248475357965",
+                  "constructed_h": "135/128"
+                },
+                "positive": {
+                  "volume": "2661883659/268435456",
+                  "signed_projected_cap_area": "-11025111/2097152",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "c3c974ad8469cf47cdeb331e83d1b22aaac25652df9e33117282e98c23e706b6",
+                  "constructed_h": "185/128"
+                }
+              },
+              "physical_gap": "5/16",
+              "retained_volume": "2234419947/134217728",
+              "discarded_volume": "863264575/402653184",
+              "source_volume": "451/24",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": true
+                }
+              ]
+            }
+          ],
+          "replay": true,
+          "source_edit": true,
+          "invalid_cases_atomic": true,
+          "old_reader": {
+            "rejected": true,
+            "diagnostic": "unknown variant `parting_cut`, expected one of `quad_patch_replace`, `bevel_quad_chain`, `insert_quad_chain_stations`, `quad_detail_graph`, `quad_profile_graph`, `quad_profile_network`, `quad_profile_network_refined`, `quad_profile_network_blended`, `quad_profile_network_extended`, `terrain_corridor`, `terrain_earthwork`, `retaining_wall`, `terrain_grade`, `terrain_footprint`, `terrain_network`, `terrain_strip`, `surface_profile_paths`, `surface_profile_paths_finished`, `surface_profile_network`, `quad_profile_network_curved`, `bevel_quad_route`, `bevel_quad_chains_connected`, `bevel_quad_chain_terminated`, `bevel_quad_chain_controlled`, `bevel_quad_corner`, `inset_surface_region`, `inset_curved_region`, `quad_region_inset`, `quad_inset_band`, `solved_partial_quad_strip_remove`, `solved_quad_strip_insert`, `profile_quad_row`, `edge_path_sweep`, `solved_partial_quad_strip_insert`, `partial_quad_strip_insert`, `partial_quad_strip_remove`, `quad_strip_remove`, `surface_offset_band`, `irregular_quad_fill`, `adaptive_quad_bridge`, `profile_junction_patch`, `dimensional_profile_junction`, `boundary_blending_rows`, `boundary_row_control`, `tangent_junction_patch`, `generated_pole_patch`, `controlled_shoulder_transition`, `guided_irregular_quad_fill`, `remesh_density`, `volume_arap`, `surface_trace`, `curve_sculpt`, `arap_deform`, `subdivision_directional_handles`, `subdivision_joint_fit`, `subdivision_constrained_fair`, `subdivision_curve_brush`, `subdivision_contour_spacing`, `subdivision_frame_fit`, `subdivision_view_contour_fit`, `subdivision_surface_handles`, `subdivision_contour_fit`, `subdivision_patch_fit`, `subdivision_patch_fair`, `subdivision_crease_fair`, `solved_quad_junction`, `quad_junction`, `retopo_strip`, `retopo_bridge`, `retopo_patch`, `remesh_triangles`, `character_shape`, `quad_pole_route`, `quad_pole_relocate`, `quad_rotate_edge`, `retopo_extrude_quad`, `retopo_relax`, `tapered_profile_bevel`, `quad_transition_bridge`, `quad_resample_boundary`, `offset_surface_edge_loop`, `variable_profile_bevel`, `directional_quad_shell`, `quad_shell`, `surface_matched_bridge`, `surface_matched_fill`, `branch_surface`, `attached_chain_loft`, `attached_loft`, `nonplanar_quad_fill`, `variable_shell`, `angled_profile_bevel`, `custom_profile_bevel`, `guided_quad_fill`, `extrude_along_curve`, `offset_edge_chain`, `offset_internal_edge_loop`, `resample_boundary`, `curved_bridge`, `surface_wireframe`, `offset_edge_loop`, `wireframe`, `rounded_bevel_vertices`, `spherize`, `shrink_fatten`, `circularize_loop`, `fit_patch_boundary`, `fit_loop_curve`, `fit_edge_chain`, `space_loop`, `spin_extrude`, `triangulate_faces`, `triangles_to_quads`, `vertex_slide`, `rip_edges`, `rip_vertices`, `dissolve_vertices`, `dissolve_edges_region`, `dissolve_faces`, `knife_surface_path`, `cut_surface_loop`, `knife_path`, `knife_vertex_path`, `connect_vertex_path`, `subdivide_faces`, `subdivide_surface_faces`, `inset_faces_individual`, `extrude_faces_individual`, `split_surface_edges`, `split_edges`, `merge_vertices`, `collapse_edge_to`, `rotate_triangle_edge`, `bevel_vertices`, `extrude_edges`, `extrude_normal_region`, `extrude_curved_region`, `extrude_region_transform`, `game`, `face_feature`, `prismatic_fillet`, `fillet_edges`, `inset_region`, `extrude_region`, `fillet_network`, `profile_offset_miter`, `profile_offset_joined`, `profile_offset_band`, `profile_offset`, `profile_extrude_draft`, `profile_extrude_stepped`, `profile_hollow`, `hollow_extrude`, `closed_sweep`, `chamfer_network`, `deform`, `mirror`, `plane_trim`, `extrude_section`, `stitch_boundary_loops`, `cap_boundary_region`, `mirror_weld`, `linear_array`, `radial_array`, `closed_path_feature`, `edge_flange`, `feature_pattern`, `raised_profile`, `pocket_finish`, `path_feature`, `profile_pocket`, `integrated_panel_seat`, `panel_seat`, `fitted_panel`, `shell_finish`, `shell_holed_sheet`, `surface_attach`, `curve_repeat`, `path_repeat_resource`, `path_deform_resource`, `curve_repeat_resource`, `subdivide`, `subdivide_semi_sharp`, `opening_rim`, `shaped_opening_rim`, `edited_opening_rim`, `prismatic_bevel`, `connected_bevel`, `rounded_bevel`, `local_bevel`, `surface_region`, `surface_cut`, `conform_surface`, `conform`, `loop_cut`, `edge_slide`, `curved_loop_cut_reprofile`, `curved_edge_slide`, `dissolve_edges`, `bevel_profile`, `set_quad_diagonal`, `set_face_shading`, `sweep`, `revolve`, `extrude_profile`, `inset`, `extrude`, `bevel`, `bevel_edges`, `set_material`, `set_edge_attributes`, `set_corner_uvs`, `transform`, `delete_faces` at line 1 column 51548"
+          },
+          "native_reopen_exact": true
+        },
+        {
+          "backend": "explicit-reference",
+          "adapter": null,
+          "reversed_normal": true,
+          "poses": [
+            {
+              "center": "1",
+              "physical_width": "5/8",
+              "source_height": "2",
+              "halves": {
+                "negative": {
+                  "volume": "16331211/8388608",
+                  "signed_projected_cap_area": "-496983/131072",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+                  "constructed_h": "89/64"
+                },
+                "positive": {
+                  "volume": "32103435/8388608",
+                  "signed_projected_cap_area": "724183/131072",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+                  "constructed_h": "39/64"
+                }
+              },
+              "physical_gap": "5/8",
+              "retained_volume": "24217323/4194304",
+              "discarded_volume": "45574975/12582912",
+              "source_volume": "451/48",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                }
+              ]
+            },
+            {
+              "center": "5/4",
+              "physical_width": "5/16",
+              "source_height": "2",
+              "halves": {
+                "negative": {
+                  "volume": "350816609/201326592",
+                  "signed_projected_cap_area": "-1929559/524288",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "2ec50f7a6ace51acd4ae3929c541c2a465764f1e2300a41fba736141460cc8d7",
+                  "constructed_h": "185/128"
+                },
+                "positive": {
+                  "volume": "406472715/67108864",
+                  "signed_projected_cap_area": "2361559/524288",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "f6a8b658e9778639542141f6523ea095344c5216203bb5fd1dda43838a99fd86",
+                  "constructed_h": "135/128"
+                }
+              },
+              "physical_gap": "5/16",
+              "retained_volume": "785117377/100663296",
+              "discarded_volume": "160698175/100663296",
+              "source_volume": "451/48",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                }
+              ]
+            },
+            {
+              "center": "5/4",
+              "physical_width": "5/16",
+              "source_height": "4",
+              "halves": {
+                "negative": {
+                  "volume": "2661883659/268435456",
+                  "signed_projected_cap_area": "-11025111/2097152",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "c3c974ad8469cf47cdeb331e83d1b22aaac25652df9e33117282e98c23e706b6",
+                  "constructed_h": "185/128"
+                },
+                "positive": {
+                  "volume": "1806956235/268435456",
+                  "signed_projected_cap_area": "12001111/2097152",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "8b00e58403c3e50b0a0c0730fca8be1a6ee84feb361f9f5776a2248475357965",
+                  "constructed_h": "135/128"
+                }
+              },
+              "physical_gap": "5/16",
+              "retained_volume": "2234419947/134217728",
+              "discarded_volume": "863264575/402653184",
+              "source_volume": "451/24",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": true
+                }
+              ]
+            }
+          ],
+          "replay": true,
+          "source_edit": true,
+          "invalid_cases_atomic": true,
+          "old_reader": {
+            "rejected": true,
+            "diagnostic": "unknown variant `parting_cut`, expected one of `quad_patch_replace`, `bevel_quad_chain`, `insert_quad_chain_stations`, `quad_detail_graph`, `quad_profile_graph`, `quad_profile_network`, `quad_profile_network_refined`, `quad_profile_network_blended`, `quad_profile_network_extended`, `terrain_corridor`, `terrain_earthwork`, `retaining_wall`, `terrain_grade`, `terrain_footprint`, `terrain_network`, `terrain_strip`, `surface_profile_paths`, `surface_profile_paths_finished`, `surface_profile_network`, `quad_profile_network_curved`, `bevel_quad_route`, `bevel_quad_chains_connected`, `bevel_quad_chain_terminated`, `bevel_quad_chain_controlled`, `bevel_quad_corner`, `inset_surface_region`, `inset_curved_region`, `quad_region_inset`, `quad_inset_band`, `solved_partial_quad_strip_remove`, `solved_quad_strip_insert`, `profile_quad_row`, `edge_path_sweep`, `solved_partial_quad_strip_insert`, `partial_quad_strip_insert`, `partial_quad_strip_remove`, `quad_strip_remove`, `surface_offset_band`, `irregular_quad_fill`, `adaptive_quad_bridge`, `profile_junction_patch`, `dimensional_profile_junction`, `boundary_blending_rows`, `boundary_row_control`, `tangent_junction_patch`, `generated_pole_patch`, `controlled_shoulder_transition`, `guided_irregular_quad_fill`, `remesh_density`, `volume_arap`, `surface_trace`, `curve_sculpt`, `arap_deform`, `subdivision_directional_handles`, `subdivision_joint_fit`, `subdivision_constrained_fair`, `subdivision_curve_brush`, `subdivision_contour_spacing`, `subdivision_frame_fit`, `subdivision_view_contour_fit`, `subdivision_surface_handles`, `subdivision_contour_fit`, `subdivision_patch_fit`, `subdivision_patch_fair`, `subdivision_crease_fair`, `solved_quad_junction`, `quad_junction`, `retopo_strip`, `retopo_bridge`, `retopo_patch`, `remesh_triangles`, `character_shape`, `quad_pole_route`, `quad_pole_relocate`, `quad_rotate_edge`, `retopo_extrude_quad`, `retopo_relax`, `tapered_profile_bevel`, `quad_transition_bridge`, `quad_resample_boundary`, `offset_surface_edge_loop`, `variable_profile_bevel`, `directional_quad_shell`, `quad_shell`, `surface_matched_bridge`, `surface_matched_fill`, `branch_surface`, `attached_chain_loft`, `attached_loft`, `nonplanar_quad_fill`, `variable_shell`, `angled_profile_bevel`, `custom_profile_bevel`, `guided_quad_fill`, `extrude_along_curve`, `offset_edge_chain`, `offset_internal_edge_loop`, `resample_boundary`, `curved_bridge`, `surface_wireframe`, `offset_edge_loop`, `wireframe`, `rounded_bevel_vertices`, `spherize`, `shrink_fatten`, `circularize_loop`, `fit_patch_boundary`, `fit_loop_curve`, `fit_edge_chain`, `space_loop`, `spin_extrude`, `triangulate_faces`, `triangles_to_quads`, `vertex_slide`, `rip_edges`, `rip_vertices`, `dissolve_vertices`, `dissolve_edges_region`, `dissolve_faces`, `knife_surface_path`, `cut_surface_loop`, `knife_path`, `knife_vertex_path`, `connect_vertex_path`, `subdivide_faces`, `subdivide_surface_faces`, `inset_faces_individual`, `extrude_faces_individual`, `split_surface_edges`, `split_edges`, `merge_vertices`, `collapse_edge_to`, `rotate_triangle_edge`, `bevel_vertices`, `extrude_edges`, `extrude_normal_region`, `extrude_curved_region`, `extrude_region_transform`, `game`, `face_feature`, `prismatic_fillet`, `fillet_edges`, `inset_region`, `extrude_region`, `fillet_network`, `profile_offset_miter`, `profile_offset_joined`, `profile_offset_band`, `profile_offset`, `profile_extrude_draft`, `profile_extrude_stepped`, `profile_hollow`, `hollow_extrude`, `closed_sweep`, `chamfer_network`, `deform`, `mirror`, `plane_trim`, `extrude_section`, `stitch_boundary_loops`, `cap_boundary_region`, `mirror_weld`, `linear_array`, `radial_array`, `closed_path_feature`, `edge_flange`, `feature_pattern`, `raised_profile`, `pocket_finish`, `path_feature`, `profile_pocket`, `integrated_panel_seat`, `panel_seat`, `fitted_panel`, `shell_finish`, `shell_holed_sheet`, `surface_attach`, `curve_repeat`, `path_repeat_resource`, `path_deform_resource`, `curve_repeat_resource`, `subdivide`, `subdivide_semi_sharp`, `opening_rim`, `shaped_opening_rim`, `edited_opening_rim`, `prismatic_bevel`, `connected_bevel`, `rounded_bevel`, `local_bevel`, `surface_region`, `surface_cut`, `conform_surface`, `conform`, `loop_cut`, `edge_slide`, `curved_loop_cut_reprofile`, `curved_edge_slide`, `dissolve_edges`, `bevel_profile`, `set_quad_diagonal`, `set_face_shading`, `sweep`, `revolve`, `extrude_profile`, `inset`, `extrude`, `bevel`, `bevel_edges`, `set_material`, `set_edge_attributes`, `set_corner_uvs`, `transform`, `delete_faces` at line 1 column 51548"
+          },
+          "native_reopen_exact": true
+        }
+      ],
+      "routes": [
+        {
+          "direct": false,
+          "preservation": {
+            "original_vertex_ids": 16,
+            "whole_face_ids_fields": 8,
+            "whole_edge_records_endpoint_order": 24
+          },
+          "two_piece_reference": true,
+          "caps_excluded": true,
+          "measurement": {
+            "center": "1",
+            "physical_width": "5/8",
+            "source_height": "2",
+            "halves": {
+              "negative": {
+                "volume": "32103435/8388608",
+                "signed_projected_cap_area": "724183/131072",
+                "faces": 44,
+                "triangles": 48,
+                "cut_vertices": 16,
+                "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+                "constructed_h": "39/64"
+              },
+              "positive": {
+                "volume": "16331211/8388608",
+                "signed_projected_cap_area": "-496983/131072",
+                "faces": 44,
+                "triangles": 48,
+                "cut_vertices": 16,
+                "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+                "constructed_h": "89/64"
+              }
+            },
+            "physical_gap": "5/8",
+            "retained_volume": "24217323/4194304",
+            "discarded_volume": "45574975/12582912",
+            "source_volume": "451/48",
+            "original_surface_names_exclude_caps": true,
+            "varying_uv1_and_rgba": true,
+            "rays": [
+              {
+                "physical_half": "negative",
+                "x": "0",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "negative",
+                "x": "7/8",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "negative",
+                "x": "1/2",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "0",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "7/8",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "1/2",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              }
+            ]
+          }
+        },
+        {
+          "direct": true,
+          "preservation": {
+            "original_vertex_ids": 16,
+            "whole_face_ids_fields": 8,
+            "whole_edge_records_endpoint_order": 24
+          },
+          "two_piece_reference": true,
+          "caps_excluded": true,
+          "measurement": {
+            "center": "1",
+            "physical_width": "5/8",
+            "source_height": "2",
+            "halves": {
+              "negative": {
+                "volume": "32103435/8388608",
+                "signed_projected_cap_area": "724183/131072",
+                "faces": 44,
+                "triangles": 48,
+                "cut_vertices": 16,
+                "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+                "constructed_h": "39/64"
+              },
+              "positive": {
+                "volume": "16331211/8388608",
+                "signed_projected_cap_area": "-496983/131072",
+                "faces": 44,
+                "triangles": 48,
+                "cut_vertices": 16,
+                "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+                "constructed_h": "89/64"
+              }
+            },
+            "physical_gap": "5/8",
+            "retained_volume": "24217323/4194304",
+            "discarded_volume": "45574975/12582912",
+            "source_volume": "451/48",
+            "original_surface_names_exclude_caps": true,
+            "varying_uv1_and_rgba": true,
+            "rays": [
+              {
+                "physical_half": "negative",
+                "x": "0",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "negative",
+                "x": "7/8",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "negative",
+                "x": "1/2",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "0",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "7/8",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "1/2",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              }
+            ]
+          }
+        }
+      ],
+      "asset": {
+        "native_reopen_exact": true,
+        "old_reader": {
+          "rejected": true,
+          "diagnostic": "unknown variant `parting_cut`, expected one of `quad_patch_replace`, `bevel_quad_chain`, `insert_quad_chain_stations`, `quad_detail_graph`, `quad_profile_graph`, `quad_profile_network`, `quad_profile_network_refined`, `quad_profile_network_blended`, `quad_profile_network_extended`, `terrain_corridor`, `terrain_earthwork`, `retaining_wall`, `terrain_grade`, `terrain_footprint`, `terrain_network`, `terrain_strip`, `surface_profile_paths`, `surface_profile_paths_finished`, `surface_profile_network`, `quad_profile_network_curved`, `bevel_quad_route`, `bevel_quad_chains_connected`, `bevel_quad_chain_terminated`, `bevel_quad_chain_controlled`, `bevel_quad_corner`, `inset_surface_region`, `inset_curved_region`, `quad_region_inset`, `quad_inset_band`, `solved_partial_quad_strip_remove`, `solved_quad_strip_insert`, `profile_quad_row`, `edge_path_sweep`, `solved_partial_quad_strip_insert`, `partial_quad_strip_insert`, `partial_quad_strip_remove`, `quad_strip_remove`, `surface_offset_band`, `irregular_quad_fill`, `adaptive_quad_bridge`, `profile_junction_patch`, `dimensional_profile_junction`, `boundary_blending_rows`, `boundary_row_control`, `tangent_junction_patch`, `generated_pole_patch`, `controlled_shoulder_transition`, `guided_irregular_quad_fill`, `remesh_density`, `volume_arap`, `surface_trace`, `curve_sculpt`, `arap_deform`, `subdivision_directional_handles`, `subdivision_joint_fit`, `subdivision_constrained_fair`, `subdivision_curve_brush`, `subdivision_contour_spacing`, `subdivision_frame_fit`, `subdivision_view_contour_fit`, `subdivision_surface_handles`, `subdivision_contour_fit`, `subdivision_patch_fit`, `subdivision_patch_fair`, `subdivision_crease_fair`, `solved_quad_junction`, `quad_junction`, `retopo_strip`, `retopo_bridge`, `retopo_patch`, `remesh_triangles`, `character_shape`, `quad_pole_route`, `quad_pole_relocate`, `quad_rotate_edge`, `retopo_extrude_quad`, `retopo_relax`, `tapered_profile_bevel`, `quad_transition_bridge`, `quad_resample_boundary`, `offset_surface_edge_loop`, `variable_profile_bevel`, `directional_quad_shell`, `quad_shell`, `surface_matched_bridge`, `surface_matched_fill`, `branch_surface`, `attached_chain_loft`, `attached_loft`, `nonplanar_quad_fill`, `variable_shell`, `angled_profile_bevel`, `custom_profile_bevel`, `guided_quad_fill`, `extrude_along_curve`, `offset_edge_chain`, `offset_internal_edge_loop`, `resample_boundary`, `curved_bridge`, `surface_wireframe`, `offset_edge_loop`, `wireframe`, `rounded_bevel_vertices`, `spherize`, `shrink_fatten`, `circularize_loop`, `fit_patch_boundary`, `fit_loop_curve`, `fit_edge_chain`, `space_loop`, `spin_extrude`, `triangulate_faces`, `triangles_to_quads`, `vertex_slide`, `rip_edges`, `rip_vertices`, `dissolve_vertices`, `dissolve_edges_region`, `dissolve_faces`, `knife_surface_path`, `cut_surface_loop`, `knife_path`, `knife_vertex_path`, `connect_vertex_path`, `subdivide_faces`, `subdivide_surface_faces`, `inset_faces_individual`, `extrude_faces_individual`, `split_surface_edges`, `split_edges`, `merge_vertices`, `collapse_edge_to`, `rotate_triangle_edge`, `bevel_vertices`, `extrude_edges`, `extrude_normal_region`, `extrude_curved_region`, `extrude_region_transform`, `game`, `face_feature`, `prismatic_fillet`, `fillet_edges`, `inset_region`, `extrude_region`, `fillet_network`, `profile_offset_miter`, `profile_offset_joined`, `profile_offset_band`, `profile_offset`, `profile_extrude_draft`, `profile_extrude_stepped`, `profile_hollow`, `hollow_extrude`, `closed_sweep`, `chamfer_network`, `deform`, `mirror`, `plane_trim`, `extrude_section`, `stitch_boundary_loops`, `cap_boundary_region`, `mirror_weld`, `linear_array`, `radial_array`, `closed_path_feature`, `edge_flange`, `feature_pattern`, `raised_profile`, `pocket_finish`, `path_feature`, `profile_pocket`, `integrated_panel_seat`, `panel_seat`, `fitted_panel`, `shell_finish`, `shell_holed_sheet`, `surface_attach`, `curve_repeat`, `path_repeat_resource`, `path_deform_resource`, `curve_repeat_resource`, `subdivide`, `subdivide_semi_sharp`, `opening_rim`, `shaped_opening_rim`, `edited_opening_rim`, `prismatic_bevel`, `connected_bevel`, `rounded_bevel`, `local_bevel`, `surface_region`, `surface_cut`, `conform_surface`, `conform`, `loop_cut`, `edge_slide`, `curved_loop_cut_reprofile`, `curved_edge_slide`, `dissolve_edges`, `bevel_profile`, `set_quad_diagonal`, `set_face_shading`, `sweep`, `revolve`, `extrude_profile`, `inset`, `extrude`, `bevel`, `bevel_edges`, `set_material`, `set_edge_attributes`, `set_corner_uvs`, `transform`, `delete_faces` at line 1 column 964938"
+        }
+      }
+    },
+    "gpu": {
+      "poses": [
+        {
+          "backend": "wgpu recipe construction + CPU logical planning/validation",
+          "adapter": {
+            "backend": "Metal",
+            "device_type": "IntegratedGpu",
+            "driver": "",
+            "driver_info": "",
+            "name": "Apple M5 Pro"
+          },
+          "reversed_normal": false,
+          "poses": [
+            {
+              "center": "1",
+              "physical_width": "5/8",
+              "source_height": "2",
+              "halves": {
+                "negative": {
+                  "volume": "32103435/8388608",
+                  "signed_projected_cap_area": "724183/131072",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+                  "constructed_h": "39/64"
+                },
+                "positive": {
+                  "volume": "16331211/8388608",
+                  "signed_projected_cap_area": "-496983/131072",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+                  "constructed_h": "89/64"
+                }
+              },
+              "physical_gap": "5/8",
+              "retained_volume": "24217323/4194304",
+              "discarded_volume": "45574975/12582912",
+              "source_volume": "451/48",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                }
+              ]
+            },
+            {
+              "center": "5/4",
+              "physical_width": "5/16",
+              "source_height": "2",
+              "halves": {
+                "negative": {
+                  "volume": "406472715/67108864",
+                  "signed_projected_cap_area": "2361559/524288",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "f6a8b658e9778639542141f6523ea095344c5216203bb5fd1dda43838a99fd86",
+                  "constructed_h": "135/128"
+                },
+                "positive": {
+                  "volume": "350816609/201326592",
+                  "signed_projected_cap_area": "-1929559/524288",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "2ec50f7a6ace51acd4ae3929c541c2a465764f1e2300a41fba736141460cc8d7",
+                  "constructed_h": "185/128"
+                }
+              },
+              "physical_gap": "5/16",
+              "retained_volume": "785117377/100663296",
+              "discarded_volume": "160698175/100663296",
+              "source_volume": "451/48",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                }
+              ]
+            },
+            {
+              "center": "5/4",
+              "physical_width": "5/16",
+              "source_height": "4",
+              "halves": {
+                "negative": {
+                  "volume": "1806956235/268435456",
+                  "signed_projected_cap_area": "12001111/2097152",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "8b00e58403c3e50b0a0c0730fca8be1a6ee84feb361f9f5776a2248475357965",
+                  "constructed_h": "135/128"
+                },
+                "positive": {
+                  "volume": "2661883659/268435456",
+                  "signed_projected_cap_area": "-11025111/2097152",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "c3c974ad8469cf47cdeb331e83d1b22aaac25652df9e33117282e98c23e706b6",
+                  "constructed_h": "185/128"
+                }
+              },
+              "physical_gap": "5/16",
+              "retained_volume": "2234419947/134217728",
+              "discarded_volume": "863264575/402653184",
+              "source_volume": "451/24",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": true
+                }
+              ]
+            }
+          ],
+          "replay": true,
+          "source_edit": true,
+          "invalid_cases_atomic": true,
+          "old_reader": {
+            "rejected": true,
+            "diagnostic": "unknown variant `parting_cut`, expected one of `quad_patch_replace`, `bevel_quad_chain`, `insert_quad_chain_stations`, `quad_detail_graph`, `quad_profile_graph`, `quad_profile_network`, `quad_profile_network_refined`, `quad_profile_network_blended`, `quad_profile_network_extended`, `terrain_corridor`, `terrain_earthwork`, `retaining_wall`, `terrain_grade`, `terrain_footprint`, `terrain_network`, `terrain_strip`, `surface_profile_paths`, `surface_profile_paths_finished`, `surface_profile_network`, `quad_profile_network_curved`, `bevel_quad_route`, `bevel_quad_chains_connected`, `bevel_quad_chain_terminated`, `bevel_quad_chain_controlled`, `bevel_quad_corner`, `inset_surface_region`, `inset_curved_region`, `quad_region_inset`, `quad_inset_band`, `solved_partial_quad_strip_remove`, `solved_quad_strip_insert`, `profile_quad_row`, `edge_path_sweep`, `solved_partial_quad_strip_insert`, `partial_quad_strip_insert`, `partial_quad_strip_remove`, `quad_strip_remove`, `surface_offset_band`, `irregular_quad_fill`, `adaptive_quad_bridge`, `profile_junction_patch`, `dimensional_profile_junction`, `boundary_blending_rows`, `boundary_row_control`, `tangent_junction_patch`, `generated_pole_patch`, `controlled_shoulder_transition`, `guided_irregular_quad_fill`, `remesh_density`, `volume_arap`, `surface_trace`, `curve_sculpt`, `arap_deform`, `subdivision_directional_handles`, `subdivision_joint_fit`, `subdivision_constrained_fair`, `subdivision_curve_brush`, `subdivision_contour_spacing`, `subdivision_frame_fit`, `subdivision_view_contour_fit`, `subdivision_surface_handles`, `subdivision_contour_fit`, `subdivision_patch_fit`, `subdivision_patch_fair`, `subdivision_crease_fair`, `solved_quad_junction`, `quad_junction`, `retopo_strip`, `retopo_bridge`, `retopo_patch`, `remesh_triangles`, `character_shape`, `quad_pole_route`, `quad_pole_relocate`, `quad_rotate_edge`, `retopo_extrude_quad`, `retopo_relax`, `tapered_profile_bevel`, `quad_transition_bridge`, `quad_resample_boundary`, `offset_surface_edge_loop`, `variable_profile_bevel`, `directional_quad_shell`, `quad_shell`, `surface_matched_bridge`, `surface_matched_fill`, `branch_surface`, `attached_chain_loft`, `attached_loft`, `nonplanar_quad_fill`, `variable_shell`, `angled_profile_bevel`, `custom_profile_bevel`, `guided_quad_fill`, `extrude_along_curve`, `offset_edge_chain`, `offset_internal_edge_loop`, `resample_boundary`, `curved_bridge`, `surface_wireframe`, `offset_edge_loop`, `wireframe`, `rounded_bevel_vertices`, `spherize`, `shrink_fatten`, `circularize_loop`, `fit_patch_boundary`, `fit_loop_curve`, `fit_edge_chain`, `space_loop`, `spin_extrude`, `triangulate_faces`, `triangles_to_quads`, `vertex_slide`, `rip_edges`, `rip_vertices`, `dissolve_vertices`, `dissolve_edges_region`, `dissolve_faces`, `knife_surface_path`, `cut_surface_loop`, `knife_path`, `knife_vertex_path`, `connect_vertex_path`, `subdivide_faces`, `subdivide_surface_faces`, `inset_faces_individual`, `extrude_faces_individual`, `split_surface_edges`, `split_edges`, `merge_vertices`, `collapse_edge_to`, `rotate_triangle_edge`, `bevel_vertices`, `extrude_edges`, `extrude_normal_region`, `extrude_curved_region`, `extrude_region_transform`, `game`, `face_feature`, `prismatic_fillet`, `fillet_edges`, `inset_region`, `extrude_region`, `fillet_network`, `profile_offset_miter`, `profile_offset_joined`, `profile_offset_band`, `profile_offset`, `profile_extrude_draft`, `profile_extrude_stepped`, `profile_hollow`, `hollow_extrude`, `closed_sweep`, `chamfer_network`, `deform`, `mirror`, `plane_trim`, `extrude_section`, `stitch_boundary_loops`, `cap_boundary_region`, `mirror_weld`, `linear_array`, `radial_array`, `closed_path_feature`, `edge_flange`, `feature_pattern`, `raised_profile`, `pocket_finish`, `path_feature`, `profile_pocket`, `integrated_panel_seat`, `panel_seat`, `fitted_panel`, `shell_finish`, `shell_holed_sheet`, `surface_attach`, `curve_repeat`, `path_repeat_resource`, `path_deform_resource`, `curve_repeat_resource`, `subdivide`, `subdivide_semi_sharp`, `opening_rim`, `shaped_opening_rim`, `edited_opening_rim`, `prismatic_bevel`, `connected_bevel`, `rounded_bevel`, `local_bevel`, `surface_region`, `surface_cut`, `conform_surface`, `conform`, `loop_cut`, `edge_slide`, `curved_loop_cut_reprofile`, `curved_edge_slide`, `dissolve_edges`, `bevel_profile`, `set_quad_diagonal`, `set_face_shading`, `sweep`, `revolve`, `extrude_profile`, `inset`, `extrude`, `bevel`, `bevel_edges`, `set_material`, `set_edge_attributes`, `set_corner_uvs`, `transform`, `delete_faces` at line 1 column 51548"
+          },
+          "native_reopen_exact": true
+        },
+        {
+          "backend": "wgpu recipe construction + CPU logical planning/validation",
+          "adapter": {
+            "backend": "Metal",
+            "device_type": "IntegratedGpu",
+            "driver": "",
+            "driver_info": "",
+            "name": "Apple M5 Pro"
+          },
+          "reversed_normal": true,
+          "poses": [
+            {
+              "center": "1",
+              "physical_width": "5/8",
+              "source_height": "2",
+              "halves": {
+                "negative": {
+                  "volume": "16331211/8388608",
+                  "signed_projected_cap_area": "-496983/131072",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+                  "constructed_h": "89/64"
+                },
+                "positive": {
+                  "volume": "32103435/8388608",
+                  "signed_projected_cap_area": "724183/131072",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+                  "constructed_h": "39/64"
+                }
+              },
+              "physical_gap": "5/8",
+              "retained_volume": "24217323/4194304",
+              "discarded_volume": "45574975/12582912",
+              "source_volume": "451/48",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                }
+              ]
+            },
+            {
+              "center": "5/4",
+              "physical_width": "5/16",
+              "source_height": "2",
+              "halves": {
+                "negative": {
+                  "volume": "350816609/201326592",
+                  "signed_projected_cap_area": "-1929559/524288",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "2ec50f7a6ace51acd4ae3929c541c2a465764f1e2300a41fba736141460cc8d7",
+                  "constructed_h": "185/128"
+                },
+                "positive": {
+                  "volume": "406472715/67108864",
+                  "signed_projected_cap_area": "2361559/524288",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "f6a8b658e9778639542141f6523ea095344c5216203bb5fd1dda43838a99fd86",
+                  "constructed_h": "135/128"
+                }
+              },
+              "physical_gap": "5/16",
+              "retained_volume": "785117377/100663296",
+              "discarded_volume": "160698175/100663296",
+              "source_volume": "451/48",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                }
+              ]
+            },
+            {
+              "center": "5/4",
+              "physical_width": "5/16",
+              "source_height": "4",
+              "halves": {
+                "negative": {
+                  "volume": "2661883659/268435456",
+                  "signed_projected_cap_area": "-11025111/2097152",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "c3c974ad8469cf47cdeb331e83d1b22aaac25652df9e33117282e98c23e706b6",
+                  "constructed_h": "185/128"
+                },
+                "positive": {
+                  "volume": "1806956235/268435456",
+                  "signed_projected_cap_area": "12001111/2097152",
+                  "faces": 44,
+                  "triangles": 48,
+                  "cut_vertices": 16,
+                  "physical_triangles_sha256": "8b00e58403c3e50b0a0c0730fca8be1a6ee84feb361f9f5776a2248475357965",
+                  "constructed_h": "135/128"
+                }
+              },
+              "physical_gap": "5/16",
+              "retained_volume": "2234419947/134217728",
+              "discarded_volume": "863264575/402653184",
+              "source_volume": "451/24",
+              "original_surface_names_exclude_caps": true,
+              "varying_uv1_and_rgba": true,
+              "rays": [
+                {
+                  "physical_half": "negative",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "negative",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "0",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "7/8",
+                  "cap_hit": true,
+                  "source_inner_wall_hit": false
+                },
+                {
+                  "physical_half": "positive",
+                  "x": "1/2",
+                  "cap_hit": false,
+                  "source_inner_wall_hit": true
+                }
+              ]
+            }
+          ],
+          "replay": true,
+          "source_edit": true,
+          "invalid_cases_atomic": true,
+          "old_reader": {
+            "rejected": true,
+            "diagnostic": "unknown variant `parting_cut`, expected one of `quad_patch_replace`, `bevel_quad_chain`, `insert_quad_chain_stations`, `quad_detail_graph`, `quad_profile_graph`, `quad_profile_network`, `quad_profile_network_refined`, `quad_profile_network_blended`, `quad_profile_network_extended`, `terrain_corridor`, `terrain_earthwork`, `retaining_wall`, `terrain_grade`, `terrain_footprint`, `terrain_network`, `terrain_strip`, `surface_profile_paths`, `surface_profile_paths_finished`, `surface_profile_network`, `quad_profile_network_curved`, `bevel_quad_route`, `bevel_quad_chains_connected`, `bevel_quad_chain_terminated`, `bevel_quad_chain_controlled`, `bevel_quad_corner`, `inset_surface_region`, `inset_curved_region`, `quad_region_inset`, `quad_inset_band`, `solved_partial_quad_strip_remove`, `solved_quad_strip_insert`, `profile_quad_row`, `edge_path_sweep`, `solved_partial_quad_strip_insert`, `partial_quad_strip_insert`, `partial_quad_strip_remove`, `quad_strip_remove`, `surface_offset_band`, `irregular_quad_fill`, `adaptive_quad_bridge`, `profile_junction_patch`, `dimensional_profile_junction`, `boundary_blending_rows`, `boundary_row_control`, `tangent_junction_patch`, `generated_pole_patch`, `controlled_shoulder_transition`, `guided_irregular_quad_fill`, `remesh_density`, `volume_arap`, `surface_trace`, `curve_sculpt`, `arap_deform`, `subdivision_directional_handles`, `subdivision_joint_fit`, `subdivision_constrained_fair`, `subdivision_curve_brush`, `subdivision_contour_spacing`, `subdivision_frame_fit`, `subdivision_view_contour_fit`, `subdivision_surface_handles`, `subdivision_contour_fit`, `subdivision_patch_fit`, `subdivision_patch_fair`, `subdivision_crease_fair`, `solved_quad_junction`, `quad_junction`, `retopo_strip`, `retopo_bridge`, `retopo_patch`, `remesh_triangles`, `character_shape`, `quad_pole_route`, `quad_pole_relocate`, `quad_rotate_edge`, `retopo_extrude_quad`, `retopo_relax`, `tapered_profile_bevel`, `quad_transition_bridge`, `quad_resample_boundary`, `offset_surface_edge_loop`, `variable_profile_bevel`, `directional_quad_shell`, `quad_shell`, `surface_matched_bridge`, `surface_matched_fill`, `branch_surface`, `attached_chain_loft`, `attached_loft`, `nonplanar_quad_fill`, `variable_shell`, `angled_profile_bevel`, `custom_profile_bevel`, `guided_quad_fill`, `extrude_along_curve`, `offset_edge_chain`, `offset_internal_edge_loop`, `resample_boundary`, `curved_bridge`, `surface_wireframe`, `offset_edge_loop`, `wireframe`, `rounded_bevel_vertices`, `spherize`, `shrink_fatten`, `circularize_loop`, `fit_patch_boundary`, `fit_loop_curve`, `fit_edge_chain`, `space_loop`, `spin_extrude`, `triangulate_faces`, `triangles_to_quads`, `vertex_slide`, `rip_edges`, `rip_vertices`, `dissolve_vertices`, `dissolve_edges_region`, `dissolve_faces`, `knife_surface_path`, `cut_surface_loop`, `knife_path`, `knife_vertex_path`, `connect_vertex_path`, `subdivide_faces`, `subdivide_surface_faces`, `inset_faces_individual`, `extrude_faces_individual`, `split_surface_edges`, `split_edges`, `merge_vertices`, `collapse_edge_to`, `rotate_triangle_edge`, `bevel_vertices`, `extrude_edges`, `extrude_normal_region`, `extrude_curved_region`, `extrude_region_transform`, `game`, `face_feature`, `prismatic_fillet`, `fillet_edges`, `inset_region`, `extrude_region`, `fillet_network`, `profile_offset_miter`, `profile_offset_joined`, `profile_offset_band`, `profile_offset`, `profile_extrude_draft`, `profile_extrude_stepped`, `profile_hollow`, `hollow_extrude`, `closed_sweep`, `chamfer_network`, `deform`, `mirror`, `plane_trim`, `extrude_section`, `stitch_boundary_loops`, `cap_boundary_region`, `mirror_weld`, `linear_array`, `radial_array`, `closed_path_feature`, `edge_flange`, `feature_pattern`, `raised_profile`, `pocket_finish`, `path_feature`, `profile_pocket`, `integrated_panel_seat`, `panel_seat`, `fitted_panel`, `shell_finish`, `shell_holed_sheet`, `surface_attach`, `curve_repeat`, `path_repeat_resource`, `path_deform_resource`, `curve_repeat_resource`, `subdivide`, `subdivide_semi_sharp`, `opening_rim`, `shaped_opening_rim`, `edited_opening_rim`, `prismatic_bevel`, `connected_bevel`, `rounded_bevel`, `local_bevel`, `surface_region`, `surface_cut`, `conform_surface`, `conform`, `loop_cut`, `edge_slide`, `curved_loop_cut_reprofile`, `curved_edge_slide`, `dissolve_edges`, `bevel_profile`, `set_quad_diagonal`, `set_face_shading`, `sweep`, `revolve`, `extrude_profile`, `inset`, `extrude`, `bevel`, `bevel_edges`, `set_material`, `set_edge_attributes`, `set_corner_uvs`, `transform`, `delete_faces` at line 1 column 51548"
+          },
+          "native_reopen_exact": true
+        }
+      ],
+      "routes": [
+        {
+          "direct": false,
+          "preservation": {
+            "original_vertex_ids": 16,
+            "whole_face_ids_fields": 8,
+            "whole_edge_records_endpoint_order": 24
+          },
+          "two_piece_reference": true,
+          "caps_excluded": true,
+          "measurement": {
+            "center": "1",
+            "physical_width": "5/8",
+            "source_height": "2",
+            "halves": {
+              "negative": {
+                "volume": "32103435/8388608",
+                "signed_projected_cap_area": "724183/131072",
+                "faces": 44,
+                "triangles": 48,
+                "cut_vertices": 16,
+                "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+                "constructed_h": "39/64"
+              },
+              "positive": {
+                "volume": "16331211/8388608",
+                "signed_projected_cap_area": "-496983/131072",
+                "faces": 44,
+                "triangles": 48,
+                "cut_vertices": 16,
+                "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+                "constructed_h": "89/64"
+              }
+            },
+            "physical_gap": "5/8",
+            "retained_volume": "24217323/4194304",
+            "discarded_volume": "45574975/12582912",
+            "source_volume": "451/48",
+            "original_surface_names_exclude_caps": true,
+            "varying_uv1_and_rgba": true,
+            "rays": [
+              {
+                "physical_half": "negative",
+                "x": "0",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "negative",
+                "x": "7/8",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "negative",
+                "x": "1/2",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "0",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "7/8",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "1/2",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              }
+            ]
+          }
+        },
+        {
+          "direct": true,
+          "preservation": {
+            "original_vertex_ids": 16,
+            "whole_face_ids_fields": 8,
+            "whole_edge_records_endpoint_order": 24
+          },
+          "two_piece_reference": true,
+          "caps_excluded": true,
+          "measurement": {
+            "center": "1",
+            "physical_width": "5/8",
+            "source_height": "2",
+            "halves": {
+              "negative": {
+                "volume": "32103435/8388608",
+                "signed_projected_cap_area": "724183/131072",
+                "faces": 44,
+                "triangles": 48,
+                "cut_vertices": 16,
+                "physical_triangles_sha256": "024d469c516ed0e7d170fc0978da3b6d12ef1b694f91f0181c4836408b75c3b0",
+                "constructed_h": "39/64"
+              },
+              "positive": {
+                "volume": "16331211/8388608",
+                "signed_projected_cap_area": "-496983/131072",
+                "faces": 44,
+                "triangles": 48,
+                "cut_vertices": 16,
+                "physical_triangles_sha256": "8df7450a5ec83a341cf557aff4969b9158d4da6564d1246aa68a9aed11000660",
+                "constructed_h": "89/64"
+              }
+            },
+            "physical_gap": "5/8",
+            "retained_volume": "24217323/4194304",
+            "discarded_volume": "45574975/12582912",
+            "source_volume": "451/48",
+            "original_surface_names_exclude_caps": true,
+            "varying_uv1_and_rgba": true,
+            "rays": [
+              {
+                "physical_half": "negative",
+                "x": "0",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "negative",
+                "x": "7/8",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "negative",
+                "x": "1/2",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "0",
+                "cap_hit": false,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "7/8",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              },
+              {
+                "physical_half": "positive",
+                "x": "1/2",
+                "cap_hit": true,
+                "source_inner_wall_hit": false
+              }
+            ]
+          }
+        }
+      ],
+      "asset": {
+        "native_reopen_exact": true,
+        "old_reader": {
+          "rejected": true,
+          "diagnostic": "unknown variant `parting_cut`, expected one of `quad_patch_replace`, `bevel_quad_chain`, `insert_quad_chain_stations`, `quad_detail_graph`, `quad_profile_graph`, `quad_profile_network`, `quad_profile_network_refined`, `quad_profile_network_blended`, `quad_profile_network_extended`, `terrain_corridor`, `terrain_earthwork`, `retaining_wall`, `terrain_grade`, `terrain_footprint`, `terrain_network`, `terrain_strip`, `surface_profile_paths`, `surface_profile_paths_finished`, `surface_profile_network`, `quad_profile_network_curved`, `bevel_quad_route`, `bevel_quad_chains_connected`, `bevel_quad_chain_terminated`, `bevel_quad_chain_controlled`, `bevel_quad_corner`, `inset_surface_region`, `inset_curved_region`, `quad_region_inset`, `quad_inset_band`, `solved_partial_quad_strip_remove`, `solved_quad_strip_insert`, `profile_quad_row`, `edge_path_sweep`, `solved_partial_quad_strip_insert`, `partial_quad_strip_insert`, `partial_quad_strip_remove`, `quad_strip_remove`, `surface_offset_band`, `irregular_quad_fill`, `adaptive_quad_bridge`, `profile_junction_patch`, `dimensional_profile_junction`, `boundary_blending_rows`, `boundary_row_control`, `tangent_junction_patch`, `generated_pole_patch`, `controlled_shoulder_transition`, `guided_irregular_quad_fill`, `remesh_density`, `volume_arap`, `surface_trace`, `curve_sculpt`, `arap_deform`, `subdivision_directional_handles`, `subdivision_joint_fit`, `subdivision_constrained_fair`, `subdivision_curve_brush`, `subdivision_contour_spacing`, `subdivision_frame_fit`, `subdivision_view_contour_fit`, `subdivision_surface_handles`, `subdivision_contour_fit`, `subdivision_patch_fit`, `subdivision_patch_fair`, `subdivision_crease_fair`, `solved_quad_junction`, `quad_junction`, `retopo_strip`, `retopo_bridge`, `retopo_patch`, `remesh_triangles`, `character_shape`, `quad_pole_route`, `quad_pole_relocate`, `quad_rotate_edge`, `retopo_extrude_quad`, `retopo_relax`, `tapered_profile_bevel`, `quad_transition_bridge`, `quad_resample_boundary`, `offset_surface_edge_loop`, `variable_profile_bevel`, `directional_quad_shell`, `quad_shell`, `surface_matched_bridge`, `surface_matched_fill`, `branch_surface`, `attached_chain_loft`, `attached_loft`, `nonplanar_quad_fill`, `variable_shell`, `angled_profile_bevel`, `custom_profile_bevel`, `guided_quad_fill`, `extrude_along_curve`, `offset_edge_chain`, `offset_internal_edge_loop`, `resample_boundary`, `curved_bridge`, `surface_wireframe`, `offset_edge_loop`, `wireframe`, `rounded_bevel_vertices`, `spherize`, `shrink_fatten`, `circularize_loop`, `fit_patch_boundary`, `fit_loop_curve`, `fit_edge_chain`, `space_loop`, `spin_extrude`, `triangulate_faces`, `triangles_to_quads`, `vertex_slide`, `rip_edges`, `rip_vertices`, `dissolve_vertices`, `dissolve_edges_region`, `dissolve_faces`, `knife_surface_path`, `cut_surface_loop`, `knife_path`, `knife_vertex_path`, `connect_vertex_path`, `subdivide_faces`, `subdivide_surface_faces`, `inset_faces_individual`, `extrude_faces_individual`, `split_surface_edges`, `split_edges`, `merge_vertices`, `collapse_edge_to`, `rotate_triangle_edge`, `bevel_vertices`, `extrude_edges`, `extrude_normal_region`, `extrude_curved_region`, `extrude_region_transform`, `game`, `face_feature`, `prismatic_fillet`, `fillet_edges`, `inset_region`, `extrude_region`, `fillet_network`, `profile_offset_miter`, `profile_offset_joined`, `profile_offset_band`, `profile_offset`, `profile_extrude_draft`, `profile_extrude_stepped`, `profile_hollow`, `hollow_extrude`, `closed_sweep`, `chamfer_network`, `deform`, `mirror`, `plane_trim`, `extrude_section`, `stitch_boundary_loops`, `cap_boundary_region`, `mirror_weld`, `linear_array`, `radial_array`, `closed_path_feature`, `edge_flange`, `feature_pattern`, `raised_profile`, `pocket_finish`, `path_feature`, `profile_pocket`, `integrated_panel_seat`, `panel_seat`, `fitted_panel`, `shell_finish`, `shell_holed_sheet`, `surface_attach`, `curve_repeat`, `path_repeat_resource`, `path_deform_resource`, `curve_repeat_resource`, `subdivide`, `subdivide_semi_sharp`, `opening_rim`, `shaped_opening_rim`, `edited_opening_rim`, `prismatic_bevel`, `connected_bevel`, `rounded_bevel`, `local_bevel`, `surface_region`, `surface_cut`, `conform_surface`, `conform`, `loop_cut`, `edge_slide`, `curved_loop_cut_reprofile`, `curved_edge_slide`, `dissolve_edges`, `bevel_profile`, `set_quad_diagonal`, `set_face_shading`, `sweep`, `revolve`, `extrude_profile`, `inset`, `extrude`, `bevel`, `bevel_edges`, `set_material`, `set_edge_attributes`, `set_corner_uvs`, `transform`, `delete_faces` at line 1 column 966858"
+        }
+      }
+    }
+  },
+  "cpu_gpu_pairs": [
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2456,
+      "vertices": 48,
+      "faces": 88,
+      "edges": 136,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2456,
+      "vertices": 48,
+      "faces": 88,
+      "edges": 136,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2456,
+      "vertices": 48,
+      "faces": 88,
+      "edges": 136,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2456,
+      "vertices": 48,
+      "faces": 88,
+      "edges": 136,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2456,
+      "vertices": 48,
+      "faces": 88,
+      "edges": 136,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2456,
+      "vertices": 48,
+      "faces": 88,
+      "edges": 136,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2456,
+      "vertices": 48,
+      "faces": 88,
+      "edges": 136,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2456,
+      "vertices": 48,
+      "faces": 88,
+      "edges": 136,
+      "passed": true
+    }
+  ]
+}

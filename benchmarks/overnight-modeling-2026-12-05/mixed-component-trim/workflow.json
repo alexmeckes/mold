@@ -1,0 +1,128 @@
+{
+  "status": "passed",
+  "timings": false,
+  "binary_sha256": "8a9e6390d35a8e8ec8dee3e1016aa6ae9c6e13c51d67f87498cae9c5f41a271b",
+  "fixture_sha256": "fedb21212421d29480f59bf499e27713ba5c94509ff5d742e213b4757c321bc8",
+  "frozen_source_program_sha256": "57206ab5eb085ac5bd8567a96c211ef544a6b204365dcdbf50876af981928490",
+  "frozen_source_mesh_sha256": "2f6fc3bd00a28cb798f2be7e147dfb84009def9f259a523d957d955f9dcb6685",
+  "executors": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "selection": {
+        "frozen_source_exact": true,
+        "source_triangles": 96,
+        "published_private_queries_unchanged": true,
+        "protected_original_ids_and_all_records_exact": true,
+        "selected_ngons_rejected": true,
+        "expected_volume": "229163/16384",
+        "actual_volume": 13.98699960922062,
+        "native_reopen_exact": true
+      },
+      "direct": {
+        "frozen_source_exact": true,
+        "source_triangles": 96,
+        "published_private_queries_unchanged": true,
+        "protected_original_ids_and_all_records_exact": true,
+        "selected_ngons_rejected": true,
+        "expected_volume": "229163/16384",
+        "actual_volume": 13.98699960922062,
+        "native_reopen_exact": true
+      },
+      "program": {
+        "poses": [
+          {
+            "plane_height": 1.125,
+            "expected_volume": "229163/16384",
+            "actual_volume": 13.98699960922062
+          },
+          {
+            "plane_height": 1.5,
+            "expected_volume": "279059/16384",
+            "actual_volume": 17.03240967627704
+          }
+        ],
+        "protected_bijection_and_fields_exact": true,
+        "preview_private": true,
+        "replay_preserved": true,
+        "zero_error_atomic": true,
+        "ordinary_and_embedded_native_exact": true
+      }
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "selection": {
+        "frozen_source_exact": true,
+        "source_triangles": 96,
+        "published_private_queries_unchanged": true,
+        "protected_original_ids_and_all_records_exact": true,
+        "selected_ngons_rejected": true,
+        "expected_volume": "229163/16384",
+        "actual_volume": 13.98699960922062,
+        "native_reopen_exact": true
+      },
+      "direct": {
+        "frozen_source_exact": true,
+        "source_triangles": 96,
+        "published_private_queries_unchanged": true,
+        "protected_original_ids_and_all_records_exact": true,
+        "selected_ngons_rejected": true,
+        "expected_volume": "229163/16384",
+        "actual_volume": 13.98699960922062,
+        "native_reopen_exact": true
+      },
+      "program": {
+        "poses": [
+          {
+            "plane_height": 1.125,
+            "expected_volume": "229163/16384",
+            "actual_volume": 13.98699960922062
+          },
+          {
+            "plane_height": 1.5,
+            "expected_volume": "279059/16384",
+            "actual_volume": 17.03240967627704
+          }
+        ],
+        "protected_bijection_and_fields_exact": true,
+        "preview_private": true,
+        "replay_preserved": true,
+        "zero_error_atomic": true,
+        "ordinary_and_embedded_native_exact": true
+      }
+    }
+  },
+  "cpu_gpu_pairs": [
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2912,
+      "vertices": 64,
+      "faces": 98,
+      "edges": 160,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2912,
+      "vertices": 64,
+      "faces": 98,
+      "edges": 160,
+      "passed": true
+    },
+    {
+      "comparison": "declared_f32_fields_bit_exact; all_other_fields_type_and_value_exact",
+      "f32_scalars": 2624,
+      "vertices": 64,
+      "faces": 98,
+      "edges": 160,
+      "passed": true
+    }
+  ]
+}

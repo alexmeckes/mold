@@ -1,0 +1,567 @@
+{
+  "version": 1,
+  "parameters": {
+    "wall_height": {
+      "value": 3,
+      "min": 2.8,
+      "max": 3.6
+    }
+  },
+  "steps": [
+    {
+      "name": "wall_outline",
+      "action": {
+        "kind": "profile",
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              -2.5,
+              0
+            ],
+            [
+              -1.7,
+              0
+            ],
+            [
+              -1.7,
+              2.1
+            ],
+            [
+              -0.7,
+              2.1
+            ],
+            [
+              -0.7,
+              0
+            ],
+            [
+              2.5,
+              0
+            ],
+            [
+              2.5,
+              {
+                "parameter": "wall_height"
+              }
+            ],
+            [
+              -2.5,
+              {
+                "parameter": "wall_height"
+              }
+            ]
+          ]
+        },
+        "holes": [
+          {
+            "name": "window",
+            "shape": {
+              "kind": "polygon",
+              "points": [
+                [
+                  0.6,
+                  1
+                ],
+                [
+                  0.6,
+                  2.1
+                ],
+                [
+                  1.8,
+                  2.1
+                ],
+                [
+                  1.8,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "wall_solid",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "wall_outline",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "extrude_profile",
+          "height": 0.24
+        }
+      }
+    },
+    {
+      "name": "wall_upright",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_vertices",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 24,
+          "max_count": 24
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "wall_part",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 14,
+          "max_count": 14
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "door_leaf",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            0.9,
+            0.1,
+            2
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          14.8,
+          -0.13,
+          1.05
+        ],
+        "material": 1
+      }
+    },
+    {
+      "name": "door_panel_border",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                14.34,
+                -0.181,
+                0.04
+              ],
+              "max": [
+                15.26,
+                -0.179,
+                2.06
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "inset",
+          "distance": 0.1
+        }
+      }
+    },
+    {
+      "name": "door_panel_recess",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "door_panel_border",
+            "role": "cap"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "extrude",
+          "offset": [
+            0,
+            0.025,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "door_part",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 1
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 14,
+          "max_count": 14
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "door_left_jamb",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            0.1,
+            0.1,
+            2.16
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          30.25,
+          -0.27,
+          1.08
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "door_right_jamb",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            0.1,
+            0.1,
+            2.16
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          47.35,
+          -0.27,
+          1.08
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "door_header",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            1.2,
+            0.1,
+            0.12
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          62.8,
+          -0.27,
+          2.16
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "door_handle",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            0.055,
+            0.1,
+            0.12
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          79.13,
+          -0.225,
+          1.02
+        ],
+        "material": 3
+      }
+    },
+    {
+      "name": "window_left_jamb",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            0.08,
+            0.1,
+            1.1
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          96.56,
+          -0.27,
+          1.55
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "window_right_jamb",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            0.08,
+            0.1,
+            1.1
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          113.84,
+          -0.27,
+          1.55
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "window_mullion",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            0.08,
+            0.1,
+            1.1
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          129.2,
+          -0.27,
+          1.55
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "window_top",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            1.36,
+            0.1,
+            0.08
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          145.2,
+          -0.27,
+          2.14
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "window_bottom",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            1.36,
+            0.1,
+            0.08
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          161.2,
+          -0.27,
+          0.96
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "window_sill",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            1.48,
+            0.42,
+            0.1
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          177.2,
+          -0.25,
+          0.9
+        ],
+        "material": 4
+      }
+    },
+    {
+      "name": "cornice",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            5.12,
+            0.36,
+            0.12
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          192,
+          -0.12,
+          {
+            "parameter": "wall_height",
+            "offset": -0.06
+          }
+        ],
+        "material": 4
+      }
+    }
+  ]
+}

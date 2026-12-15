@@ -6,7 +6,7 @@ license.workspace = true
 [dependencies]
 schemars.workspace = true
 mesh-model = { path = "../mesh-model" }
-serde.workspace = true
+serde = { workspace = true, features = ["rc"] }
 serde_json.workspace = true
 thiserror.workspace = true
 getrandom = "0.3"

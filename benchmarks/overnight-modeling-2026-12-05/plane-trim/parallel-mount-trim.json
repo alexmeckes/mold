@@ -1,0 +1,34 @@
+{
+  "explicit-reference/negative": {
+    "exact_cap_projected_area": "2079/256",
+    "authored_coordinate_limit": 0.0,
+    "active_height": 0.5,
+    "expected_volume": 4.310546875,
+    "actual_volume": 4.310546875000001,
+    "opposite_executor_recovery": true
+  },
+  "explicit-reference/positive": {
+    "exact_cap_projected_area": "-2079/256",
+    "authored_coordinate_limit": 0.0,
+    "active_height": 1.5,
+    "expected_volume": 12.431640625,
+    "actual_volume": 12.431640625,
+    "opposite_executor_recovery": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation/negative": {
+    "exact_cap_projected_area": "2079/256",
+    "authored_coordinate_limit": 0.0,
+    "active_height": 0.5,
+    "expected_volume": 4.310546875,
+    "actual_volume": 4.310546875000001,
+    "opposite_executor_recovery": true
+  },
+  "wgpu recipe construction + CPU logical planning/validation/positive": {
+    "exact_cap_projected_area": "-2079/256",
+    "authored_coordinate_limit": 0.0,
+    "active_height": 1.5,
+    "expected_volume": 12.431640625,
+    "actual_volume": 12.431640625,
+    "opposite_executor_recovery": true
+  }
+}

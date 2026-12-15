@@ -1,0 +1,36 @@
+{
+  "kind": "Three disclosed full build and withheld-edit pairs. One motivates the change, two test transfer to other families.",
+  "order": {
+    "order": [
+      {
+        "case": "c03",
+        "suite": "confirmation-v6",
+        "first_tool": "kernel"
+      },
+      {
+        "case": "c05",
+        "suite": "confirmation-v3",
+        "first_tool": "blender"
+      },
+      {
+        "case": "c01",
+        "suite": "confirmation-v5",
+        "first_tool": "kernel"
+      }
+    ]
+  },
+  "rule": "No new held-out batch unless all 12 stages pass, all three kernel pairs win and median paired total time is at least 25% lower. Report all three once regardless of outcome. Same frozen candidate, independent physical grades and native reviews; matched Sol 6.1 medium CPU reference vs native Blender 5.1.1.",
+  "files": {
+    "confirmation-v6/cases/c03/brief.md": "9d996985b811276ebe1b8b70c653227f6c512db55c2b010c14e0611ff2c83430",
+    "confirmation-v6/cases/c03/revision.md": "af8afd39de3ca54d85256e65a74a0bf34e8f8015cebd8f3230f3fc7c1b0b8baa",
+    "confirmation-v3/cases/c05/brief.md": "9b490db71ff21696921554fbed45825256f0de2936c95941870ac78e779c08c5",
+    "confirmation-v3/cases/c05/revision.md": "bd2d70d84d573c5568867eaae51839ad0d78997c4d02fcc020f8fac7c8fb2986",
+    "confirmation-v5/cases/c01/brief.md": "b5b6bd32d77978340368a3298f858f910d690f7d508d3175e5b439ddf69abd4e",
+    "confirmation-v5/cases/c01/revision.md": "d62933e4cfdf06ec03892197c3f969c6b6dfbcf3f94e5d5208cd29c50f6144ac"
+  },
+  "grader_sha256": {
+    "confirmation-v6": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+    "confirmation-v3": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+    "confirmation-v5": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9"
+  }
+}

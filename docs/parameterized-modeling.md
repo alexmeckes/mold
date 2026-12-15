@@ -178,3 +178,34 @@ python3 artifacts/program-revision/driver.py
 The driver refuses to overwrite an existing report. Archive previous output before
 recording another run. Retained commands/responses can be inspected without rerunning.
 HTML exports are inspection snapshots; subsequent edits use the JSON API.
+
+## Retained separable height grids
+
+`describe_operation` with `separable_height_grid` describes an ordinary Program-only
+constructor. Its action envelope is `{ "kind": "separable_height_grid", "params": ... }`.
+The required controls are `x`, `y`, `f`, `g`, `base`, `bottom`,
+`coordinate_bound`, `max_rounding_error` and `material`. Every continuous control
+accepts a Scalar. Each axis has 2..33 strictly increasing finite stations, with
+`f` matching `x` and `g` matching `y`. At station `(i,j)` the absolute upper Z is
+computed in authored f64 as `(base + f[i]) + g[j]`, in that order, and must be
+strictly above `bottom`.
+
+The constructor lowers to the ordinary `indexed_surface` planner. Bottom then top
+vertices use row-major XY order; each cell has one bottom and one top quad and the
+outside perimeter has outward vertical quads. Native represented f32 polygon
+planarity, precision, nondegeneracy, contact and resource checks still apply.
+No rounding or diagonal substitution repairs a rejected recipe. The named face
+roles are `<step>.group_top`, `<step>.group_bottom`, and `<step>.group_walls`;
+vertex roles are `<step>.vertices.group_top` and `<step>.vertices.group_bottom`.
+Parameter edits regenerate these roles and require fresh references.
+
+Native files require `separable_height_grid_v1`, including uses in body/Boolean
+operands and retained history or request receipts. Older binaries reject these
+files. A separately attached dimension descriptor may also use kind
+`separable_height_grid`; the attachment remains bounded, checksum-covered data,
+independent of the editable program, with SDK policy validation and revision stamps.
+
+[Plane-capped profiles](plane-capped-profiles.md) retain arbitrary simple concave
+XY outlines and up to eight named polygon holes between two affine height planes.
+Discover the separate ordinary `plane_capped_profile` Program action for its
+winding, precision, named outputs and exact authored-loop contract.

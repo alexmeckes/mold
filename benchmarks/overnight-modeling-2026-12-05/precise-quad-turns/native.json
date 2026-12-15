@@ -1,0 +1,135 @@
+{
+  "executor": "explicit-reference",
+  "warmup_pairs": 1,
+  "pairs": 7,
+  "release_sha256": [
+    "d6779f568be7cd917dc3684bf8d0f7e59087290a776aa09f767c4d9a74239385",
+    "292356bd8b20ed93cc42d671f329136686f0d03d11b9f5695009d10352c2da95"
+  ],
+  "cases": {
+    "old": {
+      "fixture_sha256": "a1f3137968c6ba623a1231a7adb49ba2594ef08b0884d888bd93a5d2ab94d0c7",
+      "fixture_bytes": 12820241,
+      "writer_sha256": "a1f3137968c6ba623a1231a7adb49ba2594ef08b0884d888bd93a5d2ab94d0c7",
+      "retained_archive": "artifacts/precise-surface-solids/checks/legacy/old.precise.json.gz",
+      "history_entries": 1,
+      "retained_requests": 1,
+      "physical_faces": 1023,
+      "control_sha256": "2acc12548908334f6ec6b667e4f8de379598d953046c54d9663d91b32e208ff4",
+      "samples_ms": {
+        "load": [
+          [
+            85.039584,
+            84.698917,
+            94.64525,
+            87.051417,
+            86.016625,
+            90.192541,
+            88.069833
+          ],
+          [
+            74.754292,
+            76.0645,
+            76.645666,
+            77.366625,
+            76.749417,
+            76.650917,
+            75.923792
+          ]
+        ],
+        "save": [
+          [
+            122.849542,
+            122.265875,
+            121.559917,
+            120.500291,
+            119.697125,
+            121.336625,
+            122.808041
+          ],
+          [
+            115.100583,
+            111.192209,
+            114.3215,
+            112.155625,
+            113.348458,
+            113.122,
+            111.18125
+          ]
+        ]
+      },
+      "median_ms": {
+        "load": [
+          87.051417,
+          76.645666
+        ],
+        "save": [
+          121.559917,
+          113.122
+        ]
+      }
+    },
+    "canopy": {
+      "fixture_sha256": "788a68417d050932661213a2b7c811a3e0fdb615d5e7f974a9387bec7b2618fb",
+      "fixture_bytes": 9412865,
+      "writer_sha256": "788a68417d050932661213a2b7c811a3e0fdb615d5e7f974a9387bec7b2618fb",
+      "retained_archive": "artifacts/precise-feature-stack/canopy/reference/returned/canopy.precise.json.gz",
+      "history_entries": 3,
+      "retained_requests": 3,
+      "physical_faces": 90,
+      "control_sha256": "1494060a32d7bae07c4fa6e156d6e44105c699efd41879a0fd366f456758df41",
+      "samples_ms": {
+        "load": [
+          [
+            129.117125,
+            128.827916,
+            126.760208,
+            130.355834,
+            129.233792,
+            130.796167,
+            125.071042
+          ],
+          [
+            107.927042,
+            109.139417,
+            106.955625,
+            123.207084,
+            105.448667,
+            107.096,
+            106.050208
+          ]
+        ],
+        "save": [
+          [
+            159.992917,
+            156.558291,
+            161.552208,
+            161.478166,
+            156.621959,
+            158.049625,
+            156.5945
+          ],
+          [
+            138.475125,
+            137.453375,
+            134.8835,
+            139.973583,
+            136.082375,
+            134.345875,
+            139.258166
+          ]
+        ]
+      },
+      "median_ms": {
+        "load": [
+          129.117125,
+          107.096
+        ],
+        "save": [
+          158.049625,
+          137.453375
+        ]
+      }
+    }
+  }
+}

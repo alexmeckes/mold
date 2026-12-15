@@ -1,0 +1,138 @@
+{
+  "('explicit-reference', (False, False))": {
+    "center": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 0
+    },
+    "offset": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 0
+    },
+    "roundtrip": true
+  },
+  "('explicit-reference', (True, False))": {
+    "center": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 76
+    },
+    "offset": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 76
+    },
+    "roundtrip": true
+  },
+  "('explicit-reference', (False, True))": {
+    "center": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 20
+    },
+    "offset": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 20
+    },
+    "roundtrip": true
+  },
+  "('explicit-reference', (True, True))": {
+    "center": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 96
+    },
+    "offset": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 96
+    },
+    "roundtrip": true
+  },
+  "('wgpu recipe construction + CPU logical planning/validation', (False, False))": {
+    "center": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 0
+    },
+    "offset": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 0
+    },
+    "roundtrip": true
+  },
+  "('wgpu recipe construction + CPU logical planning/validation', (True, False))": {
+    "center": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 76
+    },
+    "offset": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 76
+    },
+    "roundtrip": true
+  },
+  "('wgpu recipe construction + CPU logical planning/validation', (False, True))": {
+    "center": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 20
+    },
+    "offset": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 20
+    },
+    "roundtrip": true
+  },
+  "('wgpu recipe construction + CPU logical planning/validation', (True, True))": {
+    "center": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 96
+    },
+    "offset": {
+      "volume": 44,
+      "pocket_depth": 1,
+      "cut_faces": 5,
+      "plate_faces": 17,
+      "uv1_corners_checked": 96
+    },
+    "roundtrip": true
+  }
+}

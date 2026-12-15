@@ -134,3 +134,18 @@ fn multiple_parts_remap_all_binary_and_texture_indices() {
         j["meshes"][1]["primitives"][0]["attributes"]["POSITION"]
     );
 }
+
+#[test]
+fn public_assembly_export_validates_untrusted_mesh_before_export_options() {
+    let mut output = output();
+    let part = output.parts.get_mut("wall").unwrap();
+    part.mesh.vertices.values_mut().next().unwrap()[0] = f32::NAN;
+    let options = Options {
+        pivot: [1., 0., 0.],
+        ..Default::default()
+    };
+    let error = game::assembly_export::glb(&output, &options)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("nonfinite position"), "{error}");
+}

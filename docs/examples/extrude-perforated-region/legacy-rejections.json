@@ -1,0 +1,121 @@
+[
+  {
+    "diagnostic": {
+      "code": "unsupported_operation",
+      "condition": "quad junction must retain exactly one oriented disk boundary",
+      "operation": {
+        "kind": "extrude_curved_region",
+        "parameters": {
+          "faces": [
+            73,
+            74,
+            75,
+            76
+          ],
+          "params": {
+            "direction": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "offset": [
+              0.0,
+              0.0,
+              0.5
+            ],
+            "pivot": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0
+            ],
+            "segments": 1,
+            "tangent": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "twist_degrees": 0.0
+          }
+        }
+      },
+      "operation_index": 0
+    },
+    "error": "operation 0: unsupported operation: quad junction must retain exactly one oriented disk boundary",
+    "ok": false,
+    "revision": 1
+  },
+  {
+    "diagnostic": {
+      "code": "unsupported_operation",
+      "condition": "quad junction must retain exactly one oriented disk boundary",
+      "operation": {
+        "kind": "extrude_normal_region",
+        "parameters": {
+          "faces": [
+            73,
+            74,
+            75,
+            76
+          ],
+          "params": {
+            "distance": 0.5,
+            "segments": 1,
+            "taper": 1.0
+          }
+        }
+      },
+      "operation_index": 0
+    },
+    "error": "operation 0: unsupported operation: quad junction must retain exactly one oriented disk boundary",
+    "ok": false,
+    "revision": 1
+  },
+  {
+    "diagnostic": {
+      "code": "unsupported_operation",
+      "condition": "region requires ordinary faces with one material and shading policy",
+      "operation": {
+        "kind": "extrude_region_transform",
+        "parameters": {
+          "faces": [
+            73,
+            74,
+            75,
+            76
+          ],
+          "params": {
+            "offset": [
+              0.0,
+              0.0,
+              0.5
+            ],
+            "pivot": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0
+            ],
+            "segments": 1,
+            "tangent": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "twist_degrees": 0.0
+          }
+        }
+      },
+      "operation_index": 0
+    },
+    "error": "operation 0: unsupported operation: region requires ordinary faces with one material and shading policy",
+    "ok": false,
+    "revision": 1
+  }
+]

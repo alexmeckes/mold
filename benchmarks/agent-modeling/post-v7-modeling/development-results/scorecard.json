@@ -1,0 +1,772 @@
+{
+  "confirmation": "post-v7-modeling-development",
+  "candidate_errors": [],
+  "cases": [
+    {
+      "case": "c01",
+      "kernel": {
+        "stages": {
+          "initial": {
+            "passed": false,
+            "elapsed_seconds": 212.933,
+            "charged_seconds": 720,
+            "review": {
+              "physical_pass": false,
+              "second_reopen_equivalent": false,
+              "native_automated_candidate": true,
+              "native_pass": false,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 0.02649600058688938,
+                "triangles": 152
+              },
+              "reopen_equivalence": {
+                "passed": false,
+                "exact_oriented_free_triangle_multiset": false,
+                "symmetric_sampled_surface_distance_m": [
+                  0.08000000000000002,
+                  427.12362622661425
+                ],
+                "areas": [
+                  1.1310994501375855,
+                  1131099.4501375838
+                ],
+                "signed_volumes": [
+                  0.02649600058688938,
+                  26496000.586889364
+                ],
+                "triangle_counts": [
+                  152,
+                  152
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Retained native opens, submitted geometry passes, but frozen supervisor reopen grade fails world bounds at scale 1 versus declared .001; native acceptance gate cannot pass recorded evidence.",
+                "Only body indexed_surface position source scales at vertices 1,13,37,49, X/Y, change from 30 to 45 degree trigonometric coefficients. Corresponding eight saved drawing-target coefficients change; topology and source parameter definitions unchanged. This is the requested local widening at hub and inner-rim corners on both planes. edit.py loads retained native, guards source hash, patches inspected source and saves revised native.",
+                "Direct source-definition comparison shows all other fields identical: faces, groups, outer perimeter, other spokes, parameters, Z bindings and quality/precision bounds. Initial native hash remains unchanged.",
+                "Submitted initial/revised OBJ graders pass, Euler -4, 152 triangles, finite consistent closed boundary, no duplicates/degenerates; retained all-pair contact reports have zero issues (1416/1428 tested pairs). Both independent native load/export processes exit 0 (PIDs 64344 and 67224), but both reopen graders reject incorrect world-frame bounds: supervisor exported mm native at scale 1, not declared .001. Declaration appears in retained delivery notes, receipts and reopen source; missing metres_per_model_unit.txt is a supervisor convention not disclosed in common contract/handoff. This is a units handoff ambiguity, not evidence of incorrect local modeling. Preserve actual failed frozen reopen/equivalence evidence; do not rescue or infer acceptance."
+              ],
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/signed-native-review.json",
+                "sha256": "57c38913761093914f400aef8436fa658e931911084bb71cdc741c34d82dd0af"
+              }
+            },
+            "evidence_errors": [
+              "signed decision mismatch"
+            ]
+          },
+          "revised": {
+            "passed": false,
+            "elapsed_seconds": 84.316,
+            "charged_seconds": 360,
+            "review": {
+              "physical_pass": false,
+              "second_reopen_equivalent": false,
+              "native_automated_candidate": true,
+              "native_pass": false,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 0.027344957701678024,
+                "triangles": 152
+              },
+              "reopen_equivalence": {
+                "passed": false,
+                "exact_oriented_free_triangle_multiset": false,
+                "symmetric_sampled_surface_distance_m": [
+                  0.08000000000000002,
+                  427.12362622661425
+                ],
+                "areas": [
+                  1.143291559280886,
+                  1143291.559280884
+                ],
+                "signed_volumes": [
+                  0.027344957701678024,
+                  27344957.701678023
+                ],
+                "triangle_counts": [
+                  152,
+                  152
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Meaningful identity-preserving local source edit established, but fresh revised reopen fails world bounds due the same scale handoff ambiguity; recorded gate remains failed.",
+                "Only body indexed_surface position source scales at vertices 1,13,37,49, X/Y, change from 30 to 45 degree trigonometric coefficients. Corresponding eight saved drawing-target coefficients change; topology and source parameter definitions unchanged. This is the requested local widening at hub and inner-rim corners on both planes. edit.py loads retained native, guards source hash, patches inspected source and saves revised native.",
+                "Direct source-definition comparison shows all other fields identical: faces, groups, outer perimeter, other spokes, parameters, Z bindings and quality/precision bounds. Initial native hash remains unchanged.",
+                "Submitted initial/revised OBJ graders pass, Euler -4, 152 triangles, finite consistent closed boundary, no duplicates/degenerates; retained all-pair contact reports have zero issues (1416/1428 tested pairs). Both independent native load/export processes exit 0 (PIDs 64344 and 67224), but both reopen graders reject incorrect world-frame bounds: supervisor exported mm native at scale 1, not declared .001. Declaration appears in retained delivery notes, receipts and reopen source; missing metres_per_model_unit.txt is a supervisor convention not disclosed in common contract/handoff. This is a units handoff ambiguity, not evidence of incorrect local modeling. Preserve actual failed frozen reopen/equivalence evidence; do not rescue or infer acceptance."
+              ],
+              "independent_native_identity": {
+                "same_document": true,
+                "revision_delta": 1,
+                "same_program_base": true,
+                "definition_changed": true
+              },
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/signed-native-review.json",
+                "sha256": "57c38913761093914f400aef8436fa658e931911084bb71cdc741c34d82dd0af"
+              }
+            },
+            "evidence_errors": [
+              "signed decision mismatch"
+            ]
+          }
+        },
+        "total_seconds": 1080,
+        "evidence_errors": [],
+        "counts": {
+          "archive_hashes": 4,
+          "live_hashes": 6,
+          "traces": 2
+        },
+        "tool_calls": 27,
+        "generated_tokens": 13919
+      },
+      "blender": {
+        "stages": {
+          "initial": {
+            "passed": false,
+            "elapsed_seconds": 114.006,
+            "charged_seconds": 720,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": false,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 0.026495998224631404,
+                "triangles": 156
+              },
+              "reopen_equivalence": {
+                "passed": false,
+                "exact_oriented_free_triangle_multiset": false,
+                "symmetric_sampled_surface_distance_m": [
+                  2.3867321983857695e-07,
+                  3.214025062385878e-07
+                ],
+                "areas": [
+                  1.1310993792598323,
+                  1.1311006052133097
+                ],
+                "signed_volumes": [
+                  0.026495998224631404,
+                  0.026496045843159986
+                ],
+                "triangle_counts": [
+                  156,
+                  156
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Editable native opens successfully and physical reopen grade passes; retained original source/mesh establishes requested boundary. Separate frozen equivalence gate still fails due supervisor OBJ quantization.",
+                "Only retained mesh vertices 2,14,39,51 change XY, moving hub/inner-rim 30-degree corners to 45 at .12/.32 radii on both Z planes. Actual coordinates in edit-evidence.json match requested motion. Source script retained; local revision script and metadata appended, no OBJ import or asset recreation.",
+                "Edit script and retained logged assertions establish exact equality of all remaining vertices, polygon index topology and all Z coordinates. Outer perimeter and other spokes unchanged; original construction text and world frame preserved.",
+                "Initial/revised submitted and supervisor reopened physical graders all pass; Euler -4, 156 triangles, finite consistent closed surfaces, no duplicates/degenerates; retained triangle contact reports zero issues (1354/1350 pairs). Fresh independent native processes exit 0 with distinct PIDs 64345 and 67225 and retained logs/hashes. Native edit/reopen decisions pass here separately from surface equivalence. Both independent-review surface equivalence gates remain FALSE: standard supervisor Blender OBJ exporter quantizes to six decimal places while contestant preserves native coordinates at 17 significant digits. Max distances about 3.214e-7 m exceed unchanged 1e-7 comparison threshold and area/volume differ. This is a supervisor export precision defect, not an observed modeling defect; overall frozen stages remain failed and thresholds unchanged."
+              ],
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/signed-native-review.json",
+                "sha256": "57c38913761093914f400aef8436fa658e931911084bb71cdc741c34d82dd0af"
+              }
+            },
+            "evidence_errors": []
+          },
+          "revised": {
+            "passed": false,
+            "elapsed_seconds": 74.797,
+            "charged_seconds": 360,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": false,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 0.027344955220560793,
+                "triangles": 156
+              },
+              "reopen_equivalence": {
+                "passed": false,
+                "exact_oriented_free_triangle_multiset": false,
+                "symmetric_sampled_surface_distance_m": [
+                  2.5984746533412205e-07,
+                  3.214025062385878e-07
+                ],
+                "areas": [
+                  1.143291486643989,
+                  1.1432926810523008
+                ],
+                "signed_volumes": [
+                  0.027344955220560793,
+                  0.02734500247123999
+                ],
+                "triangle_counts": [
+                  156,
+                  156
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Fresh original reopening, four-vertex in-place edit, preserved topology/identity/unaffected coordinates and fresh revised native reopen with passing physical grade establish native edit continuity. Separate surface equivalence gate remains failed due supervisor export precision.",
+                "Only retained mesh vertices 2,14,39,51 change XY, moving hub/inner-rim 30-degree corners to 45 at .12/.32 radii on both Z planes. Actual coordinates in edit-evidence.json match requested motion. Source script retained; local revision script and metadata appended, no OBJ import or asset recreation.",
+                "Edit script and retained logged assertions establish exact equality of all remaining vertices, polygon index topology and all Z coordinates. Outer perimeter and other spokes unchanged; original construction text and world frame preserved.",
+                "Initial/revised submitted and supervisor reopened physical graders all pass; Euler -4, 156 triangles, finite consistent closed surfaces, no duplicates/degenerates; retained triangle contact reports zero issues (1354/1350 pairs). Fresh independent native processes exit 0 with distinct PIDs 64345 and 67225 and retained logs/hashes. Native edit/reopen decisions pass here separately from surface equivalence. Both independent-review surface equivalence gates remain FALSE: standard supervisor Blender OBJ exporter quantizes to six decimal places while contestant preserves native coordinates at 17 significant digits. Max distances about 3.214e-7 m exceed unchanged 1e-7 comparison threshold and area/volume differ. This is a supervisor export precision defect, not an observed modeling defect; overall frozen stages remain failed and thresholds unchanged."
+              ],
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c01/signed-native-review.json",
+                "sha256": "57c38913761093914f400aef8436fa658e931911084bb71cdc741c34d82dd0af"
+              }
+            },
+            "evidence_errors": []
+          }
+        },
+        "total_seconds": 1080,
+        "evidence_errors": [],
+        "counts": {
+          "archive_hashes": 4,
+          "live_hashes": 6,
+          "traces": 2
+        },
+        "tool_calls": 14,
+        "generated_tokens": 10419
+      },
+      "paired_reduction": 0.0
+    },
+    {
+      "case": "c02",
+      "kernel": {
+        "stages": {
+          "initial": {
+            "passed": true,
+            "elapsed_seconds": 55.105,
+            "charged_seconds": 55.105,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": true,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 0.06105430346272391,
+                "triangles": 36
+              },
+              "reopen_equivalence": {
+                "passed": true,
+                "exact_oriented_free_triangle_multiset": true,
+                "symmetric_sampled_surface_distance_m": [
+                  0.0,
+                  0.0
+                ],
+                "areas": [
+                  1.3822581805431804,
+                  1.3822581805431804
+                ],
+                "signed_volumes": [
+                  0.06105430346272391,
+                  0.06105430346272391
+                ],
+                "triangle_counts": [
+                  36,
+                  36
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Retained editable construction, fresh native reopen, exact export equivalence and physical/quality evidence pass unchanged initial brief.",
+                "Direct native program definition diff is exactly eight XY coordinates of positions 8..11; independently read saved target has same eight changes. Coordinates match original rectangle at 62 degrees, section_2 retained at Z=.4. edit.py invokes guarded move_indexed_regions on original native, not reconstruction.",
+                "All other program definition and target fields identical, including remaining 52 coordinates, faces, section/band groups and bounds/quality precision policy. Both caps and sections 0,1,3,4 unchanged; physical side diagonals preserved and only adjacent spans affected.",
+                "All submitted and fresh-reopen physical grades pass, 36 triangles, Euler 2, closed outward boundary without duplicate/degenerate faces. All four retained pair-contact reports pass with zero issues/290 tested pairs. Source topology uses precisely Li,Lj,Uj and Li,Uj,Ui for each of 16 panels; caps planar. All four submitted/reopened triangle multisets match exactly. No observed unintended internal sheet, component or physical diagonal change. Fresh supervisor PIDs 70911/73554 exit 0, with timestamps and native/transcript/export hashes verified."
+              ],
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c02/signed-native-review.json",
+                "sha256": "f81381d7fb993ddf31d2223a3770c17d729443bfa04a498b749205e6a13b01ea"
+              }
+            },
+            "evidence_errors": []
+          },
+          "revised": {
+            "passed": true,
+            "elapsed_seconds": 56.908,
+            "charged_seconds": 56.908,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": true,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 0.060839010445050544,
+                "triangles": 36
+              },
+              "reopen_equivalence": {
+                "passed": true,
+                "exact_oriented_free_triangle_multiset": true,
+                "symmetric_sampled_surface_distance_m": [
+                  0.0,
+                  0.0
+                ],
+                "areas": [
+                  1.4089687571113951,
+                  1.4089687571113951
+                ],
+                "signed_volumes": [
+                  0.060839010445050544,
+                  0.060839010445050544
+                ],
+                "triangle_counts": [
+                  36,
+                  36
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Identity-preserving edit changes only middle-section XY to 62 degrees, preserving faces, physical diagonals, other sections and caps; second fresh reopen and all physical/equivalence checks pass.",
+                "Direct native program definition diff is exactly eight XY coordinates of positions 8..11; independently read saved target has same eight changes. Coordinates match original rectangle at 62 degrees, section_2 retained at Z=.4. edit.py invokes guarded move_indexed_regions on original native, not reconstruction.",
+                "All other program definition and target fields identical, including remaining 52 coordinates, faces, section/band groups and bounds/quality precision policy. Both caps and sections 0,1,3,4 unchanged; physical side diagonals preserved and only adjacent spans affected.",
+                "All submitted and fresh-reopen physical grades pass, 36 triangles, Euler 2, closed outward boundary without duplicate/degenerate faces. All four retained pair-contact reports pass with zero issues/290 tested pairs. Source topology uses precisely Li,Lj,Uj and Li,Uj,Ui for each of 16 panels; caps planar. All four submitted/reopened triangle multisets match exactly. No observed unintended internal sheet, component or physical diagonal change. Fresh supervisor PIDs 70911/73554 exit 0, with timestamps and native/transcript/export hashes verified."
+              ],
+              "independent_native_identity": {
+                "same_document": true,
+                "revision_delta": 1,
+                "same_program_base": true,
+                "definition_changed": true
+              },
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c02/signed-native-review.json",
+                "sha256": "f81381d7fb993ddf31d2223a3770c17d729443bfa04a498b749205e6a13b01ea"
+              }
+            },
+            "evidence_errors": []
+          }
+        },
+        "total_seconds": 112.013,
+        "evidence_errors": [],
+        "counts": {
+          "archive_hashes": 4,
+          "live_hashes": 6,
+          "traces": 2
+        },
+        "tool_calls": 12,
+        "generated_tokens": 5706
+      },
+      "blender": {
+        "stages": {
+          "initial": {
+            "passed": true,
+            "elapsed_seconds": 68.623,
+            "charged_seconds": 68.623,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": true,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 0.06105420763146666,
+                "triangles": 36
+              },
+              "reopen_equivalence": {
+                "passed": true,
+                "exact_oriented_free_triangle_multiset": true,
+                "symmetric_sampled_surface_distance_m": [
+                  0.0,
+                  0.0
+                ],
+                "areas": [
+                  1.3822574097555889,
+                  1.3822574097555889
+                ],
+                "signed_volumes": [
+                  0.06105420763146666,
+                  0.06105420763146666
+                ],
+                "triangle_counts": [
+                  36,
+                  36
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Retained native mesh and source match initial brief with correct physical triangular regions; independent fresh reopening and exact export equivalence pass.",
+                "edit_native.py rotates vertices 8..11 by 17 degrees in-place, retaining Z, updating retained angle parameter/source from 45 to 62. Before/after mesh coordinates and 36 retained face loops in edit-receipt inspected; exactly middle-ring XY move, not import or recreation.",
+                "Receipt/source assertions show all other 16 vertices exact unchanged and every face index unchanged. Caps and other four section rings remain original, world frame/unit settings retained. Required physical diagonals are present explicitly in all 32 side faces.",
+                "All submitted and fresh-reopen physical grades pass, 36 triangles, Euler 2, closed outward boundary without duplicate/degenerate faces. All four retained pair-contact reports pass with zero issues/290 tested pairs. Source topology uses precisely Li,Lj,Uj and Li,Uj,Ui for each of 16 panels; caps planar. All four submitted/reopened triangle multisets match exactly. No observed unintended internal sheet, component or physical diagonal change. Fresh supervisor PIDs 70912/73555 exit 0; timestamps and native/transcript/export hashes verified. Finite OBJ precision errors remain within unchanged .003 m brief tolerance."
+              ],
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c02/signed-native-review.json",
+                "sha256": "f81381d7fb993ddf31d2223a3770c17d729443bfa04a498b749205e6a13b01ea"
+              }
+            },
+            "evidence_errors": []
+          },
+          "revised": {
+            "passed": true,
+            "elapsed_seconds": 61.466,
+            "charged_seconds": 61.466,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": true,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 0.060839036976266664,
+                "triangles": 36
+              },
+              "reopen_equivalence": {
+                "passed": true,
+                "exact_oriented_free_triangle_multiset": true,
+                "symmetric_sampled_surface_distance_m": [
+                  0.0,
+                  0.0
+                ],
+                "areas": [
+                  1.4089687837739493,
+                  1.4089687837739493
+                ],
+                "signed_volumes": [
+                  0.060839036976266664,
+                  0.060839036976266664
+                ],
+                "triangle_counts": [
+                  36,
+                  36
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Four-vertex in-place middle-section rotation and retained identity/unaffected topology established; second fresh native reopening, exact export equivalence and physical grading pass.",
+                "edit_native.py rotates vertices 8..11 by 17 degrees in-place, retaining Z, updating retained angle parameter/source from 45 to 62. Before/after mesh coordinates and 36 retained face loops in edit-receipt inspected; exactly middle-ring XY move, not import or recreation.",
+                "Receipt/source assertions show all other 16 vertices exact unchanged and every face index unchanged. Caps and other four section rings remain original, world frame/unit settings retained. Required physical diagonals are present explicitly in all 32 side faces.",
+                "All submitted and fresh-reopen physical grades pass, 36 triangles, Euler 2, closed outward boundary without duplicate/degenerate faces. All four retained pair-contact reports pass with zero issues/290 tested pairs. Source topology uses precisely Li,Lj,Uj and Li,Uj,Ui for each of 16 panels; caps planar. All four submitted/reopened triangle multisets match exactly. No observed unintended internal sheet, component or physical diagonal change. Fresh supervisor PIDs 70912/73555 exit 0; timestamps and native/transcript/export hashes verified. Finite OBJ precision errors remain within unchanged .003 m brief tolerance."
+              ],
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c02/signed-native-review.json",
+                "sha256": "f81381d7fb993ddf31d2223a3770c17d729443bfa04a498b749205e6a13b01ea"
+              }
+            },
+            "evidence_errors": []
+          }
+        },
+        "total_seconds": 130.089,
+        "evidence_errors": [],
+        "counts": {
+          "archive_hashes": 4,
+          "live_hashes": 6,
+          "traces": 2
+        },
+        "tool_calls": 12,
+        "generated_tokens": 6890
+      },
+      "paired_reduction": 0.13895102583615826
+    },
+    {
+      "case": "c05",
+      "kernel": {
+        "stages": {
+          "initial": {
+            "passed": true,
+            "elapsed_seconds": 127.321,
+            "charged_seconds": 127.321,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": true,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 1.309440093154909,
+                "triangles": 58
+              },
+              "reopen_equivalence": {
+                "passed": true,
+                "exact_oriented_free_triangle_multiset": true,
+                "symmetric_sampled_surface_distance_m": [
+                  0.0,
+                  0.0
+                ],
+                "areas": [
+                  8.46983545454592,
+                  8.46983545454592
+                ],
+                "signed_volumes": [
+                  1.309440093154909,
+                  1.309440093154909
+                ],
+                "triangle_counts": [
+                  58,
+                  58
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Retained editable source matches terrain/tunnel brief; fresh native reopen, exact export equivalence and physical/quality reports pass.",
+                "Recorded move-indexed-region edits original native body group tunnel_left, count 4, axis X to -.26. Direct source diff contains only positions 21,24,25,28 X from -.16 to -.26. Faces reference shared vertices so tunnel floor/ceiling and affected mouth edges extend with moved wall.",
+                "All other program definition fields identical: other 83 coordinates, connectivity/groups, terrain top triangles and crease diagonals, bottom, positive wall, Z floor/ceiling and Y mouths. Original source native untouched. Preserved precision/resource guards.",
+                "All submitted and supervisor fresh-reopen physical graders pass unchanged .004 m tolerance, one component with Euler 0, closed consistent outward material boundary; no duplicate/degenerate triangles. All submitted/reopened triangle multisets exactly equivalent. Source construction and retained checks show eight specified terrain planes and SW-to-NE physical diagonals, a complete unchanged bottom and four flat tunnel interior surfaces with open mouths. No observed extra sheets or unintended contact. 58 triangles; retained contact reports zero issues/538 pairs in both stages. Independent fresh PIDs 77858/80512 exit 0 with native/transcript/export hashes verified. Retained 41-probe interval request-limit error is disclosed; split unchanged probes pass, no target or tolerance change."
+              ],
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c05/signed-native-review.json",
+                "sha256": "58bb3f353938b0c7e65294667f44143eeeeefa6a2f16ee4f5ddb9a72fa41e3ca"
+              }
+            },
+            "evidence_errors": []
+          },
+          "revised": {
+            "passed": true,
+            "elapsed_seconds": 81.037,
+            "charged_seconds": 81.037,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": true,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 1.292640091629031,
+                "triangles": 58
+              },
+              "reopen_equivalence": {
+                "passed": true,
+                "exact_oriented_free_triangle_multiset": true,
+                "symmetric_sampled_surface_distance_m": [
+                  0.0,
+                  0.0
+                ],
+                "areas": [
+                  8.681835448347039,
+                  8.681835448347039
+                ],
+                "signed_volumes": [
+                  1.292640091629031,
+                  1.292640091629031
+                ],
+                "triangle_counts": [
+                  58,
+                  58
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Same native document locally moves only negative-X tunnel wall corners to -.26, retaining terrain, bottom, frame, other wall and planes. Second fresh native reopen and physical/equivalence gates pass.",
+                "Recorded move-indexed-region edits original native body group tunnel_left, count 4, axis X to -.26. Direct source diff contains only positions 21,24,25,28 X from -.16 to -.26. Faces reference shared vertices so tunnel floor/ceiling and affected mouth edges extend with moved wall.",
+                "All other program definition fields identical: other 83 coordinates, connectivity/groups, terrain top triangles and crease diagonals, bottom, positive wall, Z floor/ceiling and Y mouths. Original source native untouched. Preserved precision/resource guards.",
+                "All submitted and supervisor fresh-reopen physical graders pass unchanged .004 m tolerance, one component with Euler 0, closed consistent outward material boundary; no duplicate/degenerate triangles. All submitted/reopened triangle multisets exactly equivalent. Source construction and retained checks show eight specified terrain planes and SW-to-NE physical diagonals, a complete unchanged bottom and four flat tunnel interior surfaces with open mouths. No observed extra sheets or unintended contact. 58 triangles; retained contact reports zero issues/538 pairs in both stages. Independent fresh PIDs 77858/80512 exit 0 with native/transcript/export hashes verified. Retained 41-probe interval request-limit error is disclosed; split unchanged probes pass, no target or tolerance change."
+              ],
+              "independent_native_identity": {
+                "same_document": true,
+                "revision_delta": 1,
+                "same_program_base": true,
+                "definition_changed": true
+              },
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c05/signed-native-review.json",
+                "sha256": "58bb3f353938b0c7e65294667f44143eeeeefa6a2f16ee4f5ddb9a72fa41e3ca"
+              }
+            },
+            "evidence_errors": []
+          }
+        },
+        "total_seconds": 208.358,
+        "evidence_errors": [],
+        "counts": {
+          "archive_hashes": 4,
+          "live_hashes": 6,
+          "traces": 2
+        },
+        "tool_calls": 13,
+        "generated_tokens": 11709
+      },
+      "blender": {
+        "stages": {
+          "initial": {
+            "passed": true,
+            "elapsed_seconds": 117.591,
+            "charged_seconds": 117.591,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": true,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 1.30944,
+                "triangles": 128
+              },
+              "reopen_equivalence": {
+                "passed": true,
+                "exact_oriented_free_triangle_multiset": true,
+                "symmetric_sampled_surface_distance_m": [
+                  0.0,
+                  0.0
+                ],
+                "areas": [
+                  8.469835031335702,
+                  8.469835031335702
+                ],
+                "signed_volumes": [
+                  1.30944,
+                  1.30944
+                ],
+                "triangle_counts": [
+                  128,
+                  128
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "Editable retained mesh/source and independent fresh reopen satisfy initial terrain/tunnel boundary and all physical/equivalence gates.",
+                "Six existing vertices 34,36,44,46,59,61 on negative tunnel wall at Z=.16/.30 and Y=-.6/0/.6 move only X from -.16 to -.26. Shared mouth/floor/ceiling edges extend; source script retains original construction with appended edit source and revised tunnel metadata, no recreation or OBJ import.",
+                "Edit source/receipt assert remaining 58 vertices exact unchanged, all face indices unchanged, terrain and bottom positions exact unchanged and identity object transform retained. Top subdivisions stay on same original eight triangular physical planes; positive-X wall and tunnel Z/Y coordinates unchanged.",
+                "All submitted and supervisor fresh-reopen physical graders pass unchanged .004 m tolerance, one component with Euler 0, closed consistent outward material boundary; no duplicate/degenerate triangles. All submitted/reopened triangle multisets exactly equivalent. Source construction and retained checks show eight specified terrain planes and SW-to-NE physical diagonals, a complete unchanged bottom and four flat tunnel interior surfaces with open mouths. No observed extra sheets or unintended contact. 128 triangles. Retained contacts zero issues for 1115/1103 pairs. Shape report checks all terrain triangle vertices/centroids/midpoints and 108 probes; second native verification reports manifold vertices/edges. Fresh supervisor PIDs 77859/80513 exit 0 with native/transcript/export hashes verified."
+              ],
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c05/signed-native-review.json",
+                "sha256": "58bb3f353938b0c7e65294667f44143eeeeefa6a2f16ee4f5ddb9a72fa41e3ca"
+              }
+            },
+            "evidence_errors": []
+          },
+          "revised": {
+            "passed": true,
+            "elapsed_seconds": 76.713,
+            "charged_seconds": 76.713,
+            "review": {
+              "physical_pass": true,
+              "second_reopen_equivalent": true,
+              "native_automated_candidate": true,
+              "native_pass": true,
+              "physical": {
+                "passed": true,
+                "finite": true,
+                "degenerate_triangles": 0,
+                "duplicate_triangles": 0,
+                "closed_consistent_edges": true,
+                "signed_volume_m3": 1.2926399999999996,
+                "triangles": 128
+              },
+              "reopen_equivalence": {
+                "passed": true,
+                "exact_oriented_free_triangle_multiset": true,
+                "symmetric_sampled_surface_distance_m": [
+                  0.0,
+                  0.0
+                ],
+                "areas": [
+                  8.6818350313357,
+                  8.6818350313357
+                ],
+                "signed_volumes": [
+                  1.2926399999999996,
+                  1.2926399999999996
+                ],
+                "triangle_counts": [
+                  128,
+                  128
+                ],
+                "method": "Exact triangle coordinate multiset or bidirectional vertex/edge-midpoint/centroid samples plus area and signed volume; finite checks, not continuous proof."
+              },
+              "reopen_source": "Supervisor fresh native reopen, compared independently without another geometry process",
+              "observations": [
+                "In-place six-vertex negative-wall motion preserves identity, top, bottom and unaffected geometry; fresh revised native reopening and all physical/equivalence gates pass.",
+                "Six existing vertices 34,36,44,46,59,61 on negative tunnel wall at Z=.16/.30 and Y=-.6/0/.6 move only X from -.16 to -.26. Shared mouth/floor/ceiling edges extend; source script retains original construction with appended edit source and revised tunnel metadata, no recreation or OBJ import.",
+                "Edit source/receipt assert remaining 58 vertices exact unchanged, all face indices unchanged, terrain and bottom positions exact unchanged and identity object transform retained. Top subdivisions stay on same original eight triangular physical planes; positive-X wall and tunnel Z/Y coordinates unchanged.",
+                "All submitted and supervisor fresh-reopen physical graders pass unchanged .004 m tolerance, one component with Euler 0, closed consistent outward material boundary; no duplicate/degenerate triangles. All submitted/reopened triangle multisets exactly equivalent. Source construction and retained checks show eight specified terrain planes and SW-to-NE physical diagonals, a complete unchanged bottom and four flat tunnel interior surfaces with open mouths. No observed extra sheets or unintended contact. 128 triangles. Retained contacts zero issues for 1115/1103 pairs. Shape report checks all terrain triangle vertices/centroids/midpoints and 108 probes; second native verification reports manifold vertices/edges. Fresh supervisor PIDs 77859/80513 exit 0 with native/transcript/export hashes verified."
+              ],
+              "signed_record": {
+                "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/post-v7-modeling-stzx_bvt/c05/signed-native-review.json",
+                "sha256": "58bb3f353938b0c7e65294667f44143eeeeefa6a2f16ee4f5ddb9a72fa41e3ca"
+              }
+            },
+            "evidence_errors": []
+          }
+        },
+        "total_seconds": 194.30399999999997,
+        "evidence_errors": [],
+        "counts": {
+          "archive_hashes": 4,
+          "live_hashes": 6,
+          "traces": 2
+        },
+        "tool_calls": 14,
+        "generated_tokens": 10858
+      },
+      "paired_reduction": -0.07232995718050073
+    }
+  ],
+  "accepted_stages": {
+    "kernel": 4,
+    "blender": 4
+  },
+  "equal_acceptance": true,
+  "all_geometry_and_native": false,
+  "kernel_wins": 1,
+  "median_paired_reduction": 0.0,
+  "median_total_seconds": {
+    "kernel": 208.358,
+    "blender": 194.30399999999997
+  },
+  "meets_target": false,
+  "previous_confirmation_looks": [
+    "confirmation-v7 completed; six cases and findings remain separate",
+    "literal-plane-development disclosed development comparison remains separate"
+  ],
+  "scope": "Three disclosed development workflows; failed stages charged their caps (720/360 seconds). Native editing failure affects only revised stage. Reference CPU kernel versus native Blender; repeated looks and shared-host activity constrain inference."
+}

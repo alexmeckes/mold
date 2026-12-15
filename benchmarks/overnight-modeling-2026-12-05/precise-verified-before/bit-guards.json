@@ -1,0 +1,32 @@
+{
+  "position-one-bit": {
+    "checksum": "fnv1a64:001e01a2ec9a7beb",
+    "sha256": "c7ed96d6c1342d6ef9d6ac24897d3fdd026a83bf279efd221ce84c57bfd5ba97",
+    "error": "invalid document: broken precise history chain",
+    "unchanged": true
+  },
+  "edge-signed-zero": {
+    "checksum": "fnv1a64:05f44803bc3414ed",
+    "sha256": "5023076ae91605911c1b6da7800688910520d14e84c3cddf4bc53ad1705546c0",
+    "error": "invalid document: broken precise history chain",
+    "unchanged": true
+  },
+  "color-signed-zero": {
+    "checksum": "fnv1a64:6a499e034ca35855",
+    "sha256": "58d31a2b938f74cf370761adf1f65f3e371e9f9ec4ef9695e9aa9e57c1e87845",
+    "error": "invalid document: broken precise history chain",
+    "unchanged": true
+  },
+  "uv0-signed-zero": {
+    "checksum": "fnv1a64:d7955f070484e559",
+    "sha256": "b6816604bfc0517531c4cc79b23b01bdcc3ed0f4a329f66df6e3741415f31d0f",
+    "error": "invalid document: broken precise history chain",
+    "unchanged": true
+  },
+  "uv1-affine-step": {
+    "checksum": "fnv1a64:cd2c1653809fd26f",
+    "sha256": "f6d1bc6786d3026dd5fafb15bf59d813562d21a6d7ff85d946ac7b44abf0a011",
+    "error": "invalid document: broken precise history chain",
+    "unchanged": true
+  }
+}

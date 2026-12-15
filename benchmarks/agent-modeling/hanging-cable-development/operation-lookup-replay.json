@@ -1,0 +1,137 @@
+{
+  "cli_sha256": "0644594ddf9de618d8981d47f137fb7e2f7db6e68b9350e751e870a54c536cc6",
+  "executor": "explicit-reference",
+  "cases": [
+    {
+      "original_request": {
+        "command": "describe_operation",
+        "operation": "define_catenary_path",
+        "detail": "full"
+      },
+      "rejection_bytes": 737,
+      "direct_suggestion": {
+        "matched_field": "name",
+        "matched_value": "define_catenary",
+        "next_request": {
+          "command": "describe_operation",
+          "detail": "compact",
+          "operation": "define_catenary"
+        },
+        "operation": "define_catenary",
+        "scope": "program_action_only"
+      },
+      "recovered_geometry": {
+        "stations": 33,
+        "represented_length": 2.1998264034550803
+      },
+      "compact_description_bytes": 3829,
+      "recovery_bytes": 4566,
+      "search_bytes": 703
+    },
+    {
+      "original_request": {
+        "command": "describe_operation",
+        "operation": "define_circle",
+        "detail": "full"
+      },
+      "rejection_bytes": 1291,
+      "direct_suggestion": {
+        "matched_field": "outer.kind",
+        "matched_value": "circle",
+        "next_request": {
+          "command": "describe_operation",
+          "detail": "compact",
+          "operation": "define_profile"
+        },
+        "operation": "define_profile",
+        "scope": "program_action_only",
+        "variant_required_fields": [
+          "center",
+          "radius",
+          "segments"
+        ]
+      },
+      "recovered_geometry": {
+        "ring_vertices": 12,
+        "radius": 0.03
+      },
+      "compact_description_bytes": 2075,
+      "recovery_bytes": 3366,
+      "search_bytes": 2116
+    },
+    {
+      "query": "helix",
+      "bytes": 679,
+      "matched_operations": [
+        "define_helix"
+      ]
+    },
+    {
+      "query": "rounded_rectangle",
+      "bytes": 1918,
+      "matched_operations": [
+        "define_profile",
+        "profile",
+        "define_profile",
+        "profile",
+        "append_profile"
+      ]
+    },
+    {
+      "query": "extrude",
+      "bytes": 1566,
+      "matched_operations": [
+        "extrude",
+        "extrude_along_curve",
+        "extrude_curved_region",
+        "extrude_edges",
+        "extrude_faces_individual"
+      ]
+    },
+    {
+      "query": "unrelatedxyzzy",
+      "bytes": 482,
+      "matched_operations": []
+    }
+  ],
+  "before": {
+    "cli_sha256": "2dbbd7a5faa8d1c2161d4f56d30435bcddbe3c125d02b535a350f1ef9b8f9f5b",
+    "capabilities_bytes": 622533,
+    "schema_bytes": 2824326,
+    "compact_queries": [
+      {
+        "operation": "define_catenary_path",
+        "ok": false,
+        "bytes": 427,
+        "error": "unknown operation \"define_catenary_path\"; discover valid names with capabilities.operations or schema"
+      },
+      {
+        "operation": "define_circle",
+        "ok": false,
+        "bytes": 406,
+        "error": "unknown operation \"define_circle\"; discover valid names with capabilities.operations or schema"
+      },
+      {
+        "operation": "define_catenary",
+        "ok": true,
+        "bytes": 3829,
+        "error": null
+      },
+      {
+        "operation": "define_profile",
+        "ok": true,
+        "bytes": 2075,
+        "error": null
+      }
+    ],
+    "capabilities_operations_contains_resource": false,
+    "capability_locations_for_exact_resource_name": [
+      "modeling_primitives.catenary_paths.program_actions.0"
+    ]
+  },
+  "actual_prior_trace": {
+    "full_schema_response_bytes": 2824266,
+    "source": "trial-evidence.tar.gz from hanging-cable-development",
+    "observation": "The previous agent requested full schema after both of these rejected lookups. Discovery replay measures response bytes, without an authoring time comparison."
+  }
+}

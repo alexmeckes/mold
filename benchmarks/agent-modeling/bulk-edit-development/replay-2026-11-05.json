@@ -1,0 +1,93 @@
+{
+  "binary_sha256": "db463861cf9bce005f8809e62583325b689419ecd9fa53ca79b31a3162147795",
+  "runs": [
+    {
+      "case": "c02",
+      "source_sha256": "b582399d08f90faea9673e64b3d5ab828e96a0b1b434e911d8ec43110605ab55",
+      "export_sha256": "f894e4e5e5cbd119297d13959b2ff27c9e2354cadaecbd0cf5729b8300e8624f",
+      "vertices": 2400,
+      "reference_edit_seconds": 7.258,
+      "one_native_revision": true,
+      "reopened_native_geometry_equal": true,
+      "identical_reexport": true,
+      "grade": {
+        "passed": true,
+        "case": "c02",
+        "stage": "revised",
+        "family": "procedural-routing",
+        "triangles": 4800,
+        "surface_tolerance_m": 0.003,
+        "max_candidate_to_reference_m": 0.0005031078436164328,
+        "max_reference_to_candidate_m": 0.0005142184051328708,
+        "volume_m3": 0.007670846525503861,
+        "native_gate": "separate fresh-process reopen/revision evidence required"
+      }
+    },
+    {
+      "case": "c04",
+      "source_sha256": "851d6a6339b79be6f8876fd1881632ee55b32103194e757370728eaa207eff17",
+      "export_sha256": "85d0cee58203956c7a3b2eb9fc0191bb0d4beaaa068cf142477c54dd366ea2b1",
+      "vertices": 5551,
+      "reference_edit_seconds": 14.301,
+      "one_native_revision": true,
+      "reopened_native_geometry_equal": true,
+      "identical_reexport": true,
+      "grade": {
+        "passed": true,
+        "case": "c04",
+        "stage": "revised",
+        "family": "terrain",
+        "triangles": 10800,
+        "surface_tolerance_m": 0.006,
+        "max_candidate_to_reference_m": 0.0022648487045845863,
+        "max_reference_to_candidate_m": 0.0019181767483882697,
+        "volume_m3": null,
+        "native_gate": "separate fresh-process reopen/revision evidence required"
+      }
+    },
+    {
+      "case": "c05",
+      "source_sha256": "5f8d6e7577859ca470f095106fa92fc5de86e76a278ecf080e366e936e16bcdb",
+      "export_sha256": "56c4adf21ba82c0cf79421a9728e37e5c27eaa5baae7f10025bb40d7917e0913",
+      "vertices": 4609,
+      "reference_edit_seconds": 10.469,
+      "one_native_revision": true,
+      "reopened_native_geometry_equal": true,
+      "identical_reexport": true,
+      "grade": {
+        "passed": true,
+        "case": "c05",
+        "stage": "revised",
+        "family": "organic-surface",
+        "triangles": 9120,
+        "surface_tolerance_m": 0.003,
+        "max_candidate_to_reference_m": 0.0008503250496292872,
+        "max_reference_to_candidate_m": 0.0008371725533843796,
+        "volume_m3": null,
+        "native_gate": "separate fresh-process reopen/revision evidence required"
+      }
+    },
+    {
+      "case": "c06",
+      "source_sha256": "d982fb85a0573e4fea731cc584ab8a7d624c87bf717e9ab9ac9ae73076621ede",
+      "export_sha256": "e05966f623bc92a762a9a779a5cbe26288f401ed5c4a3552e618b567ce2507b3",
+      "vertices": 3201,
+      "reference_edit_seconds": 7.314,
+      "one_native_revision": true,
+      "reopened_native_geometry_equal": true,
+      "identical_reexport": true,
+      "grade": {
+        "passed": true,
+        "case": "c06",
+        "stage": "revised",
+        "family": "cloth-surface",
+        "triangles": 6144,
+        "surface_tolerance_m": 0.004,
+        "max_candidate_to_reference_m": 0.0009073407912393795,
+        "max_reference_to_candidate_m": 0.00041092831387265526,
+        "volume_m3": null,
+        "native_gate": "separate fresh-process reopen/revision evidence required"
+      }
+    }
+  ]
+}

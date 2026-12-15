@@ -1,0 +1,99 @@
+{
+  "scope": "Untimed independent v5 c01 original and hidden cargo edit, authored from prose brief and revision; not a benchmark timing or performance result.",
+  "drawing_kind": "rectangular_sections",
+  "grader": "benchmarks/agent-modeling/confirmation-v5/grade.py",
+  "grader_sha256": "6b23b82b49981720b4c0b89dda7f27aeccb359fe3638260c9bf33090975c78f9",
+  "targets_sha256": "cc8d0fba8c8107580dfab359e44722228f2b05a6852b82cbcd53a84bb08cf5cf",
+  "binary_sha256": "9413c0b61f7f81b30191b4721eb628070a239ea19e5ea74c2bede0aeffe089d5",
+  "artifacts": "artifacts/local/rectangular-sections-workflow-w45xj0s9",
+  "runs": {
+    "reference": {
+      "initial": {
+        "passed_frozen_geometry_grade": true,
+        "errors": [],
+        "adapter": null,
+        "backend": "explicit-reference",
+        "triangles": 28,
+        "export_sha256": "f8019696f7c0c3c7e3f484a1720206634ba5652c8ef4cee078af5c9fc99a61f5",
+        "fresh_reopen_passed": true,
+        "submitted_export_from_second_fresh_process": true
+      },
+      "revised": {
+        "passed_frozen_geometry_grade": true,
+        "errors": [],
+        "adapter": null,
+        "backend": "explicit-reference",
+        "triangles": 28,
+        "export_sha256": "c32187e70321987aab8b8b9426a4d3012eeb3e2da96decd132565a51b0dd1d02",
+        "fresh_reopen_passed": true,
+        "submitted_export_from_second_fresh_process": true
+      },
+      "native_edit": {
+        "identity_preserved": true,
+        "revision_advanced_once": true,
+        "original_source_unchanged": true,
+        "moved_source_vertices": 2,
+        "all_other_source_vertices_preserved": true
+      }
+    },
+    "gpu": {
+      "initial": {
+        "passed_frozen_geometry_grade": true,
+        "errors": [],
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "triangles": 28,
+        "export_sha256": "f8019696f7c0c3c7e3f484a1720206634ba5652c8ef4cee078af5c9fc99a61f5",
+        "fresh_reopen_passed": true,
+        "submitted_export_from_second_fresh_process": true
+      },
+      "revised": {
+        "passed_frozen_geometry_grade": true,
+        "errors": [],
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "triangles": 28,
+        "export_sha256": "c32187e70321987aab8b8b9426a4d3012eeb3e2da96decd132565a51b0dd1d02",
+        "fresh_reopen_passed": true,
+        "submitted_export_from_second_fresh_process": true
+      },
+      "native_edit": {
+        "identity_preserved": true,
+        "revision_advanced_once": true,
+        "original_source_unchanged": true,
+        "moved_source_vertices": 2,
+        "all_other_source_vertices_preserved": true
+      }
+    }
+  },
+  "regression_checks": {
+    "command": "MESH_TEST_BINARY=artifacts/local/rectangular-sections-workflow-w45xj0s9/mesh-cli python3 -m unittest scripts.test_mesh_rectangular_sections_drawing -v",
+    "executor": "explicit-reference",
+    "tests_passed": 5,
+    "coverage": [
+      "fresh native dimension edit and second-process export",
+      "source byte preservation, identity, revision and two-corner locality",
+      "X/Y/Z signed stations with remaining axes in XYZ order",
+      "retained affine bindings",
+      "malformed/degenerate drawing rejection without output",
+      "expected-value, no-op, parameter-bound and stale-target rollback"
+    ]
+  },
+  "replay_command": "python3 artifacts/local/rectangular-sections-workflow-w45xj0s9/run.py",
+  "limitations": [
+    "Untimed development check; does not change or replace historical confirmation results.",
+    "Historical geometric grader is finite-sample; native identity and locality are separately checked by this replay."
+  ]
+}

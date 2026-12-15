@@ -1,0 +1,771 @@
+{
+  "status": "pass",
+  "optimization": "paused",
+  "checks": {
+    "baseline_geometry": {
+      "count": 5,
+      "authored_sample_stations": 25,
+      "length": 4.0953888493348485,
+      "station_errors": {
+        "posts[0]": 1.3877787807814457e-17,
+        "posts[1]": 1.2899513588790538e-15,
+        "posts[2]": 0.0,
+        "posts[3]": 2.7755575615628914e-16,
+        "posts[4]": 0.0
+      },
+      "post_world_corner_errors": {
+        "posts[0]": 4.7683715642676816e-08,
+        "posts[1]": 5.080020692993514e-08,
+        "posts[2]": 4.768371586472142e-08,
+        "posts[3]": 1.0169641129209595e-07,
+        "posts[4]": 1.1772187802350231e-07
+      },
+      "upright_axis_errors": {
+        "posts[0]": 2.5371410803168553e-15,
+        "posts[1]": 0.0,
+        "posts[2]": 2.538457793033362e-15,
+        "posts[3]": 0.0,
+        "posts[4]": 0.0
+      },
+      "maximum_upright_axis_error": 2.538457793033362e-15,
+      "source_corner_errors": {
+        "rail": 1.9772410642104887e-07,
+        "post": 4.7683715642676816e-08
+      },
+      "volume_errors": {
+        "rail": 3.819149646533404e-08,
+        "post": 4.547834418083818e-10
+      },
+      "part_audits": {
+        "rail": {
+          "counts": [
+            100,
+            292,
+            194
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.040948599672256
+        },
+        "post": {
+          "counts": [
+            8,
+            12,
+            6
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.005390000454783443
+        }
+      },
+      "selected_adjacent_gap": 0.7233619200806182,
+      "selected_post_rail_gap": 0.05,
+      "overall_bounds": [
+        [
+          -0.01832808367908001,
+          -0.0465196892619133,
+          0.04999995231628418
+        ],
+        [
+          4.0183281898498535,
+          0.42500001192092896,
+          1.2999999523162842
+        ]
+      ],
+      "position_tolerance": 1e-05,
+      "station_tolerance": 1e-12,
+      "volume_tolerance": 1e-06
+    },
+    "baseline_glb": {
+      "bytes": 33608,
+      "meshes": 2,
+      "sha256": "415bf37caf32b5d762debb44fe0031105580766a982f9cd9da44946f1458ca11",
+      "source_position_errors": {
+        "post": 0.0,
+        "rail": 0.0
+      },
+      "shared_post_mesh": 0,
+      "post_nodes": 5
+    },
+    "baseline_selected_clearance": {
+      "asset_id": "560b883f9942d503a828a800cd08db24",
+      "instance_sources": {
+        "handrail": {
+          "document_id": "5003e7740a7b5ddf7bdf155b71c5ce8f",
+          "part": "rail",
+          "part_revision": 1
+        },
+        "posts[0]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[1]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[2]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[3]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[4]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        }
+      },
+      "report": {
+        "all_clear": true,
+        "containment_triangle_tests": 0,
+        "executor": "cpu_diagnostic",
+        "pairs": [
+          {
+            "classification": "separated",
+            "clearance_pass": true,
+            "comparison_guard": 3.2684966861404145e-14,
+            "contact_kind": null,
+            "diagnostic": "approximate finite surface distance; threshold within comparison guard remains indeterminate",
+            "distance_approximate": true,
+            "first": "posts[0]",
+            "first_inside_second": false,
+            "minimum_clearance": 0.45,
+            "minimum_surface_distance": 0.7233618618247516,
+            "second": "posts[1]",
+            "second_inside_first": false,
+            "witnesses": [
+              {
+                "face": 10,
+                "instance": "posts[0]",
+                "triangle": 2
+              },
+              {
+                "face": 9,
+                "instance": "posts[1]",
+                "triangle": 0
+              }
+            ]
+          },
+          {
+            "classification": "separated",
+            "clearance_pass": true,
+            "comparison_guard": 1.1420775620791385e-13,
+            "contact_kind": null,
+            "diagnostic": "approximate finite surface distance; threshold within comparison guard remains indeterminate",
+            "distance_approximate": true,
+            "first": "posts[0]",
+            "first_inside_second": false,
+            "minimum_clearance": 0.04,
+            "minimum_surface_distance": 0.050000011920928955,
+            "second": "handrail",
+            "second_inside_first": false,
+            "witnesses": [
+              {
+                "face": 9,
+                "instance": "posts[0]",
+                "triangle": 0
+              },
+              {
+                "face": 106,
+                "instance": "handrail",
+                "triangle": 7
+              }
+            ]
+          }
+        ],
+        "triangle_pairs_tested": 2496
+      },
+      "revision": 1
+    },
+    "bend_spacing_preview_no_publication": {
+      "asset_id": "560b883f9942d503a828a800cd08db24",
+      "backend": "explicit-reference",
+      "changes": {
+        "added_instances": [
+          "posts[5]",
+          "posts[6]"
+        ],
+        "affected_parts": [
+          "rail"
+        ],
+        "changed_sockets": [],
+        "moved_instances": [
+          "posts[0]",
+          "posts[1]",
+          "posts[2]",
+          "posts[3]",
+          "posts[4]",
+          "posts[5]",
+          "posts[6]"
+        ],
+        "path_patterns": {
+          "posts": {
+            "asset_id": "560b883f9942d503a828a800cd08db24",
+            "entity_scope": "unpublished_asset_candidate",
+            "instance_document_id": "8def985090b89a6326b6baf5f0025425",
+            "instance_part": "post",
+            "instance_revision": 1,
+            "length": 4.359569732513007,
+            "pattern": "posts",
+            "resource": {
+              "frame": {
+                "rotation": [
+                  [
+                    1.0,
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "translation": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "kind": "path",
+              "name": "route",
+              "part": "rail"
+            },
+            "revision": 2,
+            "source_document_id": "5003e7740a7b5ddf7bdf155b71c5ce8f",
+            "source_revision": 2,
+            "stations": [
+              {
+                "distance": 0.25,
+                "frame": {
+                  "rotation": [
+                    [
+                      0.8185316324234009,
+                      -0.5744614601135254,
+                      1.909187275639249e-15
+                    ],
+                    [
+                      0.5744614601135254,
+                      0.8185316324234009,
+                      1.3399049021191062e-15
+                    ],
+                    [
+                      -2.332453874546959e-15,
+                      1.9721522630525295e-31,
+                      1.0
+                    ]
+                  ],
+                  "translation": [
+                    0.19823119044303894,
+                    0.1522197425365448,
+                    1.25
+                  ]
+                },
+                "index": 0,
+                "instance": "posts[0]",
+                "position": [
+                  0.19823118737580375,
+                  0.1522197465553667,
+                  1.25
+                ],
+                "tangent": [
+                  0.8185316186472359,
+                  0.5744614776246847,
+                  -2.3324538851441895e-15
+                ]
+              },
+              {
+                "distance": 0.85,
+                "frame": {
+                  "rotation": [
+                    [
+                      0.9040277600288391,
+                      -0.4274737238883972,
+                      1.0983516461111507e-15
+                    ],
+                    [
+                      0.4274737238883972,
+                      0.9040277600288391,
+                      5.193606868286976e-16
+                    ],
+                    [
+                      -1.2149533545972304e-15,
+                      9.860761315262648e-32,
+                      1.0
+                    ]
+                  ],
+                  "translation": [
+                    0.714155375957489,
+                    0.456635057926178,
+                    1.25
+                  ]
+                },
+                "index": 1,
+                "instance": "posts[1]",
+                "position": [
+                  0.7141553474594161,
+                  0.45663504462470933,
+                  1.2499999999999998
+                ],
+                "tangent": [
+                  0.9040277718616042,
+                  0.42747372750023305,
+                  -1.2149534072143327e-15
+                ]
+              },
+              {
+                "distance": 1.45,
+                "frame": {
+                  "rotation": [
+                    [
+                      0.9646058678627014,
+                      -0.2636958360671997,
+                      0.0
+                    ],
+                    [
+                      0.2636958360671997,
+                      0.9646058678627014,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation": [
+                    1.2776870727539062,
+                    0.6595544815063477,
+                    1.25
+                  ]
+                },
+                "index": 2,
+                "instance": "posts[2]",
+                "position": [
+                  1.2776870574086387,
+                  0.6595544548884006,
+                  1.25
+                ],
+                "tangent": [
+                  0.964605881068492,
+                  0.2636958365391424,
+                  0.0
+                ]
+              },
+              {
+                "distance": 2.05,
+                "frame": {
+                  "rotation": [
+                    [
+                      0.9995571374893188,
+                      -0.02975856512784958,
+                      1.2681220362128565e-15
+                    ],
+                    [
+                      0.02975856512784958,
+                      0.9995571374893188,
+                      3.775421060536979e-17
+                    ],
+                    [
+                      -1.2686839366942413e-15,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation": [
+                    1.8702726364135742,
+                    0.746137797832489,
+                    1.25
+                  ]
+                },
+                "index": 3,
+                "instance": "posts[3]",
+                "position": [
+                  1.870272613404083,
+                  0.7461377886888414,
+                  1.2500000000000002
+                ],
+                "tangent": [
+                  0.999557115846827,
+                  0.029758564481049746,
+                  -1.2686839091195242e-15
+                ]
+              },
+              {
+                "distance": 2.65,
+                "frame": {
+                  "rotation": [
+                    [
+                      0.988972544670105,
+                      0.14809904992580414,
+                      0.0
+                    ],
+                    [
+                      -0.14809904992580414,
+                      0.988972544670105,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation": [
+                    2.4681177139282227,
+                    0.7114091515541077,
+                    1.25
+                  ]
+                },
+                "index": 4,
+                "instance": "posts[4]",
+                "position": [
+                  2.46811762728064,
+                  0.7114091739513184,
+                  1.25
+                ],
+                "tangent": [
+                  0.988972533441542,
+                  -0.14809904826911666,
+                  0.0
+                ]
+              },
+              {
+                "distance": 3.25,
+                "frame": {
+                  "rotation": [
+                    [
+                      0.9272354245185852,
+                      0.37447893619537354,
+                      0.0
+                    ],
+                    [
+                      -0.37447893619537354,
+                      0.9272354245185852,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation": [
+                    3.047233819961548,
+                    0.5585687756538391,
+                    1.25
+                  ]
+                },
+                "index": 5,
+                "instance": "posts[5]",
+                "position": [
+                  3.047233933556761,
+                  0.5585687945248841,
+                  1.25
+                ],
+                "tangent": [
+                  0.9272354254458416,
+                  -0.37447892570646607,
+                  0.0
+                ]
+              },
+              {
+                "distance": 3.8499999999999996,
+                "frame": {
+                  "rotation": [
+                    [
+                      0.849468469619751,
+                      0.5276393294334412,
+                      0.0
+                    ],
+                    [
+                      -0.5276393294334412,
+                      0.849468469619751,
+                      0.0
+                    ],
+                    [
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "translation": [
+                    3.585416316986084,
+                    0.2954505980014801,
+                    1.25
+                  ]
+                },
+                "index": 6,
+                "instance": "posts[6]",
+                "position": [
+                  3.5854163793124556,
+                  0.2954505962134765,
+                  1.25
+                ],
+                "tangent": [
+                  0.8494684924115098,
+                  -0.527639346902898,
+                  0.0
+                ]
+              }
+            ]
+          }
+        },
+        "removed_instances": [],
+        "socket_changes": []
+      },
+      "diagnostic": null,
+      "revision": 1,
+      "valid": true
+    },
+    "edited_geometry": {
+      "count": 7,
+      "authored_sample_stations": 25,
+      "length": 4.359569732513007,
+      "station_errors": {
+        "posts[0]": 1.1102230246251565e-16,
+        "posts[1]": 0.0,
+        "posts[2]": 1.2491144073538029e-15,
+        "posts[3]": 0.0,
+        "posts[4]": 0.0,
+        "posts[5]": 0.0,
+        "posts[6]": 1.1102230246251565e-16
+      },
+      "post_world_corner_errors": {
+        "posts[0]": 4.7683715642676816e-08,
+        "posts[1]": 4.768371542063221e-08,
+        "posts[2]": 4.7683715642676816e-08,
+        "posts[3]": 4.768371586472142e-08,
+        "posts[4]": 8.726800304614812e-08,
+        "posts[5]": 1.1412384193221214e-07,
+        "posts[6]": 6.353030901351531e-08
+      },
+      "upright_axis_errors": {
+        "posts[0]": 1.909187275639249e-15,
+        "posts[1]": 1.0983516461111507e-15,
+        "posts[2]": 0.0,
+        "posts[3]": 1.2681220362128565e-15,
+        "posts[4]": 0.0,
+        "posts[5]": 0.0,
+        "posts[6]": 0.0
+      },
+      "maximum_upright_axis_error": 1.909187275639249e-15,
+      "source_corner_errors": {
+        "rail": 2.1236879765851313e-07,
+        "post": 4.7683715642676816e-08
+      },
+      "volume_errors": {
+        "rail": 4.12639667018988e-08,
+        "post": 4.547834418083818e-10
+      },
+      "part_audits": {
+        "rail": {
+          "counts": [
+            100,
+            292,
+            194
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.043578135095181894
+        },
+        "post": {
+          "counts": [
+            8,
+            12,
+            6
+          ],
+          "components": 1,
+          "boundary_loops": 0,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "projected_signed_area": 0.0,
+          "signed_volume": 0.005390000454783443
+        }
+      },
+      "selected_adjacent_gap": 0.5233415157459689,
+      "selected_post_rail_gap": 0.05,
+      "overall_bounds": [
+        [
+          -0.030945846810936928,
+          -0.03927282243967056,
+          0.04999995231628418
+        ],
+        [
+          4.030945777893066,
+          0.800000011920929,
+          1.2999999523162842
+        ]
+      ],
+      "position_tolerance": 1e-05,
+      "station_tolerance": 1e-12,
+      "volume_tolerance": 1e-06
+    },
+    "edited_glb": {
+      "bytes": 34072,
+      "meshes": 2,
+      "sha256": "6075e1b2ed22d54a87dc3b1e1e9c0e617ab9a93e4626ced7706eeec670e39ac8",
+      "source_position_errors": {
+        "post": 0.0,
+        "rail": 0.0
+      },
+      "shared_post_mesh": 0,
+      "post_nodes": 7
+    },
+    "edited_selected_clearance": {
+      "asset_id": "560b883f9942d503a828a800cd08db24",
+      "instance_sources": {
+        "handrail": {
+          "document_id": "5003e7740a7b5ddf7bdf155b71c5ce8f",
+          "part": "rail",
+          "part_revision": 2
+        },
+        "posts[0]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[1]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[2]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[3]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[4]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[5]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        },
+        "posts[6]": {
+          "document_id": "8def985090b89a6326b6baf5f0025425",
+          "part": "post",
+          "part_revision": 1
+        }
+      },
+      "report": {
+        "all_clear": true,
+        "containment_triangle_tests": 0,
+        "executor": "cpu_diagnostic",
+        "pairs": [
+          {
+            "classification": "separated",
+            "clearance_pass": true,
+            "comparison_guard": 3.2684966861404145e-14,
+            "contact_kind": null,
+            "diagnostic": "approximate finite surface distance; threshold within comparison guard remains indeterminate",
+            "distance_approximate": true,
+            "first": "posts[0]",
+            "first_inside_second": false,
+            "minimum_clearance": 0.45,
+            "minimum_surface_distance": 0.5233415473222797,
+            "second": "posts[1]",
+            "second_inside_first": false,
+            "witnesses": [
+              {
+                "face": 10,
+                "instance": "posts[0]",
+                "triangle": 2
+              },
+              {
+                "face": 9,
+                "instance": "posts[1]",
+                "triangle": 0
+              }
+            ]
+          },
+          {
+            "classification": "separated",
+            "clearance_pass": true,
+            "comparison_guard": 1.1456636962899058e-13,
+            "contact_kind": null,
+            "diagnostic": "approximate finite surface distance; threshold within comparison guard remains indeterminate",
+            "distance_approximate": true,
+            "first": "posts[0]",
+            "first_inside_second": false,
+            "minimum_clearance": 0.04,
+            "minimum_surface_distance": 0.050000011920928955,
+            "second": "handrail",
+            "second_inside_first": false,
+            "witnesses": [
+              {
+                "face": 9,
+                "instance": "posts[0]",
+                "triangle": 0
+              },
+              {
+                "face": 691,
+                "instance": "handrail",
+                "triangle": 6
+              }
+            ]
+          }
+        ],
+        "triangle_pairs_tested": 2496
+      },
+      "revision": 2
+    },
+    "unchanged_post_source_mesh_ids_revision_exact": true,
+    "shared_curve_dependency_and_spacing_count": {
+      "before": 5,
+      "after": 7,
+      "edited_bend_with_original_spacing": 5
+    },
+    "one_undo_redo_exact": true,
+    "one_reopen_same_edit_exact": true
+  },
+  "binary_sha256": "c9fe7b0a2d71721ddc76620f4c702e4f30994763699ce61852ae5e9daa68a994",
+  "fixture_sha256": "3faca0e95bece5823963684fe5b4b1bf9a2142dc746ac9d1e2fe82b27d466686",
+  "driver_sha256": "042524579fe88b815babbc759a1552644a7efb1a9b49837ce002875e86d59179",
+  "gates": {
+    "position_tolerance": 1e-05,
+    "station_tolerance": 1e-12,
+    "volume_tolerance": 1e-06
+  },
+  "backend": {
+    "name": "explicit-reference",
+    "adapter": null
+  },
+  "limitations": [
+    "One planar open sampled path; 24 intervals, 25 cubic sample stations, zero roll and upright fixed_up frames.",
+    "Intentional .05 vertical post/rail gap; independent parts, no welded or finished railing claim.",
+    "Only two selected static instance pairs; no all-parts or swept-motion clearance certificate.",
+    "Sampled-polyline distances, not analytic cubic arclength; ordinary f32 meshes/frames from authored f64 inputs.",
+    "Explicit CPU reference construction and CPU clearance diagnostics; no actual GPU, performance or visual acceptance."
+  ],
+  "commands": 75,
+  "binary_unchanged": true
+}

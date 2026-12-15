@@ -2,14 +2,38 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mesh kernel • inspect</title>
 <style>
-:root{color-scheme:dark;font:14px system-ui,sans-serif;color:#dbe7ee;background:#10171e}*{box-sizing:border-box}body{margin:0}header{height:68px;display:flex;align-items:center;gap:22px;padding:0 24px;border-bottom:1px solid #2a3944;background:#16212a}header strong{font-size:18px;letter-spacing:.02em}header span{color:#91a9b7}main{display:grid;grid-template-columns:minmax(0,1fr) 310px;height:calc(100vh - 68px)}section{position:relative;min-width:0}canvas{width:100%;height:100%;display:block;touch-action:none}aside{padding:24px;border-left:1px solid #2a3944;background:#16212a;overflow:auto}h2{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:#91a9b7;margin:0 0 14px}dl{display:grid;grid-template-columns:1fr auto;line-height:1.9;margin:0 0 28px}dd{margin:0;font-variant-numeric:tabular-nums}button{border:1px solid #405663;border-radius:6px;background:#233641;color:inherit;padding:8px 12px;cursor:pointer}button:hover{background:#34515f}button:focus-visible{outline:2px solid #83d3d8}.toolbar{position:absolute;left:20px;top:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hint{position:absolute;bottom:18px;left:22px;color:#9db3c0;pointer-events:none;font-size:12px}label{padding:8px;background:#16212ad9;border-radius:6px}pre{font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#10171e;border:1px solid #2a3944;border-radius:6px}#error{color:#ffb5a5}p{line-height:1.6;color:#91a9b7}.badge{font:11px ui-monospace,monospace;border:1px solid #477680;color:#a2e2dd;border-radius:4px;padding:4px 7px;margin-left:auto}@media(max-width:700px){main{grid-template-columns:1fr;height:auto}section{height:65vh}aside{border-left:0;border-top:1px solid #2a3944}header span{display:none}}
+:root{color-scheme:dark;font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#dce2e8;background:#14181e;--panel:#1c2128;--border:#343b45;--muted:#a5aeb9;--accent:#a9c8e3}*{box-sizing:border-box}body{margin:0}header{height:64px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid var(--border);background:#1a1f26}header strong{font-size:16px;letter-spacing:-.02em;font-weight:650}header>span{color:var(--muted);font-size:12px}main{display:grid;grid-template-columns:minmax(0,1fr) 296px;height:calc(100dvh - 64px);min-height:420px}.workspace{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr)}.toolbar{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px 20px;background:#1a1f26;border-bottom:1px solid var(--border)}.control-group{display:flex;align-items:center;gap:7px}.control-label{font-size:11px;font-weight:600;color:var(--muted)}.camera-buttons{display:flex;gap:4px}.stage{position:relative;min-height:0;overflow:hidden;background:#14181e}canvas{width:100%;height:100%;display:block;touch-action:none}aside{padding:0 20px;border-left:1px solid var(--border);background:var(--panel);overflow:auto;scrollbar-width:thin}.panel-section{padding:22px 0;border-bottom:1px solid var(--border)}.panel-section:last-child{border-bottom:0}h2{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:0 0 16px}dl{display:grid;grid-template-columns:1fr auto;gap:9px 12px;margin:0}dt{color:var(--muted);font-size:12px}dd{margin:0;font-size:12px;font-variant-numeric:tabular-nums;color:#ecf0f4}button,select{font:inherit;font-size:12px;border:1px solid #414a57;border-radius:5px;background:#252c35;color:#e0e6ed;min-height:34px;padding:6px 10px}button{cursor:pointer}button:hover,select:hover{background:#323c48;border-color:#667689}button:active{background:#3b4a5b}button[aria-pressed="true"]{color:#eaf4ff;border-color:#7896b2;background:#34485c}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid #badbfa;outline-offset:3px}select{cursor:pointer;padding-right:24px}.toggle{display:flex;align-items:center;gap:7px;min-height:34px;font-size:12px;cursor:pointer;white-space:nowrap}.toggle input{accent-color:#a9c8e3;width:14px;height:14px;margin:0}.hint{position:absolute;bottom:18px;left:20px;right:20px;color:#a5aeb9;pointer-events:none;font-size:11px;text-shadow:0 1px 3px #000}.secondary{background:transparent;color:#c0c9d3;margin-top:12px}.badge{font:11px ui-monospace,SFMono-Regular,monospace;border:1px solid #465566;background:#252e39;color:#bed0e1;border-radius:4px;padding:4px 8px;margin-left:auto;white-space:nowrap}pre{font:11px/1.7 ui-monospace,SFMono-Regular,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#14181e;border:1px solid var(--border);border-radius:5px;margin:0}p{font-size:12px;line-height:1.7;color:var(--muted);margin:0 0 10px}p:last-child{margin-bottom:0}#error:empty{display:none}#error{color:#ffb5a5;white-space:pre-wrap;font-size:12px;padding-top:16px}#backend{color:#dce2e8;overflow-wrap:anywhere}@media(max-width:1000px){.toolbar{gap:10px 18px;padding:10px 14px}main{grid-template-columns:minmax(0,1fr) 260px}.control-group{gap:6px}}@media(max-width:700px){header{padding:0 16px;gap:12px}header>span:not(.badge){display:none}main{grid-template-columns:1fr;height:auto;min-height:0}.workspace{height:70dvh;min-height:400px}.toolbar{gap:8px 16px}.control-label{font-size:10px}.camera-buttons{gap:3px}button,select{min-height:36px}aside{border-left:0;border-top:1px solid var(--border);overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;padding:0 16px}.panel-section:last-child{grid-column:1/-1}.hint{left:16px;bottom:12px;font-size:10px}}@media(max-width:420px){aside{display:block}.toolbar{gap:8px 12px}.control-label{display:none}.hint{max-width:230px}}
+button:disabled{opacity:.45;cursor:default}
 </style>
 <header><strong>Mesh kernel</strong><span>Geometry inspection</span><span class="badge" id="revision"></span></header>
-<main><section><canvas id="viewport" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face"></canvas><div class="toolbar"><button data-view="iso">Isometric</button><button data-view="front">Front</button><button data-view="top">Top</button><button id="fit">Fit</button><label><input type="checkbox" id="wire" checked> Wireframe</label><button id="clear">Clear selection</button></div><div class="hint">Drag to orbit · Scroll to zoom · Click a face to inspect</div></section><aside><h2>Snapshot</h2><dl id="stats"></dl><h2>Selected face</h2><div id="selection"><p>Select a face in the viewport. References include the document and revision.</p></div><h2>Execution</h2><p id="backend"></p><p>This is an immutable snapshot. Edits run through the headless command interface.</p><div id="error" role="alert"></div></aside></main>
+<main>
+<section class="workspace" aria-label="Mesh viewport">
+<div class="toolbar" role="toolbar" aria-label="Viewport controls">
+<div class="control-group"><span class="control-label" id="camera-label">Camera</span><div class="camera-buttons" role="group" aria-labelledby="camera-label"><button type="button" data-view="iso" aria-pressed="true">Isometric</button><button type="button" data-view="front" aria-pressed="false">Front</button><button type="button" data-view="top" aria-pressed="false">Top</button><button type="button" id="fit" title="Fit mesh in viewport">Fit</button></div></div>
+<div class="control-group"><label class="control-label" for="surface-mode">Surface</label><select id="surface-mode" aria-label="Surface display"><option value="material">Material</option><option value="clay">Clay</option><option value="normals">Normals</option><option value="uv">UV checker</option></select></div>
+<label class="toggle"><input type="checkbox" id="wire"> Topology</label>
+</div>
+<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect</div></div>
+</section>
+<aside aria-label="Mesh inspector">
+<div class="panel-section"><h2>Snapshot</h2><dl id="stats"></dl></div>
+<div class="panel-section"><h2>Selected face</h2><div id="selection" aria-live="polite"><p>Select a face in the viewport. References include the document and revision.</p></div><button type="button" class="secondary" id="focus" disabled>Frame selection</button> <button type="button" class="secondary" id="clear">Clear selection</button></div>
+<div class="panel-section"><h2>Execution</h2><p id="backend"></p><p>This is an immutable snapshot. Edits run through the headless command interface.</p><div id="error" role="alert"></div></div>
+</aside>
+</main>
 <script type="application/json" id="mesh-data">__MESH_SNAPSHOT__</script>
 <script>
 'use strict';
 const snapshot=JSON.parse(document.getElementById('mesh-data').textContent);
+// Compact exports index bit-identical authored normals. Reuse the index rows
+// as corner rows, giving each corner its own vector just as JSON.parse does.
+if (snapshot.corner_normals?.indices) {
+    const {values, indices} = snapshot.corner_normals;
+    for (const row of indices) {
+        for (let k = 0; k < row.length; k++) row[k] = values[row[k]].slice();
+    }
+    snapshot.corner_normals = indices;
+}
 const canvas=document.getElementById('viewport'),gl=canvas.getContext('webgl2',{antialias:true});
 function fail(message){document.getElementById('error').textContent=message;throw new Error(message)}
 if(!gl)fail('WebGL 2 is unavailable in this browser. The saved mesh data remains embedded in this file.');
@@ -17,24 +41,714 @@ const worldPositions=snapshot.positions,triangles=snapshot.triangles,faceIds=sna
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>mul(a,1/(Math.hypot(...a)||1));
 let low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];for(const p of worldPositions)for(let k=0;k<3;k++){low[k]=Math.min(low[k],p[k]);high[k]=Math.max(high[k],p[k])}if(!worldPositions.length){low=[-1,-1,-1];high=[1,1,1]}
 const origin=mul(add(low,high),.5),worldRadius=Math.hypot(...sub(high,low))*.5||1,positions=worldPositions.map(p=>mul(sub(p,origin),1/worldRadius));
-const center=[0,0,0],radius=1;let yaw=-.9,pitch=.55,distance=radius*2.8,selected=null;
+let center = [0, 0, 0];
+const radius = 1;
+let framingPoints = positions, framingRadius = radius;
+const halfFov = Math.PI / 8;
+let yaw = -.9, pitch = .55, distance = 3, selected = null;
+let fitted = true;
+// Fit actual projected points once per preset/aspect, leaving 12% framing room.
+// Orbit keeps the fitted distance instead of scanning every vertex per frame.
+let fitCache = null;
+function fitDistance() {
+    const width = Math.max(canvas.clientWidth, 1), height = Math.max(canvas.clientHeight, 1);
+    const key = `${yaw}/${pitch}/${width}/${height}/${center.join(',')}/${framingRadius}`;
+    if (fitCache?.key === key) return fitCache.distance;
+    const outward = [Math.cos(yaw)*Math.cos(pitch), Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch)];
+    const forward = mul(outward, -1), right = unit(cross(forward, [0, 0, 1])), up = cross(right, forward);
+    const tanY = Math.tan(halfFov), tanX = tanY * width / height;
+    // The normalized bounding sphere also keeps the eye outside thin/empty meshes.
+    let required = Math.max(framingRadius * 1.25, 1e-7);
+    for (const point of framingPoints) {
+        const x = point[0] - center[0], y = point[1] - center[1], z = point[2] - center[2];
+        // Retain dot's left-to-right arithmetic, including its initial zero.
+        const depth = ((0 + x * outward[0]) + y * outward[1]) + z * outward[2];
+        const horizontal = ((0 + x * right[0]) + y * right[1]) + z * right[2];
+        const vertical = ((0 + x * up[0]) + y * up[1]) + z * up[2];
+        required = Math.max(required,
+            depth + 1.12 * Math.abs(horizontal) / tanX,
+            depth + 1.12 * Math.abs(vertical) / tanY);
+    }
+    fitCache = {key, distance: required};
+    return required;
+}
 function shader(kind,source){let s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))fail(gl.getShaderInfoLog(s));return s}
-const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-in vec3 position;in vec3 normal;in vec3 color;uniform mat4 mvp;out vec3 vColor;out vec3 vNormal;void main(){gl_Position=mvp*vec4(position,1.0);vColor=color;vNormal=normal;gl_PointSize=8.0;}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 vColor;in vec3 vNormal;uniform bool lines;out vec4 outColor;void main(){float light=lines?1.0:0.4+0.6*abs(dot(normalize(vNormal),normalize(vec3(0.6,-0.4,1.0))));outColor=vec4(vColor*light,1.0);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))fail(gl.getProgramInfoLog(program));gl.useProgram(program);
-function buffer(data,name){let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);let location=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,3,gl.FLOAT,false,0,0);return b}
-const triVAO=gl.createVertexArray();gl.bindVertexArray(triVAO);const flat=[],normals=[];for(const [i,t] of triangles.entries()){const a=positions[t[0]],b=positions[t[1]],c=positions[t[2]],n=unit(cross(sub(b,a),sub(c,a)));for(const [k,p] of [a,b,c].entries()){flat.push(...p);normals.push(...snapshot.corner_normals[i][k])}}buffer(flat,'position');buffer(normals,'normal');let colors=buffer(new Array(flat.length).fill(.65),'color');
-const wireVAO=gl.createVertexArray();gl.bindVertexArray(wireVAO);const lines=[];for(const [a,b] of snapshot.edges)lines.push(...positions[a],...positions[b]);buffer(lines,'position');buffer(new Array(lines.length).fill(1),'normal');buffer(new Array(lines.length).fill(.12),'color');
-const overlayGroups=snapshot.overlay?.groups||[],overlayFaces=new Map();
-const pointVAO=gl.createVertexArray();gl.bindVertexArray(pointVAO);const overlayPoints=[],overlayColors=[];
-for(const group of overlayGroups){for(const face of group.faces)overlayFaces.set(face,group.color);for(const p of group.points){overlayPoints.push(...mul(sub(p,origin),1/worldRadius));overlayColors.push(...group.color)}}
-buffer(overlayPoints,'position');buffer(new Array(overlayPoints.length).fill(1),'normal');buffer(overlayColors,'color');
-function colorize(){const data=[];for(let i=0;i<triangles.length;i++){let material=snapshot.faces.find(f=>f.id===faceIds[i]).material,palette=[[.42,.7,.74],[.72,.75,.8],[.83,.55,.3],[.55,.76,.48]];let c=selected===faceIds[i]?[1,.68,.25]:(overlayFaces.get(faceIds[i])||palette[material%palette.length]);for(let k=0;k<3;k++)data.push(...c)}gl.bindBuffer(gl.ARRAY_BUFFER,colors);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW)}
+// Lighting uses authored corner normals in world space. The camera-relative
+// studio rig makes broad curved highlights readable while orbiting.
+const program = gl.createProgram();
+gl.attachShader(program, shader(gl.VERTEX_SHADER, `#version 300 es
+layout(location = 0) in vec3 position;
+in vec3 normal;
+in vec3 color;
+in vec3 materialResponse;
+in vec2 uv;
+uniform mat4 mvp;
+out vec3 vPosition;
+out vec3 vNormal;
+out vec3 vColor;
+out vec3 vMaterial;
+out vec2 vUV;
+void main() {
+    gl_Position = mvp * vec4(position, 1.0);
+    vPosition = position;
+    vNormal = normal;
+    vColor = color;
+    vMaterial = materialResponse;
+    vUV = uv;
+    gl_PointSize = 8.0;
+}`));
+gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+in vec3 vPosition;
+in vec3 vNormal;
+in vec3 vColor;
+in vec3 vMaterial;
+in vec2 vUV;
+uniform sampler2D baseTexture;
+uniform bool textured;
+uniform bool uvMode;
+uniform bool normalMode;
+uniform bool lines;
+uniform vec3 eye;
+uniform vec3 cameraRight;
+uniform vec3 cameraUp;
+uniform mat4 shadowMatrix;
+uniform sampler2D shadowDepth;
+uniform bool shadowEnabled;
+float visibility(vec3 position, vec3 normal, vec3 light) {
+    if (!shadowEnabled) return 1.0;
+    vec3 projected = (shadowMatrix * vec4(position, 1.0)).xyz * 0.5 + 0.5;
+    if (any(lessThan(projected, vec3(0.0))) || any(greaterThan(projected, vec3(1.0)))) return 1.0;
+    float bias = 0.0006 + 0.0020 * (1.0 - abs(dot(normal, light)));
+    vec2 texel = 1.0 / vec2(textureSize(shadowDepth, 0));
+    float visible = 0.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            float depth = texture(shadowDepth, projected.xy + vec2(x,y) * texel).r;
+            visible += projected.z - bias <= depth ? 1.0 : 0.0;
+        }
+    }
+    return visible / 9.0;
+}
+out vec4 outColor;
+vec3 displayColor(vec3 c) {
+    c = clamp(c, 0.0, 1.0);
+    return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+void main() {
+    if (lines) { outColor = vec4(vColor, 1.0); return; }
+    vec3 n = normalize(vNormal);
+    // Authored world normals: +X red, +Y green, +Z blue; never face-flipped.
+    if (normalMode) { outColor = vec4(n * 0.5 + 0.5, 1.0); return; }
+    // sRGB texture storage decodes to linear before factors and studio lighting.
+    vec3 baseColor = vColor;
+    if (vMaterial.z < 0.5) {
+        if (uvMode) baseColor = texture(baseTexture, vUV).rgb;
+        else if (textured) baseColor *= texture(baseTexture, vUV).rgb;
+    }
+    // Keep back-facing open sheets legible without flattening directional light.
+    if (!gl_FrontFacing) n = -n;
+    vec3 view = normalize(eye - vPosition);
+    vec3 facing = normalize(cross(cameraRight, cameraUp));
+    vec3 key = normalize(cameraRight * -0.65 + cameraUp * 0.85 + facing * 0.75);
+    vec3 fill = normalize(cameraRight * 0.9 + cameraUp * 0.15 + facing * 0.4);
+    vec3 rim = normalize(cameraRight * 0.35 + cameraUp * 0.7 - facing * 0.7);
+    float shadow = visibility(vPosition, n, key);
+    float diffuse = max(dot(n, key), 0.0) * shadow;
+    float fillLight = max(dot(n, fill), 0.0);
+    float rimLight = max(dot(n, rim), 0.0);
+    float sky = 0.5 + 0.5 * dot(n, cameraUp);
+    vec3 illumination = mix(vec3(0.12, 0.14, 0.17), vec3(0.30, 0.32, 0.35), sky);
+    illumination += vec3(1.0, 0.94, 0.84) * diffuse * 1.15;
+    illumination += vec3(0.70, 0.82, 1.0) * fillLight * 0.28;
+    illumination += vec3(0.82, 0.90, 1.0) * rimLight * 0.38;
+    float metallic = clamp(vMaterial.x, 0.0, 1.0);
+    float roughness = clamp(vMaterial.y, 0.08, 1.0);
+    float ndv = max(dot(n, view), 0.0);
+    vec3 f0 = mix(vec3(0.04), baseColor, metallic);
+    vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - ndv, 5.0);
+    // Analytic studio environment: broad softboxes stay visible on metals even
+    // between direct lights. Rough surfaces blur their boundaries and contrast.
+    vec3 reflected = reflect(-view, n);
+    float spread = mix(36.0, 1.2, roughness);
+    vec3 environment = mix(vec3(0.07, 0.085, 0.11), vec3(0.32, 0.36, 0.42),
+        0.5 + 0.5 * dot(reflected, cameraUp));
+    environment += vec3(1.0, 0.94, 0.84) * pow(max(dot(reflected, key), 0.0), spread) * 0.65;
+    environment += vec3(0.70, 0.82, 1.0) * pow(max(dot(reflected, fill), 0.0), spread * 0.6) * 0.45;
+    environment += vec3(0.82, 0.90, 1.0) * pow(max(dot(reflected, rim), 0.0), spread * 0.8) * 0.45;
+    vec3 lit = baseColor * (1.0 - metallic) * (1.0 - fresnel) * illumination;
+    lit += environment * fresnel * mix(1.0, 0.65, roughness);
+    // Selection/analysis colors keep a readable minimum under any lighting.
+    lit = mix(lit, max(lit, vColor * 0.65), vMaterial.z);
+    outColor = vec4(displayColor(lit), 1.0);
+}`));
+gl.linkProgram(program);
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) fail(gl.getProgramInfoLog(program));
+gl.useProgram(program);
+const uniforms = Object.fromEntries(['mvp', 'lines', 'normalMode', 'eye', 'cameraRight', 'cameraUp', 'shadowMatrix', 'shadowDepth', 'shadowEnabled', 'baseTexture', 'textured', 'uvMode']
+    .map(name => [name, gl.getUniformLocation(program, name)]));
+function buffer(data, name, size = 3, usage = gl.STATIC_DRAW) {
+    const handle = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, handle);
+    gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+    const location = gl.getAttribLocation(program, name);
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
+    return handle;
+}
+const vertexCount = triangles.length * 3;
+const triVAO = gl.createVertexArray();
+gl.bindVertexArray(triVAO);
+// UVs are optional on older snapshots. Never substitute a generated projection.
+const hasUVs = Array.isArray(snapshot.corner_uvs) && snapshot.corner_uvs.length === triangles.length
+    && triangles.length > 0 && snapshot.corner_uvs.every(t => Array.isArray(t) && t.length === 3
+        && t.every(uv => Array.isArray(uv) && uv.length === 2 && uv.every(Number.isFinite)));
+{
+    const coordinates = new Float32Array(vertexCount * 3);
+    const shadingNormals = new Float32Array(vertexCount * 3);
+    const uvs = hasUVs ? new Float32Array(vertexCount * 2) : null;
+    for (let i = 0; i < triangles.length; i++) {
+        for (let k = 0; k < 3; k++) {
+            const corner = i * 3 + k;
+            coordinates.set(positions[triangles[i][k]], corner * 3);
+            shadingNormals.set(snapshot.corner_normals[i][k], corner * 3);
+            if (uvs) uvs.set(snapshot.corner_uvs[i][k], corner * 2);
+        }
+    }
+    buffer(coordinates, 'position');
+    buffer(shadingNormals, 'normal');
+    if (uvs) buffer(uvs, 'uv', 2);
+}
+const colorData = new Float32Array(vertexCount * 3);
+const materialData = new Float32Array(vertexCount * 3);
+const colors = buffer(colorData.byteLength, 'color', 3, gl.DYNAMIC_DRAW);
+const materialBuffer = buffer(materialData.byteLength, 'materialResponse', 3, gl.DYNAMIC_DRAW);
+const materialByFace = new Map(snapshot.faces.map(face => [face.id, face.material]));
+const triangleTextureKeys = faceIds.map(id =>
+    snapshot.viewer?.material_properties?.[materialByFace.get(id)]?.base_color_texture);
+let textureRuns = [];
+function refreshTextureRuns() {
+    textureRuns = [];
+    for (let i = 0; i < triangles.length; i++) {
+        const texture = loadedTextures.get(triangleTextureKeys[i]) || null;
+        const previous = textureRuns[textureRuns.length - 1];
+        if (previous && previous.texture === texture) previous.count += 3;
+        else textureRuns.push({texture, first: i * 3, count: 3});
+    }
+}
+function configureTexture(texture) {
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D); // WebGL 2 also supports repeating NPOT images.
+}
+const checkerTexture = gl.createTexture(), checkerPixels = new Uint8Array(64 * 64 * 4);
+for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const i = (y * 64 + x) * 4, c = ((x >> 3) + (y >> 3)) % 2 ? 205 : 65;
+    checkerPixels.set([c, c, c, 255], i);
+}
+gl.bindTexture(gl.TEXTURE_2D, checkerTexture);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, 64, 64, 0, gl.RGBA, gl.UNSIGNED_BYTE, checkerPixels);
+configureTexture(checkerTexture);
+const loadedTextures = new Map();
+// Only referenced embedded PNGs are decoded. External URLs never trigger requests.
+const textureKeys = new Set(triangleTextureKeys.filter(key => typeof key === 'string'));
+refreshTextureRuns();
+if (hasUVs) for (const key of textureKeys) {
+    const source = snapshot.viewer?.textures?.[key];
+    if (typeof source !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=\r\n]+$/.test(source)) continue;
+    const image = new Image();
+    image.onload = () => {
+        const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        if (!image.width || !image.height || image.width > limit || image.height > limit) return;
+        const texture = gl.createTexture();
+        try {
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            // glTF (0,0) addresses the source image's top-left texel.
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+            configureTexture(texture);
+            loadedTextures.set(key, texture);
+            refreshTextureRuns();
+            colorize();
+            draw();
+        } catch (_) { gl.deleteTexture(texture); }
+    };
+    image.onerror = () => {}; // Malformed embedded images retain the factor-only material.
+    image.src = source;
+}
+const wireVAO = gl.createVertexArray();
+gl.bindVertexArray(wireVAO);
+const edgeVertexCount = snapshot.edges.length * 2;
+const wireColorLocation = gl.getAttribLocation(program, 'color');
+{
+    const endpoints = new Float32Array(edgeVertexCount * 3);
+    for (let i = 0; i < snapshot.edges.length; i++) {
+        const [a, b] = snapshot.edges[i];
+        endpoints.set(positions[a], i * 6);
+        endpoints.set(positions[b], i * 6 + 3);
+    }
+    buffer(endpoints, 'position');
+}
+const overlayGroups = snapshot.overlay?.groups || [], overlayFaces = new Map();
+const pointVAO = gl.createVertexArray();
+gl.bindVertexArray(pointVAO);
+const pointCount = overlayGroups.reduce((count, group) => count + group.points.length, 0);
+{
+    const coords = new Float32Array(pointCount * 3), pointColors = new Float32Array(pointCount * 3);
+    let offset = 0;
+    for (const group of overlayGroups) {
+        for (const id of group.faces) overlayFaces.set(id, group.color);
+        for (const point of group.points) {
+            coords.set(mul(sub(point, origin), 1 / worldRadius), offset);
+            pointColors.set(group.color, offset);
+            offset += 3;
+        }
+    }
+    if (pointCount) {
+        buffer(coords, 'position');
+        buffer(pointColors, 'color');
+    }
+}
+const facesById = new Map(snapshot.faces.map(face => [face.id, face]));
+// glTF factors are linear; palette and annotation colors are display sRGB.
+const linearRGB = c => c.slice(0, 3).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+function isSelectedFace(id) {
+    if (selected === null) return false;
+    if (snapshot.viewer?.selection_mode !== 'assembly') return selected === id;
+    const chosen = facesById.get(selected), face = facesById.get(id);
+    return id === selected || (chosen?.instance != null && chosen.instance === face?.instance);
+}
+function frameScene() {
+    center = [0, 0, 0];
+    framingPoints = positions;
+    framingRadius = radius;
+    fitCache = null;
+    fitted = true;
+    draw();
+}
+function focusSelection() {
+    if (selected === null) return;
+    const indices = new Set();
+    const points = [];
+    // The reusable domain retains triangle order and therefore first-seen vertex order.
+    for (const i of selectionTriangles.get(selectionKey(selected)) || []) {
+        if (isSelectedFace(faceIds[i])) for (const index of triangles[i]) {
+            if (indices.has(index)) continue;
+            indices.add(index);
+            points.push(positions[index]);
+        }
+    }
+    if (!indices.size) return;
+    framingPoints = points;
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (const point of framingPoints) for (let k = 0; k < 3; k++) {
+        low[k] = Math.min(low[k], point[k]);
+        high[k] = Math.max(high[k], point[k]);
+    }
+    center = mul(add(low, high), .5);
+    framingRadius = Math.max(Math.hypot(...sub(high, low)) * .5, 1e-7);
+    fitCache = null;
+    fitted = true;
+    draw();
+}
+// Keep triangle order unchanged: picking, texture runs and all vertex attributes
+// share this order. Selection edits visit only the old and new selection domains.
+const selectionTriangles = new Map();
+function selectionKey(id) {
+    const face = facesById.get(id);
+    return snapshot.viewer?.selection_mode === 'assembly' && face?.instance != null
+        ? face.instance : face;
+}
+for (let i = 0; i < triangles.length; i++) {
+    const id = faceIds[i];
+    const key = selectionKey(id);
+    if (!selectionTriangles.has(key)) selectionTriangles.set(key, []);
+    selectionTriangles.get(key).push(i);
+}
+let appearanceMode = null, appearanceSelection = null, appearanceTextures = -1;
+const palette = [[.55,.70,.72], [.71,.74,.79], [.79,.57,.35], [.58,.71,.49]];
+const selectionColor = linearRGB([1, .64, .22]);
+const clayColor = linearRGB([.68, .70, .72]);
+const selectedAppearance = new Float32Array([...selectionColor, 0, .7, 1]);
+const overlayAppearances = new Map();
+for (const color of overlayFaces.values()) {
+    if (!overlayAppearances.has(color)) {
+        overlayAppearances.set(color, new Float32Array([...linearRGB(color), 0, .7, 1]));
+    }
+}
+// Each selection domain is already in triangle order. Merge its two sorted
+// lists directly rather than allocating and sorting a triangle-sized Set.
+function* changedSelectionTriangles(previous, chosen) {
+    const a = selectionTriangles.get(previous) || [], b = selectionTriangles.get(chosen) || [];
+    let i = 0, j = 0;
+    while (i < a.length || j < b.length) {
+        if (j === b.length || (i < a.length && a[i] < b[j])) yield a[i++];
+        else if (i === a.length || b[j] < a[i]) yield b[j++];
+        else { yield a[i++]; j++; }
+    }
+}
+function uploadAppearance(buffer, data, ranges) {
+    if (!ranges.length) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    // Fragmented assembly selections must not turn into thousands of GL calls.
+    if (ranges.length > 32) ranges = [[ranges[0][0], ranges[ranges.length - 1][1]]];
+    for (const [start, end] of ranges) {
+        const first = start * 9, last = end * 9;
+        gl.bufferSubData(gl.ARRAY_BUFFER, first * 4, data.subarray(first, last));
+    }
+}
+function colorize() {
+    const mode = document.getElementById('surface-mode')?.value;
+    // The normal shader does not read either appearance attribute. Leave the
+    // last visible appearance intact and reconcile it when leaving this mode.
+    if (mode === 'normals') return;
+    const clay = mode === 'clay', uvMode = mode === 'uv' && hasUVs;
+    const full = appearanceMode !== mode || appearanceTextures !== loadedTextures.size;
+    const chosen = selectionKey(selected);
+    const previous = selectionKey(appearanceSelection);
+    if (!full && chosen === previous) return;
+    const colorRanges = [], materialRanges = [];
+    function record(ranges, i) {
+        const last = ranges[ranges.length - 1];
+        if (last && last[1] === i) last[1] = i + 1;
+        else ranges.push([i, i + 1]);
+    }
+    // Resolve unannotated policy once per material; selected and overlay
+    // responses are shared across modes. Retain the exact Float32 conversion.
+    const materials = new Map();
+    const indices = full ? triangles.keys() : changedSelectionTriangles(previous, chosen);
+    for (const i of indices) {
+        const id = faceIds[i];
+        let appearance = isSelectedFace(id) ? selectedAppearance
+            : overlayAppearances.get(overlayFaces.get(id));
+        if (!appearance) {
+            const material = facesById.get(id).material;
+            appearance = materials.get(material);
+            if (!appearance) {
+                const authored = snapshot.viewer?.material_properties?.[material];
+                const legacy = snapshot.viewer?.materials?.[material] || palette[material%palette.length];
+                const base = clay ? clayColor : (authored?.base_color?.slice(0, 3)
+                    || (mode === 'material' && hasUVs && loadedTextures.has(authored?.base_color_texture)
+                        ? [1, 1, 1] : linearRGB(legacy)));
+                appearance = new Float32Array([...base,
+                    clay || uvMode ? 0 : (authored?.metallic ?? 0),
+                    clay || uvMode ? .7 : (authored?.roughness ?? .8), 0]);
+                materials.set(material, appearance);
+            }
+        }
+        const offset = i * 9;
+        let colorChanged = false, materialChanged = false;
+        for (let k = 0; k < 9; k++) {
+            const c = appearance[k % 3], m = appearance[3 + k % 3];
+            if (colorData[offset + k] !== c) { colorData[offset + k] = c; colorChanged = true; }
+            if (materialData[offset + k] !== m) { materialData[offset + k] = m; materialChanged = true; }
+        }
+        if (colorChanged) record(colorRanges, i);
+        if (materialChanged) record(materialRanges, i);
+    }
+    uploadAppearance(colors, colorData, colorRanges);
+    uploadAppearance(materialBuffer, materialData, materialRanges);
+    appearanceMode = mode;
+    appearanceSelection = selected;
+    appearanceTextures = loadedTextures.size;
+}
+
 function camera(){const eye=add(center,mul([Math.cos(yaw)*Math.cos(pitch),Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch)],distance)),forward=unit(sub(center,eye)),right=unit(cross(forward,[0,0,1])),up=cross(right,forward);return{eye,forward,right,up}}
-function draw(){const scale=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);gl.clearColor(.063,.09,.118,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);const {eye,forward:f,right:r,up:u}=camera(),sy=1/Math.tan(Math.PI/8),sx=sy/(w/h),near=distance/100,far=distance+radius*10,A=(far+near)/(near-far),B=2*far*near/(near-far),m=[];for(let i=0;i<3;i++)m.push(sx*r[i],sy*u[i],-A*f[i],f[i]);m.push(-sx*dot(r,eye),-sy*dot(u,eye),A*dot(f,eye)+B,-dot(f,eye));gl.uniformMatrix4fv(gl.getUniformLocation(program,'mvp'),false,new Float32Array(m));gl.uniform1i(gl.getUniformLocation(program,'lines'),0);gl.bindVertexArray(triVAO);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);gl.drawArrays(gl.TRIANGLES,0,flat.length/3);gl.disable(gl.POLYGON_OFFSET_FILL);if(document.getElementById('wire').checked){gl.uniform1i(gl.getUniformLocation(program,'lines'),1);gl.bindVertexArray(wireVAO);gl.drawArrays(gl.LINES,0,lines.length/3)}if(overlayPoints.length){gl.disable(gl.DEPTH_TEST);gl.uniform1i(gl.getUniformLocation(program,'lines'),1);gl.bindVertexArray(pointVAO);gl.drawArrays(gl.POINTS,0,overlayPoints.length/3);gl.enable(gl.DEPTH_TEST)}}
-function select(id){selected=id;colorize();const panel=document.getElementById('selection');panel.replaceChildren();if(id!==null){const pre=document.createElement('pre');pre.textContent=`{\n  "scope": ${JSON.stringify(snapshot.overlay?.scope||"published")},\n  "document_id": ${JSON.stringify(snapshot.document)},\n  "revision": ${snapshot.revision},\n  "entity": {"kind": "face", "id": ${id}}\n}`;panel.append(pre);const face=(snapshot.faces||[]).find(f=>f.id===id);if(face){const p=document.createElement('p');p.textContent=`${face.vertex_count} corners${face.hole_count ? ` · ${face.hole_count} holes` : ''} · Material ${face.material} · Shading ${face.shading}${face.quad_diagonal ? ` · Diagonal ${face.quad_diagonal}` : ''}`;panel.append(p)}}else{const p=document.createElement('p');p.textContent='Select a face in the viewport.';panel.append(p)}draw()}
-function pick(event){const rect=canvas.getBoundingClientRect(),x=2*(event.clientX-rect.left)/rect.width-1,y=1-2*(event.clientY-rect.top)/rect.height,{eye,forward,right,up}=camera(),d=unit(add(forward,add(mul(right,x*Math.tan(Math.PI/8)*rect.width/rect.height),mul(up,y*Math.tan(Math.PI/8)))));let closest=Infinity,id=null;for(let i=0;i<triangles.length;i++){const t=triangles[i],a=positions[t[0]],e1=sub(positions[t[1]],a),e2=sub(positions[t[2]],a),p=cross(d,e2),det=dot(e1,p);if(Math.abs(det)<1e-12)continue;const inv=1/det,s=sub(eye,a),u=dot(s,p)*inv;if(u<0||u>1)continue;const q=cross(s,e1),v=dot(d,q)*inv;if(v<0||u+v>1)continue;const hit=dot(e2,q)*inv;if(hit>0&&hit<closest){closest=hit;id=faceIds[i]}}select(id)}
-let drag=null;canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,travel:0};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.travel+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.007;pitch=Math.max(-1.55,Math.min(1.55,pitch+dy*.007));drag.x=e.clientX;drag.y=e.clientY;draw()});canvas.addEventListener('pointerup',e=>{if(drag&&drag.travel<5)pick(e);drag=null});canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(radius*1.25,Math.min(radius*30,distance*Math.exp(e.deltaY*.001)));draw()},{passive:false});
-for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{let v=b.dataset.view;[yaw,pitch]=v==='top'?[-Math.PI/2,1.55]:v==='front'?[-Math.PI/2,0]:[-.9,.55];draw()};document.getElementById('fit').onclick=()=>{distance=radius*2.8;draw()};document.getElementById('clear').onclick=()=>select(null);document.getElementById('wire').onchange=draw;
-document.getElementById('revision').textContent=` ${snapshot.overlay ? "Private candidate · base" : "Revision"} ${snapshot.revision}`;document.getElementById('backend').textContent=snapshot.backend||'Recorded snapshot';for(const [k,v] of Object.entries({Vertices:positions.length,'Logical faces':snapshot.faces.length,Triangles:triangles.length,Edges:snapshot.edge_count})){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;document.getElementById('stats').append(dt,dd)}for(const group of overlayGroups){const p=document.createElement('p');p.textContent=group.label;p.style.color=`rgb(${group.color.map(v=>Math.round(v*255)).join(',')})`;document.querySelector('aside').append(p)}colorize();new ResizeObserver(draw).observe(canvas);draw();window.meshViewer={snapshot,select,draw};
+// One bounded directional depth map; cached until the studio key rotates.
+// No extra receiver geometry is introduced: only authored surfaces catch shadows.
+const shadowSize = Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+const shadowTexture = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, shadowTexture);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, shadowSize, shadowSize,
+    0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+const shadowFramebuffer = gl.createFramebuffer();
+gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFramebuffer);
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTexture, 0);
+gl.drawBuffers([gl.NONE]);
+gl.readBuffer(gl.NONE);
+const shadowAvailable = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+const shadowProgram = gl.createProgram();
+gl.attachShader(shadowProgram, shader(gl.VERTEX_SHADER, `#version 300 es
+layout(location = 0) in vec3 position;
+uniform mat4 lightMatrix;
+void main() { gl_Position = lightMatrix * vec4(position, 1.0); }
+`));
+gl.attachShader(shadowProgram, shader(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+void main() {}
+`));
+gl.linkProgram(shadowProgram);
+const shadowsReady = shadowAvailable && gl.getProgramParameter(shadowProgram, gl.LINK_STATUS);
+const lightMatrixUniform = gl.getUniformLocation(shadowProgram, 'lightMatrix');
+let cachedLight = null, lightMatrix = new Float32Array(16);
+function updateShadow(eye, right, up) {
+    const key = unit(add(add(mul(right, -.65), mul(up, .85)), mul(unit(cross(right, up)), .75)));
+    if (!shadowsReady || (cachedLight && key.every((v, i) => Math.abs(v - cachedLight[i]) < 1e-7))) return;
+    cachedLight = key;
+    const lightForward = mul(key, -1);
+    const lightRight = unit(cross(lightForward, Math.abs(key[2]) > .99 ? [0,1,0] : [0,0,1]));
+    const lightUp = cross(lightRight, lightForward);
+    const extent = radius * 1.04;
+    const matrix = [];
+    for (let i = 0; i < 3; i++) matrix.push(lightRight[i]/extent, lightUp[i]/extent, -key[i]/extent, 0);
+    matrix.push(0, 0, 0, 1);
+    lightMatrix = new Float32Array(matrix);
+    // Detach the sampling binding while this texture is a depth attachment.
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFramebuffer);
+    gl.viewport(0, 0, shadowSize, shadowSize);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE); // Open sheets and thin details still cast.
+    gl.useProgram(shadowProgram);
+    gl.uniformMatrix4fv(lightMatrixUniform, false, lightMatrix);
+    gl.bindVertexArray(triVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+let drawnWidth, drawnHeight, drawnScale;
+function drawOnResize() {
+    // The observer sends an initial notification even when the first frame
+    // already used this layout. Texture loads and camera changes draw separately.
+    if (canvas.clientWidth !== drawnWidth || canvas.clientHeight !== drawnHeight ||
+        Math.min(devicePixelRatio || 1, 2) !== drawnScale) draw();
+}
+function draw() {
+    drawnWidth = canvas.clientWidth;
+    drawnHeight = canvas.clientHeight;
+    drawnScale = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(drawnWidth * drawnScale));
+    const h = Math.max(1, Math.round(drawnHeight * drawnScale));
+    if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+    }
+    if (fitted) distance = fitDistance();
+    const {eye, forward: f, right: r, up: u} = camera();
+    const mode = document.getElementById('surface-mode').value;
+    // Normals are displayed unlit. Keep the last lit shadow map until a lit
+    // frame needs it; updateShadow checks the current camera on that frame.
+    if (mode !== 'normals') updateShadow(eye, r, u);
+    gl.useProgram(program);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTexture);
+    gl.uniform1i(uniforms.shadowDepth, 0);
+    gl.uniform1i(uniforms.shadowEnabled, shadowsReady ? 1 : 0);
+    gl.uniformMatrix4fv(uniforms.shadowMatrix, false, lightMatrix);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(.063, .09, .118, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    const sy = 1 / Math.tan(halfFov), sx = sy / (w / h);
+    // Keep tiny focused targets visible while retaining the full scene behind them.
+    const near = Math.max(1e-9, Math.min(distance * .001, framingRadius * .01));
+    const far = Math.max(near * 2, distance + Math.hypot(...center) + radius * 3);
+    const A = (far + near) / (near - far), B = 2 * far * near / (near - far);
+    const m = [];
+    for (let i = 0; i < 3; i++) m.push(sx*r[i], sy*u[i], -A*f[i], f[i]);
+    m.push(-sx*dot(r,eye), -sy*dot(u,eye), A*dot(f,eye)+B, -dot(f,eye));
+    gl.uniformMatrix4fv(uniforms.mvp, false, new Float32Array(m));
+    gl.uniform3fv(uniforms.eye, eye);
+    gl.uniform3fv(uniforms.cameraRight, r);
+    gl.uniform3fv(uniforms.cameraUp, u);
+    gl.uniform1i(uniforms.normalMode, mode === 'normals' ? 1 : 0);
+    gl.uniform1i(uniforms.lines, 0);
+    gl.bindVertexArray(triVAO);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1, 1);
+    gl.uniform1i(uniforms.baseTexture, 1);
+    gl.uniform1i(uniforms.uvMode, mode === 'uv' && hasUVs ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE1);
+    if (mode === 'material' && hasUVs && loadedTextures.size) {
+        // Preserve source triangle order, including equal-depth coplanar faces.
+        // Scalar material factors remain vertex attributes, so adjacent triangles
+        // sharing a texture binding can use a single draw across materials.
+        for (const run of textureRuns) {
+            gl.bindTexture(gl.TEXTURE_2D, run.texture || checkerTexture);
+            gl.uniform1i(uniforms.textured, run.texture ? 1 : 0);
+            gl.drawArrays(gl.TRIANGLES, run.first, run.count);
+        }
+    } else {
+        gl.bindTexture(gl.TEXTURE_2D, checkerTexture);
+        gl.uniform1i(uniforms.textured, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    if (document.getElementById('wire').checked) {
+        gl.uniform1i(uniforms.lines, 1);
+        gl.bindVertexArray(wireVAO);
+        // All logical edges use the same unlit color.
+        gl.vertexAttrib3f(wireColorLocation, .12, .12, .12);
+        gl.drawArrays(gl.LINES, 0, edgeVertexCount);
+    }
+    if (pointCount) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.uniform1i(uniforms.lines, 1);
+        gl.bindVertexArray(pointVAO);
+        gl.drawArrays(gl.POINTS, 0, pointCount);
+        gl.enable(gl.DEPTH_TEST);
+    }
+}
+function select(id) {
+    const previousDomain = selectionKey(selected);
+    const face = facesById.get(id);
+    selected = face ? id : null;
+    document.getElementById('focus').disabled = selected === null;
+    const panel = document.getElementById('selection');
+    panel.replaceChildren();
+    const assembly = snapshot.viewer?.selection_mode === 'assembly';
+    const line = document.createElement('p');
+    if (!face) {
+        line.textContent = assembly ? 'Select a part in the viewport.' : 'Select a face in the viewport.';
+    } else if (assembly) {
+        line.textContent = `${face.instance} · part ${face.part} · material ${face.material}`;
+    } else {
+        const pre = document.createElement('pre');
+        // IDs arrive as decimal strings. Preserve every digit in the JSON shown to clients.
+        pre.textContent = `{\n  "scope": ${JSON.stringify(snapshot.overlay?.scope || "published")},\n  "document_id": ${JSON.stringify(snapshot.document)},\n  "revision": ${snapshot.revision},\n  "entity": {"kind": "face", "id": ${id}}\n}`;
+        panel.append(pre);
+        line.textContent = `${face.vertex_count} corners${face.hole_count ? ` · ${face.hole_count} holes` : ''} · Material ${face.material} · Shading ${face.shading}${face.quad_diagonal ? ` · Diagonal ${face.quad_diagonal}` : ''}`;
+    }
+    panel.append(line);
+    const material = face && snapshot.viewer?.material_properties?.[face.material];
+    if (material) {
+        const factors = [];
+        if (material.metallic != null) factors.push(`Metallic ${material.metallic}`);
+        if (material.roughness != null) factors.push(`Roughness ${material.roughness}`);
+        if (factors.length) {
+            const details = document.createElement('p');
+            details.textContent = factors.join(' · ');
+            panel.append(details);
+        }
+    }
+    // The panel still identifies the picked face when its visible highlight
+    // is unchanged (for example, moving between faces of one assembly part).
+    if (selectionKey(selected) !== previousDomain
+        && document.getElementById('surface-mode').value !== 'normals') {
+        colorize();
+        draw();
+    }
+}
+// Keep source order and the original Möller–Trumbore arithmetic/tolerance.
+// Scalar temporaries avoid allocating vectors for every candidate triangle.
+// Picking intentionally retains its original positive-ray (not camera clip) scope.
+function pickFace(eye, d) {
+    let closest = Infinity, id = null;
+    for (let i = 0; i < triangles.length; i++) {
+        const t = triangles[i], a = positions[t[0]], b = positions[t[1]], c = positions[t[2]];
+        const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+        const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+        const px = d[1]*e2z - d[2]*e2y, py = d[2]*e2x - d[0]*e2z, pz = d[0]*e2y - d[1]*e2x;
+        const det = 0 + e1x*px + e1y*py + e1z*pz;
+        if (Math.abs(det) < 1e-12) continue;
+        const inv = 1/det, sx = eye[0] - a[0], sy = eye[1] - a[1], sz = eye[2] - a[2];
+        const u = (0 + sx*px + sy*py + sz*pz)*inv;
+        if (u < 0 || u > 1) continue;
+        const qx = sy*e1z - sz*e1y, qy = sz*e1x - sx*e1z, qz = sx*e1y - sy*e1x;
+        const v = (0 + d[0]*qx + d[1]*qy + d[2]*qz)*inv;
+        if (v < 0 || u + v > 1) continue;
+        const hit = (0 + e2x*qx + e2y*qy + e2z*qz)*inv;
+        if (hit > 0 && hit < closest) { closest = hit; id = faceIds[i]; }
+    }
+    return id;
+}
+function pick(event){const rect=canvas.getBoundingClientRect(),x=2*(event.clientX-rect.left)/rect.width-1,y=1-2*(event.clientY-rect.top)/rect.height,{eye,forward,right,up}=camera(),d=unit(add(forward,add(mul(right,x*Math.tan(Math.PI/8)*rect.width/rect.height),mul(up,y*Math.tan(Math.PI/8)))));select(pickFace(eye,d))}
+function setPresetState(view) {
+    for (const button of document.querySelectorAll('[data-view]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.view === view));
+    }
+}
+let drag = null;
+canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 && event.button !== 1) return;
+    event.preventDefault();
+    drag = {pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+        travel: 0, pan: event.shiftKey || event.button === 1};
+    canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    drag.travel += Math.abs(dx) + Math.abs(dy);
+    if (dx || dy) {
+        fitted = false;
+        if (drag.pan || event.shiftKey) {
+            const {right, up} = camera();
+            const worldPerPixel = 2 * distance * Math.tan(halfFov) / Math.max(canvas.clientHeight, 1);
+            const previousCenter = center;
+            center = add(center, add(mul(right, -dx * worldPerPixel), mul(up, dy * worldPerPixel)));
+            fitCache = null;
+            if (center.some((v, i) => v !== previousCenter[i])) draw();
+        } else {
+            setPresetState(null);
+            const previousYaw = yaw, previousPitch = pitch;
+            yaw -= dx * .007;
+            pitch = Math.max(-1.55, Math.min(1.55, pitch + dy * .007));
+            if (yaw !== previousYaw || pitch !== previousPitch) draw();
+        }
+    }
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+});
+canvas.addEventListener('pointerup', event => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.travel < 5 && !drag.pan && !event.shiftKey) pick(event);
+    drag = null;
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
+canvas.addEventListener('lostpointercapture', () => { drag = null; });
+canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    fitted = false;
+    const previousDistance = distance;
+    distance = Math.max(framingRadius * .02, Math.min(Math.max(radius * 30, fitDistance() * 4),
+        distance * Math.exp(event.deltaY * .001)));
+    if (distance !== previousDistance) draw();
+}, {passive: false});
+for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => {
+    const view = button.dataset.view;
+    setPresetState(view);
+    [yaw, pitch] = view === 'top' ? [-Math.PI / 2, 1.55]
+        : view === 'front' ? [-Math.PI / 2, 0] : [-.9, .55];
+    fitted = true;
+    draw();
+};
+document.getElementById('fit').onclick = frameScene;
+const focusButton = document.getElementById('focus');
+if (focusButton) {
+    focusButton.onclick = focusSelection;
+    focusButton.disabled = selected === null;
+}
+document.getElementById('clear').onclick = () => select(null);
+document.getElementById('wire').onchange = draw;
+if (typeof snapshot.viewer?.wireframe === 'boolean') document.getElementById('wire').checked = snapshot.viewer.wireframe;
+if (snapshot.viewer?.selection_mode === 'assembly') {
+    const heading = [...document.querySelectorAll('h2')].find(h => h.textContent === 'Selected face');
+    if (heading) heading.textContent = 'Selected part';
+    const panel = document.getElementById('selection');
+    const hint = document.createElement('p');
+    hint.textContent = 'Select a part in the viewport. Labels identify assembly instances.';
+    panel.replaceChildren(hint);
+    canvas.setAttribute('aria-label', 'Interactive 3D assembly; drag to orbit, scroll to zoom, click to inspect a part');
+}
+const surfaceMode = document.getElementById('surface-mode');
+const uvOption = surfaceMode?.querySelector('option[value="uv"]');
+if (uvOption && !hasUVs) {
+    uvOption.disabled = true;
+    uvOption.title = 'This snapshot has no complete authored corner UVs.';
+    if (surfaceMode.value === 'uv') surfaceMode.value = 'material';
+}
+if (surfaceMode) surfaceMode.onchange = () => { colorize(); draw(); };
+document.getElementById('revision').textContent=` ${snapshot.overlay ? "Private candidate · base" : "Revision"} ${snapshot.revision}`;document.getElementById('backend').textContent=snapshot.backend||'Recorded snapshot';for(const [k,v] of Object.entries({Vertices:positions.length,'Logical faces':snapshot.faces.length,Triangles:triangles.length,Edges:snapshot.edge_count})){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;document.getElementById('stats').append(dt,dd)}for(const group of overlayGroups){const p=document.createElement('p');p.textContent=group.label;p.style.color=`rgb(${group.color.map(v=>Math.round(v*255)).join(',')})`;document.querySelector('aside').append(p)}colorize();new ResizeObserver(drawOnResize).observe(canvas);draw();window.meshViewer={snapshot,select,draw,focusSelection,frameScene};
 </script></html>

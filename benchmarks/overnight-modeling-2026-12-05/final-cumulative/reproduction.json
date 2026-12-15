@@ -1,0 +1,69 @@
+{
+  "baseline": {
+    "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/before-cli",
+    "sha256": "bafa5c1fef26a4388fc18fbe70669377f021407be768a7631b184dbcd3474e0f"
+  },
+  "candidate": {
+    "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/profile-ear-bounds-cli",
+    "sha256": "e8111ccef5d343af00720f41fe9687b67d0782a2013568602d04eea85e283b5f"
+  },
+  "hatch": {
+    "path": "benchmarks/mesh-deep-runtime-2026-11-01-evidence.tar.gz",
+    "member": "paired/initial.native.json",
+    "archive_sha256": "97c0f9d445cd6ea35e4450d75fbd782020ddda43b0d1ddbe4811c3373099b9e2",
+    "member_sha256": "58246abdc833bfca90337be6761606ecc712f59fe2040f8da0bf9e20036393fe"
+  },
+  "complete": true,
+  "ok": true,
+  "suites": [
+    {
+      "name": "plate",
+      "returncode": 0,
+      "ok": true,
+      "summary": "plate/summary.json",
+      "log": "plate.log"
+    },
+    {
+      "name": "four-assets",
+      "returncode": 0,
+      "ok": true,
+      "summary": "four-assets/summary.json",
+      "log": "four-assets.log"
+    },
+    {
+      "name": "precise-native",
+      "returncode": 0,
+      "ok": true,
+      "summary": "precise-native/summary.json",
+      "log": "precise-native.log"
+    },
+    {
+      "name": "precise-shell",
+      "returncode": 0,
+      "ok": true,
+      "summary": "precise-shell/summary.json",
+      "log": "precise-shell.log"
+    },
+    {
+      "name": "hatch-history",
+      "returncode": 0,
+      "ok": true,
+      "summary": "hatch-history/summary.json",
+      "log": "hatch-history.log"
+    },
+    {
+      "name": "spatial-reads",
+      "returncode": 0,
+      "ok": true,
+      "summary": "spatial-reads/summary.json",
+      "log": "spatial-reads.log"
+    },
+    {
+      "name": "six-port-sweep",
+      "returncode": 0,
+      "ok": true,
+      "summary": "six-port-sweep/summary.json",
+      "log": "six-port-sweep.log"
+    }
+  ]
+}

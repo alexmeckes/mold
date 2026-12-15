@@ -1,0 +1,170 @@
+{
+  "mounting_plate": {
+    "scope": "Reference JSONL resize elapsed through complete receipt decoding. Fresh loaded processes; same full geometry read before resize.",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "warmups": 1,
+    "alternating_pairs": 6,
+    "binary_sha256": [
+      "539b7e78408a981280e5c3873c21069d4b342b99a712be04b02c81f4afc169de",
+      "e25c36025f0b258a7420f7ba47ad710f599f6b50e15d0539639cde96e271f293"
+    ],
+    "commands_sha256": "2a0cccbb10aa4c3d87bfef1b72ed04f20a5923c6602ecf7c5c025eb2acd206a0",
+    "driver_sha256": "b2d210371e8898a5afa0090cfa10cfa6f3b075bd6422fae7da26cc754b9b4dc7",
+    "source_sha256": "5f28311d0752dc07c14ccb70c2953f2ac2334066ea0eb0ec37e7fcf8d6066684",
+    "milliseconds": [
+      [
+        570.036583,
+        575.008375,
+        572.919917,
+        579.455875,
+        569.905542,
+        590.87975
+      ],
+      [
+        326.936959,
+        323.79975,
+        319.166583,
+        319.254833,
+        322.912042,
+        329.454333
+      ]
+    ],
+    "median_ms": [
+      573.964146,
+      323.35589600000003
+    ],
+    "exact_receipt_mesh_reads_rejection_and_checkpoint_sha256": {
+      "resized_receipt": "18c5746217a79a11eadbb0ae80fef6f9c9e7bb902937587f27e791e63fedd798",
+      "inspect": "9d65e808272ff0233b367ff97f95e8894b02262433f833a03979081b4b89ad6d",
+      "witness_13": "4ea66a2422a04aa30180f89fc0e7c959ae0a1abc7c3b18c07fda44feccf74cd2",
+      "witness_14": "4ea66a2422a04aa30180f89fc0e7c959ae0a1abc7c3b18c07fda44feccf74cd2",
+      "witness_15": "4ea66a2422a04aa30180f89fc0e7c959ae0a1abc7c3b18c07fda44feccf74cd2",
+      "witness_16": "4ea66a2422a04aa30180f89fc0e7c959ae0a1abc7c3b18c07fda44feccf74cd2",
+      "witness_17": "6b0373811f094ee36350898f8b79c52a45ef70dacc66593a0c5db96dc25a8544",
+      "witness_18": "c7140efe1fee2b3473f937a27343aeb4568352c28edccac010a3d43dfcc2c9b5",
+      "final_mesh": "0b7a584fb0f875803cbe9daac55e84217c34960de4c8d56966a838e2b50157eb",
+      "overlap_rejection": "1bc08ec620aad3c6379eac6d11f3fcd7511bfc1e55dd9f71da4d1e9ffdb346b5",
+      "checkpoint": "84f0b2f2b4f1474fbd5d26f12f393b658806ecb6159fb8d7774bee3a09483810"
+    },
+    "topology": {
+      "vertices": 140,
+      "edges": 212,
+      "faces": 74,
+      "triangles": 292,
+      "boundary_edges": 0,
+      "components": 1,
+      "euler_characteristic": -6
+    },
+    "analytic_volume": 60.97757238262847
+  },
+  "hatch": {
+    "status": "pass",
+    "scope": "Paired warm 2.4 -> 2.7 width edit on the exact retained 62-module input.\n\nCPU JSONL transport, execution and decoding are timed. Each operation independently\nreloads and warms its initial state with the same hierarchy query. One excluded\nwarmup precedes three alternating pairs; saves and verification are untimed.\n",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "warmups": 1,
+    "repeats": 3,
+    "driver_sha256": "af1cc0c232748601a52698f03e25ec9694f9de165f5bf3d41819eb81a94e113b",
+    "fixture_sha256": "58246abdc833bfca90337be6761606ecc712f59fe2040f8da0bf9e20036393fe",
+    "binaries": [
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/readback-cli",
+        "sha256": "539b7e78408a981280e5c3873c21069d4b342b99a712be04b02c81f4afc169de"
+      },
+      {
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/overnight-persistence-APHW54J5/contact-scale-cli",
+        "sha256": "e25c36025f0b258a7420f7ba47ad710f599f6b50e15d0539639cde96e271f293"
+      }
+    ],
+    "operations": [
+      {
+        "operation": "warm-preview",
+        "milliseconds": [
+          [
+            47.689583,
+            45.572459,
+            55.097375
+          ],
+          [
+            47.883417,
+            35.304958,
+            36.152708
+          ]
+        ],
+        "median_ms": [
+          47.689583,
+          36.152708
+        ],
+        "speedup": 1.3191150992063998,
+        "exact_complete_response_bytes": true
+      },
+      {
+        "operation": "warm-apply",
+        "milliseconds": [
+          [
+            35.703458,
+            33.830917,
+            36.719292
+          ],
+          [
+            31.62125,
+            26.477166,
+            28.455541
+          ]
+        ],
+        "median_ms": [
+          35.703458,
+          28.455541
+        ],
+        "speedup": 1.254710216193043,
+        "exact_complete_response_bytes": true
+      }
+    ],
+    "physical_checks": {
+      "wall_opening": "not applicable: wall is an unchanged eight-vertex box",
+      "panel_dimensions_and_outline": true,
+      "seal_section_and_fit": true,
+      "independently_sampled_closed_path": true,
+      "clip_positions_and_tangents": 496,
+      "sampled_path_length": 6.855245417529316,
+      "width": 2.7,
+      "preserved_sources": [
+        "wall",
+        "clip"
+      ]
+    },
+    "complete_response_sha256": {
+      "discovery:c341f3ba076e436fbe4443dd30341bcda2c773f7b3197b03cb63b706a402515b": "ecee81f682429e88d99d6df2878c1372d09e4902124aef1ce0339d46289fe70a",
+      "discovery:e83a07950c278de0192e5b586e899e7e5e07010426471cb1a4c97813e8048e08": "1061d55de4e24e09e55695abaa61a3a122870ef91077ae9c2c313b435fd4d06c",
+      "discovery:bfce0326370ba9f2e5fa77ef9bb99274aa2274eda7a3d170d4ccd7906c5254bb": "fef439d11ea35429bf555b029a8a5ce4e87d01c6726965d9a29f4cf411dc0271",
+      "discovery:4d3dedc0ea2afb93575fd2c1e3cd6d68e21502245580dd6246ecca1428d252d7": "5555976b470ef05ab0dde24f1d87ac96e6f1c7ef7b7aa61b6758850dd33b3506",
+      "discovery:443f92aaa73c746319babefd851602b001f8159621927cefcbfd266e8ca00462": "5cb25b80a79e1f6eca27441c2765573031b9f93f8317fc266d6cc76d7f598180",
+      "discovery:a96e34d59a941f58faac99e6987ac9c08102475686104db01f8e10185bfc6589": "e513c5cbc2bbfa20a7d2af1955126a22a70614840a3f7fe58c7b3ac4a3327f4e",
+      "discovery:bf156a9e769a3e0c9a9e1f6da7d849d45b1af9639bdc37ed3a3c24564b353b69": "3669dcb5cce44f7f436ad7d90fd60cd4e373e291f51e5db91f16632a9a67c11f",
+      "initial:load": "e9314c0875b005f646e88b30d8121c5964e3a6c08e3df56e4226a74cf13d8327",
+      "initial:hierarchy": "fa0358de9c3e21516c3aa82eeb6ec316075de31896129975ab53a1e6dacd31c0",
+      "preview": "b9774f321d74fd4e0b5ed9d9a662a52e312703b0e5a24802b97036e24df4defd",
+      "apply": "a3101fa4defea2371fa72516ed216ba482ab4d8d39683bc6e35425b298c35d2f",
+      "applied:mesh:wall": "b15d5351f395e596f9fed579533b5ecc5f451488e2de976219faac14a6214642",
+      "applied:mesh:seal": "636ed5e8f603014b30a236d35f8674606b61fc686e58a20d8361b47db4343482",
+      "applied:mesh:plate": "89cdbbc1e8477774fef90164604182ec6be107cc9ba3aaf6e24dbe6f11aa8dbc",
+      "applied:mesh:clip": "26a35901f86676decb6b81847a903f731bfdd255103855da8365e848bc88c863",
+      "applied:assemble": "b2918a94c0501b2ef2d5102e144c4cc0a7f14261ceb396c5d5f94cf7380cf116",
+      "applied:hierarchy": "d00b484caab0351e0e51f86bc9c3db6e3fda45e79ec2e1d95ee067b33ed6a732",
+      "reopened:load": "5c318a1c7face27d8fb7b6c5b8a849bd5fe887c56e75fac1bf9228af2ef78fb8"
+    },
+    "preview_native_private": true,
+    "applied_native_exact": true,
+    "applied_meshes_and_assemblies_exact": true,
+    "reopened_native_exact": true
+  },
+  "profile": {
+    "workload": "Repeated original four-hole plate resizes on CPU reference; five-second macOS sample on pre-change filtered-cli",
+    "main_thread_samples": 3520,
+    "stacks_in_represented_contact": 2697
+  },
+  "quality": {
+    "spatial_model_tests_passed": 20,
+    "mirror_weld_model_tests_passed": 6,
+    "independent_housing_report_equals_prechange": true
+  }
+}

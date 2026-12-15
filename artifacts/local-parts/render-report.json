@@ -1,0 +1,42 @@
+[
+  {
+    "path": "building.png",
+    "direction": [
+      1,
+      -3,
+      1
+    ],
+    "center": [
+      0.02072727134959286,
+      -0.1821818113665686,
+      1.6827272740616042
+    ],
+    "vertical_span": 4.175724317301752,
+    "width": 1200,
+    "height": 900,
+    "glb_sha256": "5e2a7be4280545db0799b4dca8bd32877bb236ef177d0c6f3304e4c6853f4513",
+    "source": "artifacts/local/local-parts-4ldu6142/building-continuation-2/building/taller.glb",
+    "triangles": 208,
+    "scope": "Actual exported geometry in neutral flat shading; no material/UV appearance claim"
+  },
+  {
+    "path": "organic.png",
+    "direction": [
+      0.65,
+      -2,
+      0.65
+    ],
+    "center": [
+      0.025200808958382555,
+      -0.07757602568214066,
+      1.0030149772986232
+    ],
+    "vertical_span": 2.253551031573125,
+    "width": 1200,
+    "height": 900,
+    "glb_sha256": "942fbf2ef1a1b73deab775563df74ae33e757f317105e4eb17f071aad22ce4cc",
+    "source": "artifacts/local/local-parts-4ldu6142/gpu/organic/final.glb",
+    "triangles": 564,
+    "scope": "Actual exported geometry in neutral flat shading; no material/UV appearance claim"
+  }
+]

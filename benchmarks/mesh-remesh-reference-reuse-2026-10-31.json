@@ -1,0 +1,134 @@
+{
+  "binary_sha256": "46a7341f5d16487d1cbca0f4c4dcdf930ad3074aa1689e4df4e7573c375775bd",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "repository_head": "ed039b5f7271b9139d87ac46df22839d736c0513",
+  "driver_sha256": "1f07bd35f1f95567a00ffeaea78b08c730e7e517b65fa6dba18aae9c5c5bc13e",
+  "scope": "CPU persistent-session JSONL latency; startup/setup/encoding excluded",
+  "warmups": 1,
+  "repeats": 3,
+  "cases": [
+    {
+      "name": "remesh_4",
+      "source_hash": "e44e29cec37392895d0414d2283dc433885a9a72aa431c2c9554d48e9374df19",
+      "request_hash": "474303d86cf26d22f3f9552117c8973923cfb1982443168a0dbe72c0902c9afb",
+      "result_hash": "4b305d0f62bb4ab3ece0c1782d9a89e98f0f46593c72582a8f8fc41eed9f0c85",
+      "exact_result_match": true,
+      "materialized_mesh_hash": "af2cf49878a8550bab9d55095c9e4486d4e1febb96370c309d6f2c17e943cdbf",
+      "baseline_native_replay_equal": true,
+      "baseline_ms": [
+        1677.256209,
+        1711.338459,
+        1676.020417
+      ],
+      "candidate_ms": [
+        141.420791,
+        141.6295,
+        127.601334
+      ],
+      "baseline_median_ms": 1677.256209,
+      "candidate_median_ms": 141.420791,
+      "speedup": 11.860039794290218
+    },
+    {
+      "name": "remesh_8",
+      "source_hash": "1bef896988f1ca21b4aec230e399787fdfa41a8b38666c13b00ac5cadc12e789",
+      "request_hash": "0cf2df007c3d4cabb41adb7398b4fc5250211ae79bc695ca06a02ebc6a2e09d5",
+      "result_hash": "012c8c1cfe58074fcb2c6c2b6f7e7b127c0766e2de2253e44e396d2c2e5597c9",
+      "exact_result_match": true,
+      "materialized_mesh_hash": "c16cf343659495324adf5cfa500da2348eb5bc5b5ed2516db6869c5921aa8d99",
+      "baseline_native_replay_equal": null,
+      "baseline_ms": [
+        23212.078625,
+        25137.072375,
+        25794.965
+      ],
+      "candidate_ms": [
+        649.147,
+        705.238125,
+        686.435
+      ],
+      "baseline_median_ms": 25137.072375,
+      "candidate_median_ms": 686.435,
+      "speedup": 36.619741672554575
+    }
+  ],
+  "baseline_sha256": "341b0d1209e6e00fae1a6073aa82dc9c13a9dc1c903f620e9fce1fe380a23279",
+  "order": "alternating baseline/candidate; identical warmups and policies",
+  "status": "accepted: immutable reference reuse only",
+  "retained_change": "Remeshing reuses one operation-local prepared reference (triangulation, normals, spatial index) and one hit result for placement audits. Scoring and reduction experiments were reverted.",
+  "source_state": "Working tree includes preceding mesh-quality/remeshing/reduction feature work; executable SHA-256 values identify measured builds.",
+  "verification": {
+    "model_tests_passed": 46,
+    "cli_tests_passed": 1,
+    "model_test_groups": [
+      {
+        "binary": "target/release/deps/quality-d37a50bbd2f9925b",
+        "filter": [],
+        "passed": 6
+      },
+      {
+        "binary": "target/release/deps/character_remesh-756d5f7fd3e1f5a5",
+        "filter": [],
+        "passed": 16
+      },
+      {
+        "binary": "target/release/deps/lod_quality-277ae22ba20498ad",
+        "filter": [],
+        "passed": 6
+      },
+      {
+        "binary": "target/release/deps/spatial-f087e708ea65482c",
+        "filter": [],
+        "passed": 6
+      },
+      {
+        "binary": "target/release/deps/character_topology-715fed6a36ddc6dc",
+        "filter": [],
+        "passed": 10
+      },
+      {
+        "binary": "target/release/deps/mesh_model-80664d906591ffa3",
+        "filter": [
+          "prepared_"
+        ],
+        "passed": 2
+      }
+    ],
+    "cli_test": "mesh_quality_and_reduction_workflow_is_discoverable_and_read_only",
+    "cpu_metal_equivalence": {
+      "binary_sha256": "46a7341f5d16487d1cbca0f4c4dcdf930ad3074aa1689e4df4e7573c375775bd",
+      "reference": {
+        "capabilities_backend": "explicit-reference",
+        "receipt_backend": "explicit-reference",
+        "before_minimum_angle_degrees": 33.690067525979785,
+        "after_minimum_angle_degrees": 39.80556997256208,
+        "maximum_sampled_distance": 3.1401849173675503e-16,
+        "vertices_unchanged": true,
+        "represented_triangles": 2
+      },
+      "gpu": {
+        "capabilities_backend": "wgpu recipe construction + CPU logical planning/validation",
+        "receipt_backend": "wgpu recipe construction + CPU logical planning/validation",
+        "before_minimum_angle_degrees": 33.690067525979785,
+        "after_minimum_angle_degrees": 39.80556997256208,
+        "maximum_sampled_distance": 3.1401849173675503e-16,
+        "vertices_unchanged": true,
+        "represented_triangles": 2
+      },
+      "exact_mesh_match": true,
+      "scope": "one planar diagonal flip; diagnostics execute on CPU in both sessions",
+      "verification": "equivalence_only"
+    },
+    "formatting": "passed",
+    "full_workspace_suite": "not run",
+    "performance_scope": "CPU JSONL latency only; no GPU speed claim"
+  },
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  }
+}
