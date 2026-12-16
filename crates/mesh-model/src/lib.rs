@@ -2427,10 +2427,12 @@ fn plan_with_reference_output(
         && !matches!(
             operation,
             Operation::InsetRegion {
-                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                attribute_policy: RegionAttributePolicy::GeneratedCharts
+                    | RegionAttributePolicy::GeneratedChartsOuterOnly,
                 ..
             } | Operation::ExtrudeRegion {
-                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                attribute_policy: RegionAttributePolicy::GeneratedCharts
+                    | RegionAttributePolicy::GeneratedChartsOuterOnly,
                 ..
             } | Operation::CurvedLoopCutReprofile { .. }
                 | Operation::CurvedEdgeSlide { .. }
@@ -4190,17 +4192,23 @@ fn plan_with_reference_output(
     }
     // New descendants inherit unanimous source shading. Mixed ancestry retains
     // the operation's explicit policy (or its default flat policy).
-    for (&id, face) in &mut m.faces {
-        if !source.faces.contains_key(&id)
-            && let Some(ancestors) = provenance.get(&id)
-        {
-            let mut policies = ancestors
-                .iter()
-                .filter_map(|id| source.faces.get(id).map(|f| f.shading));
-            if let Some(policy) = policies.next()
-                && policies.all(|p| p == policy)
+    // Subdivision already assigns each child face its unique parent's shading.
+    if !matches!(
+        operation,
+        Operation::Subdivide { .. } | Operation::SubdivideSemiSharp { .. }
+    ) {
+        for (&id, face) in &mut m.faces {
+            if !source.faces.contains_key(&id)
+                && let Some(ancestors) = provenance.get(&id)
             {
-                face.shading = policy;
+                let mut policies = ancestors
+                    .iter()
+                    .filter_map(|id| source.faces.get(id).map(|f| f.shading));
+                if let Some(policy) = policies.next()
+                    && policies.all(|p| p == policy)
+                {
+                    face.shading = policy;
+                }
             }
         }
     }
@@ -4226,11 +4234,13 @@ fn plan_with_reference_output(
         Operation::BooleanSolid { .. }
             | Operation::AttributedBooleanSolid { .. }
             | Operation::InsetRegion {
-                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                attribute_policy: RegionAttributePolicy::GeneratedCharts
+                    | RegionAttributePolicy::GeneratedChartsOuterOnly,
                 ..
             }
             | Operation::ExtrudeRegion {
-                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                attribute_policy: RegionAttributePolicy::GeneratedCharts
+                    | RegionAttributePolicy::GeneratedChartsOuterOnly,
                 ..
             }
     );
@@ -4404,22 +4414,31 @@ fn plan_with_reference_output(
             provenance.entry(id).or_insert(vec![id]);
         }
     }
-    let positions = m
-        .vertices
-        .keys()
-        .map(|v| {
-            recipes
-                .get(v)
-                .cloned()
-                .ok_or_else(|| invalid("missing geometry recipe"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let created_vertices = m
-        .vertices
-        .keys()
-        .filter(|v| !source.vertices.contains_key(v))
-        .copied()
-        .collect::<Vec<_>>();
+    let positions = if recipes.len() == m.vertices.len() && recipes.keys().eq(m.vertices.keys()) {
+        recipes.into_values().collect::<Vec<_>>()
+    } else {
+        m.vertices
+            .keys()
+            .map(|v| {
+                recipes
+                    .remove(v)
+                    .ok_or_else(|| invalid("missing geometry recipe"))
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    let mut created_vertices =
+        Vec::with_capacity(m.vertices.len().saturating_sub(source.vertices.len()));
+    let mut src_verts = source.vertices.keys().peekable();
+    for &v in m.vertices.keys() {
+        while src_verts.peek().is_some_and(|&&sv| sv < v) {
+            src_verts.next();
+        }
+        if src_verts.peek() == Some(&&v) {
+            src_verts.next();
+        } else {
+            created_vertices.push(v);
+        }
+    }
     let mut vertex_roles = BTreeMap::from([("created".to_string(), created_vertices)]);
     let boundary_edges: Vec<EdgeId> = if let Some(cap) = roles.get("cap") {
         let mut boundary_keys = fast_hash::set_with_capacity(m.edges.len());
@@ -4519,8 +4538,13 @@ fn plan_with_reference_output(
             }
         }
     }
-    for &id in m.faces.keys() {
-        provenance.entry(id).or_insert_with(Vec::new);
+    if !matches!(
+        operation,
+        Operation::Subdivide { .. } | Operation::SubdivideSemiSharp { .. }
+    ) {
+        for &id in m.faces.keys() {
+            provenance.entry(id).or_insert_with(Vec::new);
+        }
     }
     let result = OperationPlan {
         source: source.clone(),

@@ -8,10 +8,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 mod attributed;
 pub const MAX_INPUT_TRIANGLES: usize = 256;
-pub const MAX_SOURCE_TRIANGLES: usize = 2048;
-pub const MAX_OUTPUT_POLYGONS: usize = 4096;
+pub const MAX_SOURCE_TRIANGLES: usize = 4096;
+pub const MAX_OUTPUT_POLYGONS: usize = 8192;
 pub const MAX_WORK: usize = 1_000_000;
-pub const MAX_SOLID_WORK: usize = 4_000_000;
+pub const MAX_SOLID_WORK: usize = 8_000_000;
+const MAX_INTERMEDIATE_FRAGMENTS: usize = 16384;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BooleanKind {
@@ -205,8 +206,8 @@ impl Budget {
         if self.work > self.limit {
             return Err(unsupported("Boolean exact clipping work budget exceeded"));
         }
-        if self.fragments > 8192 {
-            return Err(unsupported("Boolean exceeds 8192 intermediate fragments"));
+        if self.fragments > MAX_INTERMEDIATE_FRAGMENTS {
+            return Err(unsupported("Boolean exceeds 16384 intermediate fragments"));
         }
         Ok(val)
     }
@@ -1616,8 +1617,8 @@ impl Plane {
             2 => back.push(p),
             _ => {
                 budget.fragments += 2;
-                if budget.fragments > 8192 {
-                    return Err(unsupported("Boolean exceeds 8192 intermediate fragments"));
+                if budget.fragments > MAX_INTERMEDIATE_FRAGMENTS {
+                    return Err(unsupported("Boolean exceeds 16384 intermediate fragments"));
                 }
                 if ss.is_empty() {
                     ss.resize(n, None);
@@ -2859,10 +2860,14 @@ fn input_clusters(
     unit_shift_p: u32,
     unit_shift_uv: u32,
 ) -> Result<Vec<Cluster>, ModelError> {
-    let limit = if require_convex { 256 } else { 2048 };
+    let limit = if require_convex {
+        MAX_INPUT_TRIANGLES
+    } else {
+        MAX_SOURCE_TRIANGLES
+    };
     if m.vertices.len() > limit || m.faces.len() > limit {
         return Err(unsupported(
-            "Boolean exceeds 256 input vertices/faces for convex operands or 2048 for general solids",
+            "Boolean exceeds 256 input vertices/faces for convex operands or 4096 for general solids",
         ));
     }
     if !source {
@@ -2933,7 +2938,7 @@ fn input_clusters(
             }
         {
             return Err(unsupported(
-                "Boolean exceeds input triangle budget (256 convex, 2048 general)",
+                "Boolean exceeds input triangle budget (256 convex, 4096 general)",
             ));
         }
         let plane_for = |t: [usize; 3]| {
@@ -3480,8 +3485,8 @@ fn conform(polygons: &mut [FastPolygon], budget: &mut Budget) -> Result<(), Mode
         }
         poly_pids.push(pids);
     }
-    if points.len() > 4096 {
-        return Err(unsupported("Boolean exceeds 4096 exact output vertices"));
+    if points.len() > MAX_OUTPUT_POLYGONS {
+        return Err(unsupported("Boolean exceeds 8192 exact output vertices"));
     }
     let mut bounded_indices: Vec<usize> = Vec::with_capacity(points.len());
     let mut unbounded: Vec<usize> = Vec::new();
@@ -3649,12 +3654,363 @@ fn conform(polygons: &mut [FastPolygon], budget: &mut Budget) -> Result<(), Mode
     }
     Ok(())
 }
+/// Verify that a rounded `f32` polygon ring matches `validation::face_projection`
+/// and `profile::check`: non-degenerate outward planar normal, nonzero projected area,
+/// no duplicate rounded 3D or 2D vertices, no crossing or touching non-adjacent edges,
+/// and a non-degenerate extreme corner.
+fn points_are_simple_rounded(pts: &[[f32; 3]], plane: &Plane) -> bool {
+    let n = pts.len();
+    if n < 3 {
+        return false;
+    }
+    let origin = pts[0];
+    let mut normal = [0.0f64; 3];
+    for i in 1..n - 1 {
+        let n_vec = cross(sub(pts[i], origin), sub(pts[i + 1], origin));
+        for k in 0..3 {
+            normal[k] += n_vec[k];
+        }
+    }
+    let length = dot(normal, normal).sqrt();
+    if length == 0. || !length.is_finite() {
+        return false;
+    }
+    normal = normal.map(|x| x / length);
+    if plane.approx_ok {
+        let d = dot(normal, plane.n_f64);
+        if d.is_finite() && d <= 0. {
+            return false;
+        }
+    }
+    let extent = pts
+        .iter()
+        .map(|&pt| dot(sub(pt, origin), sub(pt, origin)).sqrt())
+        .fold(0.0f64, f64::max);
+    let planarity_limit = extent.max(1e-20) * 1e-5;
+    if pts
+        .iter()
+        .any(|&pt| dot(sub(pt, origin), normal).abs() > planarity_limit)
+    {
+        return false;
+    }
+    let drop = (0..3)
+        .max_by(|&a, &b| normal[a].abs().total_cmp(&normal[b].abs()))
+        .unwrap();
+    let axes = match drop {
+        0 => [1, 2],
+        1 => [2, 0],
+        _ => [0, 1],
+    };
+    let mut proj_stack = [[0.0f32; 2]; 64];
+    let mut proj_heap = Vec::new();
+    let projected: &mut [[f32; 2]] = if n <= 64 {
+        &mut proj_stack[..n]
+    } else {
+        proj_heap.resize(n, [0.0f32; 2]);
+        &mut proj_heap
+    };
+    for (dst, &pt) in projected.iter_mut().zip(pts.iter()) {
+        *dst = [pt[axes[0]], pt[axes[1]]];
+    }
+    let mut area = 0.0f64;
+    let o0 = f64::from(projected[0][0]);
+    let o1 = f64::from(projected[0][1]);
+    for i in 0..n {
+        let a = projected[i];
+        let b = projected[(i + 1) % n];
+        area += (f64::from(a[0]) - o0) * (f64::from(b[1]) - o1)
+            - (f64::from(a[1]) - o1) * (f64::from(b[0]) - o0);
+    }
+    if area == 0. || !area.is_finite() {
+        return false;
+    }
+    for i in 0..n {
+        let bi = pts[i].map(f32::to_bits);
+        let pi = projected[i];
+        for j in (i + 1)..n {
+            if bi == pts[j].map(f32::to_bits) || pi == projected[j] {
+                return false;
+            }
+        }
+    }
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let pi = projected[i];
+        let pj = projected[j];
+        if pi == pj {
+            return false;
+        }
+        let ix0 = pi[0].min(pj[0]);
+        let ix1 = pi[0].max(pj[0]);
+        let iy0 = pi[1].min(pj[1]);
+        let iy1 = pi[1].max(pj[1]);
+        for a in (i + 1)..n {
+            let b = (a + 1) % n;
+            if a == j || b == i {
+                continue;
+            }
+            let pa = projected[a];
+            let pb = projected[b];
+            if ix1 < pa[0].min(pb[0])
+                || pa[0].max(pb[0]) < ix0
+                || iy1 < pa[1].min(pb[1])
+                || pa[1].max(pb[1]) < iy0
+            {
+                continue;
+            }
+            if intersect(pi, pj, pa, pb) {
+                return false;
+            }
+        }
+    }
+    let ext = (0..n)
+        .min_by(|&a, &b| {
+            if projected[a][0] == projected[b][0] {
+                projected[a][1].total_cmp(&projected[b][1])
+            } else {
+                projected[a][0].total_cmp(&projected[b][0])
+            }
+        })
+        .unwrap();
+    let prev = if ext == 0 { n - 1 } else { ext - 1 };
+    let next = if ext + 1 == n { 0 } else { ext + 1 };
+    if orient(projected[prev], projected[ext], projected[next]) == 0 {
+        return false;
+    }
+    if n == 3 {
+        let o = orient(projected[0], projected[1], projected[2]);
+        if (area > 0. && o <= 0) || (area < 0. && o >= 0) {
+            return false;
+        }
+    }
+    true
+}
+
+fn ring_is_simple_rounded(ring: &[FastV], plane: &Plane, unit_shift_p: u32) -> bool {
+    let n = ring.len();
+    if n < 3 {
+        return false;
+    }
+    if n <= 64 {
+        let mut pts = [[0.0f32; 3]; 64];
+        for (dst, v) in pts[..n].iter_mut().zip(ring.iter()) {
+            let Ok(p) = v.rounded_p(unit_shift_p) else {
+                return false;
+            };
+            *dst = p;
+        }
+        points_are_simple_rounded(&pts[..n], plane)
+    } else {
+        let mut pts = Vec::with_capacity(n);
+        for v in ring {
+            let Ok(p) = v.rounded_p(unit_shift_p) else {
+                return false;
+            };
+            pts.push(p);
+        }
+        points_are_simple_rounded(&pts, plane)
+    }
+}
+
+/// Exact sign (+1, 0, -1) of `cross(b - a, c - a) · plane.n` in rational coordinates.
+fn exact_turn_sign(a: &ExactCoord, b: &ExactCoord, c: &ExactCoord, plane: &Plane) -> i8 {
+    let (pa, _, da) = a.to_big_parts();
+    let (pb, _, db) = b.to_big_parts();
+    let (pc, _, dc) = c.to_big_parts();
+    let u = std::array::from_fn::<_, 3, _>(|k| &pb[k] * &da - &pa[k] * &db);
+    let v = std::array::from_fn::<_, 3, _>(|k| &pc[k] * &da - &pa[k] * &dc);
+    let cx = &u[1] * &v[2] - &u[2] * &v[1];
+    let cy = &u[2] * &v[0] - &u[0] * &v[2];
+    let cz = &u[0] * &v[1] - &u[1] * &v[0];
+    let d = &cx * &plane.n[0] + &cy * &plane.n[1] + &cz * &plane.n[2];
+    if d.is_positive() {
+        1
+    } else if d.is_negative() {
+        -1
+    } else {
+        0
+    }
+}
+
+/// Split an exact-convex `>3`-vertex polygon (possibly with collinear T-junction
+/// vertices along its sides) into exact triangles along strictly interior diagonals.
+fn split_convex_polygon_to_triangles(
+    polygon: &FastPolygon,
+    unit_shift_p: u32,
+    budget: &mut Budget,
+) -> Result<Option<Vec<FastPolygon>>, ModelError> {
+    let n = polygon.v.len();
+    if n <= 3 {
+        return Ok(None);
+    }
+    for i in 0..n {
+        budget.tick()?;
+        let prev = (i + n - 1) % n;
+        let next = (i + 1) % n;
+        if exact_turn_sign(
+            &polygon.v[prev].coord,
+            &polygon.v[i].coord,
+            &polygon.v[next].coord,
+            &polygon.plane,
+        ) < 0
+        {
+            return Ok(None);
+        }
+    }
+    let mut verts = polygon.v.clone();
+    let mut rounded_pts: Option<Vec<[f32; 3]>> = polygon
+        .v
+        .iter()
+        .map(|v| v.rounded_p(unit_shift_p).ok())
+        .collect();
+    let mut out = Vec::with_capacity(n - 2);
+    while verts.len() > 3 {
+        let m = verts.len();
+        let mut chosen_good: Option<usize> = None;
+        let mut chosen_any: Option<usize> = None;
+        for i in 0..m {
+            budget.tick()?;
+            let prev = (i + m - 1) % m;
+            let next = (i + 1) % m;
+            if exact_turn_sign(
+                &verts[prev].coord,
+                &verts[i].coord,
+                &verts[next].coord,
+                &polygon.plane,
+            ) <= 0
+            {
+                continue;
+            }
+            let valid_diag = (0..m).all(|k| {
+                k == prev
+                    || k == i
+                    || k == next
+                    || exact_turn_sign(
+                        &verts[prev].coord,
+                        &verts[next].coord,
+                        &verts[k].coord,
+                        &polygon.plane,
+                    ) > 0
+            });
+            if !valid_diag {
+                continue;
+            }
+            if chosen_any.is_none() {
+                chosen_any = Some(i);
+            }
+            if let Some(pts) = &rounded_pts {
+                let ear_ok = if m == 4 {
+                    let opp = (i + 2) % 4;
+                    points_are_simple_rounded(&[pts[prev], pts[i], pts[next]], &polygon.plane)
+                        && points_are_simple_rounded(
+                            &[pts[prev], pts[next], pts[opp]],
+                            &polygon.plane,
+                        )
+                } else {
+                    points_are_simple_rounded(&[pts[prev], pts[i], pts[next]], &polygon.plane)
+                };
+                if ear_ok {
+                    chosen_good = Some(i);
+                    break;
+                }
+            }
+        }
+        let Some(ear) = chosen_good.or(chosen_any) else {
+            return Ok(None);
+        };
+        let prev = (ear + m - 1) % m;
+        let next = (ear + 1) % m;
+        out.push(FastPolygon::with_coplanar_hit(
+            vec![verts[prev].clone(), verts[ear].clone(), verts[next].clone()],
+            polygon.plane.clone(),
+            polygon.origin,
+            polygon.material,
+            polygon.shading,
+            polygon.coplanar_hit,
+        ));
+        verts.remove(ear);
+        if let Some(pts) = &mut rounded_pts {
+            pts.remove(ear);
+        }
+    }
+    if verts.len() != 3
+        || exact_turn_sign(
+            &verts[0].coord,
+            &verts[1].coord,
+            &verts[2].coord,
+            &polygon.plane,
+        ) <= 0
+    {
+        return Ok(None);
+    }
+    out.push(FastPolygon::with_coplanar_hit(
+        verts,
+        polygon.plane.clone(),
+        polygon.origin,
+        polygon.material,
+        polygon.shading,
+        polygon.coplanar_hit,
+    ));
+    Ok(Some(out))
+}
+
+fn split_non_simple_convex_polygons(
+    polygons: &mut Vec<FastPolygon>,
+    unit_shift_p: u32,
+    budget: &mut Budget,
+) -> Result<bool, ModelError> {
+    let mut changed = false;
+    let mut next = Vec::with_capacity(polygons.len());
+    for p in std::mem::take(polygons) {
+        if p.v.len() > 3
+            && !ring_is_simple_rounded(&p.v, &p.plane, unit_shift_p)
+            && let Some(tris) = split_convex_polygon_to_triangles(&p, unit_shift_p, budget)?
+        {
+            if next.len() + tris.len() > MAX_OUTPUT_POLYGONS {
+                return Err(unsupported("Boolean exceeds 8192 output polygons"));
+            }
+            next.extend(tris);
+            changed = true;
+            continue;
+        }
+        next.push(p);
+    }
+    *polygons = next;
+    Ok(changed)
+}
+
+fn triangulate_all_convex_polygons(
+    polygons: &mut Vec<FastPolygon>,
+    unit_shift_p: u32,
+    budget: &mut Budget,
+) -> Result<bool, ModelError> {
+    let mut changed = false;
+    let mut next = Vec::with_capacity(polygons.len());
+    for p in std::mem::take(polygons) {
+        if p.v.len() > 3
+            && let Some(tris) = split_convex_polygon_to_triangles(&p, unit_shift_p, budget)?
+        {
+            if next.len() + tris.len() > MAX_OUTPUT_POLYGONS {
+                return Err(unsupported("Boolean exceeds 8192 output polygons"));
+            }
+            next.extend(tris);
+            changed = true;
+            continue;
+        }
+        next.push(p);
+    }
+    *polygons = next;
+    Ok(changed)
+}
+
 /// Remove artificial BSP partitions on the same authored face before rounding.
 /// This is an exact boundary union: no positions move, no cross-origin/attribute
-/// seams merge, and unions with multiple loops or branching boundaries stay split.
+/// seams merge, and unions with multiple loops, branching boundaries, or non-simple
+/// rounded loops stay split.
 fn reconstruct_planar(
     polygons: &mut Vec<FastPolygon>,
     authored: &HashSet<ExactPoint>,
+    unit_shift_p: u32,
     budget: &mut Budget,
 ) -> Result<(), ModelError> {
     // Deduplicate unique points via HashMap, then sort in canonical ascending exact order
@@ -3766,6 +4122,9 @@ fn reconstruct_planar(
         if cursor != start || !next.is_empty() {
             continue;
         }
+        if !ring_is_simple_rounded(&ring, &x.plane, unit_shift_p) {
+            continue;
+        }
         let polygon = FastPolygon::new(ring, x.plane.clone(), x.origin, x.material, x.shading);
         for slot in [a, b] {
             let ids = &poly_ids[slot];
@@ -3813,10 +4172,12 @@ fn reconstruct_planar(
                 budget.tick()?;
             }
             let n = p.v.len();
+            if n <= 3 {
+                break;
+            }
+            let mut rounded_pts: Option<Option<Vec<[f32; 3]>>> = None;
+            let mut candidate_pts = Vec::new();
             let removable = (0..n).find(|&i| {
-                if n <= 3 {
-                    return false;
-                }
                 let prev = (i + n - 1) % n;
                 let next = (i + 1) % n;
                 let a = &p.v[prev];
@@ -3839,7 +4200,19 @@ fn reconstruct_planar(
                 let Some(t) = diff.interior_param(&b_key) else {
                     return false;
                 };
-                uv_matches_affine(a, b, c, &t)
+                if !uv_matches_affine(a, b, c, &t) {
+                    return false;
+                }
+                let pts_opt = rounded_pts.get_or_insert_with(|| {
+                    p.v.iter().map(|v| v.rounded_p(unit_shift_p).ok()).collect()
+                });
+                let Some(pts) = pts_opt.as_ref() else {
+                    return false;
+                };
+                candidate_pts.clear();
+                candidate_pts.extend_from_slice(&pts[..i]);
+                candidate_pts.extend_from_slice(&pts[i + 1..]);
+                points_are_simple_rounded(&candidate_pts, &p.plane)
             });
             if let Some(i) = removable {
                 p.v.remove(i);
@@ -4250,7 +4623,7 @@ fn apply_impl(
     a.into_all(&mut polygons);
     b.into_all(&mut polygons);
     if polygons.len() > MAX_OUTPUT_POLYGONS {
-        return Err(unsupported("Boolean exceeds 4096 output polygons"));
+        return Err(unsupported("Boolean exceeds 8192 output polygons"));
     }
     conform(&mut polygons, &mut budget)?;
     if convex_source {
@@ -4331,6 +4704,7 @@ fn apply_impl(
     }
     // Preserve protected attribute endpoints while removing only exact UV-affine
     // subdivisions. Every retained authored face boundary still keeps its origin.
+    let convex_backup = polygons.clone();
     let authored: HashSet<ExactPoint> = source
         .edges
         .values()
@@ -4342,33 +4716,104 @@ fn apply_impl(
                 .map(|v| ExactPoint::from_f32(m.vertices[&v], unit_shift_p))
         })
         .collect();
-    reconstruct_planar(&mut polygons, &authored, &mut budget)?;
-    conform(&mut polygons, &mut budget)?;
-    if let Some(charts) = &charts {
-        let legacy = to_legacy_polygons(&polygons, unit_shift_p, unit_shift_uv);
-        charts.reject_coalescing(&legacy, &mut budget)?;
+    let mut candidate2 = PolyMesh {
+        next_id: out.next_id.max(candidate.next_id),
+        ..PolyMesh::default()
+    };
+    let mut candidate2_recipes = BTreeMap::new();
+    let mut candidate2_provenance = BTreeMap::new();
+    let second = (|| {
+        reconstruct_planar(&mut polygons, &authored, unit_shift_p, &mut budget)?;
+        conform(&mut polygons, &mut budget)?;
+        split_non_simple_convex_polygons(&mut polygons, unit_shift_p, &mut budget)?;
+        if let Some(charts) = &charts {
+            let legacy = to_legacy_polygons(&polygons, unit_shift_p, unit_shift_uv);
+            charts.reject_coalescing(&legacy, &mut budget)?;
+        }
+        coalesce_rounding(&mut polygons, unit_shift_p)?;
+        let roles = materialize(
+            source,
+            &mut candidate2,
+            kind,
+            operand,
+            operand_roles,
+            &polygons,
+            unit_shift_p,
+            unit_shift_uv,
+            charts.as_mut(),
+            &mut budget,
+            &mut candidate2_recipes,
+            &mut candidate2_provenance,
+        )?;
+        rebuild_edges(&mut candidate2)?;
+        validate(&candidate2)?;
+        super::solid_orientation::certify(&candidate2)?;
+        Ok::<_, ModelError>(roles)
+    })();
+    let second_err = match second {
+        Ok(roles) => {
+            *out = candidate2;
+            *recipes = candidate2_recipes;
+            *provenance = candidate2_provenance;
+            return Ok(roles);
+        }
+        Err(e)
+            if budget.work > budget.limit
+                || charts
+                    .as_ref()
+                    .is_some_and(attributed::Charts::invalid_chart) =>
+        {
+            return Err(e);
+        }
+        Err(e) => e,
+    };
+    // Attempt 3: exact triangulation of the original convex BSP fragments, sharing
+    // the same exact CSG result, clipping budget, and strict validation checks.
+    let mut tri_polygons = convex_backup;
+    let needed_tris: usize = tri_polygons
+        .iter()
+        .map(|p| p.v.len().saturating_sub(2))
+        .sum();
+    let changed = if needed_tris <= MAX_OUTPUT_POLYGONS {
+        triangulate_all_convex_polygons(&mut tri_polygons, unit_shift_p, &mut budget)?
+    } else {
+        split_non_simple_convex_polygons(&mut tri_polygons, unit_shift_p, &mut budget)?
+    };
+    if !changed {
+        return Err(second_err);
     }
-    coalesce_rounding(&mut polygons, unit_shift_p)?;
-    // Internal attempts never publish IDs, but keep allocation monotonic anyway.
-    out.next_id = out.next_id.max(candidate.next_id);
-    let roles = materialize(
-        source,
-        out,
-        kind,
-        operand,
-        operand_roles,
-        &polygons,
-        unit_shift_p,
-        unit_shift_uv,
-        charts.as_mut(),
-        &mut budget,
-        recipes,
-        provenance,
-    )?;
-    rebuild_edges(out)?;
-    validate(out)?;
-    super::solid_orientation::certify(out)?;
-    Ok(roles)
+    let third = (|| {
+        if let Some(charts) = &charts {
+            let legacy = to_legacy_polygons(&tri_polygons, unit_shift_p, unit_shift_uv);
+            charts.reject_coalescing(&legacy, &mut budget)?;
+        }
+        coalesce_rounding(&mut tri_polygons, unit_shift_p)?;
+        // Internal attempts never publish IDs, but keep allocation monotonic anyway.
+        out.next_id = out.next_id.max(candidate2.next_id);
+        let roles = materialize(
+            source,
+            out,
+            kind,
+            operand,
+            operand_roles,
+            &tri_polygons,
+            unit_shift_p,
+            unit_shift_uv,
+            charts.as_mut(),
+            &mut budget,
+            recipes,
+            provenance,
+        )?;
+        rebuild_edges(out)?;
+        validate(out)?;
+        super::solid_orientation::certify(out)?;
+        Ok::<_, ModelError>(roles)
+    })();
+    match third {
+        Ok(roles) => Ok(roles),
+        Err(e) if budget.work > budget.limit => Err(e),
+        Err(_) => Err(second_err),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -4880,7 +5325,7 @@ mod rounding_tests {
                 work: 0,
                 fragments: 0,
             };
-            reconstruct_planar(&mut p, &HashSet::new(), &mut budget).unwrap();
+            reconstruct_planar(&mut p, &HashSet::new(), 0, &mut budget).unwrap();
             p
         };
         let merged = run(pair.clone());
@@ -4925,10 +5370,61 @@ mod rounding_tests {
             work: 0,
             fragments: 0,
         };
-        reconstruct_planar(&mut kept, &protected, &mut budget).unwrap();
-        reconstruct_planar(&mut simplified, &HashSet::new(), &mut budget).unwrap();
+        reconstruct_planar(&mut kept, &protected, 0, &mut budget).unwrap();
+        reconstruct_planar(&mut simplified, &HashSet::new(), 0, &mut budget).unwrap();
         assert_eq!(kept[0].v.len(), 5);
         assert_eq!(simplified[0].v.len(), 4);
+    }
+    #[test]
+    fn rounded_ring_simplicity_rejects_crossing_touching_and_duplicates() {
+        let plane = Plane::from_i128([0, 0, 1], 0);
+        let v = |p: [f32; 3]| FastV::from_f32(p, [0., 0.], 0, 0);
+        let convex = [
+            v([0., 0., 0.]),
+            v([2., 0., 0.]),
+            v([2., 2., 0.]),
+            v([0., 2., 0.]),
+        ];
+        assert!(ring_is_simple_rounded(&convex, &plane, 0));
+        let l_shape = [
+            v([0., 0., 0.]),
+            v([4., 0., 0.]),
+            v([4., 2., 0.]),
+            v([2., 2., 0.]),
+            v([2., 4., 0.]),
+            v([0., 4., 0.]),
+        ];
+        assert!(ring_is_simple_rounded(&l_shape, &plane, 0));
+        let bowtie = [
+            v([0., 0., 0.]),
+            v([2., 2., 0.]),
+            v([2., 0., 0.]),
+            v([0., 2., 0.]),
+        ];
+        assert!(!ring_is_simple_rounded(&bowtie, &plane, 0));
+        // Vertex (2, 0, 0) touches the interior of non-adjacent edge (0, 0) -> (4, 0).
+        let touching = [
+            v([0., 0., 0.]),
+            v([4., 0., 0.]),
+            v([4., 4., 0.]),
+            v([2., 0., 0.]),
+            v([0., 4., 0.]),
+        ];
+        assert!(!ring_is_simple_rounded(&touching, &plane, 0));
+        // Two distinct exact vertices that collapse to the same rounded f32 position.
+        let eps = R::from_integer(BigInt::from(1));
+        let near_corner = fast_v_from_r(
+            [rational(2.) + &eps, rational(0.), rational(0.)],
+            [rational(0.), rational(0.)],
+        );
+        let dup_rounded = [
+            v([0., 0., 0.]),
+            v([2., 0., 0.]),
+            v([2., 2., 0.]),
+            near_corner,
+            v([0., 2., 0.]),
+        ];
+        assert!(!ring_is_simple_rounded(&dup_rounded, &plane, 0));
     }
     #[test]
     fn zero_alloc_scaled_bigint_and_large_rational_approx_are_exact() {
@@ -5417,6 +5913,170 @@ mod bsp_perf_tests {
         assert!((signed_volume(&inter_cop) - 32.).abs() < 1e-5);
         let union_cop = run_boolean_solid(&box_a, &box_b, BooleanKind::Union);
         assert!((signed_volume(&union_cop) - 64.).abs() < 1e-5);
+    }
+
+    fn boundary_edge_count(m: &PolyMesh) -> usize {
+        let mut counts = HashMap::<[VertexId; 2], usize>::new();
+        for f in m.faces.values() {
+            f.for_each_boundary_edge(|e| {
+                *counts.entry(key(e)).or_insert(0) += 1;
+            })
+            .unwrap();
+        }
+        counts.values().filter(|&&c| c == 1).count()
+    }
+
+    fn mesh_bounds(m: &PolyMesh) -> ([f32; 3], [f32; 3]) {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for p in m.vertices.values() {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+        (lo, hi)
+    }
+
+    #[test]
+    fn chained_concentric_pilot_recess_then_through_holes_succeeds() {
+        let profile = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Profile {
+                    profile: Profile {
+                        outer: ProfileShape::RoundedRectangle {
+                            center: [0., 0.],
+                            size: [54.8, 54.8],
+                            radius: 5.2,
+                            segments: 8,
+                        },
+                        holes: vec![],
+                    },
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let face = *profile.faces.keys().next().unwrap();
+        let raw_body = evaluate_reference(
+            &plan(
+                &profile,
+                &Operation::ProfileExtrudeStepped {
+                    face,
+                    params: ProfileExtrudeSteppedParams {
+                        stations: vec![
+                            ProfileStation {
+                                height: 0.0,
+                                offset: 0.0,
+                            },
+                            ProfileStation {
+                                height: 0.8,
+                                offset: 0.8,
+                            },
+                            ProfileStation {
+                                height: 11.2,
+                                offset: 0.8,
+                            },
+                            ProfileStation {
+                                height: 12.0,
+                                offset: 0.0,
+                            },
+                        ],
+                    },
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let quad_faces: Vec<_> = raw_body
+            .faces
+            .iter()
+            .filter_map(|(&fid, f)| f.quad_diagonal.map(|_| fid))
+            .collect();
+        let body = if quad_faces.is_empty() {
+            raw_body
+        } else {
+            evaluate_reference(
+                &plan(
+                    &raw_body,
+                    &Operation::TriangulateFaces { faces: quad_faces },
+                )
+                .unwrap(),
+            )
+            .unwrap()
+        };
+
+        let pilot = cylinder(19.05, 5.0, 36, [0., 0., 11.0]);
+        let with_pilot = run_boolean_solid(&body, &pilot, BooleanKind::Difference);
+        validate(&with_pilot).unwrap();
+        super::solid_orientation::certify(&with_pilot).unwrap();
+
+        let holes = merge_disjoint(&[
+            cylinder(11.0, 16.0, 32, [0., 0., 6.0]),
+            cylinder(2.6, 16.0, 20, [-23.57, -23.57, 6.0]),
+            cylinder(2.6, 16.0, 20, [23.57, -23.57, 6.0]),
+            cylinder(2.6, 16.0, 20, [23.57, 23.57, 6.0]),
+            cylinder(2.6, 16.0, 20, [-23.57, 23.57, 6.0]),
+        ]);
+        let result = evaluate_reference(
+            &plan(
+                &with_pilot,
+                &Operation::BooleanSolid {
+                    kind: BooleanKind::Difference,
+                    operand: Box::new(holes),
+                    operand_roles: BTreeMap::new(),
+                },
+            )
+            .expect("chained concentric pilot recess then through holes must succeed"),
+        )
+        .unwrap();
+        validate(&result).unwrap();
+        super::solid_orientation::certify(&result).unwrap();
+        assert_eq!(boundary_edge_count(&result), 0);
+        let euler = result.vertices.len() as isize - result.edges.len() as isize
+            + result.faces.len() as isize;
+        assert_eq!(euler, -8, "expected genus-5 plate with euler == -8");
+        let intersections = spatial::check_intersections(&result).unwrap();
+        assert!(
+            intersections.is_empty(),
+            "expected 0 self-intersections, got {}",
+            intersections.len()
+        );
+        let (lo, hi) = mesh_bounds(&result);
+        assert!((lo[0] + 28.2).abs() < 1e-3, "min x = {}", lo[0]);
+        assert!((hi[0] - 28.2).abs() < 1e-3, "max x = {}", hi[0]);
+        assert!((lo[1] + 28.2).abs() < 1e-3, "min y = {}", lo[1]);
+        assert!((hi[1] - 28.2).abs() < 1e-3, "max y = {}", hi[1]);
+        assert!((lo[2] - 0.0).abs() < 1e-5, "min z = {}", lo[2]);
+        assert!((hi[2] - 12.0).abs() < 1e-5, "max z = {}", hi[2]);
+    }
+
+    #[test]
+    fn high_segment_64_cylinder_boolean_within_raised_budget() {
+        assert_eq!(MAX_INPUT_TRIANGLES, 256);
+        assert_eq!(MAX_SOURCE_TRIANGLES, 4096);
+        assert_eq!(MAX_OUTPUT_POLYGONS, 8192);
+        assert_eq!(MAX_SOLID_WORK, 8_000_000);
+        let outer = cylinder(22.0, 16.0, 64, [0., 0., 0.]);
+        let inner = cylinder(12.0, 24.0, 64, [0., 0., 0.]);
+        let result = run_boolean_solid(&outer, &inner, BooleanKind::Difference);
+        validate(&result).unwrap();
+        super::solid_orientation::certify(&result).unwrap();
+        assert_eq!(boundary_edge_count(&result), 0);
+        let euler = result.vertices.len() as isize - result.edges.len() as isize
+            + result.faces.len() as isize;
+        assert_eq!(euler, 0, "expected hollow 64-seg cylinder with euler == 0");
+        assert!(
+            spatial::check_intersections(&result).unwrap().is_empty(),
+            "expected 0 self-intersections"
+        );
+        let expected_vol = signed_volume(&outer) - signed_volume(&inner) * (16.0 / 24.0);
+        let actual_vol = signed_volume(&result);
+        assert!(
+            (actual_vol - expected_vol).abs() < 1e-2,
+            "expected volume {expected_vol:.6}, got {actual_vol:.6}"
+        );
     }
 }
 
