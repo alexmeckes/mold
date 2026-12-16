@@ -1,4 +1,4 @@
-//! Native Rust MCP stdio JSON-RPC 2.0 server (`mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]`).
+//! Native Rust MCP stdio JSON-RPC 2.0 server (`mold mcp [--reference] [--live-preview PATH] [--live-port PORT]`).
 pub(crate) mod live_server;
 pub(crate) mod modeling;
 pub(crate) mod render;
@@ -259,7 +259,7 @@ impl McpServer {
                 let backend = session.backend.backend_name();
                 let init_json = live_server::empty_snapshot_json(&doc_id, rev, backend);
                 server.set_initial(init_json, doc_id, rev, 0, 0);
-                eprintln!("mesh-cli mcp live viewport listening on {}", server.url());
+                eprintln!("mold mcp live viewport listening on {}", server.url());
                 Some(server)
             }
             None => None,
@@ -391,11 +391,11 @@ impl McpServer {
             "initialize" => {
                 let version = negotiate_protocol_version(&req.params);
                 let mut server_info = json!({
-                    "name": "mesh-cli",
+                    "name": "mold",
                     "version": env!("CARGO_PKG_VERSION")
                 });
                 let mut instructions = String::from(
-                    "Stateful 3D geometry modeling kernel. Start with build_primitive or sketch_extrude, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit.",
+                    "Mold — stateful 3D exact geometry modeling kernel. Start with build_primitive or sketch_extrude, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth, revolve_profile, loft_sections, sweep_profile, shell_solid, plane_cut), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit.",
                 );
                 if let Some(url) = self.live_url() {
                     server_info["live_url"] = json!(url);

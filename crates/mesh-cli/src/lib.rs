@@ -1567,15 +1567,16 @@ fn usage() -> &'static str {
     "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli demo --out DIRECTORY [--reference]"
 }
 const HELP: &str = "\
-Mesh modeling kernel
+Mold — exact 3D modeling kernel (mold / mesh-cli)
 
 Run an ordinary JSONL session or MCP server:
-  mesh-cli verify-export              Read one bounded artifact-check JSON request (CPU)
-  mesh-cli run [--reference]           Read one request per line on stdin
-  mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]
-                                       Run MCP stdio JSON-RPC 2.0 server (optional live HTML / HTTP+SSE viewport)
-  mesh-cli demo --out DIR [--reference]
+  mold verify-export                  Read one bounded artifact-check JSON request (CPU)
+  mold run [--reference]              Read one request per line on stdin
+  mold mcp [--reference] [--live-preview PATH] [--live-port PORT]
+                                      Run MCP stdio JSON-RPC 2.0 server (optional live HTML / HTTP+SSE viewport)
+  mold demo --out DIR [--reference]
   GPU is the default. --reference selects the CPU reference executor.
+  (mesh-cli is also installed as a backwards-compatible binary alias.)
 
 In a session, use capabilities for available operations, describe_operation
 for geometry and describe_command for request envelopes.
@@ -1649,7 +1650,7 @@ fn entry() -> Result<()> {
         _ => Err(usage().into()),
     }
 }
-fn main() {
+pub fn main() {
     if let Err(error) = entry() {
         eprintln!("{error}");
         let code = if error.to_string().starts_with("usage:") {

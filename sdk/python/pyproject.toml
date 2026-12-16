@@ -5,17 +5,22 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "geometry-kernel"
 version = "0.1.0"
-description = "Standard-library Python SDK for the mesh-cli geometry kernel"
+description = "Standard-library Python SDK for Mold (exact Rust 3D modeling kernel)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT OR Apache-2.0" }
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/alexmeckes/mold"
+Repository = "https://github.com/alexmeckes/mold"
 
 [project.optional-dependencies]
 visual = ["numpy>=1.24", "Pillow>=10.0"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]
+mold-sdk = "geometry_kernel.__main__:main"
 geometry-sdk = "geometry_kernel.__main__:main"
 
 [tool.setuptools]
@@ -90,6 +95,7 @@ py-modules = [
     "mesh_triangle_quality",
     "mesh_uv_quality",
     "mesh_visual_review",
+    "mold",
 ]
 
 [tool.setuptools.package-data]
