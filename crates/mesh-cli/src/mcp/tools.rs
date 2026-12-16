@@ -1,0 +1,1773 @@
+//! 16-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+use crate::{
+    Result, Session,
+    mcp::render::{CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, render_png},
+    protocol::{CapabilitiesDetail, CommandScope, ObjUnits, Request, ResponseDetail, ViewMaterial},
+};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use mesh_document::Command as DocumentCommand;
+use mesh_model::{Operation, PolyMesh, Primitive};
+use serde_json::{Map, Value, json};
+use std::{collections::BTreeMap, path::PathBuf};
+
+pub(crate) enum ToolSuccess {
+    Json(Value),
+    ImageAndText { png_base64: String, metadata: Value },
+}
+
+pub(crate) fn is_known_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "discover_operations"
+            | "describe_tool_contract"
+            | "inspect_scene"
+            | "measure_geometry"
+            | "check_quality"
+            | "build_primitive"
+            | "apply_operations"
+            | "prepare_edit"
+            | "commit_edit"
+            | "discard_edit"
+            | "undo_redo"
+            | "define_or_edit_program"
+            | "manage_asset_or_precise"
+            | "render_preview"
+            | "export_mesh"
+            | "kernel_raw"
+    )
+}
+
+fn tool_def(name: &str, description: &str, input_schema: Value, read_only: bool) -> Value {
+    json!({
+        "name": name,
+        "description": description,
+        "inputSchema": input_schema,
+        "annotations": {
+            "readOnlyHint": read_only
+        }
+    })
+}
+
+pub(crate) fn definitions() -> Value {
+    Value::Array(vec![
+        tool_def(
+            "discover_operations",
+            "Discover canonical geometry operations, task routes, and compact core_v2 capabilities/domain packs without mutating state.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string", "description": "Search query (1..64 ASCII chars) over canonical operations, nested profile shapes, and domain terms." },
+                    "task": { "type": "string", "description": "Modeling task name or alias (e.g. box, shell_cavity, profile_with_holes, through_cut, editable_program, reduce_mesh)." },
+                    "detail": { "type": "string", "enum": ["core_v2", "compact", "full"], "default": "core_v2", "description": "Capabilities detail level when capabilities are included." },
+                    "include_capabilities": { "type": "boolean", "description": "Include session capabilities catalog (defaults to true when neither query nor task is provided)." },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 8, "default": 6 }
+                },
+                "additionalProperties": false
+            }),
+            true,
+        ),
+        tool_def(
+            "describe_tool_contract",
+            "Fetch the typed schema, semantic constraints, and runnable example for a specific operation or command before authoring.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "kind": { "type": "string", "enum": ["operation", "command"] },
+                    "name": { "type": "string", "description": "Canonical operation or command name." },
+                    "scope": { "type": "string", "enum": ["top_level", "transaction", "asset_transaction"], "description": "Optional scope filter when kind is 'command'." },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "required": ["kind", "name"],
+                "additionalProperties": false
+            }),
+            true,
+        ),
+        tool_def(
+            "inspect_scene",
+            "Inspect the active scene (auto-routing status/full/program/path/resolve_target across ordinary, asset, and precise sessions).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "view": {
+                        "type": "string",
+                        "enum": ["status", "full", "region", "face", "section", "program", "path", "history", "preview", "resolve_target"],
+                        "default": "status"
+                    },
+                    "target": { "type": "object", "description": "Semantic Target object for region, face, section, preview, or resolve_target." },
+                    "plane": { "type": "object", "description": "Cutting plane {origin: [x,y,z], normal: [x,y,z]} for view='section'." },
+                    "token": { "type": "string", "description": "Optional prepared preview token for preview, face, or section inspection." },
+                    "name": { "type": "string", "description": "Named path identifier for view='path'." },
+                    "distances": { "type": "array", "items": { "type": "number" }, "description": "Optional sample distances for view='path'." },
+                    "parameterization": { "description": "Optional path parameterization for view='path'." },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" },
+                    "detail_limit": { "type": "integer", "minimum": 1, "maximum": 256, "default": 64 },
+                    "max_corners": { "type": "integer", "minimum": 1, "maximum": 256, "default": 256 },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "expected_document_id": { "type": "string" },
+                    "part": { "type": "string", "description": "Part name when inspecting part program, path, or targets in asset mode." }
+                },
+                "additionalProperties": false
+            }),
+            true,
+        ),
+        tool_def(
+            "measure_geometry",
+            "Run read-only geometric measurements: lossless measurement specs, ray casts, nearest surface point queries, or exact self-intersections.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "mode": { "type": "string", "enum": ["spec", "ray_cast", "nearest", "intersections"] },
+                    "specification": { "type": "object", "description": "Measurement specification object for mode='spec' (parsed losslessly)." },
+                    "metres_per_model_unit": { "type": "number", "default": 1.0 },
+                    "sample_order": { "description": "Optional sample_order override for mode='spec'." },
+                    "expected_document_id": { "type": "string" },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "origin": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+                    "direction": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+                    "point": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+                },
+                "required": ["mode"],
+                "additionalProperties": false
+            }),
+            true,
+        ),
+        tool_def(
+            "check_quality",
+            "Run read-only quality and verification checks: preflight, mesh_quality, uv_quality, lod_feasibility, attribute_preservation, or verify_export.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": ["preflight", "mesh_quality", "uv_quality", "lod_feasibility", "attribute_preservation", "verify_export"]
+                    },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request": { "type": "object", "description": "PreflightRequest (for preflight) or ExportCheckRequest (for verify_export)." },
+                    "reference": { "type": "object", "description": "Optional reference PolyMesh for mesh_quality or required reference PolyMesh for attribute_preservation." },
+                    "candidate": { "type": "object", "description": "Optional candidate PolyMesh for attribute_preservation." },
+                    "options": { "type": "object", "description": "Mode-specific quality options." },
+                    "selection": { "type": "string", "description": "Named face selection for uv_quality." },
+                    "token": { "type": "string", "description": "Optional prepared preview token for uv_quality or attribute_preservation." },
+                    "targets": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Decreasing triangle targets for lod_feasibility." },
+                    "max_error": { "type": "number", "description": "Optional max vertex displacement error for lod_feasibility." },
+                    "method": { "type": "string", "description": "Optional LOD method (midpoint, qem, quad_aware) for lod_feasibility." }
+                },
+                "required": ["mode"],
+                "additionalProperties": false
+            }),
+            true,
+        ),
+        tool_def(
+            "build_primitive",
+            "Create a starting 3D primitive (box, cylinder, sphere, cone, frustum, torus, capsule, plane, or profile) in an empty ordinary document.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "kind": { "type": "string", "enum": ["box", "cylinder", "sphere", "cone", "frustum", "torus", "capsule", "plane", "profile"] },
+                    "size": { "type": "array", "items": { "type": "number" }, "description": "[x, y, z] for box or [x, y] for plane." },
+                    "radius": { "type": "number" },
+                    "height": { "type": "number" },
+                    "cylinder_height": { "type": "number" },
+                    "bottom_radius": { "type": "number" },
+                    "top_radius": { "type": "number" },
+                    "major_radius": { "type": "number" },
+                    "minor_radius": { "type": "number" },
+                    "segments": { "type": "integer", "minimum": 3, "maximum": 64 },
+                    "rings": { "type": "integer", "minimum": 2, "maximum": 63 },
+                    "minor_segments": { "type": "integer", "minimum": 3, "maximum": 64 },
+                    "hemisphere_rings": { "type": "integer", "minimum": 1, "maximum": 31 },
+                    "profile": { "type": "object", "description": "Profile specification when kind='profile'." },
+                    "output_prefix": { "type": "string" },
+                    "prepare_only": { "type": "boolean", "default": false },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "required": ["kind"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "apply_operations",
+            "Atomically apply a batch of document commands (with optional check_goals assertions) and publish a new revision.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "commands": { "type": "array", "items": { "type": "object" }, "minItems": 1 },
+                    "goals": { "type": "array", "items": { "type": "object" }, "description": "Optional Goal assertions appended as check_goals before publication." },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "required": ["commands"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "prepare_edit",
+            "Validate and stage a batch of document commands into a private preview token without mutating the published document. Use render_preview or inspect_scene(view='preview') before commit_edit.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "commands": { "type": "array", "items": { "type": "object" }, "minItems": 1 },
+                    "goals": { "type": "array", "items": { "type": "object" }, "description": "Optional Goal assertions appended as check_goals." },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "required": ["commands"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "commit_edit",
+            "Publish a previously prepared preview token (auto-routed across ordinary, asset, and precise sessions).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "token": { "type": "string" },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" },
+                    "request_id": { "type": "string", "description": "Required by asset_commit; auto-generated if omitted." }
+                },
+                "required": ["token"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "discard_edit",
+            "Discard a prepared preview token without modifying the published document (auto-routed across ordinary, asset, and precise sessions).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "token": { "type": "string" }
+                },
+                "required": ["token"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "undo_redo",
+            "Undo or redo the last published revision (auto-routed across ordinary, asset, and precise sessions).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["undo", "redo"] },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "required": ["action"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "define_or_edit_program",
+            "Define, replace, update parameters on, bake, or inspect a parametric modeling program.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["define", "replace", "set_parameters", "bake", "inspect"] },
+                    "program": { "type": "object", "description": "Program definition for action='define' or 'replace'." },
+                    "values": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Parameter overrides for action='set_parameters'." },
+                    "goals": { "type": "array", "items": { "type": "object" } },
+                    "prepare_only": { "type": "boolean", "default": false },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "expected_document_id": { "type": "string" },
+                    "request_id": { "type": "string" },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "required": ["action"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "manage_asset_or_precise",
+            "Enter and operate the multi-part asset (local_parts_v1) or f64 precise (precise_polygon_mesh_v1) session namespaces.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "namespace": { "type": "string", "enum": ["asset", "precise"] },
+                    "action": { "type": "string", "description": "Action suffix without namespace prefix (e.g. begin, inspect, apply, preview, prepare, commit, discard, assemble, resolve, undo, redo, save, load)." },
+                    "params": { "type": "object", "description": "Action-specific parameters matching the typed asset_* or precise_* command envelope." }
+                },
+                "required": ["namespace", "action"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "render_preview",
+            "Render a visual preview of the published mesh or a prepared preview token. format='png' returns a native MCP image/png content block rendered with a safe orthographic z-buffer rasterizer; format='html' writes an interactive standalone HTML viewer.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "format": { "type": "string", "enum": ["png", "html"], "default": "png" },
+                    "view": {
+                        "type": "string",
+                        "enum": ["three_quarter", "front", "back", "left", "right", "top", "bottom", "quad_sheet"],
+                        "default": "three_quarter"
+                    },
+                    "size": { "type": "integer", "minimum": MIN_SIZE, "maximum": MAX_SIZE, "default": DEFAULT_SIZE },
+                    "wireframe": { "type": "boolean", "default": false },
+                    "token": { "type": "string", "description": "Optional prepared preview token to render an unpublished candidate." },
+                    "path": { "type": "string", "description": "Output file path (required for format='html'; optional to also write PNG to disk)." },
+                    "overlays": { "type": "array", "items": { "type": "object" }, "description": "Optional overlays for HTML view_preview." },
+                    "materials": { "type": "object", "description": "Optional material ID -> ViewMaterial visual overrides." }
+                },
+                "additionalProperties": false
+            }),
+            true,
+        ),
+        tool_def(
+            "export_mesh",
+            "Export OBJ or GLB, save or load native checkpoints, or import OBJ (auto-routed across ordinary, asset, and precise sessions).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["export_obj", "export_glb", "save", "save_compact", "save_current", "load", "import_obj"] },
+                    "path": { "type": "string" },
+                    "triangulated": { "type": "boolean", "default": false },
+                    "units": { "type": "string", "enum": ["model", "metres"], "default": "model" },
+                    "metres_per_model_unit": { "type": "number", "default": 1.0 },
+                    "options": { "type": "object", "description": "Format-specific export/import options." },
+                    "target": { "type": "object", "description": "Face target required for precise export_glb." },
+                    "placement": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "Placement required for precise export_glb." },
+                    "max_world_error": { "type": "number", "description": "Max world error required for precise export_glb." },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "required": ["action", "path"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "kernel_raw",
+            "Lossless escape hatch to execute any typed JSONL kernel request object directly.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "request": { "type": "object", "description": "Complete JSONL request object including its 'command' tag." }
+                },
+                "required": ["request"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+    ])
+}
+
+fn require_str<'a>(obj: &'a Map<String, Value>, key: &str) -> Result<&'a str> {
+    obj.get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("missing required string field {key:?}").into())
+}
+
+fn optional_str<'a>(obj: &'a Map<String, Value>, key: &str) -> Result<Option<&'a str>> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_str()
+            .map(Some)
+            .ok_or_else(|| format!("field {key:?} must be a string").into()),
+    }
+}
+
+fn optional_bool(obj: &Map<String, Value>, key: &str, default: bool) -> Result<bool> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(default),
+        Some(v) => v
+            .as_bool()
+            .ok_or_else(|| format!("field {key:?} must be a boolean").into()),
+    }
+}
+
+fn optional_u64(obj: &Map<String, Value>, key: &str) -> Result<Option<u64>> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_u64()
+            .map(Some)
+            .ok_or_else(|| format!("field {key:?} must be a nonnegative integer").into()),
+    }
+}
+
+fn optional_f32(obj: &Map<String, Value>, key: &str) -> Result<Option<f32>> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_f64()
+            .map(|n| Some(n as f32))
+            .ok_or_else(|| format!("field {key:?} must be a number").into()),
+    }
+}
+
+fn require_f32(obj: &Map<String, Value>, key: &str) -> Result<f32> {
+    optional_f32(obj, key)?.ok_or_else(|| format!("missing required numeric field {key:?}").into())
+}
+
+fn optional_u32(obj: &Map<String, Value>, key: &str) -> Result<Option<u32>> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => {
+            let n = v
+                .as_u64()
+                .ok_or_else(|| format!("field {key:?} must be a nonnegative integer"))?;
+            u32::try_from(n)
+                .map(Some)
+                .map_err(|_| format!("field {key:?} exceeds u32 range").into())
+        }
+    }
+}
+
+fn parse_response_detail(
+    obj: &Map<String, Value>,
+    default: ResponseDetail,
+) -> Result<ResponseDetail> {
+    match optional_str(obj, "detail")? {
+        None => Ok(default),
+        Some("compact") => Ok(ResponseDetail::Compact),
+        Some("full") => Ok(ResponseDetail::Full),
+        Some(other) => {
+            Err(format!("invalid detail {other:?}; expected \"compact\" or \"full\"").into())
+        }
+    }
+}
+
+fn parse_capabilities_detail(
+    obj: &Map<String, Value>,
+    default: CapabilitiesDetail,
+) -> Result<CapabilitiesDetail> {
+    match optional_str(obj, "detail")? {
+        None => Ok(default),
+        Some("core_v2") => Ok(CapabilitiesDetail::CoreV2),
+        Some("compact") => Ok(CapabilitiesDetail::Compact),
+        Some("full") => Ok(CapabilitiesDetail::Full),
+        Some(other) => Err(format!(
+            "invalid capabilities detail {other:?}; expected \"core_v2\", \"compact\", or \"full\""
+        )
+        .into()),
+    }
+}
+
+fn parse_goals(obj: &Map<String, Value>) -> Result<Vec<mesh_document::guards::Goal>> {
+    match obj.get("goals") {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(v) => Ok(serde_json::from_value(v.clone())?),
+    }
+}
+
+fn parse_vec3_f64(obj: &Map<String, Value>, key: &str) -> Result<[f64; 3]> {
+    let val = obj
+        .get(key)
+        .ok_or_else(|| format!("missing required field {key:?}"))?;
+    Ok(serde_json::from_value(val.clone())?)
+}
+
+fn parse_materials(obj: &Map<String, Value>) -> Result<BTreeMap<u32, ViewMaterial>> {
+    match obj.get("materials") {
+        None | Some(Value::Null) => Ok(BTreeMap::new()),
+        Some(v) => {
+            // Reuse Request::View's canonical key & factor validation via serde.
+            let wrapper = json!({"command": "view", "path": "preview.html", "materials": v});
+            match serde_json::from_value::<Request>(wrapper)? {
+                Request::View { materials, .. } => Ok(materials),
+                _ => unreachable!(),
+            }
+        }
+    }
+}
+
+fn lossless_arguments_from_line(raw_line: Option<&str>) -> Result<Option<Value>> {
+    let Some(line) = raw_line else {
+        return Ok(None);
+    };
+    let parsed = mesh_model::export_checks::json_input::parse_lossless(line)?;
+    Ok(parsed
+        .get("params")
+        .and_then(|p| p.get("arguments"))
+        .cloned())
+}
+
+fn build_primitive_from_args(args: &Map<String, Value>) -> Result<Primitive> {
+    let kind = require_str(args, "kind")?;
+    match kind {
+        "box" => {
+            let size: [f32; 3] = match args.get("size") {
+                Some(v) => serde_json::from_value(v.clone())?,
+                None => [1.0, 1.0, 1.0],
+            };
+            Ok(Primitive::Box { size })
+        }
+        "plane" => {
+            let size: [f32; 2] = match args.get("size") {
+                Some(v) => serde_json::from_value(v.clone())?,
+                None => [1.0, 1.0],
+            };
+            Ok(Primitive::Plane { size })
+        }
+        "cylinder" => Ok(Primitive::Cylinder {
+            radius: require_f32(args, "radius")?,
+            height: require_f32(args, "height")?,
+            segments: optional_u32(args, "segments")?.unwrap_or(24),
+        }),
+        "sphere" => Ok(Primitive::Sphere {
+            radius: require_f32(args, "radius")?,
+            segments: optional_u32(args, "segments")?.unwrap_or(24),
+            rings: optional_u32(args, "rings")?.unwrap_or(16),
+        }),
+        "cone" => Ok(Primitive::Cone {
+            radius: require_f32(args, "radius")?,
+            height: require_f32(args, "height")?,
+            segments: optional_u32(args, "segments")?.unwrap_or(24),
+        }),
+        "frustum" => Ok(Primitive::Frustum {
+            bottom_radius: require_f32(args, "bottom_radius")?,
+            top_radius: require_f32(args, "top_radius")?,
+            height: require_f32(args, "height")?,
+            segments: optional_u32(args, "segments")?.unwrap_or(24),
+        }),
+        "torus" => Ok(Primitive::Torus {
+            major_radius: require_f32(args, "major_radius")?,
+            minor_radius: require_f32(args, "minor_radius")?,
+            segments: optional_u32(args, "segments")?.unwrap_or(24),
+            minor_segments: optional_u32(args, "minor_segments")?.unwrap_or(12),
+        }),
+        "capsule" => Ok(Primitive::Capsule {
+            radius: require_f32(args, "radius")?,
+            cylinder_height: require_f32(args, "cylinder_height")?,
+            segments: optional_u32(args, "segments")?.unwrap_or(24),
+            hemisphere_rings: optional_u32(args, "hemisphere_rings")?.unwrap_or(8),
+        }),
+        "profile" => {
+            let profile_val = args
+                .get("profile")
+                .ok_or("missing required 'profile' object for kind='profile'")?;
+            let profile: mesh_model::Profile = serde_json::from_value(profile_val.clone())?;
+            Ok(Primitive::Profile { profile })
+        }
+        other => Err(format!("unknown primitive kind {other:?}").into()),
+    }
+}
+
+fn preview_polymesh(session: &Session, token: Option<&str>) -> Result<(PolyMesh, &'static str)> {
+    match session.session_mode() {
+        "ordinary" => {
+            if let Some(tok) = token {
+                let pending = session.pending.get(tok).ok_or("unknown preview token")?;
+                session.guard(pending.base_revision())?;
+                Ok((pending.preview().mesh.clone(), "unpublished_candidate"))
+            } else {
+                Ok((session.document.mesh().clone(), "published"))
+            }
+        }
+        "precise" => {
+            let precise_mesh = if let Some(tok) = token {
+                let pending = session
+                    .precise_pending
+                    .get(tok)
+                    .ok_or("unknown precise preview token")?;
+                let doc = session.precise.as_ref().ok_or("no precise document")?;
+                if pending.base_revision() != doc.revision() {
+                    return Err(mesh_document::DocumentError::Stale.into());
+                }
+                &pending.preview().mesh
+            } else {
+                &session
+                    .precise
+                    .as_ref()
+                    .ok_or("no precise document")?
+                    .content()
+                    .mesh
+            };
+            let mut poly = PolyMesh {
+                next_id: precise_mesh.next_id,
+                ..PolyMesh::default()
+            };
+            for (&vid, pos) in &precise_mesh.vertices {
+                poly.vertices
+                    .insert(vid, [pos[0] as f32, pos[1] as f32, pos[2] as f32]);
+            }
+            poly.edges = precise_mesh.edges.clone();
+            poly.faces = precise_mesh.faces.clone();
+            let scope = if token.is_some() {
+                "unpublished_candidate"
+            } else {
+                "published"
+            };
+            Ok((poly, scope))
+        }
+        "asset" => {
+            if token.is_some() {
+                return Err(
+                    "render_preview with token is only supported in ordinary or precise sessions"
+                        .into(),
+                );
+            }
+            let asset = session.asset.as_ref().ok_or("no asset document")?;
+            let resolved = asset.resolve()?;
+            let mut combined = PolyMesh::default();
+            let mut next_vid = 1u64;
+            let mut next_eid = 1u64;
+            let mut next_fid = 1u64;
+            for instance in &resolved.instances {
+                let Some(part) = resolved.parts.get(&instance.part) else {
+                    continue;
+                };
+                let frame = &instance.frame;
+                let mut vmap = BTreeMap::new();
+                for (&old_vid, &p) in &part.mesh.vertices {
+                    let local = [
+                        p[0] - part.pivot[0],
+                        p[1] - part.pivot[1],
+                        p[2] - part.pivot[2],
+                    ];
+                    let rot = frame.rotation;
+                    let world = [
+                        rot[0][0] * local[0]
+                            + rot[0][1] * local[1]
+                            + rot[0][2] * local[2]
+                            + frame.translation[0],
+                        rot[1][0] * local[0]
+                            + rot[1][1] * local[1]
+                            + rot[1][2] * local[2]
+                            + frame.translation[1],
+                        rot[2][0] * local[0]
+                            + rot[2][1] * local[1]
+                            + rot[2][2] * local[2]
+                            + frame.translation[2],
+                    ];
+                    let new_vid = mesh_model::VertexId(next_vid);
+                    next_vid += 1;
+                    vmap.insert(old_vid, new_vid);
+                    combined.vertices.insert(new_vid, world);
+                }
+                for edge in part.mesh.edges.values() {
+                    let new_eid = mesh_model::EdgeId(next_eid);
+                    next_eid += 1;
+                    let mut cloned = edge.clone();
+                    cloned.vertices = [vmap[&edge.vertices[0]], vmap[&edge.vertices[1]]];
+                    combined.edges.insert(new_eid, cloned);
+                }
+                for face in part.mesh.faces.values() {
+                    let new_fid = mesh_model::FaceId(next_fid);
+                    next_fid += 1;
+                    let mut cloned = face.clone();
+                    cloned.vertices = face.vertices.iter().map(|v| vmap[v]).collect();
+                    combined.faces.insert(new_fid, cloned);
+                }
+            }
+            combined.next_id = next_vid.max(next_eid).max(next_fid);
+            Ok((combined, "published"))
+        }
+        _ => unreachable!(),
+    }
+}
+
+#[inline(never)]
+fn exec_req(session: &mut Session, req: Request) -> Result<Value> {
+    session.execute(req)
+}
+
+#[inline(never)]
+fn tool_discover_operations(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    let query = optional_str(args, "query")?;
+    let task = optional_str(args, "task")?;
+    let include_caps = optional_bool(
+        args,
+        "include_capabilities",
+        query.is_none() && task.is_none(),
+    )?;
+    let mut out = Map::new();
+    out.insert("session_mode".into(), json!(session.session_mode()));
+    if let Some(q) = query {
+        let limit = optional_u64(args, "limit")?
+            .map(|v| v as usize)
+            .unwrap_or(crate::operation_search::DEFAULT_LIMIT);
+        out.insert(
+            "search".into(),
+            exec_req(
+                session,
+                Request::SearchOperations {
+                    query: q.to_owned(),
+                    limit,
+                },
+            )?,
+        );
+    }
+    if let Some(t) = task {
+        out.insert(
+            "task".into(),
+            exec_req(session, Request::DescribeTask { task: t.to_owned() })?,
+        );
+    }
+    if include_caps {
+        let detail = parse_capabilities_detail(args, CapabilitiesDetail::CoreV2)?;
+        out.insert(
+            "capabilities".into(),
+            exec_req(session, Request::Capabilities { detail })?,
+        );
+    }
+    Ok(ToolSuccess::Json(Value::Object(out)))
+}
+
+#[inline(never)]
+fn tool_describe_tool_contract(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    let kind = require_str(args, "kind")?;
+    let target_name = require_str(args, "name")?;
+    let detail = parse_response_detail(args, ResponseDetail::Compact)?;
+    let res = match kind {
+        "operation" => exec_req(
+            session,
+            Request::DescribeOperation {
+                operation: target_name.to_owned(),
+                detail,
+            },
+        )?,
+        "command" => {
+            let scope = match optional_str(args, "scope")? {
+                None => None,
+                Some("top_level") => Some(CommandScope::TopLevel),
+                Some("transaction") => Some(CommandScope::Transaction),
+                Some("asset_transaction") => Some(CommandScope::AssetTransaction),
+                Some(other) => {
+                    return Err(format!("invalid command scope {other:?}").into());
+                }
+            };
+            exec_req(
+                session,
+                Request::DescribeCommand {
+                    command_name: target_name.to_owned(),
+                    scope,
+                    detail,
+                },
+            )?
+        }
+        other => {
+            return Err(
+                format!("invalid kind {other:?}; expected \"operation\" or \"command\"").into(),
+            );
+        }
+    };
+    Ok(ToolSuccess::Json(res))
+}
+
+#[inline(never)]
+fn tool_inspect_scene(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let view = optional_str(args, "view")?.unwrap_or("status");
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    let expected_document_id = optional_str(args, "expected_document_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.active_document_id());
+    let detail = parse_response_detail(args, ResponseDetail::Compact)?;
+    let detail_limit = optional_u64(args, "detail_limit")?
+        .map(|v| v as usize)
+        .unwrap_or_else(crate::agent_api::detail_limit);
+    let max_corners = optional_u64(args, "max_corners")?
+        .map(|v| v as usize)
+        .unwrap_or_else(crate::face_inspection::corner_limit);
+    let mode = session.session_mode();
+
+    let res = match view {
+        "status" => match mode {
+            "asset" => exec_req(
+                session,
+                Request::AssetInspect {
+                    detail: ResponseDetail::Compact,
+                },
+            )?,
+            "precise" => exec_req(session, Request::PreciseInspect {})?,
+            _ => exec_req(
+                session,
+                Request::Inspect {
+                    detail: ResponseDetail::Compact,
+                },
+            )?,
+        },
+        "full" => match mode {
+            "asset" => exec_req(
+                session,
+                Request::AssetInspect {
+                    detail: ResponseDetail::Full,
+                },
+            )?,
+            "precise" => exec_req(session, Request::PreciseInspect {})?,
+            _ => exec_req(
+                session,
+                Request::Inspect {
+                    detail: ResponseDetail::Full,
+                },
+            )?,
+        },
+        "region" => {
+            let target_val = args
+                .get("target")
+                .ok_or("inspect_scene(view='region') requires 'target'")?;
+            let target = serde_json::from_value(target_val.clone())?;
+            exec_req(
+                session,
+                Request::InspectRegion {
+                    expected_revision,
+                    target,
+                    detail_limit,
+                },
+            )?
+        }
+        "face" => {
+            let target_val = args
+                .get("target")
+                .ok_or("inspect_scene(view='face') requires 'target'")?;
+            let target = serde_json::from_value(target_val.clone())?;
+            let token = optional_str(args, "token")?.map(str::to_owned);
+            exec_req(
+                session,
+                Request::InspectFace {
+                    expected_document_id,
+                    expected_revision,
+                    token,
+                    target,
+                    max_corners,
+                },
+            )?
+        }
+        "section" => {
+            let target_val = args
+                .get("target")
+                .ok_or("inspect_scene(view='section') requires 'target'")?;
+            let plane_val = args
+                .get("plane")
+                .ok_or("inspect_scene(view='section') requires 'plane'")?;
+            let target = serde_json::from_value(target_val.clone())?;
+            if mode == "precise" {
+                let plane = serde_json::from_value(plane_val.clone())?;
+                exec_req(
+                    session,
+                    Request::PreciseInspectSection {
+                        expected_revision,
+                        target,
+                        plane,
+                    },
+                )?
+            } else {
+                let plane = serde_json::from_value(plane_val.clone())?;
+                let token = optional_str(args, "token")?.map(str::to_owned);
+                exec_req(
+                    session,
+                    Request::InspectSection {
+                        expected_revision,
+                        target,
+                        plane,
+                        token,
+                    },
+                )?
+            }
+        }
+        "program" => {
+            if mode == "asset" {
+                let part = require_str(args, "part")?.to_owned();
+                exec_req(
+                    session,
+                    Request::AssetInspectPartProgram {
+                        expected_asset_id: expected_document_id,
+                        expected_revision,
+                        part,
+                        detail,
+                    },
+                )?
+            } else {
+                exec_req(
+                    session,
+                    Request::InspectProgram {
+                        expected_document_id,
+                        expected_revision,
+                        detail,
+                    },
+                )?
+            }
+        }
+        "path" => {
+            let path_name = require_str(args, "name")?.to_owned();
+            let distances: Vec<f64> = match args.get("distances") {
+                None | Some(Value::Null) => Vec::new(),
+                Some(v) => serde_json::from_value(v.clone())?,
+            };
+            let parameterization = match args.get("parameterization") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(serde_json::from_value(v.clone())?),
+            };
+            if mode == "asset" {
+                let part = require_str(args, "part")?.to_owned();
+                exec_req(
+                    session,
+                    Request::AssetInspectPartPath {
+                        expected_asset_id: expected_document_id,
+                        expected_revision,
+                        part,
+                        name: path_name,
+                        distances,
+                        parameterization,
+                    },
+                )?
+            } else {
+                exec_req(
+                    session,
+                    Request::InspectDocumentPath {
+                        expected_document_id,
+                        expected_revision,
+                        name: path_name,
+                        distances,
+                        parameterization,
+                    },
+                )?
+            }
+        }
+        "history" => exec_req(session, Request::History {})?,
+        "preview" => {
+            let token = require_str(args, "token")?.to_owned();
+            let target = match args.get("target") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(serde_json::from_value(v.clone())?),
+            };
+            exec_req(
+                session,
+                Request::InspectPreview {
+                    token,
+                    target,
+                    detail_limit,
+                },
+            )?
+        }
+        "resolve_target" => {
+            let target_val = args
+                .get("target")
+                .ok_or("inspect_scene(view='resolve_target') requires 'target'")?;
+            let target = serde_json::from_value(target_val.clone())?;
+            match mode {
+                "asset" => {
+                    let part = require_str(args, "part")?.to_owned();
+                    exec_req(
+                        session,
+                        Request::AssetResolveTarget {
+                            expected_revision,
+                            part,
+                            target,
+                        },
+                    )?
+                }
+                "precise" => exec_req(session, Request::PreciseResolve { target })?,
+                _ => exec_req(
+                    session,
+                    Request::ResolveTarget {
+                        expected_revision,
+                        target,
+                    },
+                )?,
+            }
+        }
+        other => return Err(format!("unknown inspect_scene view {other:?}").into()),
+    };
+    Ok(ToolSuccess::Json(res))
+}
+
+#[inline(never)]
+fn tool_measure_geometry(
+    session: &mut Session,
+    args: &Map<String, Value>,
+    raw_line: Option<&str>,
+) -> Result<ToolSuccess> {
+    let mode = require_str(args, "mode")?;
+    let res = match mode {
+        "spec" => {
+            let lossless_args = lossless_arguments_from_line(raw_line)?;
+            let src = lossless_args
+                .as_ref()
+                .and_then(Value::as_object)
+                .unwrap_or(args);
+            let specification = src
+                .get("specification")
+                .cloned()
+                .ok_or("measure_geometry(mode='spec') requires 'specification'")?;
+            let metres_val = src
+                .get("metres_per_model_unit")
+                .cloned()
+                .unwrap_or_else(|| json!(1.0));
+            let sample_order = src.get("sample_order").cloned().filter(|v| !v.is_null());
+            let expected_document_id = optional_str(args, "expected_document_id")?
+                .map(str::to_owned)
+                .unwrap_or_else(|| session.active_document_id());
+            let expected_revision = optional_u64(args, "expected_revision")?
+                .unwrap_or_else(|| session.active_revision());
+            let req_val = json!({
+                "command": "measure_geometry",
+                "expected_document_id": expected_document_id,
+                "expected_revision": expected_revision,
+                "specification": specification,
+                "metres_per_model_unit": metres_val,
+                "sample_order": sample_order,
+            });
+            let req: Request = serde_json::from_value(req_val)?;
+            exec_req(session, req)?
+        }
+        "ray_cast" => {
+            let origin = parse_vec3_f64(args, "origin")?;
+            let direction = parse_vec3_f64(args, "direction")?;
+            exec_req(session, Request::RayCast { origin, direction })?
+        }
+        "nearest" => {
+            let point = parse_vec3_f64(args, "point")?;
+            exec_req(session, Request::Nearest { point })?
+        }
+        "intersections" => exec_req(session, Request::Intersections {})?,
+        other => return Err(format!("unknown measure_geometry mode {other:?}").into()),
+    };
+    Ok(ToolSuccess::Json(res))
+}
+
+#[inline(never)]
+fn tool_check_quality(
+    session: &mut Session,
+    args: &Map<String, Value>,
+    raw_line: Option<&str>,
+) -> Result<ToolSuccess> {
+    let mode = require_str(args, "mode")?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    let res = match mode {
+        "preflight" => {
+            let req_val = args
+                .get("request")
+                .ok_or("check_quality(mode='preflight') requires 'request'")?;
+            let request = Box::new(serde_json::from_value(req_val.clone())?);
+            exec_req(
+                session,
+                Request::Preflight {
+                    expected_revision,
+                    request,
+                },
+            )?
+        }
+        "mesh_quality" => {
+            let reference = match args.get("reference") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(serde_json::from_value(v.clone())?),
+            };
+            let options = match args.get("options") {
+                None | Some(Value::Null) => Default::default(),
+                Some(v) => serde_json::from_value(v.clone())?,
+            };
+            exec_req(
+                session,
+                Request::InspectMeshQuality {
+                    expected_revision,
+                    reference,
+                    options,
+                },
+            )?
+        }
+        "uv_quality" => {
+            let selection = require_str(args, "selection")?.to_owned();
+            let options_val = args
+                .get("options")
+                .ok_or("check_quality(mode='uv_quality') requires 'options'")?;
+            let options = serde_json::from_value(options_val.clone())?;
+            let token = optional_str(args, "token")?.map(str::to_owned);
+            exec_req(
+                session,
+                Request::AssessUvQuality {
+                    expected_revision,
+                    token,
+                    selection,
+                    options,
+                },
+            )?
+        }
+        "lod_feasibility" => {
+            let targets_val = args
+                .get("targets")
+                .ok_or("check_quality(mode='lod_feasibility') requires 'targets'")?;
+            let targets: Vec<usize> = serde_json::from_value(targets_val.clone())?;
+            let max_error = optional_f32(args, "max_error")?;
+            let method = match args.get("method") {
+                None | Some(Value::Null) => Default::default(),
+                Some(v) => serde_json::from_value(v.clone())?,
+            };
+            exec_req(
+                session,
+                Request::InspectLodFeasibility {
+                    targets,
+                    max_error,
+                    method,
+                },
+            )?
+        }
+        "attribute_preservation" => {
+            let ref_val = args
+                .get("reference")
+                .ok_or("check_quality(mode='attribute_preservation') requires 'reference'")?;
+            let reference = serde_json::from_value(ref_val.clone())?;
+            let candidate = match args.get("candidate") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(serde_json::from_value(v.clone())?),
+            };
+            let options = match args.get("options") {
+                None | Some(Value::Null) => Default::default(),
+                Some(v) => serde_json::from_value(v.clone())?,
+            };
+            let token = optional_str(args, "token")?.map(str::to_owned);
+            exec_req(
+                session,
+                Request::InspectAttributePreservation {
+                    expected_revision,
+                    reference,
+                    candidate,
+                    options,
+                    token,
+                },
+            )?
+        }
+        "verify_export" => {
+            let lossless_args = lossless_arguments_from_line(raw_line)?;
+            let src = lossless_args
+                .as_ref()
+                .and_then(Value::as_object)
+                .unwrap_or(args);
+            let req_val = src
+                .get("request")
+                .cloned()
+                .ok_or("check_quality(mode='verify_export') requires 'request'")?;
+            let request = serde_json::from_value(req_val)?;
+            exec_req(session, Request::VerifyExport { request })?
+        }
+        other => return Err(format!("unknown check_quality mode {other:?}").into()),
+    };
+    Ok(ToolSuccess::Json(res))
+}
+
+#[inline(never)]
+fn tool_build_primitive(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let primitive = build_primitive_from_args(args)?;
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+    let prepare_only = optional_bool(args, "prepare_only", false)?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("primitive"));
+    let detail = parse_response_detail(args, ResponseDetail::Compact)?;
+    let commands = vec![DocumentCommand::Operation {
+        operation: Operation::Primitive(primitive),
+        output_prefix,
+    }];
+    let req = if prepare_only {
+        Request::Prepare {
+            detail,
+            request_id,
+            expected_revision,
+            commands,
+        }
+    } else {
+        Request::Apply {
+            detail,
+            request_id,
+            expected_revision,
+            commands,
+        }
+    };
+    Ok(ToolSuccess::Json(exec_req(session, req)?))
+}
+
+#[inline(never)]
+fn tool_apply_or_prepare(
+    session: &mut Session,
+    args: &Map<String, Value>,
+    is_prepare: bool,
+) -> Result<ToolSuccess> {
+    let name = if is_prepare {
+        "prepare_edit"
+    } else {
+        "apply_operations"
+    };
+    let commands_val = args
+        .get("commands")
+        .ok_or_else(|| format!("{name} requires a 'commands' array"))?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id(if is_prepare { "prep" } else { "apply" }));
+    let detail = parse_response_detail(args, ResponseDetail::Compact)?;
+    let mode = session.session_mode();
+
+    let res = match mode {
+        "asset" => {
+            let commands: Vec<mesh_document::local_parts::Command> =
+                serde_json::from_value(commands_val.clone())?;
+            if is_prepare {
+                exec_req(
+                    session,
+                    Request::AssetPrepare {
+                        expected_revision,
+                        commands,
+                    },
+                )?
+            } else {
+                exec_req(
+                    session,
+                    Request::AssetApply {
+                        request_id,
+                        expected_revision,
+                        commands,
+                    },
+                )?
+            }
+        }
+        "precise" => {
+            let mut commands: Vec<DocumentCommand> = serde_json::from_value(commands_val.clone())?;
+            let goals = parse_goals(args)?;
+            if !goals.is_empty() {
+                commands.push(DocumentCommand::CheckGoals { goals });
+            }
+            if is_prepare {
+                exec_req(
+                    session,
+                    Request::PrecisePrepare {
+                        request_id,
+                        expected_revision,
+                        commands,
+                    },
+                )?
+            } else {
+                exec_req(
+                    session,
+                    Request::PreciseApply {
+                        request_id,
+                        expected_revision,
+                        commands,
+                    },
+                )?
+            }
+        }
+        _ => {
+            let mut commands: Vec<DocumentCommand> = serde_json::from_value(commands_val.clone())?;
+            let goals = parse_goals(args)?;
+            if !goals.is_empty() {
+                commands.push(DocumentCommand::CheckGoals { goals });
+            }
+            if is_prepare {
+                exec_req(
+                    session,
+                    Request::Prepare {
+                        detail,
+                        request_id,
+                        expected_revision,
+                        commands,
+                    },
+                )?
+            } else {
+                exec_req(
+                    session,
+                    Request::Apply {
+                        detail,
+                        request_id,
+                        expected_revision,
+                        commands,
+                    },
+                )?
+            }
+        }
+    };
+    Ok(ToolSuccess::Json(res))
+}
+
+#[inline(never)]
+fn tool_commit_edit(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let token = require_str(args, "token")?.to_owned();
+    let detail = parse_response_detail(args, ResponseDetail::Compact)?;
+    let res = match session.session_mode() {
+        "asset" => {
+            let request_id = optional_str(args, "request_id")?
+                .map(str::to_owned)
+                .unwrap_or_else(|| session.next_mcp_request_id("asset-commit"));
+            exec_req(session, Request::AssetCommit { token, request_id })?
+        }
+        "precise" => exec_req(session, Request::PreciseCommit { token })?,
+        _ => exec_req(session, Request::Commit { detail, token })?,
+    };
+    Ok(ToolSuccess::Json(res))
+}
+
+#[inline(never)]
+fn tool_discard_edit(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let token = require_str(args, "token")?.to_owned();
+    let res = match session.session_mode() {
+        "asset" => exec_req(session, Request::AssetDiscard { token })?,
+        "precise" => exec_req(session, Request::PreciseDiscard { token })?,
+        _ => exec_req(session, Request::Discard { token })?,
+    };
+    Ok(ToolSuccess::Json(res))
+}
+
+#[inline(never)]
+fn tool_undo_redo(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let action = require_str(args, "action")?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    let detail = parse_response_detail(args, ResponseDetail::Compact)?;
+    let mode = session.session_mode();
+    let res = match (mode, action) {
+        ("asset", "undo") => exec_req(session, Request::AssetUndo { expected_revision })?,
+        ("asset", "redo") => exec_req(session, Request::AssetRedo { expected_revision })?,
+        ("precise", "undo") => exec_req(session, Request::PreciseUndo { expected_revision })?,
+        ("precise", "redo") => exec_req(session, Request::PreciseRedo { expected_revision })?,
+        ("ordinary", "undo") => {
+            let full = exec_req(session, Request::Undo { expected_revision })?;
+            if detail == ResponseDetail::Compact {
+                crate::compact_response::status(&session.document)
+            } else {
+                full
+            }
+        }
+        ("ordinary", "redo") => {
+            let full = exec_req(session, Request::Redo { expected_revision })?;
+            if detail == ResponseDetail::Compact {
+                crate::compact_response::status(&session.document)
+            } else {
+                full
+            }
+        }
+        _ => {
+            return Err(format!(
+                "invalid undo_redo action {action:?}; expected \"undo\" or \"redo\""
+            )
+            .into());
+        }
+    };
+    Ok(ToolSuccess::Json(res))
+}
+
+#[inline(never)]
+fn tool_define_or_edit_program(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    let action = require_str(args, "action")?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    let detail = parse_response_detail(args, ResponseDetail::Compact)?;
+    if action == "inspect" {
+        let expected_document_id = optional_str(args, "expected_document_id")?
+            .map(str::to_owned)
+            .unwrap_or_else(|| session.active_document_id());
+        let res = exec_req(
+            session,
+            Request::InspectProgram {
+                expected_document_id,
+                expected_revision,
+                detail,
+            },
+        )?;
+        return Ok(ToolSuccess::Json(res));
+    }
+    let cmd = match action {
+        "define" => {
+            let prog_val = args
+                .get("program")
+                .ok_or("define_or_edit_program(action='define') requires 'program'")?;
+            DocumentCommand::DefineProgram {
+                program: serde_json::from_value(prog_val.clone())?,
+            }
+        }
+        "replace" => {
+            let prog_val = args
+                .get("program")
+                .ok_or("define_or_edit_program(action='replace') requires 'program'")?;
+            DocumentCommand::ReplaceProgram {
+                program: serde_json::from_value(prog_val.clone())?,
+            }
+        }
+        "set_parameters" => {
+            let values_val = args
+                .get("values")
+                .ok_or("define_or_edit_program(action='set_parameters') requires 'values'")?;
+            DocumentCommand::SetParameters {
+                values: serde_json::from_value(values_val.clone())?,
+            }
+        }
+        "bake" => DocumentCommand::BakeProgram {},
+        other => {
+            return Err(format!(
+                "unknown define_or_edit_program action {other:?}; expected define, replace, set_parameters, bake, or inspect"
+            )
+            .into());
+        }
+    };
+    let mut commands = vec![cmd];
+    let goals = parse_goals(args)?;
+    if !goals.is_empty() {
+        commands.push(DocumentCommand::CheckGoals { goals });
+    }
+    let prepare_only = optional_bool(args, "prepare_only", false)?;
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("program"));
+    let req = if prepare_only {
+        Request::Prepare {
+            detail,
+            request_id,
+            expected_revision,
+            commands,
+        }
+    } else {
+        Request::Apply {
+            detail,
+            request_id,
+            expected_revision,
+            commands,
+        }
+    };
+    Ok(ToolSuccess::Json(exec_req(session, req)?))
+}
+
+#[inline(never)]
+fn tool_manage_asset_or_precise(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    let namespace = require_str(args, "namespace")?;
+    if !matches!(namespace, "asset" | "precise") {
+        return Err(
+            format!("invalid namespace {namespace:?}; expected \"asset\" or \"precise\"").into(),
+        );
+    }
+    let action = require_str(args, "action")?;
+    let command_name = format!("{namespace}_{action}");
+    let mut map = match args.get("params") {
+        None | Some(Value::Null) => Map::new(),
+        Some(Value::Object(m)) => m.clone(),
+        Some(_) => return Err("manage_asset_or_precise 'params' must be an object".into()),
+    };
+    map.insert("command".into(), json!(command_name));
+    let needs_expected_revision = matches!(
+        (namespace, action),
+        (
+            "asset",
+            "begin"
+                | "inspect_subassemblies"
+                | "apply"
+                | "preview"
+                | "prepare"
+                | "inspect_part_program"
+                | "inspect_part_path"
+                | "resolve_target"
+                | "inspect_path_pattern"
+                | "inspect_closed_path_pattern"
+                | "inspect_surface_pattern"
+                | "inspect_surface_sockets"
+                | "inspect_clearance"
+                | "load"
+                | "undo"
+                | "redo"
+        ) | (
+            "precise",
+            "begin"
+                | "inspect_section"
+                | "inspect_features"
+                | "inspect_fairing"
+                | "export_glb"
+                | "inspect_surface_fit"
+                | "inspect_surface_fit_conflicts"
+                | "start_surface_fit"
+                | "inspect_influence"
+                | "apply"
+                | "prepare"
+                | "undo"
+                | "redo"
+                | "load"
+        )
+    );
+    if needs_expected_revision && !map.contains_key("expected_revision") {
+        map.insert("expected_revision".into(), json!(session.active_revision()));
+    }
+    let needs_request_id = matches!(
+        (namespace, action),
+        ("asset", "apply" | "commit") | ("precise", "apply" | "prepare")
+    );
+    if needs_request_id && !map.contains_key("request_id") {
+        map.insert(
+            "request_id".into(),
+            json!(session.next_mcp_request_id(namespace)),
+        );
+    }
+    let req: Request = serde_json::from_value(Value::Object(map))?;
+    Ok(ToolSuccess::Json(exec_req(session, req)?))
+}
+
+#[inline(never)]
+fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let format = optional_str(args, "format")?.unwrap_or("png");
+    let token = optional_str(args, "token")?.map(str::to_owned);
+    let materials = parse_materials(args)?;
+    match format {
+        "html" => {
+            let path = PathBuf::from(require_str(args, "path")?);
+            let res = if let Some(tok) = token {
+                let overlays: Vec<crate::agent_api::Overlay> = match args.get("overlays") {
+                    None | Some(Value::Null) => Vec::new(),
+                    Some(v) => serde_json::from_value(v.clone())?,
+                };
+                exec_req(
+                    session,
+                    Request::ViewPreview {
+                        compact_normals: false,
+                        token: tok,
+                        path,
+                        materials,
+                        overlays,
+                    },
+                )?
+            } else {
+                exec_req(
+                    session,
+                    Request::View {
+                        compact_normals: false,
+                        path,
+                        materials,
+                    },
+                )?
+            };
+            Ok(ToolSuccess::Json(res))
+        }
+        "png" => {
+            let view = CameraView::parse(optional_str(args, "view")?.unwrap_or("three_quarter"))?;
+            let size = optional_u32(args, "size")?.unwrap_or(DEFAULT_SIZE);
+            let wireframe = optional_bool(args, "wireframe", false)?;
+            let (mesh, entity_scope) = preview_polymesh(session, token.as_deref())?;
+            let rendered = render_png(&mesh, view, size, wireframe, &materials)?;
+            let saved_path = if let Some(path_str) = optional_str(args, "path")? {
+                std::fs::write(path_str, &rendered.png_bytes)?;
+                Some(path_str.to_owned())
+            } else {
+                None
+            };
+            let png_base64 = STANDARD.encode(&rendered.png_bytes);
+            let metadata = json!({
+                "format": "png",
+                "view": rendered.view,
+                "width": rendered.width,
+                "height": rendered.height,
+                "wireframe": wireframe,
+                "entity_scope": entity_scope,
+                "token": token,
+                "session_mode": session.session_mode(),
+                "document_id": session.active_document_id(),
+                "revision": session.active_revision(),
+                "vertex_count": rendered.vertex_count,
+                "triangle_count": rendered.triangle_count,
+                "bounds": rendered.bounds.map(|(lo, hi)| json!({"min": lo, "max": hi})),
+                "bytes": rendered.png_bytes.len(),
+                "saved_path": saved_path,
+            });
+            Ok(ToolSuccess::ImageAndText {
+                png_base64,
+                metadata,
+            })
+        }
+        other => Err(format!(
+            "unknown render_preview format {other:?}; expected \"png\" or \"html\""
+        )
+        .into()),
+    }
+}
+
+#[inline(never)]
+fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let action = require_str(args, "action")?;
+    let path = PathBuf::from(require_str(args, "path")?);
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    let detail = parse_response_detail(args, ResponseDetail::Compact)?;
+    let mode = session.session_mode();
+
+    let res = match (mode, action) {
+        ("asset", "save") => exec_req(session, Request::AssetSave { path })?,
+        ("asset", "save_compact") => exec_req(session, Request::AssetSaveCompact { path })?,
+        ("asset", "load") => exec_req(
+            session,
+            Request::AssetLoad {
+                expected_revision,
+                path,
+                detail,
+            },
+        )?,
+        ("asset", "export_glb") => {
+            let options = match args.get("options") {
+                None | Some(Value::Null) => Default::default(),
+                Some(v) => serde_json::from_value(v.clone())?,
+            };
+            exec_req(session, Request::AssetExportGlb { path, options })?
+        }
+        ("precise", "save") => exec_req(session, Request::PreciseSave { path })?,
+        ("precise", "load") => exec_req(
+            session,
+            Request::PreciseLoad {
+                path,
+                expected_revision,
+            },
+        )?,
+        ("precise", "export_glb") => {
+            let target_val = args
+                .get("target")
+                .ok_or("precise export_glb requires 'target'")?;
+            let target = serde_json::from_value(target_val.clone())?;
+            let placement = parse_vec3_f64(args, "placement")?;
+            let max_world_error = args
+                .get("max_world_error")
+                .and_then(Value::as_f64)
+                .ok_or("precise export_glb requires numeric 'max_world_error'")?;
+            let options = match args.get("options") {
+                None | Some(Value::Null) => Default::default(),
+                Some(v) => serde_json::from_value(v.clone())?,
+            };
+            exec_req(
+                session,
+                Request::PreciseExportGlb {
+                    expected_revision,
+                    path,
+                    target,
+                    placement,
+                    max_world_error,
+                    options,
+                },
+            )?
+        }
+        ("ordinary", "export_obj") => {
+            let triangulated = optional_bool(args, "triangulated", false)?;
+            let units = match optional_str(args, "units")? {
+                None | Some("model") => ObjUnits::Model,
+                Some("metres") => ObjUnits::Metres,
+                Some(other) => {
+                    return Err(format!(
+                        "invalid OBJ units {other:?}; expected \"model\" or \"metres\""
+                    )
+                    .into());
+                }
+            };
+            let metres_per_model_unit = match args.get("metres_per_model_unit") {
+                None | Some(Value::Null) => 1.0,
+                Some(v) => v.as_f64().ok_or("metres_per_model_unit must be a number")?,
+            };
+            exec_req(
+                session,
+                Request::ExportObj {
+                    path,
+                    triangulated,
+                    units,
+                    metres_per_model_unit,
+                },
+            )?
+        }
+        ("ordinary", "export_glb") => {
+            let options = match args.get("options") {
+                None | Some(Value::Null) => Default::default(),
+                Some(v) => serde_json::from_value(v.clone())?,
+            };
+            exec_req(session, Request::ExportGlb { path, options })?
+        }
+        ("ordinary", "save") => exec_req(session, Request::Save { path })?,
+        ("ordinary", "save_compact") => exec_req(session, Request::SaveCompact { path })?,
+        ("ordinary", "save_current") => exec_req(session, Request::SaveCurrent { path })?,
+        ("ordinary", "load") => exec_req(
+            session,
+            Request::Load {
+                path,
+                expected_revision,
+                detail,
+            },
+        )?,
+        ("ordinary", "import_obj") => {
+            let options = match args.get("options") {
+                None | Some(Value::Null) => Default::default(),
+                Some(v) => serde_json::from_value(v.clone())?,
+            };
+            exec_req(
+                session,
+                Request::ImportObj {
+                    path,
+                    expected_revision,
+                    options,
+                },
+            )?
+        }
+        (m, a) => {
+            return Err(
+                format!("export_mesh action {a:?} is not supported in {m} session mode").into(),
+            );
+        }
+    };
+    Ok(ToolSuccess::Json(res))
+}
+
+#[inline(never)]
+fn tool_kernel_raw(
+    session: &mut Session,
+    args: &Map<String, Value>,
+    raw_line: Option<&str>,
+) -> Result<ToolSuccess> {
+    let lossless_args = lossless_arguments_from_line(raw_line)?;
+    let req_val = lossless_args
+        .as_ref()
+        .and_then(|v| v.get("request"))
+        .or_else(|| args.get("request"))
+        .ok_or("kernel_raw requires a 'request' object")?;
+    let bytes = serde_json::to_vec(req_val)?;
+    let request = crate::parse_session_request(&bytes)?;
+    Ok(ToolSuccess::Json(exec_req(session, request)?))
+}
+
+#[inline(never)]
+pub(crate) fn call(
+    session: &mut Session,
+    name: &str,
+    arguments: Value,
+    raw_line: Option<&str>,
+) -> Result<ToolSuccess> {
+    let args_owned = match arguments {
+        Value::Object(map) => map,
+        Value::Null => Map::new(),
+        _ => return Err("tool arguments must be a JSON object".into()),
+    };
+    let args = &args_owned;
+
+    match name {
+        "discover_operations" => tool_discover_operations(session, args),
+        "describe_tool_contract" => tool_describe_tool_contract(session, args),
+        "inspect_scene" => tool_inspect_scene(session, args),
+        "measure_geometry" => tool_measure_geometry(session, args, raw_line),
+        "check_quality" => tool_check_quality(session, args, raw_line),
+        "build_primitive" => tool_build_primitive(session, args),
+        "apply_operations" => tool_apply_or_prepare(session, args, false),
+        "prepare_edit" => tool_apply_or_prepare(session, args, true),
+        "commit_edit" => tool_commit_edit(session, args),
+        "discard_edit" => tool_discard_edit(session, args),
+        "undo_redo" => tool_undo_redo(session, args),
+        "define_or_edit_program" => tool_define_or_edit_program(session, args),
+        "manage_asset_or_precise" => tool_manage_asset_or_precise(session, args),
+        "render_preview" => tool_render_preview(session, args),
+        "export_mesh" => tool_export_mesh(session, args),
+        "kernel_raw" => tool_kernel_raw(session, args, raw_line),
+        other => Err(format!("unknown MCP tool {other:?}").into()),
+    }
+}

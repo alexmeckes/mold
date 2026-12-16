@@ -3418,7 +3418,7 @@ pub(super) fn validate_dimension_target(target: &DimensionTarget, revision: u64)
 impl Document {
     /// Serialize a current-state copy, retaining every consumed request ID as a rejection barrier.
     pub fn to_current_json(&self) -> Result<String> {
-        self.check()?;
+        mesh_model::spatial::with_intersection_audit_reuse(|| self.check())?;
         let mut retired_requests = self.state.retired_requests.clone();
         retired_requests.extend(self.state.requests.keys().cloned());
         let state = Checkpoint {
@@ -3467,7 +3467,7 @@ impl Document {
         self.checkpoint_json(true)
     }
     fn checkpoint_value(&self) -> Result<serde_json::Value> {
-        self.check()?;
+        mesh_model::spatial::with_intersection_audit_reuse(|| self.check())?;
         Ok(
             serde_json::json!({"schema":SCHEMA,"checksum":checksum(&self.state)?,"payload":&self.state}),
         )
@@ -3476,7 +3476,7 @@ impl Document {
     /// Keep its validation and exact encoded-size guard without allocating a String.
     pub(crate) fn embedded_checkpoint_value(&self) -> Result<serde_json::Value> {
         let envelope = self.checkpoint_value()?;
-        check_pretty_size(&envelope, MAX_FILE_BYTES)?;
+        check_encoded_size(&envelope, MAX_FILE_BYTES, true)?;
         Ok(envelope)
     }
     fn checkpoint_json(&self, compact: bool) -> Result<String> {
@@ -3500,6 +3500,16 @@ impl Document {
             ));
         }
         let envelope: FileEnvelope = serde_json::from_str(text)?;
+        Self::from_envelope(envelope)
+    }
+    /// Decode an embedded checkpoint `Value` directly without round-tripping
+    /// through an intermediate JSON string, while enforcing the compact 64 MiB bound.
+    pub(crate) fn from_json_value(value: serde_json::Value) -> Result<Self> {
+        check_encoded_size(&value, MAX_FILE_BYTES, false)?;
+        let envelope: FileEnvelope = serde_json::from_value(value)?;
+        Self::from_envelope(envelope)
+    }
+    fn from_envelope(envelope: FileEnvelope) -> Result<Self> {
         if envelope.schema != SCHEMA || envelope.checksum != checksum(&envelope.payload)? {
             return Err(DocumentError::Invalid(
                 "checkpoint integrity/schema mismatch".into(),
@@ -3546,7 +3556,7 @@ impl Document {
         if expected_revision != self.revision() {
             return Err(DocumentError::Stale);
         }
-        self.check()?;
+        mesh_model::spatial::with_intersection_audit_reuse(|| self.check())?;
         let target = DimensionTarget {
             revision: expected_revision,
             target,
@@ -3563,7 +3573,12 @@ impl Document {
     }
 }
 
+#[cfg(test)]
 fn check_pretty_size(value: &serde_json::Value, limit: u64) -> Result<()> {
+    check_encoded_size(value, limit, true)
+}
+
+fn check_encoded_size(value: &serde_json::Value, limit: u64, pretty: bool) -> Result<()> {
     struct Counter {
         remaining: u64,
         exceeded: bool,
@@ -3585,7 +3600,11 @@ fn check_pretty_size(value: &serde_json::Value, limit: u64) -> Result<()> {
         remaining: limit,
         exceeded: false,
     };
-    let result = serde_json::to_writer_pretty(&mut counter, value);
+    let result = if pretty {
+        serde_json::to_writer_pretty(&mut counter, value)
+    } else {
+        serde_json::to_writer(&mut counter, value)
+    };
     if counter.exceeded {
         return Err(DocumentError::Invalid(
             "checkpoint exceeds 64 MiB bound".into(),
@@ -3617,7 +3636,9 @@ fn write_checkpoint(text: &str, path: &Path) -> Result<()> {
             .open(&temp)?;
         f.write_all(text.as_bytes())?;
         f.sync_all()?;
+        drop(f);
         std::fs::rename(&temp, path)?;
+        #[cfg(not(windows))]
         std::fs::File::open(parent)?.sync_all()?;
         Ok(())
     })();

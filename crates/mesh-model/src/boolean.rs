@@ -3,6 +3,8 @@
 use super::*;
 use num_bigint::BigInt;
 use num_rational::BigRational as R;
+use num_traits::{One, Signed, ToPrimitive, Zero};
+use std::collections::HashMap;
 mod attributed;
 pub const MAX_INPUT_TRIANGLES: usize = 256;
 pub const MAX_SOURCE_TRIANGLES: usize = 2048;
@@ -34,6 +36,9 @@ struct V {
 struct Plane {
     n: [BigInt; 3],
     w: BigInt,
+    n_f64: [f64; 3],
+    w_f64: f64,
+    approx_ok: bool,
 }
 #[derive(Clone)]
 struct Polygon {
@@ -84,7 +89,7 @@ fn rounded(v: &R) -> Result<f32, ModelError> {
     fn scaled(n: &BigInt) -> (f64, i64) {
         let bits = n.bits();
         let shift = bits.saturating_sub(53);
-        let top = (n >> shift as usize).to_string().parse::<f64>().unwrap();
+        let top = (n >> shift as usize).to_i64().unwrap() as f64;
         (top, shift as i64)
     }
     let (a, ea) = scaled(v.numer());
@@ -97,16 +102,102 @@ fn rounded(v: &R) -> Result<f32, ModelError> {
     }
     Ok(if p == 0. { 0. } else { p })
 }
+fn rational_approx_f64(r: &R) -> Option<f64> {
+    if r.denom().is_one() {
+        let f = r.numer().to_f64()?;
+        return f.is_finite().then_some(f);
+    }
+    let n = r.numer();
+    let d = r.denom();
+    if n.bits() <= 1000 && d.bits() <= 1000 {
+        let nf = n.to_f64()?;
+        let df = d.to_f64()?;
+        let q = nf / df;
+        return (q.is_finite() && (q == 0.0 || q.is_normal())).then_some(q);
+    }
+    None
+}
+fn point_approx_f64(p: &[R; 3]) -> Option<[f64; 3]> {
+    Some([
+        rational_approx_f64(&p[0])?,
+        rational_approx_f64(&p[1])?,
+        rational_approx_f64(&p[2])?,
+    ])
+}
+fn aabb_contains_approx(a: [f64; 3], b: [f64; 3], p: [f64; 3]) -> bool {
+    for k in 0..3 {
+        let lo = a[k].min(b[k]);
+        let hi = a[k].max(b[k]);
+        let pad = 16.0 * f64::EPSILON * lo.abs().max(hi.abs()).max(p[k].abs());
+        if p[k] < lo - pad || p[k] > hi + pad {
+            return false;
+        }
+    }
+    true
+}
 impl Plane {
+    fn new(n: [BigInt; 3], w: BigInt) -> Self {
+        let n_f64 = [
+            n[0].to_f64().unwrap_or(f64::INFINITY),
+            n[1].to_f64().unwrap_or(f64::INFINITY),
+            n[2].to_f64().unwrap_or(f64::INFINITY),
+        ];
+        let w_f64 = w.to_f64().unwrap_or(f64::INFINITY);
+        let approx_ok = n_f64.iter().all(|x| x.is_finite()) && w_f64.is_finite();
+        Self {
+            n,
+            w,
+            n_f64,
+            w_f64,
+            approx_ok,
+        }
+    }
+    /// Certified f64 sign of plane distance: 1 = strictly front, 2 = strictly back,
+    /// 0 = indeterminate or near-coplanar (must evaluate exactly).
+    fn certified_sign_f64(&self, p: &[R; 3]) -> u8 {
+        if !self.approx_ok {
+            return 0;
+        }
+        let Some(pf) = point_approx_f64(p) else {
+            return 0;
+        };
+        let t0 = self.n_f64[0] * pf[0];
+        let t1 = self.n_f64[1] * pf[1];
+        let t2 = self.n_f64[2] * pf[2];
+        let tw = self.w_f64;
+        let d_hat = ((t0 + t1) + t2) - tw;
+        let mag = t0.abs() + t1.abs() + t2.abs() + tw.abs();
+        if !d_hat.is_finite() || !mag.is_finite() {
+            return 0;
+        }
+        let err = 32.0 * f64::EPSILON * mag;
+        if d_hat > err {
+            1
+        } else if d_hat < -err {
+            2
+        } else {
+            0
+        }
+    }
     fn distance(&self, p: &[R; 3]) -> R {
+        if p[0].denom().is_one() && p[1].denom().is_one() && p[2].denom().is_one() {
+            let d =
+                &self.n[0] * p[0].numer() + &self.n[1] * p[1].numer() + &self.n[2] * p[2].numer()
+                    - &self.w;
+            return R::from_integer(d);
+        }
         (0..3)
             .map(|i| R::from_integer(self.n[i].clone()) * &p[i])
             .sum::<R>()
             - R::from_integer(self.w.clone())
     }
     fn flip(&mut self) {
-        self.n = self.n.clone().map(|x| -x);
-        self.w = -self.w.clone();
+        for x in &mut self.n {
+            *x = -std::mem::take(x);
+        }
+        self.w = -std::mem::take(&mut self.w);
+        self.n_f64 = self.n_f64.map(|x| -x);
+        self.w_f64 = -self.w_f64;
     }
     fn split(
         &self,
@@ -118,25 +209,47 @@ impl Plane {
         budget: &mut Budget,
     ) -> Result<(), ModelError> {
         budget.tick()?;
-        let ds = p.v.iter().map(|v| self.distance(&v.p)).collect::<Vec<_>>();
-        let zero = R::from_integer(BigInt::from(0));
-        let types = ds
-            .iter()
-            .map(|d| {
-                if *d > zero {
-                    1
-                } else if *d < zero {
-                    2
+        if self.approx_ok && !p.v.is_empty() {
+            let first = self.certified_sign_f64(&p.v[0].p);
+            if first != 0
+                && p.v[1..]
+                    .iter()
+                    .all(|v| self.certified_sign_f64(&v.p) == first)
+            {
+                if first == 1 {
+                    front.push(p);
                 } else {
-                    0
+                    back.push(p);
                 }
-            })
-            .collect::<Vec<_>>();
-        let all = types.iter().fold(0, |a, b| a | b);
+                return Ok(());
+            }
+        }
+        let n = p.v.len();
+        let ds = p.v.iter().map(|v| self.distance(&v.p)).collect::<Vec<_>>();
+        let mut stack_types = [0u8; 64];
+        let mut heap_types = Vec::new();
+        let types: &mut [u8] = if n <= 64 {
+            &mut stack_types[..n]
+        } else {
+            heap_types.resize(n, 0);
+            &mut heap_types
+        };
+        let mut all = 0u8;
+        for (slot, d) in types.iter_mut().zip(&ds) {
+            let t = if d.is_positive() {
+                1
+            } else if d.is_negative() {
+                2
+            } else {
+                0
+            };
+            *slot = t;
+            all |= t;
+        }
         match all {
             0 => {
                 let dot = (0..3).map(|i| &self.n[i] * &p.plane.n[i]).sum::<BigInt>();
-                if dot > BigInt::from(0) {
+                if dot.is_positive() {
                     cf.push(p)
                 } else {
                     cb.push(p)
@@ -149,10 +262,10 @@ impl Plane {
                 if budget.fragments > 8192 {
                     return Err(unsupported("Boolean exceeds 8192 intermediate fragments"));
                 }
-                let mut f = vec![];
-                let mut b = vec![];
-                for i in 0..p.v.len() {
-                    let j = (i + 1) % p.v.len();
+                let mut f = Vec::with_capacity(n + 1);
+                let mut b = Vec::with_capacity(n + 1);
+                for i in 0..n {
+                    let j = (i + 1) % n;
                     if types[i] != 2 {
                         f.push(p.v[i].clone());
                     }
@@ -180,17 +293,46 @@ impl Plane {
                         b.push(v);
                     }
                 }
-                for (v, target) in [(f, front), (b, back)] {
-                    if v.len() > 64 {
-                        return Err(unsupported(
-                            "Boolean intermediate polygon exceeds 64 corners",
-                        ));
-                    }
-                    if v.len() >= 3 {
-                        let mut child = p.clone();
-                        child.v = v;
-                        target.push(child);
-                    }
+                if f.len() > 64 || b.len() > 64 {
+                    return Err(unsupported(
+                        "Boolean intermediate polygon exceeds 64 corners",
+                    ));
+                }
+                let origin = p.origin;
+                let material = p.material;
+                let shading = p.shading;
+                let plane = p.plane;
+                if f.len() >= 3 && b.len() >= 3 {
+                    front.push(Polygon {
+                        v: f,
+                        plane: plane.clone(),
+                        origin,
+                        material,
+                        shading,
+                    });
+                    back.push(Polygon {
+                        v: b,
+                        plane,
+                        origin,
+                        material,
+                        shading,
+                    });
+                } else if f.len() >= 3 {
+                    front.push(Polygon {
+                        v: f,
+                        plane,
+                        origin,
+                        material,
+                        shading,
+                    });
+                } else if b.len() >= 3 {
+                    back.push(Polygon {
+                        v: b,
+                        plane,
+                        origin,
+                        material,
+                        shading,
+                    });
                 }
             }
         }
@@ -216,15 +358,15 @@ impl Node {
         }
         let mut f = vec![];
         let mut back = vec![];
+        let mut cf = vec![];
+        let mut cb = vec![];
+        let plane = self.plane.as_ref().unwrap();
         for p in polygons {
-            let mut cf = vec![];
-            let mut cb = vec![];
-            self.plane
-                .as_ref()
-                .unwrap()
-                .split(p, &mut cf, &mut cb, &mut f, &mut back, b)?;
-            self.polygons.extend(cf);
-            self.polygons.extend(cb);
+            cf.clear();
+            cb.clear();
+            plane.split(p, &mut cf, &mut cb, &mut f, &mut back, b)?;
+            self.polygons.append(&mut cf);
+            self.polygons.append(&mut cb);
         }
         if !f.is_empty() {
             self.front
@@ -269,12 +411,14 @@ impl Node {
         };
         let mut f = vec![];
         let mut back = vec![];
+        let mut cf = vec![];
+        let mut cb = vec![];
         for p in polygons {
-            let mut cf = vec![];
-            let mut cb = vec![];
+            cf.clear();
+            cb.clear();
             plane.split(p, &mut cf, &mut cb, &mut f, &mut back, b)?;
-            f.extend(cf);
-            back.extend(cb);
+            f.append(&mut cf);
+            back.append(&mut cb);
         }
         if let Some(n) = &self.front {
             f = n.clip(f, b)?;
@@ -297,15 +441,14 @@ impl Node {
         }
         Ok(())
     }
-    fn all(&self) -> Vec<Polygon> {
-        let mut p = self.polygons.clone();
-        if let Some(n) = &self.front {
-            p.extend(n.all());
+    fn into_all(self, out: &mut Vec<Polygon>) {
+        out.extend(self.polygons);
+        if let Some(n) = self.front {
+            n.into_all(out);
         }
-        if let Some(n) = &self.back {
-            p.extend(n.all());
+        if let Some(n) = self.back {
+            n.into_all(out);
         }
-        p
     }
 }
 fn input(
@@ -374,7 +517,7 @@ fn input(
                 &a[0] * &b[1] - &a[1] * &b[0],
             ];
             let w = (0..3).map(|i| &n[i] * &p[0][i]).sum();
-            Plane { n, w }
+            Plane::new(n, w)
         };
         let first = plane_for(triangles[0]);
         let zero = R::from_integer(BigInt::from(0));
@@ -435,8 +578,14 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
     if points.len() > 4096 {
         return Err(unsupported("Boolean exceeds 4096 exact output vertices"));
     }
-    let zero = R::from_integer(BigInt::from(0));
-    let one = R::from_integer(BigInt::from(1));
+    let points: Vec<([R; 3], Option<[f64; 3]>)> = points
+        .into_iter()
+        .map(|p| {
+            let approx = point_approx_f64(&p);
+            (p, approx)
+        })
+        .collect();
+    let one = R::one();
     for polygon in polygons {
         let mut vertices = vec![];
         for i in 0..polygon.v.len() {
@@ -446,13 +595,20 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
                 continue;
             }
             vertices.push(a.clone());
+            let a_f64 = point_approx_f64(&a.p);
+            let b_f64 = point_approx_f64(&b.p);
             let d = std::array::from_fn::<_, 3, _>(|k| &b.p[k] - &a.p[k]);
-            let axis = (0..3).find(|&k| d[k] != zero).unwrap();
+            let axis = (0..3).find(|&k| !d[k].is_zero()).unwrap();
             let mut added = vec![];
-            for p in &points {
+            for (p, p_f64) in &points {
                 budget.tick()?;
+                if let (Some(af), Some(bf), Some(pf)) = (a_f64, b_f64, *p_f64)
+                    && !aabb_contains_approx(af, bf, pf)
+                {
+                    continue;
+                }
                 let t = (&p[axis] - &a.p[axis]) / &d[axis];
-                if t > zero && t < one && (0..3).all(|k| &a.p[k] + &t * &d[k] == p[k]) {
+                if t.is_positive() && t < one && (0..3).all(|k| &a.p[k] + &t * &d[k] == p[k]) {
                     added.push((t, p));
                 }
             }
@@ -487,54 +643,70 @@ fn reconstruct_planar(
     authored: &BTreeSet<[R; 3]>,
     budget: &mut Budget,
 ) -> Result<(), ModelError> {
-    let zero = R::from_integer(BigInt::from(0));
+    // Deduplicate unique points in canonical ascending [R; 3] order so usize IDs
+    // preserve exact lexicographical ordering for deterministic loop start choice.
+    let point_table = polygons
+        .iter()
+        .flat_map(|p| p.v.iter().map(|v| v.p.clone()))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let point_id: BTreeMap<&[R; 3], usize> = point_table
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (p, i))
+        .collect();
+    let mut poly_ids: Vec<Vec<usize>> = polygons
+        .iter()
+        .map(|p| p.v.iter().map(|v| point_id[&v.p]).collect())
+        .collect();
+    let mut owners = HashMap::<(usize, usize), usize>::new();
+    let mut candidates = BTreeSet::new();
     loop {
-        let mut owners = BTreeMap::<([R; 3], [R; 3]), usize>::new();
-        let mut candidates = BTreeSet::new();
-        for (i, p) in polygons.iter().enumerate() {
-            for k in 0..p.v.len() {
+        owners.clear();
+        candidates.clear();
+        for (i, ids) in poly_ids.iter().enumerate() {
+            let n = ids.len();
+            for k in 0..n {
                 budget.tick()?;
-                let a = p.v[k].p.clone();
-                let b = p.v[(k + 1) % p.v.len()].p.clone();
-                if let Some(&j) = owners.get(&(b.clone(), a.clone())) {
+                let a = ids[k];
+                let b = ids[(k + 1) % n];
+                if let Some(&j) = owners.get(&(b, a)) {
                     candidates.insert((j, i));
                 }
                 owners.insert((a, b), i);
             }
         }
         let mut merged = None;
-        for (a, b) in candidates {
+        for &(a, b) in &candidates {
             budget.tick()?;
             let x = &polygons[a];
             let y = &polygons[b];
             if x.origin != y.origin
                 || x.material != y.material
                 || x.shading != y.shading
-                || y.v.iter().any(|v| x.plane.distance(&v.p) != zero)
-                || (0..3)
+                || y.v.iter().any(|v| !x.plane.distance(&v.p).is_zero())
+                || !(0..3)
                     .map(|i| &x.plane.n[i] * &y.plane.n[i])
                     .sum::<BigInt>()
-                    <= BigInt::from(0)
+                    .is_positive()
             {
                 continue;
             }
-            let mut edges = BTreeMap::new();
-            let mut uvs = BTreeMap::new();
+            let mut edges = HashMap::<(usize, usize), &V>::new();
+            let mut uvs = HashMap::<usize, &[R; 2]>::new();
             let mut compatible = true;
-            for p in [x, y] {
-                for i in 0..p.v.len() {
+            for (p, ids) in [(x, &poly_ids[a]), (y, &poly_ids[b])] {
+                let n = p.v.len();
+                for i in 0..n {
+                    let v_id = ids[i];
+                    let w_id = ids[(i + 1) % n];
                     let v = &p.v[i];
-                    let w = &p.v[(i + 1) % p.v.len()];
-                    if uvs
-                        .insert(v.p.clone(), v.uv.clone())
-                        .is_some_and(|old| old != v.uv)
-                    {
+                    if uvs.insert(v_id, &v.uv).is_some_and(|old| *old != v.uv) {
                         compatible = false;
                     }
-                    if edges.remove(&(w.p.clone(), v.p.clone())).is_none()
-                        && edges
-                            .insert((v.p.clone(), w.p.clone()), v.clone())
-                            .is_some()
+                    if edges.remove(&(w_id, v_id)).is_none()
+                        && edges.insert((v_id, w_id), v).is_some()
                     {
                         compatible = false;
                     }
@@ -543,39 +715,49 @@ fn reconstruct_planar(
             if !compatible || edges.len() < 3 || edges.len() > 64 {
                 continue;
             }
-            let mut next = BTreeMap::new();
-            for ((p, q), v) in &edges {
-                if next.insert(p.clone(), (q.clone(), v.clone())).is_some() {
+            let mut next = BTreeMap::<usize, (usize, &V)>::new();
+            for (&(p_id, q_id), &v) in &edges {
+                if next.insert(p_id, (q_id, v)).is_some() {
                     compatible = false;
                 }
             }
             if !compatible {
                 continue;
             }
-            let start = next.first_key_value().unwrap().0.clone();
-            let mut cursor = start.clone();
-            let mut ring = vec![];
+            let start = *next.first_key_value().unwrap().0;
+            let mut cursor = start;
+            let mut ring = Vec::with_capacity(next.len());
+            let mut ring_ids = Vec::with_capacity(next.len());
             while let Some((q, v)) = next.remove(&cursor) {
-                ring.push(v);
+                ring.push(v.clone());
+                ring_ids.push(cursor);
                 cursor = q;
             }
             if cursor != start || !next.is_empty() {
                 continue;
             }
-            let mut polygon = x.clone();
-            polygon.v = ring;
-            merged = Some((a, b, polygon));
+            let polygon = Polygon {
+                v: ring,
+                plane: x.plane.clone(),
+                origin: x.origin,
+                material: x.material,
+                shading: x.shading,
+            };
+            merged = Some((a, b, polygon, ring_ids));
             break;
         }
-        if let Some((a, b, p)) = merged {
+        if let Some((a, b, p, ids)) = merged {
             polygons[a] = p;
             polygons.remove(b);
+            poly_ids[a] = ids;
+            poly_ids.remove(b);
         } else {
             break;
         }
     }
     // Remove exact, UV-affine subdivisions. A final conformity pass restores
     // any point still required by a neighboring boundary.
+    let one = R::one();
     for p in polygons {
         loop {
             for _ in &p.v {
@@ -596,8 +778,8 @@ fn reconstruct_planar(
                     return false;
                 };
                 let t = (&b.p[k] - &a.p[k]) / (&c.p[k] - &a.p[k]);
-                t > zero
-                    && t < R::from_integer(BigInt::from(1))
+                t.is_positive()
+                    && t < one
                     && (0..3).all(|k| &a.p[k] + &t * (&c.p[k] - &a.p[k]) == b.p[k])
                     && (0..2).all(|k| &a.uv[k] + &t * (&c.uv[k] - &a.uv[k]) == b.uv[k])
             });
@@ -741,15 +923,20 @@ fn coalesce_rounding(polygons: &mut Vec<Polygon>) -> Result<usize, ModelError> {
         if ring.iter().copied().collect::<BTreeSet<_>>().len() != ring.len() {
             return Err(unsupported("Boolean rounding quotient pinches a face"));
         }
-        let mut polygon = polygons[index].clone();
-        polygon.v = corners
-            .into_iter()
-            .zip(&ring)
-            .map(|(i, &v)| V {
-                p: points[v].clone(),
-                uv: polygons[index].v[i].uv.clone(),
-            })
-            .collect();
+        let polygon = Polygon {
+            v: corners
+                .into_iter()
+                .zip(&ring)
+                .map(|(i, &v)| V {
+                    p: points[v].clone(),
+                    uv: polygons[index].v[i].uv.clone(),
+                })
+                .collect(),
+            plane: polygons[index].plane.clone(),
+            origin: polygons[index].origin,
+            material: polygons[index].material,
+            shading: polygons[index].shading,
+        };
         kept.push(polygon);
         after.push(ring);
     }
@@ -922,7 +1109,9 @@ fn apply_impl(
             b.invert();
             b.clip_to(&a, &mut budget)?;
             b.invert();
-            a.build(b.all(), &mut budget)?;
+            let mut b_polygons = Vec::new();
+            b.into_all(&mut b_polygons);
+            a.build(b_polygons, &mut budget)?;
         }
         BooleanKind::Difference => {
             a.invert();
@@ -931,7 +1120,9 @@ fn apply_impl(
             b.invert();
             b.clip_to(&a, &mut budget)?;
             b.invert();
-            a.build(b.all(), &mut budget)?;
+            let mut b_polygons = Vec::new();
+            b.into_all(&mut b_polygons);
+            a.build(b_polygons, &mut budget)?;
             a.invert();
         }
         BooleanKind::Intersection => {
@@ -940,11 +1131,14 @@ fn apply_impl(
             b.invert();
             a.clip_to(&b, &mut budget)?;
             b.clip_to(&a, &mut budget)?;
-            a.build(b.all(), &mut budget)?;
+            let mut b_polygons = Vec::new();
+            b.into_all(&mut b_polygons);
+            a.build(b_polygons, &mut budget)?;
             a.invert();
         }
     }
-    let mut polygons = a.all();
+    let mut polygons = Vec::new();
+    a.into_all(&mut polygons);
     if polygons.len() > MAX_OUTPUT_POLYGONS {
         return Err(unsupported("Boolean exceeds 4096 output polygons"));
     }
@@ -1144,8 +1338,8 @@ fn materialize(
     // an authored input edge. Newly introduced clipping seams default sharpness0.
     let exact_by_id = ids
         .iter()
-        .map(|(p, &id)| (id, p))
-        .collect::<BTreeMap<_, _>>();
+        .map(|(p, &id)| (id, (p, point_approx_f64(p))))
+        .collect::<HashMap<_, _>>();
     let authored = source
         .edges
         .values()
@@ -1153,12 +1347,11 @@ fn materialize(
         .chain(operand.edges.values().map(|e| (operand, e)))
         .filter(|(_, e)| e.seam || e.crease > 0.)
         .map(|(m, e)| {
-            (
-                m.vertices[&e.vertices[0]].map(rational),
-                m.vertices[&e.vertices[1]].map(rational),
-                e.seam,
-                e.crease,
-            )
+            let a = m.vertices[&e.vertices[0]].map(rational);
+            let b = m.vertices[&e.vertices[1]].map(rational);
+            let af = point_approx_f64(&a);
+            let bf = point_approx_f64(&b);
+            (a, b, af, bf, e.seam, e.crease)
         })
         .collect::<Vec<_>>();
     let mut pairs = BTreeSet::new();
@@ -1183,11 +1376,16 @@ fn materialize(
     for pair in pairs {
         let mut seam = chart_seams.contains(&pair);
         let mut crease = 0f32;
-        for (a, b, s, c) in &authored {
+        let (p0, p0f) = exact_by_id[&pair[0]];
+        let (p1, p1f) = exact_by_id[&pair[1]];
+        for (a, b, af, bf, s, c) in &authored {
             budget.tick()?;
-            if on_segment_exact(a, b, exact_by_id[&pair[0]])
-                && on_segment_exact(a, b, exact_by_id[&pair[1]])
+            if let (Some(af), Some(bf), Some(p0f), Some(p1f)) = (*af, *bf, p0f, p1f)
+                && (!aabb_contains_approx(af, bf, p0f) || !aabb_contains_approx(af, bf, p1f))
             {
+                continue;
+            }
+            if on_segment_exact(a, b, p0) && on_segment_exact(a, b, p1) {
                 seam |= *s;
                 crease = crease.max(*c);
             }
@@ -1225,13 +1423,12 @@ fn materialize(
 }
 
 fn on_segment_exact(a: &[R; 3], b: &[R; 3], p: &[R; 3]) -> bool {
-    let zero = R::from_integer(BigInt::from(0));
-    let one = R::from_integer(BigInt::from(1));
+    let one = R::one();
     let Some(axis) = (0..3).find(|&i| a[i] != b[i]) else {
         return false;
     };
     let t = (&p[axis] - &a[axis]) / (&b[axis] - &a[axis]);
-    t >= zero && t <= one && (0..3).all(|i| &a[i] + &t * (&b[i] - &a[i]) == p[i])
+    !t.is_negative() && t <= one && (0..3).all(|i| &a[i] + &t * (&b[i] - &a[i]) == p[i])
 }
 
 /// Exact subsegment descendants, bounded to avoid unbounded named-selection transfer.
@@ -1245,19 +1442,25 @@ pub fn edge_descendants(
     }
     let mut result = BTreeMap::new();
     for (id, e) in source.edges.iter().filter(|(id, _)| requested.contains(id)) {
-        let a = source.vertices[&e.vertices[0]].map(rational);
-        let b = source.vertices[&e.vertices[1]].map(rational);
-        let children = output
-            .edges
-            .iter()
-            .filter(|(_, child)| {
-                child
-                    .vertices
-                    .iter()
-                    .all(|v| on_segment_exact(&a, &b, &output.vertices[v].map(rational)))
-            })
-            .map(|(id, _)| *id)
-            .collect();
+        let a_f32 = source.vertices[&e.vertices[0]];
+        let b_f32 = source.vertices[&e.vertices[1]];
+        let lo = std::array::from_fn::<_, 3, _>(|k| a_f32[k].min(b_f32[k]));
+        let hi = std::array::from_fn::<_, 3, _>(|k| a_f32[k].max(b_f32[k]));
+        let mut ab_rat: Option<([R; 3], [R; 3])> = None;
+        let mut children = Vec::new();
+        for (cid, child) in &output.edges {
+            let c0 = output.vertices[&child.vertices[0]];
+            let c1 = output.vertices[&child.vertices[1]];
+            if (0..3).any(|k| c0[k] < lo[k] || c0[k] > hi[k] || c1[k] < lo[k] || c1[k] > hi[k]) {
+                continue;
+            }
+            let (a, b) = ab_rat.get_or_insert_with(|| (a_f32.map(rational), b_f32.map(rational)));
+            if on_segment_exact(a, b, &c0.map(rational))
+                && on_segment_exact(a, b, &c1.map(rational))
+            {
+                children.push(*cid);
+            }
+        }
         result.insert(*id, children);
     }
     Ok(result)
@@ -1445,10 +1648,8 @@ pub(crate) fn cut(
     }
     let n = normal.map(integer);
     let p = origin.map(integer);
-    let plane = Plane {
-        w: (0..3).map(|k| &n[k] * &p[k]).sum(),
-        n,
-    };
+    let w = (0..3).map(|k| &n[k] * &p[k]).sum();
+    let plane = Plane::new(n, w);
     let mut budget = Budget {
         limit: MAX_SOLID_WORK,
         depth_limit: 192,
@@ -1457,9 +1658,11 @@ pub(crate) fn cut(
     };
     let mut positive = vec![];
     let mut negative = vec![];
+    let mut cf = vec![];
+    let mut cb = vec![];
     for polygon in input(source, true, false, true)? {
-        let mut cf = vec![];
-        let mut cb = vec![];
+        cf.clear();
+        cb.clear();
         plane.split(
             polygon,
             &mut cf,
@@ -1469,8 +1672,8 @@ pub(crate) fn cut(
             &mut budget,
         )?;
         // A coplanar outward face bounds material on its inward side.
-        negative.extend(cf);
-        positive.extend(cb);
+        negative.append(&mut cf);
+        positive.append(&mut cb);
     }
     out.vertices.clear();
     out.faces.clear();

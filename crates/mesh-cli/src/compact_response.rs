@@ -28,59 +28,74 @@ fn goals(report: Option<&GuardReport>) -> Value {
             "truncated":report.results.len()>LIMIT,"detail_limit":LIMIT})
     })
 }
+fn diff_map_keys<K: Ord, V>(before: &BTreeMap<K, V>, after: &BTreeMap<K, V>) -> (usize, usize) {
+    let mut b = before.keys().peekable();
+    let mut a = after.keys().peekable();
+    let mut created = 0usize;
+    let mut removed = 0usize;
+    while let (Some(&bk), Some(&ak)) = (b.peek(), a.peek()) {
+        match bk.cmp(ak) {
+            std::cmp::Ordering::Less => {
+                removed += 1;
+                b.next();
+            }
+            std::cmp::Ordering::Greater => {
+                created += 1;
+                a.next();
+            }
+            std::cmp::Ordering::Equal => {
+                b.next();
+                a.next();
+            }
+        }
+    }
+    removed += b.count();
+    created += a.count();
+    (created, removed)
+}
+
+fn diff_map_entries<K: Ord, V: PartialEq>(
+    before: &BTreeMap<K, V>,
+    after: &BTreeMap<K, V>,
+) -> (usize, usize, usize) {
+    let mut b = before.iter().peekable();
+    let mut a = after.iter().peekable();
+    let mut created = 0usize;
+    let mut removed = 0usize;
+    let mut modified = 0usize;
+    while let (Some(&(bk, bv)), Some(&(ak, av))) = (b.peek(), a.peek()) {
+        match bk.cmp(ak) {
+            std::cmp::Ordering::Less => {
+                removed += 1;
+                b.next();
+            }
+            std::cmp::Ordering::Greater => {
+                created += 1;
+                a.next();
+            }
+            std::cmp::Ordering::Equal => {
+                if bv != av {
+                    modified += 1;
+                }
+                b.next();
+                a.next();
+            }
+        }
+    }
+    removed += b.count();
+    created += a.count();
+    (created, removed, modified)
+}
+
 pub(crate) fn change(before: &Content, after: &Content) -> Value {
-    let created = after
-        .mesh
-        .vertices
-        .keys()
-        .filter(|id| !before.mesh.vertices.contains_key(*id))
-        .count()
-        + after
-            .mesh
-            .edges
-            .keys()
-            .filter(|id| !before.mesh.edges.contains_key(*id))
-            .count()
-        + after
-            .mesh
-            .faces
-            .keys()
-            .filter(|id| !before.mesh.faces.contains_key(*id))
-            .count();
-    let removed = before
-        .mesh
-        .vertices
-        .keys()
-        .filter(|id| !after.mesh.vertices.contains_key(*id))
-        .count()
-        + before
-            .mesh
-            .edges
-            .keys()
-            .filter(|id| !after.mesh.edges.contains_key(*id))
-            .count()
-        + before
-            .mesh
-            .faces
-            .keys()
-            .filter(|id| !after.mesh.faces.contains_key(*id))
-            .count();
-    let moved = before
-        .mesh
-        .vertices
-        .iter()
-        .filter(|(id, p)| after.mesh.vertices.get(*id).is_some_and(|q| *p != q))
-        .count();
-    let changed_roles = before
-        .outputs
-        .iter()
-        .filter(|(name, selection)| after.outputs.get(*name) != Some(*selection))
-        .count()
-        + after
-            .outputs
-            .keys()
-            .filter(|name| !before.outputs.contains_key(*name))
-            .count();
+    let (v_created, v_removed, moved) =
+        diff_map_entries(&before.mesh.vertices, &after.mesh.vertices);
+    let (e_created, e_removed) = diff_map_keys(&before.mesh.edges, &after.mesh.edges);
+    let (f_created, f_removed) = diff_map_keys(&before.mesh.faces, &after.mesh.faces);
+    let created = v_created + e_created + f_created;
+    let removed = v_removed + e_removed + f_removed;
+    let (o_created, o_removed, o_modified) = diff_map_entries(&before.outputs, &after.outputs);
+    let changed_roles = o_created + o_removed + o_modified;
     json!({"before_counts":counts(&before.mesh),"candidate_counts":counts(&after.mesh),
         "created_count":created,"removed_count":removed,"moved_count":moved,"changed_output_role_count":changed_roles})
 }

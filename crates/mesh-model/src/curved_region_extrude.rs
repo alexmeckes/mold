@@ -69,7 +69,13 @@ fn build_internal(
     }
     boundary_extrude::source_budget(source)?;
     let r = if let Some(holes) = holes {
-        perforated_region_extrude::region(source, faces, holes, p.direction, "perforated extrusion")?
+        perforated_region_extrude::region(
+            source,
+            faces,
+            holes,
+            p.direction,
+            "perforated extrusion",
+        )?
     } else {
         curved_region(source, faces, p.direction)?
     };

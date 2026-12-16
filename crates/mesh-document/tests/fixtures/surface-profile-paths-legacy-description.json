@@ -141,7 +141,9 @@
       }
     },
     "native_capability": "surface_profile_paths_v1",
+    "pack": "quad_networks",
     "selection": "1..256 count-checked source quads forming one single-valued disk, with authored projected world-space paths independent of source edges.",
+    "tier": "domain_pack",
     "vertex_roles": [
       "boundary",
       "profile_N",

@@ -3,7 +3,7 @@
 //! The composite-Simpson bound concerns analytic quadrature truncation, not a
 //! certificate for floating roundoff. Authored placement and ordinary lowering
 //! have separate strict resolution checks against unchanged source targets.
-use crate::{authored_path::Path, invalid, unsupported, ModelError};
+use crate::{ModelError, authored_path::Path, invalid, unsupported};
 
 type V = [f64; 3];
 const MAX_STEPS: usize = 4096;
@@ -129,11 +129,7 @@ fn domain(length: f64, k0: f64, k1: f64, segments: u32) -> Result<Domain, ModelE
     Ok(Domain { a, b, subdivisions })
 }
 fn sinc(x: f64) -> f64 {
-    if x == 0. {
-        1.
-    } else {
-        x.sin() / x
-    }
+    if x == 0. { 1. } else { x.sin() / x }
 }
 fn compensated_add(sum: &mut f64, correction: &mut f64, value: f64) {
     let next = value - *correction;

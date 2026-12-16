@@ -877,7 +877,7 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
 
 #[cfg(test)]
 const FULL_CAPABILITIES: Request = Request::Capabilities {
-    detail: crate::protocol::ResponseDetail::Full,
+    detail: crate::protocol::CapabilitiesDetail::Full,
 };
 
 #[cfg(test)]

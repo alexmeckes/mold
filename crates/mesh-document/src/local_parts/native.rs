@@ -101,11 +101,9 @@ struct Envelope {
 }
 fn checksum(payload: &Payload) -> Result<String> {
     let value = serde_json::to_value(payload).map_err(DocumentError::Json)?;
-    let bytes = serde_json::to_vec(&value).map_err(DocumentError::Json)?;
-    let hash = bytes.iter().fold(0xcbf29ce484222325u64, |h, b| {
-        (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
-    });
-    Ok(format!("fnv1a64:{hash:016x}"))
+    let mut hasher = crate::Fnv1a64::new();
+    serde_json::to_writer(&mut hasher, &value).map_err(DocumentError::Json)?;
+    Ok(hasher.finish())
 }
 fn equal(a: &Snapshot, b: &Snapshot) -> Result<bool> {
     if std::ptr::eq(a, b) {
@@ -128,9 +126,7 @@ fn equal(a: &Snapshot, b: &Snapshot) -> Result<bool> {
             return Ok(false);
         };
         if p.sockets != q.sockets
-            || (!Arc::ptr_eq(&p.document, &q.document)
-                && serde_json::to_value(&p.document.state).map_err(DocumentError::Json)?
-                    != serde_json::to_value(&q.document.state).map_err(DocumentError::Json)?)
+            || (!Arc::ptr_eq(&p.document, &q.document) && p.document.state != q.document.state)
         {
             return Ok(false);
         }
@@ -173,6 +169,7 @@ impl AssetDocument {
     }
     fn checkpoint_json(&self, compact: bool) -> Result<String> {
         let mut documents = vec![];
+        let mut unique_docs: Vec<Arc<Document>> = vec![];
         let mut document_ids = BTreeMap::new();
         let mut snapshots = vec![];
         let mut snapshot_ids = BTreeMap::new();
@@ -192,6 +189,7 @@ impl AssetDocument {
                         name,
                         p.document.embedded_checkpoint_value(),
                     )?)?);
+                    unique_docs.push(p.document.clone());
                     document_ids.insert(pointer, index);
                     index
                 };
@@ -232,71 +230,15 @@ impl AssetDocument {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
+        let required_capabilities = collect_capabilities(
+            &snapshots,
+            unique_docs.iter().map(Arc::as_ref),
+            self.records.iter().flat_map(|r| r.commands.iter()),
+        );
         let payload = Payload {
             asset_id: self.id.clone(),
             revision: self.revision,
-            required_capabilities: capabilities(
-                snapshots.iter().any(|s| s.parametric.is_some())
-                    || self
-                        .records
-                        .iter()
-                        .any(|r| r.commands.iter().any(parametric_command)),
-                snapshots.iter().any(pattern_snapshot)
-                    || self
-                        .records
-                        .iter()
-                        .any(|r| r.commands.iter().any(pattern_command)),
-                snapshots.iter().any(|s| curve_patterns(&s.patterns))
-                    || self
-                        .records
-                        .iter()
-                        .any(|r| r.commands.iter().any(curve_pattern_command)),
-                snapshots.iter().any(surface_snapshot)
-                    || self
-                        .records
-                        .iter()
-                        .any(|r| r.commands.iter().any(surface_command)),
-                snapshots.iter().any(|s| closed_patterns(&s.patterns))
-                    || self
-                        .records
-                        .iter()
-                        .any(|r| r.commands.iter().any(closed_command)),
-                snapshots.iter().any(group_snapshot)
-                    || self
-                        .records
-                        .iter()
-                        .any(|r| r.commands.iter().any(group_command)),
-                logical_snapshot(&self.current)
-                    || self.records.iter().any(|record| {
-                        logical_snapshot(&record.before)
-                            || logical_snapshot(&record.after)
-                            || record.commands.iter().any(logical_command)
-                    }),
-                STATION_INDEX.retained(self),
-                SIMPLIFIED_PATH.retained(self),
-                CLOTHOID_PATH.retained(self),
-                STATION_FRAMES.retained(self),
-                analytic_patterns(&self.current.patterns)
-                    || self.records.iter().any(|r| {
-                        analytic_patterns(&r.before.patterns)
-                            || analytic_patterns(&r.after.patterns)
-                            || r.commands.iter().any(analytic_pattern_command)
-                    }),
-                ARC_STATION_FRAMES.retained(self),
-                CYCLIC_PROFILE_ROW.retained(self),
-                EDGE_PATH_SWEEP.retained(self),
-                MIRROR_WELD.retained(self),
-                CAP_BOUNDARY_REGION.retained(self),
-                STITCH_BOUNDARY_LOOPS.retained(self),
-                PLANE_TRIM.retained(self),
-                EXTRUDE_SECTION.retained(self),
-                SHELL_HOLED_SHEET.retained(self),
-                PARTING_CUT.retained(self),
-                EXTRUDE_PERFORATED_REGION.retained(self),
-                INSET_PERFORATED_SURFACE_REGION.retained(self),
-                ATTRIBUTED_BOOLEAN_SOLID.retained(self),
-                COPY_FACE_REGION.retained(self),
-            ),
+            required_capabilities,
             documents,
             snapshots,
             current,
@@ -353,65 +295,13 @@ impl AssetDocument {
         let documents = p
             .documents
             .into_iter()
-            .map(|d| {
-                Ok(Arc::new(Document::from_json(
-                    &serde_json::to_string(&d).map_err(DocumentError::Json)?,
-                )?))
-            })
+            .map(|d| Ok(Arc::new(Document::from_json_value(d)?)))
             .collect::<Result<Vec<_>>>()?;
         timing.stage("embedded_documents");
-        let required = capabilities(
-            p.snapshots.iter().any(|s| s.parametric.is_some())
-                || p.records
-                    .iter()
-                    .any(|r| r.commands.iter().any(parametric_command)),
-            p.snapshots.iter().any(pattern_snapshot)
-                || p.records
-                    .iter()
-                    .any(|r| r.commands.iter().any(pattern_command)),
-            p.snapshots.iter().any(|s| curve_patterns(&s.patterns))
-                || p.records
-                    .iter()
-                    .any(|r| r.commands.iter().any(curve_pattern_command)),
-            p.snapshots.iter().any(surface_snapshot)
-                || p.records
-                    .iter()
-                    .any(|r| r.commands.iter().any(surface_command)),
-            p.snapshots.iter().any(|s| closed_patterns(&s.patterns))
-                || p.records
-                    .iter()
-                    .any(|r| r.commands.iter().any(closed_command)),
-            p.snapshots.iter().any(group_snapshot)
-                || p.records
-                    .iter()
-                    .any(|r| r.commands.iter().any(group_command)),
-            p.snapshots.iter().any(logical_native_snapshot)
-                || p.records
-                    .iter()
-                    .any(|record| record.commands.iter().any(logical_command))
-                || LOGICAL_FACE.documents(&documents),
-            STATION_INDEX.decoded(&documents, &p.records),
-            SIMPLIFIED_PATH.decoded(&documents, &p.records),
-            CLOTHOID_PATH.decoded(&documents, &p.records),
-            STATION_FRAMES.decoded(&documents, &p.records),
-            p.snapshots.iter().any(|s| analytic_patterns(&s.patterns))
-                || p.records
-                    .iter()
-                    .any(|r| r.commands.iter().any(analytic_pattern_command)),
-            ARC_STATION_FRAMES.decoded(&documents, &p.records),
-            CYCLIC_PROFILE_ROW.decoded(&documents, &p.records),
-            EDGE_PATH_SWEEP.decoded(&documents, &p.records),
-            MIRROR_WELD.decoded(&documents, &p.records),
-            CAP_BOUNDARY_REGION.decoded(&documents, &p.records),
-            STITCH_BOUNDARY_LOOPS.decoded(&documents, &p.records),
-            PLANE_TRIM.decoded(&documents, &p.records),
-            EXTRUDE_SECTION.decoded(&documents, &p.records),
-            SHELL_HOLED_SHEET.decoded(&documents, &p.records),
-            PARTING_CUT.decoded(&documents, &p.records),
-            EXTRUDE_PERFORATED_REGION.decoded(&documents, &p.records),
-            INSET_PERFORATED_SURFACE_REGION.decoded(&documents, &p.records),
-            ATTRIBUTED_BOOLEAN_SOLID.decoded(&documents, &p.records),
-            COPY_FACE_REGION.decoded(&documents, &p.records),
+        let required = collect_capabilities(
+            &p.snapshots,
+            documents.iter().map(Arc::as_ref),
+            p.records.iter().flat_map(|r| r.commands.iter()),
         );
         if p.required_capabilities != required {
             return Err(invalid(format!(
@@ -683,7 +573,9 @@ fn write_checkpoint(text: &str, path: &Path) -> Result<()> {
             .open(&temp)?;
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
+        drop(file);
         std::fs::rename(&temp, path)?;
+        #[cfg(not(windows))]
         std::fs::File::open(parent)?.sync_all()?;
         Ok(())
     })();
@@ -888,44 +780,20 @@ fn logical_native_snapshot(snapshot: &NativeSnapshot) -> bool {
 }
 /// Concrete typed adapters only: ordinary native visitors remain authoritative for
 /// current content, all history and retained (including abandoned) requests.
+#[derive(Clone, Copy)]
 struct EmbeddedFeature {
     program: fn(&program::Program) -> bool,
     command: fn(&crate::Command) -> bool,
     document: fn(&Document) -> bool,
 }
+#[cfg(test)]
 impl EmbeddedFeature {
-    fn snapshot(&self, snapshot: &Snapshot) -> bool {
-        snapshot
-            .parts
-            .values()
-            .any(|part| (self.document)(part.document.as_ref()))
-    }
     fn command(&self, command: &Command) -> bool {
         match command {
             Command::DefinePart { program, .. } => (self.program)(program),
             Command::EditPart { commands, .. } => commands.iter().any(self.command),
             _ => false,
         }
-    }
-    fn retained(&self, asset: &AssetDocument) -> bool {
-        self.snapshot(&asset.current)
-            || asset.records.iter().any(|record| {
-                self.snapshot(&record.before)
-                    || self.snapshot(&record.after)
-                    || record.commands.iter().any(|command| self.command(command))
-            })
-    }
-    fn documents(&self, documents: &[Arc<Document>]) -> bool {
-        // Every decoded table entry participates, including unreferenced entries.
-        documents
-            .iter()
-            .any(|document| (self.document)(document.as_ref()))
-    }
-    fn decoded(&self, documents: &[Arc<Document>], records: &[NativeRecord]) -> bool {
-        records
-            .iter()
-            .any(|record| record.commands.iter().any(|command| self.command(command)))
-            || self.documents(documents)
     }
 }
 const LOGICAL_FACE: EmbeddedFeature = EmbeddedFeature {
@@ -1023,18 +891,156 @@ const COPY_FACE_REGION: EmbeddedFeature = EmbeddedFeature {
     command: crate::native::command_uses_copy_face_region,
     document: crate::native::document_uses_copy_face_region,
 };
+const EMBEDDED_FEATURES: &[EmbeddedFeature] = &[
+    LOGICAL_FACE,
+    STATION_INDEX,
+    SIMPLIFIED_PATH,
+    CLOTHOID_PATH,
+    STATION_FRAMES,
+    ARC_STATION_FRAMES,
+    CYCLIC_PROFILE_ROW,
+    EDGE_PATH_SWEEP,
+    MIRROR_WELD,
+    CAP_BOUNDARY_REGION,
+    STITCH_BOUNDARY_LOOPS,
+    PLANE_TRIM,
+    EXTRUDE_SECTION,
+    SHELL_HOLED_SHEET,
+    PARTING_CUT,
+    EXTRUDE_PERFORATED_REGION,
+    INSET_PERFORATED_SURFACE_REGION,
+    ATTRIBUTED_BOOLEAN_SOLID,
+    COPY_FACE_REGION,
+];
 
-fn logical_snapshot(snapshot: &Snapshot) -> bool {
-    logical_patterns(&snapshot.patterns)
-        || logical_sockets(&snapshot.surface_sockets)
-        || LOGICAL_FACE.snapshot(snapshot)
-}
-fn logical_command(command: &Command) -> bool {
-    match command {
-        Command::SetPatterns { patterns } => logical_patterns(patterns),
-        Command::SetSurfaceSockets { sockets } => logical_sockets(sockets),
-        _ => LOGICAL_FACE.command(command),
+fn collect_capabilities<'a>(
+    snapshots: &[NativeSnapshot],
+    documents: impl Iterator<Item = &'a Document>,
+    commands: impl Iterator<Item = &'a Command>,
+) -> Vec<String> {
+    let mut parametric = false;
+    let mut patterns = false;
+    let mut curve = false;
+    let mut surface = false;
+    let mut closed = false;
+    let mut groups = false;
+    let mut analytic_clothoid = false;
+    let mut embedded = [false; 19];
+
+    for s in snapshots {
+        if !parametric && s.parametric.is_some() {
+            parametric = true;
+        }
+        if !patterns && pattern_snapshot(s) {
+            patterns = true;
+        }
+        if !curve && curve_patterns(&s.patterns) {
+            curve = true;
+        }
+        if !surface && surface_snapshot(s) {
+            surface = true;
+        }
+        if !closed && closed_patterns(&s.patterns) {
+            closed = true;
+        }
+        if !groups && group_snapshot(s) {
+            groups = true;
+        }
+        if !embedded[0] && logical_native_snapshot(s) {
+            embedded[0] = true;
+        }
+        if !analytic_clothoid && analytic_patterns(&s.patterns) {
+            analytic_clothoid = true;
+        }
     }
+
+    for doc in documents {
+        for (flag, feature) in embedded.iter_mut().zip(EMBEDDED_FEATURES) {
+            if !*flag && (feature.document)(doc) {
+                *flag = true;
+            }
+        }
+    }
+
+    for cmd in commands {
+        if !parametric && parametric_command(cmd) {
+            parametric = true;
+        }
+        if !patterns && pattern_command(cmd) {
+            patterns = true;
+        }
+        if !curve && curve_pattern_command(cmd) {
+            curve = true;
+        }
+        if !surface && surface_command(cmd) {
+            surface = true;
+        }
+        if !closed && closed_command(cmd) {
+            closed = true;
+        }
+        if !groups && group_command(cmd) {
+            groups = true;
+        }
+        if !analytic_clothoid && analytic_pattern_command(cmd) {
+            analytic_clothoid = true;
+        }
+        match cmd {
+            Command::SetPatterns { patterns: pats } => {
+                if !embedded[0] && logical_patterns(pats) {
+                    embedded[0] = true;
+                }
+            }
+            Command::SetSurfaceSockets { sockets } => {
+                if !embedded[0] && logical_sockets(sockets) {
+                    embedded[0] = true;
+                }
+            }
+            Command::DefinePart { program, .. } => {
+                for (flag, feature) in embedded.iter_mut().zip(EMBEDDED_FEATURES) {
+                    if !*flag && (feature.program)(program) {
+                        *flag = true;
+                    }
+                }
+            }
+            Command::EditPart { commands, .. } => {
+                for (flag, feature) in embedded.iter_mut().zip(EMBEDDED_FEATURES) {
+                    if !*flag && commands.iter().any(feature.command) {
+                        *flag = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    capabilities(
+        parametric,
+        patterns,
+        curve,
+        surface,
+        closed,
+        groups,
+        embedded[0],
+        embedded[1],
+        embedded[2],
+        embedded[3],
+        embedded[4],
+        analytic_clothoid,
+        embedded[5],
+        embedded[6],
+        embedded[7],
+        embedded[8],
+        embedded[9],
+        embedded[10],
+        embedded[11],
+        embedded[12],
+        embedded[13],
+        embedded[14],
+        embedded[15],
+        embedded[16],
+        embedded[17],
+        embedded[18],
+    )
 }
 
 fn analytic_patterns(patterns: &[Pattern]) -> bool {

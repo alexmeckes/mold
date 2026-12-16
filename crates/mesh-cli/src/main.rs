@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-#![recursion_limit = "256"]
 //! Explicit GPU-by-default, bounded JSON-lines modeling session and artifact demo.
 use mesh_document::{
     Command as DocumentCommand, Document, Executor, PreparedTransaction, SelectionOperation,
@@ -22,6 +21,7 @@ mod export_textures;
 mod face_inspection;
 mod inspect;
 mod local_parts_session;
+mod mcp;
 mod operation_search;
 mod precise_session;
 mod protocol;
@@ -29,7 +29,7 @@ mod quality_export;
 mod quality_verify;
 mod section_inspection;
 mod view_textures;
-use protocol::{Request, diagnostic, read_request};
+use protocol::{Request, diagnostic, read_request_into};
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const MAX_LINE: usize = 1024 * 1024;
 const MAX_PENDING: usize = 32;
@@ -101,6 +101,7 @@ struct Session {
     pending: BTreeMap<String, PreparedTransaction>,
     next_token: u64,
     asset_token_namespace: String,
+    mcp_request_counter: u64,
 }
 impl Session {
     fn new(reference: bool) -> Result<Self> {
@@ -121,6 +122,7 @@ impl Session {
             backend: Backend::new(reference)?,
             pending: BTreeMap::new(),
             next_token: 0,
+            mcp_request_counter: 0,
         })
     }
     fn session_mode(&self) -> &'static str {
@@ -131,6 +133,36 @@ impl Session {
         } else {
             "ordinary"
         }
+    }
+    pub(crate) fn active_document_id(&self) -> String {
+        if let Some(asset) = &self.asset {
+            asset.id().to_owned()
+        } else if let Some(precise) = &self.precise {
+            precise.id().to_owned()
+        } else {
+            self.document.id().to_owned()
+        }
+    }
+    pub(crate) fn active_revision(&self) -> u64 {
+        if let Some(asset) = &self.asset {
+            asset.revision()
+        } else if let Some(precise) = &self.precise {
+            precise.revision()
+        } else {
+            self.document.revision()
+        }
+    }
+    pub(crate) fn pending_tokens(&self) -> Vec<String> {
+        let mut tokens: Vec<String> = self.pending.keys().cloned().collect();
+        if let Some((token, _)) = &self.asset_pending {
+            tokens.push(token.clone());
+        }
+        tokens.extend(self.precise_pending.keys().cloned());
+        tokens
+    }
+    pub(crate) fn next_mcp_request_id(&mut self, prefix: &str) -> String {
+        self.mcp_request_counter = self.mcp_request_counter.wrapping_add(1);
+        format!("mcp-{prefix}-{}", self.mcp_request_counter)
     }
     fn guard(&self, expected: u64) -> Result<()> {
         if expected != self.document.revision() {
@@ -555,10 +587,13 @@ impl Session {
                 bundle
             }
             Request::Capabilities {
-                detail: protocol::ResponseDetail::Compact,
+                detail: protocol::CapabilitiesDetail::Compact,
             } => capabilities::compact(self),
             Request::Capabilities {
-                detail: protocol::ResponseDetail::Full,
+                detail: protocol::CapabilitiesDetail::CoreV2,
+            } => capabilities::core_v2(self),
+            Request::Capabilities {
+                detail: protocol::CapabilitiesDetail::Full,
             } => {
                 if self.asset.is_some() {
                     local_parts_session::capabilities(self)
@@ -1199,48 +1234,65 @@ impl Session {
         })
     }
 }
-fn parse_session_request(line: &[u8]) -> Result<Request> {
-    let request: Request = serde_json::from_slice(line)?;
-    if matches!(
-        &request,
-        Request::VerifyExport { .. }
-            | Request::MeasureGeometry { .. }
-            | Request::RepairMeshQuality { .. }
-            | Request::RepairTriangleQuality { .. }
-            | Request::ExportQualityLod { .. }
-            | Request::VerifyQualityLodExport { .. }
-            | Request::DeriveQualityLod { .. }
-    ) {
+#[derive(serde::Deserialize)]
+struct CommandTag<'a> {
+    #[serde(borrow)]
+    command: std::borrow::Cow<'a, str>,
+}
+
+fn is_lossless_command(command: &str) -> bool {
+    matches!(
+        command,
+        "verify_export"
+            | "measure_geometry"
+            | "repair_mesh_quality"
+            | "repair_triangle_quality"
+            | "export_quality_lod"
+            | "verify_quality_lod_export"
+            | "derive_quality_lod"
+    )
+}
+
+pub(crate) fn parse_session_request(line: &[u8]) -> Result<Request> {
+    if let Ok(tag) = serde_json::from_slice::<CommandTag<'_>>(line)
+        && is_lossless_command(tag.command.as_ref())
+    {
         let checked =
             mesh_model::export_checks::json_input::parse_lossless(std::str::from_utf8(line)?)?;
-        Ok(serde_json::from_value(checked)?)
-    } else {
-        Ok(request)
+        return Ok(serde_json::from_value(checked)?);
     }
+    Ok(serde_json::from_slice(line)?)
 }
+#[inline(never)]
+fn execute_line(session: &mut Session, line: &[u8]) -> Result<Value> {
+    let request = parse_session_request(line)?;
+    session.execute(request)
+}
+
 fn run(reference: bool) -> Result<()> {
-    let mut session = Session::new(reference)?;
+    let mut session = Box::new(Session::new(reference)?);
     let stdin = io::stdin();
     let mut input = stdin.lock();
     let stdout = io::stdout();
-    let mut output = stdout.lock();
-    while let Some((line, oversized)) = read_request(&mut input)? {
+    let mut output = io::BufWriter::with_capacity(64 * 1024, stdout.lock());
+    let mut line = Vec::with_capacity(4096);
+    while let Some(oversized) = read_request_into(&mut input, &mut line)? {
         if !oversized && line.iter().all(u8::is_ascii_whitespace) {
             continue;
         }
         let result: Result<Value> = if oversized {
             Err("request exceeds 1 MiB; line drained".into())
         } else {
-            parse_session_request(&line).and_then(|r| session.execute(r))
+            execute_line(&mut session, &line)
         };
         let value = match result {
             Ok(value) => protocol::success_response(value),
             Err(e) => {
-                json!({"ok":false,"error":e.to_string(),"diagnostic":diagnostic(e.as_ref()),"revision":session.asset.as_ref().map_or_else(||session.precise.as_ref().map_or_else(||session.document.revision(),|d|d.revision()),|d|d.revision())})
+                json!({"ok":false,"error":e.to_string(),"diagnostic":diagnostic(e.as_ref()),"revision":session.active_revision()})
             }
         };
         serde_json::to_writer(&mut output, &value)?;
-        writeln!(output)?;
+        output.write_all(b"\n")?;
         output.flush()?;
     }
     Ok(())
@@ -1349,14 +1401,15 @@ fn demo(out: &Path, reference: bool) -> Result<Value> {
     Ok(report)
 }
 fn usage() -> &'static str {
-    "usage: mesh-cli run [--reference]\n       mesh-cli demo --out DIRECTORY [--reference]"
+    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference]\n       mesh-cli demo --out DIRECTORY [--reference]"
 }
 const HELP: &str = "\
 Mesh modeling kernel
 
-Run an ordinary JSONL session:
+Run an ordinary JSONL session or MCP server:
   mesh-cli verify-export              Read one bounded artifact-check JSON request (CPU)
   mesh-cli run [--reference]           Read one request per line on stdin
+  mesh-cli mcp [--reference]           Run MCP stdio JSON-RPC 2.0 server
   mesh-cli demo --out DIR [--reference]
   GPU is the default. --reference selects the CPU reference executor.
 
@@ -1370,6 +1423,18 @@ List drawing constructors and their edits from either SDK layout:
 With the same PYTHONPATH, add a drawing kind for its fields and example.
 Use python3 -m mesh compare-revisions --help to inspect a saved edit.";
 
+fn run_with_stack(f: impl FnOnce() -> Result<()> + Send + 'static) -> Result<()> {
+    let handle = std::thread::Builder::new()
+        .name("mesh-cli-session".into())
+        .stack_size(8 * 1024 * 1024)
+        .spawn(move || f().map_err(|e| e.to_string()))?;
+    match handle.join() {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(msg)) => Err(msg.into()),
+        Err(payload) => std::panic::resume_unwind(payload),
+    }
+}
+
 fn entry() -> Result<()> {
     let mut args = std::env::args().skip(1).peekable();
     let command = args.next().ok_or(usage())?;
@@ -1377,7 +1442,7 @@ fn entry() -> Result<()> {
         println!("{HELP}");
         return Ok(());
     }
-    if matches!(command.as_str(), "run" | "demo")
+    if matches!(command.as_str(), "run" | "mcp" | "demo")
         && args.len() == 1
         && matches!(args.peek().map(String::as_str), Some("--help" | "-h"))
     {
@@ -1397,7 +1462,8 @@ fn entry() -> Result<()> {
         }
     }
     match command.as_str() {
-        "run" if out.is_none() => run(reference),
+        "run" if out.is_none() => run_with_stack(move || run(reference)),
+        "mcp" if out.is_none() => run_with_stack(move || mcp::run(reference)),
         "demo" => {
             let out = out.ok_or(usage())?;
             println!("{}", serde_json::to_string_pretty(&demo(&out, reference)?)?);

@@ -472,7 +472,9 @@ mod tests {
         let field = Field::<4, true>::new(&values, [0, 1, 2], &mut work).unwrap();
         let tiny = -R::new(1.into(), BigInt::from(1) << 300usize);
         assert_eq!(plane_trim::nearest_f32(&tiny).unwrap().abs(), 0.);
-        let failure = field.publish(None, &[tiny, real(0.)], &mut work).unwrap_err();
+        let failure = field
+            .publish(None, &[tiny, real(0.)], &mut work)
+            .unwrap_err();
         assert!(failure.to_string().contains("exact RGBA"));
     }
     #[test]
@@ -498,10 +500,7 @@ mod tests {
                     uv: [real(0.), real(0.)],
                 },
             ],
-            plane: Plane {
-                n: [0.into(), 0.into(), 1.into()],
-                w: 0.into(),
-            },
+            plane: Plane::new([0.into(), 0.into(), 1.into()], 0.into()),
             origin: Origin::Source(f),
             material: 0,
             shading: FaceShading::Flat,

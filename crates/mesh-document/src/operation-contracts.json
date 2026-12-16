@@ -72,7 +72,8 @@
           "material": 0
         }
       }
-    }
+    },
+    "tier": "core_v2"
   },
   "inset_region": {
     "selection": "connected coplanar faces",
@@ -121,7 +122,9 @@
       "distance_relative_coordinate_bound": 100000000.0,
       "distance_relative_rounding_error": 2e-06
     },
-    "attribute_policy": "Omitted/legacy preserves previous contract and rejects any optional game channels. generated_charts preserves source-corner cap UV0/UV1/colors, generates separate unit quad wall charts and owner endpoint colors, remaps retained seam/crease edges, preserves unrelated attributes. Selected optional channels must be uniformly present or absent. Inset merges only unambiguous shared UV0/UV1/color samples and rejects protected internal edges; extrusion retains per-face charts and internal protected edges."
+    "attribute_policy": "Omitted/legacy preserves previous contract and rejects any optional game channels. generated_charts preserves source-corner cap UV0/UV1/colors, generates separate unit quad wall charts and owner endpoint colors, remaps retained seam/crease edges, preserves unrelated attributes. Selected optional channels must be uniformly present or absent. Inset merges only unambiguous shared UV0/UV1/color samples and rejects protected internal edges; extrusion retains per-face charts and internal protected edges.",
+    "tier": "legacy",
+    "superseded_by": "inset"
   },
   "extrude_region": {
     "selection": "connected coplanar faces",
@@ -166,7 +169,9 @@
       "distance_relative_coordinate_bound": 100000000.0,
       "distance_relative_rounding_error": 2e-06
     },
-    "attribute_policy": "Omitted/legacy preserves previous contract and rejects any optional game channels. generated_charts preserves source-corner cap UV0/UV1/colors, generates separate unit quad wall charts and owner endpoint colors, remaps retained seam/crease edges, preserves unrelated attributes. Selected optional channels must be uniformly present or absent. Inset merges only unambiguous shared UV0/UV1/color samples and rejects protected internal edges; extrusion retains per-face charts and internal protected edges."
+    "attribute_policy": "Omitted/legacy preserves previous contract and rejects any optional game channels. generated_charts preserves source-corner cap UV0/UV1/colors, generates separate unit quad wall charts and owner endpoint colors, remaps retained seam/crease edges, preserves unrelated attributes. Selected optional channels must be uniformly present or absent. Inset merges only unambiguous shared UV0/UV1/color samples and rejects protected internal edges; extrusion retains per-face charts and internal protected edges.",
+    "tier": "legacy",
+    "superseded_by": "extrude"
   },
   "fillet_network": {
     "selection": "complete connected convex orthogonal trivalent edge network",
@@ -221,7 +226,9 @@
       "radius_relative_coordinate_bound": 100000000.0,
       "radius_relative_rounding_error": 2e-06
     },
-    "attribute_policy": "Retained faces interpolate UV0 and each present optional UV1/color channel within their own source chart using preserved trim stencils, independently of circular position recipes. Generated cylindrical strips retain their explicit strip UV0 charts. Generated spherical patches use normalized barycentric UV0 charts when an incident source seam or parent UV1/colors enters the edit domain; legacy seam-free UV0-only spherical charts remain unchanged. Generated UV1 equals generated UV0 when present. UV1 and colors must independently be present on every parent of each generated patch or on none; partial parent coverage rejects atomically. Generated corner colors copy the original edge endpoint or corner from the lowest-ID parent without averaging charts. Source material and existing generated-patch shading policies remain in force. Fresh chart transitions, including cylinder/sphere interfaces, are explicit seams in the seam/optional-attribute domain; shortened authored seams retain exact source-edge ancestry. Selected crease edges are consumed, shortened unselected crease descendants preserve exact authored values, and unrelated fields and crease values remain exact. Existing UV0-discontinuity seam marking still applies."
+    "attribute_policy": "Retained faces interpolate UV0 and each present optional UV1/color channel within their own source chart using preserved trim stencils, independently of circular position recipes. Generated cylindrical strips retain their explicit strip UV0 charts. Generated spherical patches use normalized barycentric UV0 charts when an incident source seam or parent UV1/colors enters the edit domain; legacy seam-free UV0-only spherical charts remain unchanged. Generated UV1 equals generated UV0 when present. UV1 and colors must independently be present on every parent of each generated patch or on none; partial parent coverage rejects atomically. Generated corner colors copy the original edge endpoint or corner from the lowest-ID parent without averaging charts. Source material and existing generated-patch shading policies remain in force. Fresh chart transitions, including cylinder/sphere interfaces, are explicit seams in the seam/optional-attribute domain; shortened authored seams retain exact source-edge ancestry. Selected crease edges are consumed, shortened unselected crease descendants preserve exact authored values, and unrelated fields and crease values remain exact. Existing UV0-discontinuity seam marking still applies.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "mechanical_feature": {
     "selection": "whole closed source solid",
@@ -281,7 +288,9 @@
       "clipping_work_per_stage": 4000000,
       "dimension_relative_coordinate_bound": 100000000.0,
       "dimension_relative_rounding_error": 2e-06
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "face_feature"
   },
   "primitive": {
     "selection": "empty mesh",
@@ -304,7 +313,8 @@
         ]
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "profile_offset": {
     "selection": "one isolated strictly convex XY face",
@@ -322,7 +332,8 @@
         "distance": 0.1
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "hollow_extrude": {
     "selection": "one isolated strictly convex XY profile",
@@ -348,7 +359,9 @@
         "floor": 0.25
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "shell_finish"
   },
   "sweep": {
     "selection": "one isolated XY profile with named holes",
@@ -402,7 +415,8 @@
       "end_tangent": "optional XYZ direction; ordinary direct and selection requests use represented f32",
       "native_capability_when_present": "sampled_open_sweep_tangents_v1",
       "program_form": "sweep_path_resources action for named sampled paths; edit kind sweep for an existing profile face"
-    }
+    },
+    "tier": "core_v2"
   },
   "closed_sweep": {
     "selection": "one isolated XY profile with named holes",
@@ -450,7 +464,9 @@
         "twist_degrees": 0
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "sweep"
   },
   "chamfer_network": {
     "selection": "connected convex trivalent edges",
@@ -478,7 +494,9 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged. Selected source crease edges are consumed; unselected shortened descendants preserve exact authored crease values through source-edge ancestry. Creased selected-degree-two junctions reject."
+    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged. Selected source crease edges are consumed; unselected shortened descendants preserve exact authored crease values through source-edge ancestry. Creased selected-degree-two junctions reject.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "deform": {
     "selection": "all vertices of complete connected components",
@@ -510,7 +528,8 @@
         }
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "loft": {
     "selection": "explicit positioned matching profile sections",
@@ -601,7 +620,8 @@
         "material": 0
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "boolean": {
     "selection": "whole closed outward source and operand",
@@ -932,7 +952,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "boolean_solid"
   },
   "boolean_solid": {
     "selection": "whole closed outward source and operand",
@@ -1267,7 +1289,8 @@
         }
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "mirror": {
     "selection": "faces of complete components",
@@ -1305,7 +1328,9 @@
         "keep_original": true
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "mirror_weld"
   },
   "linear_array": {
     "selection": "faces of complete components",
@@ -1338,7 +1363,8 @@
         "count": 2
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "radial_array": {
     "selection": "faces of complete components",
@@ -1377,7 +1403,8 @@
         "count": 4
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "subdivide": {
     "selection": "faces of complete components",
@@ -1405,7 +1432,8 @@
         ]
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "loop_cut": {
     "selection": "one seed edge in planar quad strip",
@@ -1424,7 +1452,8 @@
         "factor": 0.5
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy"
   },
   "edge_slide": {
     "selection": "edges and explicit vertex rails",
@@ -1455,7 +1484,8 @@
         "factor": 0.25
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy"
   },
   "dissolve_edges": {
     "selection": "disjoint coplanar face-pair edges",
@@ -1475,7 +1505,9 @@
         ]
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "dissolve_faces"
   },
   "bevel_profile": {
     "selection": "one convex prismatic edge",
@@ -1501,7 +1533,9 @@
         "segments": 4
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "set_quad_diagonal": {
     "selection": "quad faces",
@@ -1520,7 +1554,8 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Retain exact corner UV0, optional UV1/colors, material/shading and edge seam/crease values. Setting or clearing an explicit diagonal is an intentional representation choice and may change the interior field or represented surface; no interior equivalence is promised. Clearing requires the ordinary planar polygon validator to accept the resulting face, and warped clears reject atomically."
+    "attribute_policy": "Retain exact corner UV0, optional UV1/colors, material/shading and edge seam/crease values. Setting or clearing an explicit diagonal is an intentional representation choice and may change the interior field or represented surface; no interior equivalence is promised. Clearing requires the ordinary planar polygon validator to accept the resulting face, and warped clears reject atomically.",
+    "tier": "legacy"
   },
   "set_face_shading": {
     "selection": "faces",
@@ -1538,7 +1573,8 @@
         "shading": "smooth"
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy"
   },
   "bevel": {
     "selection": "one convex prismatic edge",
@@ -1559,7 +1595,9 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged. Selected source crease edges are consumed; unselected shortened descendants preserve exact authored crease values through source-edge ancestry. Creased selected-degree-two junctions reject."
+    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged. Selected source crease edges are consumed; unselected shortened descendants preserve exact authored crease values through source-edge ancestry. Creased selected-degree-two junctions reject.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "bevel_edges": {
     "selection": "connected orthogonal convex trivalent edges",
@@ -1585,7 +1623,9 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged. Selected source crease edges are consumed; unselected shortened descendants preserve exact authored crease values through source-edge ancestry. Creased selected-degree-two junctions reject."
+    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged. Selected source crease edges are consumed; unselected shortened descendants preserve exact authored crease values through source-edge ancestry. Creased selected-degree-two junctions reject.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "revolve": {
     "selection": "one isolated single-boundary profile",
@@ -1622,7 +1662,8 @@
         "segments": 16
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "extrude_profile": {
     "selection": "one isolated planar profile with named holes",
@@ -1646,7 +1687,8 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Top cap copies source UV0, UV1 and colors exactly. Bottom cap reverses each boundary ring and every present corner channel independently. Walls retain unit UV0 charts and copy optional UV1/colors from source edge endpoints in [k,j,j,k] order. Material, cap shading, hole names and unrelated components are preserved; existing wall shading policy remains unchanged. Authored source seam/crease flags retain bottom edges and map to corresponding top edges. Attributed extrusion marks UV0 chart discontinuities as seams."
+    "attribute_policy": "Top cap copies source UV0, UV1 and colors exactly. Bottom cap reverses each boundary ring and every present corner channel independently. Walls retain unit UV0 charts and copy optional UV1/colors from source edge endpoints in [k,j,j,k] order. Material, cap shading, hole names and unrelated components are preserved; existing wall shading policy remains unchanged. Authored source seam/crease flags retain bottom edges and map to corresponding top edges. Attributed extrusion marks UV0 chart discontinuities as seams.",
+    "tier": "core_v2"
   },
   "set_material": {
     "selection": "faces",
@@ -1663,7 +1705,8 @@
         "material": 2
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "set_edge_attributes": {
     "selection": "edges",
@@ -1682,7 +1725,8 @@
         "crease": 1
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy"
   },
   "set_corner_uvs": {
     "selection": "one face",
@@ -1710,7 +1754,8 @@
         ]
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "set_vertex_positions": {
     "selection": "1..100000 unique existing vertex IDs from the expected live revision",
@@ -1748,7 +1793,8 @@
         "max_rounding_error": 1e-07
       }
     },
-    "example_context": "Illustrative ID only. Query current mesh vertices, use lossless u64 IDs and apply with expected_revision. Prefer prepare/inspect/commit for review."
+    "example_context": "Illustrative ID only. Query current mesh vertices, use lossless u64 IDs and apply with expected_revision. Prefer prepare/inspect/commit for review.",
+    "tier": "core_v2"
   },
   "transform": {
     "selection": "vertices",
@@ -1789,7 +1835,8 @@
         ]
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "extrude": {
     "selection": "connected disk face region",
@@ -1819,7 +1866,8 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Caps retain source UV0, optional UV1/colors, material and shading. Walls use unit UV0, source endpoint UV1/colors [a,b,b,a], owner material and flat shading. Source cap seam/crease flags map to corresponding cap edges."
+    "attribute_policy": "Caps retain source UV0, optional UV1/colors, material and shading. Walls use unit UV0, source endpoint UV1/colors [a,b,b,a], owner material and flat shading. Source cap seam/crease flags map to corresponding cap edges.",
+    "tier": "core_v2"
   },
   "inset": {
     "selection": "one planar strictly convex face",
@@ -1841,7 +1889,8 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Cap retains source corner UV0, optional UV1/colors, material and shading. Rim corners copy boundary endpoint channels [i,j,j,i], owner material and flat shading. Untouched faces retain fields; source cap seam/crease flags map to corresponding cap edges. Geometry remains strictly convex and planar."
+    "attribute_policy": "Cap retains source corner UV0, optional UV1/colors, material and shading. Rim corners copy boundary endpoint channels [i,j,j,i], owner material and flat shading. Untouched faces retain fields; source cap seam/crease flags map to corresponding cap edges. Geometry remains strictly convex and planar.",
+    "tier": "core_v2"
   },
   "bridge": {
     "selection": "two equally sampled disjoint boundary loops",
@@ -1869,7 +1918,8 @@
         "material": 0
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "delete_faces": {
     "selection": "faces",
@@ -1887,7 +1937,8 @@
         ]
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "core_v2"
   },
   "edge_flip": {
     "selection": "one interior edge",
@@ -1902,7 +1953,8 @@
         "edge": 1
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy"
   },
   "face_split": {
     "selection": "one ordinary planar face and two nonadjacent vertices",
@@ -1921,7 +1973,9 @@
         "b": 4
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "knife_surface_path"
   },
   "edge_collapse": {
     "selection": "one edge",
@@ -1936,7 +1990,9 @@
         "edge": 1
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "collapse_edge_to"
   },
   "plane_cut": {
     "selection": "whole closed oriented solid",
@@ -1973,7 +2029,9 @@
         "separation": 0
       }
     },
-    "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets."
+    "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets.",
+    "tier": "legacy",
+    "superseded_by": "plane_trim"
   },
   "face_feature": {
     "selection": "exactly one ordinary planar face",
@@ -2032,7 +2090,8 @@
         "material": 0
       }
     },
-    "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets."
+    "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets.",
+    "tier": "core_v2"
   },
   "fillet_edges": {
     "selection": "connected convex orthogonal edge chain or cycle",
@@ -2061,7 +2120,9 @@
       }
     },
     "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets.",
-    "attribute_policy": "Retained faces interpolate UV0 and each present optional UV1/color channel within their own source chart using preserved trim stencils, independently of circular position recipes. Generated cylindrical strips retain their explicit strip UV0 charts. Generated spherical patches use normalized barycentric UV0 charts when an incident source seam or parent UV1/colors enters the edit domain; legacy seam-free UV0-only spherical charts remain unchanged. Generated UV1 equals generated UV0 when present. UV1 and colors must independently be present on every parent of each generated patch or on none; partial parent coverage rejects atomically. Generated corner colors copy the original edge endpoint or corner from the lowest-ID parent without averaging charts. Source material and existing generated-patch shading policies remain in force. Fresh chart transitions, including cylinder/sphere interfaces, are explicit seams in the seam/optional-attribute domain; shortened authored seams retain exact source-edge ancestry. Selected crease edges are consumed, shortened unselected crease descendants preserve exact authored values, and unrelated fields and crease values remain exact. Existing UV0-discontinuity seam marking still applies."
+    "attribute_policy": "Retained faces interpolate UV0 and each present optional UV1/color channel within their own source chart using preserved trim stencils, independently of circular position recipes. Generated cylindrical strips retain their explicit strip UV0 charts. Generated spherical patches use normalized barycentric UV0 charts when an incident source seam or parent UV1/colors enters the edit domain; legacy seam-free UV0-only spherical charts remain unchanged. Generated UV1 equals generated UV0 when present. UV1 and colors must independently be present on every parent of each generated patch or on none; partial parent coverage rejects atomically. Generated corner colors copy the original edge endpoint or corner from the lowest-ID parent without averaging charts. Source material and existing generated-patch shading policies remain in force. Fresh chart transitions, including cylinder/sphere interfaces, are explicit seams in the seam/optional-attribute domain; shortened authored seams retain exact source-edge ancestry. Selected crease edges are consumed, shortened unselected crease descendants preserve exact authored values, and unrelated fields and crease values remain exact. Existing UV0-discontinuity seam marking still applies.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "game": {
     "selection": "Typed surface constructor, face selection edit, or two ordered boundary loops.",
@@ -2101,7 +2162,8 @@
         ],
         "material": 0
       }
-    }
+    },
+    "tier": "legacy"
   },
   "subdivide_semi_sharp": {
     "selection": "complete face components",
@@ -2125,7 +2187,9 @@
         ],
         "decay": 0.25
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "local_bevel": {
     "selection": "connected selected edge network on one closed convex component",
@@ -2152,7 +2216,9 @@
         "width": 0.1,
         "segments": 3
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "conform": {
     "selection": "complete source vertex components; independent target mesh",
@@ -2185,7 +2251,9 @@
         "offset": 0.01,
         "miss": "reject"
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "conform_surface"
   },
   "surface_region": {
     "selection": "connected orientable disk face patch",
@@ -2211,7 +2279,9 @@
           "depth": 0.05
         }
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "face_feature"
   },
   "surface_cut": {
     "selection": "single-valued selected curved disk patch",
@@ -2262,7 +2332,9 @@
         ],
         "max_distance": 2
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "knife_surface_path"
   },
   "conform_surface": {
     "selection": "complete source vertex components; independent target mesh",
@@ -2307,7 +2379,8 @@
       "source": "normalized oriented whole represented polygon area including holes; shading independent",
       "nonplanar_faces": "aggregate orientation on existing accepted logical faces, not the normal of every physical triangle",
       "attribution": "existing face/triangle/barycentric hit and canonical ambiguity witnesses are retained; a normal-triangle witness alone does not describe the full polygon normal"
-    }
+    },
+    "tier": "core_v2"
   },
   "multi_sweep": {
     "selection": "constructor; appends independent component to current mesh",
@@ -2409,7 +2482,9 @@
           "material": 0
         }
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "sweep"
   },
   "shell_finish": {
     "selection": "complete open sheet components with unholed polygon faces; triangulated apertures supported",
@@ -2443,7 +2518,8 @@
         }
       }
     },
-    "example_context": "Illustrative IDs; requires complete compatible open sheet components."
+    "example_context": "Illustrative IDs; requires complete compatible open sheet components.",
+    "tier": "core_v2"
   },
   "curve_repeat": {
     "selection": "complete components, copied disjointly along an explicit sampled polyline",
@@ -2505,7 +2581,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs; requires complete source components small enough that copies are disjoint."
+    "example_context": "Illustrative IDs; requires complete source components small enough that copies are disjoint.",
+    "tier": "legacy",
+    "superseded_by": "linear_array"
   },
   "surface_attach": {
     "selection": "complete source components; separate named target face selection",
@@ -2578,7 +2656,9 @@
       "source": "normalized oriented whole represented polygon area including holes; shading independent",
       "nonplanar_faces": "aggregate orientation on existing accepted logical faces, not the normal of every physical triangle",
       "attribution": "existing face/triangle/barycentric hit and canonical ambiguity witnesses are retained; a normal-triangle witness alone does not describe the full polygon normal"
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "conform_surface"
   },
   "prismatic_bevel": {
     "selection": "1..32 unique endpoint-disjoint interior edges on planar prismatic neighborhoods; source need not be convex",
@@ -2606,7 +2686,9 @@
         "width": 0.1,
         "segments": 4
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "curved_loop_cut_reprofile": {
     "selection": "simple planar or explicit-diagonal quad strip",
@@ -2628,7 +2710,9 @@
         "factor": 0.5
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "loop_cut"
   },
   "curved_edge_slide": {
     "selection": "edges with explicit rails; affected faces simple planar or explicit-diagonal quads",
@@ -2662,7 +2746,9 @@
         "factor": 0.25
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "edge_slide"
   },
   "opening_rim": {
     "selection": "one planar rectangular cap with one named rectangular opening",
@@ -2688,7 +2774,9 @@
         "segments": 4,
         "profile": "round"
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "integrated_panel_seat"
   },
   "fitted_panel": {
     "selection": "complete open source sheet face components; disjoint selected target faces in same document",
@@ -2744,7 +2832,9 @@
       "source": "normalized oriented whole represented polygon area including holes; shading independent",
       "nonplanar_faces": "aggregate orientation on existing accepted logical faces, not the normal of every physical triangle",
       "attribution": "existing face/triangle/barycentric hit and canonical ambiguity witnesses are retained; a normal-triangle witness alone does not describe the full polygon normal"
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "integrated_panel_seat"
   },
   "shaped_opening_rim": {
     "selection": "one planar cap and one selected named simple polygonal hole; other named openings may share the cap",
@@ -2772,7 +2862,9 @@
         "profile": "round",
         "corners": "miter"
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "integrated_panel_seat"
   },
   "profile_offset_miter": {
     "selection": "one isolated ordinary CCW XY face at z=0; simple concave outer and up to 16 named CW holes",
@@ -2792,7 +2884,9 @@
         "distance": 0.1
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "tier": "legacy",
+    "superseded_by": "profile_offset"
   },
   "panel_seat": {
     "selection": "Exactly one isolated CCW XY z=0 simple 3..64-corner face without holes or diagonal",
@@ -2831,7 +2925,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "integrated_panel_seat"
   },
   "append_profile": {
     "selection": "constructor; no selected target, existing components retained",
@@ -2863,7 +2959,8 @@
           "holes": []
         }
       }
-    }
+    },
+    "tier": "core_v2"
   },
   "edited_opening_rim": {
     "selection": "one untrimmed planar named polygonal cap mouth on a closed matching quad-band bore",
@@ -2891,7 +2988,9 @@
         "profile": "round",
         "corners": "miter"
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "integrated_panel_seat"
   },
   "connected_bevel": {
     "selection": "1..64 unique connected interior edges; closed trivalent selected endpoint neighborhoods",
@@ -2920,7 +3019,8 @@
         ],
         "width": 0.05
       }
-    }
+    },
+    "tier": "core_v2"
   },
   "rounded_bevel": {
     "selection": "1..64 unique connected interior edges; closed trivalent selected endpoint neighborhoods",
@@ -2950,7 +3050,9 @@
         "width": 0.05,
         "segments": 4
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "profile_pocket": {
     "selection": "exactly one ordinary planar entrance face on a closed oriented solid",
@@ -3016,7 +3118,9 @@
         }
       }
     },
-    "example_context": "Illustrative current face ID; requires a compatible validated solid. Programs use scalar dimensions and a semantic exit Target for through termination."
+    "example_context": "Illustrative current face ID; requires a compatible validated solid. Programs use scalar dimensions and a semantic exit Target for through termination.",
+    "tier": "legacy",
+    "superseded_by": "face_feature"
   },
   "integrated_panel_seat": {
     "selection": "exactly one ordinary planar entrance face with explicit parallel opposite exit face",
@@ -3080,7 +3184,8 @@
         }
       }
     },
-    "example_context": "Illustrative entrance/exit IDs only. Programs use count-checked semantic exit Target; discover schemas before composing requests."
+    "example_context": "Illustrative entrance/exit IDs only. Programs use count-checked semantic exit Target; discover schemas before composing requests.",
+    "tier": "core_v2"
   },
   "raised_profile": {
     "selection": "one ordinary planar face of a closed oriented solid",
@@ -3128,7 +3233,9 @@
       }
     },
     "example_context": "Illustrative IDs only; requires compatible current mesh and a count-checked face selection.",
-    "attribute_policy": "Retained face samples and unrelated topology survive; new cap samples evaluate the source affine UV0/UV1/color field. Wall charts are generated explicitly, with source endpoint colors and marked chart boundaries."
+    "attribute_policy": "Retained face samples and unrelated topology survive; new cap samples evaluate the source affine UV0/UV1/color field. Wall charts are generated explicitly, with source endpoint colors and marked chart boundaries.",
+    "tier": "legacy",
+    "superseded_by": "face_feature"
   },
   "path_feature": {
     "selection": "one ordinary planar face of a closed oriented solid",
@@ -3185,7 +3292,8 @@
       }
     },
     "example_context": "Illustrative IDs only; requires compatible current mesh and a count-checked face selection.",
-    "attribute_policy": "Uses profile-pocket attribute transfer for grooves and raised-profile transfer for ribs; floor exists for groove, cap for rib. Source affine fields and generated strip charts follow the delegated operation; remote data is preserved."
+    "attribute_policy": "Uses profile-pocket attribute transfer for grooves and raised-profile transfer for ribs; floor exists for groove, cap for rib. Source affine fields and generated strip charts follow the delegated operation; remote data is preserved.",
+    "tier": "core_v2"
   },
   "pocket_finish": {
     "selection": "one planar face and a complete named hole or outer boundary",
@@ -3217,7 +3325,9 @@
       }
     },
     "example_context": "Illustrative IDs only; requires compatible current mesh and a count-checked face selection.",
-    "attribute_policy": "Retained face/wall charts are transferred per source face. Generated strips have separate charts; optional UV1/colors must uniformly cover touched faces or be absent. Selected feature creases may be consumed under the documented boundary policy."
+    "attribute_policy": "Retained face/wall charts are transferred per source face. Generated strips have separate charts; optional UV1/colors must uniformly cover touched faces or be absent. Selected feature creases may be consumed under the documented boundary policy.",
+    "tier": "legacy",
+    "superseded_by": "face_feature"
   },
   "closed_path_feature": {
     "selection": "exactly one ordinary planar face on a closed oriented solid",
@@ -3309,7 +3419,9 @@
         }
       }
     },
-    "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration."
+    "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration.",
+    "tier": "legacy",
+    "superseded_by": "path_feature"
   },
   "edge_flange": {
     "selection": "exactly one support face and one outer-boundary edge on a closed oriented solid; selection wrapper takes a second named edge_selection; program takes a count-checked edge target",
@@ -3361,7 +3473,9 @@
         }
       }
     },
-    "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration."
+    "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration.",
+    "tier": "legacy",
+    "superseded_by": "extrude"
   },
   "feature_pattern": {
     "selection": "exactly one retained ordinary planar support face on a closed oriented solid; paired through pockets also require one distinct parallel opposite exit face",
@@ -3454,7 +3568,9 @@
         }
       }
     },
-    "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration."
+    "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration.",
+    "tier": "legacy",
+    "superseded_by": "face_feature"
   },
   "split_surface_edges": {
     "selection": "1..256 distinct live polygon edges; selection uses edges, Scalar program uses a count-checked edge target",
@@ -3508,7 +3624,9 @@
     },
     "example_context": "Illustrative revision-scoped IDs after a fresh size-[2,2] plane; prefer a count-checked semantic edge target.",
     "native_capability": "surface_triangle_cutting_v1",
-    "requires_ordinary_session": true
+    "requires_ordinary_session": true,
+    "tier": "legacy",
+    "superseded_by": "knife_surface_path"
   },
   "knife_surface_path": {
     "selection": "1..128 distinct live faces carrying a simple explicitly authored path on their represented physical triangles",
@@ -3571,7 +3689,8 @@
     },
     "example_context": "Illustrative fresh size-[2,2] plane. Use a count-checked face target in a program; authored folds need explicit on-surface bends.",
     "native_capability": "surface_triangle_cutting_v1",
-    "requires_ordinary_session": true
+    "requires_ordinary_session": true,
+    "tier": "core_v2"
   },
   "cut_surface_loop": {
     "selection": "1..128 distinct live faces in one connected surface domain with a perimeter, carrying one internal closed cut",
@@ -3654,7 +3773,9 @@
     },
     "example_context": "Illustrative fresh size-[2,2] plane. Use a count-checked face target in a program; authored folds need explicit on-surface bends.",
     "native_capability": "surface_triangle_cutting_v1",
-    "requires_ordinary_session": true
+    "requires_ordinary_session": true,
+    "tier": "legacy",
+    "superseded_by": "knife_surface_path"
   },
   "split_edges": {
     "selection": "1..256 distinct existing boundary or interior polygon edges; selection wrapper uses edge selection; program uses count-checked edge target",
@@ -3704,7 +3825,9 @@
         ]
       }
     },
-    "example_context": "Direct example applies to a fresh primitive plane (size [2,2]): edge 6 joins vertices 1 and 2. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+    "example_context": "Direct example applies to a fresh primitive plane (size [2,2]): edge 6 joins vertices 1 and 2. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets.",
+    "tier": "legacy",
+    "superseded_by": "knife_surface_path"
   },
   "merge_vertices": {
     "selection": "1..64 distinct existing vertices; explicit target vertex joins weld set even if omitted; complete 2..64 vertex weld set connected through source edges",
@@ -3750,7 +3873,8 @@
         }
       }
     },
-    "example_context": "Direct example applies to a fresh primitive plane (size [2,2]), retaining vertex 2. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+    "example_context": "Direct example applies to a fresh primitive plane (size [2,2]), retaining vertex 2. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets.",
+    "tier": "legacy"
   },
   "bevel_vertices": {
     "selection": "1..32 unique existing vertices on closed consistently oriented solid; selected vertices cannot share a source face",
@@ -3809,7 +3933,9 @@
         "segments": 3
       }
     },
-    "example_context": "Direct example applies to a fresh box primitive (size [2,2,2]), cutting vertex 1. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+    "example_context": "Direct example applies to a fresh box primitive (size [2,2,2]), cutting vertex 1. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets.",
+    "tier": "legacy",
+    "superseded_by": "rounded_bevel_vertices"
   },
   "extrude_edges": {
     "selection": "1..1024 distinct edges forming one simple connected boundary chain or loop; each selected edge has exactly one incident face",
@@ -3866,7 +3992,9 @@
         "segments": 3
       }
     },
-    "example_context": "Direct example applies to a fresh primitive plane (size [2,2]): edge 6 joins vertices 1 and 2. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+    "example_context": "Direct example applies to a fresh primitive plane (size [2,2]): edge 6 joins vertices 1 and 2. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets.",
+    "tier": "legacy",
+    "superseded_by": "extrude"
   },
   "extrude_region_transform": {
     "selection": "1..1024 ordinary coplanar edge-connected faces with one material/shading and consistent normals; one outer boundary, <=16 holes, each boundary 3..64 vertices",
@@ -3958,7 +4086,9 @@
         }
       }
     },
-    "example_context": "Direct example applies to a fresh box primitive (size [2,2,2]), whose upward face is 10. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+    "example_context": "Direct example applies to a fresh box primitive (size [2,2,2]), whose upward face is 10. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets.",
+    "tier": "legacy",
+    "superseded_by": "extrude"
   },
   "inset_faces_individual": {
     "selection": "1..1024 distinct faces; ordinary planar simple polygons independently edited atomically",
@@ -4012,7 +4142,9 @@
       "placement_relative_rounding_error": 2e-06,
       "placement_relative_coordinate_bound": 100000000.0
     },
-    "attribute_policy": "Inset cap UV0/optional UV1/colors are barycentrically sampled at represented inward positions in the source triangulation; only corner samples, not the complete retriangulated interior field, are guaranteed. Each source independently preserves material/shading and optional-channel presence. Generated rims/walls own unit UV0 and optional matching UV1 charts. Inset rim colors interpolate boundary to sampled cap colors; extrusion wall colors repeat boundary endpoint samples. Generated face perimeters are seams; surviving source and mapped cap edges preserve crease values; new connecting edges default to zero crease. Remote geometry/channels remain unchanged. Per-source roles use ascending selected source FaceId order and are revision scoped."
+    "attribute_policy": "Inset cap UV0/optional UV1/colors are barycentrically sampled at represented inward positions in the source triangulation; only corner samples, not the complete retriangulated interior field, are guaranteed. Each source independently preserves material/shading and optional-channel presence. Generated rims/walls own unit UV0 and optional matching UV1 charts. Inset rim colors interpolate boundary to sampled cap colors; extrusion wall colors repeat boundary endpoint samples. Generated face perimeters are seams; surviving source and mapped cap edges preserve crease values; new connecting edges default to zero crease. Remote geometry/channels remain unchanged. Per-source roles use ascending selected source FaceId order and are revision scoped.",
+    "tier": "legacy",
+    "superseded_by": "inset"
   },
   "extrude_faces_individual": {
     "selection": "1..1024 distinct faces; ordinary planar simple polygons independently edited atomically",
@@ -4068,7 +4200,9 @@
       "placement_relative_rounding_error": 2e-06,
       "placement_relative_coordinate_bound": 100000000.0
     },
-    "attribute_policy": "Cap UV0/optional UV1/colors are transported exactly with each source face. Each source independently preserves material/shading and optional-channel presence. Generated rims/walls own unit UV0 and optional matching UV1 charts. Inset rim colors interpolate boundary to sampled cap colors; extrusion wall colors repeat boundary endpoint samples. Generated face perimeters are seams; surviving source and mapped cap edges preserve crease values; new connecting edges default to zero crease. Remote geometry/channels remain unchanged. Per-source roles use ascending selected source FaceId order and are revision scoped."
+    "attribute_policy": "Cap UV0/optional UV1/colors are transported exactly with each source face. Each source independently preserves material/shading and optional-channel presence. Generated rims/walls own unit UV0 and optional matching UV1 charts. Inset rim colors interpolate boundary to sampled cap colors; extrusion wall colors repeat boundary endpoint samples. Generated face perimeters are seams; surviving source and mapped cap edges preserve crease values; new connecting edges default to zero crease. Remote geometry/channels remain unchanged. Per-source roles use ascending selected source FaceId order and are revision scoped.",
+    "tier": "legacy",
+    "superseded_by": "extrude"
   },
   "subdivide_faces": {
     "selection": "1..256 distinct ordinary planar triangle or strictly convex quad faces",
@@ -4122,7 +4256,9 @@
       "relative_planarity": 2e-07,
       "relative_placement_error": 2e-06
     },
-    "attribute_policy": "Preserve per-face material/shading, UV0 and independently present optional UV1/colors. Triangle children sample barycentric fields; quad children sample bilinear fields, intentionally reinterpreting nonaffine quad interiors. Conformed neighbors preserve retained corner samples and interpolate their own boundary fields linearly; their retriangulated nonaffine interiors may change. Shared geometric samples do not merge independent incident corner charts. Split source edge seam/crease policies are inherited; new internal edges default to seam=false and crease=0. Remote faces and attributes remain unchanged."
+    "attribute_policy": "Preserve per-face material/shading, UV0 and independently present optional UV1/colors. Triangle children sample barycentric fields; quad children sample bilinear fields, intentionally reinterpreting nonaffine quad interiors. Conformed neighbors preserve retained corner samples and interpolate their own boundary fields linearly; their retriangulated nonaffine interiors may change. Shared geometric samples do not merge independent incident corner charts. Split source edge seam/crease policies are inherited; new internal edges default to seam=false and crease=0. Remote faces and attributes remain unchanged.",
+    "tier": "legacy",
+    "superseded_by": "subdivide"
   },
   "subdivide_surface_faces": {
     "selection": "1..256 planar triangles/convex quads or explicitly triangulated bounded warped quads",
@@ -4179,7 +4315,9 @@
     },
     "attribute_policy": "Preserve per-face material/shading, UV0 and independently present optional UV1/colors. Triangle children sample barycentric fields; quad children sample bilinear fields, intentionally reinterpreting nonaffine quad interiors. Conformed neighbors preserve retained corner samples and interpolate their own boundary fields linearly; their retriangulated nonaffine interiors may change. Shared geometric samples do not merge independent incident corner charts. Split source edge seam/crease policies are inherited; new internal edges default to seam=false and crease=0. Remote faces and attributes remain unchanged. Explicit quads use source physical-triangle barycentric UV0/UV1/RGBA interpolation; physical_triangles and conformed include fresh explicit-neighbor child IDs and each child records the original face ancestry.",
     "native_capability": "physical_triangle_refinement_v1",
-    "requires_ordinary_session": true
+    "requires_ordinary_session": true,
+    "tier": "legacy",
+    "superseded_by": "subdivide"
   },
   "dissolve_vertices": {
     "selection": "1..256 distinct redundant vertices",
@@ -4215,7 +4353,9 @@
         "max": 256
       }
     },
-    "attribute_policy": "Retain every surviving per-face corner sample exactly, preserving material/shading and independent incident charts. Each incident face must independently have affine UV0 and authored UV1/color fields; removed samples must also agree with surviving-neighbor linear interpolation, within 8*f32::EPSILON times channel scale. This protects the interior field after retriangulation. Protected incident seam/crease edges cannot be removed."
+    "attribute_policy": "Retain every surviving per-face corner sample exactly, preserving material/shading and independent incident charts. Each incident face must independently have affine UV0 and authored UV1/color fields; removed samples must also agree with surviving-neighbor linear interpolation, within 8*f32::EPSILON times channel scale. This protects the interior field after retriangulation. Protected incident seam/crease edges cannot be removed.",
+    "tier": "legacy",
+    "superseded_by": "dissolve_faces"
   },
   "dissolve_edges_region": {
     "selection": "1..256 distinct interior edges whose incident regions merge",
@@ -4257,7 +4397,9 @@
       },
       "holes": 16
     },
-    "attribute_policy": "Merged faces preserve matching material/shading and one affine UV0/optional UV1/color field, with exact shared-vertex sample agreement. Optional channels must be uniformly present or absent within each region. Protected internal seams/creases cannot be removed; surviving boundary metadata and unrelated faces/channels remain unchanged. Preserve matching source hole names or generate region_hole_<index> names."
+    "attribute_policy": "Merged faces preserve matching material/shading and one affine UV0/optional UV1/color field, with exact shared-vertex sample agreement. Optional channels must be uniformly present or absent within each region. Protected internal seams/creases cannot be removed; surviving boundary metadata and unrelated faces/channels remain unchanged. Preserve matching source hole names or generate region_hole_<index> names.",
+    "tier": "legacy",
+    "superseded_by": "dissolve_faces"
   },
   "dissolve_faces": {
     "selection": "2..256 connected coplanar faces",
@@ -4300,7 +4442,8 @@
       },
       "holes": 16
     },
-    "attribute_policy": "Merged faces preserve matching material/shading and one affine UV0/optional UV1/color field, with exact shared-vertex sample agreement. Optional channels must be uniformly present or absent within each region. Protected internal seams/creases cannot be removed; surviving boundary metadata and unrelated faces/channels remain unchanged. Preserve matching source hole names or generate region_hole_<index> names."
+    "attribute_policy": "Merged faces preserve matching material/shading and one affine UV0/optional UV1/color field, with exact shared-vertex sample agreement. Optional channels must be uniformly present or absent within each region. Protected internal seams/creases cannot be removed; surviving boundary metadata and unrelated faces/channels remain unchanged. Preserve matching source hole names or generate region_hole_<index> names.",
+    "tier": "core_v2"
   },
   "knife_path": {
     "selection": "1..128 distinct ordinary planar faces carrying a simple surface-space polyline",
@@ -4367,7 +4510,9 @@
       "holes": 16,
       "relative_plane_residual": 1e-08
     },
-    "attribute_policy": "Cut children sample their affine source UV0/optional UV1/color fields and preserve owner material/shading. Every affected face, including an unselected conformed neighbor, must independently have affine authored fields so retriangulation preserves its interior. Optional channel presence is per face; separate incident charts remain separate. Conformed neighbors interpolate their own boundary fields linearly. Split source edge seam/crease metadata is inherited; generated interior cut edges default to false/zero. Remote faces and attributes remain unchanged; descendants record source-face ancestry."
+    "attribute_policy": "Cut children sample their affine source UV0/optional UV1/color fields and preserve owner material/shading. Every affected face, including an unselected conformed neighbor, must independently have affine authored fields so retriangulation preserves its interior. Optional channel presence is per face; separate incident charts remain separate. Conformed neighbors interpolate their own boundary fields linearly. Split source edge seam/crease metadata is inherited; generated interior cut edges default to false/zero. Remote faces and attributes remain unchanged; descendants record source-face ancestry.",
+    "tier": "legacy",
+    "superseded_by": "knife_surface_path"
   },
   "knife_vertex_path": {
     "selection": "1..128 distinct ordinary planar faces carrying a simple surface path; exact existing vertices may be endpoints or crossings",
@@ -4438,7 +4583,9 @@
     },
     "attribute_policy": "Cut children sample their affine source UV0/optional UV1/color fields and preserve owner material/shading. Every affected face, including an unselected conformed neighbor, must independently have affine authored fields so retriangulation preserves its interior. Optional channel presence is per face; separate incident charts remain separate. Conformed neighbors interpolate their own boundary fields linearly. Split source edge seam/crease metadata is inherited; generated interior cut edges default to false/zero. Remote faces and attributes remain unchanged; descendants record source-face ancestry. Exact reused source vertex IDs and coordinates survive; vertices.reused is published when nonempty.",
     "native_capability": "vertex_path_modeling_v1",
-    "requires_ordinary_session": true
+    "requires_ordinary_session": true,
+    "tier": "legacy",
+    "superseded_by": "knife_surface_path"
   },
   "connect_vertex_path": {
     "selection": "1..128 ordinary planar faces plus 2..65 ordered existing source vertices",
@@ -4502,7 +4649,9 @@
     },
     "attribute_policy": "Cut children sample their affine source UV0/optional UV1/color fields and preserve owner material/shading. Every affected face, including an unselected conformed neighbor, must independently have affine authored fields so retriangulation preserves its interior. Optional channel presence is per face; separate incident charts remain separate. Conformed neighbors interpolate their own boundary fields linearly. Split source edge seam/crease metadata is inherited; generated interior cut edges default to false/zero. Remote faces and attributes remain unchanged; descendants record source-face ancestry. Exact reused source vertex IDs and coordinates survive; vertices.reused is published when nonempty.",
     "native_capability": "vertex_path_modeling_v1",
-    "requires_ordinary_session": true
+    "requires_ordinary_session": true,
+    "tier": "legacy",
+    "superseded_by": "knife_surface_path"
   },
   "triangulate_faces": {
     "selection": "1..256 distinct live faces",
@@ -4541,7 +4690,8 @@
       "result_faces": 16384,
       "result_edges": 49152
     },
-    "attribute_policy": "Child triangles copy exact source corner UV0, independently present UV1/colors, material and shading from the existing triangulation, preserving the represented interior field. Existing triangle IDs, all vertex positions/IDs, remote faces and surviving boundary edge policies remain unchanged. New logical diagonals have seam=false and crease=0. Hole-boundary edge roles retain source hole names, aggregated when names match; triangle faces themselves have no hole rings. Child ancestry names its source face."
+    "attribute_policy": "Child triangles copy exact source corner UV0, independently present UV1/colors, material and shading from the existing triangulation, preserving the represented interior field. Existing triangle IDs, all vertex positions/IDs, remote faces and surviving boundary edge policies remain unchanged. New logical diagonals have seam=false and crease=0. Hole-boundary edge roles retain source hole names, aggregated when names match; triangle faces themselves have no hole rings. Child ancestry names its source face.",
+    "tier": "legacy"
   },
   "triangles_to_quads": {
     "selection": "1..256 distinct interior edges defining disjoint pairs of ordinary triangles",
@@ -4577,7 +4727,8 @@
       },
       "minimum_normal_cosine": 1e-06
     },
-    "attribute_policy": "Copy exact corner samples without averaging; equality is required only at the two shared vertices and optional channels must match in presence. A stored diagonal retains both original triangles, preserving their geometry and piecewise affine UV/color fields even for nonaffine four-corner samples. Preserve material/shading and surviving boundary edge policies. The removed logical edge must be unprotected. New quad ancestry names both source triangles; remote faces, all vertex positions and IDs remain unchanged."
+    "attribute_policy": "Copy exact corner samples without averaging; equality is required only at the two shared vertices and optional channels must match in presence. A stored diagonal retains both original triangles, preserving their geometry and piecewise affine UV/color fields even for nonaffine four-corner samples. Preserve material/shading and surviving boundary edge policies. The removed logical edge must be unprotected. New quad ancestry names both source triangles; remote faces, all vertex positions and IDs remain unchanged.",
+    "tier": "legacy"
   },
   "vertex_slide": {
     "selection": "1..256 distinct vertices, each with exactly one adjacent unselected target rail",
@@ -4634,7 +4785,8 @@
       "relative_placement_error": 2e-06,
       "relative_coordinate_bound": 100000000.0
     },
-    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. Fields are not resampled in world space; geometry deforms with those authored corner samples. No topology or IDs change, and untouched positions remain unchanged. Affected faces retain self ancestry. Selection direction and factor can be scalar parameter expressions in programs."
+    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. Fields are not resampled in world space; geometry deforms with those authored corner samples. No topology or IDs change, and untouched positions remain unchanged. Affected faces retain self ancestry. Selection direction and factor can be scalar parameter expressions in programs.",
+    "tier": "legacy"
   },
   "rip_edges": {
     "selection": "1..256 distinct edges plus 1..256 distinct side faces forming one edge-connected patch",
@@ -4696,7 +4848,8 @@
       "relative_placement_error": 2e-06,
       "relative_coordinate_bound": 100000000.0
     },
-    "attribute_policy": "Preserve exact corner UV0, independently authored UV1/colors, material, shading, hole names/ring ordering and explicit quad diagonals on existing face IDs. Fields remain attached to corners and deform with geometry, without chart averaging or world-space resampling. Rewired edge descendants inherit source seams/creases on both sides of the opened boundary; an original edge ID survives whenever its endpoint pair survives. Original vertices and remote faces/positions remain unchanged. Duplicated/retained vertex roles pair in ascending original-ID order; changed faces retain self ancestry. Program secondary face targets resolve their own earlier-step dependencies and cardinality on regeneration."
+    "attribute_policy": "Preserve exact corner UV0, independently authored UV1/colors, material, shading, hole names/ring ordering and explicit quad diagonals on existing face IDs. Fields remain attached to corners and deform with geometry, without chart averaging or world-space resampling. Rewired edge descendants inherit source seams/creases on both sides of the opened boundary; an original edge ID survives whenever its endpoint pair survives. Original vertices and remote faces/positions remain unchanged. Duplicated/retained vertex roles pair in ascending original-ID order; changed faces retain self ancestry. Program secondary face targets resolve their own earlier-step dependencies and cardinality on regeneration.",
+    "tier": "legacy"
   },
   "rip_vertices": {
     "selection": "1..256 distinct vertices plus 1..256 distinct side faces forming one edge-connected patch",
@@ -4758,7 +4911,8 @@
       "relative_placement_error": 2e-06,
       "relative_coordinate_bound": 100000000.0
     },
-    "attribute_policy": "Preserve exact corner UV0, independently authored UV1/colors, material, shading, hole names/ring ordering and explicit quad diagonals on existing face IDs. Fields remain attached to corners and deform with geometry, without chart averaging or world-space resampling. Rewired edge descendants inherit source seams/creases on both sides of the opened boundary; an original edge ID survives whenever its endpoint pair survives. Original vertices and remote faces/positions remain unchanged. Duplicated/retained vertex roles pair in ascending original-ID order; changed faces retain self ancestry. Program secondary face targets resolve their own earlier-step dependencies and cardinality on regeneration."
+    "attribute_policy": "Preserve exact corner UV0, independently authored UV1/colors, material, shading, hole names/ring ordering and explicit quad diagonals on existing face IDs. Fields remain attached to corners and deform with geometry, without chart averaging or world-space resampling. Rewired edge descendants inherit source seams/creases on both sides of the opened boundary; an original edge ID survives whenever its endpoint pair survives. Original vertices and remote faces/positions remain unchanged. Duplicated/retained vertex roles pair in ascending original-ID order; changed faces retain self ancestry. Program secondary face targets resolve their own earlier-step dependencies and cardinality on regeneration.",
+    "tier": "legacy"
   },
   "shrink_fatten": {
     "selection": "1..256 distinct live vertices with a non-cancelling incident source-triangle normal",
@@ -4814,7 +4968,9 @@
       "normal_contribution_roundoff_factor": 64,
       "normal_resultant_ratio_formula": "max(1e-8, 64*f64::EPSILON*(incident_triangle_count+1)/1e-6)"
     },
-    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. No fields are resampled in world space. No topology or IDs change; untouched positions remain unchanged. Affected faces retain self ancestry. Shading, seams and creases do not split the geometric vertex normal. Program distance may be a scalar parameter expression."
+    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. No fields are resampled in world space. No topology or IDs change; untouched positions remain unchanged. Affected faces retain self ancestry. Shading, seams and creases do not split the geometric vertex normal. Program distance may be a scalar parameter expression.",
+    "tier": "legacy",
+    "superseded_by": "deform"
   },
   "circularize_loop": {
     "constraints": [
@@ -4890,7 +5046,8 @@
         "strength": 1
       }
     },
-    "example_context": "Create an empty-document size-[2,2] plane. Its boundary edge IDs are 6..9 in this fixture only. Targets are the radius-one circle; named/count-checked edge selections should be used in editable clients. See docs/loop-shaping.md."
+    "example_context": "Create an empty-document size-[2,2] plane. Its boundary edge IDs are 6..9 in this fixture only. Targets are the radius-one circle; named/count-checked edge selections should be used in editable clients. See docs/loop-shaping.md.",
+    "tier": "legacy"
   },
   "space_loop": {
     "constraints": [
@@ -4954,7 +5111,8 @@
         "strength": 1
       }
     },
-    "example_context": "Create an empty-document size-[2,2] plane. Its boundary edges are 6..9 and vertex 1 is a pin in this fixture only. The regular source is already equally spaced, so this succeeds without moving vertices. See docs/loop-shaping.md for open chains and pin intervals."
+    "example_context": "Create an empty-document size-[2,2] plane. Its boundary edges are 6..9 and vertex 1 is a pin in this fixture only. The regular source is already equally spaced, so this succeeds without moving vertices. See docs/loop-shaping.md for open chains and pin intervals.",
+    "tier": "legacy"
   },
   "spin_extrude": {
     "selection": "1..1024 distinct edges forming one oriented attached boundary chain or loop, exactly one incident face per edge",
@@ -5026,7 +5184,8 @@
       "source_edges": 32768,
       "dimension_relative_frame_operand_bound": 100000000.0
     },
-    "attribute_policy": "Source faces, UV0/UV1/colors, material/shading, source edge seam/crease and unrelated components remain intact. Generated side inherits incident owner material/shading, independent unit UV0 and owner-presence unit UV1, endpoint colors and owner provenance. Generated edges are seams; parallel ring edges inherit source crease. Explicit quad diagonals; top/frontier identify the separate terminal boundary."
+    "attribute_policy": "Source faces, UV0/UV1/colors, material/shading, source edge seam/crease and unrelated components remain intact. Generated side inherits incident owner material/shading, independent unit UV0 and owner-presence unit UV1, endpoint colors and owner provenance. Generated edges are seams; parallel ring edges inherit source crease. Explicit quad diagonals; top/frontier identify the separate terminal boundary.",
+    "tier": "legacy"
   },
   "offset_edge_loop": {
     "selection": "3..256 distinct live edges forming one simple connected closed boundary loop, exactly one incident face per edge",
@@ -5088,7 +5247,8 @@
         "miter_limit": 4
       }
     },
-    "example_context": "Create an empty-document size-[2,2] plane. Boundary edge IDs 6..9 apply only to this fixture. Produces square frontier at +/-1.25 and connected area 6.25. Prefer named/count-checked edge selections. See docs/edge-offset.md."
+    "example_context": "Create an empty-document size-[2,2] plane. Boundary edge IDs 6..9 apply only to this fixture. Produces square frontier at +/-1.25 and connected area 6.25. Prefer named/count-checked edge selections. See docs/edge-offset.md.",
+    "tier": "legacy"
   },
   "spherize": {
     "selection": "1..4096 distinct live vertices",
@@ -5155,7 +5315,9 @@
         "strength": 1
       }
     },
-    "example_context": "Create an empty-document size-[2,2] plane. Vertex IDs 1..4 apply only to this fixture. Corners move to (+/-sqrt(2),+/-sqrt(2),0). Prefer named/count-checked vertex selections. See docs/spherize.md."
+    "example_context": "Create an empty-document size-[2,2] plane. Vertex IDs 1..4 apply only to this fixture. Corners move to (+/-sqrt(2),+/-sqrt(2),0). Prefer named/count-checked vertex selections. See docs/spherize.md.",
+    "tier": "legacy",
+    "superseded_by": "deform"
   },
   "wireframe": {
     "selection": "one complete edge-connected planar surface component of ordinary strictly convex unholed faces",
@@ -5220,7 +5382,8 @@
         "thickness": 0.1
       }
     },
-    "example_context": "After a 2x2 plane on an empty document (face 5). Prefer count-checked targets in docs/examples/wireframe.jsonl."
+    "example_context": "After a 2x2 plane on an empty document (face 5). Prefer count-checked targets in docs/examples/wireframe.jsonl.",
+    "tier": "legacy"
   },
   "rounded_bevel_vertices": {
     "selection": "1..32 unique existing vertices on a validated closed consistently oriented manifold solid; selected vertices cannot share a source face",
@@ -5283,7 +5446,8 @@
         "segments": 4
       }
     },
-    "example_context": "Direct example applies to a fresh box primitive size[2,2,2], cutting vertex1. Resolve IDs against current revision; prefer count-checked semantic targets in docs/examples/rounded-vertex-bevel.jsonl."
+    "example_context": "Direct example applies to a fresh box primitive size[2,2,2], cutting vertex1. Resolve IDs against current revision; prefer count-checked semantic targets in docs/examples/rounded-vertex-bevel.jsonl.",
+    "tier": "core_v2"
   },
   "offset_internal_edge_loop": {
     "selection": "3..256 distinct internal loop edges plus equally many distinct live side faces; exactly one ordinary quad side face per edge, forming one conforming planar collar",
@@ -5354,7 +5518,8 @@
         "miter_limit": 4
       }
     },
-    "example_context": "Create a fresh size-[4,4] plane, then inset_faces_individual on its sole face by distance 1. IDs describe only this deterministic fixture. The inset top edges and rim faces supply the two targets; see docs/examples/offset-internal-edge-loop.jsonl for the editable count-checked construction. New support loop is at x/y +/-1.25 and occupied area remains 16."
+    "example_context": "Create a fresh size-[4,4] plane, then inset_faces_individual on its sole face by distance 1. IDs describe only this deterministic fixture. The inset top edges and rim faces supply the two targets; see docs/examples/offset-internal-edge-loop.jsonl for the editable count-checked construction. New support loop is at x/y +/-1.25 and occupied area remains 16.",
+    "tier": "legacy"
   },
   "surface_wireframe": {
     "selection": "one complete edge-connected developable faceted surface component of ordinary convex planar unholed polygons; at most two incident normals per vertex",
@@ -5423,7 +5588,8 @@
         "thickness": 0.1
       }
     },
-    "example_context": "After a 2x2 plane on empty document (face 5). Curved count-checked program: docs/examples/surface-wireframe.jsonl."
+    "example_context": "After a 2x2 plane on empty document (face 5). Curved count-checked program: docs/examples/surface-wireframe.jsonl.",
+    "tier": "legacy"
   },
   "resample_boundary": {
     "selection": "3..64 distinct edges forming one oriented closed boundary; one explicit seed vertex included among 1..count distinct explicit pins",
@@ -5493,7 +5659,8 @@
       "dimension_relative_coordinate_bound": 100000000.0,
       "dimension_relative_rounding_error": 2e-06
     },
-    "attribute_policy": "Single-face mode retains face ID/material/shading and f64 edge-interpolates UV0/UV1/colors with finite/channel-relative error and cancellation bounds. Collar mode requires uniform material/shading, all-or-none UV1/colors, and matching shared-vertex colors; fresh triangles own unit UV0/UV1 charts, interpolate source mouth colors and preserve fixed-ring colors. Existing opposite-edge policies survive, sampled mouth edges inherit compatible source seam/crease, fresh interior edges are seams with zero crease. Retained face self-provenance; every generated collar face records complete replaced collar ancestry."
+    "attribute_policy": "Single-face mode retains face ID/material/shading and f64 edge-interpolates UV0/UV1/colors with finite/channel-relative error and cancellation bounds. Collar mode requires uniform material/shading, all-or-none UV1/colors, and matching shared-vertex colors; fresh triangles own unit UV0/UV1 charts, interpolate source mouth colors and preserve fixed-ring colors. Existing opposite-edge policies survive, sampled mouth edges inherit compatible source seam/crease, fresh interior edges are seams with zero crease. Retained face self-provenance; every generated collar face records complete replaced collar ancestry.",
+    "tier": "legacy"
   },
   "curved_bridge": {
     "selection": "Two disjoint equal closed loops of 3..64 distinct existing boundary edges; separate first/second edge targets and unique world-space vertex anchors",
@@ -5587,7 +5754,9 @@
       "dimension_relative_coordinate_bound": 100000000.0,
       "dimension_relative_rounding_error": 2e-06
     },
-    "attribute_policy": "Retain source faces/fields and endpoint policies. Each strip uses first-loop incident owner material/shading; unit generated UV0 and UV1 charts when both corresponding owners haveUV1. Optional UV1/color presence must agree across corresponding owners. Colors blend corresponding source corner values by path fraction in f64. New edges are seams; intermediate circumferential crease is maximum corresponding source crease, new longitudinal creasezero. Each generated quad records both source incident owners."
+    "attribute_policy": "Retain source faces/fields and endpoint policies. Each strip uses first-loop incident owner material/shading; unit generated UV0 and UV1 charts when both corresponding owners haveUV1. Optional UV1/color presence must agree across corresponding owners. Colors blend corresponding source corner values by path fraction in f64. New edges are seams; intermediate circumferential crease is maximum corresponding source crease, new longitudinal creasezero. Each generated quad records both source incident owners.",
+    "tier": "legacy",
+    "superseded_by": "bridge"
   },
   "custom_profile_bevel": {
     "selection": "1..64 unique connected edges on one explicit convex planar reference_face boundary; closed trivalent endpoint neighborhoods",
@@ -5672,7 +5841,9 @@
       "relative_placement_error": 1e-05
     },
     "attribute_policy": "Retained material/shading and independently affine UV0/UV1/colors stay on source charts. Generated bands use reference-face material/shading and local orthonormal metric UV0; UV1 equals UV0 when present. Generated colors equal the reference-face arithmetic corner mean. Each optional channel must be present on both incident parents or absent on both. Band boundaries are seams; split retained seam rails inherit seams; untouched edges retain metadata. Modified faces retain self-provenance; each generated band names both incident parents.",
-    "example_context": "Illustrative current-revision edge and reference-face IDs. Use named selections or count-checked program targets for replay; see docs/examples/custom-profile-bevel.jsonl."
+    "example_context": "Illustrative current-revision edge and reference-face IDs. Use named selections or count-checked program targets for replay; see docs/examples/custom-profile-bevel.jsonl.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "extrude_along_curve": {
     "selection": "3..64 distinct edges forming one connected oriented closed planar boundary; exactly one incident face per selected edge",
@@ -5797,7 +5968,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs for the four boundary edges of a 2x2 plane centered at the origin; see docs/examples/attached-curve-extrude.jsonl for editable semantic two-span construction and continuation."
+    "example_context": "Illustrative IDs for the four boundary edges of a 2x2 plane centered at the origin; see docs/examples/attached-curve-extrude.jsonl for editable semantic two-span construction and continuation.",
+    "tier": "legacy",
+    "superseded_by": "sweep"
   },
   "offset_edge_chain": {
     "selection": "1..256 distinct live edges forming one simple connected open boundary chain, exactly one incident face per edge",
@@ -5860,7 +6033,8 @@
         }
       }
     },
-    "example_context": "Illustrative fixture edge ID only: first create empty-document size-[2,2] plane, then select one boundary edge. Use named/count-checked targets for regeneration. Runnable example: docs/examples/offset-edge-chain.jsonl; guide docs/open-edge-offset.md."
+    "example_context": "Illustrative fixture edge ID only: first create empty-document size-[2,2] plane, then select one boundary edge. Use named/count-checked targets for regeneration. Runnable example: docs/examples/offset-edge-chain.jsonl; guide docs/open-edge-offset.md.",
+    "tier": "legacy"
   },
   "guided_quad_fill": {
     "selection": "8..256 distinct live edges forming one simple connected closed boundary with exactly one incident face per edge; four explicit geometric corner anchors in fill winding",
@@ -5968,7 +6142,9 @@
         "material": 9
       }
     },
-    "example_context": "Illustrative IDs only; requires an existing compatible planar aperture with 2..64 segments per side. Runnable closed enclosure program uses four segments per side: docs/examples/guided-quad-fill.jsonl; guide docs/guided-quad-fill.md. Two-segment sides have insufficient interior samples to display independent center-zero tangent controls."
+    "example_context": "Illustrative IDs only; requires an existing compatible planar aperture with 2..64 segments per side. Runnable closed enclosure program uses four segments per side: docs/examples/guided-quad-fill.jsonl; guide docs/guided-quad-fill.md. Two-segment sides have insufficient interior samples to display independent center-zero tangent controls.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "attached_loft": {
     "selection": "Two disjoint equal oriented closed boundary loops of 3..64 existing edges, each with one incident face; separate first and second targets",
@@ -6099,7 +6275,9 @@
       "total_intervals": 144,
       "generated_quads": 9216
     },
-    "attribute_policy": "Retain source faces/fields and endpoint policies. Each strip uses first-loop incident owner material/shading; unit generated UV0 and UV1 charts when both corresponding owners haveUV1. Optional UV1/color presence must agree across corresponding owners. Colors blend corresponding source corner values by uniform complete-span fraction in f64. New edges are seams; intermediate circumferential crease is maximum corresponding source crease, new longitudinal creasezero. Each generated quad records both source incident owners."
+    "attribute_policy": "Retain source faces/fields and endpoint policies. Each strip uses first-loop incident owner material/shading; unit generated UV0 and UV1 charts when both corresponding owners haveUV1. Optional UV1/color presence must agree across corresponding owners. Colors blend corresponding source corner values by uniform complete-span fraction in f64. New edges are seams; intermediate circumferential crease is maximum corresponding source crease, new longitudinal creasezero. Each generated quad records both source incident owners.",
+    "tier": "legacy",
+    "superseded_by": "loft"
   },
   "nonplanar_quad_fill": {
     "selection": "8..256 distinct live edges forming one simple connected closed boundary with exactly one incident face per edge; four explicit geometric corner anchors in fill winding",
@@ -6215,7 +6393,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs only; genuinely nonplanar saddle boundary with matching opposite counts. Runnable editable nonplanar enclosure program: docs/examples/nonplanar-quad-fill.jsonl; guide docs/nonplanar-quad-fill.md."
+    "example_context": "Illustrative IDs only; genuinely nonplanar saddle boundary with matching opposite counts. Runnable editable nonplanar enclosure program: docs/examples/nonplanar-quad-fill.jsonl; guide docs/nonplanar-quad-fill.md.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "variable_shell": {
     "selection": "1..1024 distinct faces forming complete open oriented manifold sheet components, including named logical holes and explicit curved quads",
@@ -6294,7 +6474,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs for an existing complete plane with face5 and vertex2; use docs/examples/variable-shell.jsonl for semantic count-checked targets and editable regeneration. Source-index roles sorted by source FaceId; hole roles aggregate matching names. CPU planning/validation, configured explicit recipe executor; no GPU fallback."
+    "example_context": "Illustrative IDs for an existing complete plane with face5 and vertex2; use docs/examples/variable-shell.jsonl for semantic count-checked targets and editable regeneration. Source-index roles sorted by source FaceId; hole roles aggregate matching names. CPU planning/validation, configured explicit recipe executor; no GPU fallback.",
+    "tier": "legacy",
+    "superseded_by": "shell_finish"
   },
   "angled_profile_bevel": {
     "selection": "1..64 unique connected edges on an explicit convex planar reference_face rim; closed trivalent selected-vertex neighborhoods; arbitrary bounded convex side and termination dihedrals",
@@ -6383,7 +6565,9 @@
       "maximum_miter_width_ratio": 8
     },
     "attribute_policy": "Touched retained charts must be per-face affine UV0/UV1/colors; nonaffine charts reject. Retained identity/material/shading and independently interpolated fields remain on source charts. Generated bands inherit reference-face material/shading, use individual orthonormal metric UV0 and matching UV1 when present, and constant reference-face arithmetic mean color. Each optional channel is present on both incident parents or absent on both. Generated band boundaries are seams; split retained seam rails inherit seams; incident creases reject and untouched edge metadata remains. Modified faces retain self-provenance; generated faces name both incident source faces.",
-    "example_context": "Illustrative current-revision edges/reference face; use named selections or count-checked program targets for replay. The executable docs/examples/angled-profile-bevel.jsonl constructs a box, applies a count-checked vertex shear, projects affine source UV charts, selects its angled top rim semantically and regenerates width."
+    "example_context": "Illustrative current-revision edges/reference face; use named selections or count-checked program targets for replay. The executable docs/examples/angled-profile-bevel.jsonl constructs a box, applies a count-checked vertex shear, projects affine source UV charts, selects its angled top rim semantically and regenerates width.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "variable_profile_bevel": {
     "selection": "1..64 unique connected edges on one explicit convex planar reference_face rim; positive explicit widths cover every selected-edge vertex exactly once; closed uncreased trivalent selected neighborhoods",
@@ -6501,7 +6685,9 @@
       "minimum_width_scaled_profile_feature_to_maximum_width": 1e-06
     },
     "attribute_policy": "Touched retained charts must be per-face affine UV0/UV1/colors; nonaffine charts reject. Retained identity/material/shading and independently interpolated fields remain on source charts. Generated bands inherit reference-face material/shading, use individual projected local orthonormal metric UV0 and matching UV1 when present, and constant reference-face arithmetic mean color. Each optional channel is present on both incident parents or absent on both. Generated band boundaries are seams; split retained seam rails inherit seams; incident creases reject and untouched edge metadata remains. Modified faces retain self-provenance; generated faces name both incident source faces.",
-    "example_context": "Illustrative current-revision edges/reference face/vertices; use named selections or count-checked program targets for replay. The executable docs/examples/variable-profile-bevel.jsonl constructs a box, selects the full top rim semantically, assigns separate narrow/wide vertex groups and regenerates the narrow width."
+    "example_context": "Illustrative current-revision edges/reference face/vertices; use named selections or count-checked program targets for replay. The executable docs/examples/variable-profile-bevel.jsonl constructs a box, selects the full top rim semantically, assigns separate narrow/wide vertex groups and regenerates the narrow width.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "surface_matched_bridge": {
     "selection": "two disjoint oriented open closed boundary loops, matched edge counts and geometric anchors",
@@ -6588,7 +6774,9 @@
         }
       }
     },
-    "example_context": "Illustrative current IDs only; requires compatible sloped boundary collars. Runnable semantic program in docs/examples/surface-matched-bridge.jsonl."
+    "example_context": "Illustrative current IDs only; requires compatible sloped boundary collars. Runnable semantic program in docs/examples/surface-matched-bridge.jsonl.",
+    "tier": "legacy",
+    "superseded_by": "bridge"
   },
   "surface_matched_fill": {
     "selection": "one oriented open four-sided boundary with four geometric corner anchors",
@@ -6684,7 +6872,9 @@
         }
       }
     },
-    "example_context": "Illustrative current IDs only; requires a compatible sloped four-sided apron. Runnable semantic program in docs/examples/surface-matched-fill.jsonl."
+    "example_context": "Illustrative current IDs only; requires a compatible sloped four-sided apron. Runnable semantic program in docs/examples/surface-matched-fill.jsonl.",
+    "tier": "legacy",
+    "superseded_by": "cap_boundary_region"
   },
   "quad_shell": {
     "selection": "1..1024 distinct four-corner faces without holes, forming one complete connected open oriented manifold sheet",
@@ -6755,7 +6945,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs only; docs/examples/quad-shell.jsonl is a runnable count-checked editable program. Source budgets and conservative internal triangle audit bounds inherited from variable_shell; CPU planning/validation, configured recipe executor, no GPU fallback."
+    "example_context": "Illustrative IDs only; docs/examples/quad-shell.jsonl is a runnable count-checked editable program. Source budgets and conservative internal triangle audit bounds inherited from variable_shell; CPU planning/validation, configured recipe executor, no GPU fallback.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "branch_surface": {
     "selection": "Three pairwise vertex-disjoint open closed boundary loops, equal even N=4..64 edges; first/second/third separate targets",
@@ -6901,7 +7093,8 @@
         }
       }
     },
-    "example_context": "Illustrative IDs only for three four-edge uncapped tube ports; docs/examples/branch-surface.jsonl creates the source with semantic count-checked ports and scalar regeneration. Authored junction paths, not automatic fitting. CPU topology planning/validation with configured recipe executor; no GPU fallback."
+    "example_context": "Illustrative IDs only for three four-edge uncapped tube ports; docs/examples/branch-surface.jsonl creates the source with semantic count-checked ports and scalar regeneration. Authored junction paths, not automatic fitting. CPU topology planning/validation with configured recipe executor; no GPU fallback.",
+    "tier": "legacy"
   },
   "tapered_profile_bevel": {
     "selection": "1..64 unique edges on one open convex planar reference-face rim chain; nonnegative widths exactly cover endpoints, zeros only at chain ends",
@@ -7002,7 +7195,9 @@
       "minimum_width_scaled_profile_feature_to_maximum_width": 1e-06
     },
     "attribute_policy": "Touched retained charts must be per-face affine UV0/UV1/colors; nonaffine charts reject. Retained identity/material/shading and independently interpolated fields remain on source charts. Generated bands inherit reference-face material/shading, use individual projected local orthonormal metric UV0 and matching UV1 when present, and constant reference-face arithmetic mean color. Each optional channel is present on both incident parents or absent on both. Generated band boundaries are seams; split retained seam rails inherit seams; incident creases reject and untouched edge metadata remains. Modified faces retain self-provenance; generated faces name both incident source faces.",
-    "example_context": "Illustrative IDs only; see docs/examples/tapered-profile-bevel.jsonl for a semantic editable open-chain example."
+    "example_context": "Illustrative IDs only; see docs/examples/tapered-profile-bevel.jsonl for a semantic editable open-chain example.",
+    "tier": "legacy",
+    "superseded_by": "connected_bevel"
   },
   "quad_transition_bridge": {
     "selection": "Two disjoint oriented boundary loops in an exact 2:1 count ratio; even coarse count4..32, fine8..64; unique geometric anchors",
@@ -7084,7 +7279,9 @@
         "anchor_tolerance": 0.01
       }
     },
-    "example_context": "Illustrative source boundary IDs; docs/examples/quad-transition-bridge.jsonl is runnable with semantic targets."
+    "example_context": "Illustrative source boundary IDs; docs/examples/quad-transition-bridge.jsonl is runnable with semantic targets.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_resample_boundary": {
     "selection": "One regular one-quad-per-mouth-edge collar with a planar closed mouth and fixed disjoint opposite ring; one seed included among explicit pins",
@@ -7154,7 +7351,9 @@
         "count": 8
       }
     },
-    "example_context": "Illustrative collar IDs only; use docs/examples/quad-resample-boundary.jsonl."
+    "example_context": "Illustrative collar IDs only; use docs/examples/quad-resample-boundary.jsonl.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "offset_surface_edge_loop": {
     "selection": "3..256 distinct internal loop edges and equally many distinct quad side faces forming one compatible faceted collar",
@@ -7225,7 +7424,8 @@
         "miter_limit": 4
       }
     },
-    "example_context": "Illustrative internal collar IDs; docs/examples/surface-support-loop.jsonl supplies a runnable curved collar program."
+    "example_context": "Illustrative internal collar IDs; docs/examples/surface-support-loop.jsonl supplies a runnable curved collar program.",
+    "tier": "legacy"
   },
   "character_shape": {
     "selection": "1..4096 distinct vertices; separate selected seed/pin/mask vertex groups",
@@ -7296,7 +7496,9 @@
       "pinned",
       "influenced",
       "quantized"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "quad_rotate_edge": {
     "selection": "Exactly one internal unprotected edge between two compatible quads",
@@ -7316,7 +7518,9 @@
       "faces"
     ],
     "attribute_policy": "Reorders exact source vertex-corner channels; interior interpolation may change. Retains outer edge metadata; new internal edge is unprotected.",
-    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "retopo_draw_quad": {
     "selection": "Four authored points and explicit reference mesh/face subset",
@@ -7451,7 +7655,9 @@
       "faces"
     ],
     "attribute_policy": "Fresh unit quad UV0; explicit material, no implicit optional-channel transfer from reference.",
-    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay.",
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "retopo_extrude_quad": {
     "selection": "Exactly one open boundary edge; two authored projected frontier points",
@@ -7575,7 +7781,9 @@
       "faces"
     ],
     "attribute_policy": "Retains source fields and copies source edge endpoint channels into generated strip; material/shading inherit owner. See feature guide for generated UV chart policy.",
-    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay.",
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "retopo_relax": {
     "selection": "Selected vertices and an explicit reference surface snapshot",
@@ -7694,7 +7902,9 @@
       "faces"
     ],
     "attribute_policy": "Exact corner fields and edge policies retained; geometry change can stretch charts. Candidate validation rejects collapsed or intersecting geometry.",
-    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay.",
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "retopo_strip": {
     "face_roles": [
@@ -7845,7 +8055,9 @@
     "vertex_roles": [
       "source",
       "projected"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "retopo_bridge": {
     "face_roles": [
@@ -8005,7 +8217,9 @@
     "vertex_roles": [
       "inserted",
       "projected"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "retopo_patch": {
     "face_roles": [
@@ -8193,7 +8407,9 @@
     "vertex_roles": [
       "interior",
       "projected"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "remesh_triangles": {
     "face_roles": [
@@ -8327,7 +8543,9 @@
       "inserted",
       "moved",
       "pinned"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "surface_trace": {
     "native_capability": "anatomy_modeling_tools_v1",
@@ -8380,7 +8598,9 @@
           "mark_seam": true
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "curve_sculpt": {
     "native_capability": "anatomy_modeling_tools_v1",
@@ -8450,7 +8670,9 @@
           "symmetry": null
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "arap_deform": {
     "native_capability": "anatomy_modeling_tools_v1",
@@ -8526,7 +8748,9 @@
           "tolerance": 0.0001
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "quad_junction": {
     "native_capability": "anatomy_modeling_tools_v1",
@@ -8634,7 +8858,9 @@
           "reference": null
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "surface_offset_band": {
     "native_capability": "facial_modeling_tools_v1",
@@ -8725,7 +8951,9 @@
           "mark_seam": true
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "irregular_quad_fill": {
     "native_capability": "facial_modeling_tools_v1",
@@ -8838,7 +9066,9 @@
           41
         ]
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "remesh_density": {
     "face_roles": [
@@ -8988,7 +9218,9 @@
       "inserted",
       "moved",
       "pinned"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "volume_arap": {
     "native_capability": "facial_modeling_tools_v1",
@@ -9072,7 +9304,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "character_retopo"
   },
   "quad_patch_replace": {
     "native_capability": "subdivision_topology_tools_v1",
@@ -9128,7 +9362,9 @@
           "max_distance": 0.02
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_inset_band": {
     "native_capability": "subdivision_topology_tools_v1",
@@ -9176,7 +9412,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_strip_remove": {
     "native_capability": "subdivision_topology_tools_v1",
@@ -9216,7 +9454,9 @@
           "max_surface_error": 0.01
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_region_inset": {
     "native_capability": "quad_region_inset_v1",
@@ -9303,7 +9543,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "extrude_curved_region": {
     "native_capability": "curved_region_extrusion_v1",
@@ -9404,7 +9646,9 @@
         }
       }
     },
-    "example_context": "Direct example on a fresh size [2,2,2] box, upward face 10; resolve current IDs for other meshes. Curved multi-face examples use count-checked semantic queries."
+    "example_context": "Direct example on a fresh size [2,2,2] box, upward face 10; resolve current IDs for other meshes. Curved multi-face examples use count-checked semantic queries.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "fit_loop_curve": {
     "constraints": [
@@ -9531,7 +9775,9 @@
         "strength": 1
       }
     },
-    "example_context": "Create a size-[2,2] plane. Fixture IDs only; prefer named/count-checked edge outputs. See docs/fit-loop-curve.md."
+    "example_context": "Create a size-[2,2] plane. Fixture IDs only; prefer named/count-checked edge outputs. See docs/fit-loop-curve.md.",
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "inset_curved_region": {
     "native_capability": "inset_curved_region_v1",
@@ -9613,7 +9859,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "extrude_normal_region": {
     "native_capability": "extrude_normal_region_v1",
@@ -9685,7 +9933,9 @@
         }
       }
     },
-    "example_context": "Direct example on upward face 10 of a fresh size [2,2,2] box. For curved surfaces resolve current named/count-checked face targets; see docs/examples/extrude-normal-region.jsonl."
+    "example_context": "Direct example on upward face 10 of a fresh size [2,2,2] box. For curved surfaces resolve current named/count-checked face targets; see docs/examples/extrude-normal-region.jsonl.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "fit_patch_boundary": {
     "constraints": [
@@ -9806,7 +10056,9 @@
         }
       }
     },
-    "example_context": "Direct shape on a size [2,2] plane with its quad explicitly marked ZeroTwo; resolve current face IDs. See runnable scalar patch example for a four-face cap and parameter regeneration."
+    "example_context": "Direct shape on a size [2,2] plane with its quad explicitly marked ZeroTwo; resolve current face IDs. See runnable scalar patch example for a four-face cap and parameter regeneration.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "solved_quad_junction": {
     "native_capability": "solved_quad_junction_v1",
@@ -9868,7 +10120,9 @@
           "tolerance": 1e-05
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "fit_edge_chain": {
     "constraints": [
@@ -9984,7 +10238,9 @@
         "strength": 1
       }
     },
-    "example_context": "Subdivide a size-[2,2] plane into four quads and select its two bottom boundary edges. Fixture IDs only; prefer count-checked targets. See docs/fit-edge-chain.md."
+    "example_context": "Subdivide a size-[2,2] plane into four quads and select its two bottom boundary edges. Fixture IDs only; prefer count-checked targets. See docs/fit-edge-chain.md.",
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "partial_quad_strip_remove": {
     "native_capability": "partial_quad_strip_remove_v1",
@@ -10263,7 +10519,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "solved_partial_quad_strip_remove": {
     "native_capability": "solved_partial_quad_strip_remove_v1",
@@ -10352,7 +10610,9 @@
           "max_distance": 0.1
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_pole_relocate": {
     "selection": "Exactly one oriented internal edge; rotation 1 or 2 selects the new diagonal.",
@@ -10383,7 +10643,9 @@
         "max_distance": 0.01
       }
     },
-    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "partial_quad_strip_insert": {
     "native_capability": "partial_quad_strip_insert_v1",
@@ -10506,7 +10768,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "solved_partial_quad_strip_insert": {
     "native_capability": "partial_quad_strip_insert_v1",
@@ -10555,7 +10819,9 @@
           "max_distance": 0.1
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_pole_route": {
     "selection": "Exactly one seed edge; 2..16 ordered explicit endpoint-anchor steps.",
@@ -10623,7 +10889,9 @@
         }
       }
     },
-    "example_context": "Illustrative seed ID is revision-scoped. Runnable example uses count-checked geometric selection and scalar program controls."
+    "example_context": "Illustrative seed ID is revision-scoped. Runnable example uses count-checked geometric selection and scalar program controls.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "solved_quad_strip_insert": {
     "native_capability": "quad_support_rows_v1",
@@ -10680,7 +10948,9 @@
           "max_distance": 0.1
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "profile_quad_row": {
     "native_capability": "quad_support_rows_v1",
@@ -10798,7 +11068,9 @@
           "max_distance": 0.1
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "subdivision_patch_fair": {
     "native_capability": "subdivision_patch_fair_v1",
@@ -10853,7 +11125,9 @@
           "max_displacement": 0.5
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_surface_handles": {
     "native_capability": "subdivision_surface_control_v1",
@@ -10918,7 +11192,9 @@
           "max_error": 0.01
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_contour_fit": {
     "native_capability": "subdivision_surface_control_v1",
@@ -10995,7 +11271,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_patch_fit": {
     "native_capability": "subdivision_surface_control_v1",
@@ -11150,7 +11428,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_directional_handles": {
     "native_capability": "subdivision_form_controls_v1",
@@ -11216,7 +11496,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_frame_fit": {
     "native_capability": "subdivision_form_controls_v1",
@@ -11295,7 +11577,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_view_contour_fit": {
     "native_capability": "subdivision_form_controls_v1",
@@ -11388,7 +11672,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_joint_fit": {
     "native_capability": "subdivision_constrained_form_v1",
@@ -11586,7 +11872,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_constrained_fair": {
     "native_capability": "subdivision_constrained_form_v1",
@@ -11672,7 +11960,9 @@
           "min_bending_reduction": 0.0
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_curve_brush": {
     "native_capability": "subdivision_constrained_form_v1",
@@ -11798,7 +12088,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "subdivision_contour_spacing": {
     "native_capability": "subdivision_constrained_form_v1",
@@ -11906,7 +12198,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "adaptive_quad_bridge": {
     "selection": "Two disjoint oriented open boundary loops, each 4..64 edges; same parity and larger count at most twice the smaller",
@@ -12001,7 +12295,9 @@
       }
     },
     "example_context": "Illustrative revision-scoped boundary IDs; docs/examples/flexible-quad-connections.jsonl uses semantic count-checked targets.",
-    "native_capability": "flexible_quad_connections_v1"
+    "native_capability": "flexible_quad_connections_v1",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "guided_irregular_quad_fill": {
     "native_capability": "flexible_quad_connections_v1",
@@ -12089,7 +12385,9 @@
       "result_vertices": 16384,
       "source_edges": 32768,
       "source_triangles": 16384
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "inset_surface_region": {
     "native_capability": "curved_modeling_tools_v1",
@@ -12172,7 +12470,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "bevel_quad_chain": {
     "native_capability": "curved_modeling_tools_v1",
@@ -12256,7 +12556,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "bevel_quad_chain_controlled": {
     "native_capability": "controlled_curved_bevels_v1",
@@ -12360,7 +12662,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "bevel_quad_corner": {
     "native_capability": "controlled_curved_bevels_v1",
@@ -12447,7 +12751,9 @@
           "junction": "miter"
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "bevel_quad_chains_connected": {
     "native_capability": "connected_curved_bevels_v1",
@@ -12536,7 +12842,9 @@
           "junction": "miter"
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "bevel_quad_chain_terminated": {
     "native_capability": "connected_curved_bevels_v1",
@@ -12641,7 +12949,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "insert_quad_chain_stations": {
     "native_capability": "connected_curved_bevels_v1",
@@ -12700,7 +13010,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "bevel_quad_route": {
     "native_capability": "quad_bevel_routes_v1",
@@ -12811,7 +13123,9 @@
           "corner_bias": 0
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_detail_graph": {
     "native_capability": "quad_detail_junctions_v1",
@@ -12891,7 +13205,9 @@
           "max_displacement": 0.3
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_profile_graph": {
     "native_capability": "quad_profile_graphs_v1",
@@ -12984,7 +13300,9 @@
       "mouths",
       "profile_N",
       "support_N"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_profile_network": {
     "native_capability": "quad_profile_networks_v1",
@@ -13094,7 +13412,9 @@
       "profile_N",
       "mouths",
       "support_N"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_profile_network_refined": {
     "native_capability": "profile_transition_controls_v1",
@@ -13225,7 +13545,9 @@
       "support_N",
       "floor_collar",
       "shoulder_collar"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "subdivision_crease_fair": {
     "native_capability": "profile_transition_controls_v1",
@@ -13283,7 +13605,9 @@
           "max_displacement": 0.5
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "quad_profile_network_curved": {
     "native_capability": "curved_profile_sections_v1",
@@ -13422,7 +13746,9 @@
       "profile_N",
       "floor_collar",
       "shoulder_collar"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_profile_network_blended": {
     "native_capability": "modeling_composition_v1",
@@ -13559,7 +13885,9 @@
       "profile_N",
       "floor_collar",
       "shoulder_collar"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "directional_quad_shell": {
     "selection": "One complete connected open quad sheet and a finite nonzero authored direction with positive dot against every deterministic source triangle normal.",
@@ -13622,7 +13950,9 @@
       }
     },
     "example_context": "Illustrative IDs only; docs/examples/modeling-composition.jsonl is a runnable count-checked editable program. Source budgets and conservative internal triangle audit bounds inherited from variable_shell; CPU planning/validation, configured recipe executor, no GPU fallback.",
-    "native_capability": "modeling_composition_v1"
+    "native_capability": "modeling_composition_v1",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "quad_profile_network_extended": {
     "native_capability": "flexible_profile_networks_v1",
@@ -13797,7 +14127,9 @@
       "boundary",
       "mouths",
       "support_N"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "surface_profile_network": {
     "native_capability": "surface_profile_networks_v1",
@@ -13983,7 +14315,9 @@
       "boundary",
       "mouths",
       "support_N"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "surface_profile_paths": {
     "native_capability": "surface_profile_paths_v1",
@@ -14137,7 +14471,9 @@
           "max_source_deviation": 0.125
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "surface_profile_paths_finished": {
     "native_capability": "authored_path_finishing_v1",
@@ -14340,7 +14676,9 @@
           "outlets": []
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "generated_pole_patch": {
     "selection": "One consistently oriented quad disk with 1..64 faces and one even 16..64-vertex boundary",
@@ -14408,7 +14746,9 @@
         }
       }
     },
-    "example_context": "Illustrative revision-scoped face IDs; requires an existing compatible sixteen-face quad disk with a suitable fixed boundary."
+    "example_context": "Illustrative revision-scoped face IDs; requires an existing compatible sixteen-face quad disk with a suitable fixed boundary.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "controlled_shoulder_transition": {
     "selection": "Two disjoint oriented open boundary edge loops, each4..64 edges, same parity, larger count at most twice smaller",
@@ -14477,7 +14817,9 @@
         }
       }
     },
-    "example_context": "Illustrative revision-scoped boundary edge IDs; both loops must already be exposed and consistently oriented."
+    "example_context": "Illustrative revision-scoped boundary edge IDs; both loops must already be exposed and consistently oriented.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "tangent_junction_patch": {
     "selection": "One connected consistently oriented quad disk, 1..64 faces, even16..64-vertex boundary; exterior owner across each edge unless explicitly allowing an original sheet boundary",
@@ -14593,7 +14935,9 @@
         }
       }
     },
-    "example_context": "Illustrative revision-scoped face IDs and recipe-local stations; requires an existing compatible disk and exterior tangent fields."
+    "example_context": "Illustrative revision-scoped face IDs and recipe-local stations; requires an existing compatible disk and exterior tangent fields.",
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "boundary_row_control": {
     "selection": "One connected oriented explicit-diagonal quad disk, 1..64 distinct faces and at most81 patch vertices; optional separately resolved vertex pins.",
@@ -14671,7 +15015,9 @@
           "allow_sheet_boundary": true
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "profile_junction_patch": {
     "selection": "One oriented connected quad disk of 1..256 distinct faces with a complete interior ten-quad star and a bounded interior core.",
@@ -14752,7 +15098,9 @@
           "position_guides": []
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "boundary_blending_rows": {
     "selection": "One anchored connected 1..64 quad disk with at most 81 patch vertices and complete connected inward quad strips; optional distinct patch vertex pins.",
@@ -14844,7 +15192,9 @@
           "allow_sheet_boundary": true
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "dimensional_profile_junction": {
     "selection": "One connected oriented 1..256 quad full-profile disk with an even six-to-sixteen-quad center star, a complete strictly interior collar and three or four disjoint incoming sections.",
@@ -14937,7 +15287,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "quad_networks"
   },
   "subdivision_surface_fit": {
     "selection": "Precise polygon document only: one connected oriented disk of 4..256 represented quads, at most 324 selected vertices, with at least one unpinned interior control.",
@@ -15006,7 +15358,9 @@
           "bending_weight": 0.001
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "subdivision_fit"
   },
   "profile_offset_joined": {
     "selection": "exactly one isolated ordinary CCW XY profile face",
@@ -15036,7 +15390,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs only; resolve a current exactly-one-face selection."
+    "example_context": "Illustrative IDs only; resolve a current exactly-one-face selection.",
+    "tier": "legacy",
+    "superseded_by": "profile_offset"
   },
   "profile_offset_band": {
     "selection": "exactly one isolated ordinary CCW XY profile face",
@@ -15069,7 +15425,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs only; resolve a current exactly-one-face selection."
+    "example_context": "Illustrative IDs only; resolve a current exactly-one-face selection.",
+    "tier": "legacy",
+    "superseded_by": "profile_offset"
   },
   "profile_extrude_draft": {
     "selection": "exactly one isolated ordinary CCW XY face at z=0; concave outer ring and CW holes supported",
@@ -15108,7 +15466,9 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes."
+    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes.",
+    "tier": "legacy",
+    "superseded_by": "extrude_profile"
   },
   "profile_extrude_stepped": {
     "selection": "exactly one isolated ordinary CCW XY face at z=0; concave outer ring and CW holes supported",
@@ -15155,7 +15515,9 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes."
+    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes.",
+    "tier": "legacy",
+    "superseded_by": "extrude_profile"
   },
   "profile_hollow": {
     "selection": "exactly one isolated ordinary CCW XY face at z=0; concave outer ring and CW holes supported",
@@ -15206,7 +15568,9 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes."
+    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes.",
+    "tier": "legacy",
+    "superseded_by": "shell_finish"
   },
   "terrain_strip": {
     "selection": "1..2048 unique upward-facing source faces forming single-valued XY terrain",
@@ -15250,7 +15614,9 @@
       }
     },
     "example_context": "Illustrative IDs only; select a count-checked upward terrain surface.",
-    "native_capability": "terrain_modeling_v1"
+    "native_capability": "terrain_modeling_v1",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "terrain_grade": {
     "selection": "1..2048 unique triangle faces forming a connected oriented single-valued upward terrain disk",
@@ -15323,7 +15689,9 @@
     },
     "native_capability": "site_modeling_v1",
     "example_context": "Illustrative IDs only; resolve count-checked current terrain faces before planning.",
-    "attribute_policy": "Selected triangle corner UV0, UV1 and colors interpolate barycentrically; material and shading inherit the parent face. Split authored seam/crease edges retain their source ancestry. Unselected neighboring faces may be conformed at cuts while preserving source coordinates and interpolated channels."
+    "attribute_policy": "Selected triangle corner UV0, UV1 and colors interpolate barycentrically; material and shading inherit the parent face. Split authored seam/crease edges retain their source ancestry. Unselected neighboring faces may be conformed at cuts while preserving source coordinates and interpolated channels.",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "terrain_footprint": {
     "selection": "1..2048 unique triangle faces on a single-valued upward terrain surface",
@@ -15379,7 +15747,9 @@
     },
     "native_capability": "site_modeling_v1",
     "example_context": "Illustrative IDs only; resolve count-checked current terrain faces before planning.",
-    "attribute_policy": "New skins use explicit material and inherit parent terrain shading, barycentrically interpolated UV0, UV1 and colors. Side walls use explicit material, flat shading and unit quad UV0 charts; optional UV1/colors are absent on new side walls. Existing source attributes are unchanged."
+    "attribute_policy": "New skins use explicit material and inherit parent terrain shading, barycentrically interpolated UV0, UV1 and colors. Side walls use explicit material, flat shading and unit quad UV0 charts; optional UV1/colors are absent on new side walls. Existing source attributes are unchanged.",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "terrain_network": {
     "selection": "1..2048 unique single-valued upward terrain faces",
@@ -15453,7 +15823,9 @@
     },
     "native_capability": "site_modeling_v1",
     "example_context": "Illustrative IDs only; resolve count-checked current terrain faces before planning.",
-    "attribute_policy": "Appends independent new material-0 geometry with flat shading, generated world-XY UV0 on top/bottom and unit side charts; no source UV1/colors are copied onto generated faces. All existing source coordinates, topology and attributes are preserved."
+    "attribute_policy": "Appends independent new material-0 geometry with flat shading, generated world-XY UV0 on top/bottom and unit side charts; no source UV1/colors are copied onto generated faces. All existing source coordinates, topology and attributes are preserved.",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "terrain_corridor": {
     "selection": "1..2048 unique single-valued upward terrain faces",
@@ -15535,7 +15907,9 @@
         }
       }
     },
-    "example_context": "Illustrative source IDs only; use count-checked current named top terrain faces."
+    "example_context": "Illustrative source IDs only; use count-checked current named top terrain faces.",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "terrain_earthwork": {
     "selection": "1..2048 unique single-valued upward terrain faces",
@@ -15641,7 +16015,9 @@
         }
       }
     },
-    "example_context": "Illustrative source IDs only; use count-checked current named top terrain faces."
+    "example_context": "Illustrative source IDs only; use count-checked current named top terrain faces.",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "retaining_wall": {
     "selection": "1..2048 unique single-valued upward terrain triangle faces without holes",
@@ -15689,7 +16065,9 @@
         }
       }
     },
-    "example_context": "Illustrative source IDs only; resolve count-checked current terrain faces. The independent solid is staged +5 in Z to avoid coincident terrain contact; apply explicit placement when composing assemblies."
+    "example_context": "Illustrative source IDs only; resolve count-checked current terrain faces. The independent solid is staged +5 in Z to avoid coincident terrain contact; apply explicit placement when composing assemblies.",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "stairs": {
     "selection": "none; independent construction",
@@ -15733,7 +16111,9 @@
         }
       }
     },
-    "example_context": "Independent construction; no face selection or generated source IDs are required."
+    "example_context": "Independent construction; no face selection or generated source IDs are required.",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "wall_path": {
     "selection": "none; independent construction",
@@ -15830,7 +16210,9 @@
         }
       }
     },
-    "example_context": "Independent program action {kind,params}; no selection wrapper. Named output roles are revision-scoped."
+    "example_context": "Independent program action {kind,params}; no selection wrapper. Named output roles are revision-scoped.",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "building_roof": {
     "selection": "none; independent construction",
@@ -15877,7 +16259,9 @@
       "ridges",
       "valleys",
       "eaves"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "stair_flights": {
     "selection": "none; independent construction",
@@ -15926,7 +16310,9 @@
         }
       }
     },
-    "example_context": "Independent program action {kind,params}; no selection wrapper. Named output roles are revision-scoped."
+    "example_context": "Independent program action {kind,params}; no selection wrapper. Named output roles are revision-scoped.",
+    "tier": "domain_pack",
+    "pack": "site_building"
   },
   "leaf_blade": {
     "selection": "none; independent constructor",
@@ -15989,7 +16375,9 @@
         }
       }
     },
-    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal."
+    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal.",
+    "tier": "domain_pack",
+    "pack": "vegetation"
   },
   "frond": {
     "selection": "none; independent constructor",
@@ -16045,7 +16433,9 @@
         }
       }
     },
-    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal."
+    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal.",
+    "tier": "domain_pack",
+    "pack": "vegetation"
   },
   "root_flare": {
     "selection": "none; independent constructor",
@@ -16109,7 +16499,9 @@
     "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal.",
     "edge_roles": [
       "collar"
-    ]
+    ],
+    "tier": "domain_pack",
+    "pack": "vegetation"
   },
   "branch_network": {
     "selection": "none; independent constructor",
@@ -16225,7 +16617,9 @@
         }
       }
     },
-    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal."
+    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal.",
+    "tier": "domain_pack",
+    "pack": "vegetation"
   },
   "branch_graph": {
     "selection": "none; independent constructor",
@@ -16565,7 +16959,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "vegetation"
   },
   "shaped_leaf": {
     "selection": "none; independent constructor",
@@ -16656,7 +17052,9 @@
           "material": 7
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "vegetation"
   },
   "plant_rosette": {
     "selection": "none; independent constructor",
@@ -16723,7 +17121,9 @@
           "material": 8
         }
       }
-    }
+    },
+    "tier": "domain_pack",
+    "pack": "vegetation"
   },
   "closed_curve_sweep": {
     "selection": "appending owned profile constructor; no selection wrapper",
@@ -16789,7 +17189,9 @@
         "material": 0
       }
     },
-    "example_context": "Standalone appending constructor; valid on an empty mesh."
+    "example_context": "Standalone appending constructor; valid on an empty mesh.",
+    "tier": "legacy",
+    "superseded_by": "sweep"
   },
   "open_path_sweep": {
     "selection": "appending owned profile constructor; no selection wrapper",
@@ -16855,7 +17257,9 @@
       "end_tangent": "optional XYZ direction; ordinary direct and selection requests use represented f32",
       "native_capability_when_present": "sampled_open_sweep_tangents_v1",
       "program_form": "sweep_path_resources action for named sampled paths; edit kind sweep for an existing profile face"
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "sweep"
   },
   "path_deform": {
     "selection": "count-checked complete face components; at most65536 selected faces",
@@ -16922,7 +17326,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs; select every face in complete components wholly inside the source longitudinal domain."
+    "example_context": "Illustrative IDs; select every face in complete components wholly inside the source longitudinal domain.",
+    "tier": "legacy",
+    "superseded_by": "deform"
   },
   "profile_transition": {
     "selection": "appending constructor; no selection wrapper",
@@ -17042,7 +17448,9 @@
         "material": 0
       }
     },
-    "example_context": "Standalone bounded constructor, valid on an empty mesh."
+    "example_context": "Standalone bounded constructor, valid on an empty mesh.",
+    "tier": "legacy",
+    "superseded_by": "loft"
   },
   "path_loft": {
     "selection": "appending constructor; no selection wrapper",
@@ -17156,7 +17564,9 @@
         "material": 0
       }
     },
-    "example_context": "Standalone bounded constructor, valid on an empty mesh."
+    "example_context": "Standalone bounded constructor, valid on an empty mesh.",
+    "tier": "legacy",
+    "superseded_by": "loft"
   },
   "two_rail_sweep": {
     "selection": "appending open sheet constructor; no selection wrapper",
@@ -17240,7 +17650,9 @@
         }
       }
     },
-    "example_context": "Standalone bounded open sheet; valid on an empty mesh."
+    "example_context": "Standalone bounded open sheet; valid on an empty mesh.",
+    "tier": "legacy",
+    "superseded_by": "sweep"
   },
   "open_section_sweep": {
     "selection": "appending open sheet constructor; no selection wrapper",
@@ -17311,7 +17723,9 @@
         }
       }
     },
-    "example_context": "Standalone bounded open sheet; valid on an empty mesh."
+    "example_context": "Standalone bounded open sheet; valid on an empty mesh.",
+    "tier": "legacy",
+    "superseded_by": "sweep"
   },
   "variable_open_sweep": {
     "selection": "appending open sheet constructor; no selection wrapper",
@@ -17394,7 +17808,9 @@
         }
       }
     },
-    "example_context": "Standalone bounded open sheet; valid on an empty mesh."
+    "example_context": "Standalone bounded open sheet; valid on an empty mesh.",
+    "tier": "legacy",
+    "superseded_by": "sweep"
   },
   "attached_chain_loft": {
     "selection": "Two vertex-disjoint equal open boundary chains of 1..64 edges, each edge having one incident face; separate first and second targets",
@@ -17439,7 +17855,9 @@
         }
       }
     },
-    "example_context": "Illustrative IDs only; select two compatible disjoint current open boundary chains with count-checked named targets."
+    "example_context": "Illustrative IDs only; select two compatible disjoint current open boundary chains with count-checked named targets.",
+    "tier": "legacy",
+    "superseded_by": "loft"
   },
   "collapse_edge_to": {
     "selection": "exactly one existing edge; endpoint target resolves a separate singleton vertex",
@@ -17483,7 +17901,8 @@
         "max_displacement": 0.5
       }
     },
-    "example_context": "Illustrative current IDs only: vertex must be one of the selected edge endpoints. Use named/count-checked semantic targets."
+    "example_context": "Illustrative current IDs only: vertex must be one of the selected edge endpoints. Use named/count-checked semantic targets.",
+    "tier": "core_v2"
   },
   "rotate_triangle_edge": {
     "selection": "exactly one edge shared by exactly two consistently oriented triangular faces",
@@ -17520,7 +17939,8 @@
         "max_normal_angle_degrees": 15
       }
     },
-    "example_context": "Illustrative current edge ID only: requires a compatible two-triangle patch and explicit shape-change bounds."
+    "example_context": "Illustrative current edge ID only: requires a compatible two-triangle patch and explicit shape-change bounds.",
+    "tier": "legacy"
   },
   "indexed_surface": {
     "search_terms": [
@@ -17609,7 +18029,9 @@
           "material": 0
         }
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "sampled_surface"
   },
   "edge_path_sweep": {
     "native_capability": "edge_path_sweep_v1",
@@ -17690,7 +18112,9 @@
           "material": 3
         }
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "sweep"
   },
   "mirror_weld": {
     "native_capability": "mirror_weld_v1",
@@ -17746,7 +18170,8 @@
           "side": "positive"
         }
       }
-    }
+    },
+    "tier": "core_v2"
   },
   "cap_boundary_region": {
     "native_capability": "cap_boundary_region_v1",
@@ -17804,7 +18229,8 @@
         }
       }
     },
-    "example_context": "Illustrative current-revision edge IDs only. Requires compatible disjoint coplanar outer/inner free boundary loops; use docs/examples/cap-boundary-region/program.json for a count-checked editable two-port housing."
+    "example_context": "Illustrative current-revision edge IDs only. Requires compatible disjoint coplanar outer/inner free boundary loops; use docs/examples/cap-boundary-region/program.json for a count-checked editable two-port housing.",
+    "tier": "core_v2"
   },
   "stitch_boundary_loops": {
     "native_capability": "stitch_boundary_loops_v1",
@@ -17860,7 +18286,8 @@
         }
       }
     },
-    "example_context": "Illustrative current-revision IDs only. Requires compatible separate free rims; use docs/examples/stitch-boundary-loops/program.json for semantic anchors and an editable asymmetric fine-collar attachment."
+    "example_context": "Illustrative current-revision IDs only. Requires compatible separate free rims; use docs/examples/stitch-boundary-loops/program.json for semantic anchors and an editable asymmetric fine-collar attachment.",
+    "tier": "core_v2"
   },
   "plane_trim": {
     "native_capability": "plane_trim_v1",
@@ -17929,7 +18356,8 @@
         }
       }
     },
-    "example_context": "Illustrative current-revision faces only; requires complete compatible closed triangle/quad source components. Use docs/examples/plane-trim/program.json for a declared-quad attributed through-port housing and editable f64 plane."
+    "example_context": "Illustrative current-revision faces only; requires complete compatible closed triangle/quad source components. Use docs/examples/plane-trim/program.json for a declared-quad attributed through-port housing and editable f64 plane.",
+    "tier": "core_v2"
   },
   "extrude_section": {
     "native_capability": "extrude_section_v1",
@@ -18023,7 +18451,9 @@
           "max_rounding_error": 0
         }
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "extrude_profile"
   },
   "shell_holed_sheet": {
     "native_capability": "shell_holed_sheet_v1",
@@ -18099,7 +18529,9 @@
           }
         }
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "shell_finish"
   },
   "parting_cut": {
     "native_capability": "parting_cut_v1",
@@ -18191,7 +18623,8 @@
           "max_rounding_error": 0
         }
       }
-    }
+    },
+    "tier": "core_v2"
   },
   "extrude_perforated_region": {
     "native_capability": "extrude_perforated_region_v1",
@@ -18372,7 +18805,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "extrude"
   },
   "inset_perforated_surface_region": {
     "native_capability": "inset_perforated_surface_region_v1",
@@ -18607,7 +19042,9 @@
           ]
         }
       }
-    }
+    },
+    "tier": "legacy",
+    "superseded_by": "inset"
   },
   "attributed_boolean_solid": {
     "selection": "whole closed outward source and operand",
@@ -18956,7 +19393,8 @@
       "painted cutter",
       "varying UV1 solid difference"
     ],
-    "program_action": "attributed_boolean_body"
+    "program_action": "attributed_boolean_body",
+    "tier": "legacy"
   },
   "copy_face_region": {
     "native_capability": "copy_face_region_v1",
@@ -19033,6 +19471,7 @@
       "max_selected_face_corners": 64,
       "dimension_relative_coordinate_bound": 100000000.0,
       "dimension_relative_rounding_error": 2e-06
-    }
+    },
+    "tier": "core_v2"
   }
 }

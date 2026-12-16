@@ -4,7 +4,7 @@
 use crate::{FaceId, ModelError, PolyMesh, VertexId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use num_traits::ToPrimitive;
+use num_traits::{Signed, ToPrimitive, Zero};
 use serde::{Deserialize, Serialize};
 pub const MAX_TRIANGLES: usize = 1_000_000;
 pub const MAX_PAIRS: usize = 2_000_000;
@@ -110,62 +110,34 @@ struct Node {
 pub struct SpatialIndex {
     triangles: Vec<Triangle>,
     order: Vec<usize>,
+    leaf_bounds: Vec<Bounds>,
     nodes: Vec<Node>,
     root: Option<usize>,
+    represented_exact: bool,
 }
 impl SpatialIndex {
-    pub fn new(mesh: &PolyMesh) -> Result<Self, ModelError> {
-        let estimate = mesh
-            .faces
-            .values()
-            .try_fold(0usize, |count, f| {
-                count
-                    .checked_add(f.vertices.len().saturating_sub(2))?
-                    .checked_add(f.hole_starts.len().checked_mul(2)?)
-            })
-            .ok_or_else(|| ModelError::Unsupported("spatial triangle count overflow".into()))?;
-        if estimate > MAX_TRIANGLES {
-            return Err(ModelError::Unsupported(
-                "spatial derived-triangle budget exceeds 1000000".into(),
-            ));
-        }
-        let derived = crate::validated_topology_triangulation(mesh)?;
-        if derived.mesh.triangles.len() > MAX_TRIANGLES {
-            return Err(ModelError::Unsupported(
-                "spatial derived-triangle budget exceeds 1000000".into(),
-            ));
-        }
-        let triangles = derived
-            .mesh
-            .triangles
-            .iter()
-            .enumerate()
-            .map(|(i, t)| {
-                let raw = t.map(|v| derived.mesh.positions[v as usize]);
-                let p = raw.map(|p| p.map(f64::from));
-                Triangle {
-                    p,
-                    raw,
-                    vertices: t.map(|v| derived.vertex_ids[v as usize]),
-                    face: derived.triangle_faces[i],
-                    bounds: Bounds::triangle(p),
-                }
-            })
-            .collect::<Vec<_>>();
+    fn from_triangles(triangles: Vec<Triangle>, represented_exact: bool) -> Self {
         let mut order = (0..triangles.len()).collect::<Vec<_>>();
-        let mut nodes = Vec::new();
+        let mut nodes = Vec::with_capacity(triangles.len());
         let root = if order.is_empty() {
             None
         } else {
             let end = order.len();
             Some(build(&triangles, &mut order, &mut nodes, 0, end))
         };
-        Ok(Self {
+        let leaf_bounds = order.iter().map(|&i| triangles[i].bounds).collect();
+        Self {
             triangles,
             order,
+            leaf_bounds,
             nodes,
             root,
-        })
+            represented_exact,
+        }
+    }
+    pub fn new(mesh: &PolyMesh) -> Result<Self, ModelError> {
+        let triangles = validated_triangles_from_mesh(mesh)?;
+        Ok(Self::from_triangles(triangles, true))
     }
     pub fn triangle_count(&self) -> usize {
         self.triangles.len()
@@ -181,7 +153,11 @@ impl SpatialIndex {
         }
         let mut diagnostics = Vec::new();
         self.visit_pairs(|a, b| {
-            if let Some(kind) = illegal_pair(&self.triangles[a], &self.triangles[b]) {
+            if let Some(kind) = illegal_pair_with_exact(
+                &self.triangles[a],
+                &self.triangles[b],
+                self.represented_exact,
+            ) {
                 diagnostics.push(IntersectionDiagnostic {
                     faces: [self.triangles[a].face, self.triangles[b].face],
                     triangles: [a, b],
@@ -222,15 +198,14 @@ impl SpatialIndex {
             match (na.kind, nb.kind) {
                 (NodeKind::Leaf { start: sa, end: ea }, NodeKind::Leaf { start: sb, end: eb }) => {
                     for ia in sa..ea {
-                        for ib in sb..eb {
-                            if a == b && ib <= ia {
+                        let ba = self.leaf_bounds[ia];
+                        let start_b = if a == b { ia + 1 } else { sb };
+                        for ib in start_b..eb {
+                            if !ba.overlaps(self.leaf_bounds[ib]) {
                                 continue;
                             }
                             let x = self.order[ia];
                             let y = self.order[ib];
-                            if !self.triangles[x].bounds.overlaps(self.triangles[y].bounds) {
-                                continue;
-                            }
                             pairs += 1;
                             if pairs > MAX_PAIRS {
                                 return Err(ModelError::Unsupported(
@@ -358,6 +333,45 @@ impl SpatialIndex {
         Ok(best)
     }
 }
+fn validated_triangles_from_mesh(mesh: &PolyMesh) -> Result<Vec<Triangle>, ModelError> {
+    let estimate = mesh
+        .faces
+        .values()
+        .try_fold(0usize, |count, f| {
+            count
+                .checked_add(f.vertices.len().saturating_sub(2))?
+                .checked_add(f.hole_starts.len().checked_mul(2)?)
+        })
+        .ok_or_else(|| ModelError::Unsupported("spatial triangle count overflow".into()))?;
+    if estimate > MAX_TRIANGLES {
+        return Err(ModelError::Unsupported(
+            "spatial derived-triangle budget exceeds 1000000".into(),
+        ));
+    }
+    let derived = crate::validated_topology_triangulation(mesh)?;
+    if derived.mesh.triangles.len() > MAX_TRIANGLES {
+        return Err(ModelError::Unsupported(
+            "spatial derived-triangle budget exceeds 1000000".into(),
+        ));
+    }
+    Ok(derived
+        .mesh
+        .triangles
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let raw = t.map(|v| derived.mesh.positions[v as usize]);
+            let p = raw.map(|p| p.map(f64::from));
+            Triangle {
+                p,
+                raw,
+                vertices: t.map(|v| derived.vertex_ids[v as usize]),
+                face: derived.triangle_faces[i],
+                bounds: Bounds::triangle(p),
+            }
+        })
+        .collect())
+}
 fn query_point(p: [f64; 3]) -> Result<(), ModelError> {
     if p.iter()
         .any(|v| !v.is_finite() || v.abs() > f64::from(f32::MAX))
@@ -415,12 +429,13 @@ fn build(
                     .then_with(|| b.cmp(&a))
             })
             .unwrap();
-        order[start..end].sort_by(|&a, &b| {
+        let mid_offset = (end - start) / 2;
+        order[start..end].select_nth_unstable_by(mid_offset, |&a, &b| {
             let a_center = (triangles[a].bounds.low[axis] + triangles[a].bounds.high[axis]) * 0.5;
             let b_center = (triangles[b].bounds.low[axis] + triangles[b].bounds.high[axis]) * 0.5;
             a_center.total_cmp(&b_center).then(a.cmp(&b))
         });
-        let mid = start + (end - start) / 2;
+        let mid = start + mid_offset;
         let left = build(triangles, order, nodes, start, mid);
         let right = build(triangles, order, nodes, mid, end);
         nodes[node].kind = NodeKind::Branch { left, right };
@@ -542,20 +557,48 @@ fn dyadic(v: f32) -> BigInt {
 }
 /// All six triangle vertices use the same unit. Removing powers of two shared
 /// by every coordinate preserves incidence, orientation and rational witnesses.
+#[cfg(test)]
 fn contact_unit_shift(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> u32 {
-    a.iter()
-        .chain(b)
-        .flatten()
-        .copied()
-        .filter(|&v| v != 0.)
-        .map(|v| ((v.to_bits() >> 23) & 255).saturating_sub(1))
-        .min()
-        .unwrap_or(0)
+    contact_unit_and_max_shift(a, b).0
+}
+
+fn contact_unit_and_max_shift(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> (u32, u32) {
+    let mut min_exp = u32::MAX;
+    let mut max_exp = 0u32;
+    for &v in a.iter().chain(b).flatten() {
+        if v != 0. {
+            let exp = ((v.to_bits() >> 23) & 255).saturating_sub(1);
+            min_exp = min_exp.min(exp);
+            max_exp = max_exp.max(exp);
+        }
+    }
+    if min_exp == u32::MAX {
+        (0, 0)
+    } else {
+        (min_exp, max_exp - min_exp)
+    }
+}
+
+fn contact_coordinate_i128(value: f32, unit_shift: u32) -> i128 {
+    if value == 0. {
+        return 0;
+    }
+    let bits = value.to_bits();
+    let exponent = (bits >> 23) & 255;
+    let fraction = bits & 0x7fffff;
+    let significand = if exponent == 0 {
+        fraction
+    } else {
+        fraction | 0x800000
+    };
+    let shift = exponent.saturating_sub(1) - unit_shift;
+    let integer = (significand as i128) << shift;
+    if bits >> 31 != 0 { -integer } else { integer }
 }
 
 fn contact_coordinate(value: f32, unit_shift: u32) -> BigInt {
     if value == 0. {
-        return BigInt::from(0);
+        return BigInt::zero();
     }
     let bits = value.to_bits();
     let exponent = (bits >> 23) & 255;
@@ -613,7 +656,7 @@ fn point_segment_squared64(p: &IPoint, a: &IPoint, b: &IPoint) -> BigRational {
     let w = isub(p, a);
     let denominator = idot(&e, &e);
     let projection = idot(&w, &e);
-    if projection <= BigInt::from(0) || zero(&denominator) {
+    if !projection.is_positive() || zero(&denominator) {
         return BigRational::new(idot(&w, &w), BigInt::from(1) << 2148usize);
     }
     if projection >= denominator {
@@ -637,10 +680,11 @@ pub(crate) fn point_triangle_distance64(t: [[f64; 3]; 3], p: [f64; 3]) -> Option
         return None;
     }
     let projected_inside = (0..3).all(|k| {
-        idot(
+        !idot(
             &icross(&isub(&t[(k + 1) % 3], &t[k]), &isub(&p, &t[k])),
             &normal,
-        ) >= BigInt::from(0)
+        )
+        .is_negative()
     });
     let squared = if projected_inside {
         let height = idot(&normal, &isub(&p, &t[0]));
@@ -674,7 +718,7 @@ pub(crate) fn segment_distance64(
     }
     let s = idot(&icross(&v, &w), &normal);
     let t = idot(&icross(&u, &w), &normal);
-    if s < BigInt::from(0) || t < BigInt::from(0) || s > denominator || t > denominator {
+    if s.is_negative() || t.is_negative() || s > denominator || t > denominator {
         return (f64::INFINITY, false);
     }
     let delta = std::array::from_fn(|k| &w[k] * &denominator + &s * &u[k] - &t * &v[k]);
@@ -699,7 +743,6 @@ pub(crate) fn inside64(
         .iter()
         .map(|t| t.map(|p| p.map(dyadic64)))
         .collect::<Vec<_>>();
-    let zero = BigInt::from(0);
     for k in 1..=16i32 {
         let d = [BigInt::from(1), BigInt::from(k), BigInt::from(k * k + 1)];
         let mut crossings = 0;
@@ -715,8 +758,8 @@ pub(crate) fn inside64(
             let h = icross(&d, &e2);
             let dot = |a: &IPoint, b: &IPoint| (0..3).map(|i| &a[i] * &b[i]).sum::<BigInt>();
             let mut det = dot(&e1, &h);
-            if det == zero {
-                if dot(&s, &icross(&e1, &e2)) == zero {
+            if det.is_zero() {
+                if dot(&s, &icross(&e1, &e2)).is_zero() {
                     ambiguous = true;
                     break;
                 }
@@ -726,16 +769,16 @@ pub(crate) fn inside64(
             let mut u = dot(&s, &h);
             let mut v = dot(&d, &q);
             let mut t = dot(&e2, &q);
-            if det < zero {
+            if det.is_negative() {
                 det = -det;
                 u = -u;
                 v = -v;
                 t = -t;
             }
-            if t < zero || u < zero || v < zero || &u + &v > det {
+            if t.is_negative() || u.is_negative() || v.is_negative() || &u + &v > det {
                 continue;
             }
-            if t == zero || u == zero || v == zero || &u + &v == det {
+            if t.is_zero() || u.is_zero() || v.is_zero() || &u + &v == det {
                 ambiguous = true;
                 break;
             }
@@ -778,7 +821,7 @@ impl RationalPoint {
     }
 }
 fn zero(v: &BigInt) -> bool {
-    *v == BigInt::from(0)
+    v.is_zero()
 }
 #[cfg(test)]
 fn axes(t: &[IPoint; 3]) -> [usize; 2] {
@@ -801,7 +844,7 @@ fn inside(t: &[IPoint; 3], p: &RationalPoint) -> bool {
     let sign = orient2(&t[0], &t[1], &RationalPoint::integer(&t[2]), ax);
     (0..3).all(|k| {
         let s = orient2(&t[k], &t[(k + 1) % 3], p, ax);
-        zero(&s) || (s > BigInt::from(0)) == (sign > BigInt::from(0))
+        s.is_zero() || s.is_positive() == sign.is_positive()
     })
 }
 fn same_point(p: &RationalPoint, v: &IPoint) -> bool {
@@ -829,7 +872,7 @@ fn allowed(p: &RationalPoint, shared: &[IPoint]) -> bool {
 fn segment_plane(p: &IPoint, q: &IPoint, sp: &BigInt, sq: &BigInt) -> RationalPoint {
     let mut d = sq - sp;
     let mut n = std::array::from_fn(|k| sq * &p[k] - sp * &q[k]);
-    if d < BigInt::from(0) {
+    if d.is_negative() {
         d = -d;
         n = n.map(|x| -x);
     }
@@ -855,12 +898,12 @@ fn segments(p: &IPoint, q: &IPoint, a: &IPoint, b: &IPoint, ax: [usize; 2]) -> V
     }
     let mut t = cross2(&ap, &s, ax);
     let mut u = cross2(&ap, &r, ax);
-    if d < BigInt::from(0) {
+    if d.is_negative() {
         d = -d;
         t = -t;
         u = -u;
     }
-    if t < BigInt::from(0) || t > d || u < BigInt::from(0) || u > d {
+    if t.is_negative() || t > d || u.is_negative() || u > d {
         return vec![];
     }
     vec![RationalPoint {
@@ -868,18 +911,328 @@ fn segments(p: &IPoint, q: &IPoint, a: &IPoint, b: &IPoint, ax: [usize; 2]) -> V
         d,
     }]
 }
+type I128Point = [i128; 3];
+#[derive(Clone, Copy)]
+struct I128RationalPoint {
+    n: I128Point,
+    d: i128,
+}
+impl I128RationalPoint {
+    fn integer(p: I128Point) -> Self {
+        Self { n: p, d: 1 }
+    }
+}
+fn isub128(a: I128Point, b: I128Point) -> Option<I128Point> {
+    Some([
+        a[0].checked_sub(b[0])?,
+        a[1].checked_sub(b[1])?,
+        a[2].checked_sub(b[2])?,
+    ])
+}
+fn icross128(a: I128Point, b: I128Point) -> Option<I128Point> {
+    Some([
+        a[1].checked_mul(b[2])?
+            .checked_sub(a[2].checked_mul(b[1])?)?,
+        a[2].checked_mul(b[0])?
+            .checked_sub(a[0].checked_mul(b[2])?)?,
+        a[0].checked_mul(b[1])?
+            .checked_sub(a[1].checked_mul(b[0])?)?,
+    ])
+}
+fn idot128(a: I128Point, b: I128Point) -> Option<i128> {
+    a[0].checked_mul(b[0])?
+        .checked_add(a[1].checked_mul(b[1])?)?
+        .checked_add(a[2].checked_mul(b[2])?)
+}
+fn cross2_128(a: I128Point, b: I128Point, ax: [usize; 2]) -> Option<i128> {
+    a[ax[0]]
+        .checked_mul(b[ax[1]])?
+        .checked_sub(a[ax[1]].checked_mul(b[ax[0]])?)
+}
+fn orient2_128(a: I128Point, b: I128Point, c: I128RationalPoint, axes: [usize; 2]) -> Option<i128> {
+    let [x, y] = axes;
+    let dx = b[x].checked_sub(a[x])?;
+    let dy = b[y].checked_sub(a[y])?;
+    let cy = c.n[y].checked_sub(a[y].checked_mul(c.d)?)?;
+    let cx = c.n[x].checked_sub(a[x].checked_mul(c.d)?)?;
+    dx.checked_mul(cy)?.checked_sub(dy.checked_mul(cx)?)
+}
+fn same_point_128(p: I128RationalPoint, v: I128Point) -> Option<bool> {
+    for (k, &vk) in v.iter().enumerate() {
+        if p.n[k] != vk.checked_mul(p.d)? {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+fn on_segment_128(p: I128RationalPoint, a: I128Point, b: I128Point) -> Option<bool> {
+    let d = isub128(b, a)?;
+    let r = [
+        p.n[0].checked_sub(a[0].checked_mul(p.d)?)?,
+        p.n[1].checked_sub(a[1].checked_mul(p.d)?)?,
+        p.n[2].checked_sub(a[2].checked_mul(p.d)?)?,
+    ];
+    let c = icross128(d, r)?;
+    if c[0] != 0 || c[1] != 0 || c[2] != 0 {
+        return Some(false);
+    }
+    for k in 0..3 {
+        let x = a[k].checked_mul(p.d)?;
+        let y = b[k].checked_mul(p.d)?;
+        if p.n[k] < x.min(y) || p.n[k] > x.max(y) {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+fn allowed_128(p: I128RationalPoint, shared: &[I128Point]) -> Option<bool> {
+    match shared {
+        [] => Some(false),
+        [v] => same_point_128(p, *v),
+        [a, b] => on_segment_128(p, *a, *b),
+        _ => Some(false),
+    }
+}
+fn segment_plane_128(p: I128Point, q: I128Point, sp: i128, sq: i128) -> Option<I128RationalPoint> {
+    let mut d = sq.checked_sub(sp)?;
+    let mut n = [
+        sq.checked_mul(p[0])?.checked_sub(sp.checked_mul(q[0])?)?,
+        sq.checked_mul(p[1])?.checked_sub(sp.checked_mul(q[1])?)?,
+        sq.checked_mul(p[2])?.checked_sub(sp.checked_mul(q[2])?)?,
+    ];
+    if d < 0 {
+        d = d.checked_neg()?;
+        n = [
+            n[0].checked_neg()?,
+            n[1].checked_neg()?,
+            n[2].checked_neg()?,
+        ];
+    }
+    Some(I128RationalPoint { n, d })
+}
+fn segments_128(
+    p: I128Point,
+    q: I128Point,
+    a: I128Point,
+    b: I128Point,
+    ax: [usize; 2],
+) -> Option<([I128RationalPoint; 4], usize)> {
+    let r = isub128(q, p)?;
+    let s = isub128(b, a)?;
+    let ap = isub128(a, p)?;
+    let mut d = cross2_128(r, s, ax)?;
+    let mut out = [I128RationalPoint::integer([0; 3]); 4];
+    let mut len = 0;
+    if d == 0 {
+        if cross2_128(ap, r, ax)? != 0 {
+            return Some((out, 0));
+        }
+        for pt in [p, q, a, b] {
+            let v = I128RationalPoint::integer(pt);
+            if on_segment_128(v, p, q)? && on_segment_128(v, a, b)? {
+                out[len] = v;
+                len += 1;
+            }
+        }
+        return Some((out, len));
+    }
+    let mut t = cross2_128(ap, s, ax)?;
+    let mut u = cross2_128(ap, r, ax)?;
+    if d < 0 {
+        d = d.checked_neg()?;
+        t = t.checked_neg()?;
+        u = u.checked_neg()?;
+    }
+    if t < 0 || t > d || u < 0 || u > d {
+        return Some((out, 0));
+    }
+    out[0] = I128RationalPoint {
+        n: [
+            p[0].checked_mul(d)?.checked_add(t.checked_mul(r[0])?)?,
+            p[1].checked_mul(d)?.checked_add(t.checked_mul(r[1])?)?,
+            p[2].checked_mul(d)?.checked_add(t.checked_mul(r[2])?)?,
+        ],
+        d,
+    };
+    Some((out, 1))
+}
+struct ContactPlane128 {
+    normal: I128Point,
+    axes: [usize; 2],
+    positive_orientation: bool,
+}
+impl ContactPlane128 {
+    fn new(t: &[I128Point; 3]) -> Option<Self> {
+        let normal = icross128(isub128(t[1], t[0])?, isub128(t[2], t[0])?)?;
+        let axis = if normal[0] != 0 {
+            0
+        } else if normal[1] != 0 {
+            1
+        } else {
+            2
+        };
+        let positive_orientation = normal[axis] > 0;
+        let axes = match axis {
+            0 => [1, 2],
+            1 => [2, 0],
+            _ => [0, 1],
+        };
+        Some(Self {
+            normal,
+            axes,
+            positive_orientation,
+        })
+    }
+    fn side(&self, origin: I128Point, p: I128Point) -> Option<i128> {
+        idot128(self.normal, isub128(p, origin)?)
+    }
+    fn contains(&self, t: &[I128Point; 3], p: I128RationalPoint) -> Option<bool> {
+        for k in 0..3 {
+            let s = orient2_128(t[k], t[(k + 1) % 3], p, self.axes)?;
+            if s != 0 && (s > 0) != self.positive_orientation {
+                return Some(false);
+            }
+        }
+        Some(true)
+    }
+}
+fn supported_shared_simplex_128(sides: &[i128; 3], shared: [bool; 3]) -> bool {
+    let mut sign = None;
+    for (&side, shared) in sides.iter().zip(shared) {
+        if side == 0 {
+            if !shared {
+                return false;
+            }
+        } else {
+            let positive = side > 0;
+            if sign.is_some_and(|s| s != positive) {
+                return false;
+            }
+            sign = Some(positive);
+        }
+    }
+    sign.is_some()
+}
+fn illegal_integer_pair_i128(
+    ta: &[I128Point; 3],
+    tb: &[I128Point; 3],
+    a_vertices: &[VertexId; 3],
+    b_vertices: &[VertexId; 3],
+    shared_masks: Option<([bool; 3], [bool; 3])>,
+) -> Option<Option<IntersectionKind>> {
+    let mut shared = [[0i128; 3]; 3];
+    let mut shared_len = 0usize;
+    for (k, id) in a_vertices.iter().enumerate() {
+        if b_vertices.contains(id) {
+            shared[shared_len] = ta[k];
+            shared_len += 1;
+        }
+    }
+    if shared_len == 3 {
+        return Some(Some(IntersectionKind::DuplicateTriangle));
+    }
+    let shared_slice = &shared[..shared_len];
+    let a_plane = ContactPlane128::new(ta)?;
+    let b_plane = ContactPlane128::new(tb)?;
+    let a_sides = [
+        b_plane.side(tb[0], ta[0])?,
+        b_plane.side(tb[0], ta[1])?,
+        b_plane.side(tb[0], ta[2])?,
+    ];
+    let a_nondeg = a_plane.normal.iter().any(|&v| v != 0);
+    let b_nondeg = b_plane.normal.iter().any(|&v| v != 0);
+    if let Some((a_shared, _)) = shared_masks
+        && a_nondeg
+        && b_nondeg
+        && supported_shared_simplex_128(&a_sides, a_shared)
+    {
+        return Some(None);
+    }
+    let b_sides = [
+        a_plane.side(ta[0], tb[0])?,
+        a_plane.side(ta[0], tb[1])?,
+        a_plane.side(ta[0], tb[2])?,
+    ];
+    if let Some((_, b_shared)) = shared_masks
+        && a_nondeg
+        && b_nondeg
+        && supported_shared_simplex_128(&b_sides, b_shared)
+    {
+        return Some(None);
+    }
+    let coplanar = b_sides.iter().all(|&s| s == 0);
+    for (first, second, sides, plane) in
+        [(ta, tb, &a_sides, &b_plane), (tb, ta, &b_sides, &a_plane)]
+    {
+        for (k, &pt) in first.iter().enumerate() {
+            if sides[k] == 0 {
+                let rp = I128RationalPoint::integer(pt);
+                if plane.contains(second, rp)? && !allowed_128(rp, shared_slice)? {
+                    return Some(Some(kind(coplanar, shared_len)));
+                }
+            }
+        }
+        for k in 0..3 {
+            let p = first[k];
+            let q = first[(k + 1) % 3];
+            let sp = sides[k];
+            let sq = sides[(k + 1) % 3];
+            if sp == 0 && sq == 0 {
+                for j in 0..3 {
+                    let (hits, len) =
+                        segments_128(p, q, second[j], second[(j + 1) % 3], plane.axes)?;
+                    for hit in &hits[..len] {
+                        if !allowed_128(*hit, shared_slice)? {
+                            return Some(Some(kind(coplanar, shared_len)));
+                        }
+                    }
+                }
+            } else if sp != 0 && sq != 0 && (sp > 0) != (sq > 0) {
+                let hit = segment_plane_128(p, q, sp, sq)?;
+                if plane.contains(second, hit)? && !allowed_128(hit, shared_slice)? {
+                    return Some(Some(kind(coplanar, shared_len)));
+                }
+            }
+        }
+    }
+    Some(None)
+}
 // Completeness: two triangles are convex. Their coplanar intersection's
 // extreme points are contained input vertices or edge/edge intersections;
 // a noncoplanar intersection's endpoints are edge/plane intersections (including
 // input vertices on the plane). We inspect all such witnesses exactly. The
 // allowed shared vertex/edge is convex too, so all witnesses lie in that simplex
 // iff the entire intersection does. No adjacency pair is skipped wholesale.
+#[cfg(test)]
 fn illegal_pair(a: &Triangle, b: &Triangle) -> Option<IntersectionKind> {
-    let shared = represented_shared_vertices(a, b);
+    illegal_pair_with_exact(a, b, false)
+}
+
+fn illegal_pair_with_exact(
+    a: &Triangle,
+    b: &Triangle,
+    represented_exact: bool,
+) -> Option<IntersectionKind> {
+    let shared = if represented_exact {
+        shared_identity_masks(&a.raw, &b.raw, &a.vertices, &b.vertices)
+    } else {
+        represented_shared_vertices(a, b)
+    };
     if shared.is_some_and(|masks| projected_separation(a, b, masks)) {
         return None;
     }
-    let unit_shift = contact_unit_shift(&a.raw, &b.raw);
+    let (unit_shift, max_shift) = contact_unit_and_max_shift(&a.raw, &b.raw);
+    if max_shift <= 15
+        && (represented_exact || a.raw.iter().chain(&b.raw).flatten().all(|v| v.is_finite()))
+    {
+        let coords = |p: [f32; 3]| p.map(|v| contact_coordinate_i128(v, unit_shift));
+        let ta = a.raw.map(coords);
+        let tb = b.raw.map(coords);
+        if let Some(result) = illegal_integer_pair_i128(&ta, &tb, &a.vertices, &b.vertices, shared)
+        {
+            return result;
+        }
+    }
     let coordinates = |p: [f32; 3]| p.map(|v| contact_coordinate(v, unit_shift));
     let ta = a.raw.map(coordinates);
     let tb = b.raw.map(coordinates);
@@ -1100,7 +1453,7 @@ impl ContactPlane {
         } else {
             2
         };
-        let positive_orientation = normal[axis] > BigInt::from(0);
+        let positive_orientation = normal[axis].is_positive();
         let axes = match axis {
             0 => [1, 2],
             1 => [2, 0],
@@ -1119,7 +1472,7 @@ impl ContactPlane {
     fn contains(&self, t: &[IPoint; 3], p: &RationalPoint) -> bool {
         (0..3).all(|k| {
             let s = orient2(&t[k], &t[(k + 1) % 3], p, self.axes);
-            zero(&s) || (s > BigInt::from(0)) == self.positive_orientation
+            s.is_zero() || s.is_positive() == self.positive_orientation
         })
     }
 }
@@ -1140,6 +1493,31 @@ fn illegal_integer_pair_impl(
     b_vertices: &[VertexId; 3],
     shared_masks: Option<([bool; 3], [bool; 3])>,
 ) -> Option<IntersectionKind> {
+    if ta.iter().chain(tb).flatten().all(|v| v.bits() <= 39) {
+        let mut a128 = [[0i128; 3]; 3];
+        let mut b128 = [[0i128; 3]; 3];
+        let mut ok = true;
+        for i in 0..3 {
+            for k in 0..3 {
+                if let (Some(va), Some(vb)) = (ta[i][k].to_i128(), tb[i][k].to_i128()) {
+                    a128[i][k] = va;
+                    b128[i][k] = vb;
+                } else {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                break;
+            }
+        }
+        if ok
+            && let Some(result) =
+                illegal_integer_pair_i128(&a128, &b128, a_vertices, b_vertices, shared_masks)
+        {
+            return result;
+        }
+    }
     let shared = a_vertices
         .iter()
         .enumerate()
@@ -1195,7 +1573,7 @@ fn illegal_integer_pair_impl(
                         }
                     }
                 }
-            } else if !zero(sp) && !zero(sq) && (sp > &BigInt::from(0)) != (sq > &BigInt::from(0)) {
+            } else if !zero(sp) && !zero(sq) && sp.is_positive() != sq.is_positive() {
                 let hit = segment_plane(p, q, sp, sq);
                 if plane.contains(second, &hit) && bad(&hit) {
                     return Some(kind(coplanar, shared.len()));
@@ -1209,12 +1587,12 @@ fn illegal_integer_pair_impl(
 fn supported_shared_simplex(sides: &[BigInt; 3], shared: [bool; 3]) -> bool {
     let mut sign = None;
     for (side, shared) in sides.iter().zip(shared) {
-        if zero(side) {
+        if side.is_zero() {
             if !shared {
                 return false;
             }
         } else {
-            let positive = side > &BigInt::from(0);
+            let positive = side.is_positive();
             if sign.is_some_and(|sign| sign != positive) {
                 return false;
             }
@@ -1334,7 +1712,11 @@ impl ValidatedContactSurface {
             // with the same bounds and allowed shared simplex. Continue visiting
             // every pair so traversal order and the broadphase budget stay exact.
             if !(unchanged[a] && unchanged[b])
-                && let Some(kind) = illegal_pair(&index.triangles[a], &index.triangles[b])
+                && let Some(kind) = illegal_pair_with_exact(
+                    &index.triangles[a],
+                    &index.triangles[b],
+                    index.represented_exact,
+                )
             {
                 diagnostics.push(IntersectionDiagnostic {
                     faces: [index.triangles[a].face, index.triangles[b].face],
@@ -1605,8 +1987,8 @@ pub(crate) fn reject_intersections_with_positions(
             ));
         }
     }
-    let mut index = SpatialIndex::new(mesh)?;
-    for triangle in &mut index.triangles {
+    let mut triangles = validated_triangles_from_mesh(mesh)?;
+    for triangle in &mut triangles {
         triangle.p = std::array::from_fn(|i| {
             positions
                 .get(&triangle.vertices[i])
@@ -1615,32 +1997,12 @@ pub(crate) fn reject_intersections_with_positions(
         });
         triangle.bounds = Bounds::triangle(triangle.p);
     }
-    index.nodes.clear();
-    index.root = if index.order.is_empty() {
-        None
-    } else {
-        let count = index.order.len();
-        Some(build(
-            &index.triangles,
-            &mut index.order,
-            &mut index.nodes,
-            0,
-            count,
-        ))
-    };
-    let precise = contact_triangles64(&index.triangles);
-    for triangle in &precise {
-        if icross(
-            &isub(&triangle[1], &triangle[0]),
-            &isub(&triangle[2], &triangle[0]),
-        )
-        .iter()
-        .all(zero)
-        {
-            return Err(invalid("ideal surface contains a degenerate triangle"));
-        }
-    }
-    check_binary64_pairs(&index, &precise, mesh.next_id)
+    let index = SpatialIndex::from_triangles(triangles, false);
+    check_binary64_surface(
+        &index,
+        "ideal surface contains a degenerate triangle",
+        mesh.next_id,
+    )
 }
 
 /// Exact bounded contact validation of canonical binary64 triangles. Geometry
@@ -1664,33 +2026,12 @@ pub(crate) fn reject_precise_triangles(
             bounds: Bounds::triangle(p),
         })
         .collect::<Vec<_>>();
-    let mut order = (0..triangles.len()).collect::<Vec<_>>();
-    let mut nodes = Vec::new();
-    let root = if order.is_empty() {
-        None
-    } else {
-        let n = order.len();
-        Some(build(&triangles, &mut order, &mut nodes, 0, n))
-    };
-    let index = SpatialIndex {
-        triangles,
-        order,
-        nodes,
-        root,
-    };
-    let precise = contact_triangles64(&index.triangles);
-    for triangle in &precise {
-        if icross(
-            &isub(&triangle[1], &triangle[0]),
-            &isub(&triangle[2], &triangle[0]),
-        )
-        .iter()
-        .all(zero)
-        {
-            return Err(invalid("precise surface contains a degenerate triangle"));
-        }
-    }
-    check_binary64_pairs(&index, &precise, mesh.next_id)
+    let index = SpatialIndex::from_triangles(triangles, false);
+    check_binary64_surface(
+        &index,
+        "precise surface contains a degenerate triangle",
+        mesh.next_id,
+    )
 }
 
 /// Finite coordinates with unbiased exponents in [-200, 200] (and zero).
@@ -1706,6 +2047,7 @@ fn projection_domain64(t: &Triangle) -> bool {
     })
 }
 
+#[cfg(test)]
 fn binary64_pair(
     a: &Triangle,
     b: &Triangle,
@@ -1720,25 +2062,67 @@ fn binary64_pair(
     illegal_integer_pair_impl(ta, tb, &a.vertices, &b.vertices, shared)
 }
 
-fn check_binary64_pairs(
+fn ensure_precise_triangle(
+    triangles: &[Triangle],
+    unit_shift: &mut Option<u64>,
+    precise: &mut [Option<[IPoint; 3]>],
+    idx: usize,
+) {
+    if precise[idx].is_none() {
+        let shift = *unit_shift.get_or_insert_with(|| {
+            common_dyadic_shift64(triangles.iter().flat_map(|t| t.p.iter().flatten()))
+        });
+        precise[idx] = Some(
+            triangles[idx]
+                .p
+                .map(|p| p.map(|v| scaled_dyadic64(v, shift))),
+        );
+    }
+}
+
+fn check_binary64_surface(
     index: &SpatialIndex,
-    precise: &[[IPoint; 3]],
+    degenerate_message: &str,
     candidate_next_id: u64,
 ) -> Result<(), ModelError> {
     // This guard is a property of the actual binary64 coordinates. A single
     // out-of-range ordinate keeps the full surface on the integer path.
     let filtered = index.triangles.iter().all(projection_domain64);
+    let mut unit_shift: Option<u64> = None;
+    let mut precise: Vec<Option<[IPoint; 3]>> = vec![None; index.triangles.len()];
+    for i in 0..index.triangles.len() {
+        if filtered && represented_nondegenerate(&index.triangles[i]) {
+            continue;
+        }
+        ensure_precise_triangle(&index.triangles, &mut unit_shift, &mut precise, i);
+        let triangle = precise[i].as_ref().unwrap();
+        if icross(
+            &isub(&triangle[1], &triangle[0]),
+            &isub(&triangle[2], &triangle[0]),
+        )
+        .iter()
+        .all(zero)
+        {
+            return Err(invalid(degenerate_message));
+        }
+    }
     let mut diagnostics = Vec::new();
     index.visit_pairs(|a, b| {
-        if let Some(kind) = binary64_pair(
-            &index.triangles[a],
-            &index.triangles[b],
-            &precise[a],
-            &precise[b],
-            filtered,
-        ) {
+        let tri_a = &index.triangles[a];
+        let tri_b = &index.triangles[b];
+        let shared = shared_identity_masks(&tri_a.p, &tri_b.p, &tri_a.vertices, &tri_b.vertices);
+        if filtered && shared.is_some_and(|masks| projected_separation(tri_a, tri_b, masks)) {
+            return false;
+        }
+        ensure_precise_triangle(&index.triangles, &mut unit_shift, &mut precise, a);
+        ensure_precise_triangle(&index.triangles, &mut unit_shift, &mut precise, b);
+        let ta = precise[a].as_ref().unwrap();
+        let tb = precise[b].as_ref().unwrap();
+        if let Some(kind) =
+            illegal_integer_pair_impl(ta, tb, &tri_a.vertices, &tri_b.vertices, shared)
+        {
             diagnostics.push(IntersectionDiagnostic {
-                faces: [index.triangles[a].face, index.triangles[b].face],
+                faces: [tri_a.face, tri_b.face],
                 triangles: [a, b],
                 kind,
             });
@@ -1759,6 +2143,7 @@ fn check_binary64_pairs(
 /// Both contact validators prepare their triangles once, so every pair must
 /// use a common unit. All nonzero coordinates are exact multiples of this
 /// power of two. Incidence and degeneracy depend only on signs and equality.
+#[cfg(test)]
 fn contact_triangles64(triangles: &[Triangle]) -> Vec<[IPoint; 3]> {
     let shift = common_dyadic_shift64(triangles.iter().flat_map(|t| t.p.iter().flatten()));
     triangles
@@ -1779,7 +2164,7 @@ pub(crate) fn common_dyadic_shift64<'a>(values: impl Iterator<Item = &'a f64>) -
 
 pub(crate) fn scaled_dyadic64(value: f64, unit_shift: u64) -> BigInt {
     if value == 0. {
-        return BigInt::from(0);
+        return BigInt::zero();
     }
     let bits = value.to_bits();
     let exponent = (bits >> 52) & 2047;
