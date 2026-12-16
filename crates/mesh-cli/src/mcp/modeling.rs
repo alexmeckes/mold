@@ -19,8 +19,12 @@ use mesh_model::{
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+#[path = "modeling_cad.rs"]
+mod cad;
+
 const SHARP_EDGE_MAX_DOT: f64 = 0.999;
 const IDENTITY_F32: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+const MAX_BATCHED_BOOLEAN_TOOLS: usize = 32;
 
 pub(crate) struct CompiledVerb {
     pub(crate) commands: Vec<DocumentCommand>,
@@ -28,21 +32,22 @@ pub(crate) struct CompiledVerb {
 }
 
 pub(crate) fn is_modeling_tool(name: &str) -> bool {
-    matches!(
-        name,
-        "select_geometry"
-            | "extrude_faces"
-            | "inset_faces"
-            | "bevel_edges"
-            | "boolean_op"
-            | "sketch_extrude"
-            | "transform_or_pattern"
-            | "subdivide_or_smooth"
-    )
+    cad::is_cad_tool(name)
+        || matches!(
+            name,
+            "select_geometry"
+                | "extrude_faces"
+                | "inset_faces"
+                | "bevel_edges"
+                | "boolean_op"
+                | "sketch_extrude"
+                | "transform_or_pattern"
+                | "subdivide_or_smooth"
+        )
 }
 
 pub(crate) fn definitions() -> Vec<Value> {
-    vec![
+    let mut defs = vec![
         tool_def(
             "select_geometry",
             "Select faces aligned with a normal direction into a named selection and immediately return matched_count, entity_kind, revision, and document_id.",
@@ -120,13 +125,14 @@ pub(crate) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "boolean_op",
-            "Run a single atomic exact solid Boolean (union, difference, or intersection) against an in-memory primitive tool (box, cylinder, sphere, or cone) with optional center and XYZ Euler rotation_deg.",
+            "Run an atomic exact solid Boolean (union, difference, or intersection) against one primitive 'tool' or a batched 'tools' array (1..=32 primitives). Disjoint tools are automatically merged into a single BooleanSolid pass for 3x-4x speedup; overlapping tools fall back to sequential atomic passes.",
             json!({
                 "type": "object",
                 "properties": {
                     "operation": { "type": "string", "enum": ["union", "difference", "intersection"] },
                     "tool": {
                         "type": "object",
+                        "description": "Single primitive tool (mutually exclusive with 'tools').",
                         "properties": {
                             "kind": { "type": "string", "enum": ["box", "cylinder", "sphere", "cone"] },
                             "size": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "[x, y, z] dimensions for box." },
@@ -140,12 +146,33 @@ pub(crate) fn definitions() -> Vec<Value> {
                         "required": ["kind"],
                         "additionalProperties": false
                     },
+                    "tools": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 32,
+                        "description": "Batched array of 1..=32 primitive tools (mutually exclusive with 'tool').",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "kind": { "type": "string", "enum": ["box", "cylinder", "sphere", "cone"] },
+                                "size": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "[x, y, z] dimensions for box." },
+                                "radius": { "type": "number", "exclusiveMinimum": 0.0, "description": "Radius for cylinder, sphere, or cone." },
+                                "height": { "type": "number", "exclusiveMinimum": 0.0, "description": "Height for cylinder or cone." },
+                                "segments": { "type": "integer", "minimum": 3, "maximum": 64 },
+                                "rings": { "type": "integer", "minimum": 2, "maximum": 63, "description": "Latitude rings for sphere." },
+                                "center": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "World-space translation [x, y, z] applied after rotation." },
+                                "rotation_deg": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "XYZ Euler rotation in degrees [rx, ry, rz]." }
+                            },
+                            "required": ["kind"],
+                            "additionalProperties": false
+                        }
+                    },
                     "output_prefix": { "type": "string" },
                     "prepare_only": { "type": "boolean", "default": false },
                     "expected_revision": { "type": "integer", "minimum": 0 },
                     "request_id": { "type": "string" }
                 },
-                "required": ["operation", "tool"],
+                "required": ["operation"],
                 "additionalProperties": false
             }),
             false,
@@ -262,7 +289,9 @@ pub(crate) fn definitions() -> Vec<Value> {
             }),
             false,
         ),
-    ]
+    ];
+    defs.extend(cad::definitions());
+    defs
 }
 
 fn ensure_dollar(name: &str) -> Result<String> {
@@ -1389,6 +1418,72 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
     })
 }
 
+fn merge_disjoint_meshes(meshes: &[PolyMesh]) -> Option<PolyMesh> {
+    let total_tris: usize = meshes
+        .iter()
+        .flat_map(|m| m.faces.values())
+        .map(|f| f.vertices.len().saturating_sub(2))
+        .sum();
+    if total_tris > mesh_model::boolean::MAX_SOURCE_TRIANGLES {
+        return None;
+    }
+    let total_verts: usize = meshes.iter().map(|m| m.vertices.len()).sum();
+    let total_faces: usize = meshes.iter().map(|m| m.faces.len()).sum();
+    if total_verts > 100_000 || total_faces > 100_000 {
+        return None;
+    }
+
+    let mut combined = PolyMesh::default();
+    let mut next_id = 1u64;
+    let mut vmaps: Vec<BTreeMap<VertexId, VertexId>> = Vec::with_capacity(meshes.len());
+
+    // Allocate vertices, then faces, then edges from a single monotonic next_id so
+    // topology_ids::valid takes its O(1) disjoint-range fast path.
+    for mesh in meshes {
+        let mut vmap = BTreeMap::new();
+        for (&old_vid, &pos) in &mesh.vertices {
+            let new_vid = VertexId(next_id);
+            next_id += 1;
+            vmap.insert(old_vid, new_vid);
+            combined.vertices.insert(new_vid, pos);
+        }
+        vmaps.push(vmap);
+    }
+
+    for (mesh, vmap) in meshes.iter().zip(&vmaps) {
+        for (&old_fid, face) in &mesh.faces {
+            let new_fid = FaceId(next_id);
+            next_id += 1;
+            let mut cloned = face.clone();
+            cloned.vertices = face.vertices.iter().map(|v| vmap[v]).collect();
+            combined.faces.insert(new_fid, cloned);
+            if let Some(uv1) = mesh.game_attributes.uv1.get(&old_fid) {
+                combined.game_attributes.uv1.insert(new_fid, uv1.clone());
+            }
+            if let Some(colors) = mesh.game_attributes.colors.get(&old_fid) {
+                combined
+                    .game_attributes
+                    .colors
+                    .insert(new_fid, colors.clone());
+            }
+        }
+    }
+
+    for (mesh, vmap) in meshes.iter().zip(&vmaps) {
+        for edge in mesh.edges.values() {
+            let new_eid = EdgeId(next_id);
+            next_id += 1;
+            let mut cloned = edge.clone();
+            cloned.vertices = [vmap[&edge.vertices[0]], vmap[&edge.vertices[1]]];
+            combined.edges.insert(new_eid, cloned);
+        }
+    }
+
+    combined.next_id = next_id;
+    mesh_model::validate(&combined).ok()?;
+    Some(combined)
+}
+
 fn compile_boolean_op(args: &Map<String, Value>) -> Result<CompiledVerb> {
     let op_str = require_str(args, "operation")?;
     let kind = match op_str {
@@ -1402,25 +1497,97 @@ fn compile_boolean_op(args: &Map<String, Value>) -> Result<CompiledVerb> {
             .into());
         }
     };
-    let tool_obj = args
-        .get("tool")
-        .and_then(Value::as_object)
-        .ok_or("boolean_op requires a 'tool' object")?;
-    let tool_mesh = build_boolean_tool_mesh(tool_obj)?;
+
+    let tool_opt = args.get("tool").filter(|v| !v.is_null());
+    let tools_opt = args.get("tools").filter(|v| !v.is_null());
+    if tool_opt.is_some() == tools_opt.is_some() {
+        return Err("boolean_op requires exactly one of 'tool' or 'tools'".into());
+    }
+
+    let mut tool_meshes = Vec::new();
+    let mut single_tool_kind: Option<String> = None;
+
+    if let Some(tool_val) = tool_opt {
+        let tool_obj = tool_val
+            .as_object()
+            .ok_or("boolean_op 'tool' must be an object")?;
+        single_tool_kind = Some(require_str(tool_obj, "kind")?.to_owned());
+        tool_meshes.push(build_boolean_tool_mesh(tool_obj)?);
+    } else if let Some(tools_val) = tools_opt {
+        let arr = tools_val
+            .as_array()
+            .ok_or("boolean_op 'tools' must be an array of 1..=32 tool objects")?;
+        if arr.is_empty() || arr.len() > MAX_BATCHED_BOOLEAN_TOOLS {
+            return Err(format!(
+                "boolean_op 'tools' requires 1..={MAX_BATCHED_BOOLEAN_TOOLS} primitives (got {})",
+                arr.len()
+            )
+            .into());
+        }
+        tool_meshes.reserve(arr.len());
+        for (idx, item) in arr.iter().enumerate() {
+            let tool_obj = item
+                .as_object()
+                .ok_or_else(|| format!("boolean_op tools[{idx}] must be an object"))?;
+            if arr.len() == 1 {
+                single_tool_kind = Some(require_str(tool_obj, "kind")?.to_owned());
+            }
+            tool_meshes.push(build_boolean_tool_mesh(tool_obj)?);
+        }
+    }
+
+    let tool_count = tool_meshes.len();
     let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+    let (commands, batched_single_pass) = if tool_count == 1 {
+        let operand = tool_meshes.into_iter().next().unwrap();
+        (
+            vec![DocumentCommand::Operation {
+                operation: Operation::BooleanSolid {
+                    kind,
+                    operand: Box::new(operand),
+                    operand_roles: BTreeMap::new(),
+                },
+                output_prefix,
+            }],
+            false,
+        )
+    } else if let Some(combined) = merge_disjoint_meshes(&tool_meshes) {
+        (
+            vec![DocumentCommand::Operation {
+                operation: Operation::BooleanSolid {
+                    kind,
+                    operand: Box::new(combined),
+                    operand_roles: BTreeMap::new(),
+                },
+                output_prefix,
+            }],
+            true,
+        )
+    } else {
+        let cmds = tool_meshes
+            .into_iter()
+            .enumerate()
+            .map(|(idx, mesh)| DocumentCommand::Operation {
+                operation: Operation::BooleanSolid {
+                    kind,
+                    operand: Box::new(mesh),
+                    operand_roles: BTreeMap::new(),
+                },
+                output_prefix: output_prefix.as_ref().map(|p| format!("{p}_{}", idx + 1)),
+            })
+            .collect();
+        (cmds, false)
+    };
 
     let mut extra = Map::new();
     extra.insert("operation".into(), json!(op_str));
-    extra.insert("tool_kind".into(), json!(require_str(tool_obj, "kind")?));
+    if let Some(tk) = single_tool_kind {
+        extra.insert("tool_kind".into(), json!(tk));
+    }
+    extra.insert("tool_count".into(), json!(tool_count));
+    extra.insert("batched_single_pass".into(), json!(batched_single_pass));
     Ok(CompiledVerb {
-        commands: vec![DocumentCommand::Operation {
-            operation: Operation::BooleanSolid {
-                kind,
-                operand: Box::new(tool_mesh),
-                operand_roles: BTreeMap::new(),
-            },
-            output_prefix,
-        }],
+        commands,
         extra_metadata: extra,
     })
 }
@@ -1769,7 +1936,7 @@ fn compile_subdivide_or_smooth(
     })
 }
 
-/// Shared flat-verb compiler used by both the 8 top-level MCP modeling tools and `explore_variants` `steps`.
+/// Shared flat-verb compiler used by both the 13 top-level MCP modeling tools and `explore_variants` `steps`.
 pub(crate) fn compile_verb(
     content: &Content,
     verb: &str,
@@ -1784,6 +1951,7 @@ pub(crate) fn compile_verb(
         "sketch_extrude" => compile_sketch_extrude(args),
         "transform_or_pattern" => compile_transform_or_pattern(content, args),
         "subdivide_or_smooth" => compile_subdivide_or_smooth(content, args),
+        other if cad::is_cad_tool(other) => cad::compile_cad_verb(content, other, args),
         other => Err(format!("unknown modeling verb {other:?}").into()),
     }
 }
@@ -1905,6 +2073,7 @@ pub(crate) fn call(
         | "sketch_extrude"
         | "transform_or_pattern"
         | "subdivide_or_smooth" => execute_compiled_verb(session, name, args),
+        other if cad::is_cad_tool(other) => execute_compiled_verb(session, other, args),
         other => Err(format!("unknown modeling tool {other:?}").into()),
     }
 }

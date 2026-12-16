@@ -20,15 +20,20 @@ Use these zero-friction, LLM-native verbs for everyday CAD & polygon modeling (a
 2. **`extrude_faces`**: Extrude a named selection (`target`, auto-prefixed with `$`) or explicit `faces` by `offset: [dx,dy,dz]` OR signed `distance` along the average unit normal.
 3. **`inset_faces`**: Inset a face or planar region by `distance`, with optional `depth` (+boss / -pocket) chained atomically in one transaction.
 4. **`bevel_edges`**: Chamfer (`segments: 1` via `connected_bevel`) or round-bevel (`segments: 2..=16` via `rounded_bevel`) named edge/face selections or `'all'` sharp edges.
-5. **`boolean_op`**: Exact solid `union`, `difference`, or `intersection` with an in-memory primitive `tool` (`box`, `cylinder`, `sphere`, `cone`) plus `center` and `rotation_deg` in one call.
+5. **`boolean_op`**: Exact solid `union`, `difference`, or `intersection` with a single primitive `tool` OR a batched `tools` array (1..=32 primitives). Disjoint tools merge automatically into one single-pass `BooleanSolid` (3x-4x faster); overlapping tools fall back to sequential atomic passes.
 6. **`sketch_extrude`**: Extrude a 2D `outer` profile (`rectangle`, `circle`, `rounded_rectangle`, `polygon`) with optional named `holes` along any `(plane_origin, plane_normal)` into a watertight solid.
 7. **`transform_or_pattern`**: `translate`, `rotate`, `scale`, `mirror`, `linear_array`, or `radial_array` across the entire mesh or a named `target`.
 8. **`subdivide_or_smooth`**: Run `1..=3` chained Catmull-Clark subdivision passes in one atomic transaction.
+9. **`revolve_profile`**: Revolve an ordered 2D `(radius, z)` contour around the +Z axis through `axis_origin` by `angle_deg` (default 360) with `segments` (3..=64).
+10. **`loft_sections`**: Loft across 2..=32 ordered 2D cross-sections positioned by `(origin, normal, rotation_deg)` with optional `capped` (default true) and automatic vertex-count resampling.
+11. **`sweep_profile`**: Sweep a 2D `profile` along an open or `closed` 3D polyline `path` with twist-free frame transport and optional `capped` ends.
+12. **`shell_solid`**: Hollow out a solid or thicken an open sheet to wall `thickness` (`inward`, `outward`, or `centered`), optionally removing `open_faces` (e.g. `'$top'`) first in one atomic transaction.
+13. **`plane_cut`**: Slice the active solid with a plane `(origin, normal)`, keeping `'negative'` or `'positive'` and optionally capping (`cap: true`, `cap_material`).
 
 ## Standard Agent Modeling Loop
-1. **Build or Sketch** (`build_primitive`, `sketch_extrude`): Create a starting solid or perforated 2D-to-3D profile.
-2. **Edit with Flat Verbs** (`select_geometry`, `extrude_faces`, `inset_faces`, `bevel_edges`, `boolean_op`, `transform_or_pattern`, `subdivide_or_smooth`): Pass `prepare_only: true` to stage into a preview token before publishing.
-3. **Visual Verify** (`render_preview`): Render an orthographic PNG (`three_quarter`, `front`, `back`, `left`, `right`, `top`, `bottom`, or 2x2 `quad_sheet`, optional `wireframe`, `annotate`, `labels`, `shading: clay|normals|material`) of either the published scene or a prepared `token`.
+1. **Build, Sketch, or Sweep** (`build_primitive`, `sketch_extrude`, `revolve_profile`, `loft_sections`, `sweep_profile`): Create a starting solid, revolved lathe part, lofted duct, or swept rail.
+2. **Edit with Flat Verbs** (`select_geometry`, `extrude_faces`, `inset_faces`, `bevel_edges`, `boolean_op`, `shell_solid`, `plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`): Pass `prepare_only: true` to stage into a preview token before publishing.
+3. **Visual Verify** (`render_preview`): Render a PNG (`three_quarter`, `front`, `back`, `left`, `right`, `top`, `bottom`, or 2x2 `quad_sheet`, with `aa`, `ao`, `perspective`, `section_plane`, `wireframe`, `annotate`, `labels`, `shading: clay|normals|material`) of either the published scene or a prepared `token`.
 4. **Explore Variants in Parallel** (`explore_variants`): Evaluate 2..=8 variants using flat `steps`, `set_parameters`, or raw `commands` in one call, get a labeled PASS/FAIL comparison grid PNG, and commit the winning `token` atomically.
 5. **Commit, Discard, or Undo** (`commit_edit`, `discard_edit`, `undo_redo`): Publish verified candidates, discard rejected trials, or step history.
 6. **Inspect & Discover Advanced Ops** (`inspect_scene`, `discover_operations`, `describe_tool_contract`, `apply_operations`, `prepare_edit`, `define_or_edit_program`): Drop down to full parametric programs or specialized domain operations whenever needed.

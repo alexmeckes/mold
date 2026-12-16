@@ -138,10 +138,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 25 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 30 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 25, "expected 25 MCP tools");
+    assert_eq!(tools.len(), 30, "expected 30 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -1185,6 +1185,326 @@ fn mcp_holed_faces_and_drilled_flange_bevel_regressions() {
             bev["beveled_edge_count"].as_u64().unwrap() >= 4,
             "expected outer flange edges to bevel: {bev}"
         );
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+}
+
+#[test]
+fn mcp_phase4_cad_verbs_and_batched_booleans() {
+    // 1. Batched multi-tool boolean_op: disjoint 4-corner bolt holes (single-pass) + overlapping fallback.
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase4-batched-bool", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        // Verify workflow resource documents the 5 new Phase 4 CAD verbs.
+        let docs = client.request(
+            "resources/read",
+            json!({ "uri": "geometry://docs/workflow" }),
+        );
+        let docs_text = docs["result"]["contents"][0]["text"].as_str().unwrap();
+        for verb in [
+            "revolve_profile",
+            "loft_sections",
+            "sweep_profile",
+            "shell_solid",
+            "plane_cut",
+        ] {
+            assert!(
+                docs_text.contains(verb),
+                "workflow docs missing Phase 4 verb {verb}"
+            );
+        }
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [6.0, 4.0, 1.0], "output_prefix": "plate" }),
+        );
+
+        let batched = client.call_tool_json(
+            "boolean_op",
+            json!({
+                "operation": "difference",
+                "tools": [
+                    { "kind": "cylinder", "radius": 0.35, "height": 2.0, "segments": 12, "center": [-2.0, -1.0, 0.0] },
+                    { "kind": "cylinder", "radius": 0.35, "height": 2.0, "segments": 12, "center": [2.0, -1.0, 0.0] },
+                    { "kind": "cylinder", "radius": 0.35, "height": 2.0, "segments": 12, "center": [2.0, 1.0, 0.0] },
+                    { "kind": "cylinder", "radius": 0.35, "height": 2.0, "segments": 12, "center": [-2.0, 1.0, 0.0] }
+                ],
+                "output_prefix": "bolt_holes"
+            }),
+        );
+        assert_eq!(batched["operation"], "difference");
+        assert_eq!(batched["tool_count"], 4);
+        assert_eq!(batched["batched_single_pass"], true);
+        assert_eq!(batched["current_revision"], 2);
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(status["mesh"]["faces"].as_u64().unwrap() > 48);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+
+        // Overlapping tools gracefully fall back to sequential atomic passes in the same transaction.
+        let overlap = client.call_tool_json(
+            "boolean_op",
+            json!({
+                "operation": "difference",
+                "tools": [
+                    { "kind": "box", "size": [1.0, 0.6, 2.0], "center": [-0.25, 0.0, 0.0] },
+                    { "kind": "box", "size": [1.0, 0.6, 2.0], "center": [0.25, 0.0, 0.0] }
+                ],
+                "output_prefix": "slot_cut"
+            }),
+        );
+        assert_eq!(overlap["tool_count"], 2);
+        assert_eq!(overlap["batched_single_pass"], false);
+        assert_eq!(overlap["current_revision"], 3);
+        let inter2 = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter2["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 2. revolve_profile: lathed stepped vase (closed solid touching axis r=0).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase4-revolve", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        let rev = client.call_tool_json(
+            "revolve_profile",
+            json!({
+                "points": [
+                    [0.0, 0.0],
+                    [1.2, 0.0],
+                    [1.2, 0.4],
+                    [0.7, 0.8],
+                    [0.9, 1.8],
+                    [0.6, 2.4],
+                    [0.0, 2.4]
+                ],
+                "segments": 24,
+                "angle_deg": 360.0,
+                "axis_origin": [0.0, 0.0, 0.0],
+                "output_prefix": "vase"
+            }),
+        );
+        assert_eq!(rev["segments"], 24);
+        assert_eq!(rev["angle_deg"], 360.0);
+        assert_eq!(rev["current_revision"], 1);
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        // 6 non-axis profile edges * 24 segments = 144 faces.
+        assert_eq!(status["mesh"]["faces"], 144);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 3. loft_sections: 3-section tapered transition duct (rectangle -> rounded_rectangle -> circle).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase4-loft", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        let loft = client.call_tool_json(
+            "loft_sections",
+            json!({
+                "sections": [
+                    {
+                        "outer": { "kind": "rectangle", "size": [3.0, 2.0] },
+                        "origin": [0.0, 0.0, 0.0],
+                        "normal": [0.0, 0.0, 1.0]
+                    },
+                    {
+                        "outer": { "kind": "rounded_rectangle", "size": [2.4, 1.8], "radius": 0.4, "segments": 3 },
+                        "origin": [0.0, 0.0, 1.5],
+                        "normal": [0.0, 0.0, 1.0]
+                    },
+                    {
+                        "outer": { "kind": "circle", "radius": 0.9, "segments": 16 },
+                        "origin": [0.0, 0.0, 3.0],
+                        "normal": [0.0, 0.0, 1.0]
+                    }
+                ],
+                "capped": true,
+                "output_prefix": "duct"
+            }),
+        );
+        assert_eq!(loft["section_count"], 3);
+        assert_eq!(loft["capped"], true);
+        assert_eq!(loft["corner_count"], 16);
+        assert_eq!(loft["resampled_sections"], true);
+        assert_eq!(loft["current_revision"], 1);
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        // 16 corners * 2 spans + 2 caps = 34 faces.
+        assert_eq!(status["mesh"]["faces"], 34);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 4. sweep_profile: 3D bent tube/rail along a multi-point path.
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase4-sweep", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        let swept = client.call_tool_json(
+            "sweep_profile",
+            json!({
+                "profile": { "kind": "circle", "radius": 0.25, "segments": 12 },
+                "path": [
+                    [0.0, 0.0, 0.0],
+                    [2.0, 0.0, 0.0],
+                    [3.5, 1.5, 0.0],
+                    [3.5, 3.5, 1.5]
+                ],
+                "closed": false,
+                "capped": true,
+                "output_prefix": "rail"
+            }),
+        );
+        assert_eq!(swept["path_points"], 4);
+        assert_eq!(swept["closed"], false);
+        assert_eq!(swept["capped"], true);
+        assert_eq!(swept["current_revision"], 1);
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(status["mesh"]["faces"].as_u64().unwrap() >= 74);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 5. shell_solid: hollow open-top box enclosure with open_faces="$top" and thickness=0.15.
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase4-shell", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [4.0, 3.0, 2.0], "output_prefix": "enclosure" }),
+        );
+        client.call_tool_json(
+            "select_geometry",
+            json!({ "name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99 }),
+        );
+
+        let shelled = client.call_tool_json(
+            "shell_solid",
+            json!({
+                "thickness": 0.15,
+                "open_faces": "$top",
+                "direction": "inward",
+                "output_prefix": "hollow_box"
+            }),
+        );
+        assert_eq!(shelled["kernel_op"], "quad_shell");
+        assert_eq!(shelled["direction"], "inward");
+        assert_eq!(shelled["removed_face_count"], 1);
+        assert_eq!(shelled["current_revision"], 3);
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        // 5 outer + 5 inner + 4 top rim quads = 14 quad faces.
+        assert_eq!(status["mesh"]["faces"], 14);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 6. plane_cut: angled slice with cap=true + explore_variants step compatibility.
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase4-plane-cut", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [4.0, 4.0, 4.0], "output_prefix": "block" }),
+        );
+
+        // Explore two angled plane_cut variants via flat steps before committing directly.
+        let variants_res = client.call_tool(
+            "explore_variants",
+            json!({
+                "view": "three_quarter",
+                "tile_size": 160,
+                "variants": [
+                    {
+                        "name": "keep_neg",
+                        "steps": [
+                            { "op": "plane_cut", "origin": [0.0, 0.0, 0.5], "normal": [1.0, 0.0, 1.0], "keep": "negative", "cap": true }
+                        ]
+                    },
+                    {
+                        "name": "keep_pos",
+                        "steps": [
+                            { "op": "plane_cut", "origin": [0.0, 0.0, 0.5], "normal": [1.0, 0.0, 1.0], "keep": "positive", "cap": true }
+                        ]
+                    }
+                ]
+            }),
+        );
+        assert_ne!(
+            variants_res["isError"], true,
+            "explore_variants with plane_cut failed: {variants_res}"
+        );
+        let v_meta: Value =
+            serde_json::from_str(variants_res["content"][1]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(v_meta["valid_count"], 2);
+
+        let cut = client.call_tool_json(
+            "plane_cut",
+            json!({
+                "origin": [0.0, 0.0, 0.5],
+                "normal": [1.0, 0.0, 1.0],
+                "keep": "negative",
+                "cap": true,
+                "cap_material": 2,
+                "output_prefix": "miter"
+            }),
+        );
+        assert_eq!(cut["keep"], "negative");
+        assert_eq!(cut["cap"], true);
+        assert_eq!(cut["cap_material"], 2);
+        assert_eq!(cut["current_revision"], 2);
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(status["mesh"]["faces"].as_u64().unwrap() >= 6);
         let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
         assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
     }

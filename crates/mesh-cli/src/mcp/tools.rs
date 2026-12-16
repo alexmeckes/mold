@@ -1,4 +1,4 @@
-//! 25-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! 30-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
@@ -320,7 +320,7 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "render_preview",
-            "Render a visual preview of the published mesh or a prepared preview token. format='png' returns a native MCP image/png content block with optional HUD annotations, semantic face role callouts, and clay/normals/material shading; format='html' writes an interactive standalone HTML viewer.",
+            "Render a visual preview of the published mesh or a prepared preview token. format='png' returns a native MCP image/png content block with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material shading; format='html' writes an interactive standalone HTML viewer.",
             json!({
                 "type": "object",
                 "properties": {
@@ -336,6 +336,19 @@ pub(crate) fn definitions() -> Value {
                     "labels": { "type": "boolean", "default": false, "description": "Project named face output role centroids onto the image as non-overlapping callout pins." },
                     "label_roles": { "type": "array", "items": { "type": "string" }, "description": "Optional subset of role/selection names to label (auto-enables labels)." },
                     "shading": { "type": "string", "enum": ["clay", "normals", "material"], "default": "clay", "description": "Surface shading mode: warm studio clay, unlit RGB world normals, or material-tinted." },
+                    "aa": { "type": "boolean", "default": true, "description": "Enable 2x2 supersampled anti-aliasing." },
+                    "ao": { "type": "boolean", "default": true, "description": "Enable screen-space ambient occlusion in crevices." },
+                    "perspective": { "type": "boolean", "default": false, "description": "Use perspective projection instead of orthographic." },
+                    "section_plane": {
+                        "type": "object",
+                        "description": "Optional cutaway section plane { origin: [x, y, z], normal: [x, y, z] } clipping geometry on the positive half-space.",
+                        "properties": {
+                            "origin": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+                            "normal": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+                        },
+                        "required": ["origin", "normal"],
+                        "additionalProperties": false
+                    },
                     "token": { "type": "string", "description": "Optional prepared preview token to render an unpublished candidate." },
                     "path": { "type": "string", "description": "Output file path (required for format='html'; optional to also write PNG to disk)." },
                     "overlays": { "type": "array", "items": { "type": "object" }, "description": "Optional overlays for HTML view_preview." },
@@ -375,7 +388,12 @@ pub(crate) fn definitions() -> Value {
                                                     "boolean_op",
                                                     "sketch_extrude",
                                                     "transform_or_pattern",
-                                                    "subdivide_or_smooth"
+                                                    "subdivide_or_smooth",
+                                                    "revolve_profile",
+                                                    "loft_sections",
+                                                    "sweep_profile",
+                                                    "shell_solid",
+                                                    "plane_cut"
                                                 ]
                                             }
                                         },
@@ -1830,6 +1848,29 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
             let has_role_filter = label_roles.as_ref().is_some_and(|roles| !roles.is_empty());
             let labels = optional_bool(args, "labels", has_role_filter)? || has_role_filter;
             let shading = ShadingMode::parse(optional_str(args, "shading")?.unwrap_or("clay"))?;
+            let aa = optional_bool(args, "aa", true)?;
+            let ao = optional_bool(args, "ao", true)?;
+            let perspective = optional_bool(args, "perspective", false)?;
+            let section_plane: Option<([f64; 3], [f64; 3])> = match args.get("section_plane") {
+                None | Some(Value::Null) => None,
+                Some(v) => {
+                    let obj = v
+                        .as_object()
+                        .ok_or("field \"section_plane\" must be an object { origin, normal }")?;
+                    let origin = parse_vec3_f64(obj, "origin")?;
+                    let normal = parse_vec3_f64(obj, "normal")?;
+                    if origin.iter().chain(&normal).any(|x| !x.is_finite()) {
+                        return Err(
+                            "section_plane origin and normal must contain finite numbers".into(),
+                        );
+                    }
+                    let n2 = normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2];
+                    if n2 <= 1e-24 {
+                        return Err("section_plane normal must be nonzero".into());
+                    }
+                    Some((origin, normal))
+                }
+            };
 
             let (mesh, entity_scope, role_labels) =
                 preview_polymesh(session, token.as_deref(), labels, label_roles.as_deref())?;
@@ -1840,6 +1881,10 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 annotate,
                 labels,
                 shading,
+                aa,
+                ao,
+                perspective,
+                section_plane,
                 materials: &materials,
                 role_labels: &role_labels,
             };
@@ -1862,6 +1907,10 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 "labels": labels,
                 "labeled_roles": labeled_roles,
                 "shading": shading.as_str(),
+                "aa": aa,
+                "ao": ao,
+                "perspective": perspective,
+                "section_plane": section_plane.map(|(o, n)| json!({"origin": o, "normal": n})),
                 "entity_scope": entity_scope,
                 "token": token,
                 "session_mode": session.session_mode(),
