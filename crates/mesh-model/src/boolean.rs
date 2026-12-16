@@ -257,8 +257,51 @@ fn aabb_contains_approx(a: [f64; 3], b: [f64; 3], p: [f64; 3]) -> bool {
     }
     true
 }
+/// Certified f64 non-collinearity reject: returns true only when `cross(p - a, b - a)`
+/// is strictly guaranteed nonzero, so `p` cannot lie on line `ab`.
+fn definitely_not_collinear_f64(a: [f64; 3], b: [f64; 3], p: [f64; 3]) -> bool {
+    let u = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+    let v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let eu = [
+        p[0].abs() + a[0].abs(),
+        p[1].abs() + a[1].abs(),
+        p[2].abs() + a[2].abs(),
+    ];
+    let ev = [
+        b[0].abs() + a[0].abs(),
+        b[1].abs() + a[1].abs(),
+        b[2].abs() + a[2].abs(),
+    ];
+    for (i, j) in [(1, 2), (2, 0), (0, 1)] {
+        let c = u[i] * v[j] - u[j] * v[i];
+        let mag = eu[i] * ev[j] + eu[j] * ev[i];
+        if c.is_finite()
+            && mag.is_finite()
+            && c.abs() > 64.0 * f64::EPSILON * mag + 64.0 * f64::MIN_POSITIVE
+        {
+            return true;
+        }
+    }
+    false
+}
 impl Plane {
-    fn new(n: [BigInt; 3], w: BigInt) -> Self {
+    fn new(mut n: [BigInt; 3], mut w: BigInt) -> Self {
+        let mut min_tz = u64::MAX;
+        for v in n.iter().chain(std::iter::once(&w)) {
+            if let Some(tz) = v.trailing_zeros() {
+                min_tz = min_tz.min(tz);
+                if min_tz == 0 {
+                    break;
+                }
+            }
+        }
+        if min_tz > 0 && min_tz < u64::MAX {
+            let shift = min_tz as usize;
+            for v in &mut n {
+                *v >>= shift;
+            }
+            w >>= shift;
+        }
         let n_f64 = [
             n[0].to_f64().unwrap_or(f64::INFINITY),
             n[1].to_f64().unwrap_or(f64::INFINITY),
@@ -331,23 +374,7 @@ impl Plane {
         budget: &mut Budget,
     ) -> Result<(), ModelError> {
         budget.tick()?;
-        if self.approx_ok && !p.v.is_empty() {
-            let first = self.certified_sign_f64(&p.v[0].p);
-            if first != 0
-                && p.v[1..]
-                    .iter()
-                    .all(|v| self.certified_sign_f64(&v.p) == first)
-            {
-                if first == 1 {
-                    front.push(p);
-                } else {
-                    back.push(p);
-                }
-                return Ok(());
-            }
-        }
         let n = p.v.len();
-        let ds = p.v.iter().map(|v| self.distance(&v.p)).collect::<Vec<_>>();
         let mut stack_types = [0u8; 64];
         let mut heap_types = Vec::new();
         let types: &mut [u8] = if n <= 64 {
@@ -356,16 +383,34 @@ impl Plane {
             heap_types.resize(n, 0);
             &mut heap_types
         };
+        let mut ds: Vec<Option<R>> = Vec::new();
         let mut all = 0u8;
-        for (slot, d) in types.iter_mut().zip(&ds) {
-            let t = if d.is_positive() {
-                1
-            } else if d.is_negative() {
-                2
+        for (i, v) in p.v.iter().enumerate() {
+            let approx_t = if self.approx_ok {
+                self.certified_sign_f64(&v.p)
             } else {
                 0
             };
-            *slot = t;
+            let t = if approx_t != 0 {
+                approx_t
+            } else {
+                let d = self.distance(&v.p);
+                let exact_t = if d.is_positive() {
+                    1
+                } else if d.is_negative() {
+                    2
+                } else {
+                    0
+                };
+                if exact_t != 0 {
+                    if ds.is_empty() {
+                        ds.resize(n, None);
+                    }
+                    ds[i] = Some(d);
+                }
+                exact_t
+            };
+            types[i] = t;
             all |= t;
         }
         match all {
@@ -384,6 +429,9 @@ impl Plane {
                 if budget.fragments > 8192 {
                     return Err(unsupported("Boolean exceeds 8192 intermediate fragments"));
                 }
+                if ds.is_empty() {
+                    ds.resize(n, None);
+                }
                 let mut f = Vec::with_capacity(n + 1);
                 let mut b = Vec::with_capacity(n + 1);
                 for i in 0..n {
@@ -395,7 +443,15 @@ impl Plane {
                         b.push(p.v[i].clone());
                     }
                     if types[i] | types[j] == 3 {
-                        let t = &ds[i] / (&ds[i] - &ds[j]);
+                        if ds[i].is_none() {
+                            ds[i] = Some(self.distance(&p.v[i].p));
+                        }
+                        if ds[j].is_none() {
+                            ds[j] = Some(self.distance(&p.v[j].p));
+                        }
+                        let di = ds[i].as_ref().unwrap();
+                        let dj = ds[j].as_ref().unwrap();
+                        let t = di / (di - dj);
                         let v = V {
                             p: std::array::from_fn(|k| {
                                 &p.v[i].p[k] + &t * (&p.v[j].p[k] - &p.v[i].p[k])
@@ -959,7 +1015,9 @@ fn input_clusters(
             "Boolean exceeds 256 input vertices/faces for convex operands or 2048 for general solids",
         ));
     }
-    validate(m)?;
+    if !source {
+        validate(m)?;
+    }
     let used = m
         .faces
         .values()
@@ -1029,22 +1087,35 @@ fn input_clusters(
         let zero = R::from_integer(BigInt::from(0));
         // Preserve exact planar convex boundaries. Artificial triangle diagonals
         // otherwise create extra rounded vertices that change later clipping planes.
-        let planar = f
-            .vertices
-            .iter()
-            .all(|v| first.distance(&m.vertices[v].map(rational)) == zero);
-        let convex = (0..f.vertices.len()).all(|i| {
-            let p = plane_for([i, (i + 1) % f.vertices.len(), (i + 2) % f.vertices.len()]);
-            (0..3).map(|k| &p.n[k] * &first.n[k]).sum::<BigInt>() >= BigInt::from(0)
-        });
-        let polygons = if preserve_polygons && f.hole_starts.is_empty() && planar && convex {
-            vec![(0..f.vertices.len()).collect::<Vec<_>>()]
+        let polygons = if f.vertices.len() == 3 {
+            if preserve_polygons && f.hole_starts.is_empty() {
+                vec![vec![0, 1, 2]]
+            } else {
+                vec![triangles[0].to_vec()]
+            }
+        } else if preserve_polygons && f.hole_starts.is_empty() {
+            let planar = f
+                .vertices
+                .iter()
+                .all(|v| first.distance(&m.vertices[v].map(rational)) == zero);
+            let convex = planar
+                && (0..f.vertices.len()).all(|i| {
+                    let p = plane_for([i, (i + 1) % f.vertices.len(), (i + 2) % f.vertices.len()]);
+                    (0..3).map(|k| &p.n[k] * &first.n[k]).sum::<BigInt>() >= BigInt::from(0)
+                });
+            if convex {
+                vec![(0..f.vertices.len()).collect::<Vec<_>>()]
+            } else {
+                triangles.into_iter().map(|t| t.to_vec()).collect()
+            }
         } else {
             triangles.into_iter().map(|t| t.to_vec()).collect()
         };
         let mut face_polys = Vec::with_capacity(polygons.len());
         for corners in polygons {
-            let plane = if corners.len() == 3 {
+            let plane = if f.vertices.len() == 3 {
+                first.clone()
+            } else if corners.len() == 3 {
                 plane_for([corners[0], corners[1], corners[2]])
             } else {
                 first.clone()
@@ -1129,11 +1200,12 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
     if points.len() > 4096 {
         return Err(unsupported("Boolean exceeds 4096 exact output vertices"));
     }
-    let mut bounded: Vec<([R; 3], Bounds64)> = Vec::with_capacity(points.len());
+    let mut bounded: Vec<([R; 3], Bounds64, Option<[f64; 3]>)> = Vec::with_capacity(points.len());
     let mut unbounded: Vec<[R; 3]> = Vec::new();
     for p in points {
         if let Some(b) = Bounds64::from_point(&p) {
-            bounded.push((p, b));
+            let pf = point_approx_f64(&p);
+            bounded.push((p, b, pf));
         } else {
             unbounded.push(p);
         }
@@ -1143,7 +1215,7 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
         let mut entries: Vec<(usize, f64, f64)> = bounded
             .iter()
             .enumerate()
-            .map(|(idx, (_, b))| (idx, b.lo[axis], b.hi[axis]))
+            .map(|(idx, (_, b, _))| (idx, b.lo[axis], b.hi[axis]))
             .collect();
         entries.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
         let mut running_hi = f64::NEG_INFINITY;
@@ -1166,6 +1238,8 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
             budget.tick()?;
             let edge_bounds =
                 Bounds64::union(Bounds64::from_point(&a.p), Bounds64::from_point(&b.p));
+            let af = point_approx_f64(&a.p);
+            let bf = point_approx_f64(&b.p);
             let d = std::array::from_fn::<_, 3, _>(|k| &b.p[k] - &a.p[k]);
             let axis = (0..3).find(|&k| !d[k].is_zero()).unwrap();
             let mut added = vec![];
@@ -1188,8 +1262,13 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
                 if best_lo < best_hi {
                     for &(p_idx, _, _) in &axes_index[best_axis][best_lo..best_hi] {
                         budget.tick()?;
-                        let (p, pb) = &bounded[p_idx];
+                        let (p, pb, pf) = &bounded[p_idx];
                         if Bounds64::strictly_disjoint(Some(*pb), Some(eb)) {
+                            continue;
+                        }
+                        if let (Some(af), Some(bf), Some(pf)) = (af, bf, *pf)
+                            && definitely_not_collinear_f64(af, bf, pf)
+                        {
                             continue;
                         }
                         let t = (&p[axis] - &a.p[axis]) / &d[axis];
@@ -1202,7 +1281,7 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
                     }
                 }
             } else {
-                for (p, _) in &bounded {
+                for (p, _, _) in &bounded {
                     budget.tick()?;
                     let t = (&p[axis] - &a.p[axis]) / &d[axis];
                     if t.is_positive() && t < one && (0..3).all(|k| &a.p[k] + &t * &d[k] == p[k]) {
@@ -1266,99 +1345,131 @@ fn reconstruct_planar(
         .iter()
         .map(|p| p.v.iter().map(|v| point_id[&v.p]).collect())
         .collect();
-    let mut owners = HashMap::<(usize, usize), usize>::new();
-    let mut candidates = BTreeSet::new();
-    loop {
-        owners.clear();
-        candidates.clear();
-        for (i, ids) in poly_ids.iter().enumerate() {
-            let n = ids.len();
-            for k in 0..n {
-                budget.tick()?;
-                let a = ids[k];
-                let b = ids[(k + 1) % n];
-                if let Some(&j) = owners.get(&(b, a)) {
-                    candidates.insert((j, i));
-                }
-                owners.insert((a, b), i);
-            }
-        }
-        let mut merged = None;
-        for &(a, b) in &candidates {
+    let same_group = |x: &Polygon, y: &Polygon| {
+        x.origin == y.origin && x.material == y.material && x.shading == y.shading
+    };
+    let mut alive = vec![true; polygons.len()];
+    let mut owners =
+        HashMap::<(usize, usize), usize>::with_capacity(poly_ids.iter().map(Vec::len).sum());
+    let mut candidates = BTreeSet::<(usize, usize)>::new();
+    for (i, ids) in poly_ids.iter().enumerate() {
+        let n = ids.len();
+        for k in 0..n {
             budget.tick()?;
-            let x = &polygons[a];
-            let y = &polygons[b];
-            if x.origin != y.origin
-                || x.material != y.material
-                || x.shading != y.shading
-                || y.v.iter().any(|v| !x.plane.distance(&v.p).is_zero())
-                || !(0..3)
-                    .map(|i| &x.plane.n[i] * &y.plane.n[i])
-                    .sum::<BigInt>()
-                    .is_positive()
+            let u = ids[k];
+            let v = ids[(k + 1) % n];
+            if let Some(&j) = owners.get(&(v, u))
+                && same_group(&polygons[j], &polygons[i])
             {
-                continue;
+                candidates.insert((j.min(i), j.max(i)));
             }
-            let mut edges = HashMap::<(usize, usize), &V>::new();
-            let mut uvs = HashMap::<usize, &[R; 2]>::new();
-            let mut compatible = true;
-            for (p, ids) in [(x, &poly_ids[a]), (y, &poly_ids[b])] {
-                let n = p.v.len();
-                for i in 0..n {
-                    let v_id = ids[i];
-                    let w_id = ids[(i + 1) % n];
-                    let v = &p.v[i];
-                    if uvs.insert(v_id, &v.uv).is_some_and(|old| *old != v.uv) {
-                        compatible = false;
-                    }
-                    if edges.remove(&(w_id, v_id)).is_none()
-                        && edges.insert((v_id, w_id), v).is_some()
-                    {
-                        compatible = false;
-                    }
+            owners.insert((u, v), i);
+        }
+    }
+    while let Some((a, b)) = candidates.pop_first() {
+        if !alive[a] || !alive[b] {
+            continue;
+        }
+        budget.tick()?;
+        let x = &polygons[a];
+        let y = &polygons[b];
+        if !same_group(x, y)
+            || (x.plane.approx_ok && y.v.iter().any(|v| x.plane.certified_sign_f64(&v.p) != 0))
+            || y.v.iter().any(|v| !x.plane.distance(&v.p).is_zero())
+            || !(0..3)
+                .map(|i| &x.plane.n[i] * &y.plane.n[i])
+                .sum::<BigInt>()
+                .is_positive()
+        {
+            continue;
+        }
+        let mut edges = HashMap::<(usize, usize), &V>::new();
+        let mut uvs = HashMap::<usize, &[R; 2]>::new();
+        let mut compatible = true;
+        for (p, ids) in [(x, &poly_ids[a]), (y, &poly_ids[b])] {
+            let n = p.v.len();
+            for i in 0..n {
+                let v_id = ids[i];
+                let w_id = ids[(i + 1) % n];
+                let v = &p.v[i];
+                if uvs.insert(v_id, &v.uv).is_some_and(|old| *old != v.uv) {
+                    compatible = false;
                 }
-            }
-            if !compatible || edges.len() < 3 || edges.len() > 64 {
-                continue;
-            }
-            let mut next = BTreeMap::<usize, (usize, &V)>::new();
-            for (&(p_id, q_id), &v) in &edges {
-                if next.insert(p_id, (q_id, v)).is_some() {
+                if edges.remove(&(w_id, v_id)).is_none() && edges.insert((v_id, w_id), v).is_some()
+                {
                     compatible = false;
                 }
             }
-            if !compatible {
-                continue;
-            }
-            let start = *next.first_key_value().unwrap().0;
-            let mut cursor = start;
-            let mut ring = Vec::with_capacity(next.len());
-            let mut ring_ids = Vec::with_capacity(next.len());
-            while let Some((q, v)) = next.remove(&cursor) {
-                ring.push(v.clone());
-                ring_ids.push(cursor);
-                cursor = q;
-            }
-            if cursor != start || !next.is_empty() {
-                continue;
-            }
-            let polygon = Polygon::new(ring, x.plane.clone(), x.origin, x.material, x.shading);
-            merged = Some((a, b, polygon, ring_ids));
-            break;
         }
-        if let Some((a, b, p, ids)) = merged {
-            polygons[a] = p;
-            polygons.remove(b);
-            poly_ids[a] = ids;
-            poly_ids.remove(b);
-        } else {
-            break;
+        if !compatible || edges.len() < 3 || edges.len() > 64 {
+            continue;
+        }
+        let mut next = BTreeMap::<usize, (usize, &V)>::new();
+        for (&(p_id, q_id), &v) in &edges {
+            if next.insert(p_id, (q_id, v)).is_some() {
+                compatible = false;
+            }
+        }
+        if !compatible {
+            continue;
+        }
+        let start = *next.first_key_value().unwrap().0;
+        let mut cursor = start;
+        let mut ring = Vec::with_capacity(next.len());
+        let mut ring_ids = Vec::with_capacity(next.len());
+        while let Some((q, v)) = next.remove(&cursor) {
+            ring.push(v.clone());
+            ring_ids.push(cursor);
+            cursor = q;
+        }
+        if cursor != start || !next.is_empty() {
+            continue;
+        }
+        let polygon = Polygon::new(ring, x.plane.clone(), x.origin, x.material, x.shading);
+        for slot in [a, b] {
+            let ids = &poly_ids[slot];
+            let n = ids.len();
+            for k in 0..n {
+                let edge = (ids[k], ids[(k + 1) % n]);
+                if owners.get(&edge) == Some(&slot) {
+                    owners.remove(&edge);
+                }
+            }
+        }
+        alive[b] = false;
+        polygons[a] = polygon;
+        poly_ids[a] = ring_ids;
+        let ids_a = &poly_ids[a];
+        let n = ids_a.len();
+        for k in 0..n {
+            let u = ids_a[k];
+            let v = ids_a[(k + 1) % n];
+            if let Some(&other) = owners.get(&(v, u))
+                && alive[other]
+                && other != a
+                && same_group(&polygons[a], &polygons[other])
+            {
+                candidates.insert((a.min(other), a.max(other)));
+            }
+            owners.insert((u, v), a);
         }
     }
+    let mut write = 0usize;
+    for (read, &is_alive) in alive.iter().enumerate() {
+        if is_alive {
+            if write != read {
+                polygons.swap(write, read);
+            }
+            write += 1;
+        }
+    }
+    polygons.truncate(write);
     // Remove exact, UV-affine subdivisions. A final conformity pass restores
     // any point still required by a neighboring boundary.
     let one = R::one();
     for p in polygons {
+        let mut approx: Vec<Option<[f64; 3]>> =
+            p.v.iter().map(|v| point_approx_f64(&v.p)).collect();
         loop {
             for _ in &p.v {
                 budget.tick()?;
@@ -1368,10 +1479,17 @@ fn reconstruct_planar(
                 if n <= 3 {
                     return false;
                 }
-                let a = &p.v[(i + n - 1) % n];
+                let prev = (i + n - 1) % n;
+                let next = (i + 1) % n;
+                let a = &p.v[prev];
                 let b = &p.v[i];
-                let c = &p.v[(i + 1) % n];
+                let c = &p.v[next];
                 if authored.contains(&b.p) {
+                    return false;
+                }
+                if let (Some(af), Some(bf), Some(cf)) = (approx[prev], approx[i], approx[next])
+                    && definitely_not_collinear_f64(af, cf, bf)
+                {
                     return false;
                 }
                 let Some(k) = (0..3).find(|&k| a.p[k] != c.p[k]) else {
@@ -1385,6 +1503,7 @@ fn reconstruct_planar(
             });
             if let Some(i) = removable {
                 p.v.remove(i);
+                approx.remove(i);
             } else {
                 break;
             }
@@ -1928,22 +2047,63 @@ fn materialize(
     // an authored input edge. Newly introduced clipping seams default sharpness0.
     let exact_by_id = ids
         .iter()
-        .map(|(p, &id)| (id, (p, point_approx_f64(p))))
+        .map(|(p, &id)| (id, (p, point_approx_f64(p), Bounds64::from_point(p))))
         .collect::<HashMap<_, _>>();
-    let authored = source
+    struct AuthoredEdge {
+        a: [R; 3],
+        b: [R; 3],
+        af: Option<[f64; 3]>,
+        bf: Option<[f64; 3]>,
+        bounds: Option<Bounds64>,
+        seam: bool,
+        crease: f32,
+    }
+    let mut authored_bounded: Vec<AuthoredEdge> = Vec::new();
+    let mut authored_unbounded: Vec<AuthoredEdge> = Vec::new();
+    for (m, e) in source
         .edges
         .values()
         .map(|e| (source, e))
         .chain(operand.edges.values().map(|e| (operand, e)))
         .filter(|(_, e)| e.seam || e.crease > 0.)
-        .map(|(m, e)| {
-            let a = m.vertices[&e.vertices[0]].map(rational);
-            let b = m.vertices[&e.vertices[1]].map(rational);
-            let af = point_approx_f64(&a);
-            let bf = point_approx_f64(&b);
-            (a, b, af, bf, e.seam, e.crease)
-        })
-        .collect::<Vec<_>>();
+    {
+        let a = m.vertices[&e.vertices[0]].map(rational);
+        let b = m.vertices[&e.vertices[1]].map(rational);
+        let af = point_approx_f64(&a);
+        let bf = point_approx_f64(&b);
+        let bounds = Bounds64::union(Bounds64::from_point(&a), Bounds64::from_point(&b));
+        let item = AuthoredEdge {
+            a,
+            b,
+            af,
+            bf,
+            bounds,
+            seam: e.seam,
+            crease: e.crease,
+        };
+        if bounds.is_some() {
+            authored_bounded.push(item);
+        } else {
+            authored_unbounded.push(item);
+        }
+    }
+    let authored_axes: [Vec<(usize, f64, f64)>; 3] = std::array::from_fn(|axis| {
+        let mut entries: Vec<(usize, f64, f64)> = authored_bounded
+            .iter()
+            .enumerate()
+            .map(|(idx, e)| {
+                let b = e.bounds.unwrap();
+                (idx, b.lo[axis], b.hi[axis])
+            })
+            .collect();
+        entries.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+        let mut running_hi = f64::NEG_INFINITY;
+        for entry in &mut entries {
+            running_hi = running_hi.max(entry.2);
+            entry.2 = running_hi;
+        }
+        entries
+    });
     let mut pairs = BTreeSet::new();
     let mut charts = BTreeMap::new();
     let mut chart_seams = BTreeSet::new();
@@ -1963,21 +2123,73 @@ fn materialize(
             }
         }
     }
+    let has_authored = !authored_bounded.is_empty() || !authored_unbounded.is_empty();
+    let check_authored = |edge: &AuthoredEdge,
+                          p0: &[R; 3],
+                          p1: &[R; 3],
+                          p0f: Option<[f64; 3]>,
+                          p1f: Option<[f64; 3]>,
+                          seam: &mut bool,
+                          crease: &mut f32| {
+        if (p0 == &edge.a && p1 == &edge.b) || (p0 == &edge.b && p1 == &edge.a) {
+            *seam |= edge.seam;
+            *crease = crease.max(edge.crease);
+            return;
+        }
+        if let (Some(af), Some(bf), Some(p0f), Some(p1f)) = (edge.af, edge.bf, p0f, p1f)
+            && (!aabb_contains_approx(af, bf, p0f)
+                || !aabb_contains_approx(af, bf, p1f)
+                || definitely_not_collinear_f64(af, bf, p0f)
+                || definitely_not_collinear_f64(af, bf, p1f))
+        {
+            return;
+        }
+        if on_segment_exact(&edge.a, &edge.b, p0) && on_segment_exact(&edge.a, &edge.b, p1) {
+            *seam |= edge.seam;
+            *crease = crease.max(edge.crease);
+        }
+    };
     for pair in pairs {
         let mut seam = chart_seams.contains(&pair);
         let mut crease = 0f32;
-        let (p0, p0f) = exact_by_id[&pair[0]];
-        let (p1, p1f) = exact_by_id[&pair[1]];
-        for (a, b, af, bf, s, c) in &authored {
-            budget.tick()?;
-            if let (Some(af), Some(bf), Some(p0f), Some(p1f)) = (*af, *bf, p0f, p1f)
-                && (!aabb_contains_approx(af, bf, p0f) || !aabb_contains_approx(af, bf, p1f))
-            {
-                continue;
+        if has_authored {
+            let (p0, p0f, p0b) = exact_by_id[&pair[0]];
+            let (p1, p1f, p1b) = exact_by_id[&pair[1]];
+            if !authored_bounded.is_empty() {
+                if let Some(eb) = Bounds64::union(p0b, p1b) {
+                    let mut best_axis = 0usize;
+                    let mut best_lo = 0usize;
+                    let mut best_hi = 0usize;
+                    let mut best_count = usize::MAX;
+                    for (k, entries) in authored_axes.iter().enumerate() {
+                        let lo_idx = entries.partition_point(|e| e.2 < eb.lo[k]);
+                        let hi_idx = entries.partition_point(|e| e.1 <= eb.hi[k]);
+                        let count = hi_idx.saturating_sub(lo_idx);
+                        if count < best_count {
+                            best_axis = k;
+                            best_lo = lo_idx;
+                            best_hi = hi_idx;
+                            best_count = count;
+                        }
+                    }
+                    for &(idx, _, _) in &authored_axes[best_axis][best_lo..best_hi] {
+                        budget.tick()?;
+                        let edge = &authored_bounded[idx];
+                        if Bounds64::strictly_disjoint(edge.bounds, Some(eb)) {
+                            continue;
+                        }
+                        check_authored(edge, p0, p1, p0f, p1f, &mut seam, &mut crease);
+                    }
+                } else {
+                    for edge in &authored_bounded {
+                        budget.tick()?;
+                        check_authored(edge, p0, p1, p0f, p1f, &mut seam, &mut crease);
+                    }
+                }
             }
-            if on_segment_exact(a, b, p0) && on_segment_exact(a, b, p1) {
-                seam |= *s;
-                crease = crease.max(*c);
+            for edge in &authored_unbounded {
+                budget.tick()?;
+                check_authored(edge, p0, p1, p0f, p1f, &mut seam, &mut crease);
             }
         }
         if seam || crease > 0. {

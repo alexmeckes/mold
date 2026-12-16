@@ -1,7 +1,9 @@
 //! Exact shell orientation/nesting certification for already validated closed surfaces.
 use super::*;
 use num_bigint::BigInt as I;
-use num_traits::{Signed, ToPrimitive, Zero};
+#[cfg(test)]
+use num_traits::ToPrimitive;
+use num_traits::{Signed, Zero};
 type P = [I; 3];
 type T = [P; 3];
 type BoundsF64 = Option<([f64; 3], [f64; 3])>;
@@ -18,12 +20,14 @@ fn cross(a: &P, b: &P) -> P {
 fn dot(a: &P, b: &P) -> I {
     (0..3).map(|k| &a[k] * &b[k]).sum()
 }
+#[cfg(test)]
 fn point_f64(p: &P) -> Option<[f64; 3]> {
     let x = p[0].to_f64()?;
     let y = p[1].to_f64()?;
     let z = p[2].to_f64()?;
     (x.is_finite() && y.is_finite() && z.is_finite()).then_some([x, y, z])
 }
+#[cfg(test)]
 fn triangle_aabb_f64(tri: &T) -> BoundsF64 {
     let a = point_f64(&tri[0])?;
     let b = point_f64(&tri[1])?;
@@ -80,11 +84,11 @@ fn ray_misses_aabb(p: [f64; 3], d: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> bool
 }
 fn inside(
     p: &P,
+    p_f64: Option<[f64; 3]>,
     triangles: &[T],
     bounds: &[BoundsF64],
     work: &mut usize,
 ) -> Result<bool, ModelError> {
-    let p_f64 = point_f64(p);
     for k in 1..=64i32 {
         let d = [I::from(1), I::from(k), I::from(k * k + 1)];
         let df = [1.0, f64::from(k), f64::from(k * k + 1)];
@@ -164,29 +168,121 @@ fn scaled_dyadic32(value: f32, unit_shift: u32) -> I {
     let integer = I::from(mantissa) << shift as usize;
     if bits >> 31 != 0 { -integer } else { integer }
 }
+fn point_outside_aabb(p: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> bool {
+    for m in 0..3 {
+        let scale = lo[m].abs().max(hi[m].abs()).max(p[m].abs());
+        let pad = 16.0 * f64::EPSILON * scale;
+        if !pad.is_finite() {
+            return false;
+        }
+        if p[m] < lo[m] - pad || p[m] > hi[m] + pad {
+            return true;
+        }
+    }
+    false
+}
+fn merge_bounds(bounds: &[BoundsF64]) -> BoundsF64 {
+    let mut iter = bounds.iter();
+    let (mut lo, mut hi) = (*iter.next()?)?;
+    for b in iter {
+        let (blo, bhi) = (*b)?;
+        for m in 0..3 {
+            lo[m] = lo[m].min(blo[m]);
+            hi[m] = hi[m].max(bhi[m]);
+        }
+    }
+    Some((lo, hi))
+}
+fn triangle_aabb_from_f64(tri: &[[f64; 3]; 3]) -> BoundsF64 {
+    let [a, b, c] = *tri;
+    let mut lo = [0.0; 3];
+    let mut hi = [0.0; 3];
+    for m in 0..3 {
+        let min_v = a[m].min(b[m]).min(c[m]);
+        let max_v = a[m].max(b[m]).max(c[m]);
+        let l = min_v - 4.0 * f64::EPSILON * min_v.abs();
+        let h = max_v + 4.0 * f64::EPSILON * max_v.abs();
+        if !l.is_finite() || !h.is_finite() {
+            return None;
+        }
+        lo[m] = l;
+        hi[m] = h;
+    }
+    Some((lo, hi))
+}
+/// Certified f64 signed-volume sign for a closed shell:
+/// returns `Some(true)` if strictly positive, `Some(false)` if strictly negative,
+/// `None` if indeterminate or near-zero (caller must evaluate exact BigInt volume).
+fn certified_volume_sign_f64(triangles: &[[[f64; 3]; 3]]) -> Option<bool> {
+    let anchor = triangles.first()?[0];
+    let mut vol = 0.0f64;
+    let mut sum_mag = 0.0f64;
+    for &[a, b, c] in triangles {
+        let da = [a[0] - anchor[0], a[1] - anchor[1], a[2] - anchor[2]];
+        let db = [b[0] - anchor[0], b[1] - anchor[1], b[2] - anchor[2]];
+        let dc = [c[0] - anchor[0], c[1] - anchor[1], c[2] - anchor[2]];
+        let p0 = db[1] * dc[2];
+        let n0 = db[2] * dc[1];
+        let p1 = db[2] * dc[0];
+        let n1 = db[0] * dc[2];
+        let p2 = db[0] * dc[1];
+        let n2 = db[1] * dc[0];
+        let det = da[0] * (p0 - n0) + da[1] * (p1 - n1) + da[2] * (p2 - n2);
+        let mag = da[0].abs() * (p0.abs() + n0.abs())
+            + da[1].abs() * (p1.abs() + n1.abs())
+            + da[2].abs() * (p2.abs() + n2.abs());
+        vol += det;
+        sum_mag += mag;
+    }
+    if !vol.is_finite() || !sum_mag.is_finite() {
+        return None;
+    }
+    let err =
+        (64.0 + 2.0 * triangles.len() as f64) * f64::EPSILON * sum_mag + 64.0 * f64::MIN_POSITIVE;
+    if vol.abs() > err {
+        Some(vol > 0.0)
+    } else {
+        None
+    }
+}
 pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
-    let shift = common_dyadic_shift32(m.vertices.values().flatten());
-    certify_faces(&m.faces, |f| {
-        Ok(face_triangles(m, f)?
-            .into_iter()
-            .map(|t| t.map(|i| m.vertices[&f.vertices[i]].map(|v| scaled_dyadic32(v, shift))))
-            .collect())
-    })
+    let mut shift: Option<u32> = None;
+    certify_faces_f64(
+        &m.faces,
+        |f| {
+            Ok(face_triangles(m, f)?
+                .into_iter()
+                .map(|t| t.map(|i| m.vertices[&f.vertices[i]].map(f64::from)))
+                .collect())
+        },
+        |p| {
+            let s =
+                *shift.get_or_insert_with(|| common_dyadic_shift32(m.vertices.values().flatten()));
+            p.map(|v| scaled_dyadic32(v as f32, s))
+        },
+    )
 }
 /// Same bounded exact shell certificate in the original binary64 coordinate domain.
 pub(crate) fn certify_precise(m: &precise::PreciseMeshV1) -> Result<(), ModelError> {
     // All shells must share one exact unit for nesting. Only signs and
     // barycentric comparisons enter the certificate, so a uniform positive
     // scale leaves ray decisions, volume signs and work accounting unchanged.
-    let shift = spatial::common_dyadic_shift64(m.vertices.values().flatten());
-    certify_faces(&m.faces, |f| {
-        Ok(precise::face_indices(m, f)?
-            .into_iter()
-            .map(|t| {
-                t.map(|i| m.vertices[&f.vertices[i]].map(|v| spatial::scaled_dyadic64(v, shift)))
-            })
-            .collect())
-    })
+    let mut shift: Option<u64> = None;
+    certify_faces_f64(
+        &m.faces,
+        |f| {
+            Ok(precise::face_indices(m, f)?
+                .into_iter()
+                .map(|t| t.map(|i| m.vertices[&f.vertices[i]]))
+                .collect())
+        },
+        |p| {
+            let s = *shift.get_or_insert_with(|| {
+                spatial::common_dyadic_shift64(m.vertices.values().flatten())
+            });
+            p.map(|v| spatial::scaled_dyadic64(v, s))
+        },
+    )
 }
 /// Certify the authored positions of an ordinary polygon mesh. The ordinary
 /// triangulation fixes each n-gon's physical triangles, including for the
@@ -196,27 +292,29 @@ pub(crate) fn certify_polygon_targets(
     represented: &PolyMesh,
     authored: &precise::PreciseMeshV1,
 ) -> Result<(), ModelError> {
-    let shift = spatial::common_dyadic_shift64(authored.vertices.values().flatten());
-    certify_faces(&represented.faces, |face| {
-        let triangles = if face.vertices.len() <= 4 {
-            precise::face_indices(authored, face)?
-        } else {
-            face_triangles(represented, face)?
-        };
-        Ok(triangles
-            .into_iter()
-            .map(|t| {
-                t.map(|i| {
-                    authored.vertices[&face.vertices[i]].map(|v| spatial::scaled_dyadic64(v, shift))
-                })
-            })
-            .collect())
-    })
+    let mut shift: Option<u64> = None;
+    certify_faces_f64(
+        &represented.faces,
+        |face| {
+            let triangles = if face.vertices.len() <= 4 {
+                precise::face_indices(authored, face)?
+            } else {
+                face_triangles(represented, face)?
+            };
+            Ok(triangles
+                .into_iter()
+                .map(|t| t.map(|i| authored.vertices[&face.vertices[i]]))
+                .collect())
+        },
+        |p| {
+            let s = *shift.get_or_insert_with(|| {
+                spatial::common_dyadic_shift64(authored.vertices.values().flatten())
+            });
+            p.map(|v| spatial::scaled_dyadic64(v, s))
+        },
+    )
 }
-fn certify_faces(
-    faces: &BTreeMap<FaceId, PolyFace>,
-    triangles_for: impl Fn(&PolyFace) -> Result<Vec<T>, ModelError>,
-) -> Result<(), ModelError> {
+fn partition_shells(faces: &BTreeMap<FaceId, PolyFace>) -> Result<Vec<Vec<FaceId>>, ModelError> {
     let mut incidence = BTreeMap::new();
     for f in faces.values() {
         f.for_each_boundary_edge(|e| {
@@ -239,7 +337,7 @@ fn certify_faces(
             return Err(unsupported("solid exceeds 32 shell budget"));
         }
         let mut pending = vec![seed];
-        let mut triangles = vec![];
+        let mut shell_faces = vec![];
         while let Some(fid) = pending.pop() {
             let f = &faces[&fid];
             for v in &f.vertices {
@@ -249,7 +347,116 @@ fn certify_faces(
                     }
                 }
             }
-            triangles.extend(triangles_for(f)?);
+            shell_faces.push(fid);
+        }
+        shells.push(shell_faces);
+    }
+    Ok(shells)
+}
+fn certify_faces_f64(
+    faces: &BTreeMap<FaceId, PolyFace>,
+    triangles_f64_for: impl Fn(&PolyFace) -> Result<Vec<[[f64; 3]; 3]>, ModelError>,
+    mut to_exact: impl FnMut([f64; 3]) -> P,
+) -> Result<(), ModelError> {
+    let shell_faces = partition_shells(faces)?;
+    let mut shells_f64: Vec<Vec<[[f64; 3]; 3]>> = Vec::with_capacity(shell_faces.len());
+    for fids in &shell_faces {
+        let mut tris = Vec::new();
+        for fid in fids {
+            tris.extend(triangles_f64_for(&faces[fid])?);
+        }
+        shells_f64.push(tris);
+    }
+    if shells_f64.len() == 1 {
+        let tris = &shells_f64[0];
+        let positive = if let Some(sign) = certified_volume_sign_f64(tris) {
+            sign
+        } else {
+            let exact_tris: Vec<T> = tris.iter().map(|t| t.map(&mut to_exact)).collect();
+            let anchor = &exact_tris[0][0];
+            let volume = exact_tris
+                .iter()
+                .map(|[a, b, c]| dot(&sub(a, anchor), &cross(&sub(b, anchor), &sub(c, anchor))))
+                .sum::<I>();
+            if volume.is_zero() {
+                return Err(unsupported(
+                    "solid shell orientation must alternate outward/inward with exact nesting depth",
+                ));
+            }
+            volume.is_positive()
+        };
+        if !positive {
+            return Err(unsupported(
+                "solid shell orientation must alternate outward/inward with exact nesting depth",
+            ));
+        }
+        return Ok(());
+    }
+    let shell_bounds: Vec<Vec<BoundsF64>> = shells_f64
+        .iter()
+        .map(|tris| tris.iter().map(triangle_aabb_from_f64).collect())
+        .collect();
+    let shell_aabbs: Vec<BoundsF64> = shell_bounds.iter().map(|b| merge_bounds(b)).collect();
+    let mut exact_shells: Vec<Option<Vec<T>>> = (0..shells_f64.len()).map(|_| None).collect();
+    let mut work = 0;
+    for i in 0..shells_f64.len() {
+        let anchor_f64 = shells_f64[i][0][0];
+        let mut anchor_exact: Option<P> = None;
+        let mut nesting = 0;
+        for j in 0..shells_f64.len() {
+            if i == j {
+                continue;
+            }
+            if let Some((slo, shi)) = shell_aabbs[j]
+                && point_outside_aabb(anchor_f64, slo, shi)
+            {
+                continue;
+            }
+            let anchor = anchor_exact.get_or_insert_with(|| to_exact(anchor_f64));
+            let other = exact_shells[j].get_or_insert_with(|| {
+                shells_f64[j].iter().map(|t| t.map(&mut to_exact)).collect()
+            });
+            if inside(anchor, Some(anchor_f64), other, &shell_bounds[j], &mut work)? {
+                nesting += 1;
+            }
+        }
+        let positive = if let Some(sign) = certified_volume_sign_f64(&shells_f64[i]) {
+            sign
+        } else {
+            let exact_tris = exact_shells[i].get_or_insert_with(|| {
+                shells_f64[i].iter().map(|t| t.map(&mut to_exact)).collect()
+            });
+            let anchor = &exact_tris[0][0];
+            let volume = exact_tris
+                .iter()
+                .map(|[a, b, c]| dot(&sub(a, anchor), &cross(&sub(b, anchor), &sub(c, anchor))))
+                .sum::<I>();
+            if volume.is_zero() {
+                return Err(unsupported(
+                    "solid shell orientation must alternate outward/inward with exact nesting depth",
+                ));
+            }
+            volume.is_positive()
+        };
+        if positive != (nesting % 2 == 0) {
+            return Err(unsupported(
+                "solid shell orientation must alternate outward/inward with exact nesting depth",
+            ));
+        }
+    }
+    Ok(())
+}
+#[cfg(test)]
+fn certify_faces(
+    faces: &BTreeMap<FaceId, PolyFace>,
+    triangles_for: impl Fn(&PolyFace) -> Result<Vec<T>, ModelError>,
+) -> Result<(), ModelError> {
+    let shell_faces = partition_shells(faces)?;
+    let mut shells = Vec::with_capacity(shell_faces.len());
+    for fids in &shell_faces {
+        let mut triangles = Vec::new();
+        for fid in fids {
+            triangles.extend(triangles_for(&faces[fid])?);
         }
         shells.push(triangles);
     }
@@ -257,12 +464,22 @@ fn certify_faces(
         .iter()
         .map(|tris| tris.iter().map(triangle_aabb_f64).collect())
         .collect();
+    let shell_aabbs: Vec<BoundsF64> = shell_bounds.iter().map(|b| merge_bounds(b)).collect();
     let mut work = 0;
     for (i, triangles) in shells.iter().enumerate() {
         let anchor = &triangles[0][0];
+        let anchor_f64 = point_f64(anchor);
         let mut nesting = 0;
         for (j, other) in shells.iter().enumerate() {
-            if i != j && inside(anchor, other, &shell_bounds[j], &mut work)? {
+            if i == j {
+                continue;
+            }
+            if let (Some(pf), Some((slo, shi))) = (anchor_f64, shell_aabbs[j])
+                && point_outside_aabb(pf, slo, shi)
+            {
+                continue;
+            }
+            if inside(anchor, anchor_f64, other, &shell_bounds[j], &mut work)? {
                 nesting += 1;
             }
         }

@@ -428,9 +428,8 @@ fn shape_corner_count(shape: &ProfileShape) -> usize {
 }
 
 fn extract_shape_loop_f64(shape: &ProfileShape) -> Result<Vec<[f64; 2]>> {
-    let mut scratch = PolyMesh::default();
-    let plan = mesh_model::plan(
-        &scratch,
+    let (_plan, scratch) = mesh_model::plan_and_evaluate(
+        &PolyMesh::default(),
         &Operation::AppendProfile {
             profile: Profile {
                 outer: shape.clone(),
@@ -438,7 +437,6 @@ fn extract_shape_loop_f64(shape: &ProfileShape) -> Result<Vec<[f64; 2]>> {
             },
         },
     )?;
-    scratch = mesh_model::evaluate_reference(&plan)?;
     let face = scratch
         .faces
         .values()
@@ -864,13 +862,13 @@ fn compile_shell_solid(content: &Content, args: &Map<String, Value>) -> Result<C
     let working_mesh: Cow<'_, PolyMesh> = if removed_faces.is_empty() {
         Cow::Borrowed(&content.mesh)
     } else {
-        let del_plan = mesh_model::plan(
+        let (_del_plan, deleted) = mesh_model::plan_and_evaluate(
             &content.mesh,
             &Operation::DeleteFaces {
                 faces: removed_faces.clone(),
             },
         )?;
-        Cow::Owned(mesh_model::evaluate_reference(&del_plan)?)
+        Cow::Owned(deleted)
     };
 
     let all_quads = remaining_faces.iter().all(|fid| {

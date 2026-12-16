@@ -444,16 +444,83 @@ fn exact(v: f32) -> BigInt {
 }
 // The point is stored at denominator two in exact 2^-149 coordinates. This
 // avoids rounding a visibility midpoint onto/outside a narrow represented loop.
-fn midpoint_in(p: &[[BigInt; 2]], r: &Range<usize>, mid: &[BigInt; 2]) -> bool {
+fn exact_point<'a>(
+    p: &[[f32; 2]],
+    cache: &'a mut Vec<Option<[BigInt; 2]>>,
+    idx: usize,
+) -> &'a [BigInt; 2] {
+    if cache.is_empty() {
+        cache.resize(p.len(), None);
+    }
+    cache[idx].get_or_insert_with(|| p[idx].map(exact))
+}
+fn midpoint_in(
+    p: &[[f32; 2]],
+    exact_cache: &mut Vec<Option<[BigInt; 2]>>,
+    r: &Range<usize>,
+    va: usize,
+    vb: usize,
+    exact_mid: &mut Option<[BigInt; 2]>,
+) -> bool {
+    let pa = p[va];
+    let pb = p[vb];
+    let mx = f64::from(pa[0]) + f64::from(pb[0]);
+    let my = f64::from(pa[1]) + f64::from(pb[1]);
+    let mx_mag = f64::from(pa[0]).abs() + f64::from(pb[0]).abs();
+    let my_mag = f64::from(pa[1]).abs() + f64::from(pb[1]).abs();
+    let my_err = f64::EPSILON * my_mag;
     let mut winding = 0i32;
     for (i, j) in pairs(r) {
-        let a = &p[i];
-        let b = &p[j];
-        let ax = &a[0] * 2u32;
-        let ay = &a[1] * 2u32;
-        let bx = &b[0] * 2u32;
-        let by = &b[1] * 2u32;
-        let determinant = (&b[0] - &a[0]) * (&mid[1] - &ay) - (&b[1] - &a[1]) * (&mid[0] - &ax);
+        let a = p[i];
+        let b = p[j];
+        let ay2 = 2.0 * f64::from(a[1]);
+        let by2 = 2.0 * f64::from(b[1]);
+        // Conservative f64 Y-interval skip: exact mid_y lies in [my - my_err, my + my_err].
+        if my + my_err < ay2.min(by2) || my - my_err > ay2.max(by2) {
+            continue;
+        }
+        let ay_lt = ay2 < my - my_err;
+        let ay_gt = ay2 > my + my_err;
+        let by_lt = by2 < my - my_err;
+        let by_gt = by2 > my + my_err;
+        if (ay_lt && by_gt) || (ay_gt && by_lt) {
+            let ax2 = 2.0 * f64::from(a[0]);
+            let dx = f64::from(b[0]) - f64::from(a[0]);
+            let dy = f64::from(b[1]) - f64::from(a[1]);
+            let rx = mx - ax2;
+            let ry = my - ay2;
+            let det = dx * ry - dy * rx;
+            let dx_mag = f64::from(b[0]).abs() + f64::from(a[0]).abs();
+            let dy_mag = f64::from(b[1]).abs() + f64::from(a[1]).abs();
+            let rx_mag = mx_mag + ax2.abs();
+            let ry_mag = my_mag + ay2.abs();
+            let err = 32.0 * f64::EPSILON * (dx_mag * ry_mag + dy_mag * rx_mag);
+            if det > err {
+                if ay_lt && by_gt {
+                    winding += 1;
+                }
+                continue;
+            }
+            if det < -err {
+                if ay_gt && by_lt {
+                    winding -= 1;
+                }
+                continue;
+            }
+        }
+        let mid = exact_mid.get_or_insert_with(|| {
+            let ea = exact_point(p, exact_cache, va).clone();
+            let eb = exact_point(p, exact_cache, vb);
+            [&ea[0] + &eb[0], &ea[1] + &eb[1]]
+        });
+        let a_exact = exact_point(p, exact_cache, i).clone();
+        let b_exact = exact_point(p, exact_cache, j);
+        let ax = &a_exact[0] * 2u32;
+        let ay = &a_exact[1] * 2u32;
+        let bx = &b_exact[0] * 2u32;
+        let by = &b_exact[1] * 2u32;
+        let determinant = (&b_exact[0] - &a_exact[0]) * (&mid[1] - &ay)
+            - (&b_exact[1] - &a_exact[1]) * (&mid[0] - &ax);
         if determinant == BigInt::from(0)
             && mid[0] >= ax.clone().min(bx.clone())
             && mid[0] <= ax.max(bx)
@@ -474,43 +541,65 @@ fn midpoint_in(p: &[[BigInt; 2]], r: &Range<usize>, mid: &[BigInt; 2]) -> bool {
 fn visible(
     p: &[[f32; 2]],
     ranges: &[Range<usize>],
-    exact_points: &[[BigInt; 2]],
+    exact_cache: &mut Vec<Option<[BigInt; 2]>>,
     polygon: &[usize],
     a: usize,
     b: usize,
 ) -> bool {
-    if p[a] == p[b] {
+    let pa = p[a];
+    let pb = p[b];
+    if pa == pb {
         return false;
     }
+    let seg_min_x = pa[0].min(pb[0]);
+    let seg_max_x = pa[0].max(pb[0]);
+    let seg_min_y = pa[1].min(pb[1]);
+    let seg_max_y = pa[1].max(pb[1]);
     for r in ranges {
         for (i, j) in pairs(r) {
-            if [i, j].contains(&a) || [i, j].contains(&b) {
+            if i == a || j == a || i == b || j == b {
                 continue;
             }
-            if intersect(p[a], p[b], p[i], p[j]) {
+            let pi = p[i];
+            let pj = p[j];
+            if seg_max_x < pi[0].min(pj[0])
+                || pi[0].max(pj[0]) < seg_min_x
+                || seg_max_y < pi[1].min(pj[1])
+                || pi[1].max(pj[1]) < seg_min_y
+            {
+                continue;
+            }
+            if intersect(pa, pb, pi, pj) {
                 return false;
             }
         }
     }
-    for k in 0..polygon.len() {
+    let n = polygon.len();
+    for k in 0..n {
         let i = polygon[k];
-        let j = polygon[(k + 1) % polygon.len()];
-        if [i, j].contains(&a) || [i, j].contains(&b) {
+        let j = polygon[(k + 1) % n];
+        if i == a || j == a || i == b || j == b {
             continue;
         }
-        if intersect(p[a], p[b], p[i], p[j]) {
+        let pi = p[i];
+        let pj = p[j];
+        if seg_max_x < pi[0].min(pj[0])
+            || pi[0].max(pj[0]) < seg_min_x
+            || seg_max_y < pi[1].min(pj[1])
+            || pi[1].max(pj[1]) < seg_min_y
+        {
+            continue;
+        }
+        if intersect(pa, pb, pi, pj) {
             return false;
         }
     }
-    let midpoint = [
-        &exact_points[a][0] + &exact_points[b][0],
-        &exact_points[a][1] + &exact_points[b][1],
-    ];
-    midpoint_in(exact_points, &ranges[0], &midpoint)
+    let mut exact_mid = None;
+    midpoint_in(p, exact_cache, &ranges[0], a, b, &mut exact_mid)
         && ranges
             .iter()
             .skip(1)
-            .all(|r| !midpoint_in(exact_points, r, &midpoint))
+            .all(|r| !midpoint_in(p, exact_cache, r, a, b, &mut exact_mid))
 }
 // A bridge endpoint may occur several times in the joined weakly-simple ring.
 // Geometric visibility alone cannot distinguish those occurrences: a new bridge
@@ -585,30 +674,30 @@ pub(crate) fn triangulate_boundaries_ranked(
             .total_cmp(&p[b[*j]][0])
             .then_with(|| p[a[*i]][1].total_cmp(&p[b[*j]][1]))
     });
-    // Exact midpoints are used only to test visibility of a bridge to a hole.
-    let exact_points = if holes.is_empty() {
-        Vec::new()
-    } else {
-        p.iter().map(|point| point.map(exact)).collect()
-    };
+    // Exact midpoints are computed lazily only when certified f64 checks are indeterminate.
+    let mut exact_cache: Vec<Option<[BigInt; 2]>> = Vec::new();
+    let mut order: Vec<(f64, usize, usize)> = Vec::new();
     for (hole, left) in holes {
         let h = hole[left];
-        let candidate = (0..polygon.len())
-            .filter(|&k| {
-                in_sector(p, &polygon, k, h)
-                    && visible(p, ranges, &exact_points, &polygon, h, polygon[k])
-            })
-            .min_by(|&i, &j| {
-                let dist = |k: usize| {
-                    let a = p[polygon[k]];
-                    let b = p[h];
-                    (f64::from(a[0]) - f64::from(b[0])).powi(2)
-                        + (f64::from(a[1]) - f64::from(b[1])).powi(2)
-                };
-                dist(i)
-                    .total_cmp(&dist(j))
-                    .then_with(|| polygon[i].cmp(&polygon[j]))
-                    .then(i.cmp(&j))
+        let hb = p[h];
+        order.clear();
+        order.extend((0..polygon.len()).map(|k| {
+            let a = p[polygon[k]];
+            let dx = f64::from(a[0]) - f64::from(hb[0]);
+            let dy = f64::from(a[1]) - f64::from(hb[1]);
+            (dx * dx + dy * dy, polygon[k], k)
+        }));
+        order.sort_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then_with(|| a.1.cmp(&b.1))
+                .then(a.2.cmp(&b.2))
+        });
+        let candidate = order
+            .iter()
+            .find_map(|&(_, _, k)| {
+                (in_sector(p, &polygon, k, h)
+                    && visible(p, ranges, &mut exact_cache, &polygon, h, polygon[k]))
+                .then_some(k)
             })
             .ok_or_else(|| unsupported("no visible deterministic bridge for profile hole"))?;
         let outer = polygon[candidate];
@@ -625,26 +714,35 @@ pub(crate) fn triangulate_boundaries_ranked(
     while polygon.len() > 3 {
         let mut ear = None;
         let mut best_score = f64::NEG_INFINITY;
-        for k in 0..polygon.len() {
-            let a = polygon[(k + polygon.len() - 1) % polygon.len()];
+        let plen = polygon.len();
+        for k in 0..plen {
+            let a = polygon[(k + plen - 1) % plen];
             let b = polygon[k];
-            let c = polygon[(k + 1) % polygon.len()];
-            if orient(p[a], p[b], p[c]) <= 0 || !accepts([a, b, c]) {
+            let c = polygon[(k + 1) % plen];
+            let pa = p[a];
+            let pb = p[b];
+            let pc = p[c];
+            if orient(pa, pb, pc) <= 0 || !accepts([a, b, c]) {
                 continue;
             }
-            let contains = polygon
-                .iter()
-                .copied()
-                .filter(|&i| p[i] != p[a] && p[i] != p[b] && p[i] != p[c])
-                .any(|i| {
-                    [
-                        orient(p[a], p[b], p[i]),
-                        orient(p[b], p[c], p[i]),
-                        orient(p[c], p[a], p[i]),
-                    ]
-                    .into_iter()
-                    .all(|s| s >= 0)
-                });
+            let min_x = pa[0].min(pb[0]).min(pc[0]);
+            let max_x = pa[0].max(pb[0]).max(pc[0]);
+            let min_y = pa[1].min(pb[1]).min(pc[1]);
+            let max_y = pa[1].max(pb[1]).max(pc[1]);
+            let mut contains = false;
+            for &i in &polygon {
+                let pi = p[i];
+                if pi[0] < min_x || pi[0] > max_x || pi[1] < min_y || pi[1] > max_y {
+                    continue;
+                }
+                if pi == pa || pi == pb || pi == pc {
+                    continue;
+                }
+                if orient(pa, pb, pi) >= 0 && orient(pb, pc, pi) >= 0 && orient(pc, pa, pi) >= 0 {
+                    contains = true;
+                    break;
+                }
+            }
             if !contains {
                 let t = [a, b, c];
                 if let Some(score) = rank(t) {

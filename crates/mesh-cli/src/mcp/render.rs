@@ -312,10 +312,12 @@ fn scale_v3(v: [f32; 3], s: f32) -> [f32; 3] {
     [v[0] * s, v[1] * s, v[2] * s]
 }
 
+#[inline]
 fn normalize(v: [f32; 3]) -> [f32; 3] {
     let len = dot(v, v).sqrt();
     if len > 1e-12 && len.is_finite() {
-        [v[0] / len, v[1] / len, v[2] / len]
+        let inv = 1.0 / len;
+        [v[0] * inv, v[1] * inv, v[2] * inv]
     } else {
         [0.0, 0.0, 1.0]
     }
@@ -363,14 +365,43 @@ fn material_color(material_id: u32, overrides: &BTreeMap<u32, ViewMaterial>) -> 
     PALETTE[(material_id as usize) % PALETTE.len()]
 }
 
-fn linear_to_srgb_u8(v: f32) -> u8 {
+static SRGB_LUT: std::sync::OnceLock<[u8; 16385]> = std::sync::OnceLock::new();
+
+#[inline]
+fn srgb_lut() -> &'static [u8; 16385] {
+    SRGB_LUT.get_or_init(|| {
+        let mut lut = [0u8; 16385];
+        for (i, slot) in lut.iter_mut().enumerate() {
+            let c = i as f32 * (1.0 / 16384.0);
+            let srgb = if c <= 0.0031308 {
+                c * 12.92
+            } else {
+                1.055 * c.powf(1.0 / 2.4) - 0.055
+            };
+            *slot = (srgb.clamp(0.0, 1.0) * 255.0).round() as u8;
+        }
+        lut
+    })
+}
+
+#[inline]
+fn linear_to_srgb_u8_lut(v: f32, lut: &[u8; 16385]) -> u8 {
     let c = v.clamp(0.0, 1.0);
-    let srgb = if c <= 0.0031308 {
-        c * 12.92
+    if c <= 0.0031308 {
+        (c * (12.92 * 255.0)).round() as u8
     } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
-    };
-    (srgb.clamp(0.0, 1.0) * 255.0).round() as u8
+        let idx = (c * 16384.0).round() as usize;
+        lut[idx]
+    }
+}
+
+#[inline]
+fn pow28(x: f32) -> f32 {
+    let x2 = x * x;
+    let x4 = x2 * x2;
+    let x7 = x4 * x2 * x;
+    let x14 = x7 * x7;
+    x14 * x14
 }
 
 pub(crate) fn mesh_bounds(mesh: &PolyMesh) -> Option<([f32; 3], [f32; 3])> {
@@ -1361,75 +1392,255 @@ fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, ss: usize) {
     } else {
         [ss_i, 2 * ss_i, 4 * ss_i]
     };
-    let max_radius_px = radii[2] as f32 * std::f32::consts::SQRT_2;
+    let max_r = radii[2];
+    let max_radius_px = max_r as f32 * std::f32::consts::SQRT_2;
+    let tan_0_08 = 0.08f32.tan();
+    const INV_FRAC_PI_2: f32 = std::f32::consts::FRAC_2_PI;
 
-    for y in 0..h {
-        let row = y as usize * fb.width;
-        for x in 0..w {
-            let idx = row + x as usize;
-            let z0 = fb.depth[idx];
-            if !z0.is_finite() {
-                continue;
-            }
-            let world_per_px = proj.world_per_pixel(z0);
-            let max_range = world_per_px * max_radius_px * 2.5;
+    let mut offsets = [[(0i32, 0i32); 3]; 8];
+    let mut flat_offsets = [[0isize; 3]; 8];
+    let mut inv_dist_px = [[0.0f32; 3]; 8];
+    let width_isize = fb.width as isize;
+    for (d_idx, &(dx, dy, step_len)) in DIRS.iter().enumerate() {
+        for (r_idx, &r) in radii.iter().enumerate() {
+            let ox = dx * r;
+            let oy = dy * r;
+            offsets[d_idx][r_idx] = (ox, oy);
+            flat_offsets[d_idx][r_idx] = oy as isize * width_isize + ox as isize;
+            inv_dist_px[d_idx][r_idx] = 1.0 / ((r as f32) * step_len);
+        }
+    }
+
+    let ortho_consts: Option<(f32, f32, f32)> = match proj.kind {
+        ProjectionKind::Ortho { px_per_unit, .. } => {
+            let inv_world_per_px = px_per_unit.max(1e-6);
+            let max_range = (1.0 / inv_world_per_px) * max_radius_px * 2.5;
             if max_range <= 1e-8 {
-                continue;
+                return;
             }
-            let inv_max_range = 1.0 / max_range;
+            Some((inv_world_per_px, max_range, 1.0 / max_range))
+        }
+        ProjectionKind::Perspective { .. } => None,
+    };
 
-            let mut max_slopes = [f32::NEG_INFINITY; 8];
-            for (d_idx, &(dx, dy, step_len)) in DIRS.iter().enumerate() {
-                let mut best = f32::NEG_INFINITY;
-                for &r in &radii {
-                    let sx = x + dx * r;
-                    let sy = y + dy * r;
+    #[allow(clippy::too_many_arguments)]
+    #[inline(always)]
+    fn shade_ssao_pixel<const CHECK_BOUNDS: bool>(
+        fb: &mut Framebuffer,
+        proj: &Projection,
+        x: i32,
+        y: i32,
+        idx: usize,
+        w: i32,
+        h: i32,
+        max_radius_px: f32,
+        tan_0_08: f32,
+        offsets: &[[(i32, i32); 3]; 8],
+        flat_offsets: &[[isize; 3]; 8],
+        inv_dist_px: &[[f32; 3]; 8],
+        ortho_consts: Option<(f32, f32, f32)>,
+    ) {
+        let z0 = fb.depth[idx];
+        if !z0.is_finite() {
+            return;
+        }
+        let (inv_world_per_px, max_range, inv_max_range) = match ortho_consts {
+            Some(c) => c,
+            None => {
+                let world_per_px = proj.world_per_pixel(z0);
+                let max_range = world_per_px * max_radius_px * 2.5;
+                if max_range <= 1e-8 {
+                    return;
+                }
+                (1.0 / world_per_px, max_range, 1.0 / max_range)
+            }
+        };
+
+        let mut max_slopes = [f32::NEG_INFINITY; 8];
+        for d_idx in 0..8 {
+            let mut best = f32::NEG_INFINITY;
+            for r_idx in 0..3 {
+                let zs = if CHECK_BOUNDS {
+                    let (ox, oy) = offsets[d_idx][r_idx];
+                    let sx = x + ox;
+                    let sy = y + oy;
                     if sx < 0 || sx >= w || sy < 0 || sy >= h {
                         continue;
                     }
-                    let zs = fb.depth[sy as usize * fb.width + sx as usize];
-                    if !zs.is_finite() {
-                        continue;
-                    }
-                    let dz = zs - z0;
-                    if dz > max_range {
-                        // Ignore distant foreground occluders outside cavity radius.
-                        continue;
-                    }
-                    let dist_world = (r as f32) * step_len * world_per_px;
-                    let mut slope = dz / dist_world;
-                    if dz > 0.0 {
-                        let atten = 1.0 - dz * inv_max_range;
-                        slope *= atten;
-                    }
-                    if slope > best {
-                        best = slope;
-                    }
+                    fb.depth[sy as usize * fb.width + sx as usize]
+                } else {
+                    let s_idx = (idx as isize + flat_offsets[d_idx][r_idx]) as usize;
+                    fb.depth[s_idx]
+                };
+                if !zs.is_finite() {
+                    continue;
                 }
-                max_slopes[d_idx] = best;
+                let dz = zs - z0;
+                if dz > max_range {
+                    continue;
+                }
+                let mut slope = dz * (inv_dist_px[d_idx][r_idx] * inv_world_per_px);
+                if dz > 0.0 {
+                    slope *= 1.0 - dz * inv_max_range;
+                }
+                if slope > best {
+                    best = slope;
+                }
             }
+            max_slopes[d_idx] = best;
+        }
 
-            let mut occ_sum = 0.0f32;
-            for pair in 0..4 {
-                let sp = max_slopes[pair];
-                let sn = max_slopes[pair + 4];
-                if !sp.is_finite() || !sn.is_finite() {
-                    // One side hits open background: silhouette edge, zero false halo.
-                    continue;
-                }
-                if sp <= 0.0 && sn <= 0.0 {
-                    continue;
-                }
-                let cavity = (sp.atan() + sn.atan() - 0.08).max(0.0);
-                occ_sum += (cavity / std::f32::consts::FRAC_PI_2).min(1.0);
+        let mut occ_sum = 0.0f32;
+        for pair in 0..4 {
+            let sp = max_slopes[pair];
+            let sn = max_slopes[pair + 4];
+            if !sp.is_finite() || !sn.is_finite() {
+                continue;
             }
-            if occ_sum > 0.0 {
-                let occ = (occ_sum * 0.25).clamp(0.0, 1.0);
-                let ao_factor = (1.0 - 0.38 * occ).clamp(0.62, 1.0);
-                let p_idx = idx * 4;
-                fb.rgba[p_idx] = (f32::from(fb.rgba[p_idx]) * ao_factor).round() as u8;
-                fb.rgba[p_idx + 1] = (f32::from(fb.rgba[p_idx + 1]) * ao_factor).round() as u8;
-                fb.rgba[p_idx + 2] = (f32::from(fb.rgba[p_idx + 2]) * ao_factor).round() as u8;
+            if sp <= 0.0 && sn <= 0.0 {
+                continue;
+            }
+            let prod = sp * sn;
+            let cavity = if prod < 1.0 {
+                let denom = 1.0 - prod;
+                let sum = sp + sn;
+                if sum <= tan_0_08 * denom {
+                    continue;
+                }
+                ((sum / denom).atan() - 0.08).max(0.0)
+            } else {
+                (sp.atan() + sn.atan() - 0.08).max(0.0)
+            };
+            occ_sum += (cavity * INV_FRAC_PI_2).min(1.0);
+        }
+        if occ_sum > 0.0 {
+            let occ = (occ_sum * 0.25).clamp(0.0, 1.0);
+            let ao_factor = (1.0 - 0.38 * occ).clamp(0.62, 1.0);
+            let p_idx = idx * 4;
+            fb.rgba[p_idx] = (f32::from(fb.rgba[p_idx]) * ao_factor).round() as u8;
+            fb.rgba[p_idx + 1] = (f32::from(fb.rgba[p_idx + 1]) * ao_factor).round() as u8;
+            fb.rgba[p_idx + 2] = (f32::from(fb.rgba[p_idx + 2]) * ao_factor).round() as u8;
+        }
+    }
+
+    let fb_width = fb.width;
+    if w > 2 * max_r && h > 2 * max_r {
+        // Top border rows
+        for y in 0..max_r {
+            let row = y as usize * fb_width;
+            for x in 0..w {
+                shade_ssao_pixel::<true>(
+                    fb,
+                    proj,
+                    x,
+                    y,
+                    row + x as usize,
+                    w,
+                    h,
+                    max_radius_px,
+                    tan_0_08,
+                    &offsets,
+                    &flat_offsets,
+                    &inv_dist_px,
+                    ortho_consts,
+                );
+            }
+        }
+        // Middle rows: left border, fast bounds-free interior, right border
+        for y in max_r..(h - max_r) {
+            let row = y as usize * fb_width;
+            for x in 0..max_r {
+                shade_ssao_pixel::<true>(
+                    fb,
+                    proj,
+                    x,
+                    y,
+                    row + x as usize,
+                    w,
+                    h,
+                    max_radius_px,
+                    tan_0_08,
+                    &offsets,
+                    &flat_offsets,
+                    &inv_dist_px,
+                    ortho_consts,
+                );
+            }
+            for x in max_r..(w - max_r) {
+                shade_ssao_pixel::<false>(
+                    fb,
+                    proj,
+                    x,
+                    y,
+                    row + x as usize,
+                    w,
+                    h,
+                    max_radius_px,
+                    tan_0_08,
+                    &offsets,
+                    &flat_offsets,
+                    &inv_dist_px,
+                    ortho_consts,
+                );
+            }
+            for x in (w - max_r)..w {
+                shade_ssao_pixel::<true>(
+                    fb,
+                    proj,
+                    x,
+                    y,
+                    row + x as usize,
+                    w,
+                    h,
+                    max_radius_px,
+                    tan_0_08,
+                    &offsets,
+                    &flat_offsets,
+                    &inv_dist_px,
+                    ortho_consts,
+                );
+            }
+        }
+        // Bottom border rows
+        for y in (h - max_r)..h {
+            let row = y as usize * fb_width;
+            for x in 0..w {
+                shade_ssao_pixel::<true>(
+                    fb,
+                    proj,
+                    x,
+                    y,
+                    row + x as usize,
+                    w,
+                    h,
+                    max_radius_px,
+                    tan_0_08,
+                    &offsets,
+                    &flat_offsets,
+                    &inv_dist_px,
+                    ortho_consts,
+                );
+            }
+        }
+    } else {
+        for y in 0..h {
+            let row = y as usize * fb_width;
+            for x in 0..w {
+                shade_ssao_pixel::<true>(
+                    fb,
+                    proj,
+                    x,
+                    y,
+                    row + x as usize,
+                    w,
+                    h,
+                    max_radius_px,
+                    tan_0_08,
+                    &offsets,
+                    &flat_offsets,
+                    &inv_dist_px,
+                    ortho_consts,
+                );
             }
         }
     }
@@ -1859,8 +2070,91 @@ fn draw_role_callouts(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn rasterize_tile(
-    dest_fb: &mut Framebuffer,
+#[inline]
+fn shade_surface_rgba(
+    mut n: [f32; 3],
+    view_dir: [f32; 3],
+    base_color: [f32; 3],
+    shading: ShadingMode,
+    has_section: bool,
+    key_dir: [f32; 3],
+    fill_dir: [f32; 3],
+    rim_dir: [f32; 3],
+    half_vec: [f32; 3],
+    basis_up: [f32; 3],
+    lut: &[u8; 16385],
+) -> [u8; 4] {
+    if shading == ShadingMode::Normals {
+        return [
+            ((n[0] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8,
+            ((n[1] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8,
+            ((n[2] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8,
+            255,
+        ];
+    }
+
+    let is_back = dot(n, view_dir) < 0.0;
+    let (surf_color, back_dim, spec_weight, rim_weight) = if is_back {
+        n = scale_v3(n, -1.0);
+        if has_section {
+            (CUTAWAY_INTERIOR_LINEAR, 1.0, 0.04, 0.04)
+        } else {
+            (base_color, 0.72, 0.18, 0.10)
+        }
+    } else {
+        (base_color, 1.0, 0.18, 0.10)
+    };
+
+    let diff_key = dot(n, key_dir).max(0.0);
+    let diff_fill = dot(n, fill_dir).max(0.0);
+    let diff_rim = dot(n, rim_dir).max(0.0);
+    let spec = pow28(dot(n, half_vec).max(0.0)) * spec_weight;
+    let hemi = 0.18 + 0.10 * (0.5 * dot(n, basis_up) + 0.5);
+
+    let r = (surf_color[0] * (hemi + 0.72 * diff_key + 0.22 * diff_fill)
+        + rim_weight * diff_rim
+        + spec)
+        * back_dim;
+    let g = (surf_color[1] * (hemi + 0.72 * diff_key + 0.24 * diff_fill)
+        + (rim_weight * 1.1) * diff_rim
+        + spec)
+        * back_dim;
+    let b = (surf_color[2] * (hemi + 0.70 * diff_key + 0.28 * diff_fill)
+        + (rim_weight * 1.3) * diff_rim
+        + spec)
+        * back_dim;
+
+    [
+        linear_to_srgb_u8_lut(r, lut),
+        linear_to_srgb_u8_lut(g, lut),
+        linear_to_srgb_u8_lut(b, lut),
+        255,
+    ]
+}
+
+struct ProjectedTri {
+    p0: [f32; 4],
+    p1: [f32; 4],
+    p2: [f32; 4],
+    n0: [f32; 3],
+    n1: [f32; 3],
+    n2: [f32; 3],
+    wpos0: [f32; 3],
+    wpos1: [f32; 3],
+    wpos2: [f32; 3],
+    base_color: [f32; 3],
+    inv_area: f32,
+    x0: i32,
+    x1: i32,
+    y0: i32,
+    y1: i32,
+    max_z: f32,
+    flat_rgba: Option<[u8; 4]>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rasterize_tile_buffer(
+    dest_height: usize,
     mesh: &PolyMesh,
     triangulation: &mesh_model::Triangulation,
     corner_normals: &[[[f32; 3]; 3]],
@@ -1875,7 +2169,7 @@ fn rasterize_tile(
     perspective: bool,
     section_plane: Option<&ClipPlane>,
     label_gutter: usize,
-) -> Option<Projection> {
+) -> Option<(Framebuffer, Projection, usize)> {
     if triangulation.mesh.positions.is_empty() || triangulation.mesh.triangles.is_empty() {
         return None;
     }
@@ -1901,7 +2195,7 @@ fn rasterize_tile(
     // Supersampled tile framebuffer and matching projection.
     let tile_w = vp.w * ss;
     let tile_h = vp.h * ss;
-    let mut tile_fb = Framebuffer::new_tile_background(tile_w, tile_h, vp.y0, dest_fb.height, ss);
+    let mut tile_fb = Framebuffer::new_tile_background(tile_w, tile_h, vp.y0, dest_height, ss);
     let fit_vp_ss = Viewport {
         x0: gutter * ss,
         y0: 0,
@@ -1929,6 +2223,7 @@ fn rasterize_tile(
         scale_v3(basis.fwd, -0.25),
     ));
     let half_vec = normalize(add(key_dir, basis.fwd));
+    let lut = srgb_lut();
 
     let vp_x_max = tile_w.saturating_sub(1) as i32;
     let vp_y_max = tile_h.saturating_sub(1) as i32;
@@ -1938,6 +2233,8 @@ fn rasterize_tile(
     let has_section = section_plane.is_some();
 
     let mut cut_segments: Vec<([f32; 3], [f32; 3])> = Vec::new();
+    let mut projected_tris: Vec<ProjectedTri> =
+        Vec::with_capacity(triangulation.mesh.triangles.len());
 
     for (tri_idx, tri) in triangulation.mesh.triangles.iter().enumerate() {
         let [n0_in, n1_in, n2_in] = corner_normals[tri_idx];
@@ -2016,108 +2313,204 @@ fn rasterize_tile(
                 let n0 = sub_tri[0].normal;
                 let n1 = sub_tri[1].normal;
                 let n2 = sub_tri[2].normal;
-                let wpos0 = sub_tri[0].pos;
-                let wpos1 = sub_tri[1].pos;
-                let wpos2 = sub_tri[2].pos;
+                let is_flat = n0 == n1 && n1 == n2;
+                let flat_rgba = if is_flat && (!perspective || shading == ShadingMode::Normals) {
+                    Some(shade_surface_rgba(
+                        normalize(n0),
+                        basis.fwd,
+                        base_color,
+                        shading,
+                        has_section,
+                        key_dir,
+                        fill_dir,
+                        rim_dir,
+                        half_vec,
+                        basis.up,
+                        lut,
+                    ))
+                } else {
+                    None
+                };
 
-                for py_i in y0..=y1 {
-                    let py = py_i as f32 + 0.5;
-                    let row = py_i as usize * tile_fb.width;
-                    for px_i in x0..=x1 {
-                        let px = px_i as f32 + 0.5;
-                        let w0 = edge_fn(p1, p2, px, py) * inv_area;
-                        let w1 = edge_fn(p2, p0, px, py) * inv_area;
+                let max_z = p0[2].max(p1[2]).max(p2[2]);
+                projected_tris.push(ProjectedTri {
+                    p0,
+                    p1,
+                    p2,
+                    n0,
+                    n1,
+                    n2,
+                    wpos0: sub_tri[0].pos,
+                    wpos1: sub_tri[1].pos,
+                    wpos2: sub_tri[2].pos,
+                    base_color,
+                    inv_area,
+                    x0,
+                    x1,
+                    y0,
+                    y1,
+                    max_z,
+                    flat_rgba,
+                });
+            }
+        }
+    }
+
+    // Front-to-back sort so early-Z rejects occluded back-hemisphere pixels before shading.
+    projected_tris.sort_by(|a, b| b.max_z.total_cmp(&a.max_z));
+
+    for tri in &projected_tris {
+        let p0 = tri.p0;
+        let p1 = tri.p1;
+        let p2 = tri.p2;
+        let inv_area = tri.inv_area;
+        let dw0_dx = (p2[1] - p1[1]) * inv_area;
+        let dw1_dx = (p0[1] - p2[1]) * inv_area;
+        let dw2_dx = -(dw0_dx + dw1_dx);
+        let dz_dx = dw0_dx * (p0[2] - p2[2]) + dw1_dx * (p1[2] - p2[2]);
+        let max_dx = (tri.x1 - tri.x0) as f32;
+        let px_ref = tri.x0 as f32 + 0.5;
+
+        for py_i in tri.y0..=tri.y1 {
+            let py = py_i as f32 + 0.5;
+            let w0_base = edge_fn(p1, p2, px_ref, py) * inv_area;
+            let w1_base = edge_fn(p2, p0, px_ref, py) * inv_area;
+            let w2_base = 1.0 - w0_base - w1_base;
+
+            // Analytical per-scanline X-clipping from the 3 linear edge inequalities.
+            let mut t_min = 0.0f32;
+            let mut t_max = max_dx;
+            let mut visible = true;
+            for (a, b) in [(w0_base, dw0_dx), (w1_base, dw1_dx), (w2_base, dw2_dx)] {
+                if b > 1e-12 {
+                    let bound = (-1e-5 - a) / b;
+                    if bound > t_min {
+                        t_min = bound;
+                    }
+                } else if b < -1e-12 {
+                    let bound = (-1e-5 - a) / b;
+                    if bound < t_max {
+                        t_max = bound;
+                    }
+                } else if a < -1e-5 {
+                    visible = false;
+                    break;
+                }
+            }
+            if !visible || t_min > t_max + 1e-4 {
+                continue;
+            }
+            let sx0 = tri.x0 + (t_min.clamp(0.0, max_dx).floor() as i32);
+            let sx1 = tri.x0 + (t_max.clamp(0.0, max_dx).ceil() as i32).min(tri.x1 - tri.x0);
+            if sx0 > sx1 {
+                continue;
+            }
+
+            let px_start = sx0 as f32 + 0.5;
+            let mut w0 = edge_fn(p1, p2, px_start, py) * inv_area;
+            let mut w1 = edge_fn(p2, p0, px_start, py) * inv_area;
+            let row = py_i as usize * tile_fb.width;
+            let x_start = sx0 as usize;
+            let x_end = sx1 as usize;
+            let depth_span = &mut tile_fb.depth[row + x_start..=row + x_end];
+            let rgba_pixels = tile_fb.rgba[(row + x_start) * 4..(row + x_end + 1) * 4]
+                .as_chunks_mut::<4>()
+                .0;
+
+            if let Some(flat_rgba) = tri.flat_rgba {
+                if let Some(cam_dist) = persp_cam_dist {
+                    for (depth_slot, px) in depth_span.iter_mut().zip(rgba_pixels.iter_mut()) {
                         let w2 = 1.0 - w0 - w1;
-                        if w0 < -1e-5 || w1 < -1e-5 || w2 < -1e-5 {
-                            continue;
+                        if w0 >= -1e-5 && w1 >= -1e-5 && w2 >= -1e-5 {
+                            let inv_w = w0 * p0[3] + w1 * p1[3] + w2 * p2[3];
+                            if inv_w > 1e-12 {
+                                let z = cam_dist - (1.0 / inv_w);
+                                if z > *depth_slot {
+                                    *depth_slot = z;
+                                    *px = flat_rgba;
+                                }
+                            }
                         }
+                        w0 += dw0_dx;
+                        w1 += dw1_dx;
+                    }
+                } else {
+                    let mut z = w0 * p0[2] + w1 * p1[2] + (1.0 - w0 - w1) * p2[2];
+                    for (depth_slot, px) in depth_span.iter_mut().zip(rgba_pixels.iter_mut()) {
+                        let w2 = 1.0 - w0 - w1;
+                        if w0 >= -1e-5 && w1 >= -1e-5 && w2 >= -1e-5 && z > *depth_slot {
+                            *depth_slot = z;
+                            *px = flat_rgba;
+                        }
+                        w0 += dw0_dx;
+                        w1 += dw1_dx;
+                        z += dz_dx;
+                    }
+                }
+            } else {
+                let n0 = tri.n0;
+                let n1 = tri.n1;
+                let n2 = tri.n2;
+                let wpos0 = tri.wpos0;
+                let wpos1 = tri.wpos1;
+                let wpos2 = tri.wpos2;
+                let mut z_ortho = w0 * p0[2] + w1 * p1[2] + (1.0 - w0 - w1) * p2[2];
 
-                        let (z, b0, b1, b2) = if let Some(cam_dist) = persp_cam_dist {
+                for (depth_slot, px) in depth_span.iter_mut().zip(rgba_pixels.iter_mut()) {
+                    let w2 = 1.0 - w0 - w1;
+                    if w0 >= -1e-5 && w1 >= -1e-5 && w2 >= -1e-5 {
+                        let depth_bary = if let Some(cam_dist) = persp_cam_dist {
                             let q0 = w0 * p0[3];
                             let q1 = w1 * p1[3];
                             let q2 = w2 * p2[3];
                             let inv_w = q0 + q1 + q2;
-                            if inv_w <= 1e-12 {
-                                continue;
-                            }
-                            let cam_z = 1.0 / inv_w;
-                            (cam_dist - cam_z, q0 * cam_z, q1 * cam_z, q2 * cam_z)
-                        } else {
-                            (w0 * p0[2] + w1 * p1[2] + w2 * p2[2], w0, w1, w2)
-                        };
-
-                        let idx = row + px_i as usize;
-                        if z <= tile_fb.depth[idx] {
-                            continue;
-                        }
-                        tile_fb.depth[idx] = z;
-
-                        let mut n = normalize([
-                            b0 * n0[0] + b1 * n1[0] + b2 * n2[0],
-                            b0 * n0[1] + b1 * n1[1] + b2 * n2[1],
-                            b0 * n0[2] + b1 * n1[2] + b2 * n2[2],
-                        ]);
-
-                        let p_idx = idx * 4;
-                        if shading == ShadingMode::Normals {
-                            // Unlit world-space RGB normal map encoding: [-1,1] -> [0,255].
-                            tile_fb.rgba[p_idx] =
-                                ((n[0] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
-                            tile_fb.rgba[p_idx + 1] =
-                                ((n[1] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
-                            tile_fb.rgba[p_idx + 2] =
-                                ((n[2] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
-                            tile_fb.rgba[p_idx + 3] = 255;
-                            continue;
-                        }
-
-                        let view_dir = if let Some(eye) = eye_pos {
-                            let wp = [
-                                b0 * wpos0[0] + b1 * wpos1[0] + b2 * wpos2[0],
-                                b0 * wpos0[1] + b1 * wpos1[1] + b2 * wpos2[1],
-                                b0 * wpos0[2] + b1 * wpos1[2] + b2 * wpos2[2],
-                            ];
-                            normalize(sub(eye, wp))
-                        } else {
-                            basis.fwd
-                        };
-
-                        let is_back = dot(n, view_dir) < 0.0;
-                        let (surf_color, back_dim, spec_weight, rim_weight) = if is_back {
-                            n = scale_v3(n, -1.0);
-                            if has_section {
-                                (CUTAWAY_INTERIOR_LINEAR, 1.0, 0.04, 0.04)
+                            if inv_w > 1e-12 {
+                                let cam_z = 1.0 / inv_w;
+                                Some((cam_dist - cam_z, q0 * cam_z, q1 * cam_z, q2 * cam_z))
                             } else {
-                                (base_color, 0.72, 0.18, 0.10)
+                                None
                             }
                         } else {
-                            (base_color, 1.0, 0.18, 0.10)
+                            Some((z_ortho, w0, w1, w2))
                         };
 
-                        let diff_key = dot(n, key_dir).max(0.0);
-                        let diff_fill = dot(n, fill_dir).max(0.0);
-                        let diff_rim = dot(n, rim_dir).max(0.0);
-                        let spec = dot(n, half_vec).max(0.0).powf(28.0) * spec_weight;
-                        let hemi = 0.18 + 0.10 * (0.5 * dot(n, basis.up) + 0.5);
-
-                        let r = (surf_color[0] * (hemi + 0.72 * diff_key + 0.22 * diff_fill)
-                            + rim_weight * diff_rim
-                            + spec)
-                            * back_dim;
-                        let g = (surf_color[1] * (hemi + 0.72 * diff_key + 0.24 * diff_fill)
-                            + (rim_weight * 1.1) * diff_rim
-                            + spec)
-                            * back_dim;
-                        let b = (surf_color[2] * (hemi + 0.70 * diff_key + 0.28 * diff_fill)
-                            + (rim_weight * 1.3) * diff_rim
-                            + spec)
-                            * back_dim;
-
-                        tile_fb.rgba[p_idx] = linear_to_srgb_u8(r);
-                        tile_fb.rgba[p_idx + 1] = linear_to_srgb_u8(g);
-                        tile_fb.rgba[p_idx + 2] = linear_to_srgb_u8(b);
-                        tile_fb.rgba[p_idx + 3] = 255;
+                        if let Some((z, b0, b1, b2)) = depth_bary
+                            && z > *depth_slot
+                        {
+                            *depth_slot = z;
+                            let n = normalize([
+                                b0 * n0[0] + b1 * n1[0] + b2 * n2[0],
+                                b0 * n0[1] + b1 * n1[1] + b2 * n2[1],
+                                b0 * n0[2] + b1 * n1[2] + b2 * n2[2],
+                            ]);
+                            let view_dir = if let Some(eye) = eye_pos {
+                                let wp = [
+                                    b0 * wpos0[0] + b1 * wpos1[0] + b2 * wpos2[0],
+                                    b0 * wpos0[1] + b1 * wpos1[1] + b2 * wpos2[1],
+                                    b0 * wpos0[2] + b1 * wpos1[2] + b2 * wpos2[2],
+                                ];
+                                normalize(sub(eye, wp))
+                            } else {
+                                basis.fwd
+                            };
+                            *px = shade_surface_rgba(
+                                n,
+                                view_dir,
+                                tri.base_color,
+                                shading,
+                                has_section,
+                                key_dir,
+                                fill_dir,
+                                rim_dir,
+                                half_vec,
+                                basis.up,
+                                lut,
+                            );
+                        }
                     }
+                    w0 += dw0_dx;
+                    w1 += dw1_dx;
+                    z_ortho += dz_dx;
                 }
             }
         }
@@ -2261,6 +2654,44 @@ fn rasterize_tile(
         }
     }
 
+    Some((tile_fb, proj_1x, ss))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rasterize_tile(
+    dest_fb: &mut Framebuffer,
+    mesh: &PolyMesh,
+    triangulation: &mesh_model::Triangulation,
+    corner_normals: &[[[f32; 3]; 3]],
+    view: CameraView,
+    vp: Viewport,
+    wireframe: bool,
+    shading: ShadingMode,
+    materials: &BTreeMap<u32, ViewMaterial>,
+    margin_scale: f32,
+    aa: bool,
+    ao: bool,
+    perspective: bool,
+    section_plane: Option<&ClipPlane>,
+    label_gutter: usize,
+) -> Option<Projection> {
+    let (tile_fb, proj_1x, ss) = rasterize_tile_buffer(
+        dest_fb.height,
+        mesh,
+        triangulation,
+        corner_normals,
+        view,
+        vp,
+        wireframe,
+        shading,
+        materials,
+        margin_scale,
+        aa,
+        ao,
+        perspective,
+        section_plane,
+        label_gutter,
+    )?;
     dest_fb.blit_tile(&tile_fb, vp, ss);
     Some(proj_1x)
 }
@@ -2271,6 +2702,7 @@ fn encode_png(fb: &Framebuffer) -> Result<Vec<u8>> {
         let mut encoder = png::Encoder::new(&mut png_bytes, fb.width as u32, fb.height as u32);
         encoder.set_color(png::ColorType::Rgba);
         encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_compression(png::Compression::Fast);
         let mut writer = encoder.write_header()?;
         writer.write_image_data(&fb.rgba)?;
     }
@@ -2346,26 +2778,42 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
                 false,
             ),
         ];
-        for (sub_view, vp, show_dims) in quads {
+        let rendered_quads: [Option<(Framebuffer, Projection, usize)>; 4] =
+            std::thread::scope(|s| {
+                let tri_ref = &triangulation;
+                let norm_ref = &corner_normals;
+                let clip_ref = clip_plane.as_ref();
+                let handles = quads.map(|(sub_view, vp, _show_dims)| {
+                    let tile_has_labels = has_labels && sub_view == CameraView::ThreeQuarter;
+                    let gutter = label_gutter_px(vp, tile_has_labels);
+                    s.spawn(move || {
+                        rasterize_tile_buffer(
+                            height,
+                            mesh,
+                            tri_ref,
+                            norm_ref,
+                            sub_view,
+                            vp,
+                            opts.wireframe,
+                            opts.shading,
+                            opts.materials,
+                            margin_scale,
+                            opts.aa,
+                            opts.ao,
+                            opts.perspective,
+                            clip_ref,
+                            gutter,
+                        )
+                    })
+                });
+                handles.map(|h| h.join().expect("quad_sheet render thread panicked"))
+            });
+        for ((sub_view, vp, show_dims), rendered) in quads.into_iter().zip(rendered_quads) {
             let tile_has_labels = has_labels && sub_view == CameraView::ThreeQuarter;
-            let gutter = label_gutter_px(vp, tile_has_labels);
-            let proj = rasterize_tile(
-                &mut fb,
-                mesh,
-                &triangulation,
-                &corner_normals,
-                sub_view,
-                vp,
-                opts.wireframe,
-                opts.shading,
-                opts.materials,
-                margin_scale,
-                opts.aa,
-                opts.ao,
-                opts.perspective,
-                clip_plane.as_ref(),
-                gutter,
-            );
+            let proj = rendered.map(|(tile_fb, proj_1x, ss)| {
+                fb.blit_tile(&tile_fb, vp, ss);
+                proj_1x
+            });
             let mut occupied = Vec::new();
             if opts.annotate {
                 let (bw, bh) = fb.draw_badge(
@@ -3162,5 +3610,51 @@ mod tests {
             2,
             "three coincident center roles must collapse to 1 pill + 1 distinct side pill"
         );
+    }
+
+    #[test]
+    fn fast_srgb_lut_pow28_and_parallel_quad_sheet_are_exact_and_deterministic() {
+        let lut = srgb_lut();
+        for i in 0..=4096 {
+            let v = i as f32 / 4096.0;
+            let expected = {
+                let c = v.clamp(0.0, 1.0);
+                let srgb = if c <= 0.0031308 {
+                    c * 12.92
+                } else {
+                    1.055 * c.powf(1.0 / 2.4) - 0.055
+                };
+                (srgb.clamp(0.0, 1.0) * 255.0).round() as u8
+            };
+            let actual = linear_to_srgb_u8_lut(v, lut);
+            assert!(
+                actual.abs_diff(expected) <= 1,
+                "sRGB LUT mismatch at v={v}: actual={actual} expected={expected}"
+            );
+            assert!(
+                (pow28(v) - v.powf(28.0)).abs() <= 1e-6,
+                "pow28 mismatch at v={v}"
+            );
+        }
+
+        let mesh = make_pocketed_box();
+        let opts = RenderOptions {
+            view: CameraView::QuadSheet,
+            size: 256,
+            wireframe: true,
+            annotate: true,
+            aa: true,
+            ao: true,
+            ..Default::default()
+        };
+        let out1 = render_png(&mesh, &opts).expect("quad_sheet render 1");
+        let out2 = render_png(&mesh, &opts).expect("quad_sheet render 2");
+        assert_eq!(&out1.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(
+            out1.png_bytes, out2.png_bytes,
+            "parallel quad_sheet must be deterministic"
+        );
+        let (w, h, _rgba) = decode_rgba(&out1.png_bytes);
+        assert_eq!((w, h), (256, 256));
     }
 }

@@ -9,8 +9,11 @@ use serde::{Deserialize, Serialize};
 pub const MAX_TRIANGLES: usize = 1_000_000;
 pub const MAX_PAIRS: usize = 2_000_000;
 pub const MAX_DIAGNOSTICS: usize = 64;
-mod audit_reuse;
+pub(crate) mod audit_reuse;
 pub use audit_reuse::with_intersection_audit_reuse;
+pub fn remember_validated_mesh(mesh: &PolyMesh) {
+    audit_reuse::remember_mesh(mesh);
+}
 fn invalid(s: impl Into<String>) -> ModelError {
     ModelError::Invalid(s.into())
 }
@@ -172,8 +175,9 @@ impl SpatialIndex {
         let threads = std::thread::available_parallelism()
             .map(std::num::NonZeroUsize::get)
             .unwrap_or(1);
-        let (diagnostics, _pairs) = if self.triangles.len() >= 256 && threads >= 2 {
-            self.intersections_parallel(threads)?
+        let (diagnostics, _pairs) = if self.triangles.len() >= 2048 && threads >= 2 {
+            let workers = (self.triangles.len() / 1024).clamp(1, threads.min(8));
+            self.intersections_parallel(workers)?
         } else {
             self.intersections_serial()?
         };
@@ -907,24 +911,39 @@ fn dyadic(v: f32) -> BigInt {
 /// by every coordinate preserves incidence, orientation and rational witnesses.
 #[cfg(test)]
 fn contact_unit_shift(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> u32 {
-    contact_unit_and_max_shift(a, b).0
-}
-
-fn contact_unit_and_max_shift(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> (u32, u32) {
     let mut min_exp = u32::MAX;
-    let mut max_exp = 0u32;
     for &v in a.iter().chain(b).flatten() {
         if v != 0. {
             let exp = ((v.to_bits() >> 23) & 255).saturating_sub(1);
             min_exp = min_exp.min(exp);
-            max_exp = max_exp.max(exp);
         }
     }
-    if min_exp == u32::MAX {
-        (0, 0)
-    } else {
-        (min_exp, max_exp - min_exp)
+    if min_exp == u32::MAX { 0 } else { min_exp }
+}
+
+/// Independent positive power-of-two scaling per axis is an invertible positive
+/// diagonal affine map, preserving incidence, coplanarity, orientation signs,
+/// shared simplices, and rational edge-plane intersection parameters exactly.
+fn contact_unit_and_max_shift(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> ([u32; 3], u32) {
+    let mut unit = [0u32; 3];
+    let mut max_shift = 0u32;
+    for k in 0..3 {
+        let mut min_exp = u32::MAX;
+        let mut max_exp = 0u32;
+        for p in a.iter().chain(b) {
+            let v = p[k];
+            if v != 0. {
+                let exp = ((v.to_bits() >> 23) & 255).saturating_sub(1);
+                min_exp = min_exp.min(exp);
+                max_exp = max_exp.max(exp);
+            }
+        }
+        if min_exp != u32::MAX {
+            unit[k] = min_exp;
+            max_shift = max_shift.max(max_exp - min_exp);
+        }
     }
+    (unit, max_shift)
 }
 
 fn contact_coordinate_i128(value: f32, unit_shift: u32) -> i128 {
@@ -1566,14 +1585,15 @@ fn illegal_pair_with_exact(
     } else {
         represented_shared_vertices(a, b)
     };
-    if shared.is_some_and(|masks| projected_separation(a, b, masks)) {
+    if shared.is_some_and(|masks| projected_separation(a, b, masks, represented_exact)) {
         return None;
     }
     let (unit_shift, max_shift) = contact_unit_and_max_shift(&a.raw, &b.raw);
     if max_shift <= 15
         && (represented_exact || a.raw.iter().chain(&b.raw).flatten().all(|v| v.is_finite()))
     {
-        let coords = |p: [f32; 3]| p.map(|v| contact_coordinate_i128(v, unit_shift));
+        let coords =
+            |p: [f32; 3]| std::array::from_fn(|k| contact_coordinate_i128(p[k], unit_shift[k]));
         let ta = a.raw.map(coords);
         let tb = b.raw.map(coords);
         if let Some(result) = illegal_integer_pair_i128(&ta, &tb, &a.vertices, &b.vertices, shared)
@@ -1581,19 +1601,149 @@ fn illegal_pair_with_exact(
             return result;
         }
     }
-    let coordinates = |p: [f32; 3]| p.map(|v| contact_coordinate(v, unit_shift));
+    let coordinates =
+        |p: [f32; 3]| std::array::from_fn(|k| contact_coordinate(p[k], unit_shift[k]));
     let ta = a.raw.map(coordinates);
     let tb = b.raw.map(coordinates);
     illegal_integer_pair_impl(&ta, &tb, &a.vertices, &b.vertices, shared)
 }
 
-fn projected_separation(a: &Triangle, b: &Triangle, masks: ([bool; 3], [bool; 3])) -> bool {
+fn projected_separation(
+    a: &Triangle,
+    b: &Triangle,
+    masks: ([bool; 3], [bool; 3]),
+    known_nondegenerate: bool,
+) -> bool {
     let (left, right) = masks;
-    touching_shared_simplex(a, b, left, right)
+    touching_shared_simplex(a, b, left, right, known_nondegenerate)
         || separated_across_shared_edge(a, b, left, right)
         || separated_projected_triangles(a, b)
-        || supported_by_plane(a, b, right)
-        || supported_by_plane(b, a, left)
+        || supported_by_plane(a, b, right, known_nondegenerate)
+        || supported_by_plane(b, a, left, known_nondegenerate)
+        || separated_by_edge_cross_edge(a, b, left, right, known_nondegenerate)
+}
+
+#[inline]
+fn cross_with_mag(u: [f64; 3], v: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let positive = [u[1] * v[2], u[2] * v[0], u[0] * v[1]];
+    let negative = [u[2] * v[1], u[0] * v[2], u[1] * v[0]];
+    let normal = std::array::from_fn(|i| positive[i] - negative[i]);
+    let magnitude = std::array::from_fn(|i| positive[i].abs() + negative[i].abs());
+    (normal, magnitude)
+}
+
+#[inline]
+fn certified_dot_sign(normal: [f64; 3], magnitude: [f64; 3], offset: [f64; 3]) -> Option<bool> {
+    let orientation = dot(normal, offset);
+    let bound = 64. * f64::EPSILON * dot(magnitude, offset.map(f64::abs));
+    (orientation.abs() > bound).then_some(orientation.is_sign_positive())
+}
+
+/// Certified f64 3D edge-cross-edge SAT separating-axis filter.
+/// Handles non-adjacent pairs and vertex-adjacent saddle pairs where neither
+/// triangle's plane separates the other.
+fn separated_by_edge_cross_edge(
+    a: &Triangle,
+    b: &Triangle,
+    a_shared: [bool; 3],
+    b_shared: [bool; 3],
+    known_nondegenerate: bool,
+) -> bool {
+    let shared_count = a_shared.iter().filter(|&&s| s).count();
+    if shared_count > 1 {
+        return false;
+    }
+    let separated = if shared_count == 1 {
+        let ai = a_shared.iter().position(|&s| s).unwrap();
+        let bj = b_shared.iter().position(|&s| s).unwrap();
+        let origin = a.p[ai];
+        let a1 = (ai + 1) % 3;
+        let a2 = (ai + 2) % 3;
+        let b1 = (bj + 1) % 3;
+        let b2 = (bj + 2) % 3;
+        let ea = [sub(a.p[a1], origin), sub(a.p[a2], origin)];
+        let eb = [sub(b.p[b1], origin), sub(b.p[b2], origin)];
+        let mut ok = false;
+        'shared_one: for ia in 0..2 {
+            for jb in 0..2 {
+                let (n, mag) = cross_with_mag(ea[ia], eb[jb]);
+                if let (Some(sa), Some(sb)) = (
+                    certified_dot_sign(n, mag, ea[1 - ia]),
+                    certified_dot_sign(n, mag, eb[1 - jb]),
+                ) && sa != sb
+                {
+                    ok = true;
+                    break 'shared_one;
+                }
+            }
+        }
+        if !ok {
+            let eb_opp = sub(b.p[b2], b.p[b1]);
+            for ia in 0..2 {
+                let (n, mag) = cross_with_mag(ea[ia], eb_opp);
+                if let (Some(sa), Some(sb)) = (
+                    certified_dot_sign(n, mag, ea[1 - ia]),
+                    certified_dot_sign(n, mag, eb[0]),
+                ) && sa != sb
+                {
+                    ok = true;
+                    break;
+                }
+            }
+        }
+        if !ok {
+            let ea_opp = sub(a.p[a2], a.p[a1]);
+            for jb in 0..2 {
+                let (n, mag) = cross_with_mag(ea_opp, eb[jb]);
+                if let (Some(sa), Some(sb)) = (
+                    certified_dot_sign(n, mag, ea[0]),
+                    certified_dot_sign(n, mag, eb[1 - jb]),
+                ) && sa != sb
+                {
+                    ok = true;
+                    break;
+                }
+            }
+        }
+        ok
+    } else {
+        let edges_a = [
+            sub(a.p[1], a.p[0]),
+            sub(a.p[2], a.p[1]),
+            sub(a.p[0], a.p[2]),
+        ];
+        let edges_b = [
+            sub(b.p[1], b.p[0]),
+            sub(b.p[2], b.p[1]),
+            sub(b.p[0], b.p[2]),
+        ];
+        let mut ok = false;
+        'disjoint: for (i, &ea) in edges_a.iter().enumerate() {
+            let oa = a.p[i];
+            let a_opp = sub(a.p[(i + 2) % 3], oa);
+            for (j, &eb) in edges_b.iter().enumerate() {
+                let (n, mag) = cross_with_mag(ea, eb);
+                if let Some(sa) = certified_dot_sign(n, mag, a_opp)
+                    && certified_dot_sign(n, mag, sub(b.p[j], oa)) == Some(!sa)
+                    && certified_dot_sign(n, mag, sub(b.p[(j + 2) % 3], oa)) == Some(!sa)
+                {
+                    ok = true;
+                    break 'disjoint;
+                }
+                let ob = b.p[j];
+                if let Some(sb) = certified_dot_sign(n, mag, sub(b.p[(j + 2) % 3], ob))
+                    && certified_dot_sign(n, mag, sub(oa, ob)) == Some(!sb)
+                    && certified_dot_sign(n, mag, sub(a.p[(i + 2) % 3], ob)) == Some(!sb)
+                {
+                    ok = true;
+                    break 'disjoint;
+                }
+            }
+        }
+        ok
+    };
+    separated
+        && (known_nondegenerate || (represented_nondegenerate(a) && represented_nondegenerate(b)))
 }
 
 /// Strict 3D support confines any intersection to the shared vertices. The
@@ -1603,13 +1753,15 @@ fn projected_separation(a: &Triangle, b: &Triangle, masks: ([bool; 3], [bool; 3]
 /// cancellation residues and the error bound are all in the normal range
 /// when nonzero. 64*epsilon covers the three differences, products and sums
 /// in each signed term, plus rounding the sum of absolute terms.
-fn supported_by_plane(face: &Triangle, other: &Triangle, shared: [bool; 3]) -> bool {
+fn supported_by_plane(
+    face: &Triangle,
+    other: &Triangle,
+    shared: [bool; 3],
+    known_nondegenerate: bool,
+) -> bool {
     let u = sub(face.p[1], face.p[0]);
     let v = sub(face.p[2], face.p[0]);
-    let positive = [u[1] * v[2], u[2] * v[0], u[0] * v[1]];
-    let negative = [u[2] * v[1], u[0] * v[2], u[1] * v[0]];
-    let normal = std::array::from_fn(|i| positive[i] - negative[i]);
-    let magnitude = std::array::from_fn(|i| positive[i].abs() + negative[i].abs());
+    let (normal, magnitude) = cross_with_mag(u, v);
     let mut side = None;
     for (k, &on_plane) in shared.iter().enumerate() {
         if on_plane {
@@ -1625,7 +1777,7 @@ fn supported_by_plane(face: &Triangle, other: &Triangle, shared: [bool; 3]) -> b
     }
     // A certified determinant already proves the supporting face has area.
     // Preserve exact-witness behavior on degenerate probe triangles as well.
-    side.is_some() && represented_nondegenerate(other)
+    side.is_some() && (known_nondegenerate || represented_nondegenerate(other))
 }
 
 /// A certificate must use the same geometric simplex as the exact witnesses.
@@ -1727,13 +1879,7 @@ fn separated_across_shared_edge(
 /// 3D intersection is confined to those actual endpoints or their shared edge.
 /// Both projected triangles must have certified nonzero area, so a projected
 /// corner or edge has a unique preimage within its triangle.
-fn separated_projected_triangles(a: &Triangle, b: &Triangle) -> bool {
-    // Largest normal component only chooses a projection. Every sign used by
-    // the certificate is checked independently by projected_orientation.
-    let normal = cross(sub(a.p[1], a.p[0]), sub(a.p[2], a.p[0])).map(f64::abs);
-    let axis = (0..3)
-        .max_by(|&i, &j| normal[i].total_cmp(&normal[j]))
-        .unwrap();
+fn separated_projected_on_axis(a: &Triangle, b: &Triangle, axis: usize) -> bool {
     let orientation =
         |t: &Triangle| projected_orientation(sub(t.p[1], t.p[0]), sub(t.p[2], t.p[0]), axis);
     let (Some(a_inside), Some(b_inside)) = (orientation(a), orientation(b)) else {
@@ -1756,11 +1902,29 @@ fn separated_projected_triangles(a: &Triangle, b: &Triangle) -> bool {
     false
 }
 
+fn separated_projected_triangles(a: &Triangle, b: &Triangle) -> bool {
+    // Largest normal component only chooses a projection. Every sign used by
+    // the certificate is checked independently by projected_orientation.
+    let max_axis = |t: &Triangle| {
+        let normal = cross(sub(t.p[1], t.p[0]), sub(t.p[2], t.p[0])).map(f64::abs);
+        (0..3)
+            .max_by(|&i, &j| normal[i].total_cmp(&normal[j]))
+            .unwrap()
+    };
+    let axis_a = max_axis(a);
+    if separated_projected_on_axis(a, b, axis_a) {
+        return true;
+    }
+    let axis_b = max_axis(b);
+    axis_b != axis_a && separated_projected_on_axis(a, b, axis_b)
+}
+
 fn touching_shared_simplex(
     a: &Triangle,
     b: &Triangle,
     a_shared: [bool; 3],
     b_shared: [bool; 3],
+    known_nondegenerate: bool,
 ) -> bool {
     let extreme_is_shared = |t: &Triangle, shared: [bool; 3], axis, value| {
         (0..3).all(|k| t.p[k][axis] != value || shared[k])
@@ -1781,7 +1945,8 @@ fn touching_shared_simplex(
                     || extreme_is_shared(b, b_shared, axis, y))
         })
     });
-    touching && represented_nondegenerate(a) && represented_nondegenerate(b)
+    touching
+        && (known_nondegenerate || (represented_nondegenerate(a) && represented_nondegenerate(b)))
 }
 /// Exact data shared by all witnesses against one triangle within a pair.
 /// The projection orientation is the corresponding component of its normal:
@@ -2404,7 +2569,7 @@ fn binary64_pair(
     filtered: bool,
 ) -> Option<IntersectionKind> {
     let shared = shared_identity_masks(&a.p, &b.p, &a.vertices, &b.vertices);
-    if filtered && shared.is_some_and(|masks| projected_separation(a, b, masks)) {
+    if filtered && shared.is_some_and(|masks| projected_separation(a, b, masks, false)) {
         return None;
     }
     illegal_integer_pair_impl(ta, tb, &a.vertices, &b.vertices, shared)
@@ -2459,7 +2624,7 @@ fn check_binary64_surface(
         let tri_a = &index.triangles[a];
         let tri_b = &index.triangles[b];
         let shared = shared_identity_masks(&tri_a.p, &tri_b.p, &tri_a.vertices, &tri_b.vertices);
-        if filtered && shared.is_some_and(|masks| projected_separation(tri_a, tri_b, masks)) {
+        if filtered && shared.is_some_and(|masks| projected_separation(tri_a, tri_b, masks, true)) {
             return false;
         }
         ensure_precise_triangle(&index.triangles, &mut unit_shift, &mut precise, a);
@@ -2926,7 +3091,7 @@ mod pair_preparation_tests {
             [VertexId(1), VertexId(4), VertexId(2)],
         );
         let (sa, sb) = represented_shared_vertices(&a, &b).unwrap();
-        assert!(touching_shared_simplex(&a, &b, sa, sb));
+        assert!(touching_shared_simplex(&a, &b, sa, sb, false));
         compare_represented(&a, &b);
         let a = represented_triangle(
             [[0., 0., 0.], [2., 1., 1.], [1., 3., 2.]],
@@ -2937,7 +3102,7 @@ mod pair_preparation_tests {
             [VertexId(1), VertexId(2), VertexId(4)],
         );
         let (sa, sb) = represented_shared_vertices(&a, &b).unwrap();
-        assert!(!touching_shared_simplex(&a, &b, sa, sb));
+        assert!(!touching_shared_simplex(&a, &b, sa, sb, false));
         let ta = a.raw.map(|p| p.map(dyadic));
         let tb = b.raw.map(|p| p.map(dyadic));
         let plane = ContactPlane::new(&ta);
@@ -3156,7 +3321,7 @@ mod pair_preparation_tests {
             let mut b = triangle(a.p.map(|p| [p[0], p[1], p[2] + delta]), [4, 5, 6]);
             assert!(a.bounds.overlaps(b.bounds));
             assert!(!separated_projected_triangles(&a, &b));
-            assert!(supported_by_plane(&a, &b, [false; 3]));
+            assert!(supported_by_plane(&a, &b, [false; 3], false));
             let ta = a.p.map(|p| p.map(dyadic64));
             let tb = b.p.map(|p| p.map(dyadic64));
             assert_eq!(
@@ -3166,11 +3331,11 @@ mod pair_preparation_tests {
             b.p[0][2] = -delta;
             b.bounds = Bounds::triangle(b.p);
             let tb = b.p.map(|p| p.map(dyadic64));
-            assert!(!supported_by_plane(&a, &b, [false; 3]));
+            assert!(!supported_by_plane(&a, &b, [false; 3], false));
             assert!(binary64_pair(&a, &b, &ta, &tb, true).is_some());
         }
         let near = triangle(a.p.map(|p| [p[0], p[1], p[2] + 2f64.powi(-51)]), [4, 5, 6]);
-        assert!(!supported_by_plane(&a, &near, [false; 3]));
+        assert!(!supported_by_plane(&a, &near, [false; 3], false));
         let ta = a.p.map(|p| p.map(dyadic64));
         let tb = near.p.map(|p| p.map(dyadic64));
         assert_eq!(binary64_pair(&a, &near, &ta, &tb, true), None);
@@ -3179,9 +3344,14 @@ mod pair_preparation_tests {
             None
         );
         let b = triangle([a.p[0], a.p[1], [0., 2., 2.25]], [1, 2, 6]);
-        assert!(supported_by_plane(&a, &b, [true, true, false]));
+        assert!(supported_by_plane(&a, &b, [true, true, false], false));
         let overlap = triangle([a.p[0], a.p[1], [0.5, 0.5, 1.]], [1, 2, 6]);
-        assert!(!supported_by_plane(&a, &overlap, [true, true, false]));
+        assert!(!supported_by_plane(
+            &a,
+            &overlap,
+            [true, true, false],
+            false
+        ));
         let ta = a.p.map(|p| p.map(dyadic64));
         let tb = overlap.p.map(|p| p.map(dyadic64));
         assert!(binary64_pair(&a, &overlap, &ta, &tb, true).is_some());

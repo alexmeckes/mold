@@ -136,12 +136,16 @@ pub(crate) fn build(
     let width = width as f64;
     let mut degree = BTreeMap::<VertexId, usize>::new();
     let mut selected = BTreeSet::new();
-    for id in ids {
+    let mut selected_edge_id =
+        std::collections::HashMap::<[VertexId; 2], EdgeId>::with_capacity(ids.len());
+    for &id in ids {
         let e = source
             .edges
-            .get(id)
+            .get(&id)
             .ok_or_else(|| invalid("unknown connected bevel edge"))?;
-        selected.insert(key(e.vertices));
+        let pair = key(e.vertices);
+        selected.insert(pair);
+        selected_edge_id.insert(pair, id);
         for v in e.vertices {
             *degree.entry(v).or_default() += 1;
         }
@@ -162,7 +166,13 @@ pub(crate) fn build(
         return Err(unsupported("connected bevel selection must be connected"));
     }
     let mut incidence = BTreeMap::<[VertexId; 2], Vec<FaceId>>::new();
+    let mut vertex_faces = std::collections::HashMap::<VertexId, Vec<FaceId>>::new();
     for (&id, f) in &source.faces {
+        for &v in &f.vertices {
+            if degree.contains_key(&v) {
+                vertex_faces.entry(v).or_default().push(id);
+            }
+        }
         for (i, j) in f.boundary_corner_pairs()? {
             incidence
                 .entry(key([f.vertices[i], f.vertices[j]]))
@@ -170,18 +180,18 @@ pub(crate) fn build(
                 .push(id);
         }
     }
+    let mut vertex_edges = std::collections::HashMap::<VertexId, Vec<&PolyEdge>>::new();
+    for e in source.edges.values() {
+        for v in e.vertices {
+            if degree.contains_key(&v) {
+                vertex_edges.entry(v).or_default().push(e);
+            }
+        }
+    }
     let mut stars = BTreeMap::new();
     for &v in degree.keys() {
-        let faces = source
-            .faces
-            .iter()
-            .filter_map(|(&id, f)| f.vertices.contains(&v).then_some(id))
-            .collect::<Vec<_>>();
-        let edges = source
-            .edges
-            .values()
-            .filter(|e| e.vertices.contains(&v))
-            .collect::<Vec<_>>();
+        let faces = vertex_faces.remove(&v).unwrap_or_default();
+        let edges = vertex_edges.get(&v).map_or(&[][..], Vec::as_slice);
         if faces.len() != 3
             || edges.len() != 3
             || edges
@@ -311,17 +321,13 @@ pub(crate) fn build(
             if degree.contains_key(&v) {
                 if let Some(&id) = q.get(&(v, fid)) {
                     if degree[&v] >= 2
-                        && let Some((&eid, _)) = source.edges.iter().find(|(_, e)| {
-                            key(e.vertices) == key([prev, v]) && selected.contains(&key(e.vertices))
-                        })
+                        && let Some(&eid) = selected_edge_id.get(&key([prev, v]))
                     {
                         points.push(trim[&(eid, v, fid)]);
                     }
                     points.push(id);
                     if degree[&v] >= 2
-                        && let Some((&eid, _)) = source.edges.iter().find(|(_, e)| {
-                            key(e.vertices) == key([v, next]) && selected.contains(&key(e.vertices))
-                        })
+                        && let Some(&eid) = selected_edge_id.get(&key([v, next]))
                     {
                         points.push(trim[&(eid, v, fid)]);
                     }
@@ -362,6 +368,11 @@ pub(crate) fn build(
         // Opposite-sign miters can end at distinct positions on the same
         // retained source edge. Split the longer face edge at the other miter
         // point so the remote tail remains a single conforming shared edge.
+        let face_edge_keys: std::collections::HashSet<[VertexId; 2]> = f
+            .boundary_corner_pairs()?
+            .into_iter()
+            .map(|(i, j)| key([f.vertices[i], f.vertices[j]]))
+            .collect();
         let mut conforming = Vec::new();
         for i in 0..vertices.len() {
             let a = vertices[i];
@@ -372,11 +383,7 @@ pub(crate) fn build(
             let l2 = dot(d, d);
             let mut inserts = Vec::new();
             for (pair, candidates) in &retained_points {
-                if !f
-                    .boundary_corner_pairs()?
-                    .iter()
-                    .any(|(i, j)| key([f.vertices[*i], f.vertices[*j]]) == *pair)
-                {
+                if !face_edge_keys.contains(pair) {
                     continue;
                 }
                 for &id in candidates {
@@ -492,7 +499,8 @@ pub(crate) fn build(
             continue;
         }
         let mut boundary = BTreeMap::<[VertexId; 2], Vec<(VertexId, VertexId)>>::new();
-        for face in mesh.faces.values() {
+        for face_id in modified.iter().chain(&bevel).chain(&junction) {
+            let face = &mesh.faces[face_id];
             for (i, j) in face.boundary_corner_pairs()? {
                 let a = face.vertices[i];
                 let b = face.vertices[j];

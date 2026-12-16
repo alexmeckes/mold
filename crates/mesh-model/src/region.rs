@@ -25,6 +25,39 @@ pub(crate) struct Region {
     pub(crate) normal: [f64; 3],
     pub(crate) hole_names: Vec<String>,
 }
+fn outer_ring_normal(m: &PolyMesh, f: &PolyFace) -> Result<[f64; 3], ModelError> {
+    let outer_end = f
+        .hole_starts
+        .first()
+        .map_or(f.vertices.len(), |&s| s as usize);
+    if outer_end < 3 || outer_end > f.vertices.len() {
+        return Err(invalid("degenerate polygon"));
+    }
+    let origin = *m
+        .vertices
+        .get(&f.vertices[0])
+        .ok_or_else(|| invalid("missing face vertex"))?;
+    let mut n = [0.0f64; 3];
+    for i in 1..outer_end - 1 {
+        let a = *m
+            .vertices
+            .get(&f.vertices[i])
+            .ok_or_else(|| invalid("missing face vertex"))?;
+        let b = *m
+            .vertices
+            .get(&f.vertices[i + 1])
+            .ok_or_else(|| invalid("missing face vertex"))?;
+        let c = cross(sub(a, origin), sub(b, origin));
+        for k in 0..3 {
+            n[k] += c[k];
+        }
+    }
+    let length = dot(n, n).sqrt();
+    if length == 0. || !length.is_finite() {
+        return Err(invalid("degenerate polygon"));
+    }
+    Ok(n)
+}
 pub(crate) fn region(
     m: &PolyMesh,
     ids: &[FaceId],
@@ -35,9 +68,11 @@ pub(crate) fn region(
         return Err(unsupported("region exceeds 1024 selected faces"));
     }
     let first = &m.faces[faces.first().unwrap()];
-    let tri = face_triangles(m, first)?[0];
-    let p = tri.map(|i| m.vertices[&first.vertices[i]]);
-    let n = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+    let p0 = *m
+        .vertices
+        .get(&first.vertices[0])
+        .ok_or_else(|| invalid("missing face vertex"))?;
+    let n = outer_ring_normal(m, first)?;
     let normal = n.map(|x| x / dot(n, n).sqrt());
     let mut incidence = BTreeMap::<[VertexId; 2], Vec<(FaceId, VertexId, VertexId)>>::new();
     let mut uv = BTreeMap::new();
@@ -45,7 +80,7 @@ pub(crate) fn region(
         .iter()
         .flat_map(|id| m.faces[id].vertices.iter())
         .map(|v| {
-            let d = sub(m.vertices[v], p[0]);
+            let d = sub(m.vertices[v], p0);
             dot(d, d).sqrt()
         })
         .fold(0f64, f64::max);
@@ -57,7 +92,7 @@ pub(crate) fn region(
             ));
         }
         for (i, v) in f.vertices.iter().enumerate() {
-            if dot(sub(m.vertices[v], p[0]), normal).abs() > extent.max(1e-20) * 1e-7 {
+            if dot(sub(m.vertices[v], p0), normal).abs() > extent.max(1e-20) * 1e-7 {
                 return Err(unsupported("region must be coplanar"));
             }
             if uv
@@ -68,9 +103,7 @@ pub(crate) fn region(
                 return Err(unsupported("region cannot cross a corner UV discontinuity"));
             }
         }
-        let t = face_triangles(m, f)?[0];
-        let q = t.map(|i| m.vertices[&f.vertices[i]]);
-        if dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), normal) <= 0. {
+        if dot(outer_ring_normal(m, f)?, normal) <= 0. {
             return Err(unsupported("region faces must have consistent normals"));
         }
         for (i, j) in f.boundary_corner_pairs()? {
@@ -93,14 +126,17 @@ pub(crate) fn region(
     if reached != faces {
         return Err(unsupported("region must be connected through edges"));
     }
-    for (pair, v) in &incidence {
-        if !retain_internal_charts
-            && v.len() == 2
-            && m.edges
-                .values()
-                .any(|e| key(e.vertices) == *pair && (e.seam || e.crease > 0.))
-        {
-            return Err(unsupported("region cannot remove protected internal edges"));
+    if !retain_internal_charts {
+        let protected: std::collections::HashSet<[VertexId; 2]> = m
+            .edges
+            .values()
+            .filter(|e| e.seam || e.crease > 0.)
+            .map(|e| key(e.vertices))
+            .collect();
+        for (pair, v) in &incidence {
+            if v.len() == 2 && protected.contains(pair) {
+                return Err(unsupported("region cannot remove protected internal edges"));
+            }
         }
     }
     let mut next = BTreeMap::new();
@@ -142,8 +178,8 @@ pub(crate) fn region(
             .map(|(i, a)| {
                 dot(
                     cross(
-                        sub(m.vertices[a], p[0]),
-                        sub(m.vertices[&r[(i + 1) % r.len()]], p[0]),
+                        sub(m.vertices[a], p0),
+                        sub(m.vertices[&r[(i + 1) % r.len()]], p0),
                     ),
                     normal,
                 )

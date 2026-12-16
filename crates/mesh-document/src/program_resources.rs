@@ -100,13 +100,13 @@ fn compile_profile(
     })
 }
 fn profile_mesh(profile: &mesh_model::Profile) -> Result<PolyMesh> {
-    let plan = model(mesh_model::plan(
+    let (_, mesh) = model(mesh_model::plan_and_evaluate(
         &PolyMesh::default(),
         &Operation::Primitive(Primitive::Profile {
             profile: profile.clone(),
         }),
     ))?;
-    model(mesh_model::evaluate_reference(&plan))
+    Ok(mesh)
 }
 pub(crate) fn validate_profile(
     outer: &ProfileShape,

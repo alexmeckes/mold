@@ -33,6 +33,17 @@ pub fn triangulate_with_corner_normals(
 
 fn corner_normals_for_triangulation(m: &PolyMesh, t: &Triangulation) -> Vec<[[f32; 3]; 3]> {
     let n = t.mesh.triangles.len();
+    if m.faces.values().all(|f| f.shading == FaceShading::Flat) {
+        let mut out = Vec::with_capacity(n);
+        for tri in &t.mesh.triangles {
+            let p = tri.map(|j| t.mesh.positions[j as usize]);
+            let normal = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+            let length = dot(normal, normal).sqrt();
+            let unit = normal.map(|v| (v / length) as f32);
+            out.push([unit; 3]);
+        }
+        return out;
+    }
     let mut normals = vec![];
     let mut links = vec![Vec::<usize>::new(); n];
     let sharp = m

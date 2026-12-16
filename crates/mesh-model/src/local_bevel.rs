@@ -518,7 +518,7 @@ pub(crate) fn apply(
     }
     prune(out);
     rebuild_edges(out)?;
-    validate(out)?;
+    validate_topology(out)?;
     let touched = modified
         .iter()
         .chain(&bevel)

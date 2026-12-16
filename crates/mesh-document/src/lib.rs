@@ -250,8 +250,13 @@ fn check_selection(mesh: &PolyMesh, s: &Selection) -> Result<()> {
     Ok(())
 }
 fn check_content(c: &Content) -> Result<()> {
+    check_content_inner(c, true)
+}
+fn check_content_inner(c: &Content, validate_program_definition: bool) -> Result<()> {
     if let Some(p) = &c.program {
-        p.definition.validate()?;
+        if validate_program_definition {
+            p.definition.validate()?;
+        }
         model(mesh_model::validate(&p.base))?;
         if p.base.next_id > c.mesh.next_id {
             return Err(DocumentError::Invalid(
@@ -358,6 +363,18 @@ impl Document {
             executor,
         )
     }
+    fn remember_published_meshes(&self) {
+        mesh_model::spatial::remember_validated_mesh(&self.state.content.mesh);
+        if let Some(program) = &self.state.content.program {
+            mesh_model::spatial::remember_validated_mesh(&program.base);
+        }
+    }
+    fn with_published_mesh_reuse<T>(&self, f: impl FnOnce() -> T) -> T {
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            self.remember_published_meshes();
+            f()
+        })
+    }
     pub fn prepare_commands(
         &mut self,
         request_id: impl Into<String>,
@@ -400,8 +417,6 @@ impl Document {
                 replay: Some(receipt),
             });
         }
-        let mut candidate = self.state.content.clone();
-        let mut provenance = vec![];
         let goals = commands
             .iter()
             .filter_map(|c| match c {
@@ -417,7 +432,14 @@ impl Document {
             ));
         }
         guards::validate(&goals)?;
+        // Published document meshes are already validated by construction
+        // (Document::new, from_json, from_binary, commit); pre-seeding avoids
+        // cold re-validation of unchanged source meshes on every edit or query.
+        self.remember_published_meshes();
+        let mut candidate = self.state.content.clone();
+        let mut provenance = vec![];
         let mut sampled_surface_work = 0usize;
+        let mut checked_by_regenerate = false;
         for (operation_index, command) in commands.iter().enumerate() {
             if matches!(command, Command::CheckGoals { .. }) {
                 continue;
@@ -438,8 +460,16 @@ impl Document {
                 executor,
                 &mut provenance,
             )?;
+            checked_by_regenerate = matches!(
+                command,
+                Command::DefineProgram { .. }
+                    | Command::SetParameters { .. }
+                    | Command::ReplaceProgram { .. }
+            );
         }
-        check_content(&candidate)?;
+        if !checked_by_regenerate {
+            check_content(&candidate)?;
+        }
         let goals = if goals.is_empty() {
             None
         } else {
@@ -602,7 +632,13 @@ impl Document {
                 if output_prefix.as_ref().is_some_and(|s| !valid_name(s)) {
                     return Err(DocumentError::Invalid("invalid output prefix".into()));
                 }
-                candidate.mesh.next_id = self.state.next_id;
+                if candidate.mesh.next_id != self.state.next_id {
+                    let increased = self.state.next_id > candidate.mesh.next_id;
+                    candidate.mesh.next_id = self.state.next_id;
+                    if increased {
+                        mesh_model::spatial::remember_validated_mesh(&candidate.mesh);
+                    }
+                }
                 let plan = match mesh_model::plan(&candidate.mesh, operation) {
                     Ok(plan) => plan,
                     Err(source) => {
@@ -869,7 +905,13 @@ impl Document {
             selections: BTreeMap::new(),
             outputs: BTreeMap::new(),
         };
-        candidate.mesh.next_id = self.state.next_id;
+        if candidate.mesh.next_id != self.state.next_id {
+            let increased = self.state.next_id > candidate.mesh.next_id;
+            candidate.mesh.next_id = self.state.next_id;
+            if increased {
+                mesh_model::spatial::remember_validated_mesh(&candidate.mesh);
+            }
+        }
         // Reset retires the previous generated entities; immutable base identities survive.
         provenance.push(Provenance {
             program_step: Some("$base".into()),
@@ -938,7 +980,7 @@ impl Document {
             }
         }
         candidate.program = Some(state);
-        check_content(candidate)
+        check_content_inner(candidate, false)
     }
     pub fn commit(&mut self, prepared: PreparedTransaction) -> Result<CommitReceipt> {
         if prepared.owner != self.identity || prepared.base_revision != self.state.revision {
@@ -970,9 +1012,11 @@ impl Document {
             outputs: prepared.candidate.outputs.clone(),
             provenance: prepared.provenance,
         };
+        let after = prepared.candidate.clone();
+        let before = std::mem::replace(&mut self.state.content, prepared.candidate);
         let entry = Entry {
-            before: self.state.content.clone(),
-            after: prepared.candidate.clone(),
+            before,
+            after,
             commands: prepared.commands.clone(),
             receipt: receipt.clone(),
             operation_version: OPERATION_VERSION,
@@ -983,7 +1027,6 @@ impl Document {
             .push(HistoryEntry(std::sync::Arc::new(entry)));
         self.state.cursor += 1;
         self.query_index.take();
-        self.state.content = prepared.candidate;
         self.state.revision = revision;
         self.state.requests.insert(
             prepared.request_id,
@@ -1230,19 +1273,23 @@ fn resolve_target_operation(
     operation: &SelectionOperation,
 ) -> Result<Operation> {
     let selection = target.resolve(c, "apply_to_target")?;
-    let mut scoped = c.clone();
-    let mut name = "__resolved_target".to_owned();
-    while scoped.selections.contains_key(&name)
-        || scoped.outputs.contains_key(&name)
-        || scoped.components.contains_key(&name)
-    {
-        name.push('_');
+    check_selection(&c.mesh, &selection)?;
+    if selection.entities.is_empty() {
+        return Err(DocumentError::Invalid(
+            "selection is empty after topology changes".into(),
+        ));
     }
-    scoped.selections.insert(name.clone(), selection);
-    resolve_operation(&scoped, &name, operation)
+    resolve_operation_for_selection(c, selection, operation)
 }
 fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result<Operation> {
     let s = resolve(c, name)?;
+    resolve_operation_for_selection(c, s, op)
+}
+fn resolve_operation_for_selection(
+    c: &Content,
+    s: Selection,
+    op: &SelectionOperation,
+) -> Result<Operation> {
     let faces = || {
         s.entities
             .iter()
@@ -3339,7 +3386,9 @@ impl Document {
         target: &program::Target,
         operation: &SelectionOperation,
     ) -> Result<Operation> {
-        resolve_target_operation(&self.state.content, target, operation)
+        self.with_published_mesh_reuse(|| {
+            resolve_target_operation(&self.state.content, target, operation)
+        })
     }
     /// Borrow the published program after checking snapshot identity and revision.
     pub fn inspect_program(
@@ -3396,7 +3445,13 @@ impl Document {
     }
 
     pub fn resolve_target(&self, target: &program::Target) -> Result<targets::TargetResolution> {
-        let selection = target.resolve(&self.state.content, "resolve_target")?;
+        let selection = if matches!(target.source, program::Source::Output { .. }) {
+            target.resolve(&self.state.content, "resolve_target")?
+        } else {
+            self.with_published_mesh_reuse(|| {
+                target.resolve(&self.state.content, "resolve_target")
+            })?
+        };
         let candidates: Vec<_> = selection
             .entities
             .into_iter()
@@ -3418,7 +3473,13 @@ impl Document {
         })
     }
     pub fn resolve_selection(&self, name: &str) -> Result<Vec<RevisionRef>> {
-        Ok(resolve(&self.state.content, name)?
+        let stripped = name.strip_prefix('$').unwrap_or(name);
+        let selection = if self.state.content.components.contains_key(stripped) {
+            self.with_published_mesh_reuse(|| resolve(&self.state.content, name))?
+        } else {
+            resolve(&self.state.content, name)?
+        };
+        Ok(selection
             .entities
             .into_iter()
             .map(|entity| RevisionRef {
@@ -3441,7 +3502,12 @@ impl Document {
         Ok(reference.entity)
     }
     pub fn resolve_faces(&self, name: &str) -> Result<Vec<FaceId>> {
-        self.state.content.resolve_faces(name)
+        let stripped = name.strip_prefix('$').unwrap_or(name);
+        if self.state.content.components.contains_key(stripped) {
+            self.with_published_mesh_reuse(|| self.state.content.resolve_faces(name))
+        } else {
+            self.state.content.resolve_faces(name)
+        }
     }
 }
 
@@ -3532,5 +3598,115 @@ mod typed_selection_tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn published_reuse_preserves_target_apply_history_and_retry_semantics() {
+        struct ReferenceExecutor;
+        impl Executor for ReferenceExecutor {
+            fn backend_name(&self) -> &str {
+                "test-reference"
+            }
+            fn execute(&mut self, plan: &OperationPlan) -> std::result::Result<PolyMesh, String> {
+                mesh_model::evaluate_reference(plan).map_err(|e| e.to_string())
+            }
+            fn execute_detailed(
+                &mut self,
+                plan: &OperationPlan,
+            ) -> std::result::Result<PolyMesh, ExecutionFailure> {
+                mesh_model::evaluate_reference(plan).map_err(ExecutionFailure::Model)
+            }
+        }
+
+        let mut exec = ReferenceExecutor;
+        let mut doc = Document::new(PolyMesh::default()).unwrap();
+        doc.apply(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut exec,
+        )
+        .unwrap();
+        let before_mesh = doc.mesh().clone();
+
+        // SelectNormal hits the pre-seeded published mesh proof and preserves exact selection.
+        doc.apply_commands(
+            "select-top",
+            vec![Command::SelectNormal {
+                name: "top".into(),
+                normal: [0., 0., 1.],
+                min_dot: 0.9,
+            }],
+            &mut exec,
+        )
+        .unwrap();
+        assert_eq!(doc.selection("top").unwrap().entities.len(), 1);
+
+        // Abandoned prepare reserves next_id > content.mesh.next_id; subsequent ApplyToTarget
+        // must still succeed without cloning Content or losing validation semantics.
+        let top_target = program::Target {
+            source: program::Source::Query {
+                query: mesh_model::queries::Query::Normal {
+                    direction: [0., 0., 1.],
+                    min_dot: 0.9,
+                },
+            },
+            entity_kind: EntityKind::Face,
+            min_count: 1,
+            max_count: 1,
+        };
+        let resolved = doc.resolve_target(&top_target).unwrap();
+        assert_eq!(resolved.candidate_count, 1);
+
+        let _abandoned = doc
+            .prepare_commands(
+                "abandoned",
+                vec![Command::ApplyToTarget {
+                    target: top_target.clone(),
+                    operation: SelectionOperation::Extrude {
+                        offset: [0., 0., 0.5],
+                    },
+                    output_prefix: None,
+                }],
+                &mut exec,
+            )
+            .unwrap();
+        assert!(doc.next_id() > doc.mesh().next_id);
+
+        doc.apply_commands(
+            "extrude-top",
+            vec![Command::ApplyToTarget {
+                target: top_target,
+                operation: SelectionOperation::Extrude {
+                    offset: [0., 0., 0.5],
+                },
+                output_prefix: None,
+            }],
+            &mut exec,
+        )
+        .unwrap();
+        let after_mesh = doc.mesh().clone();
+        assert_ne!(before_mesh, after_mesh);
+
+        // History before/after entries moved via mem::replace must round-trip undo/redo cleanly.
+        doc.undo().unwrap();
+        assert_eq!(doc.mesh(), &before_mesh);
+        doc.redo().unwrap();
+        assert_eq!(doc.mesh(), &after_mesh);
+
+        // Invalid normal query is still rejected cleanly.
+        let err = doc
+            .apply_commands(
+                "bad-normal",
+                vec![Command::SelectNormal {
+                    name: "bad".into(),
+                    normal: [0., 0., 0.],
+                    min_dot: 0.5,
+                }],
+                &mut exec,
+            )
+            .unwrap_err();
+        assert!(matches!(err, DocumentError::Model(_)));
     }
 }

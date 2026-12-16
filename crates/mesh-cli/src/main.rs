@@ -28,6 +28,7 @@ mod protocol;
 mod quality_export;
 mod quality_verify;
 mod section_inspection;
+mod stream_json;
 mod view_textures;
 use protocol::{Request, diagnostic, read_request_into};
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -1300,6 +1301,43 @@ impl Session {
             }
         })
     }
+    fn execute_to_writer(&mut self, request: Request, out: &mut impl Write) -> Result<()> {
+        match request {
+            Request::GetMesh {} if self.asset.is_none() && self.precise.is_none() => {
+                stream_json::write_get_mesh_response(out, self.document.mesh())
+            }
+            Request::AssetGetMesh { part } if self.asset.is_some() => {
+                let asset = self.asset.as_ref().expect("checked active asset");
+                let document = asset.part(&part)?;
+                let triangles = mesh_model::triangulate(document.mesh())?;
+                stream_json::write_asset_get_mesh_response(
+                    out,
+                    asset.id(),
+                    asset.revision(),
+                    &part,
+                    document.id(),
+                    document.revision(),
+                    document.mesh(),
+                    &triangles,
+                )
+            }
+            Request::PreciseGetMesh {} if self.precise.is_some() => {
+                let doc = self.precise.as_ref().expect("checked active precise");
+                stream_json::write_precise_get_mesh_response(
+                    out,
+                    &doc.content().mesh,
+                    doc.revision(),
+                )
+            }
+            other => {
+                let value = self.execute(other)?;
+                let response = protocol::success_response(value);
+                serde_json::to_writer(&mut *out, &response)?;
+                out.write_all(b"\n")?;
+                Ok(())
+            }
+        }
+    }
 }
 #[derive(serde::Deserialize)]
 struct CommandTag<'a> {
@@ -1331,9 +1369,9 @@ pub(crate) fn parse_session_request(line: &[u8]) -> Result<Request> {
     Ok(serde_json::from_slice(line)?)
 }
 #[inline(never)]
-fn execute_line(session: &mut Session, line: &[u8]) -> Result<Value> {
+fn execute_line_to_writer(session: &mut Session, line: &[u8], out: &mut impl Write) -> Result<()> {
     let request = parse_session_request(line)?;
-    session.execute(request)
+    session.execute_to_writer(request, out)
 }
 
 fn run(reference: bool) -> Result<()> {
@@ -1347,19 +1385,16 @@ fn run(reference: bool) -> Result<()> {
         if !oversized && line.iter().all(u8::is_ascii_whitespace) {
             continue;
         }
-        let result: Result<Value> = if oversized {
+        let result: Result<()> = if oversized {
             Err("request exceeds 1 MiB; line drained".into())
         } else {
-            execute_line(&mut session, &line)
+            execute_line_to_writer(&mut session, &line, &mut output)
         };
-        let value = match result {
-            Ok(value) => protocol::success_response(value),
-            Err(e) => {
-                json!({"ok":false,"error":e.to_string(),"diagnostic":diagnostic(e.as_ref()),"revision":session.active_revision()})
-            }
-        };
-        serde_json::to_writer(&mut output, &value)?;
-        output.write_all(b"\n")?;
+        if let Err(e) = result {
+            let value = json!({"ok":false,"error":e.to_string(),"diagnostic":diagnostic(e.as_ref()),"revision":session.active_revision()});
+            serde_json::to_writer(&mut output, &value)?;
+            output.write_all(b"\n")?;
+        }
         output.flush()?;
     }
     Ok(())
