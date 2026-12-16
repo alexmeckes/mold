@@ -6,6 +6,7 @@ pub mod attribute_preservation;
 pub mod authored_curve;
 pub mod authored_path;
 pub mod authored_surface_profiles;
+pub mod binary;
 pub mod branch_graph;
 pub mod branch_network;
 pub mod branch_surface;

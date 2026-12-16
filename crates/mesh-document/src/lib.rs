@@ -11,6 +11,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 pub mod assembly;
+mod binary;
 pub mod components;
 pub mod guards;
 pub mod local_parts;
@@ -85,6 +86,7 @@ pub mod schema;
 mod selection_ops;
 pub mod targets;
 mod types;
+pub use binary::BinaryCheckpointReport;
 use native::capabilities;
 pub use native::{
     CurrentCheckpointReport, DIMENSION_TARGET_KINDS, MAX_DIMENSION_TARGET_BYTES,

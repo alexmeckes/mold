@@ -9,6 +9,7 @@ pub(super) fn is_default_rows(rows: &u32) -> bool {
 }
 
 /// Develop a strip or rectangular band of planar convex quads across its hinges.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn unfold_strip(
     m: &mut PolyMesh,
     fs: &[FaceId],
@@ -227,6 +228,7 @@ pub(super) fn unfold_strip(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn develop(
     m: &PolyMesh,
     fs: &[FaceId],

@@ -65,11 +65,14 @@ target/release/mesh-cli run --reference < docs/examples/modeling.jsonl
 ### Native MCP server & Python SDK
 
 For direct LLM / agent integration, `mesh-cli mcp` starts a zero-dependency stdio JSON-RPC 2.0
-MCP server exposing 16 curated tools (`discover_operations`, `describe_tool_contract`,
+MCP server exposing 17 curated tools (`discover_operations`, `describe_tool_contract`,
 `inspect_scene`, `measure_geometry`, `check_quality`, `build_primitive`, `apply_operations`,
 `prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo`, `define_or_edit_program`,
-`manage_asset_or_precise`, `render_preview` with pure-Rust PNG snapshots and 2×2 quad sheets,
-`export_mesh`, and `kernel_raw`) plus 5 live session resources:
+`manage_asset_or_precise` including `quantize_to_standard`, `render_preview` with annotated
+pure-Rust PNG snapshots, semantic role callout pins, 2×2 quad sheets, and clay/normals/material
+shading, `explore_variants` for one-call parallel variant grids with commit-ready tokens,
+`export_mesh` including deduplicated `GEOMBIN1` binary checkpoints, and `kernel_raw`) plus 5 live
+session resources:
 
 ```sh
 target/release/mesh-cli mcp --reference

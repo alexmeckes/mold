@@ -1,14 +1,23 @@
-//! 16-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! 17-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
-    mcp::render::{CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, render_png},
+    mcp::{
+        render::{
+            CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RoleLabel, ShadingMode,
+            render_png,
+        },
+        variants::{DEFAULT_TILE_SIZE, MAX_TILE_SIZE, MIN_TILE_SIZE, tool_explore_variants},
+    },
     protocol::{CapabilitiesDetail, CommandScope, ObjUnits, Request, ResponseDetail, ViewMaterial},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use mesh_document::Command as DocumentCommand;
+use mesh_document::{Command as DocumentCommand, Document, EntityRef};
 use mesh_model::{Operation, PolyMesh, Primitive};
 use serde_json::{Map, Value, json};
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 pub(crate) enum ToolSuccess {
     Json(Value),
@@ -32,6 +41,7 @@ pub(crate) fn is_known_tool(name: &str) -> bool {
             | "define_or_edit_program"
             | "manage_asset_or_precise"
             | "render_preview"
+            | "explore_variants"
             | "export_mesh"
             | "kernel_raw"
     )
@@ -288,13 +298,13 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "manage_asset_or_precise",
-            "Enter and operate the multi-part asset (local_parts_v1) or f64 precise (precise_polygon_mesh_v1) session namespaces.",
+            "Enter and operate the multi-part asset (local_parts_v1) or f64 precise (precise_polygon_mesh_v1) session namespaces, including precise auto_bake and quantize_to_standard.",
             json!({
                 "type": "object",
                 "properties": {
                     "namespace": { "type": "string", "enum": ["asset", "precise"] },
-                    "action": { "type": "string", "description": "Action suffix without namespace prefix (e.g. begin, inspect, apply, preview, prepare, commit, discard, assemble, resolve, undo, redo, save, load)." },
-                    "params": { "type": "object", "description": "Action-specific parameters matching the typed asset_* or precise_* command envelope." }
+                    "action": { "type": "string", "description": "Action suffix without namespace prefix (e.g. begin, inspect, apply, preview, prepare, commit, discard, assemble, resolve, undo, redo, save, load, quantize_to_standard)." },
+                    "params": { "type": "object", "description": "Action-specific parameters matching the typed asset_* or precise_* command envelope (e.g. auto_bake for precise begin, max_world_error for precise quantize_to_standard)." }
                 },
                 "required": ["namespace", "action"],
                 "additionalProperties": false
@@ -303,7 +313,7 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "render_preview",
-            "Render a visual preview of the published mesh or a prepared preview token. format='png' returns a native MCP image/png content block rendered with a safe orthographic z-buffer rasterizer; format='html' writes an interactive standalone HTML viewer.",
+            "Render a visual preview of the published mesh or a prepared preview token. format='png' returns a native MCP image/png content block with optional HUD annotations, semantic face role callouts, and clay/normals/material shading; format='html' writes an interactive standalone HTML viewer.",
             json!({
                 "type": "object",
                 "properties": {
@@ -315,6 +325,10 @@ pub(crate) fn definitions() -> Value {
                     },
                     "size": { "type": "integer", "minimum": MIN_SIZE, "maximum": MAX_SIZE, "default": DEFAULT_SIZE },
                     "wireframe": { "type": "boolean", "default": false },
+                    "annotate": { "type": "boolean", "default": true, "description": "Draw view title badge, WxDxH dimension header, and bottom-left RGB axis triad." },
+                    "labels": { "type": "boolean", "default": false, "description": "Project named face output role centroids onto the image as non-overlapping callout pins." },
+                    "label_roles": { "type": "array", "items": { "type": "string" }, "description": "Optional subset of role/selection names to label (auto-enables labels)." },
+                    "shading": { "type": "string", "enum": ["clay", "normals", "material"], "default": "clay", "description": "Surface shading mode: warm studio clay, unlit RGB world normals, or material-tinted." },
                     "token": { "type": "string", "description": "Optional prepared preview token to render an unpublished candidate." },
                     "path": { "type": "string", "description": "Output file path (required for format='html'; optional to also write PNG to disk)." },
                     "overlays": { "type": "array", "items": { "type": "object" }, "description": "Optional overlays for HTML view_preview." },
@@ -325,12 +339,49 @@ pub(crate) fn definitions() -> Value {
             true,
         ),
         tool_def(
-            "export_mesh",
-            "Export OBJ or GLB, save or load native checkpoints, or import OBJ (auto-routed across ordinary, asset, and precise sessions).",
+            "explore_variants",
+            "Evaluate 2..=8 design variants in parallel (CPU reference mode) against the current ordinary document, stage each valid variant as a committable preview token, and return a labeled PASS/FAIL visual comparison grid PNG plus structured metrics.",
             json!({
                 "type": "object",
                 "properties": {
-                    "action": { "type": "string", "enum": ["export_obj", "export_glb", "save", "save_compact", "save_current", "load", "import_obj"] },
+                    "variants": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 8,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": { "type": "string", "description": "Unique label for this variant (e.g. 'wall_2mm')." },
+                                "commands": { "type": "array", "items": { "type": "object" }, "description": "Optional list of ordinary DocumentCommands for direct/selection edits." },
+                                "set_parameters": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Optional parameter overrides for sweeping an active Program." },
+                                "goals": { "type": "array", "items": { "type": "object" }, "description": "Optional Goal assertions appended as check_goals." }
+                            },
+                            "required": ["name"],
+                            "additionalProperties": false
+                        }
+                    },
+                    "view": {
+                        "type": "string",
+                        "enum": ["three_quarter", "front", "back", "left", "right", "top", "bottom"],
+                        "default": "three_quarter"
+                    },
+                    "tile_size": { "type": "integer", "minimum": MIN_TILE_SIZE, "maximum": MAX_TILE_SIZE, "default": DEFAULT_TILE_SIZE },
+                    "wireframe": { "type": "boolean", "default": true },
+                    "shading": { "type": "string", "enum": ["clay", "normals", "material"], "default": "clay" },
+                    "expected_revision": { "type": "integer", "minimum": 0 }
+                },
+                "required": ["variants"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "export_mesh",
+            "Export OBJ or GLB, save or load native JSON/binary checkpoints, or import OBJ (auto-routed across ordinary, asset, and precise sessions).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "action": { "type": "string", "enum": ["export_obj", "export_glb", "save", "save_compact", "save_current", "save_binary", "load", "load_binary", "import_obj"] },
                     "path": { "type": "string" },
                     "triangulated": { "type": "boolean", "default": false },
                     "units": { "type": "string", "enum": ["model", "metres"], "default": "model" },
@@ -556,19 +607,121 @@ fn build_primitive_from_args(args: &Map<String, Value>) -> Result<Primitive> {
     }
 }
 
-fn preview_polymesh(session: &Session, token: Option<&str>) -> Result<(PolyMesh, &'static str)> {
-    match session.session_mode() {
-        "ordinary" => {
-            if let Some(tok) = token {
-                let pending = session.pending.get(tok).ok_or("unknown preview token")?;
-                session.guard(pending.base_revision())?;
-                Ok((pending.preview().mesh.clone(), "unpublished_candidate"))
-            } else {
-                Ok((session.document.mesh().clone(), "published"))
+fn face_selection_centroid(
+    mesh: &PolyMesh,
+    selection: &mesh_document::Selection,
+) -> Option<[f32; 3]> {
+    let mut vertex_ids = BTreeSet::new();
+    for entity in &selection.entities {
+        if let EntityRef::Face(fid) = entity
+            && let Some(face) = mesh.faces.get(fid)
+        {
+            for &vid in &face.vertices {
+                vertex_ids.insert(vid);
             }
         }
+    }
+    if vertex_ids.is_empty() {
+        return None;
+    }
+    let mut sum = [0.0f64; 3];
+    let mut count = 0usize;
+    for vid in vertex_ids {
+        if let Some(&pos) = mesh.vertices.get(&vid) {
+            sum[0] += f64::from(pos[0]);
+            sum[1] += f64::from(pos[1]);
+            sum[2] += f64::from(pos[2]);
+            count += 1;
+        }
+    }
+    if count == 0 {
+        return None;
+    }
+    let inv = 1.0 / count as f64;
+    Some([
+        (sum[0] * inv) as f32,
+        (sum[1] * inv) as f32,
+        (sum[2] * inv) as f32,
+    ])
+}
+
+fn collect_role_labels(
+    mesh: &PolyMesh,
+    outputs: &BTreeMap<String, mesh_document::Selection>,
+    selections: &BTreeMap<String, mesh_document::Selection>,
+    filter: Option<&[String]>,
+) -> Vec<RoleLabel> {
+    let mut labels = Vec::new();
+    let mut seen = BTreeSet::new();
+    if let Some(requested) = filter {
+        for name in requested {
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            if let Some(sel) = outputs.get(name).or_else(|| selections.get(name))
+                && let Some(position) = face_selection_centroid(mesh, sel)
+            {
+                labels.push(RoleLabel {
+                    name: name.clone(),
+                    position,
+                });
+            }
+        }
+        return labels;
+    }
+
+    for (name, sel) in outputs {
+        if let Some(position) = face_selection_centroid(mesh, sel) {
+            seen.insert(name.clone());
+            labels.push(RoleLabel {
+                name: name.clone(),
+                position,
+            });
+        }
+    }
+    for (name, sel) in selections {
+        if seen.contains(name) {
+            continue;
+        }
+        if let Some(position) = face_selection_centroid(mesh, sel) {
+            labels.push(RoleLabel {
+                name: name.clone(),
+                position,
+            });
+        }
+    }
+    labels
+}
+
+fn preview_polymesh(
+    session: &Session,
+    token: Option<&str>,
+    collect_labels: bool,
+    label_filter: Option<&[String]>,
+) -> Result<(PolyMesh, &'static str, Vec<RoleLabel>)> {
+    match session.session_mode() {
+        "ordinary" => {
+            let (content, scope) = if let Some(tok) = token {
+                let pending = session.pending.get(tok).ok_or("unknown preview token")?;
+                session.guard(pending.base_revision())?;
+                (pending.preview(), "unpublished_candidate")
+            } else {
+                (session.document.content(), "published")
+            };
+            let labels = if collect_labels {
+                collect_role_labels(
+                    &content.mesh,
+                    &content.outputs,
+                    &content.selections,
+                    label_filter,
+                )
+            } else {
+                Vec::new()
+            };
+            Ok((content.mesh.clone(), scope, labels))
+        }
         "precise" => {
-            let precise_mesh = if let Some(tok) = token {
+            let (precise_content, scope) = if let Some(tok) = token {
                 let pending = session
                     .precise_pending
                     .get(tok)
@@ -577,15 +730,18 @@ fn preview_polymesh(session: &Session, token: Option<&str>) -> Result<(PolyMesh,
                 if pending.base_revision() != doc.revision() {
                     return Err(mesh_document::DocumentError::Stale.into());
                 }
-                &pending.preview().mesh
+                (pending.preview(), "unpublished_candidate")
             } else {
-                &session
-                    .precise
-                    .as_ref()
-                    .ok_or("no precise document")?
-                    .content()
-                    .mesh
+                (
+                    session
+                        .precise
+                        .as_ref()
+                        .ok_or("no precise document")?
+                        .content(),
+                    "published",
+                )
             };
+            let precise_mesh = &precise_content.mesh;
             let mut poly = PolyMesh {
                 next_id: precise_mesh.next_id,
                 ..PolyMesh::default()
@@ -596,12 +752,17 @@ fn preview_polymesh(session: &Session, token: Option<&str>) -> Result<(PolyMesh,
             }
             poly.edges = precise_mesh.edges.clone();
             poly.faces = precise_mesh.faces.clone();
-            let scope = if token.is_some() {
-                "unpublished_candidate"
+            let labels = if collect_labels {
+                collect_role_labels(
+                    &poly,
+                    &precise_content.outputs,
+                    &precise_content.selections,
+                    label_filter,
+                )
             } else {
-                "published"
+                Vec::new()
             };
-            Ok((poly, scope))
+            Ok((poly, scope, labels))
         }
         "asset" => {
             if token.is_some() {
@@ -664,7 +825,7 @@ fn preview_polymesh(session: &Session, token: Option<&str>) -> Result<(PolyMesh,
                 }
             }
             combined.next_id = next_vid.max(next_eid).max(next_fid);
-            Ok((combined, "published"))
+            Ok((combined, "published", Vec::new()))
         }
         _ => unreachable!(),
     }
@@ -1453,12 +1614,81 @@ fn tool_manage_asset_or_precise(
         );
     }
     let action = require_str(args, "action")?;
-    let command_name = format!("{namespace}_{action}");
     let mut map = match args.get("params") {
         None | Some(Value::Null) => Map::new(),
         Some(Value::Object(m)) => m.clone(),
         Some(_) => return Err("manage_asset_or_precise 'params' must be an object".into()),
     };
+
+    // Explicit f64 -> f32 precision bridge: exit precise mode into a fresh validated ordinary Document.
+    if namespace == "precise" && action == "quantize_to_standard" {
+        let precise_doc = session
+            .precise
+            .as_ref()
+            .ok_or("no precise document; use precise begin or load first")?;
+        if let Some(expected_revision) = optional_u64(&map, "expected_revision")?
+            && expected_revision != precise_doc.revision()
+        {
+            return Err(mesh_document::DocumentError::Stale.into());
+        }
+        let max_world_error = match map.get("max_world_error") {
+            None | Some(Value::Null) => 1e-4,
+            Some(v) => v
+                .as_f64()
+                .ok_or("field \"max_world_error\" must be a finite number")?,
+        };
+        let (poly, report) = precise_doc.content().mesh.to_poly_mesh(max_world_error)?;
+        let new_doc = Document::new(poly)?;
+        session.fit_job = None;
+        session.precise = None;
+        session.precise_pending.clear();
+        session.pending.clear();
+        session.document = new_doc;
+        return Ok(ToolSuccess::Json(json!({
+            "session_mode": "ordinary",
+            "document_id": session.document.id(),
+            "revision": session.document.revision(),
+            "report": report,
+            "max_world_error": report.max_world_error,
+            "vertices": report.vertices,
+            "faces": report.faces,
+        })));
+    }
+
+    // Optional auto_bake on precise begin when an ordinary parametric Program is active.
+    let mut auto_baked = false;
+    if namespace == "precise" && action == "begin" {
+        let auto_bake = match map.remove("auto_bake") {
+            None | Some(Value::Null) => false,
+            Some(v) => v.as_bool().ok_or("field \"auto_bake\" must be a boolean")?,
+        };
+        if auto_bake
+            && session.session_mode() == "ordinary"
+            && session.document.content().program.is_some()
+        {
+            if let Some(expected_rev) = optional_u64(&map, "expected_revision")? {
+                session.guard(expected_rev)?;
+            }
+            let bake_req_id = session.next_mcp_request_id("auto-bake");
+            let cur_rev = session.document.revision();
+            exec_req(
+                session,
+                Request::Apply {
+                    detail: ResponseDetail::Compact,
+                    request_id: bake_req_id,
+                    expected_revision: cur_rev,
+                    commands: vec![DocumentCommand::BakeProgram {}],
+                },
+            )?;
+            map.insert(
+                "expected_revision".into(),
+                json!(session.document.revision()),
+            );
+            auto_baked = true;
+        }
+    }
+
+    let command_name = format!("{namespace}_{action}");
     map.insert("command".into(), json!(command_name));
     let needs_expected_revision = matches!(
         (namespace, action),
@@ -1512,7 +1742,11 @@ fn tool_manage_asset_or_precise(
         );
     }
     let req: Request = serde_json::from_value(Value::Object(map))?;
-    Ok(ToolSuccess::Json(exec_req(session, req)?))
+    let mut res = exec_req(session, req)?;
+    if auto_baked && let Some(obj) = res.as_object_mut() {
+        obj.insert("auto_baked".into(), json!(true));
+    }
+    Ok(ToolSuccess::Json(res))
 }
 
 #[inline(never)]
@@ -1554,8 +1788,28 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
             let view = CameraView::parse(optional_str(args, "view")?.unwrap_or("three_quarter"))?;
             let size = optional_u32(args, "size")?.unwrap_or(DEFAULT_SIZE);
             let wireframe = optional_bool(args, "wireframe", false)?;
-            let (mesh, entity_scope) = preview_polymesh(session, token.as_deref())?;
-            let rendered = render_png(&mesh, view, size, wireframe, &materials)?;
+            let annotate = optional_bool(args, "annotate", true)?;
+            let label_roles: Option<Vec<String>> = match args.get("label_roles") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(serde_json::from_value(v.clone())?),
+            };
+            let has_role_filter = label_roles.as_ref().is_some_and(|roles| !roles.is_empty());
+            let labels = optional_bool(args, "labels", has_role_filter)? || has_role_filter;
+            let shading = ShadingMode::parse(optional_str(args, "shading")?.unwrap_or("clay"))?;
+
+            let (mesh, entity_scope, role_labels) =
+                preview_polymesh(session, token.as_deref(), labels, label_roles.as_deref())?;
+            let opts = RenderOptions {
+                view,
+                size,
+                wireframe,
+                annotate,
+                labels,
+                shading,
+                materials: &materials,
+                role_labels: &role_labels,
+            };
+            let rendered = render_png(&mesh, &opts)?;
             let saved_path = if let Some(path_str) = optional_str(args, "path")? {
                 std::fs::write(path_str, &rendered.png_bytes)?;
                 Some(path_str.to_owned())
@@ -1563,12 +1817,17 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 None
             };
             let png_base64 = STANDARD.encode(&rendered.png_bytes);
+            let labeled_roles: Vec<&str> = role_labels.iter().map(|r| r.name.as_str()).collect();
             let metadata = json!({
                 "format": "png",
                 "view": rendered.view,
                 "width": rendered.width,
                 "height": rendered.height,
                 "wireframe": wireframe,
+                "annotate": annotate,
+                "labels": labels,
+                "labeled_roles": labeled_roles,
+                "shading": shading.as_str(),
                 "entity_scope": entity_scope,
                 "token": token,
                 "session_mode": session.session_mode(),
@@ -1689,10 +1948,24 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         ("ordinary", "save") => exec_req(session, Request::Save { path })?,
         ("ordinary", "save_compact") => exec_req(session, Request::SaveCompact { path })?,
         ("ordinary", "save_current") => exec_req(session, Request::SaveCurrent { path })?,
+        ("ordinary", "save_binary") => exec_req(
+            session,
+            Request::SaveBinary {
+                path: path.to_string_lossy().into_owned(),
+            },
+        )?,
         ("ordinary", "load") => exec_req(
             session,
             Request::Load {
                 path,
+                expected_revision,
+                detail,
+            },
+        )?,
+        ("ordinary", "load_binary") => exec_req(
+            session,
+            Request::LoadBinary {
+                path: path.to_string_lossy().into_owned(),
                 expected_revision,
                 detail,
             },
@@ -1766,6 +2039,7 @@ pub(crate) fn call(
         "define_or_edit_program" => tool_define_or_edit_program(session, args),
         "manage_asset_or_precise" => tool_manage_asset_or_precise(session, args),
         "render_preview" => tool_render_preview(session, args),
+        "explore_variants" => tool_explore_variants(session, args),
         "export_mesh" => tool_export_mesh(session, args),
         "kernel_raw" => tool_kernel_raw(session, args, raw_line),
         other => Err(format!("unknown MCP tool {other:?}").into()),

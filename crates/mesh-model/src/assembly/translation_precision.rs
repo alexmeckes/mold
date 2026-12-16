@@ -35,14 +35,14 @@ pub fn validate_offset_translation(
         ));
     }
     let bound = dyadic64(tolerance) << 1074usize;
-    for i in 0..3 {
+    for (i, &cand) in candidate.iter().enumerate() {
         let mut exact = dyadic64(f64::from(t.origin[i])) << 1074usize;
         for j in 0..3 {
             exact += dyadic64(f64::from(t.source_rotation[i][j])) * dyadic64(t.source_position[j]);
             exact -= dyadic64(t.alignment_rotation[i][j]) * dyadic64(t.anchor[j]);
             exact += dyadic64(t.alignment_rotation[i][j]) * dyadic64(t.base_translation[j]);
         }
-        let error = (dyadic64(f64::from(candidate[i])) << 1074usize) - exact;
+        let error = (dyadic64(f64::from(cand)) << 1074usize) - exact;
         if error.magnitude() > bound.magnitude() {
             return Err(invalid(
                 "analytic placement translation loses original local/anchor/base offsets beyond authored tolerance",

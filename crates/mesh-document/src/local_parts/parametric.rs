@@ -706,12 +706,11 @@ pub(super) fn place(snapshot: &mut Snapshot) -> Result<()> {
     for binding in &definition.bindings {
         if let Binding::InstanceTranslation { instance, .. }
         | Binding::InstanceRotation { instance, .. } = binding
+            && generated.contains_key(instance)
         {
-            if generated.contains_key(instance) {
-                return Err(invalid(
-                    "generated instance bindings reject; use pattern translation/rotation controls",
-                ));
-            }
+            return Err(invalid(
+                "generated instance bindings reject; use pattern translation/rotation controls",
+            ));
         }
     }
     for binding in &definition.bindings {

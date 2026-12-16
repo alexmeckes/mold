@@ -19,10 +19,12 @@ const WORKFLOW_DOCS: &str = "\
 2. **Describe** (`describe_tool_contract`): Fetch the compact or full schema & example for any operation or command before authoring.
 3. **Inspect** (`inspect_scene`): Read `status` (compact counts, revision, document_id), `region`, `face`, `section`, `program`, `path`, `history`, `preview`, or `resolve_target`.
 4. **Build or Prepare** (`build_primitive`, `prepare_edit`, `define_or_edit_program`): Author edits privately into a session-scoped preview token (with optional `goals` assertions) before publishing.
-5. **Visual Verify** (`render_preview`): Render an orthographic PNG (`three_quarter`, `front`, `back`, `left`, `right`, `top`, `bottom`, or 2x2 `quad_sheet`, optional `wireframe: true`) of either the published scene or a prepared `token`.
-6. **Commit or Discard** (`commit_edit`, `discard_edit`): Publish verified candidates or discard rejected trials. Use `undo_redo` to step history.
-7. **Measure & Quality Check** (`measure_geometry`, `check_quality`): Run exact intersections, ray casts, nearest queries, lossless measurement specs, preflight, mesh/UV quality, LOD feasibility, or export verification.
-8. **Export / Checkpoint** (`export_mesh`): Save/load native checkpoints or export OBJ / GLB.
+5. **Visual Verify** (`render_preview`): Render an orthographic PNG (`three_quarter`, `front`, `back`, `left`, `right`, `top`, `bottom`, or 2x2 `quad_sheet`, optional `wireframe`, `annotate`, `labels`, `shading: clay|normals|material`) of either the published scene or a prepared `token`.
+6. **Explore Variants in Parallel** (`explore_variants`): Evaluate 2..=8 parameter or command variants in one call, get a labeled PASS/FAIL visual comparison grid PNG, and commit the winning `token` atomically with zero recomputation.
+7. **Commit or Discard** (`commit_edit`, `discard_edit`): Publish verified candidates or discard rejected trials. Use `undo_redo` to step history.
+8. **Measure & Quality Check** (`measure_geometry`, `check_quality`): Run exact intersections, ray casts, nearest queries, lossless measurement specs, preflight, mesh/UV quality, LOD feasibility, or export verification.
+9. **Export / Checkpoint** (`export_mesh`): Save/load native JSON or deduplicated binary checkpoints (`save_binary`/`load_binary`) or export OBJ / GLB.
+10. **Precision Bridge** (`manage_asset_or_precise`): Enter `precise` f64 mode (with optional `auto_bake: true`) and return to ordinary f32 mode via `action: 'quantize_to_standard'`.
 
 ## Revision Safety & Error Recovery
 - Mutating commands are guarded by `expected_revision` and atomic: rejected edits never modify published state.

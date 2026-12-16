@@ -684,53 +684,52 @@ fn execute_prepared(
     if commands
         .iter()
         .all(|c| matches!(c, Command::SetGroupInstances { .. }))
+        && let Some(prepared) = prepared
     {
-        if let Some(prepared) = prepared {
-            let mut candidate = before.clone();
-            subassemblies::prepare(&mut candidate, commands)?;
-            let preparation = Arc::new(subassemblies::replace_group_instances(
-                &candidate, prepared,
-            )?);
-            return Ok(Executed {
-                snapshot: candidate,
-                receipts: BTreeMap::new(),
-                hierarchy: preparation.output().clone(),
-                preparation: Some(preparation),
-            });
-        }
+        let mut candidate = before.clone();
+        subassemblies::prepare(&mut candidate, commands)?;
+        let preparation = Arc::new(subassemblies::replace_group_instances(
+            &candidate, prepared,
+        )?);
+        return Ok(Executed {
+            snapshot: candidate,
+            receipts: BTreeMap::new(),
+            hierarchy: preparation.output().clone(),
+            preparation: Some(preparation),
+        });
     }
-    if let Some(prepared) = prepared {
-        if let Some((mut candidate, reuse)) = parametric::prepare_parameters(before, commands)? {
-            let preparation = match reuse {
-                parametric::ParameterReuse::GroupPatterns { dirty } => Arc::new(
-                    subassemblies::replace_group_patterns(&candidate, prepared, &dirty)?,
-                ),
-                parametric::ParameterReuse::Bindings => {
-                    // Retained expanded prototypes already contain the unchanged
-                    // generated members. Apply the original binding semantics and
-                    // synchronize authored members without expanding patterns twice.
-                    parametric::place(&mut candidate)?;
-                    patterns::retain_authored(&mut candidate);
-                    subassemblies::replace_bindings(&candidate, prepared)?
-                }
-                parametric::ParameterReuse::PrototypePatterns { dirty } => {
-                    // Preserve ordinary preparation's early non-path count
-                    // checks, then regenerate only the changed pattern members.
-                    patterns::prepare(&mut candidate, commands)?;
-                    patterns::replace_patterns(&mut candidate, before, &dirty)?;
-                    // Bindings retain their ordinary post-expansion semantics.
-                    parametric::place(&mut candidate)?;
-                    patterns::retain_authored(&mut candidate);
-                    subassemblies::replace_bindings(&candidate, prepared)?
-                }
-            };
-            return Ok(Executed {
-                snapshot: candidate,
-                receipts: BTreeMap::new(),
-                hierarchy: preparation.output().clone(),
-                preparation: Some(preparation),
-            });
-        }
+    if let Some(prepared) = prepared
+        && let Some((mut candidate, reuse)) = parametric::prepare_parameters(before, commands)?
+    {
+        let preparation = match reuse {
+            parametric::ParameterReuse::GroupPatterns { dirty } => Arc::new(
+                subassemblies::replace_group_patterns(&candidate, prepared, &dirty)?,
+            ),
+            parametric::ParameterReuse::Bindings => {
+                // Retained expanded prototypes already contain the unchanged
+                // generated members. Apply the original binding semantics and
+                // synchronize authored members without expanding patterns twice.
+                parametric::place(&mut candidate)?;
+                patterns::retain_authored(&mut candidate);
+                subassemblies::replace_bindings(&candidate, prepared)?
+            }
+            parametric::ParameterReuse::PrototypePatterns { dirty } => {
+                // Preserve ordinary preparation's early non-path count
+                // checks, then regenerate only the changed pattern members.
+                patterns::prepare(&mut candidate, commands)?;
+                patterns::replace_patterns(&mut candidate, before, &dirty)?;
+                // Bindings retain their ordinary post-expansion semantics.
+                parametric::place(&mut candidate)?;
+                patterns::retain_authored(&mut candidate);
+                subassemblies::replace_bindings(&candidate, prepared)?
+            }
+        };
+        return Ok(Executed {
+            snapshot: candidate,
+            receipts: BTreeMap::new(),
+            hierarchy: preparation.output().clone(),
+            preparation: Some(preparation),
+        });
     }
     let live_parameter_edit = expected.is_none()
         && prepared.is_some()
@@ -784,12 +783,12 @@ fn execute_expanded(
             | Command::SetPatterns { .. }
             | Command::SetAssetParameters { .. } => None,
         };
-        if let Some(part) = part {
-            if !touched.insert(part) {
-                return Err(invalid(
-                    "each local part accepts at most one defining, editing or removing command per asset batch; combine edits in EditPart.commands",
-                ));
-            }
+        if let Some(part) = part
+            && !touched.insert(part)
+        {
+            return Err(invalid(
+                "each local part accepts at most one defining, editing or removing command per asset batch; combine edits in EditPart.commands",
+            ));
         }
     }
     let part_timing = mesh_model::stage_timing::Stage::new("asset_part_rebuild");

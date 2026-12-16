@@ -53,9 +53,8 @@ impl PolyFace {
             if !(3..=64).contains(&n) {
                 return Err(unsupported("each profile boundary requires 3..64 corners"));
             }
-            let mut out = Vec::with_capacity(1);
-            out.push(0..n);
-            return Ok(out);
+            #[allow(clippy::single_range_in_vec_init)]
+            return Ok(vec![0..n]);
         }
         if n > 1024
             || self.hole_starts.len() > 16

@@ -30,7 +30,7 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Run Clippy
-        run: cargo clippy --workspace --lib --bins -- -D clippy::correctness
+        run: cargo clippy --workspace --lib --bins -- -D warnings
 
       - name: Build mesh-cli (release)
         run: cargo build --release -p mesh-cli

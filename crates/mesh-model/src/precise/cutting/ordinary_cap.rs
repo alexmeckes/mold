@@ -82,12 +82,12 @@ pub(super) fn condition(
     let mut upper = R::zero();
     for v in &vertices {
         let p = out.rational_targets.get(v)?;
-        for k in 0..3 {
+        for (k, pk) in p.iter().enumerate() {
             let x = out.mesh.vertices[v][k] as f32;
             if !x.is_finite() {
                 return None;
             }
-            let e = (r(f64::from(x)) - &p[k]).abs();
+            let e = (r(f64::from(x)) - pk).abs();
             if !small(&e) {
                 return None;
             }

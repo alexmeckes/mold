@@ -31,7 +31,7 @@ pub(crate) struct CompactInspectionResult {
 #[derive(Serialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub(crate) enum InspectionResponse {
-    Full(InspectionResult),
+    Full(Box<InspectionResult>),
     Compact(CompactInspectionResult),
 }
 #[derive(Serialize, schemars::JsonSchema)]
@@ -189,13 +189,13 @@ fn empty_ordinary(s: &Session) -> Result<()> {
     Ok(())
 }
 fn inspect(s: &Session) -> Result<Value> {
-    Ok(serde_json::to_value(InspectionResponse::Full(
+    Ok(serde_json::to_value(InspectionResponse::Full(Box::new(
         InspectionResult {
             inspection: doc(s)?.inspect(),
             geometry: "local_parts_v1".into(),
             backend: Executor::backend_name(&s.backend).into(),
         },
-    ))?)
+    )))?)
 }
 fn inspect_with_detail(s: &Session, detail: protocol::ResponseDetail) -> Result<Value> {
     if detail == protocol::ResponseDetail::Full {

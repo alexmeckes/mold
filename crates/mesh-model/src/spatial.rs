@@ -151,8 +151,25 @@ impl SpatialIndex {
         if audit_reuse::contains(self) {
             return Ok(Vec::new());
         }
+        let threads = std::thread::available_parallelism()
+            .map(std::num::NonZeroUsize::get)
+            .unwrap_or(1);
+        let (diagnostics, _pairs) = if self.triangles.len() >= 256 && threads >= 2 {
+            self.intersections_parallel(threads)?
+        } else {
+            self.intersections_serial()?
+        };
+        if diagnostics.is_empty() {
+            audit_reuse::remember(self);
+        }
+        Ok(diagnostics)
+    }
+    fn intersections_serial(&self) -> Result<(Vec<IntersectionDiagnostic>, usize), ModelError> {
+        let Some(root) = self.root else {
+            return Ok((Vec::new(), 0));
+        };
         let mut diagnostics = Vec::new();
-        self.visit_pairs(|a, b| {
+        let pairs = self.visit_pairs_from((root, root), |a, b, _| {
             if let Some(kind) = illegal_pair_with_exact(
                 &self.triangles[a],
                 &self.triangles[b],
@@ -167,10 +184,171 @@ impl SpatialIndex {
             diagnostics.len() >= MAX_DIAGNOSTICS
         })?;
         diagnostics.sort_by_key(|d| d.triangles);
-        if diagnostics.is_empty() {
-            audit_reuse::remember(self);
+        Ok((diagnostics, pairs))
+    }
+    fn expand_pair_frontier(&self, root: usize, target: usize) -> Vec<(usize, usize)> {
+        let mut frontier = vec![(root, root)];
+        while frontier.len() < target {
+            let mut next = Vec::with_capacity(frontier.len() * 2);
+            let mut expanded_any = false;
+            for (a, b) in frontier {
+                let na = &self.nodes[a];
+                let nb = &self.nodes[b];
+                if !na.bounds.overlaps(nb.bounds) {
+                    continue;
+                }
+                match (na.kind, nb.kind) {
+                    (NodeKind::Leaf { .. }, NodeKind::Leaf { .. }) => {
+                        next.push((a, b));
+                    }
+                    (NodeKind::Branch { left, right }, _) if a == b => {
+                        next.push((left, left));
+                        next.push((left, right));
+                        next.push((right, right));
+                        expanded_any = true;
+                    }
+                    (NodeKind::Branch { left, right }, _) => {
+                        next.push((left, b));
+                        next.push((right, b));
+                        expanded_any = true;
+                    }
+                    (_, NodeKind::Branch { left, right }) => {
+                        next.push((a, left));
+                        next.push((a, right));
+                        expanded_any = true;
+                    }
+                }
+            }
+            frontier = next;
+            if !expanded_any || frontier.is_empty() {
+                break;
+            }
         }
-        Ok(diagnostics)
+        frontier
+    }
+    fn intersections_parallel(
+        &self,
+        threads: usize,
+    ) -> Result<(Vec<IntersectionDiagnostic>, usize), ModelError> {
+        let Some(root) = self.root else {
+            return Ok((Vec::new(), 0));
+        };
+        let worker_count = threads.max(1);
+        let frontier = self.expand_pair_frontier(root, (worker_count * 4).max(8));
+        if frontier.len() <= 1 || worker_count <= 1 {
+            return self.intersections_serial();
+        }
+        let active_workers = worker_count.min(frontier.len());
+        struct TaskOutcome {
+            pairs: usize,
+            error: Option<ModelError>,
+            diagnostics: Vec<(usize, IntersectionDiagnostic)>,
+        }
+        let next_task = std::sync::atomic::AtomicUsize::new(0);
+        let stop_after = std::sync::atomic::AtomicUsize::new(usize::MAX);
+        let frontier_ref = &frontier;
+        let next_task_ref = &next_task;
+        let stop_after_ref = &stop_after;
+
+        let per_worker: Vec<Vec<(usize, TaskOutcome)>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..active_workers)
+                .map(|_| {
+                    scope.spawn(move || {
+                        let mut local = Vec::new();
+                        loop {
+                            let idx =
+                                next_task_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if idx >= frontier_ref.len()
+                                || idx > stop_after_ref.load(std::sync::atomic::Ordering::Relaxed)
+                            {
+                                break;
+                            }
+                            let mut diagnostics = Vec::new();
+                            let visit_result =
+                                self.visit_pairs_from(frontier_ref[idx], |a, b, local_pairs| {
+                                    if let Some(kind) = illegal_pair_with_exact(
+                                        &self.triangles[a],
+                                        &self.triangles[b],
+                                        self.represented_exact,
+                                    ) {
+                                        diagnostics.push((
+                                            local_pairs,
+                                            IntersectionDiagnostic {
+                                                faces: [
+                                                    self.triangles[a].face,
+                                                    self.triangles[b].face,
+                                                ],
+                                                triangles: [a, b],
+                                                kind,
+                                            },
+                                        ));
+                                    }
+                                    diagnostics.len() >= MAX_DIAGNOSTICS
+                                });
+                            let (pairs, error) = match visit_result {
+                                Ok(pairs) => (pairs, None),
+                                Err(err) => (MAX_PAIRS, Some(err)),
+                            };
+                            if error.is_some() || diagnostics.len() >= MAX_DIAGNOSTICS {
+                                stop_after_ref.fetch_min(idx, std::sync::atomic::Ordering::Relaxed);
+                            }
+                            local.push((
+                                idx,
+                                TaskOutcome {
+                                    pairs,
+                                    error,
+                                    diagnostics,
+                                },
+                            ));
+                        }
+                        local
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().expect("spatial intersection worker panicked"))
+                .collect()
+        });
+
+        let mut ordered: Vec<Option<TaskOutcome>> = (0..frontier.len()).map(|_| None).collect();
+        for batch in per_worker {
+            for (idx, outcome) in batch {
+                ordered[idx] = Some(outcome);
+            }
+        }
+
+        let mut total_pairs = 0usize;
+        let mut diagnostics = Vec::new();
+        for maybe_outcome in ordered {
+            let Some(outcome) = maybe_outcome else {
+                break;
+            };
+            let remaining_budget = MAX_PAIRS.saturating_sub(total_pairs);
+            for (local_pairs, diag) in outcome.diagnostics {
+                if local_pairs > remaining_budget {
+                    return Err(ModelError::Unsupported(
+                        "spatial overlap candidate budget exceeds 2000000".into(),
+                    ));
+                }
+                diagnostics.push(diag);
+                if diagnostics.len() >= MAX_DIAGNOSTICS {
+                    diagnostics.sort_by_key(|d| d.triangles);
+                    return Ok((diagnostics, total_pairs + local_pairs));
+                }
+            }
+            if let Some(err) = outcome.error {
+                return Err(err);
+            }
+            if outcome.pairs > remaining_budget {
+                return Err(ModelError::Unsupported(
+                    "spatial overlap candidate budget exceeds 2000000".into(),
+                ));
+            }
+            total_pairs += outcome.pairs;
+        }
+        diagnostics.sort_by_key(|d| d.triangles);
+        Ok((diagnostics, total_pairs))
     }
     /// Exact broadphase candidates, including touching boxes; IDs are global
     /// derived-triangle indices. Useful for independent brute-force verification.
@@ -187,7 +365,15 @@ impl SpatialIndex {
         let Some(root) = self.root else {
             return Ok(());
         };
-        let mut stack = vec![(root, root)];
+        self.visit_pairs_from((root, root), |a, b, _| visit(a, b))?;
+        Ok(())
+    }
+    fn visit_pairs_from(
+        &self,
+        initial: (usize, usize),
+        mut visit: impl FnMut(usize, usize, usize) -> bool,
+    ) -> Result<usize, ModelError> {
+        let mut stack = vec![initial];
         let mut pairs = 0usize;
         while let Some((a, b)) = stack.pop() {
             let na = &self.nodes[a];
@@ -212,8 +398,8 @@ impl SpatialIndex {
                                     "spatial overlap candidate budget exceeds 2000000".into(),
                                 ));
                             }
-                            if visit(x.min(y), x.max(y)) {
-                                return Ok(());
+                            if visit(x.min(y), x.max(y), pairs) {
+                                return Ok(pairs);
                             }
                         }
                     }
@@ -233,7 +419,7 @@ impl SpatialIndex {
                 }
             }
         }
-        Ok(())
+        Ok(pairs)
     }
     pub fn ray_cast(
         &self,
@@ -2972,5 +3158,112 @@ mod pair_preparation_tests {
             }
         }
         None
+    }
+
+    fn grid_mesh(cols: usize, rows: usize, z_offset: f32, shift_x: f32) -> PolyMesh {
+        let mut mesh = PolyMesh::default();
+        let mut verts = Vec::with_capacity((cols + 1) * (rows + 1));
+        for y in 0..=rows {
+            for x in 0..=cols {
+                let id =
+                    crate::add_vertex(&mut mesh, [x as f32 + shift_x, y as f32, z_offset]).unwrap();
+                verts.push(id);
+            }
+        }
+        let stride = cols + 1;
+        for y in 0..rows {
+            for x in 0..cols {
+                let v00 = verts[y * stride + x];
+                let v10 = verts[y * stride + x + 1];
+                let v11 = verts[(y + 1) * stride + x + 1];
+                let v01 = verts[(y + 1) * stride + x];
+                crate::add_face(
+                    &mut mesh,
+                    vec![v00, v10, v11],
+                    vec![[0., 0.], [1., 0.], [1., 1.]],
+                    0,
+                )
+                .unwrap();
+                crate::add_face(
+                    &mut mesh,
+                    vec![v00, v11, v01],
+                    vec![[0., 0.], [1., 1.], [0., 1.]],
+                    0,
+                )
+                .unwrap();
+            }
+        }
+        crate::rebuild_edges(&mut mesh).unwrap();
+        mesh
+    }
+
+    #[test]
+    fn parallel_intersections_match_serial_on_clean_and_intersecting_high_triangle_meshes() {
+        // Clean mesh: 18x18 grid = 648 triangles (>= 512).
+        let clean = grid_mesh(18, 18, 0.0, 0.0);
+        let clean_index = SpatialIndex::new(&clean).unwrap();
+        assert!(clean_index.triangle_count() >= 512);
+        let (serial_diags, serial_pairs) = clean_index.intersections_serial().unwrap();
+        assert!(serial_diags.is_empty());
+        assert!(serial_pairs > 0);
+        for threads in [2, 4, 8] {
+            let (par_diags, par_pairs) = clean_index.intersections_parallel(threads).unwrap();
+            assert_eq!(par_pairs, serial_pairs);
+            assert_eq!(par_diags, serial_diags);
+        }
+        assert_eq!(clean_index.intersections().unwrap(), serial_diags);
+
+        // Intersecting mesh (< 64 hits): 18x18 grid + 5 crossing triangles (653 triangles >= 512).
+        let mut intersecting = clean.clone();
+        for k in 0..5 {
+            let x = 2.5 + k as f32 * 3.0;
+            let y = 2.5 + k as f32 * 2.0;
+            let a = crate::add_vertex(&mut intersecting, [x, y, -1.0]).unwrap();
+            let b = crate::add_vertex(&mut intersecting, [x + 1.5, y, 1.0]).unwrap();
+            let c = crate::add_vertex(&mut intersecting, [x, y + 1.5, 1.0]).unwrap();
+            crate::add_face(
+                &mut intersecting,
+                vec![a, b, c],
+                vec![[0., 0.], [1., 0.], [0., 1.]],
+                0,
+            )
+            .unwrap();
+        }
+        crate::rebuild_edges(&mut intersecting).unwrap();
+        let hit_index = SpatialIndex::new(&intersecting).unwrap();
+        assert!(hit_index.triangle_count() >= 512);
+        let (serial_diags, serial_pairs) = hit_index.intersections_serial().unwrap();
+        assert!(!serial_diags.is_empty());
+        assert!(serial_diags.len() < MAX_DIAGNOSTICS);
+        for threads in [2, 4, 8] {
+            let (par_diags, par_pairs) = hit_index.intersections_parallel(threads).unwrap();
+            assert_eq!(par_pairs, serial_pairs);
+            assert_eq!(par_diags, serial_diags);
+        }
+        assert_eq!(hit_index.intersections().unwrap(), serial_diags);
+
+        // Heavily intersecting mesh (> 64 hits): two overlapping coplanar 18x18 grids (1296 tris).
+        let mut dense = clean;
+        let second = grid_mesh(18, 18, 0.0, 0.5);
+        let mut remap = std::collections::BTreeMap::new();
+        for (&old_v, &pos) in &second.vertices {
+            let new_v = crate::add_vertex(&mut dense, pos).unwrap();
+            remap.insert(old_v, new_v);
+        }
+        for face in second.faces.values() {
+            let verts = face.vertices.iter().map(|v| remap[v]).collect();
+            crate::add_face(&mut dense, verts, face.corner_uvs.clone(), face.material).unwrap();
+        }
+        crate::rebuild_edges(&mut dense).unwrap();
+        let dense_index = SpatialIndex::new(&dense).unwrap();
+        assert!(dense_index.triangle_count() >= 512);
+        let (serial_diags, serial_pairs) = dense_index.intersections_serial().unwrap();
+        assert_eq!(serial_diags.len(), MAX_DIAGNOSTICS);
+        for threads in [2, 4, 8] {
+            let (par_diags, par_pairs) = dense_index.intersections_parallel(threads).unwrap();
+            assert_eq!(par_pairs, serial_pairs);
+            assert_eq!(par_diags, serial_diags);
+        }
+        assert_eq!(dense_index.intersections().unwrap(), serial_diags);
     }
 }

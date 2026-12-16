@@ -128,7 +128,7 @@ pub fn sample_superellipse(
         }
     }
     // Translation or underflow may erase a requested physical dimension even in f64.
-    if half.iter().any(|v| *v == 0.)
+    if half.contains(&0.)
         || (0..2).any(|k| !(center[k] - half[k] < center[k] && center[k] < center[k] + half[k]))
         || (0..out.len()).any(|i| out[i] == out[(i + 1) % out.len()])
     {

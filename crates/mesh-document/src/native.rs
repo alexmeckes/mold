@@ -2389,19 +2389,20 @@ fn command_uses_sweep_tangents(command: &Command) -> bool {
         Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
             program_uses_sweep_tangents(program)
         }
-        Command::Operation { operation, .. } => match operation {
-            Operation::Sweep {
-                start_tangent,
-                end_tangent,
-                ..
-            }
-            | Operation::OpenPathSweep {
-                start_tangent,
-                end_tangent,
-                ..
-            } => start_tangent.is_some() || end_tangent.is_some(),
-            _ => false,
-        },
+        Command::Operation {
+            operation:
+                Operation::Sweep {
+                    start_tangent,
+                    end_tangent,
+                    ..
+                }
+                | Operation::OpenPathSweep {
+                    start_tangent,
+                    end_tangent,
+                    ..
+                },
+            ..
+        } => start_tangent.is_some() || end_tangent.is_some(),
         Command::ApplyToSelection { operation, .. } | Command::ApplyToTarget { operation, .. } => {
             match operation {
                 SelectionOperation::Sweep {
@@ -2887,7 +2888,7 @@ impl LedgerUsage {
     }
 }
 
-fn migrate_capabilities(state: &mut Checkpoint) -> Result<()> {
+pub(super) fn migrate_capabilities(state: &mut Checkpoint) -> Result<()> {
     let current = capabilities();
     let prefix_len = state.capabilities.len();
     // Only released, ordered prefixes may migrate. Preserve unsupported lists so
@@ -3984,15 +3985,16 @@ pub(crate) fn command_uses_station_tangents(command: &Command) -> bool {
         Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
             program_uses_station_tangents(program)
         }
-        Command::Operation { operation, .. } => match operation {
-            Operation::Sweep {
-                station_tangents, ..
-            }
-            | Operation::OpenPathSweep {
-                station_tangents, ..
-            } => station_tangents.is_some(),
-            _ => false,
-        },
+        Command::Operation {
+            operation:
+                Operation::Sweep {
+                    station_tangents, ..
+                }
+                | Operation::OpenPathSweep {
+                    station_tangents, ..
+                },
+            ..
+        } => station_tangents.is_some(),
         _ => false,
     }
 }

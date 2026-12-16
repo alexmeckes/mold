@@ -224,19 +224,19 @@ impl Chart {
         };
         for (i, p) in chart.points.iter().enumerate() {
             let weights = chart.weights(p, budget)?;
-            if let Some(field) = &chart.uv1 {
-                if field.evaluate(&weights, budget)? != field.values[i].map(real) {
-                    return Err(unsupported(
-                        "attributed Boolean UV1 must be exactly affine on each originating face",
-                    ));
-                }
+            if let Some(field) = &chart.uv1
+                && field.evaluate(&weights, budget)? != field.values[i].map(real)
+            {
+                return Err(unsupported(
+                    "attributed Boolean UV1 must be exactly affine on each originating face",
+                ));
             }
-            if let Some(field) = &chart.colors {
-                if field.evaluate(&weights, budget)? != field.values[i].map(real) {
-                    return Err(unsupported(
-                        "attributed Boolean RGBA must be exactly affine on each originating face",
-                    ));
-                }
+            if let Some(field) = &chart.colors
+                && field.evaluate(&weights, budget)? != field.values[i].map(real)
+            {
+                return Err(unsupported(
+                    "attributed Boolean RGBA must be exactly affine on each originating face",
+                ));
             }
         }
         Ok(Some(chart))
@@ -325,9 +325,9 @@ impl<'a> Charts<'a> {
             Origin::Source(id) => (self.source, id, &mut self.source_cache),
             Origin::Operand(id) => (self.operand, id, &mut self.operand_cache),
         };
-        if !cache.contains_key(&id) {
+        if let std::collections::btree_map::Entry::Vacant(e) = cache.entry(id) {
             let chart = Chart::new(mesh, id, budget)?;
-            cache.insert(id, chart);
+            e.insert(chart);
         }
         let Some(chart) = &cache[&id] else {
             return Ok(());

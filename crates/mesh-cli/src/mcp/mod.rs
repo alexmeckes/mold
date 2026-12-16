@@ -2,6 +2,7 @@
 pub(crate) mod render;
 pub(crate) mod resources;
 pub(crate) mod tools;
+pub(crate) mod variants;
 
 use crate::{
     Result, Session,

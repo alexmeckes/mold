@@ -447,15 +447,14 @@ fn extend_batch(
                 });
                 continue;
             }
-            if options.limits_fidelity() {
-                if let Err(rejection) = local_fidelity
+            if options.limits_fidelity()
+                && let Err(rejection) = local_fidelity
                     .unwrap()
                     .measure(intermediate, incident.as_ref().unwrap(), &c, value)
                     .limit(options)
-                {
-                    diagnostics.reject(rejection);
-                    continue;
-                }
+            {
+                diagnostics.reject(rejection);
+                continue;
             }
             diagnostics.quality_evaluations += 1;
             let report = reference.inspect(&mesh)?;

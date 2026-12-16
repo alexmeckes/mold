@@ -593,12 +593,11 @@ fn compose_hierarchy(
             },
             ..
         }) = snapshot.instances.iter().find(|i| i.name == prototype.name)
+            && consumed.contains(target_instance)
         {
-            if consumed.contains(target_instance) {
-                return Err(invalid(
-                    "visible root instance snap targets a hidden group prototype",
-                ));
-            }
+            return Err(invalid(
+                "visible root instance snap targets a hidden group prototype",
+            ));
         }
         names.insert(prototype.name.clone());
         earlier.insert(

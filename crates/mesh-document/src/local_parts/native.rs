@@ -292,11 +292,7 @@ impl AssetDocument {
             return Err(invalid("local asset native resource bounds exceeded"));
         }
         timing.stage("capabilities_bounds");
-        let documents = p
-            .documents
-            .into_iter()
-            .map(|d| Ok(Arc::new(Document::from_json_value(d)?)))
-            .collect::<Result<Vec<_>>>()?;
+        let documents = decode_embedded_documents(p.documents)?;
         timing.stage("embedded_documents");
         let required = collect_capabilities(
             &p.snapshots,
@@ -394,7 +390,7 @@ impl AssetDocument {
             {
                 return Err(invalid("invalid local asset receipt ledger"));
             }
-            if !before.parts.is_empty()
+            if (!before.parts.is_empty()
                 || !before.instances.is_empty()
                 || before.parametric.is_some()
                 || !before.patterns.is_empty()
@@ -402,16 +398,14 @@ impl AssetDocument {
                 || !before.surface_sockets.is_empty()
                 || !before.groups.is_empty()
                 || !before.group_instances.is_empty()
-                || !before.group_patterns.is_empty()
-            {
-                if !records
+                || !before.group_patterns.is_empty())
+                && !records
                     .iter()
                     .any(|r| Arc::ptr_eq(&r.after, &before) || Arc::ptr_eq(&r.before, &before))
-                {
-                    return Err(invalid(
-                        "asset transition does not originate from retained state",
-                    ));
-                }
+            {
+                return Err(invalid(
+                    "asset transition does not originate from retained state",
+                ));
             }
             let mut replay = Replay {
                 backend: &receipt.backend,
@@ -443,14 +437,13 @@ impl AssetDocument {
             });
         }
         timing.stage("record_replay");
-        if let Some(latest) = records.last() {
-            if p.history.last().copied() != Some(records.len() - 1)
-                || (p.revision == latest.receipt.revision && p.cursor != p.history.len())
-            {
-                return Err(invalid(
-                    "local asset history omits its latest committed branch",
-                ));
-            }
+        if let Some(latest) = records.last()
+            && (p.history.last().copied() != Some(records.len() - 1)
+                || (p.revision == latest.receipt.revision && p.cursor != p.history.len()))
+        {
+            return Err(invalid(
+                "local asset history omits its latest committed branch",
+            ));
         }
         for (i, index) in p.history.iter().enumerate() {
             let record = records
@@ -522,6 +515,56 @@ impl AssetDocument {
         }
         Self::from_json(&std::fs::read_to_string(path).map_err(DocumentError::Io)?)
     }
+}
+
+/// Decode and validate embedded part documents in parallel when an asset
+/// contains 2 or more parts, preserving deterministic ordering and reporting
+/// the first failing index deterministically.
+fn decode_embedded_documents(raw: Vec<serde_json::Value>) -> Result<Vec<Arc<Document>>> {
+    let count = raw.len();
+    if count < 2 {
+        return raw
+            .into_iter()
+            .map(|d| Ok(Arc::new(Document::from_json_value(d)?)))
+            .collect();
+    }
+    let worker_count = std::thread::available_parallelism()
+        .map_or(2, std::num::NonZeroUsize::get)
+        .min(count);
+    if worker_count < 2 {
+        return raw
+            .into_iter()
+            .map(|d| Ok(Arc::new(Document::from_json_value(d)?)))
+            .collect();
+    }
+    let queue = std::sync::Mutex::new(raw.into_iter().enumerate());
+    let mut results: Vec<Option<Result<Arc<Document>>>> = (0..count).map(|_| None).collect();
+    let slots = std::sync::Mutex::new(&mut results);
+    std::thread::scope(|scope| {
+        for _ in 0..worker_count {
+            scope.spawn(|| {
+                loop {
+                    let next = queue
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .next();
+                    let Some((index, value)) = next else {
+                        break;
+                    };
+                    let decoded = Document::from_json_value(value)
+                        .map(Arc::new)
+                        .map_err(AssetError::from);
+                    slots
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)[index] = Some(decoded);
+                }
+            });
+        }
+    });
+    results
+        .into_iter()
+        .map(|slot| slot.expect("every embedded document is decoded"))
+        .collect()
 }
 
 /// Ordinary pretty JSON has already been size checked. With float_roundtrip,
@@ -609,7 +652,7 @@ fn pattern_snapshot(snapshot: &NativeSnapshot) -> bool {
             .as_ref()
             .is_some_and(rotation_definition)
 }
-fn capabilities(
+struct CapabilityFlags {
     parametric: bool,
     patterns: bool,
     curve: bool,
@@ -636,84 +679,86 @@ fn capabilities(
     inset_perforated_surface_region: bool,
     attributed_boolean_solid: bool,
     copy_face_region: bool,
-) -> Vec<String> {
+}
+
+fn capabilities(flags: CapabilityFlags) -> Vec<String> {
     let mut caps = vec!["local_parts_v1".into()];
-    if parametric {
+    if flags.parametric {
         caps.push("parametric_local_parts_v1".into());
     }
-    if patterns {
+    if flags.patterns {
         caps.push("asset_patterns_v1".into());
     }
-    if curve {
+    if flags.curve {
         caps.push("curve_asset_patterns_v1".into());
     }
-    if surface {
+    if flags.surface {
         caps.push("surface_asset_attachments_v1".into());
     }
-    if closed {
+    if flags.closed {
         caps.push("closed_asset_patterns_v1".into());
     }
-    if groups {
+    if flags.groups {
         caps.push("asset_subassemblies_v1".into());
     }
-    if logical_face_normals {
+    if flags.logical_face_normals {
         caps.push("logical_face_normals_v1".into());
     }
-    if station_index_sweep_uv {
+    if flags.station_index_sweep_uv {
         caps.push("station_index_sweep_uv_v1".into());
     }
-    if path_simplification {
+    if flags.path_simplification {
         caps.push("path_simplification_v1".into());
     }
-    if clothoid_paths {
+    if flags.clothoid_paths {
         caps.push("clothoid_paths_v1".into());
     }
-    if sweep_station_tangents {
+    if flags.sweep_station_tangents {
         caps.push("sweep_station_tangents_v1".into());
     }
-    if analytic_clothoid_patterns {
+    if flags.analytic_clothoid_patterns {
         caps.push("analytic_clothoid_asset_patterns_v1".into());
     }
-    if analytic_arc_station_frames {
+    if flags.analytic_arc_station_frames {
         caps.push("analytic_arc_station_frames_v1".into());
     }
-    if cyclic_profile_row {
+    if flags.cyclic_profile_row {
         caps.push("cyclic_profile_quad_row_v1".into());
     }
-    if edge_path_sweep {
+    if flags.edge_path_sweep {
         caps.push("edge_path_sweep_v1".into());
     }
-    if mirror_weld {
+    if flags.mirror_weld {
         caps.push("mirror_weld_v1".into());
     }
-    if cap_boundary_region {
+    if flags.cap_boundary_region {
         caps.push("cap_boundary_region_v1".into());
     }
-    if stitch_boundary_loops {
+    if flags.stitch_boundary_loops {
         caps.push("stitch_boundary_loops_v1".into());
     }
-    if plane_trim {
+    if flags.plane_trim {
         caps.push("plane_trim_v1".into());
     }
-    if extrude_section {
+    if flags.extrude_section {
         caps.push("extrude_section_v1".into());
     }
-    if shell_holed_sheet {
+    if flags.shell_holed_sheet {
         caps.push("shell_holed_sheet_v1".into());
     }
-    if parting_cut {
+    if flags.parting_cut {
         caps.push("parting_cut_v1".into());
     }
-    if extrude_perforated_region {
+    if flags.extrude_perforated_region {
         caps.push("extrude_perforated_region_v1".into());
     }
-    if inset_perforated_surface_region {
+    if flags.inset_perforated_surface_region {
         caps.push("inset_perforated_surface_region_v1".into());
     }
-    if attributed_boolean_solid {
+    if flags.attributed_boolean_solid {
         caps.push("attributed_boolean_solid_v1".into());
     }
-    if copy_face_region {
+    if flags.copy_face_region {
         caps.push("copy_face_region_v1".into());
     }
     caps
@@ -1013,34 +1058,34 @@ fn collect_capabilities<'a>(
         }
     }
 
-    capabilities(
+    capabilities(CapabilityFlags {
         parametric,
         patterns,
         curve,
         surface,
         closed,
         groups,
-        embedded[0],
-        embedded[1],
-        embedded[2],
-        embedded[3],
-        embedded[4],
-        analytic_clothoid,
-        embedded[5],
-        embedded[6],
-        embedded[7],
-        embedded[8],
-        embedded[9],
-        embedded[10],
-        embedded[11],
-        embedded[12],
-        embedded[13],
-        embedded[14],
-        embedded[15],
-        embedded[16],
-        embedded[17],
-        embedded[18],
-    )
+        logical_face_normals: embedded[0],
+        station_index_sweep_uv: embedded[1],
+        path_simplification: embedded[2],
+        clothoid_paths: embedded[3],
+        sweep_station_tangents: embedded[4],
+        analytic_clothoid_patterns: analytic_clothoid,
+        analytic_arc_station_frames: embedded[5],
+        cyclic_profile_row: embedded[6],
+        edge_path_sweep: embedded[7],
+        mirror_weld: embedded[8],
+        cap_boundary_region: embedded[9],
+        stitch_boundary_loops: embedded[10],
+        plane_trim: embedded[11],
+        extrude_section: embedded[12],
+        shell_holed_sheet: embedded[13],
+        parting_cut: embedded[14],
+        extrude_perforated_region: embedded[15],
+        inset_perforated_surface_region: embedded[16],
+        attributed_boolean_solid: embedded[17],
+        copy_face_region: embedded[18],
+    })
 }
 
 fn analytic_patterns(patterns: &[Pattern]) -> bool {
@@ -3105,5 +3150,60 @@ mod copy_face_region_native_tests {
             .unwrap()
             .to_string();
         assert!(error.contains("copy_face_region_v1"), "{error}");
+    }
+
+    #[test]
+    fn parallel_multi_part_decode_preserves_order_and_first_index_error() {
+        let mut asset = AssetDocument::new().unwrap();
+        let make_part = |name: &str, w: f64| Command::DefinePart {
+            name: name.into(),
+            program: serde_json::from_value(serde_json::json!({
+                "version": 1,
+                "parameters": {},
+                "steps": [{"name": "body", "action": {"kind": "box", "size": [w, 1.0, 1.0]}}]
+            }))
+            .unwrap(),
+            sockets: BTreeMap::new(),
+        };
+        asset
+            .apply(
+                0,
+                "four-parts",
+                vec![
+                    make_part("alpha", 1.0),
+                    make_part("beta", 2.0),
+                    make_part("gamma", 3.0),
+                    make_part("delta", 4.0),
+                ],
+                &mut Reference,
+            )
+            .unwrap();
+
+        let json = asset.to_compact_json().unwrap();
+        let reloaded = AssetDocument::from_json(&json).unwrap();
+        assert_eq!(reloaded.to_compact_json().unwrap(), json);
+
+        // Corrupt embedded documents at indices 1 and 3 with distinct failure causes;
+        // parallel decoding must deterministically report the first failing index (1).
+        let mut envelope: Envelope = serde_json::from_str(&json).unwrap();
+        assert!(envelope.payload.documents.len() >= 4);
+
+        // Index 1: checksum mismatch
+        envelope.payload.documents[1]["checksum"] = serde_json::json!("fnv1a64:0000000000000000");
+        // Index 3: JSON schema/type error (non-object value)
+        envelope.payload.documents[3] = serde_json::json!("not-an-envelope");
+        envelope.checksum = checksum(&envelope.payload).unwrap();
+
+        let bad_json = serde_json::to_string(&envelope).unwrap();
+        for _ in 0..8 {
+            let err = AssetDocument::from_json(&bad_json)
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(
+                err.contains("checkpoint integrity/schema mismatch"),
+                "expected first failing index (1) checksum error, got: {err}"
+            );
+        }
     }
 }

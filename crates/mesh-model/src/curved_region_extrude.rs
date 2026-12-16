@@ -177,10 +177,11 @@ fn build_internal(
                     + t * offset[k]
             });
             if holes.is_some() {
-                for k in 0..3 {
+                for (dst, &src) in target.iter_mut().zip(&source.vertices[&v]) {
                     // Physical equality does not discard an authored -0 payload.
-                    if target[k] == f64::from(source.vertices[&v][k]) {
-                        target[k] = f64::from(source.vertices[&v][k]);
+                    let src = f64::from(src);
+                    if *dst == src {
+                        *dst = src;
                     }
                 }
             }

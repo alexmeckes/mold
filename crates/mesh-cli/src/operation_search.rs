@@ -78,24 +78,24 @@ fn profile_fields(
         if seen.contains(reference) {
             return;
         }
-        if let Some(key) = reference.strip_prefix("#/$defs/") {
-            if let Some(definition) = root["$defs"].get(key) {
-                let mut seen = seen.clone();
-                seen.insert(reference.to_owned());
-                profile_fields(
-                    root,
-                    definition,
-                    path,
-                    depth,
-                    &seen,
-                    shape_names,
-                    operation,
-                    scope,
-                    tier,
-                    superseded_by,
-                    entries,
-                );
-            }
+        if let Some(key) = reference.strip_prefix("#/$defs/")
+            && let Some(definition) = root["$defs"].get(key)
+        {
+            let mut seen = seen.clone();
+            seen.insert(reference.to_owned());
+            profile_fields(
+                root,
+                definition,
+                path,
+                depth,
+                &seen,
+                shape_names,
+                operation,
+                scope,
+                tier,
+                superseded_by,
+                entries,
+            );
         }
         return;
     }

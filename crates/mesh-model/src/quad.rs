@@ -156,10 +156,10 @@ fn checked_fold_accepts(p: &[[f32; 3]], ts: &[[usize; 3]]) -> Option<bool> {
             a[axis] = translated[triangle[1]][axis].checked_sub(translated[triangle[0]][axis])?;
             b[axis] = translated[triangle[2]][axis].checked_sub(translated[triangle[0]][axis])?;
         }
-        for axis in 0..3 {
+        for (axis, component) in normal.iter_mut().enumerate() {
             let j = (axis + 1) % 3;
             let k = (axis + 2) % 3;
-            normal[axis] = a[j]
+            *component = a[j]
                 .checked_mul(b[k])?
                 .checked_sub(a[k].checked_mul(b[j])?)?;
         }

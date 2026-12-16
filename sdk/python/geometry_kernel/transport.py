@@ -18,8 +18,10 @@ __all__ = [
     "MAX_REQUEST_BYTES",
     "RequestTimeout",
     "find_binary",
+    "load_binary",
     "mcp_stdio_command",
     "open_client",
+    "save_binary",
 ]
 
 _ENV_VARS = ("MESH_GEOMETRY_BINARY", "MESH_CLI", "MESH_TEST_BINARY")
@@ -110,3 +112,26 @@ def mcp_stdio_command(*, binary=None, reference=False):
 def open_client(*, binary=None, reference=False, timeout=60):
     """Open a mesh-cli JSONL Client using automatic binary discovery."""
     return Client(find_binary(binary), reference=reference, timeout=timeout)
+
+
+def save_binary(client, path):
+    """Save the active ordinary document as a deduplicated binary checkpoint."""
+    return client.call({"command": "save_binary", "path": os.fspath(path)})
+
+
+def load_binary(client, path, *, expected_revision=None, detail="compact"):
+    """Load a deduplicated binary checkpoint into the active ordinary session."""
+    if detail not in ("compact", "full"):
+        raise ValueError("detail must be 'compact' or 'full'")
+    if expected_revision is None:
+        if client.revision is None:
+            client.inspect(detail="compact")
+        expected_revision = client.revision
+    return client.call(
+        {
+            "command": "load_binary",
+            "path": os.fspath(path),
+            "expected_revision": expected_revision,
+            "detail": detail,
+        }
+    )

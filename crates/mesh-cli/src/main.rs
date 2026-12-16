@@ -86,6 +86,35 @@ impl Executor for Backend {
         }
     }
 }
+pub(crate) enum PendingEntry {
+    Owned(PreparedTransaction),
+    Variant {
+        document: Box<Document>,
+        prepared: PreparedTransaction,
+    },
+}
+
+impl PendingEntry {
+    fn prepared(&self) -> &PreparedTransaction {
+        match self {
+            Self::Owned(p) => p,
+            Self::Variant { prepared, .. } => prepared,
+        }
+    }
+    pub(crate) fn base_revision(&self) -> u64 {
+        self.prepared().base_revision()
+    }
+    pub(crate) fn preview(&self) -> &mesh_document::Content {
+        self.prepared().preview()
+    }
+    pub(crate) fn replayed(&self) -> bool {
+        self.prepared().replayed()
+    }
+    pub(crate) fn goals(&self) -> Option<&mesh_document::guards::GuardReport> {
+        self.prepared().goals()
+    }
+}
+
 struct Session {
     asset: Option<mesh_document::local_parts::AssetDocument>,
     asset_pending: Option<(String, mesh_document::local_parts::PreparedAsset)>,
@@ -98,7 +127,7 @@ struct Session {
     precise_pending: BTreeMap<String, mesh_document::precise::PrecisePreparedV1>,
     document: Document,
     backend: Backend,
-    pending: BTreeMap<String, PreparedTransaction>,
+    pending: BTreeMap<String, PendingEntry>,
     next_token: u64,
     asset_token_namespace: String,
     mcp_request_counter: u64,
@@ -163,6 +192,20 @@ impl Session {
     pub(crate) fn next_mcp_request_id(&mut self, prefix: &str) -> String {
         self.mcp_request_counter = self.mcp_request_counter.wrapping_add(1);
         format!("mcp-{prefix}-{}", self.mcp_request_counter)
+    }
+    pub(crate) fn allocate_pending_token(&mut self, base_revision: u64) -> Result<String> {
+        let token = format!(
+            "{}:{}:{}:{}",
+            self.asset_token_namespace,
+            self.document.id(),
+            base_revision,
+            self.next_token
+        );
+        self.next_token = self
+            .next_token
+            .checked_add(1)
+            .ok_or("preview token counter exhausted")?;
+        Ok(token)
     }
     fn guard(&self, expected: u64) -> Result<()> {
         if expected != self.document.revision() {
@@ -759,33 +802,38 @@ impl Session {
                 let p = self
                     .document
                     .prepare_commands(request_id, commands, &mut self.backend)?;
-                let token = format!(
-                    "{}:{}:{}:{}",
-                    self.asset_token_namespace,
-                    self.document.id(),
-                    p.base_revision(),
-                    self.next_token
-                );
-                self.next_token = self
-                    .next_token
-                    .checked_add(1)
-                    .ok_or("preview token counter exhausted")?;
+                let token = self.allocate_pending_token(p.base_revision())?;
                 if detail == protocol::ResponseDetail::Compact {
                     let result = compact_response::prepare(&token, self.document.content(), &p);
-                    self.pending.insert(token, p);
+                    self.pending.insert(token, PendingEntry::Owned(p));
                     return Ok(result);
                 }
                 let preview = inspect::mesh(&p.preview().mesh)?;
                 let mut result = json!({"token":token,"base_revision":p.base_revision(),"replayed":p.replayed(),"outputs":p.preview().outputs,"program":p.preview().program.as_ref().map(|p| &p.definition),"provenance":p.provenance(),"goals":p.goals(),"difference":mesh_document::guards::difference(self.document.content(),p.preview(),64)});
                 result["preview"] = preview;
-                self.pending.insert(token, p);
+                self.pending.insert(token, PendingEntry::Owned(p));
                 result
             }
             Request::Commit { token, detail } => {
-                let p = self.pending.remove(&token).ok_or("unknown preview token")?;
+                let entry = self.pending.remove(&token).ok_or("unknown preview token")?;
                 let difference = (detail == protocol::ResponseDetail::Compact)
-                    .then(|| compact_response::change(self.document.content(), p.preview()));
-                let receipt = self.document.commit(p)?;
+                    .then(|| compact_response::change(self.document.content(), entry.preview()));
+                let receipt = match entry {
+                    PendingEntry::Owned(p) => self.document.commit(p)?,
+                    PendingEntry::Variant {
+                        mut document,
+                        prepared,
+                    } => {
+                        if document.id() != self.document.id()
+                            || prepared.base_revision() != self.document.revision()
+                        {
+                            return Err(mesh_document::DocumentError::Stale.into());
+                        }
+                        let receipt = document.commit(prepared)?;
+                        self.document = *document;
+                        receipt
+                    }
+                };
                 if let Some(difference) = difference {
                     compact_response::commit(&receipt, self.document.revision(), difference)
                 } else {
@@ -858,6 +906,10 @@ impl Session {
                 let report = self.document.save_current(&path)?;
                 json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision(),"report":report})
             }
+            Request::SaveBinary { path } => {
+                let report = self.document.save_binary(&path)?;
+                json!({"saved":path,"document_id":report.document_id,"revision":report.revision,"encoding":"binary_v1","bytes":report.bytes,"unique_meshes":report.unique_meshes,"report":report})
+            }
             Request::Load {
                 path,
                 expected_revision,
@@ -865,6 +917,21 @@ impl Session {
             } => {
                 self.guard(expected_revision)?;
                 let loaded = Document::load(path)?;
+                self.document = loaded;
+                self.pending.clear();
+                if detail == protocol::ResponseDetail::Compact {
+                    compact_response::load(&self.document)
+                } else {
+                    inspect::document(&self.document)?
+                }
+            }
+            Request::LoadBinary {
+                path,
+                expected_revision,
+                detail,
+            } => {
+                self.guard(expected_revision)?;
+                let loaded = Document::load_binary(&path)?;
                 self.document = loaded;
                 self.pending.clear();
                 if detail == protocol::ResponseDetail::Compact {

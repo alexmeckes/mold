@@ -138,10 +138,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 16 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 17 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 16, "expected 16 MCP tools");
+    assert_eq!(tools.len(), 17, "expected 17 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -367,4 +367,249 @@ fn mcp_legacy_protocol_and_asset_mode_routing() {
     let status_res: Value =
         serde_json::from_str(res_read["result"]["contents"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(status_res["session_mode"], "asset");
+}
+
+#[test]
+fn mcp_annotated_preview_parallel_variants_precise_bridge_and_binary_checkpoint() {
+    let mut client = McpClient::spawn();
+
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase2-test", "version": "0.1.0" }
+        }),
+    );
+    assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+    client.send_notification("notifications/initialized", json!({}));
+
+    let out_dir = temp_dir("phase2");
+
+    // 1. Build a parametric program with named outputs and test annotated render_preview.
+    let prog = json!({
+        "version": 1,
+        "parameters": {
+            "width": { "value": 4.0, "min": 1.0, "max": 20.0 },
+            "depth": { "value": 3.0, "min": 1.0, "max": 20.0 },
+            "height": { "value": 2.0, "min": 0.5, "max": 10.0 },
+            "inset_amt": { "value": 0.4, "min": 0.05, "max": 5.0 },
+            "cavity_depth": { "value": 1.0, "min": 0.1, "max": 5.0 }
+        },
+        "steps": [
+            {
+                "name": "body",
+                "action": {
+                    "kind": "box",
+                    "size": [
+                        { "parameter": "width" },
+                        { "parameter": "depth" },
+                        { "parameter": "height" }
+                    ]
+                }
+            },
+            {
+                "name": "ins",
+                "action": {
+                    "kind": "edit",
+                    "target": {
+                        "source": {
+                            "kind": "query",
+                            "query": {
+                                "kind": "normal",
+                                "direction": [0.0, 0.0, 1.0],
+                                "min_dot": 0.99
+                            }
+                        },
+                        "entity_kind": "face",
+                        "min_count": 1,
+                        "max_count": 1
+                    },
+                    "operation": {
+                        "kind": "inset",
+                        "distance": { "parameter": "inset_amt" }
+                    }
+                }
+            },
+            {
+                "name": "cav",
+                "action": {
+                    "kind": "edit",
+                    "target": {
+                        "source": { "kind": "output", "step": "ins", "role": "inset" },
+                        "entity_kind": "face",
+                        "min_count": 1,
+                        "max_count": 1
+                    },
+                    "operation": {
+                        "kind": "extrude",
+                        "offset": [
+                            0.0,
+                            0.0,
+                            { "parameter": "cavity_depth", "scale": -1.0 }
+                        ]
+                    }
+                }
+            }
+        ]
+    });
+
+    let defined = client.call_tool_json(
+        "define_or_edit_program",
+        json!({ "action": "define", "program": prog }),
+    );
+    assert_eq!(defined["current_revision"], 1);
+
+    // Render annotated preview with labels + normals shading.
+    let norm_res = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "view": "three_quarter",
+            "size": 256,
+            "wireframe": true,
+            "annotate": true,
+            "labels": true,
+            "shading": "normals"
+        }),
+    );
+    assert_ne!(
+        norm_res["isError"], true,
+        "normals preview failed: {norm_res}"
+    );
+    let norm_content = norm_res["content"].as_array().unwrap();
+    assert_eq!(norm_content.len(), 2);
+    assert_eq!(norm_content[0]["type"], "image");
+    assert_eq!(norm_content[0]["mimeType"], "image/png");
+    let norm_bytes = STANDARD
+        .decode(norm_content[0]["data"].as_str().unwrap())
+        .expect("valid base64 PNG");
+    assert_eq!(&norm_bytes[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+    let norm_meta: Value = serde_json::from_str(norm_content[1]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(norm_meta["annotate"], true);
+    assert_eq!(norm_meta["labels"], true);
+    assert_eq!(norm_meta["shading"], "normals");
+    assert!(
+        !norm_meta["labeled_roles"].as_array().unwrap().is_empty(),
+        "expected labeled output roles: {norm_meta}"
+    );
+
+    // 2. Parallel explore_variants with 4 variants (3 valid + 1 intentionally invalid).
+    let variants_res = client.call_tool(
+        "explore_variants",
+        json!({
+            "view": "three_quarter",
+            "tile_size": 192,
+            "wireframe": true,
+            "variants": [
+                {
+                    "name": "thin_wall",
+                    "set_parameters": { "inset_amt": 0.25, "cavity_depth": 1.2 }
+                },
+                {
+                    "name": "medium_wall",
+                    "set_parameters": { "inset_amt": 0.5, "cavity_depth": 1.0 }
+                },
+                {
+                    "name": "thick_wall",
+                    "set_parameters": { "inset_amt": 0.75, "cavity_depth": 0.8 }
+                },
+                {
+                    "name": "too_deep_fail",
+                    "set_parameters": { "inset_amt": 0.4, "cavity_depth": 3.5 }
+                }
+            ]
+        }),
+    );
+    assert_ne!(
+        variants_res["isError"], true,
+        "explore_variants failed: {variants_res}"
+    );
+    let v_content = variants_res["content"].as_array().unwrap();
+    assert_eq!(v_content.len(), 2);
+    assert_eq!(v_content[0]["type"], "image");
+    assert_eq!(v_content[0]["mimeType"], "image/png");
+    let grid_bytes = STANDARD
+        .decode(v_content[0]["data"].as_str().unwrap())
+        .expect("valid grid PNG");
+    assert_eq!(&grid_bytes[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+    let v_meta: Value = serde_json::from_str(v_content[1]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(v_meta["parallel"], true);
+    assert_eq!(v_meta["valid_count"], 3);
+    assert_eq!(v_meta["invalid_count"], 1);
+    assert_eq!(v_meta["width"], 384);
+    assert_eq!(v_meta["height"], 384);
+
+    let v_rows = v_meta["variants"].as_array().unwrap();
+    assert_eq!(v_rows.len(), 4);
+    assert_eq!(v_rows[0]["valid"], true);
+    assert_eq!(v_rows[1]["valid"], true);
+    assert_eq!(v_rows[2]["valid"], true);
+    assert_eq!(v_rows[3]["valid"], false);
+    assert!(v_rows[3]["token"].is_null());
+    assert!(v_rows[3]["error"].is_string());
+
+    // Commit winning variant token directly with zero recomputation!
+    let winner_token = v_rows[1]["token"].as_str().unwrap().to_owned();
+    let committed = client.call_tool_json("commit_edit", json!({ "token": winner_token }));
+    assert_eq!(committed["current_revision"], 2);
+
+    // 3. Binary checkpoint save_binary -> load_binary roundtrip via export_mesh.
+    let bin_path = out_dir.join("housing.gbin");
+    let saved_bin = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "save_binary",
+            "path": bin_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(saved_bin["encoding"], "binary_v1");
+    assert!(saved_bin["bytes"].as_u64().unwrap() > 0);
+    assert!(saved_bin["unique_meshes"].as_u64().unwrap() >= 1);
+    assert!(std::fs::metadata(&bin_path).unwrap().len() > 0);
+
+    let loaded_bin = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "load_binary",
+            "path": bin_path.to_str().unwrap(),
+            "detail": "compact"
+        }),
+    );
+    assert_eq!(loaded_bin["revision"], 2);
+    assert!(loaded_bin["mesh"]["faces"].as_u64().unwrap() > 6);
+
+    // 4. Precise mode (with auto_bake: true on active Program) -> quantize_to_standard roundtrip.
+    let precise_begun = client.call_tool_json(
+        "manage_asset_or_precise",
+        json!({
+            "namespace": "precise",
+            "action": "begin",
+            "params": { "auto_bake": true }
+        }),
+    );
+    assert_eq!(precise_begun["geometry"], "precise_polygon_mesh_v1");
+    assert_eq!(precise_begun["auto_baked"], true);
+
+    let quantized = client.call_tool_json(
+        "manage_asset_or_precise",
+        json!({
+            "namespace": "precise",
+            "action": "quantize_to_standard",
+            "params": { "max_world_error": 1e-4 }
+        }),
+    );
+    assert_eq!(quantized["session_mode"], "ordinary");
+    assert_eq!(quantized["revision"], 0);
+    assert!(quantized["document_id"].is_string());
+    assert!(quantized["max_world_error"].as_f64().unwrap() <= 1e-4);
+    assert!(quantized["vertices"].as_u64().unwrap() >= 16);
+    assert!(quantized["faces"].as_u64().unwrap() > 6);
+
+    // Confirm we are cleanly back in ordinary mode and can export OBJ.
+    let status_after = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+    assert_eq!(status_after["revision"], 0);
+    assert_eq!(status_after["mesh"]["faces"], quantized["faces"]);
+
+    let _ = std::fs::remove_dir_all(&out_dir);
 }

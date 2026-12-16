@@ -122,12 +122,10 @@ pub(super) fn restore(
 ) -> Result<(), ModelError> {
     let selected = selected.iter().copied().collect::<BTreeSet<_>>();
     for (&id, point) in &source.vertices {
-        if !signs.contains_key(&id) {
-            if mesh.vertices.insert(id, *point).is_some() {
-                return Err(invalid(
-                    "ordinary plane trim protected vertex identity collision",
-                ));
-            }
+        if !signs.contains_key(&id) && mesh.vertices.insert(id, *point).is_some() {
+            return Err(invalid(
+                "ordinary plane trim protected vertex identity collision",
+            ));
         }
     }
     for (&id, face) in &source.faces {

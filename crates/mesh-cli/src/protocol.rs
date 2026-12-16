@@ -570,8 +570,17 @@ pub(crate) enum Request {
     SaveCurrent {
         path: PathBuf,
     },
+    SaveBinary {
+        path: String,
+    },
     Load {
         path: PathBuf,
+        expected_revision: u64,
+        #[serde(default)]
+        detail: ResponseDetail,
+    },
+    LoadBinary {
+        path: String,
         expected_revision: u64,
         #[serde(default)]
         detail: ResponseDetail,

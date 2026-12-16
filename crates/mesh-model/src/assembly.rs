@@ -99,8 +99,8 @@ pub fn checked_frame(
     let mut frame = Frame::default();
     for i in 0..3 {
         frame.translation[i] = convert(translation[i])?;
-        for j in 0..3 {
-            frame.rotation[i][j] = convert(rotation[i][j])?;
+        for (dst, &src) in frame.rotation[i].iter_mut().zip(&rotation[i]) {
+            *dst = convert(src)?;
         }
     }
     frame.validate()?;

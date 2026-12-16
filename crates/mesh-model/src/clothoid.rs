@@ -574,19 +574,19 @@ impl Sampler {
                 )?;
                 (target, point)
             };
-            if let (Some(previous), Some(local)) = (out.last(), previous_local) {
-                if !chord_resolved(
+            if let (Some(previous), Some(local)) = (out.last(), previous_local)
+                && !chord_resolved(
                     &self.frame,
                     local,
                     local_target,
                     previous.position,
                     position,
                     true,
-                ) {
-                    return Err(invalid(
-                        "clothoid distinct requested stations lose local chord resolution at f64 precision",
-                    ));
-                }
+                )
+            {
+                return Err(invalid(
+                    "clothoid distinct requested stations lose local chord resolution at f64 precision",
+                ));
             }
             previous_local = Some(local_target);
             let t = uniform.map_or(distance / self.length, |i| {
