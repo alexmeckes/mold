@@ -1,7 +1,0 @@
-{
-  "status": "reference_complete_gpu_delegated",
-  "reference_report": "reference/report.json",
-  "gpu_run": "../dimensional-final-matrix-metal-20261025-workflow",
-  "reason": "independent GPU-only run started concurrently; required reference report complete before stopping sequential wrapper",
-  "sequential_wrapper_pid": 37205
-}

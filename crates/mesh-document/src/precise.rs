@@ -1085,7 +1085,9 @@ impl PreciseDocumentV1 {
         self.state.next_id = self.state.next_id.max(self.state.content.mesh.next_id);
         self.state.revision = p.entry.receipt.revision;
         let receipt = p.entry.receipt.clone();
-        self.state.requests.insert(receipt.request_id.clone(), p.entry);
+        self.state
+            .requests
+            .insert(receipt.request_id.clone(), p.entry);
         self.state.required_capabilities = required_capabilities(&self.state);
         Ok(receipt)
     }
@@ -1362,7 +1364,9 @@ impl PreciseDocumentV1 {
                 .open(&temp)?;
             f.write_all(text.as_bytes())?;
             f.sync_all()?;
+            drop(f);
             std::fs::rename(&temp, path)?;
+            #[cfg(not(windows))]
             std::fs::File::open(parent)?.sync_all()?;
             Ok(())
         })();
@@ -2185,31 +2189,49 @@ mod tests {
         source.next_id = 9_007_199_254_740_993;
         let ordinary = Document::new(source).unwrap();
         let mut doc = PreciseDocumentV1::from_legacy(ordinary.content()).unwrap();
-        doc.apply("keep".into(), select("empty"), &mut Reference).unwrap();
+        doc.apply("keep".into(), select("empty"), &mut Reference)
+            .unwrap();
         let historical = Envelope {
             precise_schema: 1,
             checksum: digest(&doc.state).unwrap(),
             payload: serde_json::from_value(serde_json::to_value(&doc.state).unwrap()).unwrap(),
         };
         let encoded = doc.to_json().unwrap();
-        assert_eq!(encoded, encode_checkpoint(&historical, MAX_FILE_BYTES).unwrap());
+        assert_eq!(
+            encoded,
+            encode_checkpoint(&historical, MAX_FILE_BYTES).unwrap()
+        );
         let restored = PreciseDocumentV1::from_json(&encoded).unwrap();
         assert_eq!(restored.next_id(), 9_007_199_254_740_993);
-        assert_eq!(restored.content().mesh.faces[&face].corner_uvs[0].map(f32::to_bits), [0x8000_0000, 1]);
+        assert_eq!(
+            restored.content().mesh.faces[&face].corner_uvs[0].map(f32::to_bits),
+            [0x8000_0000, 1]
+        );
     }
 
     #[test]
     fn precise_history_rechecks_the_starting_content_of_an_abandoned_branch() {
         let mut doc = new();
-        doc.apply("kept".into(), select("first"), &mut Reference).unwrap();
-        doc.apply("abandoned".into(), select("second"), &mut Reference).unwrap();
+        doc.apply("kept".into(), select("first"), &mut Reference)
+            .unwrap();
+        doc.apply("abandoned".into(), select("second"), &mut Reference)
+            .unwrap();
         doc.undo().unwrap();
-        doc.apply("fork".into(), select("third"), &mut Reference).unwrap();
+        doc.apply("fork".into(), select("third"), &mut Reference)
+            .unwrap();
         // This detached request is outside the visible verified chain.
         let entry = Arc::make_mut(doc.state.requests.get_mut("abandoned").unwrap());
-        entry.before.selections.insert("dangling".into(), Selection::faces([FaceId(u64::MAX)]));
+        entry
+            .before
+            .selections
+            .insert("dangling".into(), Selection::faces([FaceId(u64::MAX)]));
         let error = doc.to_json().unwrap_err();
-        assert!(error.to_string().contains("invalid precise selection/output"), "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("invalid precise selection/output"),
+            "{error}"
+        );
     }
 
     #[test]

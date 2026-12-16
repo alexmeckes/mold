@@ -10,10 +10,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import selectors
+import queue
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +36,7 @@ def commands(mode):
 
 
 def save(path, value):
-    path.write_text(json.dumps(value, indent=2) + "\n")
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
 
 
 def fresh_output(requested):
@@ -78,30 +79,45 @@ class Client:
         if recording_mode not in ("snapshot", "jsonl"):
             raise ValueError("recording_mode must be snapshot or jsonl")
         self.recording_mode = recording_mode
-        self.protocol_log = (output / "protocol.jsonl").open("w") if recording_mode == "jsonl" else None
+        self.protocol_log = (output / "protocol.jsonl").open("w", encoding="utf-8") if recording_mode == "jsonl" else None
         self.output = output
         self.records = []
         self.response_timeout = response_timeout
         self.shutdown_timeout = shutdown_timeout
         self.buffer = bytearray()
-        self.stderr = (output / "stderr.log").open("w")
+        self.stderr = (output / "stderr.log").open("w", encoding="utf-8")
         self.process = subprocess.Popen(
             [str(binary), "run"] + (["--reference"] if reference else []),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.stderr,
             cwd=ROOT,
         )
-        self.ready = selectors.DefaultSelector()
-        self.ready.register(self.process.stdout, selectors.EVENT_READ)
+        self._chunks = queue.Queue()
+        self._reader = threading.Thread(target=self._read_stdout, daemon=True)
+        self._reader.start()
+
+    def _read_stdout(self):
+        fd = self.process.stdout.fileno()
+        try:
+            while True:
+                chunk = os.read(fd, 65536)
+                self._chunks.put(chunk)
+                if not chunk:
+                    break
+        except (OSError, ValueError):
+            self._chunks.put(b"")
 
     def call(self, request, ok=True):
-        self.process.stdin.write((json.dumps(request) + "\n").encode())
+        self.process.stdin.write((json.dumps(request) + "\n").encode("utf-8"))
         self.process.stdin.flush()
         deadline = time.monotonic() + self.response_timeout
         while b"\n" not in self.buffer:
             remaining = deadline - time.monotonic()
-            if remaining <= 0 or not self.ready.select(timeout=remaining):
+            if remaining <= 0:
                 raise TimeoutError(f"No complete CLI response to {request['command']} within {self.response_timeout} seconds")
-            chunk = os.read(self.process.stdout.fileno(), 65536)
+            try:
+                chunk = self._chunks.get(timeout=remaining)
+            except queue.Empty:
+                raise TimeoutError(f"No complete CLI response to {request['command']} within {self.response_timeout} seconds") from None
             if not chunk:
                 raise RuntimeError(f"CLI exited during {request['command']}; see stderr.log")
             self.buffer.extend(chunk)
@@ -119,7 +135,6 @@ class Client:
         return response.get("result") if ok else response
 
     def close(self):
-        self.ready.close()
         try:
             self.process.stdin.close()
             code = self.process.wait(timeout=self.shutdown_timeout)
@@ -127,8 +142,17 @@ class Client:
                 raise RuntimeError(f"CLI exited with status {code}")
         finally:
             if self.process.poll() is None:
-                self.process.kill()
+                if os.name == "nt":
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(self.process.pid)],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=False,
+                    )
+                if self.process.poll() is None:
+                    self.process.kill()
                 self.process.wait()
+            self._reader.join(timeout=2)
             self.process.stdout.close()
             self.stderr.close()
             if self.protocol_log is not None:
@@ -220,7 +244,7 @@ def run(mode, output, env):
         for name, command in commands(mode):
             print(f"[{name}] {' '.join(command)}", flush=True)
             start = time.monotonic()
-            with (output / (name + ".log")).open("w") as log:
+            with (output / (name + ".log")).open("w", encoding="utf-8") as log:
                 result = subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
             summary["checks"].append(dict(name=name, command=command, exit_code=result.returncode,
                                           seconds=round(time.monotonic() - start, 3)))

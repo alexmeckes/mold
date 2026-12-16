@@ -104,14 +104,14 @@ pub(crate) fn region(
     let mut adjacent = BTreeMap::<FaceId, Vec<FaceId>>::new();
     let mut links = BTreeMap::<VertexId, Vec<(FaceId, FaceId)>>::new();
     for (&pair, entries) in &incidence {
-        match entries.as_slice() {
-            &[(face, a, b)] => {
+        match *entries.as_slice() {
+            [(face, a, b)] => {
                 if next.insert(a, b).is_some() {
                     return Err(unsupported(format!("{operation} boundary branches")));
                 }
                 owners.insert(pair, face);
             }
-            &[(left, a, b), (right, c, d)] if a == d && b == c => {
+            [(left, a, b), (right, c, d)] if a == d && b == c => {
                 adjacent.entry(left).or_default().push(right);
                 adjacent.entry(right).or_default().push(left);
                 for v in pair {

@@ -1,7 +1,0 @@
-{
-  "executor": "Sol 6.1 acceptance agent",
-  "command": "CARGO_PROFILE_RELEASE_LTO=off cargo build --release -p mesh-cli",
-  "status": "passed",
-  "binary_sha256": "866eb8162edab17bc6ef0a268b7d09dd9e713cb6d3010fa8f77c87833cf68d8b",
-  "log": "build.log"
-}

@@ -15,6 +15,12 @@ _EXPORTS = {'landmarks', 'panels', 'box_union', 'box_difference', 'extruded_prof
 
 
 def _file_identity(value):
+    if os.name == 'nt':
+        # On Windows (CPython 3.12+), os.lstat() reports CreationTime in
+        # st_ctime_ns while os.fstat() reports ChangeTime; st_birthtime_ns
+        # matches across both calls.
+        return (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns,
+                getattr(value, 'st_birthtime_ns', None))
     return (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
 
 
@@ -72,13 +78,16 @@ def _stream_regular(path, limit, *, context, read=False, copy_to=None):
             if copy_to is not None:
                 copy_to.write(chunk)
         after = os.fstat(stream.fileno())
-        check(_file_identity(before) == _file_identity(after) and size == before.st_size,
+        check(_file_identity(before) == _file_identity(after)
+              and before.st_ctime_ns == after.st_ctime_ns
+              and size == before.st_size,
               f'{name} changed while reading')
         try:
             current = path.lstat()
         except OSError as error:
             raise ValueError(f'{context}: {name} changed while reading') from error
-        check(_file_identity(current) == _file_identity(after), f'{name} changed while reading')
+        check(stat.S_ISREG(current.st_mode) and _file_identity(current) == _file_identity(after),
+              f'{name} changed while reading')
     return digest.hexdigest(), b''.join(chunks) if read else None, _file_identity(after)
 
 
@@ -265,7 +274,8 @@ def check_delivery_receipt(receipt):
     _require(_file(directory, path.name, MAX_RECEIPT_BYTES)[0] == receipt_hash,
              'receipt changed while checking siblings')
     for name, expected in [(names[key], value[2]) for key, value in files.items()] + [(path.name, receipt_identity)]:
-        _require(_file_identity((directory/name).lstat()) == expected,
+        final = (directory/name).lstat()
+        _require(stat.S_ISREG(final.st_mode) and _file_identity(final) == expected,
                  'delivery changed while checking siblings')
     matches = {key: actual[key] == hashes[key] for key in actual}
     native_summary = None

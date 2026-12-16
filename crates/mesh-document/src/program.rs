@@ -3288,9 +3288,12 @@ impl Program {
                     }
                     Action::Body { steps, outputs } => {
                         if steps.iter().any(|s| {
-                            matches!(s.action,
-                                Action::Body { .. } | Action::BooleanBody { .. }
-                                | Action::AttributedBooleanBody { .. })
+                            matches!(
+                                s.action,
+                                Action::Body { .. }
+                                    | Action::BooleanBody { .. }
+                                    | Action::AttributedBooleanBody { .. }
+                            )
                         }) {
                             return Err(failure(
                                 None,
@@ -3325,8 +3328,18 @@ impl Program {
                         }
                         body_names.insert(step.name.clone());
                     }
-                    Action::BooleanBody { body, matrix, offset, .. }
-                    | Action::AttributedBooleanBody { body, matrix, offset, .. } => {
+                    Action::BooleanBody {
+                        body,
+                        matrix,
+                        offset,
+                        ..
+                    }
+                    | Action::AttributedBooleanBody {
+                        body,
+                        matrix,
+                        offset,
+                        ..
+                    } => {
                         if !body_names.contains(body) {
                             return Err(failure(
                                 None,
@@ -3343,9 +3356,13 @@ impl Program {
                         crate::program_site_modeling::validate_targets(operation, target)?;
                         if matches!(operation, Edit::CopyFaceRegion { .. })
                             && (target.entity_kind != EntityKind::Face
-                                || target.min_count < 1 || target.max_count > 1024)
+                                || target.min_count < 1
+                                || target.max_count > 1024)
                         {
-                            return Err(failure(Some(&step.name), "copy_face_region requires count-checked 1..1024 face targets"));
+                            return Err(failure(
+                                Some(&step.name),
+                                "copy_face_region requires count-checked 1..1024 face targets",
+                            ));
                         }
                         if matches!(operation, Edit::TerrainStrip { .. })
                             && (target.entity_kind != EntityKind::Face
@@ -4536,7 +4553,11 @@ impl Step {
                 material,
             }
             | Action::AttributedBooleanBody {
-                mode, body, matrix, offset, material,
+                mode,
+                body,
+                matrix,
+                offset,
+                material,
             } => {
                 let content = bodies
                     .get(body)

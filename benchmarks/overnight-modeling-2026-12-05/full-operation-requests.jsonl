@@ -1,6 +1,0 @@
-{"command":"describe_operation","operation":"append_profile"}
-{"command":"describe_operation","operation":"extrude_profile"}
-{"command":"describe_operation","operation":"transform"}
-{"command":"describe_operation","operation":"inset"}
-{"command":"describe_operation","operation":"extrude"}
-{"command":"describe_operation","operation":"game_surface"}

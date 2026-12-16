@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-#![recursion_limit = "256"]
 //! Validated polygon documents with private preparation and revision-guarded publication.
 //! Execution is supplied by the caller; this crate never selects a fallback backend.
 use mesh_model::{
@@ -12,6 +11,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 pub mod assembly;
+mod binary;
 pub mod components;
 pub mod guards;
 pub mod local_parts;
@@ -83,7 +83,10 @@ pub mod program_surface_topology;
 pub mod program_variable_shell;
 pub mod program_vegetation;
 pub mod schema;
+mod selection_ops;
 pub mod targets;
+mod types;
+pub use binary::BinaryCheckpointReport;
 use native::capabilities;
 pub use native::{
     CurrentCheckpointReport, DIMENSION_TARGET_KINDS, MAX_DIMENSION_TARGET_BYTES,
@@ -93,1261 +96,12 @@ const SCHEMA: u32 = 1;
 const OPERATION_VERSION: u32 = 1;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 static NEXT_DOCUMENT: AtomicU64 = AtomicU64::new(1);
-#[derive(Debug, thiserror::Error)]
-pub enum DocumentError {
-    #[error("candidate does not satisfy transaction goals")]
-    Goals(Box<guards::GuardReport>),
-    #[error("construction program {step:?}: {condition}")]
-    Program {
-        step: Option<String>,
-        condition: String,
-        candidates: Vec<EntityRef>,
-        candidate_count: usize,
-        #[source]
-        source: Option<Box<DocumentError>>,
-    },
-    #[error("model: {0}")]
-    Model(#[source] mesh_model::ModelError),
-    #[error("operation {index}: {source}")]
-    Operation {
-        index: usize,
-        operation: Box<Operation>,
-        #[source]
-        source: mesh_model::ModelError,
-    },
-    #[error("executor {backend}: {reason}")]
-    Execution { backend: String, reason: String },
-    #[error("stale transaction or transaction belongs to another document")]
-    Stale,
-    #[error("request ID was already used with different commands")]
-    RequestConflict,
-    #[error(
-        "request ID was retired by a current-state checkpoint; historical replay is unavailable; inspect current state before submitting a new mutation"
-    )]
-    RequestRetired,
-    #[error("invalid document: {0}")]
-    Invalid(String),
-    #[error("nothing to undo/redo")]
-    NoHistory,
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
-    #[error(transparent)]
-    Json(#[from] serde_json::Error),
-}
-pub type Result<T> = std::result::Result<T, DocumentError>;
-/// The production adapter must identify its actual backend. Reference executors
-/// are appropriate for tests/oracles, never silently substituted by the document.
-pub trait Executor {
-    fn backend_name(&self) -> &str;
-    fn execute(&mut self, plan: &OperationPlan) -> std::result::Result<PolyMesh, String>;
-    /// Production adapters retain structured geometric failures from actual
-    /// output validation. Existing adapters can keep their string error API.
-    fn execute_detailed(
-        &mut self,
-        plan: &OperationPlan,
-    ) -> std::result::Result<PolyMesh, ExecutionFailure> {
-        self.execute(plan).map_err(ExecutionFailure::Backend)
-    }
-}
-#[derive(Debug, thiserror::Error)]
-pub enum ExecutionFailure {
-    #[error("{0}")]
-    Backend(String),
-    #[error(transparent)]
-    Model(#[from] mesh_model::ModelError),
-}
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
-)]
-#[serde(
-    tag = "kind",
-    content = "id",
-    rename_all = "snake_case",
-    deny_unknown_fields
-)]
-pub enum EntityRef {
-    Vertex(VertexId),
-    Edge(EdgeId),
-    Face(FaceId),
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Selection {
-    pub entities: Vec<EntityRef>,
-}
-impl Selection {
-    pub fn faces(ids: impl IntoIterator<Item = FaceId>) -> Self {
-        Self {
-            entities: ids.into_iter().map(EntityRef::Face).collect(),
-        }
-    }
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Command {
-    PreciseRevolve {
-        source: mesh_model::precise::constructors::RevolveSource,
-        params: mesh_model::precise::constructors::RevolveParams,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        output_prefix: Option<String>,
-    },
-    PreciseProfileSweep {
-        source: mesh_model::precise::profile_solid::ProfileSource,
-        params: mesh_model::precise::constructors::SweepParams,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        output_prefix: Option<String>,
-    },
-    PreciseLoft {
-        source: mesh_model::precise::constructors::LoftSource,
-        params: mesh_model::precise::constructors::LoftParams,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        output_prefix: Option<String>,
-    },
-    PreciseOpenSweep {
-        source: mesh_model::precise::constructors::OpenSweepSource,
-        params: mesh_model::precise::constructors::OpenSweepParams,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        output_prefix: Option<String>,
-    },
-    PreciseProfileSolid {
-        profile: mesh_model::precise::profile_solid::ProfileSource,
-        params: mesh_model::precise::profile_solid::Params,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        output_prefix: Option<String>,
-    },
-    PreciseFeatureStack {
-        action: precise_features::Action,
-    },
-    /// Compare the original transaction base to its final private candidate.
-    CheckGoals {
-        goals: Vec<guards::Goal>,
-    },
-    SelectTarget {
-        name: String,
-        target: program::Target,
-    },
-    ApplyToTarget {
-        target: program::Target,
-        operation: SelectionOperation,
-        #[serde(default)]
-        output_prefix: Option<String>,
-    },
-    DefineComponent {
-        name: String,
-        selection: components::ComponentSelection,
-    },
-    RemoveComponent {
-        name: String,
-    },
-    DefineProgram {
-        program: program::Program,
-    },
-    SetParameters {
-        values: BTreeMap<String, f64>,
-    },
-    ReplaceProgram {
-        program: program::Program,
-    },
-    BakeProgram {},
-    SelectQuery {
-        name: String,
-        query: mesh_model::queries::Query,
-    },
-    SelectNormal {
-        name: String,
-        normal: [f64; 3],
-        min_dot: f64,
-    },
-    ApplyToSelection {
-        name: String,
-        operation: SelectionOperation,
-        #[serde(default)]
-        output_prefix: Option<String>,
-    },
-    Operation {
-        operation: Operation,
-        #[serde(default)]
-        output_prefix: Option<String>,
-    },
-    SetSelection {
-        name: String,
-        selection: Selection,
-    },
-    SelectOutput {
-        name: String,
-        role: String,
-    },
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum EntityKind {
-    Vertex,
-    Edge,
-    Face,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum SelectionOperation {
-    QuadPatchReplace {
-        params: Box<mesh_model::quad_patch_replace::QuadPatchReplaceParams>,
-    },
-    BevelQuadChain {
-        params: mesh_model::quad_chain_bevel::Params,
-    },
-    InsertQuadChainStations {
-        params: mesh_model::quad_chain_stations::Params,
-    },
-    QuadDetailGraph {
-        params: program_quad_detail_graph::SelectionParams,
-    },
-    QuadProfileGraph {
-        graph: String,
-        params: program_quad_profile_graph::SelectionParams,
-    },
-    QuadProfileNetwork {
-        graph: String,
-        params: program_quad_profile_network::SelectionParams,
-    },
-    QuadProfileNetworkRefined {
-        graph: String,
-        params: program_quad_profile_network_refined::SelectionParams,
-    },
-    QuadProfileNetworkBlended {
-        graph: String,
-        params: program_quad_profile_network_blended::SelectionParams,
-    },
-    QuadProfileNetworkExtended {
-        graph: String,
-        params: program_quad_profile_network_extended::SelectionParams,
-    },
-    TerrainCorridor {
-        params: mesh_model::terrain_corridor::TerrainCorridorParams,
-    },
-    TerrainEarthwork {
-        params: mesh_model::terrain_earthwork::TerrainEarthworkParams,
-    },
-    RetainingWall {
-        params: mesh_model::retaining_wall::RetainingWallParams,
-    },
-    TerrainGrade {
-        params: mesh_model::terrain_grade::TerrainGradeParams,
-    },
-    TerrainFootprint {
-        params: mesh_model::terrain_footprint::TerrainFootprintParams,
-    },
-    TerrainNetwork {
-        params: mesh_model::terrain_network::TerrainNetworkParams,
-    },
-    TerrainStrip {
-        params: mesh_model::terrain_strip::TerrainStripParams,
-    },
-    SurfaceProfilePaths {
-        params: Box<program_surface_profile_paths::SelectionParams>,
-    },
-    SurfaceProfilePathsFinished {
-        params: Box<program_surface_profile_paths_finished::SelectionParams>,
-    },
-    SurfaceProfileNetwork {
-        graph: String,
-        params: program_surface_profile_network::SelectionParams,
-    },
-    QuadProfileNetworkCurved {
-        graph: String,
-        params: program_quad_profile_network_curved::SelectionParams,
-    },
-    BevelQuadRoute {
-        params: program_quad_bevel_route::SelectionParams,
-    },
-    BevelQuadChainsConnected {
-        params: mesh_model::connected_quad_bevel::Params,
-    },
-    BevelQuadChainTerminated {
-        params: program_connected_bevel::SelectionTerminated,
-    },
-    BevelQuadChainControlled {
-        params: program_controlled_bevel::SelectionControlled,
-    },
-    BevelQuadCorner {
-        params: mesh_model::quad_corner_bevel::Params,
-    },
-    InsetPerforatedSurfaceRegion {
-        holes: Vec<program_perforated_region_extrude::SelectionHole>,
-        params: Box<mesh_model::perforated_surface_inset::Params>,
-    },
-    InsetSurfaceRegion {
-        params: mesh_model::inset_surface_region::Params,
-    },
-    InsetCurvedRegion {
-        params: mesh_model::inset_curved_region::Params,
-    },
-    QuadRegionInset {
-        params: mesh_model::quad_region_inset::Params,
-    },
-    QuadInsetBand {
-        params: mesh_model::quad_inset_band::QuadInsetBandParams,
-    },
-    SolvedPartialQuadStripRemove {
-        params: Box<mesh_model::solved_partial_quad_strip_remove::Params>,
-    },
-    SolvedQuadStripInsert {
-        params: mesh_model::solved_quad_strip_insert::Params,
-    },
-    ProfileQuadRow {
-        params: Box<mesh_model::profile_quad_row::Params>,
-    },
-    EdgePathSweep {
-        params: Box<program_edge_path_sweep::SelectionParams>,
-    },
-    SolvedPartialQuadStripInsert {
-        params: mesh_model::solved_partial_quad_strip_insert::Params,
-    },
-    PartialQuadStripInsert {
-        params: Box<mesh_model::partial_quad_strip_insert::Params>,
-    },
-    PartialQuadStripRemove {
-        params: Box<mesh_model::partial_quad_strip_remove::Params>,
-    },
-    QuadStripRemove {
-        params: mesh_model::quad_strip_remove::Params,
-    },
-    SurfaceOffsetBand {
-        params: program_facial::SelectionBand,
-    },
-    IrregularQuadFill {
-        params: Box<mesh_model::irregular_quad_fill::IrregularQuadFillPatch>,
-    },
-    AdaptiveQuadBridge {
-        second: String,
-        params: Box<mesh_model::adaptive_quad_bridge::Params>,
-    },
-    ProfileJunctionPatch {
-        params: Box<mesh_model::profile_junction_patch::Params>,
-    },
-    DimensionalProfileJunction {
-        params: Box<mesh_model::dimensional_profile_junction::Params>,
-    },
-    BoundaryBlendingRows {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<mesh_model::boundary_blending_rows::Params>,
-    },
-    BoundaryRowControl {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<mesh_model::boundary_row_control::Params>,
-    },
-    TangentJunctionPatch {
-        params: Box<mesh_model::tangent_junction_patch::Params>,
-    },
-    GeneratedPolePatch {
-        params: Box<mesh_model::generated_pole_patch::Params>,
-    },
-    ControlledShoulderTransition {
-        second: String,
-        #[serde(default)]
-        replace_faces: Option<String>,
-        params: Box<mesh_model::controlled_shoulder_transition::Params>,
-    },
-    GuidedIrregularQuadFill {
-        params: Box<mesh_model::guided_irregular_quad_fill::Params>,
-    },
-    RemeshDensity {
-        #[serde(default)]
-        pins: Option<String>,
-        params: program_facial::SelectionDensity,
-        reference: Box<mesh_model::character_topology::ReferenceSurface>,
-    },
-    VolumeArap {
-        #[serde(default)]
-        pins: Option<String>,
-        handles: Vec<program_anatomy::SelectionHandle>,
-        params: program_facial::SelectionVolume,
-    },
-    SurfaceTrace {
-        params: program_anatomy::SelectionTrace,
-    },
-    CurveSculpt {
-        #[serde(default)]
-        pins: Option<String>,
-        #[serde(default)]
-        masks: Vec<program_character::SelectionMask>,
-        params: Box<program_anatomy::SelectionCurve>,
-    },
-    ArapDeform {
-        #[serde(default)]
-        pins: Option<String>,
-        handles: Vec<program_anatomy::SelectionHandle>,
-        params: mesh_model::arap_deform::Params,
-    },
-    SubdivisionDirectionalHandles {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_form_control::Directional<String, f32>>,
-    },
-    SubdivisionJointFit {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_constrained_form::JointFit<String, f64, f32>>,
-    },
-    SubdivisionConstrainedFair {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_constrained_form::ConstrainedFair<String, f64, f32>>,
-    },
-    SubdivisionSurfaceFit {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_constrained_form::SurfaceFit>,
-    },
-    SubdivisionCurveBrush {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_constrained_form::CurveBrush<String, f64, f32>>,
-    },
-    SubdivisionContourSpacing {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_constrained_form::ContourSpacing<String, f64, f32>>,
-    },
-    SubdivisionFrameFit {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_form_control::FrameFit<String, f64, f32>>,
-    },
-    SubdivisionViewContourFit {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_form_control::ViewContourFit<String, f64, f32>>,
-    },
-    SubdivisionSurfaceHandles {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_surface_control::Handles<String, f32>>,
-    },
-    SubdivisionContourFit {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_surface_control::Contour<String, f32>>,
-    },
-    SubdivisionPatchFit {
-        #[serde(default)]
-        pins: Option<String>,
-        params: Box<program_surface_control::Patch<String, f32>>,
-    },
-    SubdivisionPatchFair {
-        #[serde(default)]
-        pins: Option<String>,
-        params: mesh_model::subdivision_patch_fair::Params,
-    },
-    SubdivisionCreaseFair {
-        #[serde(default)]
-        pins: Option<String>,
-        params: mesh_model::subdivision_crease_fair::Params,
-    },
-    SolvedQuadJunction {
-        params: Box<mesh_model::solved_quad_junction::Params>,
-    },
-    QuadJunction {
-        params: Box<mesh_model::quad_junction::QuadJunctionPatch>,
-    },
-    RetopoStrip {
-        params: mesh_model::character_retopology::StripParameters,
-        reference: Box<mesh_model::character_topology::ReferenceSurface>,
-    },
-    RetopoBridge {
-        second: String,
-        params: Box<mesh_model::character_retopology::BridgeParameters>,
-        reference: Box<mesh_model::character_topology::ReferenceSurface>,
-    },
-    RetopoPatch {
-        params: Box<mesh_model::NonplanarQuadFillParameters>,
-        reference: Box<mesh_model::character_topology::ReferenceSurface>,
-    },
-    RemeshTriangles {
-        #[serde(default)]
-        pins: Option<String>,
-        params: mesh_model::character_remesh::RemeshParams,
-        reference: Box<mesh_model::character_topology::ReferenceSurface>,
-    },
-    CharacterShape {
-        #[serde(default)]
-        seeds: Option<String>,
-        #[serde(default)]
-        pins: Option<String>,
-        #[serde(default)]
-        masks: Vec<program_character::SelectionMask>,
-        params: Box<mesh_model::character_shape::CharacterShapeParams>,
-    },
-    QuadPoleRoute {
-        params: mesh_model::quad_pole_route::Params,
-    },
-    QuadPoleRelocate {
-        rotation: u32,
-        max_distance: f32,
-    },
-    QuadRotateEdge {
-        rotation: u32,
-    },
-    RetopoExtrudeQuad {
-        points: [[f32; 3]; 2],
-        reference: Box<mesh_model::character_topology::ReferenceSurface>,
-    },
-    RetopoRelax {
-        reference: Box<mesh_model::character_topology::ReferenceSurface>,
-        factor: f32,
-        iterations: u32,
-    },
-    TaperedProfileBevel {
-        reference_face: String,
-        widths: Vec<program_shoulders::SelectionBevelWidth>,
-        profile: Vec<[f32; 2]>,
-    },
-    QuadTransitionBridge {
-        second: String,
-        first_anchor: [f32; 3],
-        second_anchor: [f32; 3],
-        anchor_tolerance: f32,
-    },
-    QuadResampleBoundary {
-        seed: String,
-        pins: String,
-        count: u32,
-    },
-    OffsetSurfaceEdgeLoop {
-        side_faces: String,
-        distance: f32,
-        miter_limit: f32,
-    },
-    VariableProfileBevel {
-        reference_face: String,
-        widths: Vec<program_shoulders::SelectionBevelWidth>,
-        profile: Vec<[f32; 2]>,
-    },
-    DirectionalQuadShell {
-        params: mesh_model::directional_quad_shell::DirectionalQuadShellParams,
-    },
-    QuadShell {
-        thickness: f32,
-        placement: mesh_model::variable_shell::ShellPlacement,
-        weights: Vec<program_variable_shell::SelectionThicknessWeight>,
-    },
-    SurfaceMatchedBridge {
-        second: String,
-        params: mesh_model::SurfaceMatchedBridgeParameters,
-    },
-    SurfaceMatchedFill {
-        params: mesh_model::SurfaceMatchedFillParameters,
-    },
-    BranchSurface {
-        second: String,
-        third: String,
-        params: mesh_model::branch_surface::BranchSurfaceParams,
-    },
-    AttachedChainLoft {
-        second: String,
-        params: mesh_model::AttachedChainLoftParams,
-    },
-    AttachedLoft {
-        second: String,
-        params: mesh_model::AttachedLoftParameters,
-    },
-    NonplanarQuadFill {
-        params: mesh_model::NonplanarQuadFillParameters,
-    },
-    VariableShell {
-        thickness: f32,
-        placement: mesh_model::variable_shell::ShellPlacement,
-        weights: Vec<program_variable_shell::SelectionThicknessWeight>,
-    },
-    AngledProfileBevel {
-        reference_face: String,
-        width: f32,
-        profile: Vec<[f32; 2]>,
-    },
-    CustomProfileBevel {
-        reference_face: String,
-        width: f32,
-        profile: Vec<[f32; 2]>,
-    },
-    GuidedQuadFill {
-        corners: [[f32; 3]; 4],
-        anchor_tolerance: f32,
-        bulge: [f32; 3],
-        tangents: [[f32; 3]; 4],
-        material: u32,
-    },
-    ExtrudeAlongCurve {
-        params: mesh_model::attached_curve_extrude::Params,
-    },
-    OffsetEdgeChain {
-        distance: f32,
-        miter_limit: f32,
-        endpoints: mesh_model::open_edge_offset::EndpointTreatment,
-    },
-    OffsetInternalEdgeLoop {
-        side_faces: String,
-        distance: f32,
-        miter_limit: f32,
-    },
-    ResampleBoundary {
-        seed: String,
-        pins: String,
-        count: u32,
-    },
-    CurvedBridge {
-        second: String,
-        first_anchor: [f32; 3],
-        second_anchor: [f32; 3],
-        anchor_tolerance: f32,
-        controls: [[f32; 3]; 2],
-        segments: u32,
-        bulge_scale: f32,
-        twist_radians: f32,
-    },
-    SurfaceWireframe {
-        width: f32,
-        thickness: f32,
-    },
-
-    OffsetEdgeLoop {
-        distance: f32,
-        miter_limit: f32,
-    },
-    Wireframe {
-        width: f32,
-        thickness: f32,
-    },
-    RoundedBevelVertices {
-        width: f32,
-        segments: u32,
-    },
-    Spherize {
-        center: [f32; 3],
-        radii: [f32; 3],
-        strength: f32,
-    },
-
-    ShrinkFatten {
-        distance: f32,
-        normal_mode: mesh_model::shrink_fatten::NormalMode,
-    },
-    CircularizeLoop {
-        center: [f32; 3],
-        normal: [f32; 3],
-        axis: [f32; 3],
-        radii: [f32; 2],
-        strength: f32,
-    },
-    FitPatchBoundary {
-        points: Vec<[f32; 3]>,
-        landmarks: Vec<mesh_model::loop_shaping::CurveLandmark>,
-        pins: Option<String>,
-        strength: f32,
-        params: mesh_model::arap_deform::Params,
-    },
-    FitLoopCurve {
-        points: Vec<[f32; 3]>,
-        landmarks: Vec<mesh_model::loop_shaping::CurveLandmark>,
-        strength: f32,
-    },
-    FitEdgeChain {
-        points: Vec<[f32; 3]>,
-        landmarks: Vec<mesh_model::loop_shaping::CurveLandmark>,
-        strength: f32,
-        #[serde(default)]
-        deformation: Option<ChainDeformationSelection>,
-    },
-    SpaceLoop {
-        pins: Option<String>,
-        strength: f32,
-    },
-    SpinExtrude {
-        center: [f32; 3],
-        axis: [f32; 3],
-        angle_degrees: f32,
-        axial_distance: f32,
-        segments: u32,
-    },
-    TriangulateFaces {},
-    TrianglesToQuads {},
-    VertexSlide {
-        direction: [f32; 3],
-        min_dot: f32,
-        factor: f32,
-    },
-    RipEdges {
-        side_faces: String,
-        offset: [f32; 3],
-    },
-    RipVertices {
-        side_faces: String,
-        offset: [f32; 3],
-    },
-    DissolveVertices {},
-    DissolveEdgesRegion {},
-    DissolveFaces {},
-    KnifeSurfacePath {
-        points: Vec<[f32; 3]>,
-    },
-    CutSurfaceLoop {
-        points: Vec<[f32; 3]>,
-    },
-    KnifePath {
-        points: Vec<[f32; 3]>,
-    },
-    KnifeVertexPath {
-        points: Vec<[f32; 3]>,
-    },
-    ConnectVertexPath {
-        vertices: Vec<String>,
-    },
-    SubdivideFaces {
-        segments: u32,
-    },
-    SubdivideSurfaceFaces {
-        segments: u32,
-    },
-    InsetFacesIndividual {
-        distance: f32,
-    },
-    ExtrudeFacesIndividual {
-        distance: f32,
-        scale: f32,
-    },
-    SplitSurfaceEdges {
-        fractions: Vec<f32>,
-    },
-    SplitEdges {
-        fractions: Vec<f32>,
-    },
-    MergeVertices {
-        target: mesh_edit::MergeTarget,
-    },
-    CollapseEdgeTo {
-        target: mesh_edit::MergeTarget,
-        max_displacement: f32,
-    },
-    RotateTriangleEdge {
-        max_deviation: f32,
-        max_normal_angle_degrees: f32,
-    },
-    BevelVertices {
-        width: f32,
-        segments: u32,
-    },
-    ExtrudeEdges {
-        offset: [f32; 3],
-        segments: u32,
-    },
-    ExtrudeNormalRegion {
-        params: mesh_model::extrude_normal_region::Params,
-    },
-    ExtrudeCurvedRegion {
-        params: mesh_model::curved_region_extrude::Params,
-    },
-    ExtrudePerforatedRegion {
-        holes: Vec<program_perforated_region_extrude::SelectionHole>,
-        params: Box<mesh_model::curved_region_extrude::Params>,
-    },
-    ExtrudeRegionTransform {
-        params: mesh_model::region_extrude_transform::Params,
-    },
-    Game {
-        edit: mesh_model::game::Edit,
-    },
-    FaceFeature {
-        feature: mesh_model::mechanical::MechanicalFeature,
-        anchor: [f32; 3],
-        tangent: [f32; 3],
-        offset: [f32; 3],
-        material: u32,
-    },
-    PrismaticFillet {
-        width: f32,
-        segments: u32,
-    },
-    FilletEdges {
-        radius: f32,
-        segments: u32,
-    },
-    InsetRegion {
-        distance: f32,
-        #[serde(
-            default,
-            skip_serializing_if = "mesh_model::RegionAttributePolicy::is_legacy"
-        )]
-        attribute_policy: mesh_model::RegionAttributePolicy,
-    },
-    ExtrudeRegion {
-        distance: f32,
-        #[serde(
-            default,
-            skip_serializing_if = "mesh_model::RegionAttributePolicy::is_legacy"
-        )]
-        attribute_policy: mesh_model::RegionAttributePolicy,
-    },
-    FilletNetwork {
-        radius: f32,
-        segments: u32,
-    },
-    ProfileOffsetMiter {
-        distance: f32,
-    },
-    ProfileOffsetJoined {
-        params: mesh_model::planar_offset::ProfileOffsetJoinedParams,
-    },
-    ProfileOffsetBand {
-        params: mesh_model::planar_offset::ProfileOffsetBandParams,
-    },
-    ProfileOffset {
-        distance: f32,
-    },
-    ProfileExtrudeDraft {
-        params: mesh_model::profile_solid::ProfileExtrudeDraftParams,
-    },
-    ProfileExtrudeStepped {
-        params: mesh_model::profile_solid::ProfileExtrudeSteppedParams,
-    },
-    ProfileHollow {
-        params: mesh_model::profile_solid::ProfileHollowParams,
-    },
-    HollowExtrude {
-        height: f32,
-        wall: f32,
-        floor: f32,
-    },
-    ClosedSweep {
-        path: Vec<[f32; 3]>,
-        initial_up: [f32; 3],
-        twist_degrees: f32,
-    },
-    ChamferNetwork {
-        width: f32,
-    },
-    Deform {
-        deformation: mesh_model::deform::Deformation,
-    },
-    Mirror {
-        origin: [f32; 3],
-        normal: [f32; 3],
-        keep_original: bool,
-    },
-    PlaneTrim {
-        params: Box<mesh_model::plane_trim::Params>,
-    },
-    PartingCut {
-        params: Box<mesh_model::parting_cut::Params>,
-    },
-    ExtrudeSection {
-        params: Box<mesh_model::section_extrude::Params>,
-    },
-    StitchBoundaryLoops {
-        moving: String,
-        params: Box<program_stitch_boundary_loops::SelectionParams>,
-    },
-    CapBoundaryRegion {
-        holes: Vec<program_cap_boundary_region::SelectionHole>,
-        params: Box<mesh_model::cap_boundary_region::Params>,
-    },
-    MirrorWeld {
-        seam: String,
-        params: Box<mesh_model::mirror_weld::Params>,
-    },
-    CopyFaceRegion {
-        offset: [f32; 3],
-    },
-    LinearArray {
-        offset: [f32; 3],
-        count: u32,
-    },
-    RadialArray {
-        axis_origin: [f32; 3],
-        axis_direction: [f32; 3],
-        step_degrees: f32,
-        count: u32,
-    },
-    ClosedPathFeature {
-        params: mesh_model::closed_path_feature::Params,
-    },
-    EdgeFlange {
-        edge_selection: String,
-        params: mesh_model::edge_flange::Params,
-    },
-    FeaturePattern {
-        params: mesh_model::feature_pattern::Params,
-    },
-    RaisedProfile {
-        params: mesh_model::raised_profile::Params,
-    },
-    PocketFinish {
-        params: mesh_model::pocket_finish::Params,
-    },
-    PathFeature {
-        params: mesh_model::path_feature::Params,
-    },
-    ProfilePocket {
-        params: mesh_model::profile_pocket::Params,
-    },
-    IntegratedPanelSeat {
-        params: mesh_model::integrated_panel::Params,
-    },
-    PanelSeat {
-        params: mesh_model::panel_seat::Params,
-    },
-    FittedPanel {
-        target_selection: String,
-        params: mesh_model::fitted_panel::Params,
-    },
-    ShellFinish {
-        params: mesh_model::shell_finish::ShellParams,
-    },
-    ShellHoledSheet {
-        params: mesh_model::shell_finish::ShellParams,
-    },
-    SurfaceAttach {
-        target_selection: String,
-        params: mesh_model::surface_attach::SurfaceAttachParams,
-    },
-    PathDeform {
-        params: mesh_model::path_deform::PathDeformParams,
-    },
-    CurveRepeat {
-        params: mesh_model::curve_repeat::CurveRepeatParams,
-    },
-    Subdivide {},
-    SubdivideSemiSharp {
-        decay: f32,
-    },
-    OpeningRim {
-        hole: String,
-        width: f32,
-        segments: u32,
-        profile: mesh_model::opening_rim::Profile,
-    },
-    ShapedOpeningRim {
-        hole: String,
-        width: f32,
-        segments: u32,
-        profile: mesh_model::opening_rim::Profile,
-        corners: mesh_model::opening_rim::Corners,
-    },
-    EditedOpeningRim {
-        hole: String,
-        width: f32,
-        segments: u32,
-        profile: mesh_model::opening_rim::Profile,
-        corners: mesh_model::opening_rim::Corners,
-    },
-    PrismaticBevel {
-        width: f32,
-        segments: u32,
-        #[serde(
-            default,
-            skip_serializing_if = "mesh_model::BevelAttributePolicy::is_legacy"
-        )]
-        attribute_policy: mesh_model::BevelAttributePolicy,
-    },
-    ConnectedBevel {
-        width: f32,
-    },
-    RoundedBevel {
-        width: f32,
-        segments: u32,
-    },
-    LocalBevel {
-        width: f32,
-        segments: u32,
-    },
-    SurfaceRegion {
-        inset: f32,
-        depth: f32,
-    },
-    SurfaceCut {
-        path: Vec<[f32; 3]>,
-        direction: [f32; 3],
-        max_distance: f32,
-    },
-    ConformSurface {
-        target_selection: String,
-        projection: mesh_model::conform::Projection,
-        max_distance: f32,
-        offset: f32,
-        miss: mesh_model::conform::MissPolicy,
-        normal_policy: mesh_model::conform::NormalPolicy,
-        ambiguity: mesh_model::conform::AmbiguityPolicy,
-    },
-    Conform {
-        target_selection: String,
-        projection: mesh_model::conform::Projection,
-        max_distance: f32,
-        offset: f32,
-        miss: mesh_model::conform::MissPolicy,
-    },
-    LoopCut {
-        factor: f32,
-    },
-    EdgeSlide {
-        direction: [f32; 3],
-        min_dot: f32,
-        factor: f32,
-    },
-    CurvedLoopCutReprofile {
-        factor: f32,
-    },
-    CurvedEdgeSlide {
-        direction: [f32; 3],
-        min_dot: f32,
-        factor: f32,
-    },
-    DissolveEdges {},
-    BevelProfile {
-        width: f32,
-        segments: u32,
-        #[serde(
-            default,
-            skip_serializing_if = "mesh_model::BevelAttributePolicy::is_legacy"
-        )]
-        attribute_policy: mesh_model::BevelAttributePolicy,
-    },
-    SetQuadDiagonal {
-        diagonal: Option<QuadDiagonal>,
-    },
-    SetFaceShading {
-        shading: FaceShading,
-    },
-    Sweep {
-        path: Vec<[f32; 3]>,
-        initial_up: [f32; 3],
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        start_tangent: Option<[f32; 3]>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        end_tangent: Option<[f32; 3]>,
-        twist_degrees: f32,
-    },
-    Revolve {
-        axis_origin: [f32; 3],
-        axis_direction: [f32; 3],
-        angle_degrees: f32,
-        segments: u32,
-    },
-    ExtrudeProfile {
-        height: f32,
-    },
-    BevelEdges {
-        width: f32,
-    },
-    Bevel {
-        width: f32,
-    },
-    SetMaterial {
-        material: u32,
-    },
-    SetEdgeAttributes {
-        seam: bool,
-        crease: f32,
-    },
-    SetCornerUvs {
-        uvs: Vec<[f32; 2]>,
-    },
-    Extrude {
-        offset: [f32; 3],
-    },
-    Inset {
-        distance: f32,
-    },
-    DeleteFaces {},
-    PreciseSolidUnion {
-        tool: program::Target,
-        tool_placement: mesh_model::precise::placement::Params,
-    },
-    PrecisePlaneTrim {
-        params: mesh_model::precise::cutting::TrimParams,
-    },
-    PrecisePlaneBisect {
-        params: mesh_model::precise::cutting::BisectParams,
-    },
-    PreciseProfileCut {
-        params: mesh_model::precise::cutting::ProfileCutParams,
-    },
-    PreciseOpenBoundary {
-        params: mesh_model::precise::connections::OpenParams,
-    },
-    PreciseCapBoundary {
-        params: mesh_model::precise::connections::CapParams,
-    },
-    PreciseResampleBoundary {
-        params: mesh_model::precise::connections::ResampleParams,
-    },
-    PreciseBridgeLoops {
-        second: program::Target,
-        params: mesh_model::precise::connections::BridgeParams,
-    },
-    PreciseStitchLoops {
-        second: program::Target,
-        params: mesh_model::precise::connections::StitchParams,
-    },
-    PrecisePlace {
-        params: mesh_model::precise::placement::Params,
-    },
-    PreciseQuadShell {
-        params: mesh_model::precise::PreciseQuadShellParams,
-    },
-    PreciseRimFillet {
-        params: mesh_model::precise::rounded_detail::RimFilletParams,
-    },
-    PreciseRoundedSolidDetail {
-        profile: mesh_model::precise::rounded_detail::Profile,
-        params: mesh_model::precise::rounded_detail::Params,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        exit: Option<program::Target>,
-    },
-    PreciseRimChamfer {
-        params: mesh_model::precise::solid_detail::RimChamferParams,
-    },
-    PreciseSolidDetail {
-        profile: mesh_model::precise::solid_detail::Profile,
-        params: mesh_model::precise::solid_detail::Params,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        exit: Option<program::Target>,
-    },
-    Transform {
-        matrix: [[f32; 3]; 3],
-        offset: [f32; 3],
-    },
-    EdgeFlip {},
-    EdgeCollapse {},
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct RevisionRef {
-    pub document_id: String,
-    pub revision: u64,
-    pub entity: EntityRef,
-}
-impl From<Operation> for Command {
-    fn from(operation: Operation) -> Self {
-        Self::Operation {
-            operation,
-            output_prefix: None,
-        }
-    }
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Content {
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub components: BTreeMap<String, components::ComponentSelection>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub program: Option<program::ProgramState>,
-    pub mesh: PolyMesh,
-    pub selections: BTreeMap<String, Selection>,
-    pub outputs: BTreeMap<String, Selection>,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Provenance {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub program_step: Option<String>,
-    pub operation_index: usize,
-    pub operation_version: u32,
-    pub backend: String,
-    pub created: Vec<EntityRef>,
-    pub removed: Vec<EntityRef>,
-    pub output_roles: BTreeMap<String, Selection>,
-    pub face_ancestry: BTreeMap<FaceId, Vec<FaceId>>,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct CommitReceipt {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub goals: Option<guards::GuardReport>,
-    pub request_id: String,
-    pub revision: u64,
-    pub backend: String,
-    pub replayed: bool,
-    pub outputs: BTreeMap<String, Selection>,
-    pub provenance: Vec<Provenance>,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct Entry {
-    before: Content,
-    after: Content,
-    commands: Vec<Command>,
-    receipt: CommitReceipt,
-    operation_version: u32,
-}
-// Asset transactions fork a local document before editing it. Previously
-// committed history can be shared across those forks, including when an undo
-// followed by a new edit truncates one fork's visible history.
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(transparent)]
-struct HistoryEntry(std::sync::Arc<Entry>);
-
-impl std::ops::Deref for HistoryEntry {
-    type Target = Entry;
-
-    fn deref(&self) -> &Entry {
-        &self.0
-    }
-}
-
-#[cfg(test)]
-impl std::ops::DerefMut for HistoryEntry {
-    fn deref_mut(&mut self) -> &mut Entry {
-        std::sync::Arc::make_mut(&mut self.0)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct Request {
-    commands: Vec<Command>,
-    receipt: CommitReceipt,
-}
-#[derive(Clone, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct Checkpoint {
-    document_id: String,
-    schema: u32,
-    capabilities: Vec<String>,
-    revision: u64,
-    next_id: u64,
-    content: Content,
-    #[schemars(with = "Vec<Entry>")]
-    history: Vec<HistoryEntry>,
-    cursor: usize,
-    requests: BTreeMap<String, Request>,
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    retired_requests: BTreeSet<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    history_base_revision: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    dimension_target: Option<DimensionTarget>,
-}
-/// Bounded delivery expectations, stamped independently of editable content/history.
-#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct DimensionTarget {
-    pub revision: u64,
-    /// Independent drawing data. See DIMENSION_TARGET_KINDS for supported kinds.
-    /// The SDK validates the full geometry policy.
-    pub target: serde_json::Map<String, serde_json::Value>,
-}
-#[derive(Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct FileEnvelope {
-    schema: u32,
-    checksum: String,
-    payload: Checkpoint,
-}
-fn checksum(state: &Checkpoint) -> Result<String> {
-    let bytes = serde_json::to_vec(state)?;
-    let value = bytes.iter().fold(0xcbf29ce484222325u64, |h, b| {
-        (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
-    });
-    Ok(format!("fnv1a64:{value:016x}"))
-}
+pub use selection_ops::SelectionOperation;
+pub use types::{
+    ChainDeformationSelection, Command, CommitReceipt, Content, DimensionTarget, DocumentError,
+    EntityKind, EntityRef, ExecutionFailure, Executor, Provenance, Result, RevisionRef, Selection,
+};
+pub(crate) use types::{Checkpoint, Entry, FileEnvelope, Fnv1a64, HistoryEntry, Request, checksum};
 pub struct Document {
     identity: u64,
     state: Checkpoint,
@@ -1398,6 +152,7 @@ fn model<T>(r: std::result::Result<T, mesh_model::ModelError>) -> Result<T> {
 fn valid_name(s: &str) -> bool {
     !s.is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)
 }
+#[cfg(test)]
 fn refs(mesh: &PolyMesh) -> BTreeSet<EntityRef> {
     mesh.vertices
         .keys()
@@ -1406,6 +161,69 @@ fn refs(mesh: &PolyMesh) -> BTreeSet<EntityRef> {
         .chain(mesh.edges.keys().copied().map(EntityRef::Edge))
         .chain(mesh.faces.keys().copied().map(EntityRef::Face))
         .collect()
+}
+fn diff_sorted_keys<K: Copy + Ord>(
+    old: impl Iterator<Item = K>,
+    new: impl Iterator<Item = K>,
+    wrap: fn(K) -> EntityRef,
+    created: &mut Vec<EntityRef>,
+    removed: &mut Vec<EntityRef>,
+) {
+    let mut old = old.peekable();
+    let mut new = new.peekable();
+    loop {
+        match (old.peek().copied(), new.peek().copied()) {
+            (Some(o), Some(n)) => match o.cmp(&n) {
+                std::cmp::Ordering::Less => {
+                    removed.push(wrap(o));
+                    old.next();
+                }
+                std::cmp::Ordering::Greater => {
+                    created.push(wrap(n));
+                    new.next();
+                }
+                std::cmp::Ordering::Equal => {
+                    old.next();
+                    new.next();
+                }
+            },
+            (Some(o), None) => {
+                removed.push(wrap(o));
+                old.next();
+            }
+            (None, Some(n)) => {
+                created.push(wrap(n));
+                new.next();
+            }
+            (None, None) => break,
+        }
+    }
+}
+fn diff_mesh_entities(old: &PolyMesh, new: &PolyMesh) -> (Vec<EntityRef>, Vec<EntityRef>) {
+    let mut created = Vec::new();
+    let mut removed = Vec::new();
+    diff_sorted_keys(
+        old.vertices.keys().copied(),
+        new.vertices.keys().copied(),
+        EntityRef::Vertex,
+        &mut created,
+        &mut removed,
+    );
+    diff_sorted_keys(
+        old.edges.keys().copied(),
+        new.edges.keys().copied(),
+        EntityRef::Edge,
+        &mut created,
+        &mut removed,
+    );
+    diff_sorted_keys(
+        old.faces.keys().copied(),
+        new.faces.keys().copied(),
+        EntityRef::Face,
+        &mut created,
+        &mut removed,
+    );
+    (created, removed)
 }
 fn mesh_has_entity(mesh: &PolyMesh, entity: EntityRef) -> bool {
     match entity {
@@ -1837,8 +655,7 @@ impl Document {
                         "executor returned topology/IDs outside the prepared plan".into(),
                     ));
                 }
-                let old = refs(&candidate.mesh);
-                let new = refs(&output);
+                let (created, removed) = diff_mesh_entities(&candidate.mesh, &output);
                 let mut roles = BTreeMap::new();
                 if let Operation::PartingCut { faces, params } = operation {
                     parting_cut_ancestry::remap(candidate, &output, &plan, faces, params)?;
@@ -1953,8 +770,8 @@ impl Document {
                     operation_index,
                     operation_version: OPERATION_VERSION,
                     backend: backend.to_owned(),
-                    created: new.difference(&old).copied().collect(),
-                    removed: old.difference(&new).copied().collect(),
+                    created,
+                    removed,
                     output_roles: roles,
                     face_ancestry: plan.provenance.clone(),
                 });
@@ -2044,8 +861,7 @@ impl Document {
         provenance: &mut Vec<Provenance>,
     ) -> Result<()> {
         state.definition.validate()?;
-        let previous = refs(&candidate.mesh);
-        let base_refs = refs(&state.base);
+        let (created, removed) = diff_mesh_entities(&candidate.mesh, &state.base);
         *candidate = Content {
             components: BTreeMap::new(),
             program: None,
@@ -2060,8 +876,8 @@ impl Document {
             operation_index,
             operation_version: OPERATION_VERSION,
             backend: backend.to_owned(),
-            created: base_refs.difference(&previous).copied().collect(),
-            removed: previous.difference(&base_refs).copied().collect(),
+            created,
+            removed,
             output_roles: BTreeMap::new(),
             face_ancestry: BTreeMap::new(),
         });
@@ -2260,9 +1076,10 @@ impl Document {
             ));
         }
         check_content(&self.state.content)?;
-        let mut previous = None;
+        let mut previous: Option<&Content> = None;
         let mut previous_revision = 0;
-        for entry in &self.state.history {
+        let mut cursor_matches_content = false;
+        for (index, entry) in self.state.history.iter().enumerate() {
             if self
                 .state
                 .history_base_revision
@@ -2279,9 +1096,23 @@ impl Document {
                 ));
             }
             previous_revision = entry.receipt.revision;
-            check_content(&entry.before)?;
-            check_content(&entry.after)?;
-            if previous.is_some_and(|p| p != &entry.before) {
+            let before_matches_previous = previous.is_some_and(|p| p == &entry.before);
+            let before_matches_current =
+                index == 0 && self.state.cursor == 0 && entry.before == self.state.content;
+            if before_matches_current {
+                cursor_matches_content = true;
+            }
+            if !before_matches_previous && !before_matches_current {
+                check_content(&entry.before)?;
+            }
+            let after_matches_current =
+                index + 1 == self.state.cursor && entry.after == self.state.content;
+            if after_matches_current {
+                cursor_matches_content = true;
+            } else {
+                check_content(&entry.after)?;
+            }
+            if previous.is_some() && !before_matches_previous {
                 return Err(DocumentError::Invalid("broken history chain".into()));
             }
             previous = Some(&entry.after);
@@ -2299,17 +1130,10 @@ impl Document {
                 ));
             }
         }
-        if let Some(first) = self.state.history.first() {
-            let expected = if self.state.cursor == 0 {
-                &first.before
-            } else {
-                &self.state.history[self.state.cursor - 1].after
-            };
-            if expected != &self.state.content {
-                return Err(DocumentError::Invalid(
-                    "current content differs from history cursor".into(),
-                ));
-            }
+        if !self.state.history.is_empty() && !cursor_matches_content {
+            return Err(DocumentError::Invalid(
+                "current content differs from history cursor".into(),
+            ));
         }
         for (id, request) in &self.state.requests {
             if self
@@ -4637,16 +3461,38 @@ impl Content {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ChainDeformationSelection {
-    pub vertices: String,
-    pub params: mesh_model::arap_deform::Params,
-}
-
 #[cfg(test)]
 mod typed_selection_tests {
     use super::*;
+
+    #[test]
+    fn linear_mesh_diff_matches_btreeset_difference() {
+        let box_op = mesh_model::Operation::Primitive(mesh_model::Primitive::Box { size: [2.; 3] });
+        let plan_a = mesh_model::plan(&PolyMesh::default(), &box_op).unwrap();
+        let mesh_a = mesh_model::evaluate_reference(&plan_a).unwrap();
+        let mut mesh_b = mesh_a.clone();
+        let removed_v = *mesh_b.vertices.keys().next().unwrap();
+        mesh_b.vertices.remove(&removed_v);
+        mesh_b.vertices.insert(VertexId(999_001), [1., 2., 3.]);
+        let removed_e = *mesh_b.edges.keys().last().unwrap();
+        let removed_edge_val = mesh_b.edges.remove(&removed_e).unwrap();
+        mesh_b.edges.insert(EdgeId(999_002), removed_edge_val);
+        let removed_f = *mesh_b.faces.keys().nth(2).unwrap();
+        let removed_face_val = mesh_b.faces.remove(&removed_f).unwrap();
+        mesh_b.faces.insert(FaceId(999_003), removed_face_val);
+
+        let old = refs(&mesh_a);
+        let new = refs(&mesh_b);
+        let expected_created: Vec<EntityRef> = new.difference(&old).copied().collect();
+        let expected_removed: Vec<EntityRef> = old.difference(&new).copied().collect();
+        let (created, removed) = diff_mesh_entities(&mesh_a, &mesh_b);
+        assert_eq!(created, expected_created);
+        assert_eq!(removed, expected_removed);
+
+        let (empty_created, empty_removed) = diff_mesh_entities(&mesh_a, &mesh_a);
+        assert!(empty_created.is_empty());
+        assert!(empty_removed.is_empty());
+    }
 
     #[test]
     fn selection_membership_matches_the_full_mesh_reference_set() {

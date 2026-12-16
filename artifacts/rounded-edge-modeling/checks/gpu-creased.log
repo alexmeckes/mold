@@ -1,9 +1,0 @@
-   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
-    Finished `release` profile [optimized] target(s) in 0.49s
-     Running tests/rounded_edge_modeling.rs (target/release/deps/rounded_edge_modeling-5fda466092284667)
-
-running 1 test
-test attributed_crease_rounding_matches_reference_on_actual_gpu ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
-

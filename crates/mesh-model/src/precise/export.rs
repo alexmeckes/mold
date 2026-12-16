@@ -25,6 +25,68 @@ pub struct ExportV1 {
     pub bytes: Vec<u8>,
     pub report: ReportV1,
 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PreciseQuantizationReport {
+    pub max_world_error: f64,
+    pub vertices: usize,
+    pub faces: usize,
+}
+
+impl PreciseMeshV1 {
+    /// Convert this binary64 mesh into a validated binary32 `PolyMesh`,
+    /// rejecting any non-finite coordinate, f32 overflow, per-vertex world
+    /// error above `max_world_error`, or post-quantization geometry failure.
+    pub fn to_poly_mesh(
+        &self,
+        max_world_error: f64,
+    ) -> Result<(PolyMesh, PreciseQuantizationReport), ModelError> {
+        if !max_world_error.is_finite() || max_world_error < 0.0 {
+            return Err(invalid(
+                "precise quantization requires finite non-negative max_world_error",
+            ));
+        }
+        let mut vertices = BTreeMap::new();
+        let mut measured_max_error = 0.0f64;
+        for (&id, &p) in &self.vertices {
+            if p.iter().any(|x| !x.is_finite()) {
+                return Err(invalid(
+                    "precise quantization encountered non-finite coordinate",
+                ));
+            }
+            let q = p.map(|x| x as f32);
+            if q.iter().any(|x| !x.is_finite()) {
+                return Err(invalid(
+                    "precise quantization overflows finite f32 coordinates",
+                ));
+            }
+            let err = norm(std::array::from_fn(|k| f64::from(q[k]) - p[k]));
+            if !err.is_finite() || err > max_world_error {
+                return Err(unsupported(format!(
+                    "precise quantization world error {} exceeds caller tolerance {}",
+                    err, max_world_error
+                )));
+            }
+            measured_max_error = measured_max_error.max(err);
+            vertices.insert(id, q);
+        }
+        let poly = PolyMesh {
+            game_attributes: self.game_attributes.clone(),
+            vertices,
+            faces: self.faces.clone(),
+            edges: self.edges.clone(),
+            next_id: self.next_id,
+        };
+        crate::validate(&poly)?;
+        let report = PreciseQuantizationReport {
+            max_world_error: measured_max_error,
+            vertices: poly.vertices.len(),
+            faces: poly.faces.len(),
+        };
+        Ok((poly, report))
+    }
+}
 // Triangles retain orientation under cyclic corner rotation. Sort a complete
 // multiset so duplicate/missing triangles and either diagonal remain observable.
 fn oriented_triangle_indices(triangles: Vec<[usize; 3]>) -> Vec<[usize; 3]> {
@@ -652,5 +714,68 @@ mod tests {
             .insert(VertexId(3), [1024.123456789 + 1., 1e-50, 0.]);
         validate(&m).unwrap();
         assert!(glb(&m, &Default::default(), 1e-6).is_err());
+    }
+    #[test]
+    fn to_poly_mesh_accepts_within_tolerance_and_rejects_errors() {
+        let ordinary = crate::evaluate_reference(
+            &crate::plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box { size: [1., 2., 3.] }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let mut precise = PreciseMeshV1::from(&ordinary);
+        let first_face = *precise.faces.keys().next().unwrap();
+        precise
+            .game_attributes
+            .uv1
+            .insert(first_face, vec![[0.25, 0.75]; 4]);
+        precise
+            .game_attributes
+            .colors
+            .insert(first_face, vec![[0.2, 0.4, 0.6, 1.0]; 4]);
+
+        // Exact binary32 coordinates round-trip with zero world error.
+        let (exact_poly, exact_report) = precise.to_poly_mesh(0.0).unwrap();
+        assert_eq!(exact_report.max_world_error, 0.0);
+        assert_eq!(exact_report.vertices, precise.vertices.len());
+        assert_eq!(exact_report.faces, precise.faces.len());
+        assert_eq!(exact_poly.faces, precise.faces);
+        assert_eq!(exact_poly.edges, precise.edges);
+        assert_eq!(exact_poly.game_attributes, precise.game_attributes);
+        assert_eq!(exact_poly.next_id, precise.next_id);
+
+        // Slight f64 perturbation succeeds when tolerance covers f32 rounding,
+        // and rejects when tolerance is tighter than actual quantization error.
+        let v1 = *precise.vertices.keys().next().unwrap();
+        precise.vertices.get_mut(&v1).unwrap()[0] += 1e-8;
+        let (quantized, report) = precise.to_poly_mesh(1e-6).unwrap();
+        assert!(report.max_world_error > 0.0 && report.max_world_error <= 1e-6);
+        assert_eq!(quantized.vertices.len(), precise.vertices.len());
+        assert_eq!(quantized.game_attributes, precise.game_attributes);
+        assert!(precise.to_poly_mesh(1e-12).is_err());
+
+        // Reject negative/non-finite tolerance, non-finite coords, f32 overflow,
+        // and geometry that degenerates upon quantization.
+        assert!(precise.to_poly_mesh(-1e-6).is_err());
+        assert!(precise.to_poly_mesh(f64::NAN).is_err());
+        assert!(precise.to_poly_mesh(f64::INFINITY).is_err());
+
+        let mut nan_mesh = precise.clone();
+        nan_mesh.vertices.get_mut(&v1).unwrap()[0] = f64::NAN;
+        assert!(nan_mesh.to_poly_mesh(1.0).is_err());
+
+        let mut inf_mesh = precise.clone();
+        inf_mesh.vertices.get_mut(&v1).unwrap()[0] = f64::INFINITY;
+        assert!(inf_mesh.to_poly_mesh(1.0).is_err());
+
+        let mut overflow_mesh = precise.clone();
+        overflow_mesh.vertices.get_mut(&v1).unwrap()[0] = 1e300;
+        assert!(overflow_mesh.to_poly_mesh(1e300).is_err());
+
+        // Fixture triangle collapses when quantized directly to global f32.
+        let thin = fixture();
+        assert!(thin.to_poly_mesh(1.0).is_err());
     }
 }

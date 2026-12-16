@@ -1,7 +1,0 @@
-{
-  "status": "passed",
-  "compressed_files_verified": 20,
-  "exact_retained_mesh_pairs": 8,
-  "byte_identical_retained_glb_pairs": 6,
-  "source_manifest_matches": true
-}

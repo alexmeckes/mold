@@ -1,9 +1,0 @@
-{"command":"capabilities"}
-{"command":"apply","request_id":"define","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"span":{"value":3,"min":2,"max":5}},"steps":[{"name":"section","action":{"kind":"profile","outer":{"kind":"rectangle","center":[0,0],"size":[0.3,0.4]},"holes":[]}},{"name":"loop","action":{"kind":"edit","target":{"source":{"kind":"output","step":"section","role":"faces"},"entity_kind":"face","min_count":1,"max_count":4096},"operation":{"kind":"closed_sweep","path":[[{"parameter":"span","scale":-1,"offset":0},{"parameter":"span","scale":-1,"offset":0},0],[{"parameter":"span","scale":1,"offset":0},{"parameter":"span","scale":-1,"offset":0},0],[{"parameter":"span","scale":1,"offset":0},{"parameter":"span","scale":1,"offset":0},0],[{"parameter":"span","scale":-1,"offset":0},{"parameter":"span","scale":1,"offset":0},0]],"initial_up":[0,0,1],"twist_degrees":0}}}]}}]}
-{"command":"inspect"}
-{"command":"save","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/gasket/document.json"}
-{"command":"load","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/gasket/document.json","expected_revision":1}
-{"command":"inspect"}
-{"command":"save","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/gasket/document.json"}
-{"command":"export_obj","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/gasket/document.obj"}
-{"command":"view","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/gasket/document.html"}

@@ -261,7 +261,7 @@ pub enum Edit {
         start_edge: [[Scalar; 3]; 2],
         anchor: [Scalar; 3],
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        seam_edge: Option<[[Scalar; 3]; 2]>,
+        seam_edge: Option<Box<[[Scalar; 3]; 2]>>,
     },
     PackUvDensity {
         channel: u32,
@@ -429,7 +429,7 @@ impl Edit {
                 start_edge: scalar_edge_f64(start_edge, p)?,
                 anchor: scalar_point_f64(anchor, p)?,
                 seam_edge: seam_edge
-                    .as_ref()
+                    .as_deref()
                     .map(|edge| scalar_edge_f64(edge, p))
                     .transpose()?,
             },

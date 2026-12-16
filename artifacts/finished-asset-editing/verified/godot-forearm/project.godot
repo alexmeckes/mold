@@ -1,4 +1,0 @@
-[application]
-config/name="Geometry isolated import verification"
-[rendering]
-renderer/rendering_method="gl_compatibility"

@@ -1,8 +1,0 @@
-{
-  "status": "pass",
-  "focused_operations": 64,
-  "focused_schemas": 118,
-  "direct_examples_validated": 64,
-  "full_schemas": 19,
-  "binary_sha256": "359270ccf6a5f73ee31659cb85317ad075945c7c8a3260b45b9d3d81e2718dcd"
-}

@@ -97,21 +97,31 @@ class ReceiptTests(unittest.TestCase):
 
     def test_missing_symlink_and_special_files_reject(self):
         for kind in ('missing', 'symlink', 'fifo', 'directory'):
-            path, report = self.make()
-            native = self.directory/report['delivery_receipt']['expected_filenames']['native']
-            native.unlink()
-            if kind == 'symlink':
-                native.symlink_to(path)
-            elif kind == 'fifo':
-                os.mkfifo(native)
-            elif kind == 'directory':
-                native.mkdir()
-            with self.subTest(kind=kind), self.assertRaises(ValueError):
-                check_delivery_receipt(path)
-            if native.is_dir():
-                native.rmdir()
-            elif kind != 'missing':
+            with self.subTest(kind=kind):
+                path, report = self.make()
+                native = self.directory/report['delivery_receipt']['expected_filenames']['native']
                 native.unlink()
+                if kind == 'symlink':
+                    try:
+                        native.symlink_to(path)
+                    except OSError as error:
+                        if getattr(error, 'winerror', None) == 1314:
+                            self.skipTest('symlink creation unavailable without privilege on Windows')
+                        raise
+                elif kind == 'fifo':
+                    if not hasattr(os, 'mkfifo'):
+                        self.skipTest('mkfifo unavailable on this platform')
+                    os.mkfifo(native)
+                elif kind == 'directory':
+                    native.mkdir()
+                try:
+                    with self.assertRaises(ValueError):
+                        check_delivery_receipt(path)
+                finally:
+                    if native.is_dir():
+                        native.rmdir()
+                    elif native.is_symlink() or native.exists():
+                        native.unlink()
 
     def test_bad_or_stale_evidence_rejects(self):
         path, original = self.make(revised=True, source_edit=True)
@@ -157,7 +167,12 @@ class ReceiptTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'byte limit'):
             check_delivery_receipt(path)
         path.unlink()
-        path.symlink_to(self.directory/'native.mesh.json')
+        try:
+            path.symlink_to(self.directory/'native.mesh.json')
+        except OSError as error:
+            if getattr(error, 'winerror', None) == 1314:
+                self.skipTest('symlink creation unavailable without privilege on Windows')
+            raise
         with self.assertRaises(ValueError):
             check_delivery_receipt(path)
 

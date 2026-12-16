@@ -285,8 +285,19 @@ pub(super) fn prepare(snapshot: &mut Snapshot, commands: &[Command]) -> Result<(
             return Err(part_invalid(&s.part, "duplicate surface socket name"));
         }
         scoped(&s.part, targets::validate_structure(&s.target))?;
-        if let Some(definition) = &snapshot.parametric {
-            if definition.bindings.iter().any(|b|matches!(b,Binding::SocketTranslation{part,socket,..} if part==&s.part && socket==&s.name)){return Err(part_invalid(&s.part,"geometry-derived socket conflicts with asset socket binding"));}
+        if let Some(definition) = &snapshot.parametric
+            && definition.bindings.iter().any(|b| {
+                matches!(
+                    b,
+                    Binding::SocketTranslation { part, socket, .. }
+                        if part == &s.part && socket == &s.name
+                )
+            })
+        {
+            return Err(part_invalid(
+                &s.part,
+                "geometry-derived socket conflicts with asset socket binding",
+            ));
         }
     }
     Ok(())
@@ -304,8 +315,19 @@ pub(super) fn place(snapshot: &mut Snapshot) -> Result<()> {
                 "geometry-derived socket cannot overwrite authored socket",
             ));
         }
-        if let Some(d) = &snapshot.parametric {
-            if d.bindings.iter().any(|b|matches!(b,Binding::SocketTranslation{part,socket,..} if part==&s.part && socket==&s.name)){return Err(part_invalid(&s.part,"geometry-derived socket conflicts with asset socket binding"));}
+        if let Some(d) = &snapshot.parametric
+            && d.bindings.iter().any(|b| {
+                matches!(
+                    b,
+                    Binding::SocketTranslation { part, socket, .. }
+                        if part == &s.part && socket == &s.name
+                )
+            })
+        {
+            return Err(part_invalid(
+                &s.part,
+                "geometry-derived socket conflicts with asset socket binding",
+            ));
         }
     }
     for report in socket_reports(snapshot)? {

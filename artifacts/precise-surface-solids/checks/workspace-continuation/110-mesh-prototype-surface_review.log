@@ -1,8 +1,0 @@
-    Finished `release` profile [optimized] target(s) in 0.05s
-     Running tests/surface_review.rs (target/release/deps/surface_review-b342015a19669bd1)
-
-running 1 test
-test nonzero_whole_surface_objective_matches_independent_analytic_audit ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
-

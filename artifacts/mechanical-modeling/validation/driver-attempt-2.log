@@ -1,4 +1,0 @@
-Traceback (most recent call last):
-  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/mechanical-modeling/driver.py", line 52, in <module>
-    native=str(out/'document.json');send({'command':'save','path':native});send({'command':'load','path':native,'expected_revision':revision});assert send({'command':'inspect'})==changed
-AssertionError

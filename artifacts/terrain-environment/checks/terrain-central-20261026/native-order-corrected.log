@@ -1,8 +1,0 @@
-    Finished `release` profile [optimized] target(s) in 0.20s
-     Running unittests src/lib.rs (target/release/deps/mesh_document-65d89f00475cec8a)
-
-running 1 test
-test native::tests::native_capability_order_is_stable ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 0.00s
-

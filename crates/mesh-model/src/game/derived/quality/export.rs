@@ -203,14 +203,14 @@ fn check_export_bytes(
     textures: &crate::game::export::EmbeddedTextures,
 ) -> Result<(serde_json::Value, crate::export_checks::GlbFidelityReport), ModelError> {
     let report = crate::export_checks::check_glb_bytes(bytes)
-        .map_err(|message| invalid(&format!("quality LOD GLB check: {message}")))?;
+        .map_err(|message| invalid(format!("quality LOD GLB check: {message}")))?;
     let fidelity = crate::export_checks::check_owned_glb_fidelity_with_textures(
         bytes,
         candidate,
         &options.export,
         textures,
     )
-    .map_err(|message| invalid(&format!("quality LOD GLB fidelity check: {message}")))?;
+    .map_err(|message| invalid(format!("quality LOD GLB fidelity check: {message}")))?;
     Ok((report, fidelity))
 }
 

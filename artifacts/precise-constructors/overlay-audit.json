@@ -1,9 +1,0 @@
-{
-  "status": "passed",
-  "base_revision": "e187cac24f239b23b790b39c9870af1fa3c48c9c",
-  "tracked_patch_sha256": "af3ed9a153787f76aba3aed926ac7ee98b7df3d82559eb0c4393cd1a1e43f961",
-  "untracked_files": 7,
-  "tracked_patch_applies_to_base": true,
-  "untracked_match_frozen_source_hashes": true,
-  "binary_copy_retained": false
-}

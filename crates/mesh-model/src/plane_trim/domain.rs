@@ -62,7 +62,9 @@ pub(super) fn prepare(
         || rounding_error.is_some_and(|v| !v.is_finite() || v < 0.)
     {
         return Err(invalid(if rounding_error.is_some() {
-            format!("{context} requires finite plane, nonzero normal and nonnegative finite max_rounding_error")
+            format!(
+                "{context} requires finite plane, nonzero normal and nonnegative finite max_rounding_error"
+            )
         } else {
             format!("{context} requires finite plane and nonzero normal")
         }));
@@ -120,12 +122,10 @@ pub(super) fn restore(
 ) -> Result<(), ModelError> {
     let selected = selected.iter().copied().collect::<BTreeSet<_>>();
     for (&id, point) in &source.vertices {
-        if !signs.contains_key(&id) {
-            if mesh.vertices.insert(id, *point).is_some() {
-                return Err(invalid(
-                    "ordinary plane trim protected vertex identity collision",
-                ));
-            }
+        if !signs.contains_key(&id) && mesh.vertices.insert(id, *point).is_some() {
+            return Err(invalid(
+                "ordinary plane trim protected vertex identity collision",
+            ));
         }
     }
     for (&id, face) in &source.faces {

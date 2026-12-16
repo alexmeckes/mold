@@ -1,4 +1,0 @@
-Command: CARGO_PROFILE_RELEASE_LTO=off cargo clippy -p mesh-model --tests --locked -- -D warnings
-Executor: reference CPU (tests) / Rust Clippy (lint)
-
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s

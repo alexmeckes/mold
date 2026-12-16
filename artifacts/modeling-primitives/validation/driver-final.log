@@ -1,5 +1,0 @@
-{"fixture": "enclosure", "ok": true, "requests": 62, "failure": null}
-{"fixture": "cup", "ok": true, "requests": 9, "failure": null}
-{"fixture": "gasket", "ok": true, "requests": 9, "failure": null}
-{"fixture": "chamfer", "ok": true, "requests": 9, "failure": null}
-{"fixture": "deform", "ok": true, "requests": 9, "failure": null}

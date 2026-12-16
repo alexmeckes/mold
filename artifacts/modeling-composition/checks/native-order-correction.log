@@ -1,9 +1,0 @@
-   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
-    Finished `release` profile [optimized] target(s) in 44.27s
-     Running unittests src/lib.rs (target/release/deps/mesh_document-8c87f3b6f57f88ea)
-
-running 1 test
-test native::tests::native_capability_order_is_stable ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 174 filtered out; finished in 0.00s
-

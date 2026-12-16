@@ -123,11 +123,12 @@ fn reference_operation_search_direct_other_shapes_ties_bounds_and_no_hits() {
             .skip(1)
             .all(|row| row["matched_field"] == "name")
     );
-    assert!(
-        rows[1..]
-            .windows(2)
-            .all(|pair| pair[0]["operation"].as_str() <= pair[1]["operation"].as_str())
-    );
+    assert!(rows[1..].windows(2).all(|pair| {
+        let tier_rank =
+            |row: &Value| usize::from(row.get("tier").and_then(Value::as_str) != Some("core_v2"));
+        (tier_rank(&pair[0]), pair[0]["operation"].as_str())
+            <= (tier_rank(&pair[1]), pair[1]["operation"].as_str())
+    }));
     let capped = ok(
         &mut client,
         json!({"command":"search_operations","query":"profile","limit":1}),

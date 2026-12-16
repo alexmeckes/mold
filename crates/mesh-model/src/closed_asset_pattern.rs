@@ -188,12 +188,12 @@ pub fn inspect(points: &[[f64; 3]], c: &Controls) -> Result<Report, ModelError> 
             "closed path offset, roll and anchor must be finite",
         ));
     }
-    if let ClosedPathSeam::RequireClosure { tolerance } = c.seam {
-        if !tolerance.is_finite() || tolerance < 0. {
-            return Err(invalid(
-                "closed path closure tolerance must be finite and nonnegative",
-            ));
-        }
+    if let ClosedPathSeam::RequireClosure { tolerance } = c.seam
+        && (!tolerance.is_finite() || tolerance < 0.)
+    {
+        return Err(invalid(
+            "closed path closure tolerance must be finite and nonnegative",
+        ));
     }
     let sf = unit(c.source_forward)?;
     let su = up(c.source_up, sf)?;

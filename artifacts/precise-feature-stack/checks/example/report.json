@@ -1,6 +1,0 @@
-{
-  "status": "passed",
-  "executor": "explicit-reference",
-  "requests": 8,
-  "example": "docs/examples/precise-feature-stack.jsonl"
-}

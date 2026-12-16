@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_RELEASE_LTO: "off"
+
+jobs:
+  rust-lint-and-build:
+    name: Rust Lint & Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain from rust-toolchain.toml
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting (Unix)
+        if: runner.os != 'Windows'
+        run: cargo fmt --all --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --lib --bins -- -D warnings
+
+      - name: Build mesh-cli (release)
+        run: cargo build --release -p mesh-cli
+
+      - name: Upload mesh-cli binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: mesh-cli-${{ matrix.os }}
+          path: |
+            target/release/mesh-cli
+            target/release/mesh-cli.exe
+          if-no-files-found: error
+
+  rust-tests:
+    name: Rust Tests (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain from rust-toolchain.toml
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run core/reference/model/document tests
+        run: cargo test --release -p mesh-core -p mesh-reference -p mesh-model -p mesh-document
+
+      - name: Run mesh-cli MCP integration tests
+        run: cargo test --release -p mesh-cli --test mcp
+
+  python-sdk-tests:
+    name: Python SDK & Script Tests (${{ matrix.os }})
+    needs: rust-lint-and-build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download mesh-cli binary
+        uses: actions/download-artifact@v4
+        with:
+          name: mesh-cli-${{ matrix.os }}
+          path: target/release
+
+      - name: Mark mesh-cli executable on Unix
+        if: runner.os != 'Windows'
+        run: chmod +x target/release/mesh-cli
+
+      - name: Install Python SDK (editable)
+        run: python -m pip install -e sdk/python
+
+      - name: Run script unit tests (Unix — full suite)
+        if: runner.os != 'Windows'
+        run: python -m unittest discover -s scripts -p "test_*.py"
+
+      - name: Run cross-platform SDK & runner tests (Windows)
+        if: runner.os == 'Windows'
+        run: python -m unittest scripts/test_geometry_kernel_package.py scripts/test_check.py scripts/test_mesh_kernel_identity.py scripts/test_mesh_solid_cli.py scripts/test_mesh_receipt.py

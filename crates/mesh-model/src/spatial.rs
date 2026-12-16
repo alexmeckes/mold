@@ -4,7 +4,7 @@
 use crate::{FaceId, ModelError, PolyMesh, VertexId};
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use num_traits::ToPrimitive;
+use num_traits::{Signed, ToPrimitive, Zero};
 use serde::{Deserialize, Serialize};
 pub const MAX_TRIANGLES: usize = 1_000_000;
 pub const MAX_PAIRS: usize = 2_000_000;
@@ -68,22 +68,40 @@ impl Bounds {
             })
             .sum()
     }
-    fn ray(self, o: [f64; 3], d: [f64; 3], limit: f64) -> Option<f64> {
+    #[inline]
+    fn ray_inv(self, o: [f64; 3], d: [f64; 3], inv_d: [f64; 3], limit: f64) -> Option<f64> {
         let mut near = 0f64;
         let mut far = limit;
         for k in 0..3 {
-            if d[k] == 0. {
+            let (a, b) = if inv_d[k].is_finite() {
+                (
+                    (self.low[k] - o[k]) * inv_d[k],
+                    (self.high[k] - o[k]) * inv_d[k],
+                )
+            } else if d[k] == 0. {
                 if o[k] < self.low[k] || o[k] > self.high[k] {
                     return None;
                 }
+                continue;
             } else {
-                let a = (self.low[k] - o[k]) / d[k];
-                let b = (self.high[k] - o[k]) / d[k];
-                near = near.max(a.min(b));
-                far = far.min(a.max(b));
-                if near > far {
-                    return None;
-                }
+                ((self.low[k] - o[k]) / d[k], (self.high[k] - o[k]) / d[k])
+            };
+            let t_min = a.min(b);
+            let t_max = a.max(b);
+            let t_min_safe = if t_min > 0. {
+                t_min * (1.0 - 16.0 * f64::EPSILON)
+            } else {
+                t_min
+            };
+            let t_max_safe = if t_max > 0. {
+                t_max * (1.0 + 16.0 * f64::EPSILON)
+            } else {
+                t_max * (1.0 - 16.0 * f64::EPSILON)
+            };
+            near = near.max(t_min_safe);
+            far = far.min(t_max_safe);
+            if near > far {
+                return None;
             }
         }
         Some(near)
@@ -110,62 +128,34 @@ struct Node {
 pub struct SpatialIndex {
     triangles: Vec<Triangle>,
     order: Vec<usize>,
+    leaf_bounds: Vec<Bounds>,
     nodes: Vec<Node>,
     root: Option<usize>,
+    represented_exact: bool,
 }
 impl SpatialIndex {
-    pub fn new(mesh: &PolyMesh) -> Result<Self, ModelError> {
-        let estimate = mesh
-            .faces
-            .values()
-            .try_fold(0usize, |count, f| {
-                count
-                    .checked_add(f.vertices.len().saturating_sub(2))?
-                    .checked_add(f.hole_starts.len().checked_mul(2)?)
-            })
-            .ok_or_else(|| ModelError::Unsupported("spatial triangle count overflow".into()))?;
-        if estimate > MAX_TRIANGLES {
-            return Err(ModelError::Unsupported(
-                "spatial derived-triangle budget exceeds 1000000".into(),
-            ));
-        }
-        let derived = crate::validated_topology_triangulation(mesh)?;
-        if derived.mesh.triangles.len() > MAX_TRIANGLES {
-            return Err(ModelError::Unsupported(
-                "spatial derived-triangle budget exceeds 1000000".into(),
-            ));
-        }
-        let triangles = derived
-            .mesh
-            .triangles
-            .iter()
-            .enumerate()
-            .map(|(i, t)| {
-                let raw = t.map(|v| derived.mesh.positions[v as usize]);
-                let p = raw.map(|p| p.map(f64::from));
-                Triangle {
-                    p,
-                    raw,
-                    vertices: t.map(|v| derived.vertex_ids[v as usize]),
-                    face: derived.triangle_faces[i],
-                    bounds: Bounds::triangle(p),
-                }
-            })
-            .collect::<Vec<_>>();
+    fn from_triangles(triangles: Vec<Triangle>, represented_exact: bool) -> Self {
         let mut order = (0..triangles.len()).collect::<Vec<_>>();
-        let mut nodes = Vec::new();
+        let mut nodes = Vec::with_capacity(triangles.len());
         let root = if order.is_empty() {
             None
         } else {
             let end = order.len();
             Some(build(&triangles, &mut order, &mut nodes, 0, end))
         };
-        Ok(Self {
+        let leaf_bounds = order.iter().map(|&i| triangles[i].bounds).collect();
+        Self {
             triangles,
             order,
+            leaf_bounds,
             nodes,
             root,
-        })
+            represented_exact,
+        }
+    }
+    pub fn new(mesh: &PolyMesh) -> Result<Self, ModelError> {
+        let triangles = validated_triangles_from_mesh(mesh)?;
+        Ok(Self::from_triangles(triangles, true))
     }
     pub fn triangle_count(&self) -> usize {
         self.triangles.len()
@@ -179,9 +169,30 @@ impl SpatialIndex {
         if audit_reuse::contains(self) {
             return Ok(Vec::new());
         }
+        let threads = std::thread::available_parallelism()
+            .map(std::num::NonZeroUsize::get)
+            .unwrap_or(1);
+        let (diagnostics, _pairs) = if self.triangles.len() >= 256 && threads >= 2 {
+            self.intersections_parallel(threads)?
+        } else {
+            self.intersections_serial()?
+        };
+        if diagnostics.is_empty() {
+            audit_reuse::remember(self);
+        }
+        Ok(diagnostics)
+    }
+    fn intersections_serial(&self) -> Result<(Vec<IntersectionDiagnostic>, usize), ModelError> {
+        let Some(root) = self.root else {
+            return Ok((Vec::new(), 0));
+        };
         let mut diagnostics = Vec::new();
-        self.visit_pairs(|a, b| {
-            if let Some(kind) = illegal_pair(&self.triangles[a], &self.triangles[b]) {
+        let pairs = self.visit_pairs_from((root, root), |a, b, _| {
+            if let Some(kind) = illegal_pair_with_exact(
+                &self.triangles[a],
+                &self.triangles[b],
+                self.represented_exact,
+            ) {
                 diagnostics.push(IntersectionDiagnostic {
                     faces: [self.triangles[a].face, self.triangles[b].face],
                     triangles: [a, b],
@@ -191,10 +202,171 @@ impl SpatialIndex {
             diagnostics.len() >= MAX_DIAGNOSTICS
         })?;
         diagnostics.sort_by_key(|d| d.triangles);
-        if diagnostics.is_empty() {
-            audit_reuse::remember(self);
+        Ok((diagnostics, pairs))
+    }
+    fn expand_pair_frontier(&self, root: usize, target: usize) -> Vec<(usize, usize)> {
+        let mut frontier = vec![(root, root)];
+        while frontier.len() < target {
+            let mut next = Vec::with_capacity(frontier.len() * 2);
+            let mut expanded_any = false;
+            for (a, b) in frontier {
+                let na = &self.nodes[a];
+                let nb = &self.nodes[b];
+                if !na.bounds.overlaps(nb.bounds) {
+                    continue;
+                }
+                match (na.kind, nb.kind) {
+                    (NodeKind::Leaf { .. }, NodeKind::Leaf { .. }) => {
+                        next.push((a, b));
+                    }
+                    (NodeKind::Branch { left, right }, _) if a == b => {
+                        next.push((left, left));
+                        next.push((left, right));
+                        next.push((right, right));
+                        expanded_any = true;
+                    }
+                    (NodeKind::Branch { left, right }, _) => {
+                        next.push((left, b));
+                        next.push((right, b));
+                        expanded_any = true;
+                    }
+                    (_, NodeKind::Branch { left, right }) => {
+                        next.push((a, left));
+                        next.push((a, right));
+                        expanded_any = true;
+                    }
+                }
+            }
+            frontier = next;
+            if !expanded_any || frontier.is_empty() {
+                break;
+            }
         }
-        Ok(diagnostics)
+        frontier
+    }
+    fn intersections_parallel(
+        &self,
+        threads: usize,
+    ) -> Result<(Vec<IntersectionDiagnostic>, usize), ModelError> {
+        let Some(root) = self.root else {
+            return Ok((Vec::new(), 0));
+        };
+        let worker_count = threads.max(1);
+        let frontier = self.expand_pair_frontier(root, (worker_count * 4).max(8));
+        if frontier.len() <= 1 || worker_count <= 1 {
+            return self.intersections_serial();
+        }
+        let active_workers = worker_count.min(frontier.len());
+        struct TaskOutcome {
+            pairs: usize,
+            error: Option<ModelError>,
+            diagnostics: Vec<(usize, IntersectionDiagnostic)>,
+        }
+        let next_task = std::sync::atomic::AtomicUsize::new(0);
+        let stop_after = std::sync::atomic::AtomicUsize::new(usize::MAX);
+        let frontier_ref = &frontier;
+        let next_task_ref = &next_task;
+        let stop_after_ref = &stop_after;
+
+        let per_worker: Vec<Vec<(usize, TaskOutcome)>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..active_workers)
+                .map(|_| {
+                    scope.spawn(move || {
+                        let mut local = Vec::new();
+                        loop {
+                            let idx =
+                                next_task_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if idx >= frontier_ref.len()
+                                || idx > stop_after_ref.load(std::sync::atomic::Ordering::Relaxed)
+                            {
+                                break;
+                            }
+                            let mut diagnostics = Vec::new();
+                            let visit_result =
+                                self.visit_pairs_from(frontier_ref[idx], |a, b, local_pairs| {
+                                    if let Some(kind) = illegal_pair_with_exact(
+                                        &self.triangles[a],
+                                        &self.triangles[b],
+                                        self.represented_exact,
+                                    ) {
+                                        diagnostics.push((
+                                            local_pairs,
+                                            IntersectionDiagnostic {
+                                                faces: [
+                                                    self.triangles[a].face,
+                                                    self.triangles[b].face,
+                                                ],
+                                                triangles: [a, b],
+                                                kind,
+                                            },
+                                        ));
+                                    }
+                                    diagnostics.len() >= MAX_DIAGNOSTICS
+                                });
+                            let (pairs, error) = match visit_result {
+                                Ok(pairs) => (pairs, None),
+                                Err(err) => (MAX_PAIRS, Some(err)),
+                            };
+                            if error.is_some() || diagnostics.len() >= MAX_DIAGNOSTICS {
+                                stop_after_ref.fetch_min(idx, std::sync::atomic::Ordering::Relaxed);
+                            }
+                            local.push((
+                                idx,
+                                TaskOutcome {
+                                    pairs,
+                                    error,
+                                    diagnostics,
+                                },
+                            ));
+                        }
+                        local
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().expect("spatial intersection worker panicked"))
+                .collect()
+        });
+
+        let mut ordered: Vec<Option<TaskOutcome>> = (0..frontier.len()).map(|_| None).collect();
+        for batch in per_worker {
+            for (idx, outcome) in batch {
+                ordered[idx] = Some(outcome);
+            }
+        }
+
+        let mut total_pairs = 0usize;
+        let mut diagnostics = Vec::new();
+        for maybe_outcome in ordered {
+            let Some(outcome) = maybe_outcome else {
+                break;
+            };
+            let remaining_budget = MAX_PAIRS.saturating_sub(total_pairs);
+            for (local_pairs, diag) in outcome.diagnostics {
+                if local_pairs > remaining_budget {
+                    return Err(ModelError::Unsupported(
+                        "spatial overlap candidate budget exceeds 2000000".into(),
+                    ));
+                }
+                diagnostics.push(diag);
+                if diagnostics.len() >= MAX_DIAGNOSTICS {
+                    diagnostics.sort_by_key(|d| d.triangles);
+                    return Ok((diagnostics, total_pairs + local_pairs));
+                }
+            }
+            if let Some(err) = outcome.error {
+                return Err(err);
+            }
+            if outcome.pairs > remaining_budget {
+                return Err(ModelError::Unsupported(
+                    "spatial overlap candidate budget exceeds 2000000".into(),
+                ));
+            }
+            total_pairs += outcome.pairs;
+        }
+        diagnostics.sort_by_key(|d| d.triangles);
+        Ok((diagnostics, total_pairs))
     }
     /// Exact broadphase candidates, including touching boxes; IDs are global
     /// derived-triangle indices. Useful for independent brute-force verification.
@@ -211,7 +383,15 @@ impl SpatialIndex {
         let Some(root) = self.root else {
             return Ok(());
         };
-        let mut stack = vec![(root, root)];
+        self.visit_pairs_from((root, root), |a, b, _| visit(a, b))?;
+        Ok(())
+    }
+    fn visit_pairs_from(
+        &self,
+        initial: (usize, usize),
+        mut visit: impl FnMut(usize, usize, usize) -> bool,
+    ) -> Result<usize, ModelError> {
+        let mut stack = vec![initial];
         let mut pairs = 0usize;
         while let Some((a, b)) = stack.pop() {
             let na = &self.nodes[a];
@@ -222,23 +402,22 @@ impl SpatialIndex {
             match (na.kind, nb.kind) {
                 (NodeKind::Leaf { start: sa, end: ea }, NodeKind::Leaf { start: sb, end: eb }) => {
                     for ia in sa..ea {
-                        for ib in sb..eb {
-                            if a == b && ib <= ia {
+                        let ba = self.leaf_bounds[ia];
+                        let start_b = if a == b { ia + 1 } else { sb };
+                        for ib in start_b..eb {
+                            if !ba.overlaps(self.leaf_bounds[ib]) {
                                 continue;
                             }
                             let x = self.order[ia];
                             let y = self.order[ib];
-                            if !self.triangles[x].bounds.overlaps(self.triangles[y].bounds) {
-                                continue;
-                            }
                             pairs += 1;
                             if pairs > MAX_PAIRS {
                                 return Err(ModelError::Unsupported(
                                     "spatial overlap candidate budget exceeds 2000000".into(),
                                 ));
                             }
-                            if visit(x.min(y), x.max(y)) {
-                                return Ok(());
+                            if visit(x.min(y), x.max(y), pairs) {
+                                return Ok(pairs);
                             }
                         }
                     }
@@ -258,7 +437,7 @@ impl SpatialIndex {
                 }
             }
         }
-        Ok(())
+        Ok(pairs)
     }
     pub fn ray_cast(
         &self,
@@ -279,16 +458,30 @@ impl SpatialIndex {
         let Some(root) = self.root else {
             return Ok(None);
         };
-        let mut stack = vec![root];
+        let inv_dir = [1.0 / d[0], 1.0 / d[1], 1.0 / d[2]];
+        let Some(root_t) = self.nodes[root]
+            .bounds
+            .ray_inv(origin, d, inv_dir, f64::INFINITY)
+        else {
+            return Ok(None);
+        };
+        let mut stack = TraversalStack::new(root, root_t);
         let mut best: Option<SurfaceHit> = None;
-        while let Some(node) = stack.pop() {
-            let limit = best.as_ref().map_or(f64::INFINITY, |h| h.distance);
-            if self.nodes[node].bounds.ray(origin, d, limit).is_none() {
+        let mut limit = f64::INFINITY;
+        while let Some((node, entry)) = stack.pop() {
+            if entry > limit {
                 continue;
             }
             match self.nodes[node].kind {
                 NodeKind::Leaf { start, end } => {
-                    for &i in &self.order[start..end] {
+                    for idx in start..end {
+                        if self.leaf_bounds[idx]
+                            .ray_inv(origin, d, inv_dir, limit)
+                            .is_none()
+                        {
+                            continue;
+                        }
+                        let i = self.order[idx];
                         if let Some(distance) = ray_triangle(self.triangles[i].p, origin, d) {
                             let hit = SurfaceHit {
                                 face: self.triangles[i].face,
@@ -299,40 +492,81 @@ impl SpatialIndex {
                                 boundary_fallback: false,
                             };
                             if better(&hit, best.as_ref()) {
+                                limit = hit.distance;
                                 best = Some(hit);
                             }
                         }
                     }
                 }
                 NodeKind::Branch { left, right } => {
-                    let l = self.nodes[left].bounds.ray(origin, d, limit);
-                    let r = self.nodes[right].bounds.ray(origin, d, limit);
+                    let l = self.nodes[left].bounds.ray_inv(origin, d, inv_dir, limit);
+                    let r = self.nodes[right].bounds.ray_inv(origin, d, inv_dir, limit);
                     push_ordered(&mut stack, left, right, l, r);
                 }
             }
         }
         Ok(best)
     }
+    pub fn ray_cast_batch(
+        &self,
+        rays: &[([f64; 3], [f64; 3])],
+    ) -> Result<Vec<Option<SurfaceHit>>, ModelError> {
+        let threads = std::thread::available_parallelism()
+            .map(std::num::NonZeroUsize::get)
+            .unwrap_or(1);
+        if rays.len() < 64 || threads < 2 {
+            return rays.iter().map(|&(o, d)| self.ray_cast(o, d)).collect();
+        }
+        let worker_count = threads.min(rays.len().div_ceil(32)).max(1);
+        let chunk_size = rays.len().div_ceil(worker_count);
+        let chunk_results: Vec<Result<Vec<Option<SurfaceHit>>, ModelError>> =
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = rays
+                    .chunks(chunk_size)
+                    .map(|chunk| {
+                        scope.spawn(move || {
+                            chunk
+                                .iter()
+                                .map(|&(o, d)| self.ray_cast(o, d))
+                                .collect::<Result<Vec<_>, _>>()
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("spatial ray_cast_batch worker panicked"))
+                    .collect()
+            });
+        let mut out = Vec::with_capacity(rays.len());
+        for chunk in chunk_results {
+            out.extend(chunk?);
+        }
+        Ok(out)
+    }
     pub fn nearest(&self, point: [f64; 3]) -> Result<Option<SurfaceHit>, ModelError> {
         query_point(point)?;
         let Some(root) = self.root else {
             return Ok(None);
         };
-        let mut stack = vec![root];
+        let root_d2 = self.nodes[root].bounds.distance2(point);
+        let mut stack = TraversalStack::new(root, root_d2);
         let mut best: Option<SurfaceHit> = None;
-        while let Some(node) = stack.pop() {
-            let limit = best
-                .as_ref()
-                .map_or(f64::INFINITY, |h| h.distance * h.distance);
-            if self.nodes[node].bounds.distance2(point) > limit {
+        let mut limit = f64::INFINITY;
+        while let Some((node, dist2)) = stack.pop() {
+            if dist2 > limit {
                 continue;
             }
             match self.nodes[node].kind {
                 NodeKind::Leaf { start, end } => {
-                    for &i in &self.order[start..end] {
+                    for idx in start..end {
+                        if self.leaf_bounds[idx].distance2(point) > limit {
+                            continue;
+                        }
+                        let i = self.order[idx];
                         let (closest, boundary_fallback) =
                             nearest_triangle(self.triangles[i].p, point);
-                        let distance = dot(sub(closest, point), sub(closest, point)).sqrt();
+                        let d2 = dot(sub(closest, point), sub(closest, point));
+                        let distance = d2.sqrt();
                         let hit = SurfaceHit {
                             face: self.triangles[i].face,
                             triangle: i,
@@ -342,21 +576,105 @@ impl SpatialIndex {
                             boundary_fallback,
                         };
                         if better(&hit, best.as_ref()) {
+                            limit = if d2 == 0. {
+                                0.
+                            } else {
+                                d2 * (1.0 + 4.0 * f64::EPSILON)
+                            };
                             best = Some(hit);
                         }
                     }
                 }
-                NodeKind::Branch { left, right } => push_ordered(
-                    &mut stack,
-                    left,
-                    right,
-                    Some(self.nodes[left].bounds.distance2(point)),
-                    Some(self.nodes[right].bounds.distance2(point)),
-                ),
+                NodeKind::Branch { left, right } => {
+                    let ld = self.nodes[left].bounds.distance2(point);
+                    let rd = self.nodes[right].bounds.distance2(point);
+                    push_ordered(
+                        &mut stack,
+                        left,
+                        right,
+                        (ld <= limit).then_some(ld),
+                        (rd <= limit).then_some(rd),
+                    );
+                }
             }
         }
         Ok(best)
     }
+    pub fn nearest_batch(
+        &self,
+        points: &[[f64; 3]],
+    ) -> Result<Vec<Option<SurfaceHit>>, ModelError> {
+        let threads = std::thread::available_parallelism()
+            .map(std::num::NonZeroUsize::get)
+            .unwrap_or(1);
+        if points.len() < 64 || threads < 2 {
+            return points.iter().map(|&p| self.nearest(p)).collect();
+        }
+        let worker_count = threads.min(points.len().div_ceil(32)).max(1);
+        let chunk_size = points.len().div_ceil(worker_count);
+        let chunk_results: Vec<Result<Vec<Option<SurfaceHit>>, ModelError>> =
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = points
+                    .chunks(chunk_size)
+                    .map(|chunk| {
+                        scope.spawn(move || {
+                            chunk
+                                .iter()
+                                .map(|&p| self.nearest(p))
+                                .collect::<Result<Vec<_>, _>>()
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("spatial nearest_batch worker panicked"))
+                    .collect()
+            });
+        let mut out = Vec::with_capacity(points.len());
+        for chunk in chunk_results {
+            out.extend(chunk?);
+        }
+        Ok(out)
+    }
+}
+fn validated_triangles_from_mesh(mesh: &PolyMesh) -> Result<Vec<Triangle>, ModelError> {
+    let estimate = mesh
+        .faces
+        .values()
+        .try_fold(0usize, |count, f| {
+            count
+                .checked_add(f.vertices.len().saturating_sub(2))?
+                .checked_add(f.hole_starts.len().checked_mul(2)?)
+        })
+        .ok_or_else(|| ModelError::Unsupported("spatial triangle count overflow".into()))?;
+    if estimate > MAX_TRIANGLES {
+        return Err(ModelError::Unsupported(
+            "spatial derived-triangle budget exceeds 1000000".into(),
+        ));
+    }
+    let derived = crate::validated_topology_triangulation(mesh)?;
+    if derived.mesh.triangles.len() > MAX_TRIANGLES {
+        return Err(ModelError::Unsupported(
+            "spatial derived-triangle budget exceeds 1000000".into(),
+        ));
+    }
+    Ok(derived
+        .mesh
+        .triangles
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let raw = t.map(|v| derived.mesh.positions[v as usize]);
+            let p = raw.map(|p| p.map(f64::from));
+            Triangle {
+                p,
+                raw,
+                vertices: t.map(|v| derived.vertex_ids[v as usize]),
+                face: derived.triangle_faces[i],
+                bounds: Bounds::triangle(p),
+            }
+        })
+        .collect())
 }
 fn query_point(p: [f64; 3]) -> Result<(), ModelError> {
     if p.iter()
@@ -375,19 +693,63 @@ fn better(hit: &SurfaceHit, best: Option<&SurfaceHit>) -> bool {
             || (hit.distance == old.distance && (hit.face, hit.triangle) < (old.face, old.triangle))
     })
 }
-fn push_ordered(stack: &mut Vec<usize>, left: usize, right: usize, l: Option<f64>, r: Option<f64>) {
+struct TraversalStack {
+    inline: [(usize, f64); 64],
+    inline_len: usize,
+    overflow: Vec<(usize, f64)>,
+}
+impl TraversalStack {
+    #[inline]
+    fn new(root: usize, dist: f64) -> Self {
+        let mut inline = [(0usize, 0.0f64); 64];
+        inline[0] = (root, dist);
+        Self {
+            inline,
+            inline_len: 1,
+            overflow: Vec::new(),
+        }
+    }
+    #[inline]
+    fn push(&mut self, item: (usize, f64)) {
+        if self.inline_len < self.inline.len() {
+            self.inline[self.inline_len] = item;
+            self.inline_len += 1;
+        } else {
+            self.overflow.push(item);
+        }
+    }
+    #[inline]
+    fn pop(&mut self) -> Option<(usize, f64)> {
+        if let Some(item) = self.overflow.pop() {
+            Some(item)
+        } else if self.inline_len > 0 {
+            self.inline_len -= 1;
+            Some(self.inline[self.inline_len])
+        } else {
+            None
+        }
+    }
+}
+#[inline]
+fn push_ordered(
+    stack: &mut TraversalStack,
+    left: usize,
+    right: usize,
+    l: Option<f64>,
+    r: Option<f64>,
+) {
     match (l, r) {
         (Some(a), Some(b)) if a <= b => {
-            stack.push(right);
-            stack.push(left);
+            stack.push((right, b));
+            stack.push((left, a));
         }
-        (Some(_), Some(_)) => {
-            stack.push(left);
-            stack.push(right);
+        (Some(a), Some(b)) => {
+            stack.push((left, a));
+            stack.push((right, b));
         }
-        (Some(_), None) => stack.push(left),
-        (None, Some(_)) => stack.push(right),
-        _ => {}
+        (Some(a), None) => stack.push((left, a)),
+        (None, Some(b)) => stack.push((right, b)),
+        (None, None) => {}
     }
 }
 fn build(
@@ -415,12 +777,13 @@ fn build(
                     .then_with(|| b.cmp(&a))
             })
             .unwrap();
-        order[start..end].sort_by(|&a, &b| {
+        let mid_offset = (end - start) / 2;
+        order[start..end].select_nth_unstable_by(mid_offset, |&a, &b| {
             let a_center = (triangles[a].bounds.low[axis] + triangles[a].bounds.high[axis]) * 0.5;
             let b_center = (triangles[b].bounds.low[axis] + triangles[b].bounds.high[axis]) * 0.5;
             a_center.total_cmp(&b_center).then(a.cmp(&b))
         });
-        let mid = start + (end - start) / 2;
+        let mid = start + mid_offset;
         let left = build(triangles, order, nodes, start, mid);
         let right = build(triangles, order, nodes, mid, end);
         nodes[node].kind = NodeKind::Branch { left, right };
@@ -542,20 +905,48 @@ fn dyadic(v: f32) -> BigInt {
 }
 /// All six triangle vertices use the same unit. Removing powers of two shared
 /// by every coordinate preserves incidence, orientation and rational witnesses.
+#[cfg(test)]
 fn contact_unit_shift(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> u32 {
-    a.iter()
-        .chain(b)
-        .flatten()
-        .copied()
-        .filter(|&v| v != 0.)
-        .map(|v| ((v.to_bits() >> 23) & 255).saturating_sub(1))
-        .min()
-        .unwrap_or(0)
+    contact_unit_and_max_shift(a, b).0
+}
+
+fn contact_unit_and_max_shift(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> (u32, u32) {
+    let mut min_exp = u32::MAX;
+    let mut max_exp = 0u32;
+    for &v in a.iter().chain(b).flatten() {
+        if v != 0. {
+            let exp = ((v.to_bits() >> 23) & 255).saturating_sub(1);
+            min_exp = min_exp.min(exp);
+            max_exp = max_exp.max(exp);
+        }
+    }
+    if min_exp == u32::MAX {
+        (0, 0)
+    } else {
+        (min_exp, max_exp - min_exp)
+    }
+}
+
+fn contact_coordinate_i128(value: f32, unit_shift: u32) -> i128 {
+    if value == 0. {
+        return 0;
+    }
+    let bits = value.to_bits();
+    let exponent = (bits >> 23) & 255;
+    let fraction = bits & 0x7fffff;
+    let significand = if exponent == 0 {
+        fraction
+    } else {
+        fraction | 0x800000
+    };
+    let shift = exponent.saturating_sub(1) - unit_shift;
+    let integer = (significand as i128) << shift;
+    if bits >> 31 != 0 { -integer } else { integer }
 }
 
 fn contact_coordinate(value: f32, unit_shift: u32) -> BigInt {
     if value == 0. {
-        return BigInt::from(0);
+        return BigInt::zero();
     }
     let bits = value.to_bits();
     let exponent = (bits >> 23) & 255;
@@ -613,7 +1004,7 @@ fn point_segment_squared64(p: &IPoint, a: &IPoint, b: &IPoint) -> BigRational {
     let w = isub(p, a);
     let denominator = idot(&e, &e);
     let projection = idot(&w, &e);
-    if projection <= BigInt::from(0) || zero(&denominator) {
+    if !projection.is_positive() || zero(&denominator) {
         return BigRational::new(idot(&w, &w), BigInt::from(1) << 2148usize);
     }
     if projection >= denominator {
@@ -637,10 +1028,11 @@ pub(crate) fn point_triangle_distance64(t: [[f64; 3]; 3], p: [f64; 3]) -> Option
         return None;
     }
     let projected_inside = (0..3).all(|k| {
-        idot(
+        !idot(
             &icross(&isub(&t[(k + 1) % 3], &t[k]), &isub(&p, &t[k])),
             &normal,
-        ) >= BigInt::from(0)
+        )
+        .is_negative()
     });
     let squared = if projected_inside {
         let height = idot(&normal, &isub(&p, &t[0]));
@@ -674,7 +1066,7 @@ pub(crate) fn segment_distance64(
     }
     let s = idot(&icross(&v, &w), &normal);
     let t = idot(&icross(&u, &w), &normal);
-    if s < BigInt::from(0) || t < BigInt::from(0) || s > denominator || t > denominator {
+    if s.is_negative() || t.is_negative() || s > denominator || t > denominator {
         return (f64::INFINITY, false);
     }
     let delta = std::array::from_fn(|k| &w[k] * &denominator + &s * &u[k] - &t * &v[k]);
@@ -699,7 +1091,6 @@ pub(crate) fn inside64(
         .iter()
         .map(|t| t.map(|p| p.map(dyadic64)))
         .collect::<Vec<_>>();
-    let zero = BigInt::from(0);
     for k in 1..=16i32 {
         let d = [BigInt::from(1), BigInt::from(k), BigInt::from(k * k + 1)];
         let mut crossings = 0;
@@ -715,8 +1106,8 @@ pub(crate) fn inside64(
             let h = icross(&d, &e2);
             let dot = |a: &IPoint, b: &IPoint| (0..3).map(|i| &a[i] * &b[i]).sum::<BigInt>();
             let mut det = dot(&e1, &h);
-            if det == zero {
-                if dot(&s, &icross(&e1, &e2)) == zero {
+            if det.is_zero() {
+                if dot(&s, &icross(&e1, &e2)).is_zero() {
                     ambiguous = true;
                     break;
                 }
@@ -726,16 +1117,16 @@ pub(crate) fn inside64(
             let mut u = dot(&s, &h);
             let mut v = dot(&d, &q);
             let mut t = dot(&e2, &q);
-            if det < zero {
+            if det.is_negative() {
                 det = -det;
                 u = -u;
                 v = -v;
                 t = -t;
             }
-            if t < zero || u < zero || v < zero || &u + &v > det {
+            if t.is_negative() || u.is_negative() || v.is_negative() || &u + &v > det {
                 continue;
             }
-            if t == zero || u == zero || v == zero || &u + &v == det {
+            if t.is_zero() || u.is_zero() || v.is_zero() || &u + &v == det {
                 ambiguous = true;
                 break;
             }
@@ -778,7 +1169,7 @@ impl RationalPoint {
     }
 }
 fn zero(v: &BigInt) -> bool {
-    *v == BigInt::from(0)
+    v.is_zero()
 }
 #[cfg(test)]
 fn axes(t: &[IPoint; 3]) -> [usize; 2] {
@@ -801,7 +1192,7 @@ fn inside(t: &[IPoint; 3], p: &RationalPoint) -> bool {
     let sign = orient2(&t[0], &t[1], &RationalPoint::integer(&t[2]), ax);
     (0..3).all(|k| {
         let s = orient2(&t[k], &t[(k + 1) % 3], p, ax);
-        zero(&s) || (s > BigInt::from(0)) == (sign > BigInt::from(0))
+        s.is_zero() || s.is_positive() == sign.is_positive()
     })
 }
 fn same_point(p: &RationalPoint, v: &IPoint) -> bool {
@@ -829,7 +1220,7 @@ fn allowed(p: &RationalPoint, shared: &[IPoint]) -> bool {
 fn segment_plane(p: &IPoint, q: &IPoint, sp: &BigInt, sq: &BigInt) -> RationalPoint {
     let mut d = sq - sp;
     let mut n = std::array::from_fn(|k| sq * &p[k] - sp * &q[k]);
-    if d < BigInt::from(0) {
+    if d.is_negative() {
         d = -d;
         n = n.map(|x| -x);
     }
@@ -855,12 +1246,12 @@ fn segments(p: &IPoint, q: &IPoint, a: &IPoint, b: &IPoint, ax: [usize; 2]) -> V
     }
     let mut t = cross2(&ap, &s, ax);
     let mut u = cross2(&ap, &r, ax);
-    if d < BigInt::from(0) {
+    if d.is_negative() {
         d = -d;
         t = -t;
         u = -u;
     }
-    if t < BigInt::from(0) || t > d || u < BigInt::from(0) || u > d {
+    if t.is_negative() || t > d || u.is_negative() || u > d {
         return vec![];
     }
     vec![RationalPoint {
@@ -868,18 +1259,328 @@ fn segments(p: &IPoint, q: &IPoint, a: &IPoint, b: &IPoint, ax: [usize; 2]) -> V
         d,
     }]
 }
+type I128Point = [i128; 3];
+#[derive(Clone, Copy)]
+struct I128RationalPoint {
+    n: I128Point,
+    d: i128,
+}
+impl I128RationalPoint {
+    fn integer(p: I128Point) -> Self {
+        Self { n: p, d: 1 }
+    }
+}
+fn isub128(a: I128Point, b: I128Point) -> Option<I128Point> {
+    Some([
+        a[0].checked_sub(b[0])?,
+        a[1].checked_sub(b[1])?,
+        a[2].checked_sub(b[2])?,
+    ])
+}
+fn icross128(a: I128Point, b: I128Point) -> Option<I128Point> {
+    Some([
+        a[1].checked_mul(b[2])?
+            .checked_sub(a[2].checked_mul(b[1])?)?,
+        a[2].checked_mul(b[0])?
+            .checked_sub(a[0].checked_mul(b[2])?)?,
+        a[0].checked_mul(b[1])?
+            .checked_sub(a[1].checked_mul(b[0])?)?,
+    ])
+}
+fn idot128(a: I128Point, b: I128Point) -> Option<i128> {
+    a[0].checked_mul(b[0])?
+        .checked_add(a[1].checked_mul(b[1])?)?
+        .checked_add(a[2].checked_mul(b[2])?)
+}
+fn cross2_128(a: I128Point, b: I128Point, ax: [usize; 2]) -> Option<i128> {
+    a[ax[0]]
+        .checked_mul(b[ax[1]])?
+        .checked_sub(a[ax[1]].checked_mul(b[ax[0]])?)
+}
+fn orient2_128(a: I128Point, b: I128Point, c: I128RationalPoint, axes: [usize; 2]) -> Option<i128> {
+    let [x, y] = axes;
+    let dx = b[x].checked_sub(a[x])?;
+    let dy = b[y].checked_sub(a[y])?;
+    let cy = c.n[y].checked_sub(a[y].checked_mul(c.d)?)?;
+    let cx = c.n[x].checked_sub(a[x].checked_mul(c.d)?)?;
+    dx.checked_mul(cy)?.checked_sub(dy.checked_mul(cx)?)
+}
+fn same_point_128(p: I128RationalPoint, v: I128Point) -> Option<bool> {
+    for (k, &vk) in v.iter().enumerate() {
+        if p.n[k] != vk.checked_mul(p.d)? {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+fn on_segment_128(p: I128RationalPoint, a: I128Point, b: I128Point) -> Option<bool> {
+    let d = isub128(b, a)?;
+    let r = [
+        p.n[0].checked_sub(a[0].checked_mul(p.d)?)?,
+        p.n[1].checked_sub(a[1].checked_mul(p.d)?)?,
+        p.n[2].checked_sub(a[2].checked_mul(p.d)?)?,
+    ];
+    let c = icross128(d, r)?;
+    if c[0] != 0 || c[1] != 0 || c[2] != 0 {
+        return Some(false);
+    }
+    for k in 0..3 {
+        let x = a[k].checked_mul(p.d)?;
+        let y = b[k].checked_mul(p.d)?;
+        if p.n[k] < x.min(y) || p.n[k] > x.max(y) {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+fn allowed_128(p: I128RationalPoint, shared: &[I128Point]) -> Option<bool> {
+    match shared {
+        [] => Some(false),
+        [v] => same_point_128(p, *v),
+        [a, b] => on_segment_128(p, *a, *b),
+        _ => Some(false),
+    }
+}
+fn segment_plane_128(p: I128Point, q: I128Point, sp: i128, sq: i128) -> Option<I128RationalPoint> {
+    let mut d = sq.checked_sub(sp)?;
+    let mut n = [
+        sq.checked_mul(p[0])?.checked_sub(sp.checked_mul(q[0])?)?,
+        sq.checked_mul(p[1])?.checked_sub(sp.checked_mul(q[1])?)?,
+        sq.checked_mul(p[2])?.checked_sub(sp.checked_mul(q[2])?)?,
+    ];
+    if d < 0 {
+        d = d.checked_neg()?;
+        n = [
+            n[0].checked_neg()?,
+            n[1].checked_neg()?,
+            n[2].checked_neg()?,
+        ];
+    }
+    Some(I128RationalPoint { n, d })
+}
+fn segments_128(
+    p: I128Point,
+    q: I128Point,
+    a: I128Point,
+    b: I128Point,
+    ax: [usize; 2],
+) -> Option<([I128RationalPoint; 4], usize)> {
+    let r = isub128(q, p)?;
+    let s = isub128(b, a)?;
+    let ap = isub128(a, p)?;
+    let mut d = cross2_128(r, s, ax)?;
+    let mut out = [I128RationalPoint::integer([0; 3]); 4];
+    let mut len = 0;
+    if d == 0 {
+        if cross2_128(ap, r, ax)? != 0 {
+            return Some((out, 0));
+        }
+        for pt in [p, q, a, b] {
+            let v = I128RationalPoint::integer(pt);
+            if on_segment_128(v, p, q)? && on_segment_128(v, a, b)? {
+                out[len] = v;
+                len += 1;
+            }
+        }
+        return Some((out, len));
+    }
+    let mut t = cross2_128(ap, s, ax)?;
+    let mut u = cross2_128(ap, r, ax)?;
+    if d < 0 {
+        d = d.checked_neg()?;
+        t = t.checked_neg()?;
+        u = u.checked_neg()?;
+    }
+    if t < 0 || t > d || u < 0 || u > d {
+        return Some((out, 0));
+    }
+    out[0] = I128RationalPoint {
+        n: [
+            p[0].checked_mul(d)?.checked_add(t.checked_mul(r[0])?)?,
+            p[1].checked_mul(d)?.checked_add(t.checked_mul(r[1])?)?,
+            p[2].checked_mul(d)?.checked_add(t.checked_mul(r[2])?)?,
+        ],
+        d,
+    };
+    Some((out, 1))
+}
+struct ContactPlane128 {
+    normal: I128Point,
+    axes: [usize; 2],
+    positive_orientation: bool,
+}
+impl ContactPlane128 {
+    fn new(t: &[I128Point; 3]) -> Option<Self> {
+        let normal = icross128(isub128(t[1], t[0])?, isub128(t[2], t[0])?)?;
+        let axis = if normal[0] != 0 {
+            0
+        } else if normal[1] != 0 {
+            1
+        } else {
+            2
+        };
+        let positive_orientation = normal[axis] > 0;
+        let axes = match axis {
+            0 => [1, 2],
+            1 => [2, 0],
+            _ => [0, 1],
+        };
+        Some(Self {
+            normal,
+            axes,
+            positive_orientation,
+        })
+    }
+    fn side(&self, origin: I128Point, p: I128Point) -> Option<i128> {
+        idot128(self.normal, isub128(p, origin)?)
+    }
+    fn contains(&self, t: &[I128Point; 3], p: I128RationalPoint) -> Option<bool> {
+        for k in 0..3 {
+            let s = orient2_128(t[k], t[(k + 1) % 3], p, self.axes)?;
+            if s != 0 && (s > 0) != self.positive_orientation {
+                return Some(false);
+            }
+        }
+        Some(true)
+    }
+}
+fn supported_shared_simplex_128(sides: &[i128; 3], shared: [bool; 3]) -> bool {
+    let mut sign = None;
+    for (&side, shared) in sides.iter().zip(shared) {
+        if side == 0 {
+            if !shared {
+                return false;
+            }
+        } else {
+            let positive = side > 0;
+            if sign.is_some_and(|s| s != positive) {
+                return false;
+            }
+            sign = Some(positive);
+        }
+    }
+    sign.is_some()
+}
+fn illegal_integer_pair_i128(
+    ta: &[I128Point; 3],
+    tb: &[I128Point; 3],
+    a_vertices: &[VertexId; 3],
+    b_vertices: &[VertexId; 3],
+    shared_masks: Option<([bool; 3], [bool; 3])>,
+) -> Option<Option<IntersectionKind>> {
+    let mut shared = [[0i128; 3]; 3];
+    let mut shared_len = 0usize;
+    for (k, id) in a_vertices.iter().enumerate() {
+        if b_vertices.contains(id) {
+            shared[shared_len] = ta[k];
+            shared_len += 1;
+        }
+    }
+    if shared_len == 3 {
+        return Some(Some(IntersectionKind::DuplicateTriangle));
+    }
+    let shared_slice = &shared[..shared_len];
+    let a_plane = ContactPlane128::new(ta)?;
+    let b_plane = ContactPlane128::new(tb)?;
+    let a_sides = [
+        b_plane.side(tb[0], ta[0])?,
+        b_plane.side(tb[0], ta[1])?,
+        b_plane.side(tb[0], ta[2])?,
+    ];
+    let a_nondeg = a_plane.normal.iter().any(|&v| v != 0);
+    let b_nondeg = b_plane.normal.iter().any(|&v| v != 0);
+    if let Some((a_shared, _)) = shared_masks
+        && a_nondeg
+        && b_nondeg
+        && supported_shared_simplex_128(&a_sides, a_shared)
+    {
+        return Some(None);
+    }
+    let b_sides = [
+        a_plane.side(ta[0], tb[0])?,
+        a_plane.side(ta[0], tb[1])?,
+        a_plane.side(ta[0], tb[2])?,
+    ];
+    if let Some((_, b_shared)) = shared_masks
+        && a_nondeg
+        && b_nondeg
+        && supported_shared_simplex_128(&b_sides, b_shared)
+    {
+        return Some(None);
+    }
+    let coplanar = b_sides.iter().all(|&s| s == 0);
+    for (first, second, sides, plane) in
+        [(ta, tb, &a_sides, &b_plane), (tb, ta, &b_sides, &a_plane)]
+    {
+        for (k, &pt) in first.iter().enumerate() {
+            if sides[k] == 0 {
+                let rp = I128RationalPoint::integer(pt);
+                if plane.contains(second, rp)? && !allowed_128(rp, shared_slice)? {
+                    return Some(Some(kind(coplanar, shared_len)));
+                }
+            }
+        }
+        for k in 0..3 {
+            let p = first[k];
+            let q = first[(k + 1) % 3];
+            let sp = sides[k];
+            let sq = sides[(k + 1) % 3];
+            if sp == 0 && sq == 0 {
+                for j in 0..3 {
+                    let (hits, len) =
+                        segments_128(p, q, second[j], second[(j + 1) % 3], plane.axes)?;
+                    for hit in &hits[..len] {
+                        if !allowed_128(*hit, shared_slice)? {
+                            return Some(Some(kind(coplanar, shared_len)));
+                        }
+                    }
+                }
+            } else if sp != 0 && sq != 0 && (sp > 0) != (sq > 0) {
+                let hit = segment_plane_128(p, q, sp, sq)?;
+                if plane.contains(second, hit)? && !allowed_128(hit, shared_slice)? {
+                    return Some(Some(kind(coplanar, shared_len)));
+                }
+            }
+        }
+    }
+    Some(None)
+}
 // Completeness: two triangles are convex. Their coplanar intersection's
 // extreme points are contained input vertices or edge/edge intersections;
 // a noncoplanar intersection's endpoints are edge/plane intersections (including
 // input vertices on the plane). We inspect all such witnesses exactly. The
 // allowed shared vertex/edge is convex too, so all witnesses lie in that simplex
 // iff the entire intersection does. No adjacency pair is skipped wholesale.
+#[cfg(test)]
 fn illegal_pair(a: &Triangle, b: &Triangle) -> Option<IntersectionKind> {
-    let shared = represented_shared_vertices(a, b);
+    illegal_pair_with_exact(a, b, false)
+}
+
+fn illegal_pair_with_exact(
+    a: &Triangle,
+    b: &Triangle,
+    represented_exact: bool,
+) -> Option<IntersectionKind> {
+    let shared = if represented_exact {
+        shared_identity_masks(&a.raw, &b.raw, &a.vertices, &b.vertices)
+    } else {
+        represented_shared_vertices(a, b)
+    };
     if shared.is_some_and(|masks| projected_separation(a, b, masks)) {
         return None;
     }
-    let unit_shift = contact_unit_shift(&a.raw, &b.raw);
+    let (unit_shift, max_shift) = contact_unit_and_max_shift(&a.raw, &b.raw);
+    if max_shift <= 15
+        && (represented_exact || a.raw.iter().chain(&b.raw).flatten().all(|v| v.is_finite()))
+    {
+        let coords = |p: [f32; 3]| p.map(|v| contact_coordinate_i128(v, unit_shift));
+        let ta = a.raw.map(coords);
+        let tb = b.raw.map(coords);
+        if let Some(result) = illegal_integer_pair_i128(&ta, &tb, &a.vertices, &b.vertices, shared)
+        {
+            return result;
+        }
+    }
     let coordinates = |p: [f32; 3]| p.map(|v| contact_coordinate(v, unit_shift));
     let ta = a.raw.map(coordinates);
     let tb = b.raw.map(coordinates);
@@ -1100,7 +1801,7 @@ impl ContactPlane {
         } else {
             2
         };
-        let positive_orientation = normal[axis] > BigInt::from(0);
+        let positive_orientation = normal[axis].is_positive();
         let axes = match axis {
             0 => [1, 2],
             1 => [2, 0],
@@ -1119,7 +1820,7 @@ impl ContactPlane {
     fn contains(&self, t: &[IPoint; 3], p: &RationalPoint) -> bool {
         (0..3).all(|k| {
             let s = orient2(&t[k], &t[(k + 1) % 3], p, self.axes);
-            zero(&s) || (s > BigInt::from(0)) == self.positive_orientation
+            s.is_zero() || s.is_positive() == self.positive_orientation
         })
     }
 }
@@ -1140,6 +1841,31 @@ fn illegal_integer_pair_impl(
     b_vertices: &[VertexId; 3],
     shared_masks: Option<([bool; 3], [bool; 3])>,
 ) -> Option<IntersectionKind> {
+    if ta.iter().chain(tb).flatten().all(|v| v.bits() <= 39) {
+        let mut a128 = [[0i128; 3]; 3];
+        let mut b128 = [[0i128; 3]; 3];
+        let mut ok = true;
+        for i in 0..3 {
+            for k in 0..3 {
+                if let (Some(va), Some(vb)) = (ta[i][k].to_i128(), tb[i][k].to_i128()) {
+                    a128[i][k] = va;
+                    b128[i][k] = vb;
+                } else {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                break;
+            }
+        }
+        if ok
+            && let Some(result) =
+                illegal_integer_pair_i128(&a128, &b128, a_vertices, b_vertices, shared_masks)
+        {
+            return result;
+        }
+    }
     let shared = a_vertices
         .iter()
         .enumerate()
@@ -1195,7 +1921,7 @@ fn illegal_integer_pair_impl(
                         }
                     }
                 }
-            } else if !zero(sp) && !zero(sq) && (sp > &BigInt::from(0)) != (sq > &BigInt::from(0)) {
+            } else if !zero(sp) && !zero(sq) && sp.is_positive() != sq.is_positive() {
                 let hit = segment_plane(p, q, sp, sq);
                 if plane.contains(second, &hit) && bad(&hit) {
                     return Some(kind(coplanar, shared.len()));
@@ -1209,12 +1935,12 @@ fn illegal_integer_pair_impl(
 fn supported_shared_simplex(sides: &[BigInt; 3], shared: [bool; 3]) -> bool {
     let mut sign = None;
     for (side, shared) in sides.iter().zip(shared) {
-        if zero(side) {
+        if side.is_zero() {
             if !shared {
                 return false;
             }
         } else {
-            let positive = side > &BigInt::from(0);
+            let positive = side.is_positive();
             if sign.is_some_and(|sign| sign != positive) {
                 return false;
             }
@@ -1334,7 +2060,11 @@ impl ValidatedContactSurface {
             // with the same bounds and allowed shared simplex. Continue visiting
             // every pair so traversal order and the broadphase budget stay exact.
             if !(unchanged[a] && unchanged[b])
-                && let Some(kind) = illegal_pair(&index.triangles[a], &index.triangles[b])
+                && let Some(kind) = illegal_pair_with_exact(
+                    &index.triangles[a],
+                    &index.triangles[b],
+                    index.represented_exact,
+                )
             {
                 diagnostics.push(IntersectionDiagnostic {
                     faces: [index.triangles[a].face, index.triangles[b].face],
@@ -1605,8 +2335,8 @@ pub(crate) fn reject_intersections_with_positions(
             ));
         }
     }
-    let mut index = SpatialIndex::new(mesh)?;
-    for triangle in &mut index.triangles {
+    let mut triangles = validated_triangles_from_mesh(mesh)?;
+    for triangle in &mut triangles {
         triangle.p = std::array::from_fn(|i| {
             positions
                 .get(&triangle.vertices[i])
@@ -1615,32 +2345,12 @@ pub(crate) fn reject_intersections_with_positions(
         });
         triangle.bounds = Bounds::triangle(triangle.p);
     }
-    index.nodes.clear();
-    index.root = if index.order.is_empty() {
-        None
-    } else {
-        let count = index.order.len();
-        Some(build(
-            &index.triangles,
-            &mut index.order,
-            &mut index.nodes,
-            0,
-            count,
-        ))
-    };
-    let precise = contact_triangles64(&index.triangles);
-    for triangle in &precise {
-        if icross(
-            &isub(&triangle[1], &triangle[0]),
-            &isub(&triangle[2], &triangle[0]),
-        )
-        .iter()
-        .all(zero)
-        {
-            return Err(invalid("ideal surface contains a degenerate triangle"));
-        }
-    }
-    check_binary64_pairs(&index, &precise, mesh.next_id)
+    let index = SpatialIndex::from_triangles(triangles, false);
+    check_binary64_surface(
+        &index,
+        "ideal surface contains a degenerate triangle",
+        mesh.next_id,
+    )
 }
 
 /// Exact bounded contact validation of canonical binary64 triangles. Geometry
@@ -1664,33 +2374,12 @@ pub(crate) fn reject_precise_triangles(
             bounds: Bounds::triangle(p),
         })
         .collect::<Vec<_>>();
-    let mut order = (0..triangles.len()).collect::<Vec<_>>();
-    let mut nodes = Vec::new();
-    let root = if order.is_empty() {
-        None
-    } else {
-        let n = order.len();
-        Some(build(&triangles, &mut order, &mut nodes, 0, n))
-    };
-    let index = SpatialIndex {
-        triangles,
-        order,
-        nodes,
-        root,
-    };
-    let precise = contact_triangles64(&index.triangles);
-    for triangle in &precise {
-        if icross(
-            &isub(&triangle[1], &triangle[0]),
-            &isub(&triangle[2], &triangle[0]),
-        )
-        .iter()
-        .all(zero)
-        {
-            return Err(invalid("precise surface contains a degenerate triangle"));
-        }
-    }
-    check_binary64_pairs(&index, &precise, mesh.next_id)
+    let index = SpatialIndex::from_triangles(triangles, false);
+    check_binary64_surface(
+        &index,
+        "precise surface contains a degenerate triangle",
+        mesh.next_id,
+    )
 }
 
 /// Finite coordinates with unbiased exponents in [-200, 200] (and zero).
@@ -1706,6 +2395,7 @@ fn projection_domain64(t: &Triangle) -> bool {
     })
 }
 
+#[cfg(test)]
 fn binary64_pair(
     a: &Triangle,
     b: &Triangle,
@@ -1720,25 +2410,67 @@ fn binary64_pair(
     illegal_integer_pair_impl(ta, tb, &a.vertices, &b.vertices, shared)
 }
 
-fn check_binary64_pairs(
+fn ensure_precise_triangle(
+    triangles: &[Triangle],
+    unit_shift: &mut Option<u64>,
+    precise: &mut [Option<[IPoint; 3]>],
+    idx: usize,
+) {
+    if precise[idx].is_none() {
+        let shift = *unit_shift.get_or_insert_with(|| {
+            common_dyadic_shift64(triangles.iter().flat_map(|t| t.p.iter().flatten()))
+        });
+        precise[idx] = Some(
+            triangles[idx]
+                .p
+                .map(|p| p.map(|v| scaled_dyadic64(v, shift))),
+        );
+    }
+}
+
+fn check_binary64_surface(
     index: &SpatialIndex,
-    precise: &[[IPoint; 3]],
+    degenerate_message: &str,
     candidate_next_id: u64,
 ) -> Result<(), ModelError> {
     // This guard is a property of the actual binary64 coordinates. A single
     // out-of-range ordinate keeps the full surface on the integer path.
     let filtered = index.triangles.iter().all(projection_domain64);
+    let mut unit_shift: Option<u64> = None;
+    let mut precise: Vec<Option<[IPoint; 3]>> = vec![None; index.triangles.len()];
+    for i in 0..index.triangles.len() {
+        if filtered && represented_nondegenerate(&index.triangles[i]) {
+            continue;
+        }
+        ensure_precise_triangle(&index.triangles, &mut unit_shift, &mut precise, i);
+        let triangle = precise[i].as_ref().unwrap();
+        if icross(
+            &isub(&triangle[1], &triangle[0]),
+            &isub(&triangle[2], &triangle[0]),
+        )
+        .iter()
+        .all(zero)
+        {
+            return Err(invalid(degenerate_message));
+        }
+    }
     let mut diagnostics = Vec::new();
     index.visit_pairs(|a, b| {
-        if let Some(kind) = binary64_pair(
-            &index.triangles[a],
-            &index.triangles[b],
-            &precise[a],
-            &precise[b],
-            filtered,
-        ) {
+        let tri_a = &index.triangles[a];
+        let tri_b = &index.triangles[b];
+        let shared = shared_identity_masks(&tri_a.p, &tri_b.p, &tri_a.vertices, &tri_b.vertices);
+        if filtered && shared.is_some_and(|masks| projected_separation(tri_a, tri_b, masks)) {
+            return false;
+        }
+        ensure_precise_triangle(&index.triangles, &mut unit_shift, &mut precise, a);
+        ensure_precise_triangle(&index.triangles, &mut unit_shift, &mut precise, b);
+        let ta = precise[a].as_ref().unwrap();
+        let tb = precise[b].as_ref().unwrap();
+        if let Some(kind) =
+            illegal_integer_pair_impl(ta, tb, &tri_a.vertices, &tri_b.vertices, shared)
+        {
             diagnostics.push(IntersectionDiagnostic {
-                faces: [index.triangles[a].face, index.triangles[b].face],
+                faces: [tri_a.face, tri_b.face],
                 triangles: [a, b],
                 kind,
             });
@@ -1759,6 +2491,7 @@ fn check_binary64_pairs(
 /// Both contact validators prepare their triangles once, so every pair must
 /// use a common unit. All nonzero coordinates are exact multiples of this
 /// power of two. Incidence and degeneracy depend only on signs and equality.
+#[cfg(test)]
 fn contact_triangles64(triangles: &[Triangle]) -> Vec<[IPoint; 3]> {
     let shift = common_dyadic_shift64(triangles.iter().flat_map(|t| t.p.iter().flatten()));
     triangles
@@ -1779,7 +2512,7 @@ pub(crate) fn common_dyadic_shift64<'a>(values: impl Iterator<Item = &'a f64>) -
 
 pub(crate) fn scaled_dyadic64(value: f64, unit_shift: u64) -> BigInt {
     if value == 0. {
-        return BigInt::from(0);
+        return BigInt::zero();
     }
     let bits = value.to_bits();
     let exponent = (bits >> 52) & 2047;
@@ -2587,5 +3320,261 @@ mod pair_preparation_tests {
             }
         }
         None
+    }
+
+    fn grid_mesh(cols: usize, rows: usize, z_offset: f32, shift_x: f32) -> PolyMesh {
+        let mut mesh = PolyMesh::default();
+        let mut verts = Vec::with_capacity((cols + 1) * (rows + 1));
+        for y in 0..=rows {
+            for x in 0..=cols {
+                let id =
+                    crate::add_vertex(&mut mesh, [x as f32 + shift_x, y as f32, z_offset]).unwrap();
+                verts.push(id);
+            }
+        }
+        let stride = cols + 1;
+        for y in 0..rows {
+            for x in 0..cols {
+                let v00 = verts[y * stride + x];
+                let v10 = verts[y * stride + x + 1];
+                let v11 = verts[(y + 1) * stride + x + 1];
+                let v01 = verts[(y + 1) * stride + x];
+                crate::add_face(
+                    &mut mesh,
+                    vec![v00, v10, v11],
+                    vec![[0., 0.], [1., 0.], [1., 1.]],
+                    0,
+                )
+                .unwrap();
+                crate::add_face(
+                    &mut mesh,
+                    vec![v00, v11, v01],
+                    vec![[0., 0.], [1., 1.], [0., 1.]],
+                    0,
+                )
+                .unwrap();
+            }
+        }
+        crate::rebuild_edges(&mut mesh).unwrap();
+        mesh
+    }
+
+    #[test]
+    fn parallel_intersections_match_serial_on_clean_and_intersecting_high_triangle_meshes() {
+        // Clean mesh: 18x18 grid = 648 triangles (>= 512).
+        let clean = grid_mesh(18, 18, 0.0, 0.0);
+        let clean_index = SpatialIndex::new(&clean).unwrap();
+        assert!(clean_index.triangle_count() >= 512);
+        let (serial_diags, serial_pairs) = clean_index.intersections_serial().unwrap();
+        assert!(serial_diags.is_empty());
+        assert!(serial_pairs > 0);
+        for threads in [2, 4, 8] {
+            let (par_diags, par_pairs) = clean_index.intersections_parallel(threads).unwrap();
+            assert_eq!(par_pairs, serial_pairs);
+            assert_eq!(par_diags, serial_diags);
+        }
+        assert_eq!(clean_index.intersections().unwrap(), serial_diags);
+
+        // Intersecting mesh (< 64 hits): 18x18 grid + 5 crossing triangles (653 triangles >= 512).
+        let mut intersecting = clean.clone();
+        for k in 0..5 {
+            let x = 2.5 + k as f32 * 3.0;
+            let y = 2.5 + k as f32 * 2.0;
+            let a = crate::add_vertex(&mut intersecting, [x, y, -1.0]).unwrap();
+            let b = crate::add_vertex(&mut intersecting, [x + 1.5, y, 1.0]).unwrap();
+            let c = crate::add_vertex(&mut intersecting, [x, y + 1.5, 1.0]).unwrap();
+            crate::add_face(
+                &mut intersecting,
+                vec![a, b, c],
+                vec![[0., 0.], [1., 0.], [0., 1.]],
+                0,
+            )
+            .unwrap();
+        }
+        crate::rebuild_edges(&mut intersecting).unwrap();
+        let hit_index = SpatialIndex::new(&intersecting).unwrap();
+        assert!(hit_index.triangle_count() >= 512);
+        let (serial_diags, serial_pairs) = hit_index.intersections_serial().unwrap();
+        assert!(!serial_diags.is_empty());
+        assert!(serial_diags.len() < MAX_DIAGNOSTICS);
+        for threads in [2, 4, 8] {
+            let (par_diags, par_pairs) = hit_index.intersections_parallel(threads).unwrap();
+            assert_eq!(par_pairs, serial_pairs);
+            assert_eq!(par_diags, serial_diags);
+        }
+        assert_eq!(hit_index.intersections().unwrap(), serial_diags);
+
+        // Heavily intersecting mesh (> 64 hits): two overlapping coplanar 18x18 grids (1296 tris).
+        let mut dense = clean;
+        let second = grid_mesh(18, 18, 0.0, 0.5);
+        let mut remap = std::collections::BTreeMap::new();
+        for (&old_v, &pos) in &second.vertices {
+            let new_v = crate::add_vertex(&mut dense, pos).unwrap();
+            remap.insert(old_v, new_v);
+        }
+        for face in second.faces.values() {
+            let verts = face.vertices.iter().map(|v| remap[v]).collect();
+            crate::add_face(&mut dense, verts, face.corner_uvs.clone(), face.material).unwrap();
+        }
+        crate::rebuild_edges(&mut dense).unwrap();
+        let dense_index = SpatialIndex::new(&dense).unwrap();
+        assert!(dense_index.triangle_count() >= 512);
+        let (serial_diags, serial_pairs) = dense_index.intersections_serial().unwrap();
+        assert_eq!(serial_diags.len(), MAX_DIAGNOSTICS);
+        for threads in [2, 4, 8] {
+            let (par_diags, par_pairs) = dense_index.intersections_parallel(threads).unwrap();
+            assert_eq!(par_pairs, serial_pairs);
+            assert_eq!(par_diags, serial_diags);
+        }
+        assert_eq!(dense_index.intersections().unwrap(), serial_diags);
+    }
+
+    fn brute_ray_cast(
+        index: &SpatialIndex,
+        origin: [f64; 3],
+        direction: [f64; 3],
+    ) -> Option<SurfaceHit> {
+        let scale = direction.iter().copied().map(f64::abs).fold(0., f64::max);
+        let d = direction.map(|v| v / scale);
+        let length = dot(d, d).sqrt();
+        let d = d.map(|v| v / length);
+        let mut best: Option<SurfaceHit> = None;
+        for (i, tri) in index.triangles.iter().enumerate() {
+            if let Some(distance) = ray_triangle(tri.p, origin, d) {
+                let hit = SurfaceHit {
+                    face: tri.face,
+                    triangle: i,
+                    point: add(origin, mul(d, distance)),
+                    distance,
+                    approximate: true,
+                    boundary_fallback: false,
+                };
+                if better(&hit, best.as_ref()) {
+                    best = Some(hit);
+                }
+            }
+        }
+        best
+    }
+
+    fn brute_nearest(index: &SpatialIndex, point: [f64; 3]) -> Option<SurfaceHit> {
+        let mut best: Option<SurfaceHit> = None;
+        for (i, tri) in index.triangles.iter().enumerate() {
+            let (closest, boundary_fallback) = nearest_triangle(tri.p, point);
+            let distance = dot(sub(closest, point), sub(closest, point)).sqrt();
+            let hit = SurfaceHit {
+                face: tri.face,
+                triangle: i,
+                point: closest,
+                distance,
+                approximate: true,
+                boundary_fallback,
+            };
+            if better(&hit, best.as_ref()) {
+                best = Some(hit);
+            }
+        }
+        best
+    }
+
+    #[test]
+    fn optimized_ray_cast_nearest_and_batches_match_bruteforce_on_large_mesh() {
+        // 24x24 quad grid split into 1,152 triangles (> 1,000 triangles).
+        let mesh = grid_mesh(24, 24, 0.0, 0.0);
+        let index = SpatialIndex::new(&mesh).unwrap();
+        assert!(index.triangle_count() >= 1000);
+
+        let mut state = 0x517c_c1b7_2722_0a95u64;
+        let mut next_unit = || -> f64 {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 11) as f64) / ((1u64 << 53) as f64)
+        };
+
+        // Build 160 diverse rays: hits, misses, axis-aligned zeros, edge/vertex hits.
+        let mut rays = Vec::with_capacity(160);
+        for k in 0..40 {
+            let x = (k % 24) as f64 + 0.5;
+            let y = (k / 24) as f64 * 12.0 + 0.5;
+            rays.push(([x, y, 5.0], [0.0, 0.0, -1.0]));
+        }
+        for k in 0..40 {
+            // Exact grid vertex / shared edge tie-breaks.
+            let x = (k % 20 + 1) as f64;
+            let y = ((k / 20) * 10 + 1) as f64;
+            rays.push(([x, y, 3.0], [0.0, 0.0, -1.0]));
+        }
+        for _ in 0..80 {
+            let ox = next_unit() * 28.0 - 2.0;
+            let oy = next_unit() * 28.0 - 2.0;
+            let oz = next_unit() * 10.0 - 3.0;
+            let dx = next_unit() * 2.0 - 1.0;
+            let dy = next_unit() * 2.0 - 1.0;
+            let dz = next_unit() * 2.0 - 1.0;
+            rays.push(([ox, oy, oz], [dx, dy, if dz == 0.0 { -1.0 } else { dz }]));
+        }
+
+        let serial_rays: Vec<Option<SurfaceHit>> = rays
+            .iter()
+            .map(|&(o, d)| {
+                let got = index.ray_cast(o, d).unwrap();
+                let expected = brute_ray_cast(&index, o, d);
+                assert_eq!(got, expected, "ray mismatch for origin={o:?} dir={d:?}");
+                got
+            })
+            .collect();
+        assert!(serial_rays.iter().any(Option::is_some));
+        assert!(serial_rays.iter().any(Option::is_none));
+
+        let batch_rays = index.ray_cast_batch(&rays).unwrap();
+        assert_eq!(batch_rays, serial_rays);
+        // Also exercise the < 64 serial fallback path.
+        assert_eq!(
+            index.ray_cast_batch(&rays[..16]).unwrap(),
+            serial_rays[..16]
+        );
+
+        // Error propagation parity in ray_cast_batch.
+        let mut bad_rays = rays.clone();
+        bad_rays[70] = ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]);
+        assert!(index.ray_cast_batch(&bad_rays).is_err());
+
+        // Build 160 diverse query points for nearest / nearest_batch.
+        let mut points = Vec::with_capacity(160);
+        for k in 0..40 {
+            // Exact vertices & edges (zero-distance and tie-break queries).
+            let x = (k % 20 + 1) as f64;
+            let y = ((k / 20) * 10 + 1) as f64;
+            points.push([x, y, 0.0]);
+        }
+        for _ in 0..120 {
+            let px = next_unit() * 32.0 - 4.0;
+            let py = next_unit() * 32.0 - 4.0;
+            let pz = next_unit() * 12.0 - 6.0;
+            points.push([px, py, pz]);
+        }
+
+        let serial_nearest: Vec<Option<SurfaceHit>> = points
+            .iter()
+            .map(|&p| {
+                let got = index.nearest(p).unwrap();
+                let expected = brute_nearest(&index, p);
+                assert_eq!(got, expected, "nearest mismatch for point={p:?}");
+                got
+            })
+            .collect();
+        assert!(serial_nearest.iter().all(Option::is_some));
+
+        let batch_nearest = index.nearest_batch(&points).unwrap();
+        assert_eq!(batch_nearest, serial_nearest);
+        assert_eq!(
+            index.nearest_batch(&points[..16]).unwrap(),
+            serial_nearest[..16]
+        );
+
+        let mut bad_points = points.clone();
+        bad_points[75] = [f64::NAN, 0.0, 0.0];
+        assert!(index.nearest_batch(&bad_points).is_err());
     }
 }

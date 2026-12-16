@@ -1,3 +1,0 @@
-# Superseded verification attempt
-
-These records used binary `d9baebf1a85300c0f6e483cff3eabb060a7ffb9c6bc30a74bd6b0f59f905cfbd` before the spin-axis conditioning review fix. The bounded Blender fixtures and schema audit passed, but the full workspace check was deliberately interrupted after an independent review found accepted f64 cancellation for a very remote equivalent axis center. Follow-up review also found ill-conditioned circularization and nearly cancelling normal accumulation; the final implementations add explicit rejection bounds and regressions. These records are retained as attempt evidence and do not certify the final implementation. Final acceptance lives in the parent milestone directory. Recorded absolute paths identify their original locations.

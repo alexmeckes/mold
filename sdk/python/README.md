@@ -1,5 +1,35 @@
 # Model a mesh from Python
 
+## Install and quick start
+
+Install the packaged SDK in editable mode from the repository root (zero required third-party dependencies; install `[visual]` for optional `numpy`/`Pillow` visual review):
+
+```sh
+pip install -e sdk/python
+# Optional visual review extras:
+pip install -e "sdk/python[visual]"
+```
+
+Import the curated `geometry_kernel` package (legacy `import mesh` and `import mesh_kernel` remain supported):
+
+```python
+import geometry_kernel as gk
+
+with gk.open_client(reference=True) as client:
+    doc = gk.ProgramDocument(client)
+    part = gk.extrude(gk.Rectangle((0.2, 0.1)), 0.05)
+    doc.build(part, detail="compact")
+```
+
+Launch the native MCP stdio server with `mesh-cli mcp` (add `--reference` for explicit CPU reference execution):
+
+```sh
+mesh-cli mcp
+mesh-cli mcp --reference
+```
+
+From Python, `gk.mcp_stdio_command(reference=True)` returns the cross-platform `argv` list using `gk.find_binary()`. Installing the package also exposes the `geometry-sdk` CLI entry point (`python -m geometry_kernel`).
+
 ## Revise existing parts
 
 Read one file or a folder with `mesh.describe_edits`. It lists each control's

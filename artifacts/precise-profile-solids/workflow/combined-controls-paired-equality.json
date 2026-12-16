@@ -1,9 +1,0 @@
-{
-  "baseline_mesh_outputs_stack_exact": true,
-  "baseline_glb_bytes_exact": true,
-  "changed_mesh_outputs_stack_exact": true,
-  "changed_glb_bytes_exact": true,
-  "returned_mesh_outputs_stack_exact": true,
-  "returned_glb_bytes_exact": true,
-  "normalized_requests_exact": true
-}

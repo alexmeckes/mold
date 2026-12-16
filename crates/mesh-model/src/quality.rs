@@ -216,116 +216,153 @@ pub(crate) fn bounded_triangulation(mesh: &PolyMesh) -> Result<Triangulation, Mo
     // unrelated potentially large all-surface intersection-pair traversal.
     crate::validated_topology_triangulation(mesh)
 }
+fn compute_triangle(triangulation: &Triangulation, i: usize) -> Result<Triangle, ModelError> {
+    let indices = triangulation.mesh.triangles[i];
+    let points = indices.map(|v| triangulation.mesh.positions[v as usize].map(f64::from));
+    let source = TriangleRef {
+        triangle: i,
+        face: triangulation.triangle_faces[i],
+        vertices: indices.map(|v| triangulation.vertex_ids[v as usize]),
+    };
+    let area_vector = cross(sub(points[1], points[0]), sub(points[2], points[0]));
+    let area2 = length(area_vector);
+    let edges = std::array::from_fn::<_, 3, _>(|k| length(sub(points[(k + 1) % 3], points[k])));
+    if area2 <= 0. || !area2.is_finite() || edges.iter().any(|v| !v.is_finite() || *v <= 0.) {
+        return Err(invalid(
+            "mesh quality requires finite nondegenerate represented triangles",
+        ));
+    }
+    let normal = area_vector.map(|v| v / area2);
+    let shape = (2. * 3f64.sqrt() * area2 / edges.iter().map(|v| v * v).sum::<f64>()).clamp(0., 1.);
+    let minimum_angle_degrees = (0..3)
+        .map(|k| {
+            area2
+                .atan2(dot(
+                    sub(points[(k + 1) % 3], points[k]),
+                    sub(points[(k + 2) % 3], points[k]),
+                ))
+                .to_degrees()
+        })
+        .fold(180., f64::min);
+    let edge_ratio = edges.iter().copied().fold(0., f64::max)
+        / edges.iter().copied().fold(f64::INFINITY, f64::min);
+    Ok(Triangle {
+        source: source.clone(),
+        points,
+        normal,
+        quality: TriangleQuality {
+            source,
+            shape,
+            minimum_angle_degrees,
+            edge_ratio,
+        },
+    })
+}
+fn triangles_serial(triangulation: &Triangulation) -> Result<Vec<Triangle>, ModelError> {
+    (0..triangulation.mesh.triangles.len())
+        .map(|i| compute_triangle(triangulation, i))
+        .collect()
+}
+fn triangles_parallel(
+    triangulation: &Triangulation,
+    threads: usize,
+) -> Result<Vec<Triangle>, ModelError> {
+    let n = triangulation.mesh.triangles.len();
+    let worker_count = threads.min(n.div_ceil(128)).max(1);
+    if worker_count <= 1 {
+        return triangles_serial(triangulation);
+    }
+    let chunk_size = n.div_ceil(worker_count);
+    let chunk_results: Vec<Result<Vec<Triangle>, ModelError>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..worker_count)
+            .map(|w| {
+                let start = w * chunk_size;
+                let end = (start + chunk_size).min(n);
+                scope.spawn(move || {
+                    (start..end)
+                        .map(|i| compute_triangle(triangulation, i))
+                        .collect::<Result<Vec<_>, _>>()
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().expect("quality triangle worker panicked"))
+            .collect()
+    });
+    let mut out = Vec::with_capacity(n);
+    for chunk in chunk_results {
+        out.extend(chunk?);
+    }
+    Ok(out)
+}
 fn triangles(mesh: &PolyMesh) -> Result<Vec<Triangle>, ModelError> {
     let triangulation = bounded_triangulation(mesh)?;
-    triangulation
-        .mesh
-        .triangles
-        .iter()
-        .enumerate()
-        .map(|(i, indices)| {
-            let points = indices.map(|v| triangulation.mesh.positions[v as usize].map(f64::from));
-            let source = TriangleRef {
-                triangle: i,
-                face: triangulation.triangle_faces[i],
-                vertices: indices.map(|v| triangulation.vertex_ids[v as usize]),
-            };
-            let area_vector = cross(sub(points[1], points[0]), sub(points[2], points[0]));
-            let area2 = length(area_vector);
-            let edges =
-                std::array::from_fn::<_, 3, _>(|k| length(sub(points[(k + 1) % 3], points[k])));
-            if area2 <= 0. || !area2.is_finite() || edges.iter().any(|v| !v.is_finite() || *v <= 0.)
-            {
-                return Err(invalid(
-                    "mesh quality requires finite nondegenerate represented triangles",
-                ));
-            }
-            let normal = area_vector.map(|v| v / area2);
-            let shape =
-                (2. * 3f64.sqrt() * area2 / edges.iter().map(|v| v * v).sum::<f64>()).clamp(0., 1.);
-            let minimum_angle_degrees = (0..3)
-                .map(|k| {
-                    area2
-                        .atan2(dot(
-                            sub(points[(k + 1) % 3], points[k]),
-                            sub(points[(k + 2) % 3], points[k]),
-                        ))
-                        .to_degrees()
-                })
-                .fold(180., f64::min);
-            let edge_ratio = edges.iter().copied().fold(0., f64::max)
-                / edges.iter().copied().fold(f64::INFINITY, f64::min);
-            Ok(Triangle {
-                source: source.clone(),
-                points,
-                normal,
-                quality: TriangleQuality {
-                    source,
-                    shape,
-                    minimum_angle_degrees,
-                    edge_ratio,
-                },
-            })
-        })
-        .collect()
+    let threads = std::thread::available_parallelism()
+        .map(std::num::NonZeroUsize::get)
+        .unwrap_or(1);
+    if triangulation.mesh.triangles.len() >= 512 && threads >= 2 {
+        triangles_parallel(&triangulation, threads)
+    } else {
+        triangles_serial(&triangulation)
+    }
 }
 fn sample_count(triangles: usize, options: &Options) -> usize {
     options.max_samples_per_direction.min(4 * triangles)
 }
-fn direction(
+fn evaluate_sample(
     source: &[Triangle],
     target: &[Triangle],
-    options: &Options,
-) -> Result<DirectionReport, ModelError> {
-    let count = sample_count(source.len(), options);
-    let mut samples = Vec::with_capacity(count);
-    let mut boundary_fallback_tests = 0;
-    for i in 0..count {
-        // Stratify by represented triangle index, then use up to four interior
-        // barycentric points per triangle. No boundary-normal correspondence is
-        // inferred at shared corners. This is not area-weighted sampling.
-        let triangle_index = if count < source.len() {
-            i * source.len() / count
-        } else {
-            i % source.len()
-        };
-        let triangle = &source[triangle_index];
-        let barycentric = match i / source.len() {
-            0 => [1. / 3.; 3],
-            1 => [0.6, 0.2, 0.2],
-            2 => [0.2, 0.6, 0.2],
-            _ => [0.2, 0.2, 0.6],
-        };
-        let point =
-            std::array::from_fn(|k| (0..3).map(|j| barycentric[j] * triangle.points[j][k]).sum());
-        let mut best = None;
-        let mut tied = false;
-        for (j, other) in target.iter().enumerate() {
-            let (closest, fallback) = crate::spatial::nearest_triangle(other.points, point);
-            boundary_fallback_tests += usize::from(fallback);
-            let distance2 = dot(sub(point, closest), sub(point, closest));
-            if !distance2.is_finite() || closest.iter().any(|v| !v.is_finite()) {
-                return Err(invalid(
-                    "mesh quality nearest query produced nonfinite result",
-                ));
-            }
-            match best {
-                Some((_, _, best_distance2, _)) if distance2 > best_distance2 => {}
-                Some((_, _, best_distance2, _)) if distance2 == best_distance2 => tied = true,
-                _ => {
-                    best = Some((j, closest, distance2, fallback));
-                    tied = false;
-                }
+    count: usize,
+    i: usize,
+) -> Result<(ReferenceSample, usize), ModelError> {
+    // Stratify by represented triangle index, then use up to four interior
+    // barycentric points per triangle. No boundary-normal correspondence is
+    // inferred at shared corners. This is not area-weighted sampling.
+    let triangle_index = if count < source.len() {
+        i * source.len() / count
+    } else {
+        i % source.len()
+    };
+    let triangle = &source[triangle_index];
+    let barycentric = match i / source.len() {
+        0 => [1. / 3.; 3],
+        1 => [0.6, 0.2, 0.2],
+        2 => [0.2, 0.6, 0.2],
+        _ => [0.2, 0.2, 0.6],
+    };
+    let point =
+        std::array::from_fn(|k| (0..3).map(|j| barycentric[j] * triangle.points[j][k]).sum());
+    let mut best = None;
+    let mut tied = false;
+    let mut boundary_fallback_tests = 0usize;
+    for (j, other) in target.iter().enumerate() {
+        let (closest, fallback) = crate::spatial::nearest_triangle(other.points, point);
+        boundary_fallback_tests += usize::from(fallback);
+        let distance2 = dot(sub(point, closest), sub(point, closest));
+        if !distance2.is_finite() || closest.iter().any(|v| !v.is_finite()) {
+            return Err(invalid(
+                "mesh quality nearest query produced nonfinite result",
+            ));
+        }
+        match best {
+            Some((_, _, best_distance2, _)) if distance2 > best_distance2 => {}
+            Some((_, _, best_distance2, _)) if distance2 == best_distance2 => tied = true,
+            _ => {
+                best = Some((j, closest, distance2, fallback));
+                tied = false;
             }
         }
-        let (j, closest, distance2, fallback) = best
-            .ok_or_else(|| invalid("mesh quality reference comparison requires nonempty meshes"))?;
-        let other = &target[j];
-        // atan2 preserves small deviations and normal orientation.
-        let angle = length(cross(triangle.normal, other.normal))
-            .atan2(dot(triangle.normal, other.normal))
-            .to_degrees();
-        samples.push(ReferenceSample {
+    }
+    let (j, closest, distance2, fallback) =
+        best.ok_or_else(|| invalid("mesh quality reference comparison requires nonempty meshes"))?;
+    let other = &target[j];
+    // atan2 preserves small deviations and normal orientation.
+    let angle = length(cross(triangle.normal, other.normal))
+        .atan2(dot(triangle.normal, other.normal))
+        .to_degrees();
+    Ok((
+        ReferenceSample {
             sample: i,
             source: triangle.source.clone(),
             target: other.source.clone(),
@@ -335,8 +372,82 @@ fn direction(
             normal_deviation_degrees: angle,
             nearest_boundary_fallback: fallback,
             equal_distance_tie: tied,
-        });
+        },
+        boundary_fallback_tests,
+    ))
+}
+fn direction_samples_serial(
+    source: &[Triangle],
+    target: &[Triangle],
+    count: usize,
+) -> Result<(Vec<ReferenceSample>, usize), ModelError> {
+    let mut samples = Vec::with_capacity(count);
+    let mut boundary_fallback_tests = 0usize;
+    for i in 0..count {
+        let (sample, fallbacks) = evaluate_sample(source, target, count, i)?;
+        boundary_fallback_tests += fallbacks;
+        samples.push(sample);
     }
+    Ok((samples, boundary_fallback_tests))
+}
+fn direction_samples_parallel(
+    source: &[Triangle],
+    target: &[Triangle],
+    count: usize,
+    threads: usize,
+) -> Result<(Vec<ReferenceSample>, usize), ModelError> {
+    let worker_count = threads.min(count).max(1);
+    if worker_count <= 1 {
+        return direction_samples_serial(source, target, count);
+    }
+    let chunk_size = count.div_ceil(worker_count);
+    let chunk_results: Vec<Result<(Vec<ReferenceSample>, usize), ModelError>> =
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..worker_count)
+                .map(|w| {
+                    let start = w * chunk_size;
+                    let end = (start + chunk_size).min(count);
+                    scope.spawn(move || {
+                        let mut local = Vec::with_capacity(end.saturating_sub(start));
+                        let mut local_fallbacks = 0usize;
+                        for i in start..end {
+                            let (sample, fallbacks) = evaluate_sample(source, target, count, i)?;
+                            local_fallbacks += fallbacks;
+                            local.push(sample);
+                        }
+                        Ok((local, local_fallbacks))
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().expect("quality sampling worker panicked"))
+                .collect()
+        });
+    let mut samples = Vec::with_capacity(count);
+    let mut boundary_fallback_tests = 0usize;
+    for chunk in chunk_results {
+        let (local, local_fallbacks) = chunk?;
+        boundary_fallback_tests += local_fallbacks;
+        samples.extend(local);
+    }
+    Ok((samples, boundary_fallback_tests))
+}
+fn direction(
+    source: &[Triangle],
+    target: &[Triangle],
+    options: &Options,
+) -> Result<DirectionReport, ModelError> {
+    let count = sample_count(source.len(), options);
+    let threads = std::thread::available_parallelism()
+        .map(std::num::NonZeroUsize::get)
+        .unwrap_or(1);
+    let (samples, boundary_fallback_tests) =
+        if (source.len() >= 512 || target.len() >= 512) && count >= 2 && threads >= 2 {
+            direction_samples_parallel(source, target, count, threads)?
+        } else {
+            direction_samples_serial(source, target, count)?
+        };
     let distance = distribution(samples.iter().map(|s| s.distance).collect())
         .ok_or_else(|| invalid("mesh quality comparison requires samples"))?;
     let normal_deviation_degrees =
@@ -480,4 +591,90 @@ pub fn inspect(
         longest_edges: edges,
         reference: reference_report,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wavy_triangle_grid(nx: usize, ny: usize, z_offset: f32, wave: f32) -> PolyMesh {
+        let mut mesh = PolyMesh::default();
+        let mut grid = vec![vec![VertexId(0); nx + 1]; ny + 1];
+        for (y, row) in grid.iter_mut().enumerate() {
+            for (x, cell) in row.iter_mut().enumerate() {
+                let z = z_offset + wave * ((x as f32 * 0.35).sin() * (y as f32 * 0.25).cos());
+                *cell = crate::add_vertex(&mut mesh, [x as f32, y as f32, z]).unwrap();
+            }
+        }
+        for y in 0..ny {
+            for x in 0..nx {
+                let v00 = grid[y][x];
+                let v10 = grid[y][x + 1];
+                let v11 = grid[y + 1][x + 1];
+                let v01 = grid[y + 1][x];
+                crate::add_face(
+                    &mut mesh,
+                    vec![v00, v10, v11],
+                    vec![[0., 0.], [1., 0.], [1., 1.]],
+                    0,
+                )
+                .unwrap();
+                crate::add_face(
+                    &mut mesh,
+                    vec![v00, v11, v01],
+                    vec![[0., 0.], [1., 1.], [0., 1.]],
+                    0,
+                )
+                .unwrap();
+            }
+        }
+        crate::rebuild_edges(&mut mesh).unwrap();
+        mesh
+    }
+
+    #[test]
+    fn parallel_triangle_metrics_and_surface_sampling_match_serial_bit_exactly() {
+        // 18x18 grid = 648 triangles (>= 512 threshold).
+        let reference = wavy_triangle_grid(18, 18, 0.0, 0.15);
+        let candidate = wavy_triangle_grid(18, 18, 0.05, 0.25);
+
+        let ref_tri = bounded_triangulation(&reference).unwrap();
+        let cand_tri = bounded_triangulation(&candidate).unwrap();
+        assert!(ref_tri.mesh.triangles.len() >= 512);
+        assert!(cand_tri.mesh.triangles.len() >= 512);
+
+        let serial_ref = triangles_serial(&ref_tri).unwrap();
+        let serial_cand = triangles_serial(&cand_tri).unwrap();
+        for threads in [2, 4, 8] {
+            let par_cand = triangles_parallel(&cand_tri, threads).unwrap();
+            assert_eq!(par_cand.len(), serial_cand.len());
+            for (p, s) in par_cand.iter().zip(&serial_cand) {
+                assert_eq!(p.source, s.source);
+                assert_eq!(p.points, s.points);
+                assert_eq!(p.normal, s.normal);
+                assert_eq!(p.quality, s.quality);
+            }
+        }
+
+        let options = Options {
+            max_samples_per_direction: 128,
+            ..Options::default()
+        };
+        let count = sample_count(serial_cand.len(), &options);
+        let (serial_samples, serial_fallbacks) =
+            direction_samples_serial(&serial_cand, &serial_ref, count).unwrap();
+        for threads in [2, 4, 8] {
+            let (par_samples, par_fallbacks) =
+                direction_samples_parallel(&serial_cand, &serial_ref, count, threads).unwrap();
+            assert_eq!(par_fallbacks, serial_fallbacks);
+            assert_eq!(par_samples, serial_samples);
+        }
+
+        // Full inspect report must be bit-identical across repeated runs.
+        let report_a = inspect(&candidate, Some(&reference), &options).unwrap();
+        let report_b = inspect(&candidate, Some(&reference), &options).unwrap();
+        assert_eq!(report_a, report_b);
+        assert_eq!(report_a.represented_triangles, 648);
+        assert!(report_a.reference.is_some());
+    }
 }

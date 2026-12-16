@@ -1,8 +1,0 @@
-{
-  "audit_revision": "97b86159abbfeb5c1de90acb7d6fcf4ae9436f89",
-  "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli",
-  "binary_sha256": "390d614152510bce22bcfc70c726bebeaa42c4da808733d8b58cd2591bc97d80",
-  "executor": "explicit CPU reference",
-  "rebuild": false,
-  "output": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/agent-entry-audit-20261029T062425Z"
-}

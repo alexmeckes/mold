@@ -4,32 +4,103 @@
 //! executor constructs these recipes; no execution backend fallback is involved.
 use super::*;
 use crate::repetition::{RepeatOutput, complete_selection};
-type Weights = BTreeMap<VertexId, f64>;
-fn accumulate(out: &mut Weights, input: &Weights, scale: f64) {
-    for (&v, &w) in input {
-        *out.entry(v).or_default() += w * scale;
+use std::collections::HashMap;
+
+#[inline]
+fn pack_edge(a: u32, b: u32) -> u64 {
+    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+    (u64::from(lo) << 32) | u64::from(hi)
+}
+
+#[inline]
+fn unpack_edge(packed: u64) -> [u32; 2] {
+    [(packed >> 32) as u32, packed as u32]
+}
+
+/// Dense `u32`-indexed stencil accumulator with O(1) clear and exact
+/// ascending-vertex-ID iteration order (identical to `BTreeMap<VertexId, f64>`).
+struct DenseWeightAcc {
+    vals: Vec<f64>,
+    seen: Vec<u32>,
+    epoch: u32,
+    keys: Vec<u32>,
+}
+
+impl DenseWeightAcc {
+    fn new(vertex_count: usize) -> Self {
+        Self {
+            vals: vec![0.0; vertex_count],
+            seen: vec![0; vertex_count],
+            epoch: 0,
+            keys: Vec::with_capacity(64),
+        }
+    }
+
+    #[inline]
+    fn clear(&mut self) {
+        self.epoch = self.epoch.wrapping_add(1);
+        if self.epoch == 0 {
+            self.seen.fill(0);
+            self.epoch = 1;
+        }
+        self.keys.clear();
+    }
+
+    #[inline]
+    fn add_one(&mut self, vi: u32, weight: f64) {
+        let idx = vi as usize;
+        if self.seen[idx] != self.epoch {
+            self.seen[idx] = self.epoch;
+            self.vals[idx] = 0.0;
+            self.keys.push(vi);
+        }
+        self.vals[idx] += weight;
+    }
+
+    #[inline]
+    fn add_scaled(&mut self, input: &[(u32, f64)], scale: f64) {
+        for &(vi, w) in input {
+            self.add_one(vi, w * scale);
+        }
+    }
+
+    #[inline]
+    fn add_face_weight(&mut self, sorted_verts: &[u32], inv_len: f64, scale: f64) {
+        let contrib = inv_len * scale;
+        for &vi in sorted_verts {
+            self.add_one(vi, contrib);
+        }
+    }
+
+    #[inline]
+    fn add_edge_average(&mut self, pair: [u32; 2], scale: f64) {
+        let contrib = 0.5 * scale;
+        self.add_one(pair[0], contrib);
+        if pair[1] != pair[0] {
+            self.add_one(pair[1], contrib);
+        }
+    }
+
+    fn snapshot(&mut self, out: &mut Vec<(u32, f64)>) {
+        self.keys.sort_unstable();
+        out.clear();
+        out.extend(self.keys.iter().map(|&vi| (vi, self.vals[vi as usize])));
     }
 }
-fn point(v: VertexId) -> Weights {
-    BTreeMap::from([(v, 1.)])
-}
-fn average(ids: &[VertexId]) -> Weights {
-    let scale = 1. / ids.len() as f64;
-    ids.iter().map(|&v| (v, scale)).collect()
-}
-fn recipe(
-    source: &PolyMesh,
+
+fn recipe_dense(
+    positions: &[[f32; 3]],
     tolerance: f64,
     id: VertexId,
-    weights: &Weights,
+    weights: &[(u32, f64)],
 ) -> Result<PositionRecipe, ModelError> {
     if weights.len() > 64 {
         return Err(unsupported(
             "subdivision affine stencil exceeds 64 source vertices",
         ));
     }
-    if weights.keys().any(|v| {
-        source.vertices[v]
+    if weights.iter().any(|&(vi, _)| {
+        positions[vi as usize]
             .iter()
             .any(|x| f64::from(*x).abs() > tolerance * 1e13)
     }) {
@@ -37,13 +108,13 @@ fn recipe(
             "subdivision coordinate/edge scale exceeds numeric audit range 1e8",
         ));
     }
-    let anchor = source.vertices[weights.keys().next().unwrap()];
+    let anchor = positions[weights[0].0 as usize];
     let mut offset = [0f32; 3];
     for (k, &base) in anchor.iter().enumerate() {
         let expected = f64::from(base)
             + weights
                 .iter()
-                .map(|(v, w)| w * (f64::from(source.vertices[v][k]) - f64::from(base)))
+                .map(|&(vi, w)| w * (f64::from(positions[vi as usize][k]) - f64::from(base)))
                 .sum::<f64>();
         // Absolute f32 weighted sums compound rounding over a high-valence
         // stencil, even when the true target is representable within the
@@ -63,56 +134,71 @@ fn recipe(
         offset,
     })
 }
+
+fn child_diagonal_positions(points: [[f32; 3]; 4]) -> Result<QuadDiagonal, ModelError> {
+    if quad::triangles_from_positions(points, QuadDiagonal::ZeroTwo).is_ok() {
+        return Ok(QuadDiagonal::ZeroTwo);
+    }
+    quad::triangles_from_positions(points, QuadDiagonal::OneThree)?;
+    Ok(QuadDiagonal::OneThree)
+}
+
 // Child recipes already contain their audited literal represented positions.
 // Testing the placeholder `out.vertices` here would inspect stale source
 // positions and zero-initialized face/edge points instead of the planned child.
+#[cfg(test)]
 fn child_diagonal(
     face: &PolyFace,
     recipes: &BTreeMap<VertexId, PositionRecipe>,
 ) -> Result<QuadDiagonal, ModelError> {
-    let geometry = PolyMesh {
-        vertices: face
-            .vertices
-            .iter()
-            .map(|&v| (v, recipes[&v].offset))
-            .collect(),
-        ..PolyMesh::default()
-    };
-    if quad::triangles(&geometry, face, QuadDiagonal::ZeroTwo).is_ok() {
-        return Ok(QuadDiagonal::ZeroTwo);
+    face.ring_ranges()?;
+    if face.vertices.len() != 4 || !face.hole_starts.is_empty() {
+        return Err(invalid(
+            "declared quad requires exactly four corners and no holes",
+        ));
     }
-    quad::triangles(&geometry, face, QuadDiagonal::OneThree)?;
-    Ok(QuadDiagonal::OneThree)
+    let mut points = [[0f32; 3]; 4];
+    for (slot, v) in points.iter_mut().zip(&face.vertices) {
+        *slot = recipes[v].offset;
+    }
+    child_diagonal_positions(points)
 }
 
-fn smooth_weights(
-    v: VertexId,
-    source: &PolyMesh,
-    selected: &BTreeSet<FaceId>,
-    vertex_edges: &BTreeMap<VertexId, Vec<[VertexId; 2]>>,
-    face_weights: &BTreeMap<FaceId, Weights>,
-) -> Result<Weights, ModelError> {
-    let edges = &vertex_edges[&v];
+fn smooth_weights_dense(
+    vi: u32,
+    vertex_edges: &[Vec<[u32; 2]>],
+    vertex_faces: &[Vec<u32>],
+    face_sorted_verts: &[Vec<u32>],
+    face_inv_len: &[f64],
+    acc: &mut DenseWeightAcc,
+    out: &mut Vec<(u32, f64)>,
+) -> Result<(), ModelError> {
+    let edges = &vertex_edges[vi as usize];
     let n = edges.len();
-    let incident = selected
-        .iter()
-        .filter(|f| source.faces[f].vertices.contains(&v))
-        .collect::<Vec<_>>();
+    let incident = &vertex_faces[vi as usize];
     if n < 3 || incident.len() != n {
         return Err(unsupported(
             "subdivision smooth vertex requires a complete interior fan",
         ));
     }
-    let mut w = Weights::new();
-    for f in incident {
-        accumulate(&mut w, &face_weights[f], 1. / (n * n) as f64);
+    acc.clear();
+    let inv_n2 = 1. / (n * n) as f64;
+    for &fi in incident {
+        acc.add_face_weight(
+            &face_sorted_verts[fi as usize],
+            face_inv_len[fi as usize],
+            inv_n2,
+        );
     }
-    for pair in edges {
-        accumulate(&mut w, &average(pair), 2. / (n * n) as f64);
+    let two_inv_n2 = 2. / (n * n) as f64;
+    for &pair in edges {
+        acc.add_edge_average(pair, two_inv_n2);
     }
-    accumulate(&mut w, &point(v), (n as f64 - 3.) / n as f64);
-    Ok(w)
+    acc.add_one(vi, (n as f64 - 3.) / n as f64);
+    acc.snapshot(out);
+    Ok(())
 }
+
 pub(crate) fn apply(
     source: &PolyMesh,
     out: &mut PolyMesh,
@@ -122,6 +208,7 @@ pub(crate) fn apply(
 ) -> Result<RepeatOutput, ModelError> {
     apply_impl(source, out, faces, None, recipes, provenance)
 }
+
 /// Explicit fractional policy. Edge masks blend by sharpness; vertex masks use
 /// the second/third strongest incident sharpness for crease/corner blends.
 /// Sharpness is bounded to the mesh's 0..1 range and decays on child edges.
@@ -138,6 +225,7 @@ pub(crate) fn apply_semi_sharp(
     }
     apply_impl(source, out, faces, Some(decay), recipes, provenance)
 }
+
 fn apply_impl(
     source: &PolyMesh,
     out: &mut PolyMesh,
@@ -147,163 +235,239 @@ fn apply_impl(
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<RepeatOutput, ModelError> {
     let (selected, vertices) = complete_selection(source, faces)?;
-    let tolerance = source
-        .edges
-        .values()
-        .filter(|e| e.vertices.iter().all(|v| vertices.contains(v)))
-        .map(|e| {
-            let d = sub(
-                source.vertices[&e.vertices[0]],
-                source.vertices[&e.vertices[1]],
-            );
-            dot(d, d).sqrt()
-        })
-        .fold(f64::INFINITY, f64::min)
-        * 1e-5;
-    let mut incidence: BTreeMap<[VertexId; 2], Vec<FaceId>> = BTreeMap::new();
-    let mut face_weights = BTreeMap::new();
-    let mut face_points = BTreeMap::new();
-    let corners = selected
-        .iter()
-        .map(|f| source.faces[f].vertices.len())
-        .sum::<usize>();
-    if source.faces.len() + corners > 100000
-        || source.vertices.len() + corners + selected.len() > 100000
-    {
+
+    // Build contiguous dense tables in ascending VertexId / FaceId order so all
+    // hot-loop stencil math, adjacency, and edge indexing avoid BTreeMap probes.
+    let v_count = vertices.len();
+    let f_count = selected.len();
+    let mut sel_verts = Vec::with_capacity(v_count);
+    let mut sel_positions = Vec::with_capacity(v_count);
+    let mut vert_to_dense = HashMap::with_capacity(v_count);
+    for (idx, vid) in vertices.into_iter().enumerate() {
+        sel_verts.push(vid);
+        sel_positions.push(source.vertices[&vid]);
+        vert_to_dense.insert(vid, idx as u32);
+    }
+
+    let mut sel_faces = Vec::with_capacity(f_count);
+    let mut sel_face_refs = Vec::with_capacity(f_count);
+    let mut corners = 0usize;
+    for fid in selected {
+        let f = &source.faces[&fid];
+        corners += f.vertices.len();
+        sel_faces.push(fid);
+        sel_face_refs.push(f);
+    }
+
+    let mut min_edge_len = f64::INFINITY;
+    let mut edge_lookup: HashMap<u64, &PolyEdge> = HashMap::with_capacity(source.edges.len());
+    for e in source.edges.values() {
+        if let (Some(&ia), Some(&ib)) = (
+            vert_to_dense.get(&e.vertices[0]),
+            vert_to_dense.get(&e.vertices[1]),
+        ) {
+            let d = sub(sel_positions[ia as usize], sel_positions[ib as usize]);
+            min_edge_len = min_edge_len.min(dot(d, d).sqrt());
+            edge_lookup.insert(pack_edge(ia, ib), e);
+        }
+    }
+    let tolerance = min_edge_len * 1e-5;
+
+    if source.faces.len() + corners > 100000 || source.vertices.len() + corners + f_count > 100000 {
         return Err(unsupported("subdivision exceeds mesh capacity"));
     }
-    for &fid in &selected {
-        let f = &source.faces[&fid];
+
+    let mut half_edges: Vec<(u64, u32)> = Vec::with_capacity(corners);
+    let mut face_dense_verts: Vec<Vec<u32>> = Vec::with_capacity(f_count);
+    let mut face_sorted_verts: Vec<Vec<u32>> = Vec::with_capacity(f_count);
+    let mut face_inv_len: Vec<f64> = Vec::with_capacity(f_count);
+    let mut face_points: Vec<VertexId> = Vec::with_capacity(f_count);
+    let mut face_points_pos: Vec<[f32; 3]> = Vec::with_capacity(f_count);
+    let mut vertex_faces: Vec<Vec<u32>> = vec![Vec::new(); v_count];
+    let mut weight_buf: Vec<(u32, f64)> = Vec::with_capacity(64);
+
+    for (fi, &f) in sel_face_refs.iter().enumerate() {
         if !f.hole_starts.is_empty() {
             return Err(unsupported(
                 "subdivision does not support holed faces; explicit tessellation is required",
             ));
         }
-        for pair in f.boundary_corner_pairs()? {
-            incidence
-                .entry(key([f.vertices[pair.0], f.vertices[pair.1]]))
-                .or_default()
-                .push(fid);
+        let fi_u32 = fi as u32;
+        let dense_verts: Vec<u32> = f.vertices.iter().map(|v| vert_to_dense[v]).collect();
+        f.for_each_boundary_edge(|[va, vb]| {
+            half_edges.push((pack_edge(vert_to_dense[&va], vert_to_dense[&vb]), fi_u32));
+        })?;
+
+        let mut sorted = dense_verts.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        for &vi in &sorted {
+            vertex_faces[vi as usize].push(fi_u32);
         }
-        let weights = average(&f.vertices);
+        let inv_len = 1. / f.vertices.len() as f64;
+        weight_buf.clear();
+        weight_buf.extend(sorted.iter().map(|&vi| (vi, inv_len)));
+
         let id = add_vertex(out, [0.; 3])?;
-        recipes.insert(id, recipe(source, tolerance, id, &weights)?);
-        face_weights.insert(fid, weights);
-        face_points.insert(fid, id);
+        let rec = recipe_dense(&sel_positions, tolerance, id, &weight_buf)?;
+        face_points_pos.push(rec.offset);
+        recipes.insert(id, rec);
+        face_points.push(id);
+        face_dense_verts.push(dense_verts);
+        face_sorted_verts.push(sorted);
+        face_inv_len.push(inv_len);
     }
-    let edge_lookup = source
-        .edges
-        .values()
-        .map(|e| (key(e.vertices), e))
-        .collect::<BTreeMap<_, _>>();
-    let mut edge_points = BTreeMap::new();
-    let mut hard_neighbors: BTreeMap<VertexId, Vec<VertexId>> = BTreeMap::new();
-    let mut vertex_edges: BTreeMap<VertexId, Vec<[VertexId; 2]>> = BTreeMap::new();
-    let mut sharp_neighbors: BTreeMap<VertexId, Vec<(VertexId, f64)>> = BTreeMap::new();
+
+    // Sorting `(packed_edge, fi)` yields edges in exact ascending `[VertexId; 2]`
+    // order with incident faces in exact ascending `FaceId` order.
+    half_edges.sort_unstable();
+
+    let mut edge_points: HashMap<u64, (VertexId, [f32; 3])> =
+        HashMap::with_capacity(half_edges.len() / 2 + 1);
+    let mut hard_neighbors: Vec<Vec<u32>> = vec![Vec::new(); v_count];
+    let mut vertex_edges: Vec<Vec<[u32; 2]>> = vec![Vec::new(); v_count];
+    let mut sharp_neighbors: Vec<Vec<(u32, f64)>> = vec![Vec::new(); v_count];
     let mut attributes = BTreeMap::new();
-    for (&pair, adjacent) in &incidence {
-        let e = edge_lookup[&pair];
+    let mut acc_main = DenseWeightAcc::new(v_count);
+    let mut acc_tmp = DenseWeightAcc::new(v_count);
+    let mut tmp_buf: Vec<(u32, f64)> = Vec::with_capacity(64);
+
+    let mut run_start = 0usize;
+    while run_start < half_edges.len() {
+        let packed = half_edges[run_start].0;
+        let mut run_end = run_start + 1;
+        while run_end < half_edges.len() && half_edges[run_end].0 == packed {
+            run_end += 1;
+        }
+        let adj_len = run_end - run_start;
+        let pair = unpack_edge(packed);
+        let e = edge_lookup[&packed];
         if decay.is_none() && e.crease != 0. && e.crease != 1. {
             return Err(unsupported(
                 "subdivision supports binary crease values 0 or 1 only",
             ));
         }
-        let hard = adjacent.len() == 1 || e.crease == 1.;
-        for v in pair {
-            vertex_edges.entry(v).or_default().push(pair);
-            sharp_neighbors.entry(v).or_default().push((
-                if pair[0] == v { pair[1] } else { pair[0] },
-                if adjacent.len() == 1 {
-                    1.
-                } else {
-                    f64::from(e.crease)
-                },
-            ));
+        let hard = adj_len == 1 || e.crease == 1.;
+        let sharpness = if adj_len == 1 {
+            1.
+        } else {
+            f64::from(e.crease)
+        };
+        for (slot, &vi) in pair.iter().enumerate() {
+            let other = pair[1 - slot];
+            vertex_edges[vi as usize].push(pair);
+            sharp_neighbors[vi as usize].push((other, sharpness));
             if hard {
-                hard_neighbors.entry(v).or_default().push(if pair[0] == v {
-                    pair[1]
-                } else {
-                    pair[0]
-                });
+                hard_neighbors[vi as usize].push(other);
             }
         }
-        let mut weights = Weights::new();
+
+        acc_main.clear();
         if hard {
-            weights = average(&pair);
-        } else if adjacent.len() == 2 {
-            accumulate(&mut weights, &point(pair[0]), 0.25);
-            accumulate(&mut weights, &point(pair[1]), 0.25);
-            for f in adjacent {
-                accumulate(&mut weights, &face_weights[f], 0.25);
+            acc_main.add_edge_average(pair, 1.0);
+        } else if adj_len == 2 {
+            acc_main.add_one(pair[0], 0.25);
+            acc_main.add_one(pair[1], 0.25);
+            for &(_, fi) in &half_edges[run_start..run_end] {
+                acc_main.add_face_weight(
+                    &face_sorted_verts[fi as usize],
+                    face_inv_len[fi as usize],
+                    0.25,
+                );
             }
         } else {
             return Err(unsupported("subdivision requires manifold edges"));
         }
+        acc_main.snapshot(&mut weight_buf);
+
         if decay.is_some() && !hard {
-            let mut blended = Weights::new();
-            accumulate(&mut blended, &weights, 1. - f64::from(e.crease));
-            accumulate(&mut blended, &average(&pair), f64::from(e.crease));
-            weights = blended;
+            acc_tmp.clear();
+            acc_tmp.add_scaled(&weight_buf, 1. - f64::from(e.crease));
+            acc_tmp.add_edge_average(pair, f64::from(e.crease));
+            acc_tmp.snapshot(&mut weight_buf);
         }
+
         let id = add_vertex(out, [0.; 3])?;
-        recipes.insert(id, recipe(source, tolerance, id, &weights)?);
-        edge_points.insert(pair, id);
-        for v in pair {
-            attributes.insert(
-                key([v, id]),
-                (e.seam, decay.map_or(e.crease, |d| (e.crease - d).max(0.))),
-            );
+        let rec = recipe_dense(&sel_positions, tolerance, id, &weight_buf)?;
+        let pos = rec.offset;
+        recipes.insert(id, rec);
+        edge_points.insert(packed, (id, pos));
+        let child_crease = decay.map_or(e.crease, |d| (e.crease - d).max(0.));
+        for vi in pair {
+            attributes.insert(key([sel_verts[vi as usize], id]), (e.seam, child_crease));
         }
+        run_start = run_end;
     }
-    for &v in &vertices {
-        let hard = hard_neighbors.get(&v).map_or(&[][..], |v| v.as_slice());
-        let weights = if decay.is_some() {
-            let mut neighbors = sharp_neighbors[&v].clone();
+
+    let mut vertex_new_pos: Vec<[f32; 3]> = Vec::with_capacity(v_count);
+    for (vi_usize, &v) in sel_verts.iter().enumerate() {
+        let vi = vi_usize as u32;
+        let hard = hard_neighbors[vi_usize].as_slice();
+        if decay.is_some() {
+            let neighbors = &mut sharp_neighbors[vi_usize];
             neighbors.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
             let second = neighbors.get(1).map_or(0., |p| p.1);
             let third = neighbors.get(2).map_or(0., |p| p.1);
-            let mut weights = Weights::new();
+            acc_main.clear();
             if second < 1. {
-                accumulate(
-                    &mut weights,
-                    &smooth_weights(v, source, &selected, &vertex_edges, &face_weights)?,
-                    1. - second,
-                );
+                smooth_weights_dense(
+                    vi,
+                    &vertex_edges,
+                    &vertex_faces,
+                    &face_sorted_verts,
+                    &face_inv_len,
+                    &mut acc_tmp,
+                    &mut tmp_buf,
+                )?;
+                acc_main.add_scaled(&tmp_buf, 1. - second);
             }
             if second > third {
-                let mut crease = Weights::from([(v, 0.75)]);
+                let blend = second - third;
+                acc_main.add_one(vi, 0.75 * blend);
                 for &(n, _) in neighbors.iter().take(2) {
-                    accumulate(&mut crease, &point(n), 0.125);
+                    acc_main.add_one(n, 0.125 * blend);
                 }
-                accumulate(&mut weights, &crease, second - third);
             }
             if third > 0. {
-                accumulate(&mut weights, &point(v), third);
+                acc_main.add_one(vi, third);
             }
-            weights
+            acc_main.snapshot(&mut weight_buf);
         } else if hard.len() >= 3 {
-            point(v)
+            weight_buf.clear();
+            weight_buf.push((vi, 1.0));
         } else if hard.len() == 2 {
-            let mut w = point(v);
-            for x in w.values_mut() {
-                *x *= 0.75;
-            }
+            acc_main.clear();
+            acc_main.add_one(vi, 0.75);
             for &n in hard {
-                accumulate(&mut w, &point(n), 0.125);
+                acc_main.add_one(n, 0.125);
             }
-            w
+            acc_main.snapshot(&mut weight_buf);
         } else {
-            smooth_weights(v, source, &selected, &vertex_edges, &face_weights)?
-        };
-        recipes.insert(v, recipe(source, tolerance, v, &weights)?);
+            smooth_weights_dense(
+                vi,
+                &vertex_edges,
+                &vertex_faces,
+                &face_sorted_verts,
+                &face_inv_len,
+                &mut acc_main,
+                &mut weight_buf,
+            )?;
+        }
+        let rec = recipe_dense(&sel_positions, tolerance, v, &weight_buf)?;
+        vertex_new_pos.push(rec.offset);
+        recipes.insert(v, rec);
     }
-    let mut generated = vec![];
-    for &fid in &selected {
-        let f = &source.faces[&fid];
+
+    let mut generated = Vec::with_capacity(corners);
+    for (fi, (&fid, &f)) in sel_faces.iter().zip(&sel_face_refs).enumerate() {
         let n = f.vertices.len();
+        let dense_verts = &face_dense_verts[fi];
+        let face_pt_id = face_points[fi];
+        let face_pt_pos = face_points_pos[fi];
         let center = std::array::from_fn(|k| {
             (f.corner_uvs.iter().map(|uv| f64::from(uv[k])).sum::<f64>() / n as f64) as f32
         });
+        let center_weights: Vec<(usize, f32)> = (0..n).map(|j| (j, 1. / n as f32)).collect();
         for i in 0..n {
             let previous = (i + n - 1) % n;
             let next = (i + 1) % n;
@@ -312,14 +476,12 @@ fn apply_impl(
                     ((f64::from(f.corner_uvs[a][k]) + f64::from(f.corner_uvs[b][k])) * 0.5) as f32
                 })
             };
+            let vi = dense_verts[i];
+            let (e_next_id, e_next_pos) = edge_points[&pack_edge(vi, dense_verts[next])];
+            let (e_prev_id, e_prev_pos) = edge_points[&pack_edge(dense_verts[previous], vi)];
             let id = add_face(
                 out,
-                vec![
-                    f.vertices[i],
-                    edge_points[&key([f.vertices[i], f.vertices[next]])],
-                    face_points[&fid],
-                    edge_points[&key([f.vertices[previous], f.vertices[i]])],
-                ],
+                vec![f.vertices[i], e_next_id, face_pt_id, e_prev_id],
                 vec![
                     f.corner_uvs[i],
                     midpoint(i, next),
@@ -330,11 +492,16 @@ fn apply_impl(
             )?;
             let face = out.faces.get_mut(&id).unwrap();
             face.shading = f.shading;
-            face.quad_diagonal = Some(child_diagonal(face, recipes)?);
+            face.quad_diagonal = Some(child_diagonal_positions([
+                vertex_new_pos[vi as usize],
+                e_next_pos,
+                face_pt_pos,
+                e_prev_pos,
+            ])?);
             let weights = vec![
                 vec![(i, 1.)],
                 vec![(i, 0.5), (next, 0.5)],
-                (0..n).map(|j| (j, 1. / n as f32)).collect(),
+                center_weights.clone(),
                 vec![(previous, 0.5), (i, 0.5)],
             ];
             attribute_transfer::corners(source, out, fid, id, &weights);
@@ -412,5 +579,80 @@ mod child_diagonal_tests {
         assert!(child_diagonal(&face, &recipes).is_err());
         let (face, recipes) = fixture([[0., 0., 0.], [1., 0., 0.], [2., 0., 0.], [3., 0., 0.]]);
         assert!(child_diagonal(&face, &recipes).is_err());
+    }
+
+    #[test]
+    fn dense_subdivision_binary_and_semi_sharp_preserve_topology_creases_and_determinism() {
+        // Multi-level smooth subdivision on a box.
+        let mut mesh = PolyMesh::default();
+        primitive_mesh(
+            &mut mesh,
+            &Primitive::Box {
+                size: [2.0, 2.0, 2.0],
+            },
+        )
+        .unwrap();
+        rebuild_edges(&mut mesh).unwrap();
+        for _ in 0..3 {
+            let faces: Vec<FaceId> = mesh.faces.keys().copied().collect();
+            let plan = crate::plan(&mesh, &Operation::Subdivide { faces }).unwrap();
+            mesh = crate::evaluate_reference(&plan).unwrap();
+        }
+        assert_eq!(mesh.faces.len(), 6 * 64);
+        assert_eq!(mesh.vertices.len(), 386);
+        validate(&mesh).unwrap();
+
+        // Semi-sharp subdivision with mixed fractional creases and seam flags.
+        let mut creased = PolyMesh::default();
+        primitive_mesh(
+            &mut creased,
+            &Primitive::Box {
+                size: [2.0, 3.0, 4.0],
+            },
+        )
+        .unwrap();
+        rebuild_edges(&mut creased).unwrap();
+        for (idx, edge) in creased.edges.values_mut().enumerate() {
+            edge.crease = match idx % 4 {
+                0 => 0.0,
+                1 => 0.5,
+                2 => 0.75,
+                _ => 1.0,
+            };
+            edge.seam = idx % 3 == 0;
+        }
+        let faces: Vec<FaceId> = creased.faces.keys().copied().collect();
+        // Binary subdivision must reject fractional creases.
+        assert!(
+            crate::plan(
+                &creased,
+                &Operation::Subdivide {
+                    faces: faces.clone()
+                }
+            )
+            .is_err()
+        );
+        // Semi-sharp subdivision must succeed deterministically across passes.
+        let plan_a = crate::plan(
+            &creased,
+            &Operation::SubdivideSemiSharp {
+                faces: faces.clone(),
+                decay: 0.25,
+            },
+        )
+        .unwrap();
+        let plan_b = crate::plan(
+            &creased,
+            &Operation::SubdivideSemiSharp { faces, decay: 0.25 },
+        )
+        .unwrap();
+        assert_eq!(plan_a, plan_b);
+        let sub1 = crate::evaluate_reference(&plan_a).unwrap();
+        assert_eq!(sub1.faces.len(), 24);
+        validate(&sub1).unwrap();
+        assert!(sub1.edges.values().any(|e| e.crease == 0.25));
+        assert!(sub1.edges.values().any(|e| e.crease == 0.5));
+        assert!(sub1.edges.values().any(|e| e.crease == 0.75));
+        assert!(sub1.edges.values().any(|e| e.seam));
     }
 }

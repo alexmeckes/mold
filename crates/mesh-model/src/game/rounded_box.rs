@@ -161,7 +161,7 @@ pub(super) fn append(
                 for i in 0..segments {
                     let band = [(-1, i), (1, i), (1, i + 1), (-1, i + 1)].map(|(s, t)| {
                         let mut sign = [1; 3];
-                        sign[axis] = s as i32;
+                        sign[axis] = s;
                         sign[u] = su;
                         sign[v] = sv;
                         let mut q = [0; 3];

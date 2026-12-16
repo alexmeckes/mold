@@ -242,6 +242,7 @@ pub fn tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
     }
 }
 /// Per-material exporter frames; callers retain the immutable source normal indices.
+#[allow(clippy::type_complexity)]
 pub(crate) fn material_tangent_frames(
     m: &PolyMesh,
     normals: &[[[f32; 3]; 3]],

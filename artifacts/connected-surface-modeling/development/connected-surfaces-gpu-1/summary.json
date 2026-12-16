@@ -1,5 +1,0 @@
-{
-  "status": "failed",
-  "error": "Unexpected response to apply: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'document_error', 'condition': 'invalid document: face projection requires a face target'}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'lip_width'}, 'error': 'construction program Some(\"lip_width\"): step_execution_failed', 'ok': False, 'revision': 0}",
-  "completed_executors": {}
-}

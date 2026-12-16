@@ -1,2 +1,0 @@
-{"ok": true, "result": {"contract": {"attribute_policy": "Preserves all source coordinates, topology and attributes. Appends independent material-0 flat-shaded geometry with world-XY top/bottom UV0 and generated side charts; no source UV1/colors copied.", "constraints": ["site_access_v1 native capab
-Workflow typed shapes checked: 6

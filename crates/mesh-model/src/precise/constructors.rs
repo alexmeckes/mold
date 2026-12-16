@@ -200,8 +200,7 @@ fn separated_beyond_clearance(
 ) -> bool {
     let threshold = current * 4.;
     (0..2).any(|i| {
-        c[i].min(d[i]) - a[i].max(b[i]) > threshold
-            || a[i].min(b[i]) - c[i].max(d[i]) > threshold
+        c[i].min(d[i]) - a[i].max(b[i]) > threshold || a[i].min(b[i]) - c[i].max(d[i]) > threshold
     })
 }
 fn authored_feature(
@@ -1575,9 +1574,14 @@ mod tests {
                     let exact = p.map(|xy| xy.map(spatial::dyadic64));
                     for current in [unit, unit * 2., unit * 4.] {
                         if separated_beyond_clearance(p[0], p[1], p[2], p[3], current) {
-                            assert!(!super::super::profile_triangulation::intersect(p[0], p[1], p[2], p[3]));
+                            assert!(!super::super::profile_triangulation::intersect(
+                                p[0], p[1], p[2], p[3]
+                            ));
                             for (v, a, b) in [(0, 2, 3), (1, 2, 3), (2, 0, 1), (3, 0, 1)] {
-                                assert!(point_segment_lower(&exact[v], &exact[a], &exact[b], 0) >= current);
+                                assert!(
+                                    point_segment_lower(&exact[v], &exact[a], &exact[b], 0)
+                                        >= current
+                                );
                             }
                         }
                     }

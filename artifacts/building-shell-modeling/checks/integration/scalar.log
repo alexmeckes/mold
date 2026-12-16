@@ -1,9 +1,0 @@
-   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.28s
-     Running unittests src/lib.rs (target/debug/deps/mesh_document-3b928176f052c013)
-
-running 1 test
-test program_building::tests::building_scalar_compile_retains_authored_f64 ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 260 filtered out; finished in 0.03s
-

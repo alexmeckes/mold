@@ -1,4 +1,0 @@
-{
-  "status": "intentionally_stopped",
-  "reason": "Root review identified floating fasteners before initial replay completed. Replaced analytical rail clearance with actual source-grid facet interpolation +0.012 centerheight; added independent attachment checks. No acceptance claim for this attempt."
-}

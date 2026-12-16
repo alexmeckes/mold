@@ -105,11 +105,11 @@ pub fn add_command_lookup_guidance(diagnostic: &mut Value, name: &str) {
         return;
     }
     diagnostic["task_discovery"] = task_catalog();
-    if diagnostic.get("next_request").is_none() {
-        if let Some((task, matched)) = unique_task_token_match(name) {
-            diagnostic["next_request"] = json!({"command":"describe_task","task":task});
-            diagnostic["task_suggestion"] = json!({"task":task,"matched_tokens":matched,"read_only":true,"match_kind":"canonical_task_tokens","usage":"Read-only task discovery suggestion, not a command alias, translation or automatic retry."});
-        }
+    if diagnostic.get("next_request").is_none()
+        && let Some((task, matched)) = unique_task_token_match(name)
+    {
+        diagnostic["next_request"] = json!({"command":"describe_task","task":task});
+        diagnostic["task_suggestion"] = json!({"task":task,"matched_tokens":matched,"read_only":true,"match_kind":"canonical_task_tokens","usage":"Read-only task discovery suggestion, not a command alias, translation or automatic retry."});
     }
 }
 
@@ -744,7 +744,7 @@ struct SurfaceFitJobResponse {
 #[serde(untagged)]
 #[allow(dead_code)]
 enum DerivedLodReport {
-    Quality(mesh_model::game::derived::QualityLod),
+    Quality(Box<mesh_model::game::derived::QualityLod>),
     Legacy(mesh_model::game::derived::Lod),
 }
 
@@ -758,6 +758,17 @@ struct AssessedLodResult {
     lods: Vec<mesh_model::game::derived::QualityLod>,
     feasibility: mesh_model::game::derived::LodFeasibility,
     assessments: Vec<mesh_model::game::derived::LodAssessment>,
+}
+
+#[derive(schemars::JsonSchema)]
+#[allow(dead_code)]
+struct BinaryCheckpointResult {
+    saved: std::path::PathBuf,
+    document_id: String,
+    revision: u64,
+    encoding: String,
+    bytes: u64,
+    unique_meshes: usize,
 }
 
 #[derive(schemars::JsonSchema)]
@@ -1269,6 +1280,7 @@ pub fn describe_command_scoped(
         "save_current" => serde_json::to_value(schemars::schema_for!(
             mesh_document::CurrentCheckpointReport
         ))?,
+        "save_binary" => serde_json::to_value(schemars::schema_for!(BinaryCheckpointResult))?,
         "save_compact" | "save_with_dimension_target" => {
             serde_json::to_value(schemars::schema_for!(CompactCheckpointResult))?
         }

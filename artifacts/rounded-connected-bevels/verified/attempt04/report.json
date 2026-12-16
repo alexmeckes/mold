@@ -1,4 +1,0 @@
-{
-  "status": "fail",
-  "error": "Unexpected response to apply: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'unsupported_operation', 'condition': 'region construction exceeds distance-relative f32 precision bound', 'operation': {'kind': 'inset_region', 'parameters': {'distance': 0.02500000037252903, 'faces': [29]}}, 'operation_index': 0}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'cavity_inset'}, 'error': 'construction program Some(\"cavity_inset\"): step_execution_failed', 'ok': False, 'revision': 0}"
-}

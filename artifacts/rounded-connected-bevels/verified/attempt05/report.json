@@ -1,4 +1,0 @@
-{
-  "status": "fail",
-  "error": "Unexpected response to apply: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'unsupported_operation', 'condition': 'opening rim f32 rounding exceeds 1e-5 of width; use local coordinates or a larger width', 'operation': {'kind': 'edited_opening_rim', 'parameters': {'corners': 'miter', 'face': 160, 'hole': 'vent_1', 'profile': 'round', 'segments': 2, 'width': 0.02500000037252903}}, 'operation_index': 0}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'vent_1_front'}, 'error': 'construction program Some(\"vent_1_front\"): step_execution_failed', 'ok': False, 'revision': 0}"
-}

@@ -22,6 +22,7 @@ pub fn corner_normals(m: &PolyMesh) -> Result<Vec<[[f32; 3]; 3]>, ModelError> {
 
 /// Derive shading normals and their matching triangulation from one immutable mesh.
 /// Normal triangle and corner order exactly matches the returned triangulation.
+#[allow(clippy::type_complexity)]
 pub fn triangulate_with_corner_normals(
     m: &PolyMesh,
 ) -> Result<(Triangulation, Vec<[[f32; 3]; 3]>), ModelError> {

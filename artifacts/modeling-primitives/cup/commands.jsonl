@@ -1,9 +1,0 @@
-{"command":"capabilities"}
-{"command":"apply","request_id":"define","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"width":{"value":10,"min":9,"max":12},"height":{"value":3,"min":2,"max":4},"wall":{"value":0.5,"min":0,"max":3},"floor":{"value":0.5,"min":0,"max":2}},"steps":[{"name":"outline","action":{"kind":"profile","outer":{"kind":"rounded_rectangle","center":[0,0],"size":[{"parameter":"width","scale":1,"offset":0},6],"radius":1,"segments":2},"holes":[]}},{"name":"shell","action":{"kind":"edit","target":{"source":{"kind":"output","step":"outline","role":"faces"},"entity_kind":"face","min_count":1,"max_count":4096},"operation":{"kind":"hollow_extrude","height":{"parameter":"height","scale":1,"offset":0},"wall":{"parameter":"wall","scale":1,"offset":0},"floor":{"parameter":"floor","scale":1,"offset":0}}}}]}}]}
-{"command":"inspect"}
-{"command":"save","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/cup/document.json"}
-{"command":"load","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/cup/document.json","expected_revision":1}
-{"command":"inspect"}
-{"command":"save","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/cup/document.json"}
-{"command":"export_obj","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/cup/document.obj"}
-{"command":"view","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/cup/document.html"}

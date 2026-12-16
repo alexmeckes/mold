@@ -1,9 +1,0 @@
-{
-  "diagnostic": {
-    "code": "unsupported_operation",
-    "condition": "projection normal ambiguity at sample0, face259, triangle90, feature[32, 147], disagreement0.1351072793877466"
-  },
-  "error": "unsupported operation: projection normal ambiguity at sample0, face259, triangle90, feature[32, 147], disagreement0.1351072793877466",
-  "ok": false,
-  "revision": 1
-}

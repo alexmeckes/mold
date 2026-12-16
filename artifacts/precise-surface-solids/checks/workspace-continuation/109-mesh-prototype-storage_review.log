@@ -1,8 +1,0 @@
-    Finished `release` profile [optimized] target(s) in 0.05s
-     Running tests/storage_review.rs (target/release/deps/storage_review-fa9e495b9c1a7e9a)
-
-running 1 test
-test four_disjoint_interior_splits_fill_eight_private_patches ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
-

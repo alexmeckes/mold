@@ -1,8 +1,0 @@
-{
-  "source_manifest": "source-sha256.json",
-  "binary": "target/release/mesh-cli",
-  "binary_sha256": "cefe0c1feaaf5e46db980098c69bef75772464467ef81237f344f11d7fd979d1",
-  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8\n",
-  "parent_commit": "c9198ac2ead28399fd4628dcc4ae9981a0f393ea",
-  "branch": "codex/modeling-primitives"
-}

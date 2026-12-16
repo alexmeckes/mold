@@ -1,9 +1,16 @@
 /target/
 /artifacts/local/
 /artifacts/local-demo/
+artifacts/**/*.html
+benchmarks/**/*.html
+artifacts/**/*.log
 .DS_Store
 __pycache__/
 *.py[cod]
+*.pyc
+sdk/python/*.egg-info/
+sdk/python/build/
+sdk/python/dist/
 .env
 .env.*
 !.env.example

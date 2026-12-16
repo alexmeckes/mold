@@ -1,5 +1,0 @@
-{
-  "original_renderer_sha256": "7f313862d7bcb29dc4125df7c55c0129c2fb60e5fea17f9e74c42ff351351724",
-  "cleaned_renderer_sha256": "8d96c491e85f3203cdd6e4e3e09d89f356ff436c8c9b2d400433258f7c828fe2",
-  "change": "Removed obsolete unused automatic-scale assignments; fixed baseline/changed physical scales unchanged."
-}

@@ -24,13 +24,25 @@ fn compact_response_detail() -> ResponseDetail {
     ResponseDetail::Compact
 }
 
+/// Controls capabilities response detail; omitted detail preserves the complete response.
+#[derive(
+    Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum CapabilitiesDetail {
+    #[default]
+    Full,
+    Compact,
+    CoreV2,
+}
+
 // Serde also accepts unit variants as objects like {"compact":null}. The
 // capabilities request permits only the strings in its generated schema.
-fn response_detail_string<'de, D: serde::Deserializer<'de>>(
+fn capabilities_detail_string<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
-) -> Result<ResponseDetail, D::Error> {
+) -> Result<CapabilitiesDetail, D::Error> {
     use serde::de::IntoDeserializer;
-    ResponseDetail::deserialize(String::deserialize(deserializer)?.into_deserializer())
+    CapabilitiesDetail::deserialize(String::deserialize(deserializer)?.into_deserializer())
 }
 
 /// OBJ has no standard unit metadata; this declares the exported coordinate convention.
@@ -429,10 +441,10 @@ pub(crate) enum Request {
         #[serde(default)]
         options: mesh_model::obj::ImportOptions,
     },
-    /// Return the session catalog or just executor and checkpoint discovery facts.
+    /// Return the session catalog, compact session facts, or the Agent Kernel v2 core catalog.
     Capabilities {
-        #[serde(default, deserialize_with = "response_detail_string")]
-        detail: ResponseDetail,
+        #[serde(default, deserialize_with = "capabilities_detail_string")]
+        detail: CapabilitiesDetail,
     },
     Schema {},
     DescribeOperation {
@@ -558,8 +570,17 @@ pub(crate) enum Request {
     SaveCurrent {
         path: PathBuf,
     },
+    SaveBinary {
+        path: String,
+    },
     Load {
         path: PathBuf,
+        expected_revision: u64,
+        #[serde(default)]
+        detail: ResponseDetail,
+    },
+    LoadBinary {
+        path: String,
         expected_revision: u64,
         #[serde(default)]
         detail: ResponseDetail,
@@ -721,16 +742,20 @@ pub(crate) enum Request {
         materials: BTreeMap<u32, ViewMaterial>,
     },
 }
-/// Drain a complete line while retaining at most MAX_LINE bytes, including EOF
-/// without a newline. An oversized line cannot desynchronize the next request.
-pub(crate) fn read_request(reader: &mut impl BufRead) -> io::Result<Option<(Vec<u8>, bool)>> {
-    let mut line = Vec::new();
+/// Drain a complete line into a reusable buffer while retaining at most MAX_LINE
+/// bytes, including EOF without a newline. An oversized line cannot desynchronize
+/// the next request. Returns `Ok(Some(oversized))` or `Ok(None)` on clean EOF.
+pub(crate) fn read_request_into(
+    reader: &mut impl BufRead,
+    line: &mut Vec<u8>,
+) -> io::Result<Option<bool>> {
+    line.clear();
     let mut oversized = false;
     let mut any = false;
     loop {
         let buffer = reader.fill_buf()?;
         if buffer.is_empty() {
-            return Ok(any.then_some((line, oversized)));
+            return Ok(any.then_some(oversized));
         }
         any = true;
         let end = buffer.iter().position(|b| *b == b'\n');
@@ -744,9 +769,16 @@ pub(crate) fn read_request(reader: &mut impl BufRead) -> io::Result<Option<(Vec<
         }
         reader.consume(n);
         if end.is_some() {
-            return Ok(Some((line, oversized)));
+            return Ok(Some(oversized));
         }
     }
+}
+/// Drain a complete line while retaining at most MAX_LINE bytes, including EOF
+/// without a newline. An oversized line cannot desynchronize the next request.
+#[allow(dead_code)]
+pub(crate) fn read_request(reader: &mut impl BufRead) -> io::Result<Option<(Vec<u8>, bool)>> {
+    let mut line = Vec::new();
+    Ok(read_request_into(reader, &mut line)?.map(|oversized| (line, oversized)))
 }
 /// Move an already normalized payload into its envelope without rebuilding it.
 pub(crate) fn success_response(result: Value) -> Value {
@@ -948,7 +980,7 @@ mod tests {
         assert!(matches!(
             serde_json::from_slice(&next).unwrap(),
             Request::Capabilities {
-                detail: ResponseDetail::Full,
+                detail: CapabilitiesDetail::Full,
             }
         ));
     }

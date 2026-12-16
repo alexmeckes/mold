@@ -1,7 +1,0 @@
-{
-  "status": "unavailable",
-  "source": "cua.getState",
-  "browsers": [],
-  "error": "Browsers: Error: Local browser use is disabled in Work settings",
-  "visual_acceptance_claimed": false
-}

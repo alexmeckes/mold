@@ -6,6 +6,7 @@ type Roles = (
     BTreeMap<String, Vec<VertexId>>,
 );
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn append(
     m: &mut PolyMesh,
     diameter: f64,

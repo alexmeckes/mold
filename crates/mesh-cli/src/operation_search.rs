@@ -21,6 +21,19 @@ struct Entry {
     matched_field: String,
     matched_value: String,
     variant_required_fields: Option<Vec<String>>,
+    tier: Option<String>,
+    superseded_by: Option<String>,
+}
+fn contract_tier_metadata(contract: &Value) -> (Option<String>, Option<String>) {
+    let tier = contract
+        .get("tier")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let superseded_by = contract
+        .get("superseded_by")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    (tier, superseded_by)
 }
 fn tokens(value: &str) -> BTreeSet<String> {
     value
@@ -54,6 +67,8 @@ fn profile_fields(
     shape_names: &BTreeSet<String>,
     operation: &str,
     scope: &str,
+    tier: &Option<String>,
+    superseded_by: &Option<String>,
     entries: &mut BTreeSet<Entry>,
 ) {
     if depth > 4 || path.len() > 96 {
@@ -63,22 +78,24 @@ fn profile_fields(
         if seen.contains(reference) {
             return;
         }
-        if let Some(key) = reference.strip_prefix("#/$defs/") {
-            if let Some(definition) = root["$defs"].get(key) {
-                let mut seen = seen.clone();
-                seen.insert(reference.to_owned());
-                profile_fields(
-                    root,
-                    definition,
-                    path,
-                    depth,
-                    &seen,
-                    shape_names,
-                    operation,
-                    scope,
-                    entries,
-                );
-            }
+        if let Some(key) = reference.strip_prefix("#/$defs/")
+            && let Some(definition) = root["$defs"].get(key)
+        {
+            let mut seen = seen.clone();
+            seen.insert(reference.to_owned());
+            profile_fields(
+                root,
+                definition,
+                path,
+                depth,
+                &seen,
+                shape_names,
+                operation,
+                scope,
+                tier,
+                superseded_by,
+                entries,
+            );
         }
         return;
     }
@@ -102,6 +119,8 @@ fn profile_fields(
                         .into_iter()
                         .collect(),
                 ),
+                tier: tier.clone(),
+                superseded_by: superseded_by.clone(),
             });
         }
         return;
@@ -116,6 +135,8 @@ fn profile_fields(
             shape_names,
             operation,
             scope,
+            tier,
+            superseded_by,
             entries,
         );
     }
@@ -135,6 +156,8 @@ fn profile_fields(
                 shape_names,
                 operation,
                 scope,
+                tier,
+                superseded_by,
                 entries,
             );
         }
@@ -149,6 +172,8 @@ fn profile_fields(
             shape_names,
             operation,
             scope,
+            tier,
+            superseded_by,
             entries,
         );
     }
@@ -156,6 +181,7 @@ fn profile_fields(
 // Advertised domain phrases only. The caller has already checked the actual
 // typed canonical variant and its contract; phrases never become executable tags.
 fn domain_terms(contract: &Value, operation: &str, scope: &str, entries: &mut BTreeSet<Entry>) {
+    let (tier, superseded_by) = contract_tier_metadata(contract);
     for term in contract["search_terms"]
         .as_array()
         .into_iter()
@@ -172,6 +198,8 @@ fn domain_terms(contract: &Value, operation: &str, scope: &str, entries: &mut BT
             matched_field: "search_terms".into(),
             matched_value: term.trim().into(),
             variant_required_fields: None,
+            tier: tier.clone(),
+            superseded_by: superseded_by.clone(),
         });
     }
 }
@@ -200,12 +228,15 @@ fn catalog() -> &'static [Entry] {
             if mesh_document::schema::program_resource_contract(operation).is_some() {
                 continue;
             }
+            let (tier, superseded_by) = contract_tier_metadata(contract);
             entries.insert(Entry {
                 operation: operation.into(),
                 scope: "direct_operation".into(),
                 matched_field: "name".into(),
                 matched_value: operation.into(),
                 variant_required_fields: None,
+                tier: tier.clone(),
+                superseded_by: superseded_by.clone(),
             });
             domain_terms(contract, operation, "direct_operation", &mut entries);
             profile_fields(
@@ -217,6 +248,8 @@ fn catalog() -> &'static [Entry] {
                 &shape_names,
                 operation,
                 "direct_operation",
+                &tier,
+                &superseded_by,
                 &mut entries,
             );
         }
@@ -235,12 +268,15 @@ fn catalog() -> &'static [Entry] {
                 if contract["scope"].as_str() != Some(scope) {
                     continue;
                 }
+                let (tier, superseded_by) = contract_tier_metadata(contract);
                 entries.insert(Entry {
                     operation: operation.into(),
                     scope: scope.into(),
                     matched_field: "name".into(),
                     matched_value: operation.into(),
                     variant_required_fields: None,
+                    tier: tier.clone(),
+                    superseded_by: superseded_by.clone(),
                 });
                 domain_terms(contract, operation, scope, &mut entries);
                 profile_fields(
@@ -252,6 +288,8 @@ fn catalog() -> &'static [Entry] {
                     &shape_names,
                     operation,
                     scope,
+                    &tier,
+                    &superseded_by,
                     &mut entries,
                 );
             }
@@ -317,9 +355,15 @@ fn ranked(query: &str) -> Vec<(u64, &'static Entry)> {
         let exact_shape =
             u64::from(entry.matched_field != "name" && tokens(&entry.matched_value) == query);
         let depth = entry.matched_field.matches('.').count() as u64;
+        let tier_bonus: u64 = if entry.tier.as_deref() == Some("core_v2") {
+            100_000
+        } else {
+            0
+        };
         let score = exact_name * 1_000_000_000_000
             + exact_shape * 100_000_000_000
             + (matched * 10000 / total) * 1_000_000
+            + tier_bonus
             + matched * 10
             - depth;
         ranked.push((score, entry));
@@ -335,6 +379,12 @@ fn row(entry: &Entry) -> Value {
     }
     if let Some(fields) = &entry.variant_required_fields {
         row["variant_required_fields"] = json!(fields);
+    }
+    if let Some(tier) = &entry.tier {
+        row["tier"] = json!(tier);
+    }
+    if let Some(superseded_by) = &entry.superseded_by {
+        row["superseded_by"] = json!(superseded_by);
     }
     row
 }

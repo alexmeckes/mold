@@ -1,9 +1,0 @@
-{
-  "status": "pass",
-  "passed": 791,
-  "failed": 0,
-  "ignored": 1,
-  "groups": 217,
-  "executor": "root: cargo test --release --workspace via scripts/check.py gpu; actual Apple M5 Pro/Metal plus explicit CPU reference",
-  "release_lto": "off"
-}

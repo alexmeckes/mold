@@ -86,8 +86,16 @@ fn compact_capabilities_detail_is_strict_and_discoverable() {
     let schema = &full["request_schema"];
     assert_eq!(schema["properties"]["detail"]["default"], "full");
     assert_eq!(
-        schema["$defs"]["ResponseDetail"]["enum"],
-        json!(["full", "compact"])
+        schema["$defs"]["CapabilitiesDetail"]["enum"],
+        json!(["full", "compact", "core_v2"])
     );
     assert_eq!(schema["additionalProperties"], false);
+    let core_v2 = ok(
+        &mut client,
+        json!({"command":"capabilities","detail":"core_v2"}),
+    );
+    assert_eq!(core_v2["detail"], "core_v2");
+    assert_eq!(core_v2["session_mode"], "ordinary");
+    assert!(core_v2["core_v2_operations"].is_array());
+    assert!(core_v2["domain_packs"].is_object());
 }

@@ -1,5 +1,6 @@
 """Failure-path checks for the repository verification runner (stdlib only)."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -8,46 +9,62 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check
+
+
+def write_fake_cli(directory, name, script_body):
+    if os.name == "nt":
+        script = directory / f"{name}.py"
+        script.write_text(script_body, encoding="utf-8")
+        wrapper = directory / f"{name}.cmd"
+        wrapper.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+        return wrapper
+    binary = directory / name
+    binary.write_text(f"#!{sys.executable}\n{script_body}", encoding="utf-8")
+    binary.chmod(0o755)
+    return binary
 
 
 class RunnerTests(unittest.TestCase):
     def test_jsonl_records_rejection_before_finalizing_snapshot(self):
         with tempfile.TemporaryDirectory() as name:
             output = Path(name)
-            binary = output / "reject-cli"
-            binary.write_text(f"#!{sys.executable}\nimport sys, json\nfor line in sys.stdin:\n print(json.dumps(dict(ok=False, error='rejected')), flush=True)\n")
-            binary.chmod(0o755)
+            binary = write_fake_cli(
+                output,
+                "reject-cli",
+                "import sys, json\nfor line in sys.stdin:\n print(json.dumps(dict(ok=False, error='rejected')), flush=True)\n",
+            )
             client = check.Client(binary, output, True, recording_mode="jsonl")
             try:
                 with self.assertRaises(AssertionError):
                     client.call(dict(command="apply"))
                 # A crash reader can consume complete flushed records before close.
-                records = [json.loads(line) for line in (output / "protocol.jsonl").read_text().splitlines()]
+                records = [json.loads(line) for line in (output / "protocol.jsonl").read_text(encoding="utf-8").splitlines()]
                 self.assertEqual(records, client.records)
                 self.assertFalse((output / "protocol.json").exists())
             finally:
                 client.close()
-            self.assertEqual(json.loads((output / "protocol.json").read_text()), records)
+            self.assertEqual(json.loads((output / "protocol.json").read_text(encoding="utf-8")), records)
 
     def test_jsonl_finalizes_when_process_shutdown_fails(self):
         with tempfile.TemporaryDirectory() as name:
             output = Path(name)
-            binary = output / "fail-cli"
-            binary.write_text(f"#!{sys.executable}\nimport sys\nsys.stdin.read()\nsys.exit(9)\n")
-            binary.chmod(0o755)
+            binary = write_fake_cli(output, "fail-cli", "import sys\nsys.stdin.read()\nsys.exit(9)\n")
             client = check.Client(binary, output, True, recording_mode="jsonl")
             with self.assertRaisesRegex(RuntimeError, "status 9"):
                 client.close()
-            self.assertEqual(json.loads((output / "protocol.json").read_text()), [])
+            self.assertEqual(json.loads((output / "protocol.json").read_text(encoding="utf-8")), [])
             self.assertTrue(client.protocol_log.closed)
 
     def test_partial_response_obeys_deadline_and_process_is_reaped(self):
         with tempfile.TemporaryDirectory() as name:
             output = Path(name)
-            binary = output / "partial-cli"
-            binary.write_text(f"#!{sys.executable}\nimport sys, time\nsys.stdin.readline()\nsys.stdout.write('{{')\nsys.stdout.flush()\ntime.sleep(5)\n")
-            binary.chmod(0o755)
+            binary = write_fake_cli(
+                output,
+                "partial-cli",
+                "import sys, time\nsys.stdin.readline()\nsys.stdout.write('{')\nsys.stdout.flush()\ntime.sleep(5)\n",
+            )
             client = check.Client(binary, output, True, response_timeout=0.5, shutdown_timeout=0.05)
             start = time.monotonic()
             try:
@@ -112,7 +129,7 @@ class RunnerTests(unittest.TestCase):
             root = Path(name)
             output = root / "checks"
             output.mkdir()
-            binary = root / "target/release/mesh-cli"
+            binary = root / "target/release" / ("mesh-cli.exe" if os.name == "nt" else "mesh-cli")
             binary.parent.mkdir(parents=True)
             binary.write_bytes(b"test fixture")
             with patch.object(check, "ROOT", root), patch.object(check, "commands", return_value=[]):

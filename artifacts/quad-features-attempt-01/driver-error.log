@@ -1,6 +1,0 @@
-Traceback (most recent call last):
-  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/quad-features/driver.py", line 172, in <module>
-    report[name] = run()
-  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/quad-features/driver.py", line 97, in rounded
-    assert len(caps) == 2
-AssertionError

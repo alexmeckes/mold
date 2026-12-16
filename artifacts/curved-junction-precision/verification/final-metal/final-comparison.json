@@ -1,7 +1,0 @@
-{
-  "status": "passed",
-  "binary_sha256": "2b96c261c3a5a922c8a74bec480dd1e38b9b5f6812105d99658ac649d1798f10",
-  "full_indexed_mesh_matches_retained_reference": true,
-  "glb_bytes_match_retained_reference": true,
-  "scope": "Final binary Metal control after arithmetic-neutral private refactor; retained reference executor result used unchanged"
-}

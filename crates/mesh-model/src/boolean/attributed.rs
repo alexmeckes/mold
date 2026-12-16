@@ -224,19 +224,19 @@ impl Chart {
         };
         for (i, p) in chart.points.iter().enumerate() {
             let weights = chart.weights(p, budget)?;
-            if let Some(field) = &chart.uv1 {
-                if field.evaluate(&weights, budget)? != field.values[i].map(real) {
-                    return Err(unsupported(
-                        "attributed Boolean UV1 must be exactly affine on each originating face",
-                    ));
-                }
+            if let Some(field) = &chart.uv1
+                && field.evaluate(&weights, budget)? != field.values[i].map(real)
+            {
+                return Err(unsupported(
+                    "attributed Boolean UV1 must be exactly affine on each originating face",
+                ));
             }
-            if let Some(field) = &chart.colors {
-                if field.evaluate(&weights, budget)? != field.values[i].map(real) {
-                    return Err(unsupported(
-                        "attributed Boolean RGBA must be exactly affine on each originating face",
-                    ));
-                }
+            if let Some(field) = &chart.colors
+                && field.evaluate(&weights, budget)? != field.values[i].map(real)
+            {
+                return Err(unsupported(
+                    "attributed Boolean RGBA must be exactly affine on each originating face",
+                ));
             }
         }
         Ok(Some(chart))
@@ -325,9 +325,9 @@ impl<'a> Charts<'a> {
             Origin::Source(id) => (self.source, id, &mut self.source_cache),
             Origin::Operand(id) => (self.operand, id, &mut self.operand_cache),
         };
-        if !cache.contains_key(&id) {
+        if let std::collections::btree_map::Entry::Vacant(e) = cache.entry(id) {
             let chart = Chart::new(mesh, id, budget)?;
-            cache.insert(id, chart);
+            e.insert(chart);
         }
         let Some(chart) = &cache[&id] else {
             return Ok(());
@@ -472,7 +472,9 @@ mod tests {
         let field = Field::<4, true>::new(&values, [0, 1, 2], &mut work).unwrap();
         let tiny = -R::new(1.into(), BigInt::from(1) << 300usize);
         assert_eq!(plane_trim::nearest_f32(&tiny).unwrap().abs(), 0.);
-        let failure = field.publish(None, &[tiny, real(0.)], &mut work).unwrap_err();
+        let failure = field
+            .publish(None, &[tiny, real(0.)], &mut work)
+            .unwrap_err();
         assert!(failure.to_string().contains("exact RGBA"));
     }
     #[test]
@@ -498,10 +500,7 @@ mod tests {
                     uv: [real(0.), real(0.)],
                 },
             ],
-            plane: Plane {
-                n: [0.into(), 0.into(), 1.into()],
-                w: 0.into(),
-            },
+            plane: Plane::new([0.into(), 0.into(), 1.into()], 0.into()),
             origin: Origin::Source(f),
             material: 0,
             shading: FaceShading::Flat,

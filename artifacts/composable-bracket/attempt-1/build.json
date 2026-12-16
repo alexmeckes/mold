@@ -1,4 +1,0 @@
-{
-  "build_sha256": "9ad23c6d7ba152a14bae47e8b9362bebab87465f0f7c7f6cf9d31749bba12764",
-  "note": "Successful workflow before final body-error context fix. Failure paths named the body-local step without its outer body name."
-}

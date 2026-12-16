@@ -69,16 +69,17 @@ impl Quadric {
             }
             matrix.swap(col, row);
             let pivot = matrix[col][col];
-            for j in col..4 {
-                matrix[col][j] /= pivot;
+            for entry in &mut matrix[col][col..] {
+                *entry /= pivot;
             }
             for row in 0..3 {
                 if row == col {
                     continue;
                 }
                 let factor = matrix[row][col];
-                for j in col..4 {
-                    matrix[row][j] -= factor * matrix[col][j];
+                let pivot_row = matrix[col];
+                for (dst, &src) in matrix[row][col..].iter_mut().zip(&pivot_row[col..]) {
+                    *dst -= factor * src;
                 }
             }
         }

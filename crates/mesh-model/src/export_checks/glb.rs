@@ -428,9 +428,10 @@ fn json_text(bytes: &[u8]) -> Option<std::borrow::Cow<'_, str>> {
             return None;
         }
         return bytes
-            .chunks_exact(4)
-            .map(|bytes| {
-                let bytes = bytes.try_into().unwrap();
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&bytes| {
                 char::from_u32(if little {
                     u32::from_le_bytes(bytes)
                 } else {
@@ -456,8 +457,7 @@ fn json_text(bytes: &[u8]) -> Option<std::borrow::Cow<'_, str>> {
         if !bytes.len().is_multiple_of(2) {
             return None;
         }
-        let codepoints = bytes.chunks_exact(2).map(|bytes| {
-            let bytes = bytes.try_into().unwrap();
+        let codepoints = bytes.as_chunks::<2>().0.iter().map(|&bytes| {
             if little {
                 u16::from_le_bytes(bytes)
             } else {

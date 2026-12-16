@@ -1,8 +1,0 @@
-{
-  "rust_passed": 1388,
-  "rust_failed": 0,
-  "rust_ignored": 1,
-  "python_passed": 24,
-  "executor": "workspace includes explicit reference and actual Apple M5 Pro / Metal; smoke covers both",
-  "release_lto": "off"
-}

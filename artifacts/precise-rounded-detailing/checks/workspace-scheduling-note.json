@@ -1,1 +1,0 @@
-{"first_attempt": "workspace-tests", "status": "interrupted_during_compilation", "reason": "restart six bounded compilation jobs on 18 logical CPUs/48GiB RAM; reuse existing release artifacts; no test failure observed", "next": "clippy before final workflow source freeze, then full workspace"}

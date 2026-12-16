@@ -1,9 +1,0 @@
-{
-  "status": "pass",
-  "executor": "CPU native recovery; no geometry execution",
-  "source": "artifacts/surface-asset-attachments/evidence.tar.gz:runs/reference/baseline.native.json",
-  "byte_exact_resave": true,
-  "sha256": "264b393c839ac791fe3d234049e0d3ae003e11fcf5f613de83952e17f9d55f6c",
-  "parts": 3,
-  "asset_revision": 1
-}

@@ -1,3 +1,0 @@
-# Withheld native edit — c04
-
-Shrink only the top triangular aperture by moving its lower corner from (X,Z)=(0,0.62) to (0,0.70) on both Y planes. Keep its other two corners, all three other apertures, exterior rectangle and depth unchanged. Its two inclined opening walls change slope, thickening the upper arms of the existing X brace locally. Reopen and meaningfully edit the original retained native model, preserve its identity and unaffected features, save revised native, then reopen and export revised.obj in a second fresh process. Original physical gates and limits apply. Budget 360 seconds including completion response.

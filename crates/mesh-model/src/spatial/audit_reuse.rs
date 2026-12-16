@@ -9,8 +9,36 @@ const MAX_BYTES: usize = 16 * 1024 * 1024;
 type Key = Vec<(FaceId, ContactTriangleIdentity)>;
 #[derive(Default)]
 struct Cache {
-    entries: Vec<Key>,
+    entries: Vec<(u64, Key)>,
     bytes: usize,
+}
+fn fnv1a_u64(hash: &mut u64, value: u64) {
+    for byte in value.to_le_bytes() {
+        *hash ^= u64::from(byte);
+        *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+}
+fn fnv1a_u32(hash: &mut u64, value: u32) {
+    for byte in value.to_le_bytes() {
+        *hash ^= u64::from(byte);
+        *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+}
+fn fingerprint(index: &SpatialIndex) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    fnv1a_u64(&mut hash, index.triangles.len() as u64);
+    for t in &index.triangles {
+        fnv1a_u64(&mut hash, t.face.0);
+        for v in t.vertices {
+            fnv1a_u64(&mut hash, v.0);
+        }
+        for p in t.raw {
+            for coord in p {
+                fnv1a_u32(&mut hash, coord.to_bits());
+            }
+        }
+    }
+    hash
 }
 thread_local! {
     static CACHE: RefCell<Option<Cache>> = const { RefCell::new(None) };
@@ -54,8 +82,13 @@ pub(super) fn contains(index: &SpatialIndex) -> bool {
     }
     CACHE.with(|slot| {
         slot.borrow().as_ref().is_some_and(|cache| {
-            cache.entries.iter().any(|key| {
-                key.len() == index.triangles.len()
+            if cache.entries.is_empty() {
+                return false;
+            }
+            let hash = fingerprint(index);
+            cache.entries.iter().any(|(saved_hash, key)| {
+                *saved_hash == hash
+                    && key.len() == index.triangles.len()
                     && key
                         .iter()
                         .zip(&index.triangles)
@@ -79,13 +112,15 @@ pub(super) fn remember(index: &SpatialIndex) {
         if cache.entries.len() >= MAX_ENTRIES || bytes > MAX_BYTES - cache.bytes {
             return;
         }
-        cache.entries.push(
+        let hash = fingerprint(index);
+        cache.entries.push((
+            hash,
             index
                 .triangles
                 .iter()
                 .map(|t| (t.face, ContactTriangleIdentity::of(t)))
                 .collect(),
-        );
+        ));
         cache.bytes += bytes;
     });
 }

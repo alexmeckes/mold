@@ -1,9 +1,0 @@
-{
-  "status": "pass",
-  "executor": "CPU native recovery; no geometry execution",
-  "legacy_source": "artifacts/local-parts/evidence.tar.gz:runs/reference-organic/organic/muzzle.native.json",
-  "sha256": "56b81c789edbae60e0bfc9f97479624af7fecb794b3ac5270c564aa576d26254",
-  "byte_exact_resave": true,
-  "asset_revision": 2,
-  "part_count": 2
-}

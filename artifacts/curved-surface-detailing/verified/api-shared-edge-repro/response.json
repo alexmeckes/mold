@@ -1,9 +1,0 @@
-{
-  "diagnostic": {
-    "code": "unsupported_operation",
-    "condition": "surface path uncovered or multiply-covered segment interval"
-  },
-  "error": "unsupported operation: surface path uncovered or multiply-covered segment interval",
-  "ok": false,
-  "revision": 1
-}

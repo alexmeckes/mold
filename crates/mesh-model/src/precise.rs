@@ -235,6 +235,7 @@ pub mod cutting;
 mod deformation;
 mod dimensional;
 pub mod export;
+pub use export::PreciseQuantizationReport;
 pub mod fairing;
 pub mod influence;
 pub mod placement;
@@ -648,7 +649,10 @@ pub fn publish(
                 r.max_error
             )));
         }
-        let target = mesh.vertices.get_mut(&r.vertex).expect("validated recipe vertex");
+        let target = mesh
+            .vertices
+            .get_mut(&r.vertex)
+            .expect("validated recipe vertex");
         exact_positions &= target.map(f64::to_bits) == p.map(f64::to_bits);
         *target = p;
     }
@@ -775,13 +779,23 @@ mod tests {
         fn from_triangles(triangles: &[[usize; 3]]) -> PreciseMeshV1 {
             let mut mesh = PolyMesh::default();
             let vertices = [
-                [0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.],
-                [-1., 0., 0.], [0., -1., 0.], [0., 0., -1.],
-            ].map(|point| add_vertex(&mut mesh, point).unwrap());
+                [0., 0., 0.],
+                [1., 0., 0.],
+                [0., 1., 0.],
+                [0., 0., 1.],
+                [-1., 0., 0.],
+                [0., -1., 0.],
+                [0., 0., -1.],
+            ]
+            .map(|point| add_vertex(&mut mesh, point).unwrap());
             for triangle in triangles {
                 add_face(
-                    &mut mesh, triangle.map(|i| vertices[i]).to_vec(), vec![[0.; 2]; 3], 0,
-                ).unwrap();
+                    &mut mesh,
+                    triangle.map(|i| vertices[i]).to_vec(),
+                    vec![[0.; 2]; 3],
+                    0,
+                )
+                .unwrap();
             }
             rebuild_edges(&mut mesh).unwrap();
             PreciseMeshV1::from(&mesh)
@@ -798,12 +812,18 @@ mod tests {
         validate(&from_triangles(&tetra)).unwrap();
         let mut two = tetra.to_vec();
         two.extend([[0, 4, 5], [0, 6, 4], [0, 5, 6], [4, 6, 5]]);
-        assert_eq!(reason(&from_triangles(&two)),
-            "precise vertex incident faces do not form a connected fan");
-        assert_eq!(reason(&from_triangles(&[[0, 1, 2], [0, 4, 5]])),
-            "precise vertex boundary fan branches");
-        assert_eq!(reason(&from_triangles(&[[0, 1, 2], [0, 1, 3], [0, 4, 5]])),
-            "precise faces require oriented manifold edge incidence");
+        assert_eq!(
+            reason(&from_triangles(&two)),
+            "precise vertex incident faces do not form a connected fan"
+        );
+        assert_eq!(
+            reason(&from_triangles(&[[0, 1, 2], [0, 4, 5]])),
+            "precise vertex boundary fan branches"
+        );
+        assert_eq!(
+            reason(&from_triangles(&[[0, 1, 2], [0, 1, 3], [0, 4, 5]])),
+            "precise faces require oriented manifold edge incidence"
+        );
     }
     #[test]
     fn canonical_geometry_survives_below_world_f32_spacing() {

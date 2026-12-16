@@ -584,12 +584,15 @@ fn build_internal(
             for k in 0..3 {
                 let error = bounded((r(f64::from(point[k])) - &exact[k]).abs())?;
                 if error > own || error > relative || f64::from(point[k]).abs() > scale * 1e8 {
-                    let displacement = num_traits::ToPrimitive::to_f64(&error)
-                        .unwrap_or(f64::INFINITY);
+                    let displacement =
+                        num_traits::ToPrimitive::to_f64(&error).unwrap_or(f64::INFINITY);
                     return Err(unsupported(format!(
                         "ordinary plane trim binary32 conversion exceeds authored L-infinity or local feature bound: vertex={} axis={k} error={displacement:e} authored_limit={:e} local_limit={:e} coordinate={:e} coordinate_limit={:e}",
-                        id.0, params.max_rounding_error, scale * 2e-6,
-                        f64::from(point[k]), scale * 1e8,
+                        id.0,
+                        params.max_rounding_error,
+                        scale * 2e-6,
+                        f64::from(point[k]),
+                        scale * 1e8,
                     )));
                 }
             }
@@ -597,7 +600,15 @@ fn build_internal(
     }
     audit_triangles(source, ideal, &mesh, &targets)?;
     if let Some(work) = cap_work {
-        ideal_cap::audit_with_work(source, faces, ideal, &cap_faces, &targets, &params.plane, work)?;
+        ideal_cap::audit_with_work(
+            source,
+            faces,
+            ideal,
+            &cap_faces,
+            &targets,
+            &params.plane,
+            work,
+        )?;
     } else {
         ideal_cap::audit(source, faces, ideal, &cap_faces, &targets, &params.plane)?;
     }

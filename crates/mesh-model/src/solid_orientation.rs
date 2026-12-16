@@ -1,8 +1,10 @@
 //! Exact shell orientation/nesting certification for already validated closed surfaces.
 use super::*;
 use num_bigint::BigInt as I;
+use num_traits::{Signed, ToPrimitive, Zero};
 type P = [I; 3];
 type T = [P; 3];
+type BoundsF64 = Option<([f64; 3], [f64; 3])>;
 fn sub(a: &P, b: &P) -> P {
     std::array::from_fn(|k| &a[k] - &b[k])
 }
@@ -16,24 +18,96 @@ fn cross(a: &P, b: &P) -> P {
 fn dot(a: &P, b: &P) -> I {
     (0..3).map(|k| &a[k] * &b[k]).sum()
 }
-fn inside(p: &P, triangles: &[T], work: &mut usize) -> Result<bool, ModelError> {
-    let zero = I::from(0);
+fn point_f64(p: &P) -> Option<[f64; 3]> {
+    let x = p[0].to_f64()?;
+    let y = p[1].to_f64()?;
+    let z = p[2].to_f64()?;
+    (x.is_finite() && y.is_finite() && z.is_finite()).then_some([x, y, z])
+}
+fn triangle_aabb_f64(tri: &T) -> BoundsF64 {
+    let a = point_f64(&tri[0])?;
+    let b = point_f64(&tri[1])?;
+    let c = point_f64(&tri[2])?;
+    let mut lo = [0.0; 3];
+    let mut hi = [0.0; 3];
+    for m in 0..3 {
+        let min_v = a[m].min(b[m]).min(c[m]);
+        let max_v = a[m].max(b[m]).max(c[m]);
+        let l = min_v - 4.0 * f64::EPSILON * min_v.abs();
+        let h = max_v + 4.0 * f64::EPSILON * max_v.abs();
+        if !l.is_finite() || !h.is_finite() {
+            return None;
+        }
+        lo[m] = l;
+        hi[m] = h;
+    }
+    Some((lo, hi))
+}
+/// Conservative f64 AABB ray miss check for strictly positive ray directions d.
+fn ray_misses_aabb(p: [f64; 3], d: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> bool {
+    let mut t_enter = 0.0f64;
+    let mut t_exit = f64::INFINITY;
+    for m in 0..3 {
+        let scale = lo[m].abs().max(hi[m].abs()).max(p[m].abs());
+        let pad = 16.0 * f64::EPSILON * scale;
+        let hi_diff = hi[m] - p[m] + pad;
+        if !hi_diff.is_finite() {
+            return false;
+        }
+        if hi_diff < 0.0 {
+            return true;
+        }
+        let lo_diff = lo[m] - p[m] - pad;
+        if !lo_diff.is_finite() {
+            return false;
+        }
+        let t_lo = if lo_diff <= 0.0 {
+            0.0
+        } else {
+            (lo_diff / d[m]) * (1.0 - 4.0 * f64::EPSILON)
+        };
+        let t_hi = (hi_diff / d[m]) * (1.0 + 4.0 * f64::EPSILON);
+        if !t_lo.is_finite() || !t_hi.is_finite() {
+            return false;
+        }
+        t_enter = t_enter.max(t_lo);
+        t_exit = t_exit.min(t_hi);
+        if t_enter > t_exit {
+            return true;
+        }
+    }
+    false
+}
+fn inside(
+    p: &P,
+    triangles: &[T],
+    bounds: &[BoundsF64],
+    work: &mut usize,
+) -> Result<bool, ModelError> {
+    let p_f64 = point_f64(p);
     for k in 1..=64i32 {
         let d = [I::from(1), I::from(k), I::from(k * k + 1)];
+        let df = [1.0, f64::from(k), f64::from(k * k + 1)];
         let mut crossings = 0;
         let mut ambiguous = false;
-        for [a, b, c] in triangles {
+        for (tri, aabb) in triangles.iter().zip(bounds) {
             *work += 1;
             if *work > 1_000_000 {
                 return Err(unsupported("solid nesting work budget exceeded"));
             }
+            if let (Some(pf), Some((lo, hi))) = (p_f64, *aabb)
+                && ray_misses_aabb(pf, df, lo, hi)
+            {
+                continue;
+            }
+            let [a, b, c] = tri;
             let e1 = sub(b, a);
             let e2 = sub(c, a);
             let s = sub(p, a);
             let h = cross(&d, &e2);
             let det = dot(&e1, &h);
-            if det == zero {
-                if dot(&s, &cross(&e1, &e2)) == zero {
+            if det.is_zero() {
+                if dot(&s, &cross(&e1, &e2)).is_zero() {
                     ambiguous = true;
                     break;
                 }
@@ -44,16 +118,16 @@ fn inside(p: &P, triangles: &[T], work: &mut usize) -> Result<bool, ModelError> 
             let mut v = dot(&d, &q);
             let mut t = dot(&e2, &q);
             let mut det = det;
-            if det < zero {
+            if det.is_negative() {
                 det = -det;
                 u = -u;
                 v = -v;
                 t = -t;
             }
-            if t < zero || u < zero || v < zero || &u + &v > det {
+            if t.is_negative() || u.is_negative() || v.is_negative() || &u + &v > det {
                 continue;
             }
-            if t == zero || u == zero || v == zero || &u + &v == det {
+            if t.is_zero() || u.is_zero() || v.is_zero() || &u + &v == det {
                 ambiguous = true;
                 break;
             }
@@ -67,11 +141,35 @@ fn inside(p: &P, triangles: &[T], work: &mut usize) -> Result<bool, ModelError> 
         "solid nesting could not find an unambiguous exact ray in 64 directions",
     ))
 }
+fn common_dyadic_shift32<'a>(values: impl Iterator<Item = &'a f32>) -> u32 {
+    values
+        .filter(|&&value| value != 0.)
+        .map(|value| ((value.to_bits() >> 23) & 255).saturating_sub(1))
+        .min()
+        .unwrap_or(0)
+}
+fn scaled_dyadic32(value: f32, unit_shift: u32) -> I {
+    if value == 0. {
+        return I::zero();
+    }
+    let bits = value.to_bits();
+    let exponent = (bits >> 23) & 255;
+    let fraction = bits & 0x7fffff;
+    let mantissa = if exponent == 0 {
+        fraction
+    } else {
+        fraction | 0x800000
+    };
+    let shift = exponent.saturating_sub(1) - unit_shift;
+    let integer = I::from(mantissa) << shift as usize;
+    if bits >> 31 != 0 { -integer } else { integer }
+}
 pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
+    let shift = common_dyadic_shift32(m.vertices.values().flatten());
     certify_faces(&m.faces, |f| {
         Ok(face_triangles(m, f)?
             .into_iter()
-            .map(|t| t.map(|i| m.vertices[&f.vertices[i]].map(super::boolean::integer)))
+            .map(|t| t.map(|i| m.vertices[&f.vertices[i]].map(|v| scaled_dyadic32(v, shift))))
             .collect())
     })
 }
@@ -121,11 +219,9 @@ fn certify_faces(
 ) -> Result<(), ModelError> {
     let mut incidence = BTreeMap::new();
     for f in faces.values() {
-        for (a, b) in f.boundary_corner_pairs()? {
-            *incidence
-                .entry(key([f.vertices[a], f.vertices[b]]))
-                .or_insert(0usize) += 1;
-        }
+        f.for_each_boundary_edge(|e| {
+            *incidence.entry(key(e)).or_insert(0usize) += 1;
+        })?;
     }
     if incidence.values().any(|n| *n != 2) {
         return Err(unsupported("solid requires closed two-face edge incidence"));
@@ -157,12 +253,16 @@ fn certify_faces(
         }
         shells.push(triangles);
     }
+    let shell_bounds: Vec<Vec<BoundsF64>> = shells
+        .iter()
+        .map(|tris| tris.iter().map(triangle_aabb_f64).collect())
+        .collect();
     let mut work = 0;
     for (i, triangles) in shells.iter().enumerate() {
         let anchor = &triangles[0][0];
         let mut nesting = 0;
         for (j, other) in shells.iter().enumerate() {
-            if i != j && inside(anchor, other, &mut work)? {
+            if i != j && inside(anchor, other, &shell_bounds[j], &mut work)? {
                 nesting += 1;
             }
         }
@@ -170,7 +270,7 @@ fn certify_faces(
             .iter()
             .map(|[a, b, c]| dot(&sub(a, anchor), &cross(&sub(b, anchor), &sub(c, anchor))))
             .sum::<I>();
-        if volume == I::from(0) || (volume > I::from(0)) != (nesting % 2 == 0) {
+        if volume.is_zero() || volume.is_positive() != (nesting % 2 == 0) {
             return Err(unsupported(
                 "solid shell orientation must alternate outward/inward with exact nesting depth",
             ));

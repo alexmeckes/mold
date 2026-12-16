@@ -1,9 +1,0 @@
-{
-  "target/release/mesh-cli": "3151da2b1a2bfcf9ea89befb946eac2f77c53c88b5952f97264720f3fa41c64b",
-  "artifacts/rounded-connected-bevels/housing-program.json": "2c7b9666bc9403ef5e00848edbcc2434e88163c8374b7f1587cef9d1518ea471",
-  "artifacts/rounded-connected-bevels/assembly.json": "a7ad884d9c2dbe199543df110e1131986005b058b9a3e650517d2a1dcca83a4c",
-  "artifacts/rounded-connected-bevels/resized-assembly.json": "aa43ababfcb6cdea7934af9bccc48809be4e222c35d2d675db19a4fb5eb5b182",
-  "artifacts/rounded-connected-bevels/rounded-probe-program.json": "062bee79a286cfe23520eac63e92bf5bbcc5f88a6e94a69f5804731f239edcb9",
-  "artifacts/rounded-connected-bevels/export-options.json": "dd60c37ee8be73bb5f6f2d79e3f25b589d5afa2a1ce3588784235c8f3cfb4a36",
-  "artifacts/rounded-connected-bevels/verify.py": "ee110f81da1c4f44e047db2d3aac54531a44b053c6f6a6f6aaeac0cd4ed78573"
-}

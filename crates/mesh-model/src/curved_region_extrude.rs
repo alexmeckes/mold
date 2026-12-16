@@ -69,7 +69,13 @@ fn build_internal(
     }
     boundary_extrude::source_budget(source)?;
     let r = if let Some(holes) = holes {
-        perforated_region_extrude::region(source, faces, holes, p.direction, "perforated extrusion")?
+        perforated_region_extrude::region(
+            source,
+            faces,
+            holes,
+            p.direction,
+            "perforated extrusion",
+        )?
     } else {
         curved_region(source, faces, p.direction)?
     };
@@ -171,10 +177,11 @@ fn build_internal(
                     + t * offset[k]
             });
             if holes.is_some() {
-                for k in 0..3 {
+                for (dst, &src) in target.iter_mut().zip(&source.vertices[&v]) {
                     // Physical equality does not discard an authored -0 payload.
-                    if target[k] == f64::from(source.vertices[&v][k]) {
-                        target[k] = f64::from(source.vertices[&v][k]);
+                    let src = f64::from(src);
+                    if *dst == src {
+                        *dst = src;
                     }
                 }
             }

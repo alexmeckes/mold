@@ -1,9 +1,0 @@
-{
-  "inputs": {
-    "target/release/mesh-cli": "4a7461ef9c5f726e96c041ef5ca1c713882caf419cc52cdee9a834854b53b09b",
-    "artifacts/curved-surface-detailing/shoulder-program.json": "78a3c04dd2b91dfb5ba1f97d08d88a561460f850a03a108fd839950b65e13ad4",
-    "artifacts/curved-surface-detailing/assembly.json": "8189e0079eba4a4c58542457decd45b564a9d973c22f1bdedd07dcdc9013c2a7",
-    "artifacts/curved-surface-detailing/export-options.json": "27bd0693b5eba2bd695655d4c5361d37f24b39d06fbe03dc230c3d986f4a1b07"
-  },
-  "source_open_shell": true
-}
