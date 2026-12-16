@@ -168,10 +168,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 30 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 35 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 30, "expected 30 MCP tools");
+    assert_eq!(tools.len(), 35, "expected 35 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -2371,4 +2371,442 @@ fn mcp_phase9_holed_bevel_chained_boolean_order_subdiv4_and_compact_gbin() {
             );
         }
     }
+}
+
+#[test]
+fn mcp_phase10_game_asset_pipeline_pbr_uv_lods_collision_deform_and_glb_bundle() {
+    let mut client = McpClient::spawn();
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase10-game-asset-pipeline", "version": "0.1.0" }
+        }),
+    );
+    assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+    client.send_notification("notifications/initialized", json!({}));
+
+    let png_magic: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+
+    // 1. Model & Deform: rounded-rectangle crate -> top bevel -> recessed top pocket -> taper + bend preview.
+    client.call_tool_json(
+        "sketch_extrude",
+        json!({
+            "outer": {
+                "kind": "rounded_rectangle",
+                "size": [2.0, 2.0],
+                "radius": 0.25,
+                "segments": 4
+            },
+            "height": 1.6,
+            "output_prefix": "crate"
+        }),
+    );
+
+    client.call_tool_json(
+        "bevel_edges",
+        json!({
+            "target": "$crate.edges.top_outer",
+            "width": 0.1,
+            "segments": 1,
+            "output_prefix": "top_bevel"
+        }),
+    );
+
+    let pocket = client.call_tool_json(
+        "boolean_op",
+        json!({
+            "operation": "difference",
+            "tool": {
+                "kind": "box",
+                "size": [0.9, 0.9, 0.6],
+                "center": [0.0, 0.0, 1.6]
+            },
+            "output_prefix": "top_pocket"
+        }),
+    );
+    assert_eq!(pocket["operation"], "difference");
+
+    let tapered = client.call_tool_json(
+        "deform_mesh",
+        json!({
+            "mode": "taper",
+            "axis": "z",
+            "factor": 0.88,
+            "auto_triangulate": true
+        }),
+    );
+    assert!(
+        tapered["current_revision"].as_u64().is_some(),
+        "expected committed revision from deform_mesh(taper): {tapered}"
+    );
+    let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+    assert_eq!(
+        inter["intersections"].as_array().unwrap().len(),
+        0,
+        "expected 0 self-intersections after taper: {inter}"
+    );
+
+    // Non-Z axis bend with prepare_only=true verifies axis bracketing & atomic preview.
+    let bend_preview = client.call_tool_json(
+        "deform_mesh",
+        json!({
+            "mode": "bend",
+            "axis": "x",
+            "angle_deg": 10.0,
+            "prepare_only": true
+        }),
+    );
+    let bend_token = bend_preview["token"]
+        .as_str()
+        .unwrap_or_else(|| {
+            panic!("expected preview token from deform_mesh(prepare_only=true): {bend_preview}")
+        })
+        .to_owned();
+    client.call_tool_json("discard_edit", json!({ "token": bend_token }));
+
+    // 2. PBR Materials & Material Preview.
+    client.call_tool_json(
+        "assign_material",
+        json!({
+            "name": "painted_steel",
+            "target": "all",
+            "base_color": [0.22, 0.28, 0.34, 1.0],
+            "metallic": 0.85,
+            "roughness": 0.35
+        }),
+    );
+
+    let top_sel = client.call_tool_json(
+        "select_geometry",
+        json!({
+            "name": "top_faces",
+            "normal": [0.0, 0.0, 1.0],
+            "min_dot": 0.9
+        }),
+    );
+    assert!(
+        top_sel["matched_count"].as_u64().unwrap_or(0) >= 1,
+        "expected at least 1 top face match: {top_sel}"
+    );
+
+    let mat2 = client.call_tool_json(
+        "assign_material",
+        json!({
+            "name": "emissive_core",
+            "target": "$top_faces",
+            "base_color": [0.1, 0.8, 1.0, 1.0],
+            "metallic": 0.0,
+            "roughness": 0.2,
+            "emissive": [0.2, 0.8, 1.0]
+        }),
+    );
+    assert_eq!(
+        mat2["total_materials"].as_u64(),
+        Some(2),
+        "expected total_materials == 2: {mat2}"
+    );
+
+    let mat_preview = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "material",
+            "view": "three_quarter",
+            "size": 128
+        }),
+    );
+    assert_ne!(
+        mat_preview["isError"], true,
+        "material preview failed: {mat_preview}"
+    );
+    let mat_png = STANDARD
+        .decode(mat_preview["content"][0]["data"].as_str().unwrap())
+        .expect("valid base64 PNG for material preview");
+    assert_eq!(
+        &mat_png[..8],
+        &png_magic,
+        "valid PNG magic for material preview"
+    );
+
+    // 3. Smart UV Unwrap & Pack.
+    let uv = client.call_tool_json(
+        "unwrap_and_pack_uvs",
+        json!({
+            "mode": "smart",
+            "angle_limit_deg": 45.0,
+            "margin": 0.02,
+            "texture_size": 1024
+        }),
+    );
+    let uv_report = &uv["uv_report"];
+    assert_eq!(
+        uv_report["overlap_count"].as_u64(),
+        Some(0),
+        "expected 0 UV overlaps: {uv}"
+    );
+    assert_eq!(
+        uv_report["out_of_tile_count"].as_u64(),
+        Some(0),
+        "expected 0 out-of-tile UVs: {uv}"
+    );
+    assert!(
+        uv_report["chart_count"].as_u64().unwrap_or(0) >= 2,
+        "expected chart_count >= 2: {uv}"
+    );
+    assert!(
+        uv_report["utilization"].as_f64().unwrap_or(0.0) > 0.25,
+        "expected utilization > 0.25: {uv}"
+    );
+    assert!(
+        uv_report["seam_edge_count"].as_u64().unwrap_or(0) > 0,
+        "expected seam_edge_count > 0: {uv}"
+    );
+
+    // 4. Multi-Level LODs & LOD Preview.
+    let full_before_lod = client.call_tool_json("inspect_scene", json!({ "view": "full" }));
+    let lods_resp = client.call_tool_json(
+        "generate_lods",
+        json!({
+            "ratios": [0.6, 0.35],
+            "method": "qem"
+        }),
+    );
+    let lods = lods_resp["lods"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected lods array: {lods_resp}"));
+    assert_eq!(lods.len(), 2, "expected 2 generated LODs: {lods_resp}");
+    let lod_tris = |entry: &Value| -> u64 {
+        entry["triangles"]
+            .as_u64()
+            .or_else(|| entry["actual_triangles"].as_u64())
+            .or_else(|| entry["triangle_count"].as_u64())
+            .unwrap_or_else(|| panic!("missing triangle count in LOD entry: {entry}"))
+    };
+    let source_tris = lods_resp["source_triangles"]
+        .as_u64()
+        .or_else(|| lods_resp["source_triangle_count"].as_u64())
+        .or_else(|| full_before_lod["mesh"]["triangles"].as_u64())
+        .expect("source triangle count");
+    let lod1_tris = lod_tris(&lods[0]);
+    let lod2_tris = lod_tris(&lods[1]);
+    assert!(
+        lod1_tris < source_tris,
+        "expected lod1 ({lod1_tris}) < source ({source_tris}): {lods_resp}"
+    );
+    assert!(
+        lod2_tris > 0 && lod2_tris < lod1_tris,
+        "expected 0 < lod2 ({lod2_tris}) < lod1 ({lod1_tris}): {lods_resp}"
+    );
+
+    let lod_preview = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "lod_level": 1,
+            "view": "three_quarter",
+            "size": 128
+        }),
+    );
+    assert_ne!(
+        lod_preview["isError"], true,
+        "LOD preview failed: {lod_preview}"
+    );
+    let lod_png = STANDARD
+        .decode(lod_preview["content"][0]["data"].as_str().unwrap())
+        .expect("valid base64 PNG for LOD preview");
+    assert_eq!(&lod_png[..8], &png_magic, "valid PNG magic for LOD preview");
+
+    // 5. Auto-Fitted Collision Hulls.
+    let convex = client.call_tool_json(
+        "build_collision_hull",
+        json!({
+            "mode": "convex_hull",
+            "name_prefix": "sci_fi_crate"
+        }),
+    );
+    assert_eq!(
+        convex["collider_count"].as_u64(),
+        Some(1),
+        "expected 1 convex_hull collider: {convex}"
+    );
+    assert!(
+        convex["containment_ratio"].as_f64().unwrap_or(0.0) >= 0.999,
+        "expected convex_hull containment_ratio >= 0.999: {convex}"
+    );
+
+    let obb = client.call_tool_json(
+        "build_collision_hull",
+        json!({
+            "mode": "obb",
+            "name_prefix": "sci_fi_crate"
+        }),
+    );
+    assert_eq!(
+        obb["collider_count"].as_u64(),
+        Some(1),
+        "expected 1 obb collider: {obb}"
+    );
+    assert!(
+        obb["containment_ratio"].as_f64().unwrap_or(0.0) >= 0.999,
+        "expected obb containment_ratio >= 0.999: {obb}"
+    );
+
+    let compound = client.call_tool_json(
+        "build_collision_hull",
+        json!({
+            "mode": "compound_convex",
+            "max_parts": 4,
+            "name_prefix": "sci_fi_crate"
+        }),
+    );
+    assert!(
+        compound["collider_count"].as_u64().unwrap_or(0) >= 1,
+        "expected compound_convex collider_count >= 1: {compound}"
+    );
+    assert!(
+        compound["containment_ratio"].as_f64().unwrap_or(0.0) >= 0.999,
+        "expected compound_convex containment_ratio >= 0.999: {compound}"
+    );
+
+    // 6. Engine-Ready Bundled .glb Export & glTF 2.0 Verification.
+    let out_dir = temp_dir("phase10-glb-bundle");
+    let glb_path = out_dir.join("sci_fi_crate.glb");
+    let exported = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": glb_path.to_str().unwrap(),
+            "asset_name": "sci_fi_crate",
+            "include_lods": true,
+            "include_colliders": true
+        }),
+    );
+    assert_eq!(
+        exported["bundled"], true,
+        "expected bundled == true: {exported}"
+    );
+    assert_eq!(
+        exported["lod_count"].as_u64(),
+        Some(3),
+        "expected lod_count == 3 (LOD0 + LOD1 + LOD2): {exported}"
+    );
+    assert!(
+        exported["collider_count"].as_u64().unwrap_or(0) >= 1,
+        "expected collider_count >= 1: {exported}"
+    );
+    assert_eq!(
+        exported["material_count"].as_u64(),
+        Some(2),
+        "expected material_count == 2: {exported}"
+    );
+    assert_eq!(
+        exported["has_tangents"], true,
+        "expected has_tangents == true: {exported}"
+    );
+
+    let glb_bytes = std::fs::read(&glb_path).expect("read exported bundled GLB");
+    let check_res = mesh_model::export_checks::check_glb_bytes(&glb_bytes);
+    assert!(
+        check_res.is_ok(),
+        "check_glb_bytes failed on bundled GLB: {check_res:?}"
+    );
+
+    // Parse glTF 2.0 JSON chunk directly from GLB container.
+    assert!(glb_bytes.len() >= 20, "GLB too short");
+    assert_eq!(&glb_bytes[0..4], b"glTF", "GLB magic header");
+    let glb_version = u32::from_le_bytes(glb_bytes[4..8].try_into().unwrap());
+    assert_eq!(glb_version, 2, "expected glTF 2.0");
+    let json_chunk_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    assert_eq!(&glb_bytes[16..20], b"JSON", "expected JSON chunk first");
+    let gltf: Value =
+        serde_json::from_slice(&glb_bytes[20..20 + json_chunk_len]).expect("valid glTF JSON chunk");
+
+    // Verify deduplicated PBR materials across all 3 LODs.
+    let materials = gltf["materials"].as_array().expect("glTF materials array");
+    assert_eq!(
+        materials.len(),
+        2,
+        "expected 2 deduplicated glTF materials: {materials:?}"
+    );
+    let steel = materials
+        .iter()
+        .find(|m| m["name"].as_str() == Some("painted_steel"))
+        .unwrap_or_else(|| panic!("missing painted_steel material in glTF: {materials:?}"));
+    let steel_metallic = steel["pbrMetallicRoughness"]["metallicFactor"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("missing metallicFactor on painted_steel: {steel}"));
+    assert!(
+        (steel_metallic - 0.85).abs() < 1e-3,
+        "expected painted_steel metallicFactor ~ 0.85, got {steel_metallic}"
+    );
+
+    let emissive = materials
+        .iter()
+        .find(|m| m["name"].as_str() == Some("emissive_core"))
+        .unwrap_or_else(|| panic!("missing emissive_core material in glTF: {materials:?}"));
+    let emissive_factor = emissive["emissiveFactor"]
+        .as_array()
+        .unwrap_or_else(|| panic!("missing emissiveFactor on emissive_core: {emissive}"));
+    assert_eq!(emissive_factor.len(), 3);
+    for (idx, expected) in [0.2_f64, 0.8, 1.0].into_iter().enumerate() {
+        let actual = emissive_factor[idx].as_f64().unwrap();
+        assert!(
+            (actual - expected).abs() < 1e-3,
+            "emissiveFactor[{idx}] expected {expected}, got {actual}"
+        );
+    }
+
+    // Verify named scene nodes & visual LOD primitive attributes.
+    let nodes = gltf["nodes"].as_array().expect("glTF nodes array");
+    let meshes = gltf["meshes"].as_array().expect("glTF meshes array");
+    let node_names: Vec<&str> = nodes.iter().filter_map(|n| n["name"].as_str()).collect();
+    for expected_node in [
+        "sci_fi_crate",
+        "sci_fi_crate_LOD0",
+        "sci_fi_crate_LOD1",
+        "sci_fi_crate_LOD2",
+        "UCX_sci_fi_crate_0",
+    ] {
+        assert!(
+            node_names.contains(&expected_node),
+            "missing expected glTF node '{expected_node}'; got {node_names:?}"
+        );
+    }
+
+    for lod_node_name in [
+        "sci_fi_crate_LOD0",
+        "sci_fi_crate_LOD1",
+        "sci_fi_crate_LOD2",
+    ] {
+        let node = nodes
+            .iter()
+            .find(|n| n["name"].as_str() == Some(lod_node_name))
+            .unwrap();
+        let mesh_idx = node["mesh"]
+            .as_u64()
+            .unwrap_or_else(|| panic!("node {lod_node_name} missing mesh index: {node}"))
+            as usize;
+        let primitives = meshes[mesh_idx]["primitives"]
+            .as_array()
+            .expect("mesh primitives array");
+        assert!(
+            !primitives.is_empty(),
+            "expected >= 1 primitive for {lod_node_name}"
+        );
+        for (p_idx, prim) in primitives.iter().enumerate() {
+            let attrs = prim["attributes"]
+                .as_object()
+                .expect("primitive attributes");
+            for attr in ["POSITION", "NORMAL", "TEXCOORD_0", "TANGENT"] {
+                assert!(
+                    attrs.contains_key(attr),
+                    "{lod_node_name} primitive[{p_idx}] missing attribute {attr}: {attrs:?}"
+                );
+            }
+        }
+    }
+
+    let _ = std::fs::remove_dir_all(&out_dir);
 }

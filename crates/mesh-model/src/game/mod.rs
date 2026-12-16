@@ -18,7 +18,8 @@ pub mod uv_authoring;
 pub use uv_authoring::UvPin;
 pub mod export;
 mod quad;
-mod uv;
+pub mod uv;
+pub use uv::{SmartUvOptions, SmartUvReport, inspect_smart_uv_report, smart_unwrap_and_pack};
 pub mod uv_diagnostics;
 pub mod uv_quality;
 mod uv_strip;
@@ -279,6 +280,13 @@ pub enum Edit {
         padding: f32,
         channel: u32,
     },
+    SmartUnwrapPack {
+        angle_limit_deg: f32,
+        margin: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        texel_density: Option<f32>,
+        texture_size: u32,
+    },
     PackUv {
         padding: f32,
         channel: u32,
@@ -497,7 +505,9 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
     if !matches!(
         op,
         GameOperation::Edit {
-            edit: Edit::StraightenPlanarUv { .. } | Edit::UnfoldUvStrip { .. },
+            edit: Edit::StraightenPlanarUv { .. }
+                | Edit::UnfoldUvStrip { .. }
+                | Edit::SmartUnwrapPack { .. },
             ..
         }
     ) {

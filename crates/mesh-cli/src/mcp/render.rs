@@ -1,5 +1,5 @@
 //! Pure-Rust safe orthographic & perspective z-buffer rasterizer producing CAD-grade PNG previews for MCP.
-use crate::{Result, protocol::ViewMaterial};
+use crate::{Result, Session, protocol::ViewMaterial};
 use mesh_model::PolyMesh;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -344,6 +344,28 @@ const CLAY_COLOR: [f32; 3] = [0.76, 0.71, 0.65];
 const CUTAWAY_INTERIOR_LINEAR: [f32; 3] = [0.74, 0.155, 0.082];
 const CUTAWAY_EDGE_RGB: [u8; 3] = [255, 168, 112];
 const PERSPECTIVE_FOV_Y_DEG: f32 = 35.0;
+
+pub(crate) fn view_materials_from_session(session: &Session) -> BTreeMap<u32, ViewMaterial> {
+    session
+        .materials
+        .iter()
+        .map(|(&slot, mat)| {
+            (
+                slot,
+                ViewMaterial {
+                    base_color: Some(vec![
+                        f64::from(mat.base_color[0]),
+                        f64::from(mat.base_color[1]),
+                        f64::from(mat.base_color[2]),
+                    ]),
+                    metallic: Some(f64::from(mat.metallic)),
+                    roughness: Some(f64::from(mat.roughness)),
+                    base_color_texture: None,
+                },
+            )
+        })
+        .collect()
+}
 
 fn material_color(material_id: u32, overrides: &BTreeMap<u32, ViewMaterial>) -> [f32; 3] {
     if let Some(mat) = overrides.get(&material_id)

@@ -70,6 +70,14 @@ pub(super) fn check_material(
     if value.get("alphaCutoff") != cutoff.as_ref() {
         reasons.push("alpha_cutoff");
     }
+    let emissive = material
+        .emissive_factor
+        .iter()
+        .any(|&c| c > 0.0)
+        .then(|| json!(material.emissive_factor));
+    if value.get("emissiveFactor") != emissive.as_ref() {
+        reasons.push("emissive_factor");
+    }
     if !value.as_object().is_some_and(|object| {
         object.keys().all(|key| {
             matches!(
@@ -81,6 +89,7 @@ pub(super) fn check_material(
                     | "alphaMode"
                     | "alphaCutoff"
                     | "normalTexture"
+                    | "emissiveFactor"
             )
         })
     }) || !pbr.as_object().is_some_and(|object| {
@@ -98,18 +107,33 @@ pub(super) fn check_material(
     }) {
         reasons.push("unsupported_material_property");
     }
-    for (actual, expected) in [
-        (pbr.get("baseColorTexture"), &material.base_color_texture),
+    for (actual, expected, expected_scale) in [
+        (
+            pbr.get("baseColorTexture"),
+            &material.base_color_texture,
+            None,
+        ),
         (
             pbr.get("metallicRoughnessTexture"),
             &material.metallic_roughness_texture,
+            None,
         ),
-        (value.get("normalTexture"), &material.normal_texture),
+        (
+            value.get("normalTexture"),
+            &material.normal_texture,
+            material.normal_scale,
+        ),
     ] {
         let valid = match (actual, expected) {
             (None, None) => true,
             (Some(info), Some(texture)) => info.as_object().is_some_and(|object| {
-                object.len() == 2
+                let expected_len = if expected_scale.is_some() { 3 } else { 2 };
+                let scale_ok = match expected_scale {
+                    Some(scale) => info.get("scale") == Some(&json!(scale)),
+                    None => info.get("scale").is_none(),
+                };
+                object.len() == expected_len
+                    && scale_ok
                     && info
                         .get("index")
                         .and_then(Value::as_u64)

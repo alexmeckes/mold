@@ -598,6 +598,23 @@ pub(super) fn apply(
             channel,
         } => uv::project(m, fs, projection, *channel)?,
         Edit::UnwrapPack { padding, channel } => uv::pack(m, fs, *padding, *channel, true)?,
+        Edit::SmartUnwrapPack {
+            angle_limit_deg,
+            margin,
+            texel_density,
+            texture_size,
+        } => {
+            uv::smart_unwrap_and_pack(
+                m,
+                fs,
+                &uv::SmartUvOptions {
+                    angle_limit_deg: *angle_limit_deg,
+                    margin: *margin,
+                    texel_density: *texel_density,
+                    texture_size: *texture_size,
+                },
+            )?;
+        }
         Edit::PackUv { padding, channel } => uv::pack(m, fs, *padding, *channel, false)?,
         Edit::TrimUv { rect, channel } => uv::trim(m, fs, *rect, *channel)?,
         Edit::SetColors { rgba } => {

@@ -1,0 +1,1876 @@
+//! Phase 10 high-level game-asset & deformation MCP verbs
+//! (`assign_material`, `unwrap_and_pack_uvs`, `generate_lods`, `build_collision_hull`, `deform_mesh`).
+use super::*;
+use mesh_model::FaceShading;
+use mesh_model::{
+    collision::{AutoCollisionMode, fit_collision},
+    deform::{Deformation, LatticeOutside},
+    game::{
+        Edit as GameEdit, GameOperation, Projection as UvProjection,
+        derived::{
+            LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
+        },
+        export::{AlphaMode, Material, TextureReference},
+        uv::{SmartUvOptions, inspect_smart_uv_report, smart_unwrap_and_pack},
+    },
+    shrink_fatten::NormalMode,
+};
+
+pub(super) fn is_game_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "assign_material"
+            | "unwrap_and_pack_uvs"
+            | "generate_lods"
+            | "build_collision_hull"
+            | "deform_mesh"
+    )
+}
+
+pub(super) fn is_compiled_game_verb(name: &str) -> bool {
+    matches!(
+        name,
+        "assign_material" | "unwrap_and_pack_uvs" | "deform_mesh"
+    )
+}
+
+pub(super) fn definitions() -> Vec<Value> {
+    vec![
+        tool_def(
+            "assign_material",
+            "Register a named PBR material (base_color, metallic, roughness, emissive, alpha_mode, textures) on the session and atomically assign its material slot to target faces ('all', '$role'/selection, or explicit face IDs).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Material name (e.g. 'painted_steel', 'rubber_grip'). Reuses existing slot if already registered."
+                    },
+                    "target": {
+                        "type": "string",
+                        "default": "all",
+                        "description": "Face target: 'all' (default), a '$role' output, or named face selection. Mutually exclusive with 'faces'."
+                    },
+                    "faces": {
+                        "type": "array",
+                        "items": { "type": "integer", "minimum": 1 },
+                        "minItems": 1,
+                        "description": "Explicit face IDs to assign. Mutually exclusive with 'target'."
+                    },
+                    "slot": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Optional explicit material slot ID; auto-allocated when omitted."
+                    },
+                    "base_color": {
+                        "type": "array",
+                        "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                        "minItems": 3,
+                        "maxItems": 4,
+                        "default": [0.8, 0.8, 0.8, 1.0],
+                        "description": "Linear [r, g, b] or [r, g, b, a] base color factor in 0..=1."
+                    },
+                    "metallic": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "default": 0.0
+                    },
+                    "roughness": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "default": 0.5
+                    },
+                    "emissive": {
+                        "type": "array",
+                        "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "default": [0.0, 0.0, 0.0],
+                        "description": "Linear [r, g, b] emissive factor in 0..=1."
+                    },
+                    "double_sided": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "alpha_mode": {
+                        "type": "string",
+                        "enum": ["opaque", "mask", "blend"],
+                        "default": "opaque"
+                    },
+                    "alpha_cutoff": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "description": "Alpha cutoff threshold in 0..=1 (used with alpha_mode='mask')."
+                    },
+                    "base_color_texture": {
+                        "type": "string",
+                        "description": "Optional URI for base color texture (tex_coord=0)."
+                    },
+                    "metallic_roughness_texture": {
+                        "type": "string",
+                        "description": "Optional URI for metallic-roughness texture (tex_coord=0)."
+                    },
+                    "normal_texture": {
+                        "type": "string",
+                        "description": "Optional URI for normal map texture (tex_coord=0)."
+                    },
+                    "normal_scale": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "description": "Optional normal map strength scale (>= 0)."
+                    },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "required": ["name"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "unwrap_and_pack_uvs",
+            "Generate and pack clean, non-overlapping UV0 coordinates via smart angle-based unwrap+pack (default), box/planar/cylindrical projection, LSCM conformal unwrap, or pack_only, and return a uv_report on commit.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": ["smart", "box", "planar", "cylindrical", "conformal", "pack_only"],
+                        "default": "smart"
+                    },
+                    "target": {
+                        "type": "string",
+                        "default": "all",
+                        "description": "Face target: 'all' (default) or named face selection/output role."
+                    },
+                    "angle_limit_deg": {
+                        "type": "number",
+                        "minimum": 1.0,
+                        "maximum": 89.0,
+                        "default": 45.0,
+                        "description": "Dihedral angle threshold in degrees for mode='smart'."
+                    },
+                    "margin": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 0.25,
+                        "default": 0.02,
+                        "description": "UV island padding margin in UV units for mode='smart' or 'pack_only'."
+                    },
+                    "texel_density": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional target texel density (px/unit) for mode='smart'."
+                    },
+                    "texture_size": {
+                        "type": "integer",
+                        "minimum": 64,
+                        "maximum": 16384,
+                        "default": 1024,
+                        "description": "Reference texture resolution in pixels for smart UV packing and uv_report."
+                    },
+                    "axis": {
+                        "type": "string",
+                        "enum": ["x", "y", "z"],
+                        "default": "z",
+                        "description": "Projection axis for mode='planar' or 'cylindrical'."
+                    },
+                    "scale": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "default": 1.0,
+                        "description": "UV projection scale for mode='box', 'planar', or 'cylindrical'."
+                    },
+                    "prepare_only": { "type": "boolean", "default": false },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "generate_lods",
+            "Generate a decreasing chain of simplified LOD meshes (LOD1..LODn) via QEM, quad_aware, or midpoint reduction, assess distance and normal error against the source mesh, and cache them on the session for bundled GLB export.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "ratios": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "exclusiveMinimum": 0.05,
+                            "exclusiveMaximum": 0.99
+                        },
+                        "minItems": 1,
+                        "maxItems": 8,
+                        "description": "Strictly decreasing triangle reduction ratios in (0.05, 0.99), e.g. [0.5, 0.25]. Default [0.5, 0.25] when neither ratios nor targets is supplied."
+                    },
+                    "targets": {
+                        "type": "array",
+                        "items": { "type": "integer", "minimum": 4 },
+                        "minItems": 1,
+                        "maxItems": 8,
+                        "description": "Strictly decreasing explicit triangle counts (mutually exclusive with 'ratios')."
+                    },
+                    "method": {
+                        "type": "string",
+                        "enum": ["qem", "quad_aware", "midpoint"],
+                        "default": "qem"
+                    },
+                    "preserve_seams": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Pin UV seam edges during simplification."
+                    },
+                    "preserve_material_boundaries": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Weight attribute preservation across material/UV boundaries during QEM reduction."
+                    },
+                    "max_error": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional maximum vertex displacement / sampled distance error bound."
+                    },
+                    "expected_revision": { "type": "integer", "minimum": 0 }
+                },
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "build_collision_hull",
+            "Fit physics collision proxy geometry (convex_hull, box, obb, capsule, or compound_convex) to the active mesh and cache the colliders on the session for engine-ready GLB export.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": ["convex_hull", "box", "obb", "capsule", "compound_convex"],
+                        "default": "convex_hull"
+                    },
+                    "max_parts": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 32,
+                        "default": 8,
+                        "description": "Maximum convex parts for mode='compound_convex'."
+                    },
+                    "max_hull_vertices": {
+                        "type": "integer",
+                        "minimum": 8,
+                        "maximum": 64,
+                        "default": 32,
+                        "description": "Maximum vertices per fitted convex hull."
+                    },
+                    "min_thickness": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "default": 0.01,
+                        "description": "Minimum collider thickness for thin or planar geometry."
+                    },
+                    "name_prefix": {
+                        "type": "string",
+                        "default": "asset",
+                        "description": "Prefix for generated collider node names (e.g. UCX_<prefix>_01)."
+                    },
+                    "append": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Append to existing session colliders (true) instead of replacing them (false)."
+                    },
+                    "expected_revision": { "type": "integer", "minimum": 0 }
+                },
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "deform_mesh",
+            "Apply atomic 3D deformations (bend, twist, taper around x/y/z, spherize, shrink_fatten, or lattice FFD) with automatic bbox origin/length/radii defaults and optional auto_triangulate for quads in one transaction.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": ["bend", "twist", "taper", "spherize", "shrink_fatten", "lattice"]
+                    },
+                    "axis": {
+                        "type": "string",
+                        "enum": ["x", "y", "z"],
+                        "default": "z",
+                        "description": "Deformation axis for bend, twist, or taper."
+                    },
+                    "angle_deg": {
+                        "type": "number",
+                        "description": "Total bend (+/-180) or twist (+/-3600) angle in degrees."
+                    },
+                    "factor": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 100.0,
+                        "description": "End-to-end taper scale factor in 0.01..=100 for mode='taper'."
+                    },
+                    "origin": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Optional deformation center [x, y, z]; defaults to target bounding-box center."
+                    },
+                    "length": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional active interval length along axis for bend/twist/taper; defaults to target extent along axis."
+                    },
+                    "strength": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "maximum": 1.0,
+                        "default": 0.5,
+                        "description": "Blend strength in (0, 1] for mode='spherize'."
+                    },
+                    "radii": {
+                        "type": "array",
+                        "items": { "type": "number", "exclusiveMinimum": 0.0 },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Optional ellipsoid radii [rx, ry, rz] for mode='spherize'; defaults to target bbox half-extents."
+                    },
+                    "distance": {
+                        "type": "number",
+                        "description": "Signed normal offset distance (nonzero) for mode='shrink_fatten'."
+                    },
+                    "normal_mode": {
+                        "type": "string",
+                        "enum": ["area_weighted", "angle_weighted"],
+                        "default": "area_weighted",
+                        "description": "Vertex normal weighting for mode='shrink_fatten'."
+                    },
+                    "resolution": {
+                        "type": "array",
+                        "items": { "type": "integer", "minimum": 2, "maximum": 5 },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Lattice grid dimensions [nx, ny, nz] (each 2..=5) for mode='lattice'."
+                    },
+                    "control_points": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": { "type": "number" },
+                            "minItems": 3,
+                            "maxItems": 3
+                        },
+                        "description": "Absolute x-fastest lattice control point coordinates for mode='lattice'."
+                    },
+                    "min": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Optional lattice cage min corner [x, y, z]; defaults to target bbox min."
+                    },
+                    "max": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Optional lattice cage max corner [x, y, z]; defaults to target bbox max."
+                    },
+                    "outside": {
+                        "type": "string",
+                        "enum": ["reject", "keep"],
+                        "default": "reject",
+                        "description": "Handling for vertices outside the lattice cage."
+                    },
+                    "auto_triangulate": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Automatically triangulate ordinary quads/polygons without quad diagonals before deforming in the same atomic transaction."
+                    },
+                    "target": {
+                        "type": "string",
+                        "default": "all",
+                        "description": "Vertex/face selection or output role name, or 'all' (default)."
+                    },
+                    "output_prefix": { "type": "string" },
+                    "prepare_only": { "type": "boolean", "default": false },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "required": ["mode"],
+                "additionalProperties": false
+            }),
+            false,
+        ),
+    ]
+}
+
+pub(super) fn compile_game_verb(
+    content: &Content,
+    verb: &str,
+    args: &Map<String, Value>,
+) -> Result<CompiledVerb> {
+    match verb {
+        "assign_material" => compile_assign_material(content, args),
+        "unwrap_and_pack_uvs" => compile_unwrap_and_pack_uvs(content, args),
+        "deform_mesh" => compile_deform_mesh(content, args),
+        other => Err(format!("unknown compiled game modeling verb {other:?}").into()),
+    }
+}
+
+pub(super) fn call_game_tool(
+    session: &mut Session,
+    name: &str,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    match name {
+        "assign_material" => call_assign_material(session, args),
+        "unwrap_and_pack_uvs" => call_unwrap_and_pack_uvs(session, args),
+        "generate_lods" => call_generate_lods(session, args),
+        "build_collision_hull" => call_build_collision_hull(session, args),
+        "deform_mesh" => execute_compiled_verb(session, name, args),
+        other => Err(format!("unknown game modeling tool {other:?}").into()),
+    }
+}
+
+fn parse_detail(args: &Map<String, Value>) -> Result<ResponseDetail> {
+    match optional_str(args, "detail")? {
+        None | Some("compact") => Ok(ResponseDetail::Compact),
+        Some("full") => Ok(ResponseDetail::Full),
+        Some(other) => {
+            Err(format!("invalid detail {other:?}; expected \"compact\" or \"full\"").into())
+        }
+    }
+}
+
+fn parse_axis(raw: Option<&str>) -> Result<&'static str> {
+    match raw.unwrap_or("z") {
+        "x" | "X" => Ok("x"),
+        "y" | "Y" => Ok("y"),
+        "z" | "Z" => Ok("z"),
+        other => Err(format!("invalid axis {other:?}; expected \"x\", \"y\", or \"z\"").into()),
+    }
+}
+
+/// Exact right-handed 90-degree rotation mapping `axis` onto `+Z`, plus its exact inverse.
+fn axis_to_z_pair(axis: &str) -> ([[f64; 3]; 3], [[f64; 3]; 3]) {
+    match axis {
+        // Rotate -90 deg around Y: (x, y, z) -> (-z, y, x), mapping +X -> +Z.
+        "x" => (
+            [[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
+            [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]],
+        ),
+        // Rotate +90 deg around X: (x, y, z) -> (x, -z, y), mapping +Y -> +Z.
+        "y" => (
+            [[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]],
+            [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]],
+        ),
+        _ => (
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        ),
+    }
+}
+
+fn resolve_faces_for_game(
+    content: &Content,
+    args: &Map<String, Value>,
+    tool: &str,
+    allow_explicit_faces: bool,
+) -> Result<(Vec<FaceId>, bool)> {
+    let target_opt = optional_str(args, "target")?;
+    let faces_opt = if allow_explicit_faces {
+        parse_face_ids_arg(args)?
+    } else {
+        None
+    };
+    if target_opt.is_some() && faces_opt.is_some() {
+        return Err(format!("{tool} accepts either 'target' or 'faces', not both").into());
+    }
+    if let Some(faces) = faces_opt {
+        if faces.is_empty() {
+            return Err(format!("{tool} 'faces' must be non-empty").into());
+        }
+        let unique: BTreeSet<FaceId> = faces.iter().copied().collect();
+        let targeting_all =
+            !content.mesh.faces.is_empty() && unique.len() == content.mesh.faces.len();
+        return Ok((faces, targeting_all));
+    }
+
+    match target_opt {
+        None | Some("all") | Some("$all") => {
+            if content.mesh.faces.is_empty() {
+                return Err(format!(
+                    "{tool} requires a non-empty mesh; build geometry first with build_primitive or sketch_extrude"
+                )
+                .into());
+            }
+            Ok((content.mesh.faces.keys().copied().collect(), true))
+        }
+        Some(name) => {
+            let faces = match resolve_target_faces(content, Some(name)) {
+                Ok(f) => f,
+                Err(_) => resolve_named_entities(content, name)?
+                    .into_iter()
+                    .filter_map(|e| match e {
+                        EntityRef::Face(id) => Some(id),
+                        _ => None,
+                    })
+                    .collect(),
+            };
+            if faces.is_empty() {
+                return Err(format!(
+                    "{tool} target {name:?} resolved zero faces; create a face selection with select_geometry or use 'all'"
+                )
+                .into());
+            }
+            let unique: BTreeSet<FaceId> = faces.iter().copied().collect();
+            let targeting_all = unique.len() == content.mesh.faces.len();
+            Ok((faces, targeting_all))
+        }
+    }
+}
+
+fn vertices_aabb_f64(mesh: &PolyMesh, vertices: &[VertexId]) -> Result<([f64; 3], [f64; 3])> {
+    let mut min = [f64::INFINITY; 3];
+    let mut max = [f64::NEG_INFINITY; 3];
+    let mut found = false;
+    for vid in vertices {
+        let Some(&p) = mesh.vertices.get(vid) else {
+            return Err(format!("vertex {} not found in mesh", vid.0).into());
+        };
+        found = true;
+        for k in 0..3 {
+            let v = f64::from(p[k]);
+            min[k] = min[k].min(v);
+            max[k] = max[k].max(v);
+        }
+    }
+    if !found {
+        return Err("target resolved zero vertices".into());
+    }
+    Ok((min, max))
+}
+
+fn faces_aabb_f64(mesh: &PolyMesh, faces: &[FaceId]) -> Result<([f64; 3], [f64; 3])> {
+    let mut verts = BTreeSet::new();
+    for fid in faces {
+        let face = mesh
+            .faces
+            .get(fid)
+            .ok_or_else(|| format!("face {} not found in mesh", fid.0))?;
+        verts.extend(face.vertices.iter().copied());
+    }
+    let vert_list: Vec<VertexId> = verts.into_iter().collect();
+    vertices_aabb_f64(mesh, &vert_list)
+}
+
+fn count_boundary_edges(mesh: &PolyMesh) -> usize {
+    let mut incidence: BTreeMap<[VertexId; 2], usize> = BTreeMap::new();
+    for face in mesh.faces.values() {
+        if let Ok(pairs) = face.boundary_corner_pairs() {
+            for (i, j) in pairs {
+                *incidence
+                    .entry(edge_key([face.vertices[i], face.vertices[j]]))
+                    .or_insert(0) += 1;
+            }
+        }
+    }
+    incidence.values().filter(|&&c| c == 1).count()
+}
+
+struct ParsedMaterialSpec {
+    name: String,
+    material: Material,
+    summary_json: Value,
+}
+
+fn parse_unit_f32(args: &Map<String, Value>, key: &str, default: f64) -> Result<f32> {
+    let val = optional_f64(args, key)?.unwrap_or(default);
+    if !(0.0..=1.0).contains(&val) {
+        return Err(format!("field {key:?} must be in 0.0..=1.0 (got {val})").into());
+    }
+    Ok(val as f32)
+}
+
+fn parse_texture_ref(args: &Map<String, Value>, key: &str) -> Result<Option<TextureReference>> {
+    let Some(uri) = optional_str(args, key)? else {
+        return Ok(None);
+    };
+    if uri.is_empty() || uri.len() > 4096 || uri.chars().any(char::is_control) {
+        return Err(format!(
+            "field {key:?} must be a non-empty URI (<= 4096 chars, no control chars)"
+        )
+        .into());
+    }
+    Ok(Some(TextureReference {
+        uri: uri.to_owned(),
+        tex_coord: 0,
+    }))
+}
+
+fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> {
+    let raw_name = require_str(args, "name")?.trim();
+    if raw_name.is_empty() || raw_name.len() > 128 {
+        return Err("assign_material 'name' must be a non-empty string (<= 128 chars)".into());
+    }
+    let name = raw_name.to_owned();
+
+    let base_color: [f32; 4] = match args.get("base_color") {
+        None | Some(Value::Null) => [0.8, 0.8, 0.8, 1.0],
+        Some(v) => {
+            let arr: Vec<f64> = serde_json::from_value(v.clone())
+                .map_err(|e| format!("field \"base_color\" must be [r,g,b] or [r,g,b,a]: {e}"))?;
+            if !matches!(arr.len(), 3 | 4) {
+                return Err("field \"base_color\" must have 3 or 4 components in 0..=1".into());
+            }
+            if arr
+                .iter()
+                .any(|x| !x.is_finite() || !(0.0..=1.0).contains(x))
+            {
+                return Err("field \"base_color\" components must be finite and in 0..=1".into());
+            }
+            [
+                arr[0] as f32,
+                arr[1] as f32,
+                arr[2] as f32,
+                arr.get(3).copied().unwrap_or(1.0) as f32,
+            ]
+        }
+    };
+
+    let metallic = parse_unit_f32(args, "metallic", 0.0)?;
+    let roughness = parse_unit_f32(args, "roughness", 0.5)?;
+
+    let emissive: [f32; 3] = match args.get("emissive") {
+        None | Some(Value::Null) => [0.0, 0.0, 0.0],
+        Some(v) => {
+            let arr: [f64; 3] = serde_json::from_value(v.clone())
+                .map_err(|e| format!("field \"emissive\" must be [r, g, b]: {e}"))?;
+            if arr
+                .iter()
+                .any(|x| !x.is_finite() || !(0.0..=1.0).contains(x))
+            {
+                return Err("field \"emissive\" components must be finite and in 0..=1".into());
+            }
+            [arr[0] as f32, arr[1] as f32, arr[2] as f32]
+        }
+    };
+
+    let double_sided = optional_bool(args, "double_sided", false)?;
+
+    let (alpha_mode, alpha_mode_str) = match optional_str(args, "alpha_mode")?.unwrap_or("opaque") {
+        "opaque" => (AlphaMode::Opaque, "opaque"),
+        "mask" => (AlphaMode::Mask, "mask"),
+        "blend" => (AlphaMode::Blend, "blend"),
+        other => {
+            return Err(format!(
+                "invalid alpha_mode {other:?}; expected \"opaque\", \"mask\", or \"blend\""
+            )
+            .into());
+        }
+    };
+
+    let alpha_cutoff = match optional_f64(args, "alpha_cutoff")? {
+        Some(v) => {
+            if !(0.0..=1.0).contains(&v) {
+                return Err(format!("field \"alpha_cutoff\" must be in 0..=1 (got {v})").into());
+            }
+            Some(v as f32)
+        }
+        None => (alpha_mode == AlphaMode::Mask).then_some(0.5),
+    };
+
+    let base_color_texture = parse_texture_ref(args, "base_color_texture")?;
+    let metallic_roughness_texture = parse_texture_ref(args, "metallic_roughness_texture")?;
+    let normal_texture = parse_texture_ref(args, "normal_texture")?;
+
+    let normal_scale = match optional_f64(args, "normal_scale")? {
+        Some(v) => {
+            if v < 0.0 {
+                return Err(format!("field \"normal_scale\" must be >= 0 (got {v})").into());
+            }
+            let s = v as f32;
+            if !s.is_finite() {
+                return Err("field \"normal_scale\" exceeds finite f32 range".into());
+            }
+            Some(s)
+        }
+        None => None,
+    };
+
+    let summary_json = json!({
+        "name": name,
+        "base_color": base_color,
+        "metallic": metallic,
+        "roughness": roughness,
+        "emissive": emissive,
+        "double_sided": double_sided,
+        "alpha_mode": alpha_mode_str,
+        "alpha_cutoff": alpha_cutoff,
+        "base_color_texture": base_color_texture.as_ref().map(|t| t.uri.as_str()),
+        "metallic_roughness_texture": metallic_roughness_texture.as_ref().map(|t| t.uri.as_str()),
+        "normal_texture": normal_texture.as_ref().map(|t| t.uri.as_str()),
+        "normal_scale": normal_scale,
+    });
+
+    let material = Material {
+        base_color,
+        metallic,
+        roughness,
+        double_sided,
+        alpha_mode: Some(alpha_mode),
+        alpha_cutoff: alpha_cutoff.unwrap_or(0.5),
+        base_color_texture,
+        metallic_roughness_texture,
+        normal_texture,
+        name: Some(name.clone()),
+        emissive_factor: emissive,
+        normal_scale,
+    };
+
+    Ok(ParsedMaterialSpec {
+        name,
+        material,
+        summary_json,
+    })
+}
+
+fn compile_assign_material(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    let parsed = parse_material_spec(args)?;
+    let (faces, targeting_all) = resolve_faces_for_game(content, args, "assign_material", true)?;
+    let slot = optional_u32(args, "slot")?.unwrap_or(if targeting_all { 0 } else { 1 });
+
+    let mut extra = Map::new();
+    extra.insert("slot".into(), json!(slot));
+    extra.insert("name".into(), json!(parsed.name));
+    extra.insert("assigned_faces".into(), json!(faces.len()));
+    extra.insert("material".into(), parsed.summary_json);
+    Ok(CompiledVerb {
+        commands: vec![DocumentCommand::Operation {
+            operation: Operation::SetMaterial {
+                faces,
+                material: slot,
+            },
+            output_prefix: None,
+        }],
+        extra_metadata: extra,
+    })
+}
+
+fn call_assign_material(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "assign_material")?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    session.guard(expected_revision)?;
+    let detail = parse_detail(args)?;
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("assign_material"));
+
+    let parsed = parse_material_spec(args)?;
+    let (resolved_faces, targeting_all) =
+        resolve_faces_for_game(session.document.content(), args, "assign_material", true)?;
+
+    let slot = if let Some(explicit) = optional_u32(args, "slot")? {
+        explicit
+    } else if let Some(&existing) = session.material_names.get(&parsed.name) {
+        existing
+    } else if targeting_all {
+        if session.materials.is_empty() {
+            0
+        } else {
+            session
+                .materials
+                .keys()
+                .copied()
+                .max()
+                .and_then(|m| m.checked_add(1))
+                .ok_or("material slot counter exhausted")?
+        }
+    } else if session.materials.is_empty() {
+        let slot_zero_in_use = session
+            .document
+            .mesh()
+            .faces
+            .values()
+            .any(|f| f.material == 0);
+        u32::from(slot_zero_in_use)
+    } else {
+        session
+            .materials
+            .keys()
+            .copied()
+            .max()
+            .and_then(|m| m.checked_add(1))
+            .ok_or("material slot counter exhausted")?
+    };
+
+    let assigned_faces = resolved_faces.len();
+    let commands = vec![DocumentCommand::Operation {
+        operation: Operation::SetMaterial {
+            faces: resolved_faces,
+            material: slot,
+        },
+        output_prefix: None,
+    }];
+    let req = Request::Apply {
+        detail,
+        request_id,
+        expected_revision,
+        commands,
+    };
+
+    // Execute document mutation FIRST; only register on session after it succeeds.
+    let _apply_result = session.execute(req)?;
+    session
+        .material_names
+        .retain(|k, v| *v != slot || k == &parsed.name);
+    session.materials.insert(slot, parsed.material);
+    session.material_names.insert(parsed.name.clone(), slot);
+
+    let rev = session.document.revision();
+    Ok(ToolSuccess::Json(json!({
+        "slot": slot,
+        "name": parsed.name,
+        "assigned_faces": assigned_faces,
+        "total_materials": session.materials.len(),
+        "material": parsed.summary_json,
+        "current_revision": rev,
+        "revision": rev,
+        "document_id": session.document.id(),
+    })))
+}
+
+fn compile_unwrap_and_pack_uvs(
+    content: &Content,
+    args: &Map<String, Value>,
+) -> Result<CompiledVerb> {
+    let (faces, _targeting_all) =
+        resolve_faces_for_game(content, args, "unwrap_and_pack_uvs", false)?;
+    let face_count = faces.len();
+    let mode = optional_str(args, "mode")?.unwrap_or("smart");
+    let texture_size = optional_u32(args, "texture_size")?.unwrap_or(1024);
+    if !(64..=16384).contains(&texture_size) {
+        return Err(format!(
+            "unwrap_and_pack_uvs 'texture_size' must be in 64..=16384 (got {texture_size})"
+        )
+        .into());
+    }
+
+    let mut commands = Vec::new();
+    match mode {
+        "smart" => {
+            let angle_limit = optional_f64(args, "angle_limit_deg")?.unwrap_or(45.0);
+            if !(1.0..=89.0).contains(&angle_limit) {
+                return Err(format!(
+                    "unwrap_and_pack_uvs 'angle_limit_deg' must be in 1..=89 (got {angle_limit})"
+                )
+                .into());
+            }
+            let margin = optional_f64(args, "margin")?.unwrap_or(0.02);
+            if !(0.0..=0.25).contains(&margin) {
+                return Err(format!(
+                    "unwrap_and_pack_uvs 'margin' must be in 0..=0.25 (got {margin})"
+                )
+                .into());
+            }
+            let texel_density = match optional_f64(args, "texel_density")? {
+                Some(td) => {
+                    if td <= 0.0 {
+                        return Err("unwrap_and_pack_uvs 'texel_density' must be positive".into());
+                    }
+                    let td_f32 = td as f32;
+                    if !td_f32.is_finite() || td_f32 <= 0.0 {
+                        return Err(
+                            "unwrap_and_pack_uvs 'texel_density' exceeds finite positive f32"
+                                .into(),
+                        );
+                    }
+                    Some(td_f32)
+                }
+                None => None,
+            };
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::Edit {
+                    faces,
+                    edit: GameEdit::SmartUnwrapPack {
+                        angle_limit_deg: angle_limit as f32,
+                        margin: margin as f32,
+                        texel_density,
+                        texture_size,
+                    },
+                }),
+                output_prefix: None,
+            });
+        }
+        "box" => {
+            let scale = optional_f64(args, "scale")?.unwrap_or(1.0);
+            if scale <= 0.0 {
+                return Err("unwrap_and_pack_uvs 'scale' must be positive".into());
+            }
+            let scale_f32 = scale as f32;
+            if !scale_f32.is_finite() || scale_f32 <= 0.0 {
+                return Err("unwrap_and_pack_uvs 'scale' exceeds finite positive f32".into());
+            }
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::Edit {
+                    faces,
+                    edit: GameEdit::ProjectUv {
+                        projection: UvProjection::Box { scale: scale_f32 },
+                        channel: 0,
+                    },
+                }),
+                output_prefix: None,
+            });
+        }
+        "planar" => {
+            let scale = optional_f64(args, "scale")?.unwrap_or(1.0);
+            if scale <= 0.0 {
+                return Err("unwrap_and_pack_uvs 'scale' must be positive".into());
+            }
+            let scale_f32 = scale as f32;
+            if !scale_f32.is_finite() || scale_f32 <= 0.0 {
+                return Err("unwrap_and_pack_uvs 'scale' exceeds finite positive f32".into());
+            }
+            let axis = parse_axis(optional_str(args, "axis")?)?;
+            let (lo, hi) = faces_aabb_f64(&content.mesh, &faces)?;
+            let origin = to_f32_vec3(
+                [
+                    0.5 * (lo[0] + hi[0]),
+                    0.5 * (lo[1] + hi[1]),
+                    0.5 * (lo[2] + hi[2]),
+                ],
+                "planar UV origin",
+            )?;
+            let (u, v) = match axis {
+                "x" => ([0.0, scale_f32, 0.0], [0.0, 0.0, scale_f32]),
+                "y" => ([scale_f32, 0.0, 0.0], [0.0, 0.0, scale_f32]),
+                _ => ([scale_f32, 0.0, 0.0], [0.0, scale_f32, 0.0]),
+            };
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::Edit {
+                    faces,
+                    edit: GameEdit::ProjectUv {
+                        projection: UvProjection::Planar { origin, u, v },
+                        channel: 0,
+                    },
+                }),
+                output_prefix: None,
+            });
+        }
+        "cylindrical" => {
+            let scale = optional_f64(args, "scale")?.unwrap_or(1.0);
+            if scale <= 0.0 {
+                return Err("unwrap_and_pack_uvs 'scale' must be positive".into());
+            }
+            let axis = parse_axis(optional_str(args, "axis")?)?;
+            let (lo, hi) = faces_aabb_f64(&content.mesh, &faces)?;
+            let center = [
+                0.5 * (lo[0] + hi[0]),
+                0.5 * (lo[1] + hi[1]),
+                0.5 * (lo[2] + hi[2]),
+            ];
+            let (radial_span, axial_span) = match axis {
+                "x" => ((hi[1] - lo[1]).max(hi[2] - lo[2]), hi[0] - lo[0]),
+                "y" => ((hi[0] - lo[0]).max(hi[2] - lo[2]), hi[1] - lo[1]),
+                _ => ((hi[0] - lo[0]).max(hi[1] - lo[1]), hi[2] - lo[2]),
+            };
+            let radius = ((0.5 * radial_span).max(1e-3) * scale).max(1e-4) as f32;
+            let height = (axial_span.max(1e-3) / scale).max(1e-4) as f32;
+            if !radius.is_finite() || radius <= 0.0 || !height.is_finite() || height <= 0.0 {
+                return Err("cylindrical UV dimensions exceed finite positive f32".into());
+            }
+            if axis == "z" {
+                let origin = to_f32_vec3(center, "cylindrical UV origin")?;
+                commands.push(DocumentCommand::Operation {
+                    operation: Operation::Game(GameOperation::Edit {
+                        faces,
+                        edit: GameEdit::ProjectUv {
+                            projection: UvProjection::Cylindrical {
+                                origin,
+                                radius,
+                                height,
+                            },
+                            channel: 0,
+                        },
+                    }),
+                    output_prefix: None,
+                });
+            } else {
+                // Bit-exact signed permutation rotation around [0, 0, 0] aligns axis -> +Z
+                // and restores original vertex positions identically in f32.
+                let (rot, rot_inv) = axis_to_z_pair(axis);
+                let rot_center = mat_mul_vec3(&rot, center);
+                let origin = to_f32_vec3(rot_center, "cylindrical UV rotated origin")?;
+                let all_vertices: Vec<VertexId> = content.mesh.vertices.keys().copied().collect();
+                commands.push(DocumentCommand::Operation {
+                    operation: Operation::Transform {
+                        vertices: all_vertices.clone(),
+                        matrix: to_f32_mat3(rot)?,
+                        offset: [0.0, 0.0, 0.0],
+                    },
+                    output_prefix: None,
+                });
+                commands.push(DocumentCommand::Operation {
+                    operation: Operation::Game(GameOperation::Edit {
+                        faces,
+                        edit: GameEdit::ProjectUv {
+                            projection: UvProjection::Cylindrical {
+                                origin,
+                                radius,
+                                height,
+                            },
+                            channel: 0,
+                        },
+                    }),
+                    output_prefix: None,
+                });
+                commands.push(DocumentCommand::Operation {
+                    operation: Operation::Transform {
+                        vertices: all_vertices,
+                        matrix: to_f32_mat3(rot_inv)?,
+                        offset: [0.0, 0.0, 0.0],
+                    },
+                    output_prefix: None,
+                });
+            }
+        }
+        "conformal" => {
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::Edit {
+                    faces,
+                    edit: GameEdit::ConformalUv {
+                        channel: 0,
+                        pins: Vec::new(),
+                    },
+                }),
+                output_prefix: None,
+            });
+        }
+        "pack_only" => {
+            let margin = optional_f64(args, "margin")?.unwrap_or(0.02);
+            if !(0.0..0.25).contains(&margin) {
+                return Err(format!(
+                    "unwrap_and_pack_uvs(mode='pack_only') requires 'margin' in [0.0, 0.25) (got {margin})"
+                )
+                .into());
+            }
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::Edit {
+                    faces,
+                    edit: GameEdit::PackUv {
+                        padding: margin as f32,
+                        channel: 0,
+                    },
+                }),
+                output_prefix: None,
+            });
+        }
+        other => {
+            return Err(format!(
+                "invalid unwrap_and_pack_uvs mode {other:?}; expected smart, box, planar, cylindrical, conformal, or pack_only"
+            )
+            .into());
+        }
+    }
+
+    let mut extra = Map::new();
+    extra.insert("mode".into(), json!(mode));
+    extra.insert("face_count".into(), json!(face_count));
+    extra.insert("texture_size".into(), json!(texture_size));
+    Ok(CompiledVerb {
+        commands,
+        extra_metadata: extra,
+    })
+}
+
+fn call_unwrap_and_pack_uvs(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "unwrap_and_pack_uvs")?;
+    let prepare_only = optional_bool(args, "prepare_only", false)?;
+    let texture_size = optional_u32(args, "texture_size")?.unwrap_or(1024);
+    let resolved_faces = if !prepare_only {
+        Some(
+            resolve_faces_for_game(
+                session.document.content(),
+                args,
+                "unwrap_and_pack_uvs",
+                false,
+            )?
+            .0,
+        )
+    } else {
+        None
+    };
+
+    let mut outcome = execute_compiled_verb(session, "unwrap_and_pack_uvs", args)?;
+    if let (Some(faces), ToolSuccess::Json(Value::Object(obj))) = (resolved_faces, &mut outcome) {
+        let report = inspect_smart_uv_report(session.document.mesh(), &faces, texture_size);
+        obj.insert(
+            "uv_report".into(),
+            json!({
+                "chart_count": report.chart_count,
+                "seam_edge_count": report.seam_edge_count,
+                "utilization": report.utilization,
+                "min_texel_density": report.min_texel_density,
+                "max_texel_density": report.max_texel_density,
+                "density_ratio": report.density_ratio,
+                "overlap_count": report.overlap_count,
+                "out_of_tile_count": report.out_of_tile_count,
+            }),
+        );
+    }
+    Ok(outcome)
+}
+
+fn call_generate_lods(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "generate_lods")?;
+    if let Some(expected_revision) = optional_u64(args, "expected_revision")? {
+        session.guard(expected_revision)?;
+    }
+
+    let source = session.document.mesh();
+    if source.faces.is_empty() || source.vertices.is_empty() {
+        return Err(
+            "generate_lods requires a non-empty mesh; build geometry first before generating LODs"
+                .into(),
+        );
+    }
+    let source_revision = session.document.revision();
+    let source_triangles = mesh_model::triangulate(source)?.mesh.triangles.len();
+    if source_triangles == 0 {
+        return Err("generate_lods requires a mesh with at least 1 triangle".into());
+    }
+
+    let ratios_opt = args.get("ratios").filter(|v| !v.is_null());
+    let targets_opt = args.get("targets").filter(|v| !v.is_null());
+    if ratios_opt.is_some() && targets_opt.is_some() {
+        return Err("generate_lods accepts either 'ratios' or 'targets', not both".into());
+    }
+
+    let targets: Vec<usize> = if let Some(tval) = targets_opt {
+        let raw: Vec<u64> = serde_json::from_value(tval.clone())
+            .map_err(|e| format!("field \"targets\" must be an array of positive integers: {e}"))?;
+        if !(1..=8).contains(&raw.len()) {
+            return Err(format!(
+                "generate_lods 'targets' requires 1..=8 levels (got {})",
+                raw.len()
+            )
+            .into());
+        }
+        let mut parsed = Vec::with_capacity(raw.len());
+        for &n in &raw {
+            let count = usize::try_from(n).map_err(|_| "LOD target exceeds usize")?;
+            if count < 4 {
+                return Err(format!("generate_lods target must be >= 4 (got {count})").into());
+            }
+            parsed.push(count);
+        }
+        if parsed.windows(2).any(|w| w[1] >= w[0]) {
+            return Err("generate_lods 'targets' must be strictly decreasing".into());
+        }
+        parsed
+    } else {
+        let ratios: Vec<f64> = if let Some(rval) = ratios_opt {
+            serde_json::from_value(rval.clone())
+                .map_err(|e| format!("field \"ratios\" must be an array of numbers: {e}"))?
+        } else {
+            vec![0.5, 0.25]
+        };
+        if !(1..=8).contains(&ratios.len()) {
+            return Err(format!(
+                "generate_lods 'ratios' requires 1..=8 levels (got {})",
+                ratios.len()
+            )
+            .into());
+        }
+        for &r in &ratios {
+            if !r.is_finite() || r <= 0.05 || r >= 0.99 {
+                return Err(format!(
+                    "generate_lods ratios must be finite and in (0.05, 0.99) (got {r})"
+                )
+                .into());
+            }
+        }
+        if ratios.windows(2).any(|w| w[1] >= w[0]) {
+            return Err("generate_lods 'ratios' must be strictly decreasing".into());
+        }
+
+        let max_target = source_triangles.saturating_sub(1).max(4);
+        let mut derived = Vec::with_capacity(ratios.len());
+        for r in ratios {
+            let raw = ((source_triangles as f64) * r).round() as usize;
+            let clamped = raw.clamp(4, max_target);
+            match derived.last().copied() {
+                Some(prev) if clamped >= prev => {
+                    if prev > 4 {
+                        derived.push(prev - 1);
+                    }
+                }
+                _ => derived.push(clamped),
+            }
+        }
+        if derived.is_empty() {
+            derived.push(source_triangles.clamp(1, 4));
+        }
+        derived
+    };
+
+    let method_str = optional_str(args, "method")?.unwrap_or("qem");
+    let method = match method_str {
+        "qem" => LodMethod::Qem,
+        "quad_aware" => LodMethod::QuadAware,
+        "midpoint" => LodMethod::Midpoint,
+        other => {
+            return Err(format!(
+                "invalid generate_lods method {other:?}; expected \"qem\", \"quad_aware\", or \"midpoint\""
+            )
+            .into());
+        }
+    };
+
+    let preserve_seams = optional_bool(args, "preserve_seams", true)?;
+    let preserve_material_boundaries = optional_bool(args, "preserve_material_boundaries", true)?;
+    let max_error_opt = optional_f64(args, "max_error")?;
+    if let Some(me) = max_error_opt
+        && me <= 0.0
+    {
+        return Err("generate_lods 'max_error' must be positive".into());
+    }
+
+    let default_diag = mesh_aabb(source).map_or(1.0, |(lo, hi)| {
+        let dx = hi[0] - lo[0];
+        let dy = hi[1] - lo[1];
+        let dz = hi[2] - lo[2];
+        (dx * dx + dy * dy + dz * dz).sqrt().max(1.0)
+    });
+    let simplify_max_error = max_error_opt.unwrap_or(default_diag) as f32;
+    if !simplify_max_error.is_finite() || simplify_max_error <= 0.0 {
+        return Err("generate_lods max_error exceeds finite positive f32".into());
+    }
+
+    let lod_options = LodOptions {
+        method,
+        attribute_weight: if preserve_material_boundaries {
+            1.0
+        } else {
+            0.0
+        },
+        ..LodOptions::default()
+    };
+
+    let mut quality_lods = if preserve_seams {
+        lod_chain_with_options(source, &targets, simplify_max_error, &lod_options)?
+    } else {
+        let relaxed_src = seam_relaxed_lod_source(source, preserve_material_boundaries);
+        lod_chain_with_options(&relaxed_src, &targets, simplify_max_error, &lod_options)?
+    };
+    let mut uv_reunwrapped = vec![!preserve_seams; quality_lods.len()];
+
+    if preserve_seams && quality_lods.iter().any(|q| !q.lod.target_reached) {
+        let relaxed_src = seam_relaxed_lod_source(source, preserve_material_boundaries);
+        if let Ok(relaxed_lods) =
+            lod_chain_with_options(&relaxed_src, &targets, simplify_max_error, &lod_options)
+        {
+            for ((strict, relaxed), flag) in quality_lods
+                .iter_mut()
+                .zip(relaxed_lods)
+                .zip(uv_reunwrapped.iter_mut())
+            {
+                if !strict.lod.target_reached
+                    && relaxed.lod.actual_triangles < strict.lod.actual_triangles
+                {
+                    *strict = relaxed;
+                    *flag = true;
+                }
+            }
+        }
+    }
+
+    for (qlod, &needs_uv) in quality_lods.iter_mut().zip(uv_reunwrapped.iter()) {
+        if needs_uv {
+            let faces: Vec<FaceId> = qlod.lod.mesh.faces.keys().copied().collect();
+            let _ = smart_unwrap_and_pack(&mut qlod.lod.mesh, &faces, &SmartUvOptions::default());
+        }
+    }
+
+    let assessment_opts = LodAssessmentOptions {
+        quality: mesh_model::quality::Options::default(),
+        maximum_sampled_distance: max_error_opt,
+        maximum_sampled_normal_deviation_degrees: None,
+    };
+    let assessments = assess_lods(source, &quality_lods, &assessment_opts)?;
+
+    let mut stored_lods = Vec::with_capacity(quality_lods.len());
+    let mut rows = Vec::with_capacity(quality_lods.len());
+
+    for (idx, ((qlod, assessment), reunwrapped)) in quality_lods
+        .into_iter()
+        .zip(assessments)
+        .zip(uv_reunwrapped)
+        .enumerate()
+    {
+        let level = idx + 1;
+        let target_triangles = qlod.lod.requested_triangles;
+        let actual_triangles = qlod.lod.actual_triangles;
+        let target_reached = qlod.lod.target_reached;
+        let termination = qlod.lod.termination;
+        let vertices = qlod.lod.mesh.vertices.len();
+        let faces = qlod.lod.mesh.faces.len();
+        let boundary_edges = count_boundary_edges(&qlod.lod.mesh);
+        let max_distance_error = assessment
+            .quality
+            .reference
+            .as_ref()
+            .map_or(qlod.max_cluster_error, |r| r.maximum_sampled_distance);
+        let max_normal_error_deg = assessment
+            .quality
+            .reference
+            .as_ref()
+            .map_or(0.0, |r| r.maximum_sampled_normal_deviation_degrees);
+        let reduction_ratio = (actual_triangles as f64) / (source_triangles as f64);
+
+        stored_lods.push(crate::SessionLod {
+            level,
+            target_triangles,
+            actual_triangles,
+            mesh: qlod.lod.mesh,
+            max_distance_error: max_distance_error as f32,
+            max_normal_error_deg: max_normal_error_deg as f32,
+            source_revision,
+        });
+
+        rows.push(json!({
+            "level": level,
+            "target_triangles": target_triangles,
+            "actual_triangles": actual_triangles,
+            "target_reached": target_reached,
+            "termination": termination,
+            "uv_reunwrapped": reunwrapped,
+            "reduction_ratio": reduction_ratio,
+            "vertices": vertices,
+            "faces": faces,
+            "boundary_edges": boundary_edges,
+            "max_distance_error": max_distance_error,
+            "max_normal_error_deg": max_normal_error_deg,
+        }));
+    }
+
+    session.lods = stored_lods;
+
+    Ok(ToolSuccess::Json(json!({
+        "source_triangles": source_triangles,
+        "source_revision": source_revision,
+        "method": method_str,
+        "preserve_seams": preserve_seams,
+        "preserve_material_boundaries": preserve_material_boundaries,
+        "lods": rows,
+    })))
+}
+
+fn seam_relaxed_lod_source(source: &PolyMesh, preserve_material_boundaries: bool) -> PolyMesh {
+    let mut relaxed = source.clone();
+    for edge in relaxed.edges.values_mut() {
+        edge.seam = false;
+        edge.crease = 0.0;
+    }
+    relaxed.game_attributes.uv1.clear();
+    relaxed.game_attributes.colors.clear();
+    for face in relaxed.faces.values_mut() {
+        face.corner_uvs.fill([0.0, 0.0]);
+        face.shading = FaceShading::Flat;
+        if !preserve_material_boundaries {
+            face.material = 0;
+        }
+    }
+    relaxed
+}
+
+fn call_build_collision_hull(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "build_collision_hull")?;
+    if let Some(expected_revision) = optional_u64(args, "expected_revision")? {
+        session.guard(expected_revision)?;
+    }
+
+    let source = session.document.mesh();
+    if source.faces.is_empty() || source.vertices.is_empty() {
+        return Err(
+            "build_collision_hull requires a non-empty mesh; build geometry first before fitting colliders"
+                .into(),
+        );
+    }
+
+    let mode_str = optional_str(args, "mode")?.unwrap_or("convex_hull");
+    let mode = match mode_str {
+        "convex_hull" => AutoCollisionMode::ConvexHull,
+        "box" => AutoCollisionMode::Box,
+        "obb" => AutoCollisionMode::Obb,
+        "capsule" => AutoCollisionMode::Capsule,
+        "compound_convex" => AutoCollisionMode::CompoundConvex,
+        other => {
+            return Err(format!(
+                "invalid build_collision_hull mode {other:?}; expected convex_hull, box, obb, capsule, or compound_convex"
+            )
+            .into());
+        }
+    };
+
+    let max_parts = optional_u32(args, "max_parts")?.unwrap_or(8);
+    if !(1..=32).contains(&max_parts) {
+        return Err(format!(
+            "build_collision_hull 'max_parts' must be in 1..=32 (got {max_parts})"
+        )
+        .into());
+    }
+
+    let max_hull_vertices = optional_u32(args, "max_hull_vertices")?.unwrap_or(32);
+    if !(8..=64).contains(&max_hull_vertices) {
+        return Err(format!(
+            "build_collision_hull 'max_hull_vertices' must be in 8..=64 (got {max_hull_vertices})"
+        )
+        .into());
+    }
+
+    let min_thickness_f64 = optional_f64(args, "min_thickness")?.unwrap_or(0.01);
+    if min_thickness_f64 <= 0.0 {
+        return Err("build_collision_hull 'min_thickness' must be positive".into());
+    }
+    let min_thickness = min_thickness_f64 as f32;
+    if !min_thickness.is_finite() || min_thickness <= 0.0 {
+        return Err("build_collision_hull 'min_thickness' exceeds finite positive f32".into());
+    }
+
+    let name_prefix = optional_str(args, "name_prefix")?.unwrap_or("asset").trim();
+    if name_prefix.is_empty() || name_prefix.len() > 64 {
+        return Err(
+            "build_collision_hull 'name_prefix' must be a non-empty string (<= 64 chars)".into(),
+        );
+    }
+    let append = optional_bool(args, "append", false)?;
+
+    let source_revision = session.document.revision();
+    let fitted = fit_collision(
+        source,
+        mode,
+        max_parts as usize,
+        max_hull_vertices as usize,
+        min_thickness,
+        name_prefix,
+    )?;
+
+    let mut total_triangles = 0usize;
+    let mut part_rows = Vec::with_capacity(fitted.parts.len());
+    let mut new_colliders = Vec::with_capacity(fitted.parts.len());
+
+    for part in fitted.parts {
+        let vertices = part.mesh.vertices.len();
+        let faces = part.mesh.faces.len();
+        let triangles = mesh_triangle_count(&part.mesh);
+        total_triangles += triangles;
+        let collider_bounds = mesh_aabb(&part.mesh).map_or(([0.0; 3], [0.0; 3]), |(lo, hi)| {
+            (
+                [lo[0] as f32, lo[1] as f32, lo[2] as f32],
+                [hi[0] as f32, hi[1] as f32, hi[2] as f32],
+            )
+        });
+
+        part_rows.push(json!({
+            "name": part.name,
+            "kind": part.kind,
+            "vertices": vertices,
+            "faces": faces,
+            "triangles": triangles,
+            "bounds": part.bounds,
+        }));
+
+        new_colliders.push(crate::SessionCollider {
+            name: part.name,
+            kind: part.kind,
+            mesh: part.mesh,
+            bounds: collider_bounds,
+            source_revision,
+        });
+    }
+
+    let fitted_count = new_colliders.len();
+    if append {
+        session.colliders.extend(new_colliders);
+    } else {
+        session.colliders = new_colliders;
+    }
+
+    Ok(ToolSuccess::Json(json!({
+        "mode": mode_str,
+        "collider_count": fitted_count,
+        "session_collider_count": session.colliders.len(),
+        "total_triangles": total_triangles,
+        "total_volume": fitted.total_volume,
+        "containment_ratio": fitted.containment_ratio,
+        "bounds": fitted.bounds,
+        "source_revision": source_revision,
+        "parts": part_rows,
+    })))
+}
+
+fn compile_deform_mesh(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    let mode = require_str(args, "mode")?;
+    let target = optional_str(args, "target")?;
+    let vertices = resolve_target_vertices(content, target)?;
+    let auto_triangulate = optional_bool(args, "auto_triangulate", true)?;
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+
+    let (bbox_min, bbox_max) = vertices_aabb_f64(&content.mesh, &vertices)?;
+    let bbox_center = [
+        0.5 * (bbox_min[0] + bbox_max[0]),
+        0.5 * (bbox_min[1] + bbox_max[1]),
+        0.5 * (bbox_min[2] + bbox_max[2]),
+    ];
+
+    let mut commands = Vec::new();
+    let mut auto_triangulated_faces = 0usize;
+    if auto_triangulate {
+        let target_set: BTreeSet<VertexId> = vertices.iter().copied().collect();
+        let faces_to_triangulate: Vec<FaceId> = content
+            .mesh
+            .faces
+            .iter()
+            .filter_map(|(&fid, face)| {
+                (face.vertices.len() > 3
+                    && face.quad_diagonal.is_none()
+                    && face.vertices.iter().any(|v| target_set.contains(v)))
+                .then_some(fid)
+            })
+            .collect();
+        auto_triangulated_faces = faces_to_triangulate.len();
+        for chunk in faces_to_triangulate.chunks(MAX_TRIANGULATE_FACES_BATCH) {
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::TriangulateFaces {
+                    faces: chunk.to_vec(),
+                },
+                output_prefix: None,
+            });
+        }
+    }
+
+    let mut extra = Map::new();
+    extra.insert("mode".into(), json!(mode));
+    extra.insert("target_vertices".into(), json!(vertices.len()));
+    if auto_triangulated_faces > 0 {
+        extra.insert(
+            "auto_triangulated_faces".into(),
+            json!(auto_triangulated_faces),
+        );
+    }
+
+    match mode {
+        "bend" | "twist" | "taper" => {
+            let axis = parse_axis(optional_str(args, "axis")?)?;
+            let axis_idx = match axis {
+                "x" => 0,
+                "y" => 1,
+                _ => 2,
+            };
+            let origin_f64 = optional_vec3_f64(args, "origin")?.unwrap_or(bbox_center);
+            let origin = to_f32_vec3(origin_f64, "deform_mesh origin")?;
+            let length_f64 = match optional_f64(args, "length")? {
+                Some(l) => {
+                    if l <= 0.0 {
+                        return Err("deform_mesh 'length' must be positive".into());
+                    }
+                    l
+                }
+                None => {
+                    let half = (bbox_max[axis_idx] - origin_f64[axis_idx])
+                        .abs()
+                        .max((origin_f64[axis_idx] - bbox_min[axis_idx]).abs());
+                    (2.0 * half * (1.0 + 1e-5)).max(1e-3)
+                }
+            };
+            let length = length_f64 as f32;
+            if !length.is_finite() || length <= 0.0 {
+                return Err("deform_mesh 'length' exceeds finite positive f32 range".into());
+            }
+
+            let deformation = match mode {
+                "bend" => {
+                    let angle_deg = require_f64(args, "angle_deg")?;
+                    if !(-180.0..=180.0).contains(&angle_deg) {
+                        return Err(format!(
+                            "deform_mesh(mode='bend') 'angle_deg' must be in -180..=180 (got {angle_deg})"
+                        )
+                        .into());
+                    }
+                    Deformation::Bend {
+                        origin,
+                        length,
+                        angle_degrees: angle_deg as f32,
+                    }
+                }
+                "twist" => {
+                    let angle_deg = require_f64(args, "angle_deg")?;
+                    if !(-3600.0..=3600.0).contains(&angle_deg) {
+                        return Err(format!(
+                            "deform_mesh(mode='twist') 'angle_deg' must be in -3600..=3600 (got {angle_deg})"
+                        )
+                        .into());
+                    }
+                    Deformation::Twist {
+                        origin,
+                        length,
+                        angle_degrees: angle_deg as f32,
+                    }
+                }
+                _ => {
+                    let factor = require_f64(args, "factor")?;
+                    if !(0.01..=100.0).contains(&factor) {
+                        return Err(format!(
+                            "deform_mesh(mode='taper') 'factor' must be in 0.01..=100 (got {factor})"
+                        )
+                        .into());
+                    }
+                    Deformation::Taper {
+                        origin,
+                        length,
+                        factor: factor as f32,
+                    }
+                }
+            };
+
+            extra.insert("axis".into(), json!(axis));
+            extra.insert("origin".into(), json!(origin));
+            extra.insert("length".into(), json!(length));
+
+            if axis == "z" {
+                commands.push(DocumentCommand::Operation {
+                    operation: Operation::Deform {
+                        vertices,
+                        deformation,
+                    },
+                    output_prefix,
+                });
+            } else {
+                // Bracket local-Z kernel deformation with exact 90-degree rotations around `origin`.
+                let (rot, rot_inv) = axis_to_z_pair(axis);
+                let rot_origin = mat_mul_vec3(&rot, origin_f64);
+                let offset_fwd = [
+                    origin_f64[0] - rot_origin[0],
+                    origin_f64[1] - rot_origin[1],
+                    origin_f64[2] - rot_origin[2],
+                ];
+                let inv_origin = mat_mul_vec3(&rot_inv, origin_f64);
+                let offset_inv = [
+                    origin_f64[0] - inv_origin[0],
+                    origin_f64[1] - inv_origin[1],
+                    origin_f64[2] - inv_origin[2],
+                ];
+                commands.push(DocumentCommand::Operation {
+                    operation: Operation::Transform {
+                        vertices: vertices.clone(),
+                        matrix: to_f32_mat3(rot)?,
+                        offset: to_f32_vec3(offset_fwd, "deform axis alignment offset")?,
+                    },
+                    output_prefix: None,
+                });
+                commands.push(DocumentCommand::Operation {
+                    operation: Operation::Deform {
+                        vertices: vertices.clone(),
+                        deformation,
+                    },
+                    output_prefix: None,
+                });
+                commands.push(DocumentCommand::Operation {
+                    operation: Operation::Transform {
+                        vertices,
+                        matrix: to_f32_mat3(rot_inv)?,
+                        offset: to_f32_vec3(offset_inv, "deform axis restore offset")?,
+                    },
+                    output_prefix,
+                });
+            }
+        }
+        "spherize" => {
+            let origin_f64 = optional_vec3_f64(args, "origin")?.unwrap_or(bbox_center);
+            let center = to_f32_vec3(origin_f64, "deform_mesh origin")?;
+            let radii_f64 = match optional_vec3_f64(args, "radii")? {
+                Some(r) => {
+                    if r.iter().any(|&v| v <= 0.0) {
+                        return Err("deform_mesh(mode='spherize') 'radii' must be positive".into());
+                    }
+                    r
+                }
+                None => [
+                    ((bbox_max[0] - bbox_min[0]) * 0.5).max(1e-3),
+                    ((bbox_max[1] - bbox_min[1]) * 0.5).max(1e-3),
+                    ((bbox_max[2] - bbox_min[2]) * 0.5).max(1e-3),
+                ],
+            };
+            let radii = to_f32_vec3(radii_f64, "deform_mesh radii")?;
+            let strength_f64 = optional_f64(args, "strength")?.unwrap_or(0.5);
+            if strength_f64 <= 0.0 || strength_f64 > 1.0 {
+                return Err(format!(
+                    "deform_mesh(mode='spherize') 'strength' must be in (0, 1] (got {strength_f64})"
+                )
+                .into());
+            }
+            let strength = strength_f64 as f32;
+            if !strength.is_finite() || strength <= 0.0 {
+                return Err("deform_mesh 'strength' exceeds finite positive f32".into());
+            }
+
+            extra.insert("origin".into(), json!(center));
+            extra.insert("radii".into(), json!(radii));
+            extra.insert("strength".into(), json!(strength));
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Spherize {
+                    vertices,
+                    center,
+                    radii,
+                    strength,
+                },
+                output_prefix,
+            });
+        }
+        "shrink_fatten" => {
+            let dist_f64 = require_f64(args, "distance")?;
+            if dist_f64 == 0.0 {
+                return Err("deform_mesh(mode='shrink_fatten') 'distance' must be nonzero".into());
+            }
+            let distance = dist_f64 as f32;
+            if !distance.is_finite() || distance == 0.0 {
+                return Err("deform_mesh 'distance' exceeds finite nonzero f32".into());
+            }
+            let normal_mode_str = optional_str(args, "normal_mode")?.unwrap_or("area_weighted");
+            let normal_mode = match normal_mode_str {
+                "area_weighted" => NormalMode::AreaWeighted,
+                "angle_weighted" => NormalMode::AngleWeighted,
+                other => {
+                    return Err(format!(
+                        "invalid normal_mode {other:?}; expected \"area_weighted\" or \"angle_weighted\""
+                    )
+                    .into());
+                }
+            };
+
+            extra.insert("distance".into(), json!(distance));
+            extra.insert("normal_mode".into(), json!(normal_mode_str));
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::ShrinkFatten {
+                    vertices,
+                    distance,
+                    normal_mode,
+                },
+                output_prefix,
+            });
+        }
+        "lattice" => {
+            let res_val = args
+                .get("resolution")
+                .ok_or("deform_mesh(mode='lattice') requires 'resolution' [nx, ny, nz]")?;
+            let resolution: [u32; 3] = serde_json::from_value(res_val.clone())
+                .map_err(|e| format!("field \"resolution\" must be [nx, ny, nz]: {e}"))?;
+            if resolution.iter().any(|n| !(2..=5).contains(n)) {
+                return Err(
+                    "deform_mesh(mode='lattice') 'resolution' axes must be in 2..=5".into(),
+                );
+            }
+
+            let cp_val = args
+                .get("control_points")
+                .ok_or("deform_mesh(mode='lattice') requires 'control_points'")?;
+            let raw_cps: Vec<[f64; 3]> = serde_json::from_value(cp_val.clone()).map_err(|e| {
+                format!("field \"control_points\" must be an array of [x, y, z] points: {e}")
+            })?;
+            let expected_count =
+                (resolution[0] as usize) * (resolution[1] as usize) * (resolution[2] as usize);
+            if raw_cps.len() != expected_count {
+                return Err(format!(
+                    "deform_mesh(mode='lattice') expected {expected_count} control_points for resolution {:?}, got {}",
+                    resolution,
+                    raw_cps.len()
+                )
+                .into());
+            }
+            let mut control_points = Vec::with_capacity(raw_cps.len());
+            for (idx, p) in raw_cps.into_iter().enumerate() {
+                if p.iter().any(|x| !x.is_finite()) {
+                    return Err(format!(
+                        "lattice control_points[{idx}] must contain finite numbers"
+                    )
+                    .into());
+                }
+                control_points.push(to_f32_vec3(p, "lattice control_point")?);
+            }
+
+            let mut min_f64 = optional_vec3_f64(args, "min")?.unwrap_or(bbox_min);
+            let mut max_f64 = optional_vec3_f64(args, "max")?.unwrap_or(bbox_max);
+            let explicit_bounds = args.get("min").is_some_and(|v| !v.is_null())
+                || args.get("max").is_some_and(|v| !v.is_null());
+            for k in 0..3 {
+                if max_f64[k] - min_f64[k] < 1e-5 {
+                    if explicit_bounds {
+                        return Err(
+                            "deform_mesh(mode='lattice') requires max > min on all axes".into()
+                        );
+                    }
+                    let mid = 0.5 * (min_f64[k] + max_f64[k]);
+                    min_f64[k] = mid - 5e-4;
+                    max_f64[k] = mid + 5e-4;
+                }
+            }
+            let min = to_f32_vec3(min_f64, "lattice min")?;
+            let max = to_f32_vec3(max_f64, "lattice max")?;
+
+            let outside = match optional_str(args, "outside")?.unwrap_or("reject") {
+                "reject" => LatticeOutside::Reject,
+                "keep" => LatticeOutside::Keep,
+                other => {
+                    return Err(format!(
+                        "invalid lattice outside mode {other:?}; expected \"reject\" or \"keep\""
+                    )
+                    .into());
+                }
+            };
+
+            extra.insert("resolution".into(), json!(resolution));
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Deform {
+                    vertices,
+                    deformation: Deformation::Lattice {
+                        min,
+                        max,
+                        resolution,
+                        control_points,
+                        outside,
+                    },
+                },
+                output_prefix,
+            });
+        }
+        other => {
+            return Err(format!(
+                "invalid deform_mesh mode {other:?}; expected bend, twist, taper, spherize, shrink_fatten, or lattice"
+            )
+            .into());
+        }
+    }
+
+    Ok(CompiledVerb {
+        commands,
+        extra_metadata: extra,
+    })
+}

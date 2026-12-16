@@ -135,6 +135,28 @@ impl PendingEntry {
     }
 }
 
+#[allow(dead_code)]
+#[derive(Clone, Debug)]
+pub(crate) struct SessionLod {
+    pub level: usize,
+    pub target_triangles: usize,
+    pub actual_triangles: usize,
+    pub mesh: mesh_model::PolyMesh,
+    pub max_distance_error: f32,
+    pub max_normal_error_deg: f32,
+    pub source_revision: u64,
+}
+
+#[allow(dead_code)]
+#[derive(Clone, Debug)]
+pub(crate) struct SessionCollider {
+    pub name: String,
+    pub kind: String,
+    pub mesh: mesh_model::PolyMesh,
+    pub bounds: ([f32; 3], [f32; 3]),
+    pub source_revision: u64,
+}
+
 struct Session {
     asset: Option<mesh_document::local_parts::AssetDocument>,
     asset_pending: Option<(String, mesh_document::local_parts::PreparedAsset)>,
@@ -151,6 +173,10 @@ struct Session {
     next_token: u64,
     asset_token_namespace: String,
     mcp_request_counter: u64,
+    pub(crate) materials: BTreeMap<u32, mesh_model::game::export::Material>,
+    pub(crate) material_names: BTreeMap<String, u32>,
+    pub(crate) lods: Vec<SessionLod>,
+    pub(crate) colliders: Vec<SessionCollider>,
 }
 impl Session {
     fn new(reference: bool) -> Result<Self> {
@@ -172,7 +198,17 @@ impl Session {
             pending: BTreeMap::new(),
             next_token: 0,
             mcp_request_counter: 0,
+            materials: BTreeMap::new(),
+            material_names: BTreeMap::new(),
+            lods: Vec::new(),
+            colliders: Vec::new(),
         })
+    }
+    pub(crate) fn reset_game_asset_state(&mut self) {
+        self.materials.clear();
+        self.material_names.clear();
+        self.lods.clear();
+        self.colliders.clear();
     }
     fn session_mode(&self) -> &'static str {
         if self.asset.is_some() {
@@ -595,6 +631,7 @@ impl Session {
                 let document = Document::new(imported.mesh)?;
                 self.document = document;
                 self.pending.clear();
+                self.reset_game_asset_state();
                 json!({"document_id":self.document.id(),"revision":self.document.revision(),"import":result})
             }
             Request::Schema {} => {
@@ -963,6 +1000,7 @@ impl Session {
                 let loaded = Document::load(path)?;
                 self.document = loaded;
                 self.pending.clear();
+                self.reset_game_asset_state();
                 if detail == protocol::ResponseDetail::Compact {
                     compact_response::load(&self.document)
                 } else {
@@ -978,6 +1016,7 @@ impl Session {
                 let loaded = Document::load_binary(&path)?;
                 self.document = loaded;
                 self.pending.clear();
+                self.reset_game_asset_state();
                 if detail == protocol::ResponseDetail::Compact {
                     compact_response::load(&self.document)
                 } else {
