@@ -8,21 +8,25 @@ use std::{
 
 struct McpClient {
     child: Child,
-    stdin: ChildStdin,
+    stdin: Option<ChildStdin>,
     stdout: BufReader<ChildStdout>,
     next_id: u64,
 }
 
 impl McpClient {
     fn spawn() -> Self {
+        Self::spawn_with_args(&["mcp", "--reference"])
+    }
+
+    fn spawn_with_args(args: &[&str]) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_mesh-cli"))
-            .args(["mcp", "--reference"])
+            .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .expect("spawn mesh-cli mcp --reference");
-        let stdin = child.stdin.take().unwrap();
+            .unwrap_or_else(|e| panic!("spawn mesh-cli {args:?}: {e}"));
+        let stdin = Some(child.stdin.take().unwrap());
         let stdout = BufReader::new(child.stdout.take().unwrap());
         Self {
             child,
@@ -38,8 +42,9 @@ impl McpClient {
             "method": method,
             "params": params,
         });
-        writeln!(self.stdin, "{msg}").unwrap();
-        self.stdin.flush().unwrap();
+        let stdin = self.stdin.as_mut().expect("stdin open");
+        writeln!(stdin, "{msg}").unwrap();
+        stdin.flush().unwrap();
     }
 
     fn request(&mut self, method: &str, params: Value) -> Value {
@@ -51,8 +56,9 @@ impl McpClient {
             "method": method,
             "params": params,
         });
-        writeln!(self.stdin, "{msg}").unwrap();
-        self.stdin.flush().unwrap();
+        let stdin = self.stdin.as_mut().expect("stdin open");
+        writeln!(stdin, "{msg}").unwrap();
+        stdin.flush().unwrap();
         let mut line = String::new();
         let n = self.stdout.read_line(&mut line).unwrap();
         if n == 0 {
@@ -70,6 +76,30 @@ impl McpClient {
         assert_eq!(resp["jsonrpc"], "2.0");
         assert_eq!(resp["id"], id, "mismatched response id: {resp}");
         resp
+    }
+
+    fn close_and_wait(
+        mut self,
+        timeout: std::time::Duration,
+    ) -> (std::process::ExitStatus, String) {
+        use std::io::Read;
+        self.stdin.take();
+        let deadline = std::time::Instant::now() + timeout;
+        let status = loop {
+            if let Some(status) = self.child.try_wait().expect("try_wait") {
+                break status;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "MCP server did not exit cleanly within {timeout:?}"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        };
+        let mut stderr_text = String::new();
+        if let Some(mut stderr) = self.child.stderr.take() {
+            let _ = stderr.read_to_string(&mut stderr_text);
+        }
+        (status, stderr_text)
     }
 
     fn call_tool(&mut self, name: &str, arguments: Value) -> Value {
@@ -1782,4 +1812,245 @@ fn mcp_phase5_blind_trial_friction_fixes() {
         let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
         assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
     }
+}
+
+fn http_get(addr: &str, path: &str) -> (String, String, String) {
+    use std::{io::Read, net::TcpStream, time::Duration};
+    let mut stream = TcpStream::connect(addr).expect("connect to live server");
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream
+        .set_write_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    write!(
+        stream,
+        "GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    stream.flush().unwrap();
+    let mut raw = String::new();
+    stream.read_to_string(&mut raw).unwrap();
+    let (head, body) = raw
+        .split_once("\r\n\r\n")
+        .expect("HTTP response header/body separator");
+    let status_line = head.lines().next().unwrap_or("").to_owned();
+    (status_line, head.to_owned(), body.to_owned())
+}
+
+fn read_sse_event(reader: &mut BufReader<std::net::TcpStream>) -> (String, Value) {
+    let mut event_name = String::new();
+    let mut data_lines = Vec::new();
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let n = reader.read_line(&mut line).expect("read SSE line");
+        assert!(n > 0, "unexpected EOF while reading SSE event");
+        let trimmed = line.trim_end_matches(['\r', '\n']);
+        if trimmed.is_empty() {
+            if !event_name.is_empty() || !data_lines.is_empty() {
+                let data_joined = data_lines.join("\n");
+                let payload: Value =
+                    serde_json::from_str(&data_joined).expect("valid JSON in SSE data");
+                return (event_name, payload);
+            }
+            continue;
+        }
+        if trimmed.starts_with(':') {
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("event:") {
+            event_name = rest.trim().to_owned();
+        } else if let Some(rest) = trimmed.strip_prefix("data:") {
+            data_lines.push(rest.trim().to_owned());
+        }
+    }
+}
+
+#[test]
+fn mcp_live_http_sse_viewport_streams_revisions_without_disk_io() {
+    use std::{net::TcpStream, sync::mpsc, time::Duration};
+
+    // Verify --live-port is rejected on non-mcp subcommands.
+    let bad_run = Command::new(env!("CARGO_BIN_EXE_mesh-cli"))
+        .args(["run", "--reference", "--live-port", "0"])
+        .output()
+        .expect("run mesh-cli with invalid --live-port");
+    assert_eq!(bad_run.status.code(), Some(2));
+
+    let mut client = McpClient::spawn_with_args(&["mcp", "--reference", "--live-port", "0"]);
+
+    // 1. Initialize handshake exposes live_url in serverInfo and instructions.
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "live-viewport-test", "version": "0.1.0" }
+        }),
+    );
+    let init_live_url = init["result"]["serverInfo"]["live_url"]
+        .as_str()
+        .expect("serverInfo.live_url")
+        .to_owned();
+    assert!(
+        init_live_url.starts_with("http://127.0.0.1:") && init_live_url.ends_with('/'),
+        "unexpected live_url: {init_live_url}"
+    );
+    assert!(
+        init["result"]["instructions"]
+            .as_str()
+            .unwrap()
+            .contains(&init_live_url)
+    );
+    client.send_notification("notifications/initialized", json!({}));
+
+    // 2. Read geometry://session/status to get live_url.
+    let status_res = client.request(
+        "resources/read",
+        json!({ "uri": "geometry://session/status" }),
+    );
+    let status_json: Value = serde_json::from_str(
+        status_res["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .expect("valid session status JSON");
+    let live_url = status_json["live_url"]
+        .as_str()
+        .expect("session status live_url")
+        .to_owned();
+    assert_eq!(live_url, init_live_url);
+
+    let addr = live_url
+        .strip_prefix("http://")
+        .and_then(|s| s.strip_suffix('/'))
+        .expect("host:port in live_url")
+        .to_owned();
+
+    // 3. GET / serves live-mode HTML viewer with loadSnapshot; unknown path returns 404.
+    let (status_line, headers, body) = http_get(&addr, "/");
+    assert!(
+        status_line.starts_with("HTTP/1.1 200 OK"),
+        "GET / status: {status_line}"
+    );
+    assert!(
+        headers.to_ascii_lowercase().contains("text/html"),
+        "GET / headers: {headers}"
+    );
+    assert!(body.contains("__MESH_LIVE_MODE__"));
+    assert!(body.contains("loadSnapshot"));
+
+    let (not_found_status, _, _) = http_get(&addr, "/missing");
+    assert!(
+        not_found_status.starts_with("HTTP/1.1 404"),
+        "expected 404, got: {not_found_status}"
+    );
+
+    // 4. Open background GET /events SSE stream on a second TcpStream.
+    let (tx, rx) = mpsc::channel();
+    let sse_addr = addr.clone();
+    let sse_thread = std::thread::spawn(move || {
+        let mut stream = TcpStream::connect(&sse_addr).expect("connect SSE");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        stream
+            .set_write_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        write!(
+            stream,
+            "GET /events HTTP/1.1\r\nHost: {sse_addr}\r\nAccept: text/event-stream\r\n\r\n"
+        )
+        .unwrap();
+        stream.flush().unwrap();
+
+        let mut reader = BufReader::new(stream);
+        let mut status = String::new();
+        reader.read_line(&mut status).unwrap();
+        assert!(
+            status.starts_with("HTTP/1.1 200 OK"),
+            "SSE status: {status}"
+        );
+        let mut saw_event_stream = false;
+        let mut header_line = String::new();
+        loop {
+            header_line.clear();
+            reader.read_line(&mut header_line).unwrap();
+            if header_line == "\r\n" || header_line == "\n" {
+                break;
+            }
+            if header_line
+                .to_ascii_lowercase()
+                .contains("text/event-stream")
+            {
+                saw_event_stream = true;
+            }
+        }
+        assert!(saw_event_stream, "missing text/event-stream header");
+
+        // Initial revision: 0 event
+        let first = read_sse_event(&mut reader);
+        tx.send(first).unwrap();
+
+        // Next revision: 1 event after build_primitive
+        let second = read_sse_event(&mut reader);
+        tx.send(second).unwrap();
+    });
+
+    let (ev0, data0) = rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("initial SSE event within 2s");
+    assert_eq!(ev0, "revision");
+    assert_eq!(data0["revision"], 0);
+    assert_eq!(data0["vertices"], 0);
+    assert_eq!(data0["faces"], 0);
+
+    // 5. Call build_primitive(kind="box", size=[2,2,2]) and verify SSE push within 2s.
+    let built = client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [2.0, 2.0, 2.0] }),
+    );
+    assert_eq!(built["current_revision"], 1);
+
+    let (ev1, data1) = rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("revision 1 SSE event within 2s");
+    assert_eq!(ev1, "revision");
+    assert_eq!(data1["revision"], 1);
+    assert_eq!(data1["faces"], 6);
+    assert_eq!(data1["vertices"], 8);
+    sse_thread.join().expect("SSE reader thread joined cleanly");
+
+    // 6. Fetch GET /snapshot.json and verify 8 vertices / 12 triangles.
+    let (snap_status, snap_headers, snap_body) = http_get(&addr, "/snapshot.json");
+    assert!(
+        snap_status.starts_with("HTTP/1.1 200 OK"),
+        "GET /snapshot.json status: {snap_status}"
+    );
+    assert!(
+        snap_headers
+            .to_ascii_lowercase()
+            .contains("application/json"),
+        "GET /snapshot.json headers: {snap_headers}"
+    );
+    let snapshot: Value = serde_json::from_str(&snap_body).expect("valid snapshot JSON");
+    assert_eq!(snapshot["revision"], "1");
+    assert_eq!(snapshot["positions"].as_array().unwrap().len(), 8);
+    assert_eq!(snapshot["triangles"].as_array().unwrap().len(), 12);
+    assert_eq!(snapshot["faces"].as_array().unwrap().len(), 6);
+
+    // 7. Close MCP stdin and verify clean exit code 0 within 5 seconds.
+    let (exit_status, stderr_text) = client.close_and_wait(Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    assert!(
+        stderr_text.contains(&format!(
+            "mesh-cli mcp live viewport listening on {live_url}"
+        )),
+        "expected startup message on stderr, got: {stderr_text}"
+    );
 }

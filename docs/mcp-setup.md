@@ -21,7 +21,8 @@ python scripts/install_mcp.py
 Useful flags:
 - `--build` — build `target/release/mesh-cli` automatically before running the self-test.
 - `--with-python` — install the editable Python SDK (`pip install -e sdk/python`).
-- `--live-preview artifacts/local/live.html` — include live browser viewport auto-refresh in the generated MCP config snippet.
+- `--live-port 8765` — start the embedded zero-disk-I/O HTTP/1.1 + SSE live WebGL viewport at `http://127.0.0.1:8765/` (preserves camera orbit, zoom, pan, shading, and wireframe across every edit; use `0` for an OS-assigned ephemeral port).
+- `--live-preview artifacts/local/live.html` — include file-based live browser viewport auto-refresh in the generated MCP config snippet.
 
 The script runs a live stdio JSON-RPC 2.0 handshake (`initialize` → `tools/list` → `resources/list` → clean shutdown), confirms all **30 tools** and **5 resources** are online, and prints ready-to-paste JSON with your exact absolute binary path.
 
@@ -31,7 +32,12 @@ The script runs a live stdio JSON-RPC 2.0 handshake (`initialize` → `tools/lis
   ```bash
   ./target/release/mesh-cli mcp --reference
   ```
-- **With live auto-refreshing 3D browser viewport**:
+- **With live camera-preserving HTTP + SSE 3D browser viewport (recommended)**:
+  ```bash
+  ./target/release/mesh-cli mcp --reference --live-port 8765
+  ```
+  Open `http://127.0.0.1:8765/` in any browser. Every published edit streams over Server-Sent Events (`/events`) and hot-swaps the WebGL buffers in-memory with zero disk I/O while preserving your orbit camera, pan target, zoom, shading mode, and wireframe toggle. The active URL is logged to `stderr` and exposed as `live_url` in `initialize` (`serverInfo`) and `geometry://session/status`. Pass `--live-port 0` to bind an OS-assigned ephemeral port.
+- **With file-based auto-refreshing 3D browser viewport**:
   ```bash
   ./target/release/mesh-cli mcp --reference --live-preview artifacts/local/live.html
   ```
@@ -54,8 +60,8 @@ Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python 
       "args": [
         "mcp",
         "--reference",
-        "--live-preview",
-        "<ABSOLUTE_PATH_TO_REPO>/artifacts/local/live.html"
+        "--live-port",
+        "8765"
       ]
     }
   }
@@ -186,7 +192,7 @@ Zero-friction, LLM-native CAD and polygon modeling verbs. All support `prepare_o
 
 | URI | MIME Type | Contents |
 | --- | --- | --- |
-| `geometry://session/status` | `application/json` | Active mode (`ordinary`/`asset`/`precise`), `document_id`, `revision`, mesh counts, and pending preview tokens. |
+| `geometry://session/status` | `application/json` | Active mode (`ordinary`/`asset`/`precise`), `document_id`, `revision`, mesh counts, pending preview tokens, and `live_url` when `--live-port` is enabled. |
 | `geometry://session/capabilities` | `application/json` | Compact Agent Kernel v2 (`core_v2`) operation catalog, domain packs, and discovery entry points. |
 | `geometry://session/program` | `application/json` | Active parametric program summary, parameter values, and step list. |
 | `geometry://session/history` | `application/json` | Revision history, undo/redo cursor, and availability flags. |

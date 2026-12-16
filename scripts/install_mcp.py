@@ -206,7 +206,12 @@ def run_mcp_self_test(binary: Path, timeout: float = 20.0) -> dict[str, Any]:
         reader.join(timeout=1.0)
 
 
-def build_mcp_args(*, reference: bool, live_preview: str | None) -> list[str]:
+def build_mcp_args(
+    *,
+    reference: bool,
+    live_preview: str | None,
+    live_port: int | None = None,
+) -> list[str]:
     args = ["mcp"]
     if reference:
         args.append("--reference")
@@ -217,6 +222,8 @@ def build_mcp_args(*, reference: bool, live_preview: str | None) -> list[str]:
         else:
             preview_path = preview_path.resolve()
         args.extend(["--live-preview", str(preview_path)])
+    if live_port is not None:
+        args.extend(["--live-port", str(live_port)])
     return args
 
 
@@ -226,8 +233,13 @@ def build_client_configs(
     server_name: str,
     reference: bool,
     live_preview: str | None,
+    live_port: int | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    args = build_mcp_args(reference=reference, live_preview=live_preview)
+    args = build_mcp_args(
+        reference=reference,
+        live_preview=live_preview,
+        live_port=live_port,
+    )
     mcp_servers_config = {
         "mcpServers": {
             server_name: {
@@ -274,6 +286,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="Include '--live-preview PATH' in the generated MCP client configuration.",
     )
     parser.add_argument(
+        "--live-port",
+        metavar="PORT",
+        type=int,
+        default=None,
+        help="Include '--live-port PORT' (0..65535) for the embedded live HTTP+SSE WebGL viewport.",
+    )
+    parser.add_argument(
         "--gpu",
         action="store_true",
         help="Omit '--reference' from the generated client config (uses default GPU executor).",
@@ -288,6 +307,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    if args.live_port is not None and not (0 <= args.live_port <= 65535):
+        print(
+            f"ERROR: --live-port must be between 0 and 65535 (got {args.live_port})",
+            file=sys.stderr,
+        )
+        return 2
     root = repo_root()
 
     if args.build:
@@ -323,6 +348,7 @@ def main(argv: list[str] | None = None) -> int:
         server_name=args.server_name,
         reference=not args.gpu,
         live_preview=args.live_preview,
+        live_port=args.live_port,
     )
 
     print("\n--- Antigravity / Claude Desktop / Cursor / Cline (mcpServers) ---")
@@ -331,6 +357,17 @@ def main(argv: list[str] | None = None) -> int:
     print("\n--- VS Code (.vscode/mcp.json) ---")
     print(json.dumps(vscode_cfg, indent=2))
 
+    if args.live_port is not None:
+        if args.live_port == 0:
+            print(
+                "\n[tip] Live HTTP+SSE viewport enabled on an ephemeral port.\n"
+                "      Check stderr or geometry://session/status (live_url) after startup."
+            )
+        else:
+            print(
+                f"\n[tip] Live HTTP+SSE viewport enabled. Open in your browser once modeling starts:\n"
+                f"      http://127.0.0.1:{args.live_port}/"
+            )
     if args.live_preview:
         preview_resolved = Path(args.live_preview).expanduser().resolve()
         print(

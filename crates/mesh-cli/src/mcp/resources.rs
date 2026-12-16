@@ -53,7 +53,7 @@ pub(crate) fn definitions() -> Value {
         {
             "uri": "geometry://session/status",
             "name": "Session Status",
-            "description": "Compact active session state (ordinary, asset, or precise), document_id, revision, mesh counts, and pending preview tokens.",
+            "description": "Compact active session state (ordinary, asset, or precise), document_id, revision, mesh counts, pending preview tokens, and active live viewport URL when enabled.",
             "mimeType": "application/json"
         },
         {
@@ -83,7 +83,11 @@ pub(crate) fn definitions() -> Value {
     ])
 }
 
-pub(crate) fn read(session: &mut Session, uri: &str) -> Result<ResourceContent> {
+pub(crate) fn read(
+    session: &mut Session,
+    uri: &str,
+    live_url: Option<&str>,
+) -> Result<ResourceContent> {
     match uri {
         "geometry://session/status" => {
             let status = match session.session_mode() {
@@ -95,13 +99,16 @@ pub(crate) fn read(session: &mut Session, uri: &str) -> Result<ResourceContent> 
                     detail: ResponseDetail::Compact,
                 })?,
             };
-            let payload = json!({
+            let mut payload = json!({
                 "session_mode": session.session_mode(),
                 "document_id": session.active_document_id(),
                 "revision": session.active_revision(),
                 "pending_tokens": session.pending_tokens(),
                 "status": status,
             });
+            if let Some(url) = live_url {
+                payload["live_url"] = json!(url);
+            }
             Ok(ResourceContent {
                 uri: uri.to_owned(),
                 mime_type: "application/json",

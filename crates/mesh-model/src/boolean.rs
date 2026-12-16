@@ -40,10 +40,16 @@ struct Plane {
     w_f64: f64,
     approx_ok: bool,
 }
+#[derive(Clone, Copy, Debug)]
+struct Bounds64 {
+    lo: [f64; 3],
+    hi: [f64; 3],
+}
 #[derive(Clone)]
 struct Polygon {
     v: Vec<V>,
     plane: Plane,
+    bounds: Option<Bounds64>,
     origin: Origin,
     material: u32,
     shading: FaceShading,
@@ -55,6 +61,19 @@ struct Node {
     polygons: Vec<Polygon>,
     front: Option<Box<Node>>,
     back: Option<Box<Node>>,
+}
+struct ComponentBsp {
+    bounds: Option<Bounds64>,
+    root: Node,
+}
+struct SolidBsp {
+    bounds: Option<Bounds64>,
+    inverted: bool,
+    components: Vec<ComponentBsp>,
+}
+struct Cluster {
+    bounds: Option<Bounds64>,
+    polygons: Vec<Polygon>,
 }
 struct Budget {
     limit: usize,
@@ -85,15 +104,15 @@ pub(crate) fn integer(v: f32) -> BigInt {
 fn rational(v: f32) -> R {
     R::from_integer(integer(v))
 }
+fn scaled_bigint(n: &BigInt) -> (f64, i64) {
+    let bits = n.bits();
+    let shift = bits.saturating_sub(53);
+    let top = (n >> shift as usize).to_i64().unwrap() as f64;
+    (top, shift as i64)
+}
 fn rounded(v: &R) -> Result<f32, ModelError> {
-    fn scaled(n: &BigInt) -> (f64, i64) {
-        let bits = n.bits();
-        let shift = bits.saturating_sub(53);
-        let top = (n >> shift as usize).to_i64().unwrap() as f64;
-        (top, shift as i64)
-    }
-    let (a, ea) = scaled(v.numer());
-    let (b, eb) = scaled(v.denom());
+    let (a, ea) = scaled_bigint(v.numer());
+    let (b, eb) = scaled_bigint(v.denom());
     let p = ((a / b) * 2f64.powi((ea - eb - 149) as i32)) as f32;
     if !p.is_finite() {
         return Err(unsupported(
@@ -101,6 +120,109 @@ fn rounded(v: &R) -> Result<f32, ModelError> {
         ));
     }
     Ok(if p == 0. { 0. } else { p })
+}
+/// Conservative outward-padded f64 interval [lo, hi] guaranteed to enclose `r`.
+/// Returns `None` if `r` cannot be safely bounded in finite f64.
+fn rational_bounds_f64(r: &R) -> Option<(f64, f64)> {
+    if r.is_zero() {
+        return Some((0.0, 0.0));
+    }
+    let n = r.numer();
+    let d = r.denom();
+    if d.is_one() {
+        let sig_bits = n.bits().saturating_sub(n.trailing_zeros().unwrap_or(0));
+        if sig_bits <= 53 {
+            let f = n.to_f64()?;
+            return f.is_finite().then_some((f, f));
+        }
+        let f = n.to_f64()?;
+        if f.is_finite() {
+            let pad = 4.0 * f64::EPSILON * f.abs();
+            let lo = f - pad;
+            let hi = f + pad;
+            if lo.is_finite() && hi.is_finite() {
+                return Some((lo, hi));
+            }
+        }
+        return None;
+    }
+    if n.bits() <= 1000 && d.bits() <= 1000 {
+        let nf = n.to_f64()?;
+        let df = d.to_f64()?;
+        let q = nf / df;
+        if q.is_finite() && q.is_normal() {
+            let pad = 8.0 * f64::EPSILON * q.abs();
+            let lo = q - pad;
+            let hi = q + pad;
+            if lo.is_finite() && hi.is_finite() {
+                return Some((lo, hi));
+            }
+        }
+        return None;
+    }
+    let (a, ea) = scaled_bigint(n);
+    let (b, eb) = scaled_bigint(d);
+    let exp = ea - eb;
+    if (-900..=900).contains(&exp) {
+        let q = (a / b) * 2f64.powi(exp as i32);
+        if q.is_finite() && q.is_normal() {
+            let pad = 16.0 * f64::EPSILON * q.abs();
+            let lo = q - pad;
+            let hi = q + pad;
+            if lo.is_finite() && hi.is_finite() {
+                return Some((lo, hi));
+            }
+        }
+    }
+    None
+}
+impl Bounds64 {
+    fn from_point(p: &[R; 3]) -> Option<Self> {
+        let (lx, hx) = rational_bounds_f64(&p[0])?;
+        let (ly, hy) = rational_bounds_f64(&p[1])?;
+        let (lz, hz) = rational_bounds_f64(&p[2])?;
+        Some(Self {
+            lo: [lx, ly, lz],
+            hi: [hx, hy, hz],
+        })
+    }
+    fn from_vertices(vs: &[V]) -> Option<Self> {
+        let mut iter = vs.iter();
+        let mut b = Self::from_point(&iter.next()?.p)?;
+        for v in iter {
+            let p = Self::from_point(&v.p)?;
+            for k in 0..3 {
+                b.lo[k] = b.lo[k].min(p.lo[k]);
+                b.hi[k] = b.hi[k].max(p.hi[k]);
+            }
+        }
+        Some(b)
+    }
+    fn from_polygons(polygons: &[Polygon]) -> Option<Self> {
+        let mut iter = polygons.iter();
+        let mut b = iter.next()?.bounds?;
+        for p in iter {
+            let pb = p.bounds?;
+            for k in 0..3 {
+                b.lo[k] = b.lo[k].min(pb.lo[k]);
+                b.hi[k] = b.hi[k].max(pb.hi[k]);
+            }
+        }
+        Some(b)
+    }
+    fn union(a: Option<Self>, b: Option<Self>) -> Option<Self> {
+        let (a, b) = (a?, b?);
+        Some(Self {
+            lo: std::array::from_fn(|k| a.lo[k].min(b.lo[k])),
+            hi: std::array::from_fn(|k| a.hi[k].max(b.hi[k])),
+        })
+    }
+    fn strictly_disjoint(a: Option<Self>, b: Option<Self>) -> bool {
+        let (Some(a), Some(b)) = (a, b) else {
+            return false;
+        };
+        (0..3).any(|k| a.hi[k] < b.lo[k] || a.lo[k] > b.hi[k])
+    }
 }
 fn rational_approx_f64(r: &R) -> Option<f64> {
     if r.denom().is_one() {
@@ -303,36 +425,12 @@ impl Plane {
                 let shading = p.shading;
                 let plane = p.plane;
                 if f.len() >= 3 && b.len() >= 3 {
-                    front.push(Polygon {
-                        v: f,
-                        plane: plane.clone(),
-                        origin,
-                        material,
-                        shading,
-                    });
-                    back.push(Polygon {
-                        v: b,
-                        plane,
-                        origin,
-                        material,
-                        shading,
-                    });
+                    front.push(Polygon::new(f, plane.clone(), origin, material, shading));
+                    back.push(Polygon::new(b, plane, origin, material, shading));
                 } else if f.len() >= 3 {
-                    front.push(Polygon {
-                        v: f,
-                        plane,
-                        origin,
-                        material,
-                        shading,
-                    });
+                    front.push(Polygon::new(f, plane, origin, material, shading));
                 } else if b.len() >= 3 {
-                    back.push(Polygon {
-                        v: b,
-                        plane,
-                        origin,
-                        material,
-                        shading,
-                    });
+                    back.push(Polygon::new(b, plane, origin, material, shading));
                 }
             }
         }
@@ -340,10 +438,238 @@ impl Plane {
     }
 }
 impl Polygon {
+    fn new(v: Vec<V>, plane: Plane, origin: Origin, material: u32, shading: FaceShading) -> Self {
+        let bounds = Bounds64::from_vertices(&v);
+        Self {
+            v,
+            plane,
+            bounds,
+            origin,
+            material,
+            shading,
+        }
+    }
     fn flip(&mut self) {
         self.v.reverse();
         self.plane.flip();
     }
+}
+fn plane_splits_any(plane: &Plane, polygons: &[Polygon]) -> bool {
+    if !plane.approx_ok {
+        return true;
+    }
+    for p in polygons {
+        let mut mask = 0u8;
+        for v in &p.v {
+            mask |= plane.certified_sign_f64(&v.p);
+            if mask == 3 {
+                return true;
+            }
+        }
+    }
+    false
+}
+fn choose_split_plane(polygons: &[Polygon]) -> Plane {
+    if polygons.len() < 4 {
+        return polygons[0].plane.clone();
+    }
+    if let Some(overall) = Bounds64::from_polygons(polygons) {
+        let mut axes = [0usize, 1, 2];
+        axes.sort_by(|&a, &b| {
+            let sa = overall.hi[a] - overall.lo[a];
+            let sb = overall.hi[b] - overall.lo[b];
+            sb.total_cmp(&sa).then_with(|| a.cmp(&b))
+        });
+        let min_side = (polygons.len() / 4).max(1);
+        let mut best_zero_sep: Option<(usize, Plane)> = None;
+        let mut best_blocker: Option<(usize, usize)> = None; // (straddle_count + diff, poly_idx)
+        let mut coords = Vec::with_capacity(polygons.len() * 2);
+        let scale_to_f32 = 2f64.powi(-149);
+        for axis in axes {
+            if overall.hi[axis] <= overall.lo[axis] {
+                continue;
+            }
+            coords.clear();
+            for p in polygons {
+                let b = p.bounds.unwrap();
+                coords.push(b.lo[axis]);
+                coords.push(b.hi[axis]);
+            }
+            coords.sort_by(f64::total_cmp);
+            let n = coords.len();
+            // Deterministic sample of up to 5 existing vertex-coordinate split candidates
+            // around the middle of the distribution (never synthetic averaged coordinates).
+            let mut cand_vals = [0.0f64; 5];
+            let mut cand_len = 0usize;
+            for frac in [2usize, 3, 4, 5, 6] {
+                let val = coords[(n * frac) / 8];
+                if cand_vals[..cand_len].iter().all(|&v| v != val) {
+                    cand_vals[cand_len] = val;
+                    cand_len += 1;
+                }
+            }
+            for &val in &cand_vals[..cand_len] {
+                let val_f32 = (val * scale_to_f32) as f32;
+                if !val_f32.is_finite() {
+                    continue;
+                }
+                let w = integer(val_f32);
+                let Some(w_f64) = w.to_f64() else {
+                    continue;
+                };
+                if w_f64 != val {
+                    continue;
+                }
+                let eps = 32.0 * f64::EPSILON * w_f64.abs().max(1.0);
+                let mut front = 0usize;
+                let mut back = 0usize;
+                let mut straddlers = [0usize; 6];
+                let mut straddle = 0usize;
+                for (pi, p) in polygons.iter().enumerate() {
+                    let b = p.bounds.unwrap();
+                    if b.lo[axis] >= w_f64 {
+                        if b.hi[axis] > w_f64 + eps {
+                            front += 1;
+                        }
+                    } else if b.hi[axis] <= w_f64 {
+                        if b.lo[axis] < w_f64 - eps {
+                            back += 1;
+                        }
+                    } else {
+                        if straddle < straddlers.len() {
+                            straddlers[straddle] = pi;
+                        }
+                        straddle += 1;
+                    }
+                }
+                if front >= min_side && back >= min_side {
+                    if straddle == 0 {
+                        let score = front.abs_diff(back);
+                        if best_zero_sep.as_ref().is_none_or(|(s, _)| score < *s) {
+                            let mut normal = [BigInt::zero(), BigInt::zero(), BigInt::zero()];
+                            normal[axis] = BigInt::from(1);
+                            best_zero_sep = Some((score, Plane::new(normal, w)));
+                        }
+                    } else if best_zero_sep.is_none() && straddle <= straddlers.len() {
+                        // A small number of spanning polygons (e.g. cylinder caps or straight
+                        // plate walls) block a zero-split axis separator; peeling a blocker
+                        // whose own plane causes zero splits unlocks a balanced zero-split tree.
+                        let score = straddle * 4 + front.abs_diff(back);
+                        if best_blocker.is_none_or(|(s, _)| score < s) {
+                            for &pi in &straddlers[..straddle] {
+                                if !plane_splits_any(&polygons[pi].plane, polygons) {
+                                    best_blocker = Some((score, pi));
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some((_, plane)) = best_zero_sep {
+            return plane;
+        }
+        if let Some((_, pi)) = best_blocker {
+            return polygons[pi].plane.clone();
+        }
+    }
+    let cand_count = polygons.len().min(8);
+    let sample_count = polygons.len().min(64);
+    let mut best_idx = 0usize;
+    let mut best_score = usize::MAX;
+    for ci in 0..cand_count {
+        let idx = ci * polygons.len() / cand_count;
+        let plane = &polygons[idx].plane;
+        if !plane.approx_ok {
+            continue;
+        }
+        let mut front = 0usize;
+        let mut back = 0usize;
+        let mut splits = 0usize;
+        for si in 0..sample_count {
+            let p_idx = si * polygons.len() / sample_count;
+            let mut mask = 0u8;
+            for v in &polygons[p_idx].v {
+                mask |= plane.certified_sign_f64(&v.p);
+                if mask == 3 {
+                    break;
+                }
+            }
+            match mask {
+                1 => front += 1,
+                2 => back += 1,
+                3 => splits += 1,
+                _ => {}
+            }
+        }
+        let score = splits * 4 + front.abs_diff(back);
+        if score < best_score {
+            best_score = score;
+            best_idx = idx;
+        }
+    }
+    polygons[best_idx].plane.clone()
+}
+fn exact_integer_aabb(polygons: &[Polygon]) -> Option<([BigInt; 3], [BigInt; 3])> {
+    let mut lo: Option<[BigInt; 3]> = None;
+    let mut hi: Option<[BigInt; 3]> = None;
+    for p in polygons {
+        for v in &p.v {
+            if !v.p.iter().all(|c| c.denom().is_one()) {
+                return None;
+            }
+            match (&mut lo, &mut hi) {
+                (Some(l), Some(h)) => {
+                    for k in 0..3 {
+                        let n = v.p[k].numer();
+                        if n < &l[k] {
+                            l[k] = n.clone();
+                        }
+                        if n > &h[k] {
+                            h[k] = n.clone();
+                        }
+                    }
+                }
+                _ => {
+                    let coords: [BigInt; 3] = std::array::from_fn(|k| v.p[k].numer().clone());
+                    lo = Some(coords.clone());
+                    hi = Some(coords);
+                }
+            }
+        }
+    }
+    Some((lo?, hi?))
+}
+fn wrap_with_aabb_guards(inner: Node, lo: [BigInt; 3], hi: [BigInt; 3]) -> Node {
+    let guards = [
+        Plane::new(
+            [BigInt::from(1), BigInt::zero(), BigInt::zero()],
+            hi[0].clone(),
+        ),
+        Plane::new([BigInt::from(-1), BigInt::zero(), BigInt::zero()], -&lo[0]),
+        Plane::new(
+            [BigInt::zero(), BigInt::from(1), BigInt::zero()],
+            hi[1].clone(),
+        ),
+        Plane::new([BigInt::zero(), BigInt::from(-1), BigInt::zero()], -&lo[1]),
+        Plane::new(
+            [BigInt::zero(), BigInt::zero(), BigInt::from(1)],
+            hi[2].clone(),
+        ),
+        Plane::new([BigInt::zero(), BigInt::zero(), BigInt::from(-1)], -&lo[2]),
+    ];
+    let mut node = inner;
+    for plane in guards.into_iter().rev() {
+        node = Node {
+            plane: Some(plane),
+            depth: 0,
+            polygons: Vec::new(),
+            front: None,
+            back: Some(Box::new(node)),
+        };
+    }
+    node
 }
 impl Node {
     fn build(&mut self, polygons: Vec<Polygon>, b: &mut Budget) -> Result<(), ModelError> {
@@ -354,7 +680,7 @@ impl Node {
             return Ok(());
         }
         if self.plane.is_none() {
-            self.plane = Some(polygons[0].plane.clone());
+            self.plane = Some(choose_split_plane(&polygons));
         }
         let mut f = vec![];
         let mut back = vec![];
@@ -405,7 +731,19 @@ impl Node {
         }
         std::mem::swap(&mut self.front, &mut self.back);
     }
+    fn clear_polygons(&mut self) {
+        self.polygons.clear();
+        if let Some(n) = &mut self.front {
+            n.clear_polygons();
+        }
+        if let Some(n) = &mut self.back {
+            n.clear_polygons();
+        }
+    }
     fn clip(&self, polygons: Vec<Polygon>, b: &mut Budget) -> Result<Vec<Polygon>, ModelError> {
+        if polygons.is_empty() {
+            return Ok(polygons);
+        }
         let Some(plane) = &self.plane else {
             return Ok(polygons);
         };
@@ -420,19 +758,25 @@ impl Node {
             f.append(&mut cf);
             back.append(&mut cb);
         }
-        if let Some(n) = &self.front {
+        if !f.is_empty()
+            && let Some(n) = &self.front
+        {
             f = n.clip(f, b)?;
         }
         if let Some(n) = &self.back {
-            back = n.clip(back, b)?;
+            if !back.is_empty() {
+                back = n.clip(back, b)?;
+            }
         } else {
             back.clear();
         }
         f.extend(back);
         Ok(f)
     }
-    fn clip_to(&mut self, other: &Node, b: &mut Budget) -> Result<(), ModelError> {
-        self.polygons = other.clip(std::mem::take(&mut self.polygons), b)?;
+    fn clip_to(&mut self, other: &SolidBsp, b: &mut Budget) -> Result<(), ModelError> {
+        if !self.polygons.is_empty() {
+            self.polygons = other.clip(std::mem::take(&mut self.polygons), b)?;
+        }
         if let Some(n) = &mut self.front {
             n.clip_to(other, b)?;
         }
@@ -451,12 +795,164 @@ impl Node {
         }
     }
 }
-fn input(
+impl SolidBsp {
+    fn build(clusters: Vec<Cluster>, b: &mut Budget) -> Result<Self, ModelError> {
+        let mut solid_bounds: Option<Bounds64> = None;
+        let mut first = true;
+        let mut components = Vec::with_capacity(clusters.len());
+        for cluster in clusters {
+            if first {
+                solid_bounds = cluster.bounds;
+                first = false;
+            } else {
+                solid_bounds = Bounds64::union(solid_bounds, cluster.bounds);
+            }
+            let use_guards = cluster.polygons.len() >= 8;
+            let exact_aabb = if use_guards {
+                exact_integer_aabb(&cluster.polygons)
+            } else {
+                None
+            };
+            let mut root = Node::default();
+            root.build(cluster.polygons, b)?;
+            if let Some((lo, hi)) = exact_aabb {
+                root = wrap_with_aabb_guards(root, lo, hi);
+            }
+            components.push(ComponentBsp {
+                bounds: cluster.bounds,
+                root,
+            });
+        }
+        Ok(Self {
+            bounds: solid_bounds,
+            inverted: false,
+            components,
+        })
+    }
+    fn invert(&mut self) {
+        self.inverted = !self.inverted;
+        for comp in &mut self.components {
+            comp.root.invert();
+        }
+    }
+    fn clip(&self, polygons: Vec<Polygon>, b: &mut Budget) -> Result<Vec<Polygon>, ModelError> {
+        if polygons.is_empty() {
+            return Ok(polygons);
+        }
+        if !self.inverted {
+            let mut survived = Vec::new();
+            let mut active = Vec::new();
+            for p in polygons {
+                if Bounds64::strictly_disjoint(p.bounds, self.bounds) {
+                    survived.push(p);
+                } else {
+                    active.push(p);
+                }
+            }
+            for comp in &self.components {
+                if active.is_empty() {
+                    break;
+                }
+                let mut untouched = Vec::new();
+                let mut overlapping = Vec::new();
+                for p in active {
+                    if Bounds64::strictly_disjoint(p.bounds, comp.bounds) {
+                        untouched.push(p);
+                    } else {
+                        overlapping.push(p);
+                    }
+                }
+                if !overlapping.is_empty() {
+                    overlapping = comp.root.clip(overlapping, b)?;
+                    untouched.extend(overlapping);
+                }
+                active = untouched;
+            }
+            survived.extend(active);
+            Ok(survived)
+        } else {
+            // Inverted solid: keep only parts strictly inside union_c S_c.
+            // Components have pairwise strictly disjoint conservative AABBs,
+            // so per-component intersections are pairwise strictly disjoint.
+            if self.components.len() == 1 {
+                let comp = &self.components[0];
+                let overlapping: Vec<Polygon> = polygons
+                    .into_iter()
+                    .filter(|p| !Bounds64::strictly_disjoint(p.bounds, comp.bounds))
+                    .collect();
+                return comp.root.clip(overlapping, b);
+            }
+            let mut buckets: Vec<Vec<Polygon>> =
+                (0..self.components.len()).map(|_| Vec::new()).collect();
+            let mut hits = Vec::new();
+            for p in polygons {
+                if Bounds64::strictly_disjoint(p.bounds, self.bounds) {
+                    continue;
+                }
+                hits.clear();
+                for (ci, comp) in self.components.iter().enumerate() {
+                    if !Bounds64::strictly_disjoint(p.bounds, comp.bounds) {
+                        hits.push(ci);
+                    }
+                }
+                if let Some((&last, rest)) = hits.split_last() {
+                    for &ci in rest {
+                        buckets[ci].push(p.clone());
+                    }
+                    buckets[last].push(p);
+                }
+            }
+            let mut out = Vec::new();
+            for (comp, bucket) in self.components.iter().zip(buckets) {
+                if !bucket.is_empty() {
+                    out.extend(comp.root.clip(bucket, b)?);
+                }
+            }
+            Ok(out)
+        }
+    }
+    fn clip_to(&mut self, other: &SolidBsp, b: &mut Budget) -> Result<(), ModelError> {
+        for comp in &mut self.components {
+            if Bounds64::strictly_disjoint(comp.bounds, other.bounds) {
+                if other.inverted {
+                    comp.root.clear_polygons();
+                }
+                continue;
+            }
+            comp.root.clip_to(other, b)?;
+        }
+        Ok(())
+    }
+    fn into_all(self, out: &mut Vec<Polygon>) {
+        for comp in self.components {
+            comp.root.into_all(out);
+        }
+    }
+}
+fn uf_find(parent: &mut [usize], mut i: usize) -> usize {
+    while parent[i] != i {
+        parent[i] = parent[parent[i]];
+        i = parent[i];
+    }
+    i
+}
+fn uf_union(parent: &mut [usize], a: usize, b: usize) {
+    let ra = uf_find(parent, a);
+    let rb = uf_find(parent, b);
+    if ra != rb {
+        if ra < rb {
+            parent[rb] = ra;
+        } else {
+            parent[ra] = rb;
+        }
+    }
+}
+fn input_clusters(
     m: &PolyMesh,
     source: bool,
     require_convex: bool,
     preserve_polygons: bool,
-) -> Result<Vec<Polygon>, ModelError> {
+) -> Result<Vec<Cluster>, ModelError> {
     let limit = if require_convex { 256 } else { 2048 };
     if m.vertices.len() > limit || m.faces.len() > limit {
         return Err(unsupported(
@@ -491,9 +987,19 @@ fn input(
     if !require_convex {
         super::solid_orientation::certify(m)?;
     }
-    let mut out = vec![];
+    let face_count = m.faces.len();
+    let mut parent: Vec<usize> = (0..face_count).collect();
+    let mut vertex_owner: HashMap<VertexId, usize> = HashMap::with_capacity(m.vertices.len());
+    let mut per_face: Vec<Vec<Polygon>> = Vec::with_capacity(face_count);
     let mut triangle_count = 0;
-    for (&id, f) in &m.faces {
+    for (face_idx, (&id, f)) in m.faces.iter().enumerate() {
+        for &vid in &f.vertices {
+            if let Some(&first_face) = vertex_owner.get(&vid) {
+                uf_union(&mut parent, first_face, face_idx);
+            } else {
+                vertex_owner.insert(vid, face_idx);
+            }
+        }
         let triangles = face_triangles(m, f)?;
         triangle_count += triangles.len();
         if triangle_count
@@ -536,6 +1042,7 @@ fn input(
         } else {
             triangles.into_iter().map(|t| t.to_vec()).collect()
         };
+        let mut face_polys = Vec::with_capacity(polygons.len());
         for corners in polygons {
             let plane = if corners.len() == 3 {
                 plane_for([corners[0], corners[1], corners[2]])
@@ -549,8 +1056,8 @@ fn input(
                     ));
                 }
             }
-            out.push(Polygon {
-                v: corners
+            face_polys.push(Polygon::new(
+                corners
                     .iter()
                     .map(|&i| V {
                         p: m.vertices[&f.vertices[i]].map(rational),
@@ -558,17 +1065,61 @@ fn input(
                     })
                     .collect(),
                 plane,
-                origin: if source {
+                if source {
                     Origin::Source(id)
                 } else {
                     Origin::Operand(id)
                 },
-                material: f.material,
-                shading: f.shading,
-            });
+                f.material,
+                f.shading,
+            ));
+        }
+        per_face.push(face_polys);
+    }
+    let mut grouped = BTreeMap::<usize, Vec<Polygon>>::new();
+    for (face_idx, face_polys) in per_face.into_iter().enumerate() {
+        let root = uf_find(&mut parent, face_idx);
+        grouped.entry(root).or_default().extend(face_polys);
+    }
+    let mut clusters: Vec<Cluster> = grouped
+        .into_values()
+        .map(|polygons| {
+            let bounds = Bounds64::from_polygons(&polygons);
+            Cluster { bounds, polygons }
+        })
+        .collect();
+    // Merge any clusters whose conservative AABBs are not strictly disjoint
+    // (guarantees nested cavities/islands always stay with their enclosing shell,
+    // while pairwise disjoint shells decompose into independent BSP components).
+    let mut merged = true;
+    while merged && clusters.len() > 1 {
+        merged = false;
+        'outer: for i in 0..clusters.len() {
+            for j in (i + 1)..clusters.len() {
+                if !Bounds64::strictly_disjoint(clusters[i].bounds, clusters[j].bounds) {
+                    let other = clusters.remove(j);
+                    clusters[i].bounds = Bounds64::union(clusters[i].bounds, other.bounds);
+                    clusters[i].polygons.extend(other.polygons);
+                    merged = true;
+                    break 'outer;
+                }
+            }
         }
     }
-    Ok(out)
+    Ok(clusters)
+}
+fn input(
+    m: &PolyMesh,
+    source: bool,
+    require_convex: bool,
+    preserve_polygons: bool,
+) -> Result<Vec<Polygon>, ModelError> {
+    Ok(
+        input_clusters(m, source, require_convex, preserve_polygons)?
+            .into_iter()
+            .flat_map(|c| c.polygons)
+            .collect(),
+    )
 }
 fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelError> {
     let points = polygons
@@ -578,13 +1129,30 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
     if points.len() > 4096 {
         return Err(unsupported("Boolean exceeds 4096 exact output vertices"));
     }
-    let points: Vec<([R; 3], Option<[f64; 3]>)> = points
-        .into_iter()
-        .map(|p| {
-            let approx = point_approx_f64(&p);
-            (p, approx)
-        })
-        .collect();
+    let mut bounded: Vec<([R; 3], Bounds64)> = Vec::with_capacity(points.len());
+    let mut unbounded: Vec<[R; 3]> = Vec::new();
+    for p in points {
+        if let Some(b) = Bounds64::from_point(&p) {
+            bounded.push((p, b));
+        } else {
+            unbounded.push(p);
+        }
+    }
+    // Sorted interval index on each axis: (point_idx, lo[axis], prefix_max_hi[axis]).
+    let axes_index: [Vec<(usize, f64, f64)>; 3] = std::array::from_fn(|axis| {
+        let mut entries: Vec<(usize, f64, f64)> = bounded
+            .iter()
+            .enumerate()
+            .map(|(idx, (_, b))| (idx, b.lo[axis], b.hi[axis]))
+            .collect();
+        entries.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+        let mut running_hi = f64::NEG_INFINITY;
+        for entry in &mut entries {
+            running_hi = running_hi.max(entry.2);
+            entry.2 = running_hi;
+        }
+        entries
+    });
     let one = R::one();
     for polygon in polygons {
         let mut vertices = vec![];
@@ -595,18 +1163,55 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
                 continue;
             }
             vertices.push(a.clone());
-            let a_f64 = point_approx_f64(&a.p);
-            let b_f64 = point_approx_f64(&b.p);
+            budget.tick()?;
+            let edge_bounds =
+                Bounds64::union(Bounds64::from_point(&a.p), Bounds64::from_point(&b.p));
             let d = std::array::from_fn::<_, 3, _>(|k| &b.p[k] - &a.p[k]);
             let axis = (0..3).find(|&k| !d[k].is_zero()).unwrap();
             let mut added = vec![];
-            for (p, p_f64) in &points {
-                budget.tick()?;
-                if let (Some(af), Some(bf), Some(pf)) = (a_f64, b_f64, *p_f64)
-                    && !aabb_contains_approx(af, bf, pf)
-                {
-                    continue;
+            if let Some(eb) = edge_bounds {
+                let mut best_axis = 0usize;
+                let mut best_lo = 0usize;
+                let mut best_hi = 0usize;
+                let mut best_count = usize::MAX;
+                for (k, entries) in axes_index.iter().enumerate() {
+                    let lo_idx = entries.partition_point(|e| e.2 < eb.lo[k]);
+                    let hi_idx = entries.partition_point(|e| e.1 <= eb.hi[k]);
+                    let count = hi_idx.saturating_sub(lo_idx);
+                    if count < best_count {
+                        best_axis = k;
+                        best_lo = lo_idx;
+                        best_hi = hi_idx;
+                        best_count = count;
+                    }
                 }
+                if best_lo < best_hi {
+                    for &(p_idx, _, _) in &axes_index[best_axis][best_lo..best_hi] {
+                        budget.tick()?;
+                        let (p, pb) = &bounded[p_idx];
+                        if Bounds64::strictly_disjoint(Some(*pb), Some(eb)) {
+                            continue;
+                        }
+                        let t = (&p[axis] - &a.p[axis]) / &d[axis];
+                        if t.is_positive()
+                            && t < one
+                            && (0..3).all(|k| &a.p[k] + &t * &d[k] == p[k])
+                        {
+                            added.push((t, p));
+                        }
+                    }
+                }
+            } else {
+                for (p, _) in &bounded {
+                    budget.tick()?;
+                    let t = (&p[axis] - &a.p[axis]) / &d[axis];
+                    if t.is_positive() && t < one && (0..3).all(|k| &a.p[k] + &t * &d[k] == p[k]) {
+                        added.push((t, p));
+                    }
+                }
+            }
+            for p in &unbounded {
+                budget.tick()?;
                 let t = (&p[axis] - &a.p[axis]) / &d[axis];
                 if t.is_positive() && t < one && (0..3).all(|k| &a.p[k] + &t * &d[k] == p[k]) {
                     added.push((t, p));
@@ -631,6 +1236,7 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
                 "Boolean conforming face exceeds 64 boundary corners",
             ));
         }
+        polygon.bounds = Bounds64::from_vertices(&vertices);
         polygon.v = vertices;
     }
     Ok(())
@@ -736,13 +1342,7 @@ fn reconstruct_planar(
             if cursor != start || !next.is_empty() {
                 continue;
             }
-            let polygon = Polygon {
-                v: ring,
-                plane: x.plane.clone(),
-                origin: x.origin,
-                material: x.material,
-                shading: x.shading,
-            };
+            let polygon = Polygon::new(ring, x.plane.clone(), x.origin, x.material, x.shading);
             merged = Some((a, b, polygon, ring_ids));
             break;
         }
@@ -923,8 +1523,8 @@ fn coalesce_rounding(polygons: &mut Vec<Polygon>) -> Result<usize, ModelError> {
         if ring.iter().copied().collect::<BTreeSet<_>>().len() != ring.len() {
             return Err(unsupported("Boolean rounding quotient pinches a face"));
         }
-        let polygon = Polygon {
-            v: corners
+        let polygon = Polygon::new(
+            corners
                 .into_iter()
                 .zip(&ring)
                 .map(|(i, &v)| V {
@@ -932,11 +1532,11 @@ fn coalesce_rounding(polygons: &mut Vec<Polygon>) -> Result<usize, ModelError> {
                     uv: polygons[index].v[i].uv.clone(),
                 })
                 .collect(),
-            plane: polygons[index].plane.clone(),
-            origin: polygons[index].origin,
-            material: polygons[index].material,
-            shading: polygons[index].shading,
-        };
+            polygons[index].plane.clone(),
+            polygons[index].origin,
+            polygons[index].material,
+            polygons[index].shading,
+        );
         kept.push(polygon);
         after.push(ring);
     }
@@ -1091,14 +1691,12 @@ fn apply_impl(
         work: 0,
         fragments: 0,
     };
-    let mut a = Node::default();
-    a.build(
-        input(source, true, convex_source, !convex_source)?,
+    let mut a = SolidBsp::build(
+        input_clusters(source, true, convex_source, !convex_source)?,
         &mut budget,
     )?;
-    let mut b = Node::default();
-    b.build(
-        input(operand, false, convex_source, !convex_source)?,
+    let mut b = SolidBsp::build(
+        input_clusters(operand, false, convex_source, !convex_source)?,
         &mut budget,
     )?;
     let mut charts = with_attributes.then(|| attributed::Charts::new(source, operand));
@@ -1109,9 +1707,6 @@ fn apply_impl(
             b.invert();
             b.clip_to(&a, &mut budget)?;
             b.invert();
-            let mut b_polygons = Vec::new();
-            b.into_all(&mut b_polygons);
-            a.build(b_polygons, &mut budget)?;
         }
         BooleanKind::Difference => {
             a.invert();
@@ -1119,10 +1714,6 @@ fn apply_impl(
             b.clip_to(&a, &mut budget)?;
             b.invert();
             b.clip_to(&a, &mut budget)?;
-            b.invert();
-            let mut b_polygons = Vec::new();
-            b.into_all(&mut b_polygons);
-            a.build(b_polygons, &mut budget)?;
             a.invert();
         }
         BooleanKind::Intersection => {
@@ -1131,14 +1722,13 @@ fn apply_impl(
             b.invert();
             a.clip_to(&b, &mut budget)?;
             b.clip_to(&a, &mut budget)?;
-            let mut b_polygons = Vec::new();
-            b.into_all(&mut b_polygons);
-            a.build(b_polygons, &mut budget)?;
             a.invert();
+            b.invert();
         }
     }
     let mut polygons = Vec::new();
     a.into_all(&mut polygons);
+    b.into_all(&mut polygons);
     if polygons.len() > MAX_OUTPUT_POLYGONS {
         return Err(unsupported("Boolean exceeds 4096 output polygons"));
     }
@@ -1610,6 +2200,358 @@ mod rounding_tests {
         reconstruct_planar(&mut simplified, &BTreeSet::new(), &mut budget).unwrap();
         assert_eq!(kept[0].v.len(), 5);
         assert_eq!(simplified[0].v.len(), 4);
+    }
+}
+
+#[cfg(test)]
+mod bsp_perf_tests {
+    use super::*;
+
+    fn signed_volume(m: &PolyMesh) -> f64 {
+        let t = triangulate(m).unwrap();
+        t.mesh
+            .triangles
+            .iter()
+            .map(|f| {
+                let p = f.map(|i| t.mesh.positions[i as usize].map(f64::from));
+                (p[0][0] * (p[1][1] * p[2][2] - p[1][2] * p[2][1])
+                    + p[0][1] * (p[1][2] * p[2][0] - p[1][0] * p[2][2])
+                    + p[0][2] * (p[1][0] * p[2][1] - p[1][1] * p[2][0]))
+                    / 6.
+            })
+            .sum()
+    }
+
+    fn translate(m: &PolyMesh, offset: [f32; 3]) -> PolyMesh {
+        evaluate_reference(
+            &plan(
+                m,
+                &Operation::Transform {
+                    vertices: m.vertices.keys().copied().collect(),
+                    matrix: IDENTITY,
+                    offset,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn cylinder(radius: f32, height: f32, segments: u32, offset: [f32; 3]) -> PolyMesh {
+        let base = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Cylinder {
+                    radius,
+                    height,
+                    segments,
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        translate(&base, offset)
+    }
+
+    fn merge_disjoint(parts: &[PolyMesh]) -> PolyMesh {
+        let mut merged = PolyMesh::default();
+        for part in parts {
+            let mut map = BTreeMap::new();
+            for (&vid, &pos) in &part.vertices {
+                map.insert(vid, add_vertex(&mut merged, pos).unwrap());
+            }
+            for f in part.faces.values() {
+                let vs = f.vertices.iter().map(|v| map[v]).collect();
+                let fid = add_face(&mut merged, vs, f.corner_uvs.clone(), f.material).unwrap();
+                merged.faces.get_mut(&fid).unwrap().shading = f.shading;
+            }
+        }
+        rebuild_edges(&mut merged).unwrap();
+        validate(&merged).unwrap();
+        merged
+    }
+
+    fn rounded_plate(size: [f32; 2], radius: f32, segments: u32, height: f32) -> PolyMesh {
+        let profile = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Profile {
+                    profile: Profile {
+                        outer: ProfileShape::RoundedRectangle {
+                            center: [0., 0.],
+                            size,
+                            radius,
+                            segments,
+                        },
+                        holes: vec![],
+                    },
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let face = *profile.faces.keys().next().unwrap();
+        let extruded = evaluate_reference(
+            &plan(&profile, &Operation::ExtrudeProfile { face, height }).unwrap(),
+        )
+        .unwrap();
+        translate(&extruded, [0., 0., -0.5 * height])
+    }
+
+    fn run_boolean_solid(source: &PolyMesh, operand: &PolyMesh, kind: BooleanKind) -> PolyMesh {
+        evaluate_reference(
+            &plan(
+                source,
+                &Operation::BooleanSolid {
+                    kind,
+                    operand: Box::new(operand.clone()),
+                    operand_roles: BTreeMap::new(),
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn node_max_depth(node: &Node) -> usize {
+        let f = node.front.as_deref().map_or(0, node_max_depth);
+        let b = node.back.as_deref().map_or(0, node_max_depth);
+        1 + f.max(b)
+    }
+
+    #[test]
+    fn balanced_bsp_reduces_cylinder_tree_depth() {
+        let cyl = cylinder(8., 24., 32, [0.; 3]);
+        let clusters = input_clusters(&cyl, false, false, true).unwrap();
+        assert_eq!(clusters.len(), 1);
+        assert_eq!(clusters[0].polygons.len(), 34);
+        let mut budget = Budget {
+            limit: MAX_SOLID_WORK,
+            depth_limit: 192,
+            work: 0,
+            fragments: 0,
+        };
+        let mut root = Node::default();
+        root.build(clusters[0].polygons.clone(), &mut budget)
+            .unwrap();
+        let depth = node_max_depth(&root);
+        println!(
+            "[bench] 32-seg cylinder BSP: depth={depth} (naive linear=34), build_work={}, build_fragments={}",
+            budget.work, budget.fragments
+        );
+        assert!(
+            depth <= 12,
+            "expected balanced BSP depth <= 12 for 32-seg cylinder, got {depth}"
+        );
+    }
+
+    #[test]
+    fn high_segment_smooth_bore_adapter_succeeds_cleanly_within_budget() {
+        let plate = rounded_plate([60., 40.], 6., 8, 18.);
+        let holes = [
+            cylinder(3., 24., 24, [-20., -12., 0.]),
+            cylinder(3., 24., 24, [20., -12., 0.]),
+            cylinder(3., 24., 24, [20., 12., 0.]),
+            cylinder(3., 24., 24, [-20., 12., 0.]),
+            cylinder(8., 24., 32, [0., 0., 0.]),
+        ];
+        let operand = merge_disjoint(&holes);
+
+        let clusters = input_clusters(&operand, false, false, true).unwrap();
+        assert_eq!(
+            clusters.len(),
+            5,
+            "5 disjoint holes must decompose into 5 clusters"
+        );
+
+        // Measure exact BSP + conform work units directly as well as end-to-end plan().
+        let t0 = std::time::Instant::now();
+        let mut budget = Budget {
+            limit: MAX_SOLID_WORK,
+            depth_limit: 192,
+            work: 0,
+            fragments: 0,
+        };
+        let mut a = SolidBsp::build(
+            input_clusters(&plate, true, false, true).unwrap(),
+            &mut budget,
+        )
+        .unwrap();
+        let mut b = SolidBsp::build(clusters, &mut budget).unwrap();
+        let build_work = budget.work;
+        let build_fragments = budget.fragments;
+        a.invert();
+        a.clip_to(&b, &mut budget).unwrap();
+        b.clip_to(&a, &mut budget).unwrap();
+        b.invert();
+        b.clip_to(&a, &mut budget).unwrap();
+        a.invert();
+        let clip_work = budget.work - build_work;
+        let clip_fragments = budget.fragments - build_fragments;
+        let mut polygons = Vec::new();
+        a.into_all(&mut polygons);
+        b.into_all(&mut polygons);
+        let before_conform_work = budget.work;
+        conform(&mut polygons, &mut budget).unwrap();
+        let conform_work = budget.work - before_conform_work;
+        let bsp_elapsed = t0.elapsed();
+        let t1 = std::time::Instant::now();
+        let result = run_boolean_solid(&plate, &operand, BooleanKind::Difference);
+        let full_elapsed = t1.elapsed();
+        println!(
+            "[bench] 60x40x18 rounded-rect(seg=8) - 5 holes(4x24 + 1x32): total_work={} (build={build_work}, clip={clip_work}, conform={conform_work}) / MAX_SOLID_WORK={MAX_SOLID_WORK}, fragments={} (build={build_fragments}, clip={clip_fragments}), output_polys={}, faces={}, verts={}, bsp_ms={:.1}, full_plan_ms={:.1}",
+            budget.work,
+            budget.fragments,
+            polygons.len(),
+            result.faces.len(),
+            result.vertices.len(),
+            bsp_elapsed.as_secs_f64() * 1000.0,
+            full_elapsed.as_secs_f64() * 1000.0,
+        );
+        assert!(
+            budget.work < MAX_SOLID_WORK / 10,
+            "expected work << MAX_SOLID_WORK, got work={} fragments={} polys={}",
+            budget.work,
+            budget.fragments,
+            polygons.len()
+        );
+        validate(&result).unwrap();
+        super::solid_orientation::certify(&result).unwrap();
+        let intersections = spatial::check_intersections(&result).unwrap();
+        assert!(
+            intersections.is_empty(),
+            "expected 0 self-intersections, got {}",
+            intersections.len()
+        );
+
+        let expected_vol = signed_volume(&plate)
+            - holes
+                .iter()
+                .map(|h| signed_volume(h) * (18. / 24.))
+                .sum::<f64>();
+        let actual_vol = signed_volume(&result);
+        assert!(
+            (actual_vol - expected_vol).abs() < 1e-2,
+            "expected volume {expected_vol:.6}, got {actual_vol:.6}"
+        );
+    }
+
+    #[test]
+    fn multi_component_operand_and_disjoint_aabb_parity() {
+        let plate = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box {
+                    size: [20., 12., 6.],
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let c1 = cylinder(2., 10., 16, [-5., 0., 0.]);
+        let c2 = cylinder(2., 10., 16, [5., 0., 0.]);
+        let c3 = cylinder(2., 10., 16, [25., 0., 0.]); // Strictly disjoint from plate
+        let batched = merge_disjoint(&[c1.clone(), c2.clone(), c3.clone()]);
+
+        assert_eq!(
+            input_clusters(&batched, false, false, true).unwrap().len(),
+            3
+        );
+
+        // Difference: batched 3-component operand == sequential difference of each cylinder.
+        let diff_batched = run_boolean_solid(&plate, &batched, BooleanKind::Difference);
+        validate(&diff_batched).unwrap();
+        super::solid_orientation::certify(&diff_batched).unwrap();
+        assert!(
+            spatial::check_intersections(&diff_batched)
+                .unwrap()
+                .is_empty()
+        );
+        let diff_seq = run_boolean_solid(
+            &run_boolean_solid(
+                &run_boolean_solid(&plate, &c1, BooleanKind::Difference),
+                &c2,
+                BooleanKind::Difference,
+            ),
+            &c3,
+            BooleanKind::Difference,
+        );
+        assert!(
+            (signed_volume(&diff_batched) - signed_volume(&diff_seq)).abs() < 1e-3,
+            "Difference parity mismatch: batched={} seq={}",
+            signed_volume(&diff_batched),
+            signed_volume(&diff_seq)
+        );
+
+        // Union: batched == sequential union of each cylinder (including disjoint c3).
+        let union_batched = run_boolean_solid(&plate, &batched, BooleanKind::Union);
+        validate(&union_batched).unwrap();
+        super::solid_orientation::certify(&union_batched).unwrap();
+        assert!(
+            spatial::check_intersections(&union_batched)
+                .unwrap()
+                .is_empty()
+        );
+        let union_seq = run_boolean_solid(
+            &run_boolean_solid(
+                &run_boolean_solid(&plate, &c1, BooleanKind::Union),
+                &c2,
+                BooleanKind::Union,
+            ),
+            &c3,
+            BooleanKind::Union,
+        );
+        assert!(
+            (signed_volume(&union_batched) - signed_volume(&union_seq)).abs() < 1e-3,
+            "Union parity mismatch: batched={} seq={}",
+            signed_volume(&union_batched),
+            signed_volume(&union_seq)
+        );
+
+        // Intersection: batched == disjoint union of (plate ∩ c1) and (plate ∩ c2), with c3 discarded.
+        let inter_batched = run_boolean_solid(&plate, &batched, BooleanKind::Intersection);
+        validate(&inter_batched).unwrap();
+        super::solid_orientation::certify(&inter_batched).unwrap();
+        assert!(
+            spatial::check_intersections(&inter_batched)
+                .unwrap()
+                .is_empty()
+        );
+        let expected_inter =
+            signed_volume(&run_boolean_solid(&plate, &c1, BooleanKind::Intersection))
+                + signed_volume(&run_boolean_solid(&plate, &c2, BooleanKind::Intersection));
+        assert!(
+            (signed_volume(&inter_batched) - expected_inter).abs() < 1e-3,
+            "Intersection parity mismatch: batched={} expected={}",
+            signed_volume(&inter_batched),
+            expected_inter
+        );
+
+        // Nested cavity must stay merged into 1 cluster (never split from its outer shell).
+        let outer = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box { size: [4.; 3] }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let inner = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box { size: [2.; 3] }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let cavity = run_boolean_solid(&outer, &inner, BooleanKind::Difference);
+        assert_eq!(
+            input_clusters(&cavity, false, false, true).unwrap().len(),
+            1,
+            "nested cavity must remain in the same AABB cluster as its outer shell"
+        );
+        let refilled = run_boolean_solid(&cavity, &inner, BooleanKind::Union);
+        assert!((signed_volume(&refilled) - 64.).abs() < 1e-6);
     }
 }
 
