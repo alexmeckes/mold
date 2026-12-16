@@ -1,4 +1,4 @@
-//! Pure-Rust safe orthographic z-buffer rasterizer producing annotated PNG previews for MCP.
+//! Pure-Rust safe orthographic & perspective z-buffer rasterizer producing CAD-grade PNG previews for MCP.
 use crate::{Result, protocol::ViewMaterial};
 use mesh_model::PolyMesh;
 use std::collections::BTreeMap;
@@ -100,6 +100,8 @@ pub(crate) struct RoleLabel {
     pub position: [f32; 3],
 }
 
+static EMPTY_MATERIALS: BTreeMap<u32, ViewMaterial> = BTreeMap::new();
+
 pub(crate) struct RenderOptions<'a> {
     pub view: CameraView,
     pub size: u32,
@@ -109,6 +111,29 @@ pub(crate) struct RenderOptions<'a> {
     pub shading: ShadingMode,
     pub materials: &'a BTreeMap<u32, ViewMaterial>,
     pub role_labels: &'a [RoleLabel],
+    pub aa: bool,
+    pub ao: bool,
+    pub perspective: bool,
+    pub section_plane: Option<([f64; 3], [f64; 3])>,
+}
+
+impl Default for RenderOptions<'_> {
+    fn default() -> Self {
+        Self {
+            view: CameraView::ThreeQuarter,
+            size: DEFAULT_SIZE,
+            wireframe: false,
+            annotate: true,
+            labels: false,
+            shading: ShadingMode::Clay,
+            materials: &EMPTY_MATERIALS,
+            role_labels: &[],
+            aa: true,
+            ao: true,
+            perspective: false,
+            section_plane: None,
+        }
+    }
 }
 
 pub(crate) struct VariantTile<'a> {
@@ -313,6 +338,10 @@ fn view_basis(view: CameraView) -> Basis {
 }
 
 const CLAY_COLOR: [f32; 3] = [0.76, 0.71, 0.65];
+// Warm coral-terracotta linear base color that shades near sRGB [224, 108, 80] on cutaway interiors.
+const CUTAWAY_INTERIOR_LINEAR: [f32; 3] = [0.74, 0.155, 0.082];
+const CUTAWAY_EDGE_RGB: [u8; 3] = [255, 168, 112];
+const PERSPECTIVE_FOV_Y_DEG: f32 = 35.0;
 
 fn material_color(material_id: u32, overrides: &BTreeMap<u32, ViewMaterial>) -> [f32; 3] {
     if let Some(mat) = overrides.get(&material_id)
@@ -397,6 +426,52 @@ fn truncate_ascii(text: &str, max_chars: usize) -> String {
     out
 }
 
+/// Smartly shorten dotted/hierarchical role names to `max_chars` while keeping the informative suffix
+/// (e.g. `housing.top.rim.inset` -> `..rim.inset`).
+fn shorten_role_label(text: &str, max_chars: usize) -> String {
+    let count = text.chars().count();
+    if count <= max_chars {
+        return text.to_owned();
+    }
+    if max_chars <= 3 {
+        return truncate_ascii(text, max_chars);
+    }
+    let budget = max_chars - 2; // room for ".."
+    if text.contains('.') {
+        let parts: Vec<&str> = text.split('.').collect();
+        let mut kept = Vec::new();
+        let mut used = 0usize;
+        for &part in parts.iter().rev() {
+            let plen = part.chars().count();
+            let extra = if kept.is_empty() { plen } else { plen + 1 };
+            if used + extra <= budget {
+                kept.push(part);
+                used += extra;
+            } else {
+                break;
+            }
+        }
+        if !kept.is_empty() {
+            kept.reverse();
+            let suffix = kept.join(".");
+            return format!("..{suffix}");
+        }
+    }
+    // Middle-shorten single long tokens to preserve both prefix and suffix.
+    let chars: Vec<char> = text.chars().collect();
+    let prefix_len = budget / 2;
+    let suffix_len = budget - prefix_len;
+    let mut out = String::with_capacity(max_chars);
+    for &ch in &chars[..prefix_len] {
+        out.push(ch);
+    }
+    out.push_str("..");
+    for &ch in &chars[chars.len() - suffix_len..] {
+        out.push(ch);
+    }
+    out
+}
+
 struct Framebuffer {
     width: usize,
     height: usize,
@@ -406,14 +481,25 @@ struct Framebuffer {
 
 impl Framebuffer {
     fn new(width: usize, height: usize) -> Self {
+        Self::new_tile_background(width, height, 0, height, 1)
+    }
+
+    /// Create a framebuffer whose vertical studio backdrop matches rows `dest_y0..dest_y0+dest_h`
+    /// of a canvas of height `full_height`, scaled by supersampling factor `ss` (`1` or `2`).
+    fn new_tile_background(
+        width: usize,
+        height: usize,
+        dest_y0: usize,
+        full_height: usize,
+        ss: usize,
+    ) -> Self {
         let pixels = width * height;
         let mut rgba = vec![0u8; pixels * 4];
+        let denom = full_height.saturating_sub(1).max(1) as f32;
+        let inv_ss = 1.0 / ss.max(1) as f32;
         for y in 0..height {
-            let t = if height > 1 {
-                y as f32 / (height - 1) as f32
-            } else {
-                0.0
-            };
+            let canvas_y = dest_y0 as f32 + (y as f32 + 0.5) * inv_ss - 0.5;
+            let t = (canvas_y / denom).clamp(0.0, 1.0);
             let r = (28.0 + t * 14.0) as u8;
             let g = (33.0 + t * 16.0) as u8;
             let b = (42.0 + t * 18.0) as u8;
@@ -431,6 +517,54 @@ impl Framebuffer {
             height,
             rgba,
             depth: vec![f32::NEG_INFINITY; pixels],
+        }
+    }
+
+    /// Blit a rendered tile framebuffer into `self` at `vp`, applying a 2x2 box-filter downsample
+    /// when `ss == 2`.
+    fn blit_tile(&mut self, src: &Framebuffer, vp: Viewport, ss: usize) {
+        if ss <= 1 {
+            for dy in 0..vp.h {
+                let dst_row = (vp.y0 + dy) * self.width + vp.x0;
+                let src_row = dy * src.width;
+                let dst_off = dst_row * 4;
+                let src_off = src_row * 4;
+                let row_bytes = vp.w * 4;
+                self.rgba[dst_off..dst_off + row_bytes]
+                    .copy_from_slice(&src.rgba[src_off..src_off + row_bytes]);
+                self.depth[dst_row..dst_row + vp.w]
+                    .copy_from_slice(&src.depth[src_row..src_row + vp.w]);
+            }
+            return;
+        }
+        for dy in 0..vp.h {
+            let sy0 = dy * 2;
+            let sy1 = sy0 + 1;
+            let row0 = sy0 * src.width;
+            let row1 = sy1 * src.width;
+            let dst_row = (vp.y0 + dy) * self.width + vp.x0;
+            for dx in 0..vp.w {
+                let sx0 = dx * 2;
+                let sx1 = sx0 + 1;
+                let i00 = (row0 + sx0) * 4;
+                let i10 = (row0 + sx1) * 4;
+                let i01 = (row1 + sx0) * 4;
+                let i11 = (row1 + sx1) * 4;
+                let dst = (dst_row + dx) * 4;
+                for c in 0..3 {
+                    let sum = u16::from(src.rgba[i00 + c])
+                        + u16::from(src.rgba[i10 + c])
+                        + u16::from(src.rgba[i01 + c])
+                        + u16::from(src.rgba[i11 + c]);
+                    self.rgba[dst + c] = ((sum + 2) >> 2) as u8;
+                }
+                self.rgba[dst + 3] = 255;
+                let z = src.depth[row0 + sx0]
+                    .max(src.depth[row0 + sx1])
+                    .max(src.depth[row1 + sx0])
+                    .max(src.depth[row1 + sx1]);
+                self.depth[dst_row + dx] = z;
+            }
         }
     }
 
@@ -631,21 +765,40 @@ struct Viewport {
     h: usize,
 }
 
+#[derive(Clone, Copy)]
+enum ProjectionKind {
+    Ortho {
+        u_mid: f32,
+        v_mid: f32,
+        px_per_unit: f32,
+    },
+    Perspective {
+        cam_dist: f32,
+        near: f32,
+        focal_px: f32,
+    },
+}
+
+#[derive(Clone, Copy)]
 struct Projection {
     basis: Basis,
     center: [f32; 3],
-    u_mid: f32,
-    v_mid: f32,
-    inv_span: f32,
     depth_span: f32,
     vx0: f32,
     vy0: f32,
     vw: f32,
     vh: f32,
+    kind: ProjectionKind,
 }
 
 impl Projection {
-    fn fit(positions: &[[f32; 3]], basis: Basis, vp: &Viewport, margin_scale: f32) -> Self {
+    fn fit(
+        positions: &[[f32; 3]],
+        basis: Basis,
+        vp: &Viewport,
+        margin_scale: f32,
+        perspective: bool,
+    ) -> Self {
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
         for p in positions {
@@ -670,6 +823,7 @@ impl Projection {
         let mut v_max = f32::NEG_INFINITY;
         let mut z_min = f32::INFINITY;
         let mut z_max = f32::NEG_INFINITY;
+        let mut radius = 0.0f32;
         for &p in positions {
             let d = sub(p, center);
             let u = dot(d, basis.right);
@@ -681,48 +835,435 @@ impl Projection {
             v_max = v_max.max(v);
             z_min = z_min.min(z);
             z_max = z_max.max(z);
+            radius = radius.max(dot(d, d).sqrt());
         }
 
-        let (u_mid, v_mid, half_extent, depth_span) = if positions.is_empty() {
-            (0.0, 0.0, 1.0, 1.0)
+        let vw = (vp.w as f32).max(1.0);
+        let vh = (vp.h as f32).max(1.0);
+        let depth_span = if positions.is_empty() {
+            1.0
         } else {
-            let half_u = 0.5 * (u_max - u_min);
-            let half_v = 0.5 * (v_max - v_min);
-            let half = half_u.max(half_v).max(1e-4) * margin_scale;
-            (
-                0.5 * (u_min + u_max),
-                0.5 * (v_min + v_max),
-                half,
-                (z_max - z_min).max(1e-4),
-            )
+            (z_max - z_min).max(1e-4)
+        };
+
+        let kind = if perspective {
+            let radius = if positions.is_empty() {
+                1.0
+            } else {
+                radius.max(1e-4)
+            };
+            let half_fov = 0.5 * PERSPECTIVE_FOV_Y_DEG.to_radians();
+            let tan_half_y = half_fov.tan();
+            let sin_half_y = half_fov.sin();
+            let focal_px = 0.5 * vh / tan_half_y;
+            let tan_half_x = (0.5 * vw) / focal_px;
+            let sin_half_x = tan_half_x / (1.0 + tan_half_x * tan_half_x).sqrt();
+            let eff_sin_half = sin_half_y.min(sin_half_x).max(1e-4);
+            // Camera backed off by radius / sin(fov/2) * 1.15 (or margin_scale when padded for HUD/labels).
+            let cam_dist = (radius / eff_sin_half) * margin_scale.max(1.15);
+            let near = (cam_dist - radius * 1.5).max(cam_dist * 0.02).max(1e-4);
+            ProjectionKind::Perspective {
+                cam_dist,
+                near,
+                focal_px,
+            }
+        } else if positions.is_empty() {
+            ProjectionKind::Ortho {
+                u_mid: 0.0,
+                v_mid: 0.0,
+                px_per_unit: 0.5 * vw.min(vh),
+            }
+        } else {
+            let half_u = (0.5 * (u_max - u_min)).max(1e-4) * margin_scale;
+            let half_v = (0.5 * (v_max - v_min)).max(1e-4) * margin_scale;
+            let px_per_unit = (0.5 * vw / half_u).min(0.5 * vh / half_v);
+            ProjectionKind::Ortho {
+                u_mid: 0.5 * (u_min + u_max),
+                v_mid: 0.5 * (v_min + v_max),
+                px_per_unit,
+            }
         };
 
         Self {
             basis,
             center,
-            u_mid,
-            v_mid,
-            inv_span: 0.5 / half_extent,
             depth_span,
             vx0: vp.x0 as f32,
             vy0: vp.y0 as f32,
-            vw: vp.w as f32,
-            vh: vp.h as f32,
+            vw,
+            vh,
+            kind,
         }
     }
 
-    fn project(&self, p: [f32; 3]) -> [f32; 3] {
+    /// Project a 3D world point to `[sx, sy, z_fwd, inv_w]`.
+    fn project_xyzw(&self, p: [f32; 3]) -> [f32; 4] {
         let d = sub(p, self.center);
         let u = dot(d, self.basis.right);
         let v = dot(d, self.basis.up);
         let z = dot(d, self.basis.fwd);
-        let sx = self.vx0 + ((u - self.u_mid) * self.inv_span + 0.5) * self.vw;
-        let sy = self.vy0 + (0.5 - (v - self.v_mid) * self.inv_span) * self.vh;
+        match self.kind {
+            ProjectionKind::Ortho {
+                u_mid,
+                v_mid,
+                px_per_unit,
+            } => {
+                let sx = self.vx0 + 0.5 * self.vw + (u - u_mid) * px_per_unit;
+                let sy = self.vy0 + 0.5 * self.vh - (v - v_mid) * px_per_unit;
+                [sx, sy, z, 1.0]
+            }
+            ProjectionKind::Perspective {
+                cam_dist,
+                near,
+                focal_px,
+            } => {
+                let cam_z = (cam_dist - z).max(near * 0.25);
+                let inv_w = 1.0 / cam_z;
+                let sx = self.vx0 + 0.5 * self.vw + u * (focal_px * inv_w);
+                let sy = self.vy0 + 0.5 * self.vh - v * (focal_px * inv_w);
+                [sx, sy, z, inv_w]
+            }
+        }
+    }
+
+    fn project(&self, p: [f32; 3]) -> [f32; 3] {
+        let [sx, sy, z, _] = self.project_xyzw(p);
         [sx, sy, z]
+    }
+
+    #[inline]
+    fn world_per_pixel(&self, z_fwd: f32) -> f32 {
+        match self.kind {
+            ProjectionKind::Ortho { px_per_unit, .. } => 1.0 / px_per_unit.max(1e-6),
+            ProjectionKind::Perspective {
+                cam_dist,
+                near,
+                focal_px,
+            } => (cam_dist - z_fwd).max(near) / focal_px.max(1e-6),
+        }
+    }
+
+    fn perspective_cam_dist(&self) -> Option<f32> {
+        match self.kind {
+            ProjectionKind::Ortho { .. } => None,
+            ProjectionKind::Perspective { cam_dist, .. } => Some(cam_dist),
+        }
+    }
+
+    fn eye_position(&self) -> Option<[f32; 3]> {
+        match self.kind {
+            ProjectionKind::Ortho { .. } => None,
+            ProjectionKind::Perspective { cam_dist, .. } => {
+                Some(add(self.center, scale_v3(self.basis.fwd, cam_dist)))
+            }
+        }
+    }
+
+    fn near_clip_plane(&self) -> Option<ClipPlane> {
+        match self.kind {
+            ProjectionKind::Ortho { .. } => None,
+            ProjectionKind::Perspective { cam_dist, near, .. } => {
+                let plane_pt = add(self.center, scale_v3(self.basis.fwd, cam_dist - near));
+                Some(ClipPlane {
+                    origin: [
+                        f64::from(plane_pt[0]),
+                        f64::from(plane_pt[1]),
+                        f64::from(plane_pt[2]),
+                    ],
+                    normal: [
+                        f64::from(self.basis.fwd[0]),
+                        f64::from(self.basis.fwd[1]),
+                        f64::from(self.basis.fwd[2]),
+                    ],
+                })
+            }
+        }
     }
 }
 
-fn edge_fn(a: [f32; 3], b: [f32; 3], px: f32, py: f32) -> f32 {
+#[derive(Clone, Copy)]
+struct ClipPlane {
+    origin: [f64; 3],
+    normal: [f64; 3],
+}
+
+impl ClipPlane {
+    fn new(origin: [f64; 3], normal: [f64; 3]) -> Result<Self> {
+        if !origin.iter().all(|v| v.is_finite()) || !normal.iter().all(|v| v.is_finite()) {
+            return Err("section_plane origin and normal must be finite".into());
+        }
+        let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
+        if len <= 1e-12 {
+            return Err("section_plane normal must be non-zero".into());
+        }
+        Ok(Self {
+            origin,
+            normal: [normal[0] / len, normal[1] / len, normal[2] / len],
+        })
+    }
+
+    #[inline]
+    fn signed_distance(&self, p: [f32; 3]) -> f64 {
+        (f64::from(p[0]) - self.origin[0]) * self.normal[0]
+            + (f64::from(p[1]) - self.origin[1]) * self.normal[1]
+            + (f64::from(p[2]) - self.origin[2]) * self.normal[2]
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ClipVertex {
+    pos: [f32; 3],
+    normal: [f32; 3],
+}
+
+#[inline]
+fn lerp_clip_vertex(a: ClipVertex, b: ClipVertex, t: f32) -> ClipVertex {
+    let pos = [
+        a.pos[0] + (b.pos[0] - a.pos[0]) * t,
+        a.pos[1] + (b.pos[1] - a.pos[1]) * t,
+        a.pos[2] + (b.pos[2] - a.pos[2]) * t,
+    ];
+    let normal = normalize([
+        a.normal[0] + (b.normal[0] - a.normal[0]) * t,
+        a.normal[1] + (b.normal[1] - a.normal[1]) * t,
+        a.normal[2] + (b.normal[2] - a.normal[2]) * t,
+    ]);
+    ClipVertex { pos, normal }
+}
+
+struct ClippedTriangles {
+    tris: [[ClipVertex; 3]; 2],
+    count: usize,
+    cut_segment: Option<([f32; 3], [f32; 3])>,
+}
+
+/// Exact Sutherland-Hodgman 1-plane triangle clipping keeping `(p - origin)·normal <= 0`.
+fn clip_triangle_plane(tri: [ClipVertex; 3], plane: &ClipPlane) -> ClippedTriangles {
+    let d = [
+        plane.signed_distance(tri[0].pos),
+        plane.signed_distance(tri[1].pos),
+        plane.signed_distance(tri[2].pos),
+    ];
+    let inside = [d[0] <= 0.0, d[1] <= 0.0, d[2] <= 0.0];
+    if inside[0] && inside[1] && inside[2] {
+        return ClippedTriangles {
+            tris: [tri, tri],
+            count: 1,
+            cut_segment: None,
+        };
+    }
+    if !inside[0] && !inside[1] && !inside[2] {
+        return ClippedTriangles {
+            tris: [tri, tri],
+            count: 0,
+            cut_segment: None,
+        };
+    }
+
+    let mut poly = [tri[0]; 4];
+    let mut poly_len = 0usize;
+    let mut inters = [[0.0f32; 3]; 2];
+    let mut inter_len = 0usize;
+
+    for i in 0..3 {
+        let j = (i + 1) % 3;
+        let a = tri[i];
+        let b = tri[j];
+        let da = d[i];
+        let db = d[j];
+        let a_in = inside[i];
+        let b_in = inside[j];
+
+        if a_in && b_in {
+            poly[poly_len] = b;
+            poly_len += 1;
+        } else if a_in && !b_in {
+            let denom = da - db;
+            let t = if denom.abs() > 1e-15 {
+                (da / denom).clamp(0.0, 1.0) as f32
+            } else {
+                0.0
+            };
+            let v = lerp_clip_vertex(a, b, t);
+            poly[poly_len] = v;
+            poly_len += 1;
+            if inter_len < 2 {
+                inters[inter_len] = v.pos;
+                inter_len += 1;
+            }
+        } else if !a_in && b_in {
+            let denom = da - db;
+            let t = if denom.abs() > 1e-15 {
+                (da / denom).clamp(0.0, 1.0) as f32
+            } else {
+                0.0
+            };
+            let v = lerp_clip_vertex(a, b, t);
+            poly[poly_len] = v;
+            poly_len += 1;
+            if inter_len < 2 {
+                inters[inter_len] = v.pos;
+                inter_len += 1;
+            }
+            poly[poly_len] = b;
+            poly_len += 1;
+        }
+    }
+
+    let cut_segment = if inter_len == 2 {
+        let diff = sub(inters[1], inters[0]);
+        if dot(diff, diff) > 1e-12 {
+            Some((inters[0], inters[1]))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    match poly_len {
+        3 => ClippedTriangles {
+            tris: [[poly[0], poly[1], poly[2]], tri],
+            count: 1,
+            cut_segment,
+        },
+        4 => ClippedTriangles {
+            tris: [[poly[0], poly[1], poly[2]], [poly[0], poly[2], poly[3]]],
+            count: 2,
+            cut_segment,
+        },
+        _ => ClippedTriangles {
+            tris: [tri, tri],
+            count: 0,
+            cut_segment,
+        },
+    }
+}
+
+/// Clip a 3D line segment against the half-space `(p - origin)·normal <= 0`.
+fn clip_segment_plane(a: [f32; 3], b: [f32; 3], plane: &ClipPlane) -> Option<([f32; 3], [f32; 3])> {
+    let da = plane.signed_distance(a);
+    let db = plane.signed_distance(b);
+    if da > 0.0 && db > 0.0 {
+        return None;
+    }
+    if da <= 0.0 && db <= 0.0 {
+        return Some((a, b));
+    }
+    let denom = da - db;
+    let t = if denom.abs() > 1e-15 {
+        (da / denom).clamp(0.0, 1.0) as f32
+    } else {
+        0.0
+    };
+    let m = [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ];
+    if da > 0.0 { Some((m, b)) } else { Some((a, m)) }
+}
+
+/// Fast 8-direction opposing-pair depth-horizon SSAO / cavity darkening pass on foreground pixels.
+/// Multiplies pixel shading by `0.62..=1.0` so pockets, bores, steps, and creases pop without
+/// falsely darkening tilted flat planes or silhouette edges.
+fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, ss: usize) {
+    const DIRS: [(i32, i32, f32); 8] = [
+        (1, 0, 1.0),
+        (1, 1, std::f32::consts::SQRT_2),
+        (0, 1, 1.0),
+        (-1, 1, std::f32::consts::SQRT_2),
+        (-1, 0, 1.0),
+        (-1, -1, std::f32::consts::SQRT_2),
+        (0, -1, 1.0),
+        (1, -1, std::f32::consts::SQRT_2),
+    ];
+    let w = fb.width as i32;
+    let h = fb.height as i32;
+    if w < 8 || h < 8 {
+        return;
+    }
+    let ss_i = ss.max(1) as i32;
+    let radii: [i32; 3] = if w.min(h) / ss_i >= 160 {
+        [ss_i, 3 * ss_i, 7 * ss_i]
+    } else {
+        [ss_i, 2 * ss_i, 4 * ss_i]
+    };
+    let max_radius_px = radii[2] as f32 * std::f32::consts::SQRT_2;
+
+    for y in 0..h {
+        let row = y as usize * fb.width;
+        for x in 0..w {
+            let idx = row + x as usize;
+            let z0 = fb.depth[idx];
+            if !z0.is_finite() {
+                continue;
+            }
+            let world_per_px = proj.world_per_pixel(z0);
+            let max_range = world_per_px * max_radius_px * 2.5;
+            if max_range <= 1e-8 {
+                continue;
+            }
+            let inv_max_range = 1.0 / max_range;
+
+            let mut max_slopes = [f32::NEG_INFINITY; 8];
+            for (d_idx, &(dx, dy, step_len)) in DIRS.iter().enumerate() {
+                let mut best = f32::NEG_INFINITY;
+                for &r in &radii {
+                    let sx = x + dx * r;
+                    let sy = y + dy * r;
+                    if sx < 0 || sx >= w || sy < 0 || sy >= h {
+                        continue;
+                    }
+                    let zs = fb.depth[sy as usize * fb.width + sx as usize];
+                    if !zs.is_finite() {
+                        continue;
+                    }
+                    let dz = zs - z0;
+                    if dz > max_range {
+                        // Ignore distant foreground occluders outside cavity radius.
+                        continue;
+                    }
+                    let dist_world = (r as f32) * step_len * world_per_px;
+                    let mut slope = dz / dist_world;
+                    if dz > 0.0 {
+                        let atten = 1.0 - dz * inv_max_range;
+                        slope *= atten;
+                    }
+                    if slope > best {
+                        best = slope;
+                    }
+                }
+                max_slopes[d_idx] = best;
+            }
+
+            let mut occ_sum = 0.0f32;
+            for pair in 0..4 {
+                let sp = max_slopes[pair];
+                let sn = max_slopes[pair + 4];
+                if !sp.is_finite() || !sn.is_finite() {
+                    // One side hits open background: silhouette edge, zero false halo.
+                    continue;
+                }
+                if sp <= 0.0 && sn <= 0.0 {
+                    continue;
+                }
+                let cavity = (sp.atan() + sn.atan() - 0.08).max(0.0);
+                occ_sum += (cavity / std::f32::consts::FRAC_PI_2).min(1.0);
+            }
+            if occ_sum > 0.0 {
+                let occ = (occ_sum * 0.25).clamp(0.0, 1.0);
+                let ao_factor = (1.0 - 0.38 * occ).clamp(0.62, 1.0);
+                let p_idx = idx * 4;
+                fb.rgba[p_idx] = (f32::from(fb.rgba[p_idx]) * ao_factor).round() as u8;
+                fb.rgba[p_idx + 1] = (f32::from(fb.rgba[p_idx + 1]) * ao_factor).round() as u8;
+                fb.rgba[p_idx + 2] = (f32::from(fb.rgba[p_idx + 2]) * ao_factor).round() as u8;
+            }
+        }
+    }
+}
+
+fn edge_fn(a: [f32; 4], b: [f32; 4], px: f32, py: f32) -> f32 {
     (px - a[0]) * (b[1] - a[1]) - (py - a[1]) * (b[0] - a[0])
 }
 
@@ -780,121 +1321,268 @@ fn rects_overlap(a: [i32; 4], b: [i32; 4]) -> bool {
     a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1]
 }
 
+fn label_gutter_px(vp: Viewport, has_labels: bool) -> usize {
+    if has_labels && vp.w >= 192 {
+        (vp.w / 5).clamp(40, 106)
+    } else {
+        0
+    }
+}
+
+struct MarginCalloutCandidate {
+    label: String,
+    px: i32,
+    py: i32,
+    z: f32,
+    bw: i32,
+    bh: i32,
+}
+
+struct PlacedCallout {
+    label: String,
+    px: i32,
+    py: i32,
+    bx: i32,
+    by: i32,
+    bw: i32,
+    bh: i32,
+    is_left: bool,
+}
+
+fn pack_margin_lane(
+    mut candidates: Vec<MarginCalloutCandidate>,
+    is_left: bool,
+    vp: Viewport,
+    occupied: &mut Vec<[i32; 4]>,
+) -> Vec<PlacedCallout> {
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    let vx0 = vp.x0 as i32;
+    let vy0 = vp.y0 as i32;
+    let vx1 = (vp.x0 + vp.w) as i32;
+    let vy1 = (vp.y0 + vp.h) as i32;
+    let bh = candidates[0].bh;
+    let gap = 4;
+    let stride = bh + gap;
+    let max_slots = (((vy1 - vy0 - 24).max(stride)) / stride).clamp(1, 10) as usize;
+
+    // Prioritize front-most roles when there are more labels than vertical slots.
+    if candidates.len() > max_slots {
+        candidates.sort_by(|a, b| {
+            b.z.partial_cmp(&a.z)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.label.cmp(&b.label))
+        });
+        candidates.truncate(max_slots);
+    }
+
+    // Sort top-to-bottom by projected screen Y so leader lines never cross.
+    candidates.sort_by(|a, b| a.py.cmp(&b.py).then_with(|| a.label.cmp(&b.label)));
+
+    let margin_pad = 6;
+    let y_lo = vy0 + 6;
+    let y_hi = vy1 - 6;
+
+    let mut ys: Vec<i32> = candidates
+        .iter()
+        .map(|c| (c.py - c.bh / 2).clamp(y_lo, (y_hi - c.bh).max(y_lo)))
+        .collect();
+
+    let box_x_for = |bw: i32| -> i32 {
+        if is_left {
+            vx0 + margin_pad
+        } else {
+            (vx1 - bw - margin_pad).max(vx0 + margin_pad)
+        }
+    };
+
+    // Push past occupied HUD rects (top badges, bottom-left axis triad) while sweeping top-to-bottom.
+    for i in 0..candidates.len() {
+        let bx = box_x_for(candidates[i].bw);
+        let bw = candidates[i].bw;
+        let ch = candidates[i].bh;
+        let mut y = ys[i];
+        if i > 0 {
+            let prev_bottom = ys[i - 1] + candidates[i - 1].bh + gap;
+            if y < prev_bottom {
+                y = prev_bottom;
+            }
+        }
+        // Iteratively push below any occupied rect in this lane.
+        loop {
+            let padded = [bx - 2, y - 2, bw + 4, ch + 4];
+            let mut pushed = false;
+            for &occ in occupied.iter() {
+                if rects_overlap(padded, occ) {
+                    y = occ[1] + occ[3] + 2;
+                    pushed = true;
+                }
+            }
+            if !pushed {
+                break;
+            }
+        }
+        ys[i] = y;
+    }
+
+    // Backward sweep if the stack overflowed the bottom edge of the tile.
+    if let Some(&last_y) = ys.last() {
+        let last_h = candidates[candidates.len() - 1].bh;
+        if last_y + last_h > y_hi {
+            let mut cursor_bottom = y_hi;
+            for i in (0..candidates.len()).rev() {
+                let bx = box_x_for(candidates[i].bw);
+                let bw = candidates[i].bw;
+                let ch = candidates[i].bh;
+                let mut y = ys[i].min(cursor_bottom - ch);
+                loop {
+                    let padded = [bx - 2, y - 2, bw + 4, ch + 4];
+                    let mut pushed = false;
+                    for &occ in occupied.iter() {
+                        if rects_overlap(padded, occ) {
+                            y = occ[1] - ch - 2;
+                            pushed = true;
+                        }
+                    }
+                    if !pushed {
+                        break;
+                    }
+                }
+                ys[i] = y;
+                cursor_bottom = y - gap;
+            }
+        }
+    }
+
+    let mut placed = Vec::with_capacity(candidates.len());
+    for (c, by) in candidates.into_iter().zip(ys) {
+        let bx = box_x_for(c.bw);
+        if by < vy0 + 4 || by + c.bh > vy1 - 4 {
+            continue;
+        }
+        let padded = [bx - 2, by - 2, c.bw + 4, c.bh + 4];
+        if occupied.iter().any(|&o| rects_overlap(padded, o)) {
+            continue;
+        }
+        occupied.push(padded);
+        placed.push(PlacedCallout {
+            label: c.label,
+            px: c.px,
+            py: c.py,
+            bx,
+            by,
+            bw: c.bw,
+            bh: c.bh,
+            is_left,
+        });
+    }
+    placed
+}
+
 fn draw_role_callouts(
     fb: &mut Framebuffer,
     proj: &Projection,
     vp: Viewport,
     role_labels: &[RoleLabel],
     occupied: &mut Vec<[i32; 4]>,
-) {
+) -> Vec<[i32; 4]> {
     if role_labels.is_empty() || vp.w < 96 || vp.h < 96 {
-        return;
+        return Vec::new();
     }
     let vx0 = vp.x0 as i32;
     let vy0 = vp.y0 as i32;
     let vx1 = (vp.x0 + vp.w) as i32;
     let vy1 = (vp.y0 + vp.h) as i32;
+    let mid_x = vp.x0 as f32 + vp.w as f32 * 0.5;
+    let max_chars = if vp.w >= 384 {
+        16
+    } else if vp.w >= 240 {
+        12
+    } else {
+        9
+    };
 
-    let mut projected: Vec<(&str, [f32; 3])> = role_labels
-        .iter()
-        .map(|l| (l.name.as_str(), proj.project(l.position)))
-        .filter(|(_, p)| {
-            p[0] >= vx0 as f32 + 4.0
-                && p[0] <= vx1 as f32 - 4.0
-                && p[1] >= vy0 as f32 + 4.0
-                && p[1] <= vy1 as f32 - 4.0
-        })
-        .collect();
-    // Front-most roles get placement priority.
-    projected.sort_by(|a, b| {
-        b.1[2]
-            .partial_cmp(&a.1[2])
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| a.0.cmp(b.0))
-    });
+    let mut left_bucket = Vec::new();
+    let mut right_bucket = Vec::new();
 
-    const OFFSETS: &[(i32, i32)] = &[
-        (12, -16),
-        (12, 6),
-        (-12, -16),
-        (-12, 6),
-        (0, -24),
-        (0, 16),
-        (24, -28),
-        (-24, -28),
-        (24, 20),
-        (-24, 20),
-        (0, -40),
-        (0, 32),
-        (40, -10),
-        (-40, -10),
-    ];
-
-    for (raw_name, p) in projected.into_iter().take(16) {
-        let label = truncate_ascii(raw_name, 18);
-        let (tw, th) = measure_text(&label, 1);
-        let bw = tw + 8;
-        let bh = th + 6;
-        let px = p[0].round() as i32;
-        let py = p[1].round() as i32;
-
-        let mut placed: Option<(i32, i32)> = None;
-        for &(ox, oy) in OFFSETS {
-            let bx = if ox < 0 {
-                px + ox - bw
-            } else if ox == 0 {
-                px - bw / 2
-            } else {
-                px + ox
-            };
-            let by = py + oy;
-            let bx = bx.clamp(vx0 + 4, (vx1 - bw - 4).max(vx0 + 4));
-            let by = by.clamp(vy0 + 4, (vy1 - bh - 4).max(vy0 + 4));
-            let padded = [bx - 2, by - 2, bw + 4, bh + 4];
-            if !occupied.iter().any(|&o| rects_overlap(padded, o)) {
-                occupied.push(padded);
-                placed = Some((bx, by));
-                break;
-            }
-        }
-
-        let Some((bx, by)) = placed else {
+    for l in role_labels {
+        let p = proj.project(l.position);
+        if p[0] < vx0 as f32 + 4.0
+            || p[0] > vx1 as f32 - 4.0
+            || p[1] < vy0 as f32 + 4.0
+            || p[1] > vy1 as f32 - 4.0
+        {
             continue;
+        }
+        let label = shorten_role_label(&l.name, max_chars);
+        let (tw, th) = measure_text(&label, 1);
+        let candidate = MarginCalloutCandidate {
+            label,
+            px: p[0].round() as i32,
+            py: p[1].round() as i32,
+            z: p[2],
+            bw: tw + 8,
+            bh: th + 6,
+        };
+        if p[0] < mid_x {
+            left_bucket.push(candidate);
+        } else {
+            right_bucket.push(candidate);
+        }
+    }
+
+    let mut all_placed = pack_margin_lane(left_bucket, true, vp, occupied);
+    all_placed.extend(pack_margin_lane(right_bucket, false, vp, occupied));
+
+    let mut rects = Vec::with_capacity(all_placed.len());
+    for item in all_placed {
+        let pill_mid_y = (item.by + item.bh / 2) as f32;
+        let (pill_edge_x, elbow_x) = if item.is_left {
+            let edge = (item.bx + item.bw) as f32;
+            let elbow = (edge + 10.0).min(item.px as f32).max(edge);
+            (edge, elbow)
+        } else {
+            let edge = item.bx as f32;
+            let elbow = (edge - 10.0).max(item.px as f32).min(edge);
+            (edge, elbow)
         };
 
-        let anchor_x = (bx + bw / 2).clamp(bx, bx + bw);
-        let anchor_y = if by + bh < py {
-            by + bh
-        } else if by > py {
-            by
-        } else {
-            by + bh / 2
-        };
+        // Crisp golden elbow leader: anchor dot -> elbow -> pill edge.
         fb.draw_line_2d(
-            [px as f32, py as f32],
-            [anchor_x as f32, anchor_y as f32],
+            [item.px as f32, item.py as f32],
+            [elbow_x, pill_mid_y],
             [255, 214, 102],
-            220,
+            225,
             false,
         );
-        fb.draw_circle(px, py, 3, [18, 22, 30], 255);
-        fb.draw_circle(px, py, 2, [255, 214, 102], 255);
+        fb.draw_line_2d(
+            [elbow_x, pill_mid_y],
+            [pill_edge_x, pill_mid_y],
+            [255, 214, 102],
+            235,
+            false,
+        );
+        fb.draw_circle(item.px, item.py, 3, [18, 22, 30], 255);
+        fb.draw_circle(item.px, item.py, 2, [255, 214, 102], 255);
         fb.draw_badge(
-            bx,
-            by,
-            &label,
+            item.bx,
+            item.by,
+            &item.label,
             [248, 250, 252],
             [16, 20, 28],
-            215,
+            225,
             Some([255, 214, 102]),
             1,
         );
+        rects.push([item.bx, item.by, item.bw, item.bh]);
     }
+    rects
 }
 
 #[allow(clippy::too_many_arguments)]
-fn rasterize_view(
-    fb: &mut Framebuffer,
+fn rasterize_tile(
+    dest_fb: &mut Framebuffer,
     mesh: &PolyMesh,
     triangulation: &mesh_model::Triangulation,
     corner_normals: &[[[f32; 3]; 3]],
@@ -904,18 +1592,51 @@ fn rasterize_view(
     shading: ShadingMode,
     materials: &BTreeMap<u32, ViewMaterial>,
     margin_scale: f32,
+    aa: bool,
+    ao: bool,
+    perspective: bool,
+    section_plane: Option<&ClipPlane>,
+    label_gutter: usize,
 ) -> Option<Projection> {
     if triangulation.mesh.positions.is_empty() || triangulation.mesh.triangles.is_empty() {
         return None;
     }
+    let ss = if aa { 2 } else { 1 };
     let basis = view_basis(view);
-    let proj = Projection::fit(&triangulation.mesh.positions, basis, &vp, margin_scale);
-    let projected: Vec<[f32; 3]> = triangulation
-        .mesh
-        .positions
-        .iter()
-        .map(|&p| proj.project(p))
-        .collect();
+    let gutter = label_gutter.min(vp.w / 3);
+
+    // 1:1 projection for HUD / margin-routed callout overlay alignment.
+    let fit_vp_1x = Viewport {
+        x0: vp.x0 + gutter,
+        y0: vp.y0,
+        w: vp.w - 2 * gutter,
+        h: vp.h,
+    };
+    let proj_1x = Projection::fit(
+        &triangulation.mesh.positions,
+        basis,
+        &fit_vp_1x,
+        margin_scale,
+        perspective,
+    );
+
+    // Supersampled tile framebuffer and matching projection.
+    let tile_w = vp.w * ss;
+    let tile_h = vp.h * ss;
+    let mut tile_fb = Framebuffer::new_tile_background(tile_w, tile_h, vp.y0, dest_fb.height, ss);
+    let fit_vp_ss = Viewport {
+        x0: gutter * ss,
+        y0: 0,
+        w: (vp.w - 2 * gutter) * ss,
+        h: tile_h,
+    };
+    let proj = Projection::fit(
+        &triangulation.mesh.positions,
+        basis,
+        &fit_vp_ss,
+        margin_scale,
+        perspective,
+    );
 
     let key_dir = normalize(add(
         add(scale_v3(basis.right, 0.45), scale_v3(basis.up, 0.62)),
@@ -931,32 +1652,43 @@ fn rasterize_view(
     ));
     let half_vec = normalize(add(key_dir, basis.fwd));
 
-    let vp_x_min = vp.x0 as i32;
-    let vp_y_min = vp.y0 as i32;
-    let vp_x_max = (vp.x0 + vp.w).saturating_sub(1) as i32;
-    let vp_y_max = (vp.y0 + vp.h).saturating_sub(1) as i32;
+    let vp_x_max = tile_w.saturating_sub(1) as i32;
+    let vp_y_max = tile_h.saturating_sub(1) as i32;
+    let persp_cam_dist = proj.perspective_cam_dist();
+    let eye_pos = proj.eye_position();
+    let near_plane = proj.near_clip_plane();
+    let has_section = section_plane.is_some();
+
+    let mut cut_segments: Vec<([f32; 3], [f32; 3])> = Vec::new();
 
     for (tri_idx, tri) in triangulation.mesh.triangles.iter().enumerate() {
-        let p0 = projected[tri[0] as usize];
-        let p1 = projected[tri[1] as usize];
-        let p2 = projected[tri[2] as usize];
+        let [n0_in, n1_in, n2_in] = corner_normals[tri_idx];
+        let src_tri = [
+            ClipVertex {
+                pos: triangulation.mesh.positions[tri[0] as usize],
+                normal: n0_in,
+            },
+            ClipVertex {
+                pos: triangulation.mesh.positions[tri[1] as usize],
+                normal: n1_in,
+            },
+            ClipVertex {
+                pos: triangulation.mesh.positions[tri[2] as usize],
+                normal: n2_in,
+            },
+        ];
 
-        let area = edge_fn(p0, p1, p2[0], p2[1]);
-        if area.abs() < 1e-6 {
-            continue;
-        }
-        let inv_area = 1.0 / area;
-
-        let min_x = p0[0].min(p1[0]).min(p2[0]).floor() as i32;
-        let max_x = p0[0].max(p1[0]).max(p2[0]).ceil() as i32;
-        let min_y = p0[1].min(p1[1]).min(p2[1]).floor() as i32;
-        let max_y = p0[1].max(p1[1]).max(p2[1]).ceil() as i32;
-
-        let x0 = min_x.max(vp_x_min);
-        let x1 = max_x.min(vp_x_max);
-        let y0 = min_y.max(vp_y_min);
-        let y1 = max_y.min(vp_y_max);
-        if x0 > x1 || y0 > y1 {
+        // Stage 1: Section-plane half-space clipping `(p - origin)·normal <= 0`.
+        let (sec_tris, sec_count) = if let Some(plane) = section_plane {
+            let clipped = clip_triangle_plane(src_tri, plane);
+            if let Some(seg) = clipped.cut_segment {
+                cut_segments.push(seg);
+            }
+            (clipped.tris, clipped.count)
+        } else {
+            ([src_tri, src_tri], 1)
+        };
+        if sec_count == 0 {
             continue;
         }
 
@@ -969,116 +1701,241 @@ fn rasterize_view(
             }
             ShadingMode::Normals => [0.5, 0.5, 0.5],
         };
-        let [n0, n1, n2] = corner_normals[tri_idx];
 
-        for py_i in y0..=y1 {
-            let py = py_i as f32 + 0.5;
-            let row = py_i as usize * fb.width;
-            for px_i in x0..=x1 {
-                let px = px_i as f32 + 0.5;
-                let w0 = edge_fn(p1, p2, px, py) * inv_area;
-                let w1 = edge_fn(p2, p0, px, py) * inv_area;
-                let w2 = 1.0 - w0 - w1;
-                if w0 < -1e-5 || w1 < -1e-5 || w2 < -1e-5 {
+        for sec_tri in &sec_tris[..sec_count] {
+            // Stage 2: Perspective near-plane clipping (prevents divide-by-zero / wraparound).
+            let (final_tris, final_count) = if let Some(ref np) = near_plane {
+                let clipped = clip_triangle_plane(*sec_tri, np);
+                (clipped.tris, clipped.count)
+            } else {
+                ([*sec_tri, *sec_tri], 1)
+            };
+
+            for sub_tri in &final_tris[..final_count] {
+                let p0 = proj.project_xyzw(sub_tri[0].pos);
+                let p1 = proj.project_xyzw(sub_tri[1].pos);
+                let p2 = proj.project_xyzw(sub_tri[2].pos);
+
+                let area = edge_fn(p0, p1, p2[0], p2[1]);
+                if area.abs() < 1e-6 {
                     continue;
                 }
-                let z = w0 * p0[2] + w1 * p1[2] + w2 * p2[2];
-                let idx = row + px_i as usize;
-                if z <= fb.depth[idx] {
-                    continue;
-                }
-                fb.depth[idx] = z;
+                let inv_area = 1.0 / area;
 
-                let mut n = normalize([
-                    w0 * n0[0] + w1 * n1[0] + w2 * n2[0],
-                    w0 * n0[1] + w1 * n1[1] + w2 * n2[1],
-                    w0 * n0[2] + w1 * n1[2] + w2 * n2[2],
-                ]);
+                let min_x = p0[0].min(p1[0]).min(p2[0]).floor() as i32;
+                let max_x = p0[0].max(p1[0]).max(p2[0]).ceil() as i32;
+                let min_y = p0[1].min(p1[1]).min(p2[1]).floor() as i32;
+                let max_y = p0[1].max(p1[1]).max(p2[1]).ceil() as i32;
 
-                let p_idx = idx * 4;
-                if shading == ShadingMode::Normals {
-                    // Unlit world-space RGB normal map encoding: [-1,1] -> [0,255].
-                    fb.rgba[p_idx] = ((n[0] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
-                    fb.rgba[p_idx + 1] = ((n[1] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
-                    fb.rgba[p_idx + 2] = ((n[2] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
-                    fb.rgba[p_idx + 3] = 255;
+                let x0 = min_x.max(0);
+                let x1 = max_x.min(vp_x_max);
+                let y0 = min_y.max(0);
+                let y1 = max_y.min(vp_y_max);
+                if x0 > x1 || y0 > y1 {
                     continue;
                 }
 
-                let back_dim = if dot(n, basis.fwd) < 0.0 {
-                    n = scale_v3(n, -1.0);
-                    0.72
-                } else {
-                    1.0
-                };
+                let n0 = sub_tri[0].normal;
+                let n1 = sub_tri[1].normal;
+                let n2 = sub_tri[2].normal;
+                let wpos0 = sub_tri[0].pos;
+                let wpos1 = sub_tri[1].pos;
+                let wpos2 = sub_tri[2].pos;
 
-                let diff_key = dot(n, key_dir).max(0.0);
-                let diff_fill = dot(n, fill_dir).max(0.0);
-                let diff_rim = dot(n, rim_dir).max(0.0);
-                let spec = dot(n, half_vec).max(0.0).powf(28.0) * 0.18;
-                let hemi = 0.18 + 0.10 * (0.5 * dot(n, basis.up) + 0.5);
+                for py_i in y0..=y1 {
+                    let py = py_i as f32 + 0.5;
+                    let row = py_i as usize * tile_fb.width;
+                    for px_i in x0..=x1 {
+                        let px = px_i as f32 + 0.5;
+                        let w0 = edge_fn(p1, p2, px, py) * inv_area;
+                        let w1 = edge_fn(p2, p0, px, py) * inv_area;
+                        let w2 = 1.0 - w0 - w1;
+                        if w0 < -1e-5 || w1 < -1e-5 || w2 < -1e-5 {
+                            continue;
+                        }
 
-                let r = (base_color[0] * (hemi + 0.72 * diff_key + 0.22 * diff_fill)
-                    + 0.10 * diff_rim
-                    + spec)
-                    * back_dim;
-                let g = (base_color[1] * (hemi + 0.72 * diff_key + 0.24 * diff_fill)
-                    + 0.11 * diff_rim
-                    + spec)
-                    * back_dim;
-                let b = (base_color[2] * (hemi + 0.70 * diff_key + 0.28 * diff_fill)
-                    + 0.13 * diff_rim
-                    + spec)
-                    * back_dim;
+                        let (z, b0, b1, b2) = if let Some(cam_dist) = persp_cam_dist {
+                            let q0 = w0 * p0[3];
+                            let q1 = w1 * p1[3];
+                            let q2 = w2 * p2[3];
+                            let inv_w = q0 + q1 + q2;
+                            if inv_w <= 1e-12 {
+                                continue;
+                            }
+                            let cam_z = 1.0 / inv_w;
+                            (cam_dist - cam_z, q0 * cam_z, q1 * cam_z, q2 * cam_z)
+                        } else {
+                            (w0 * p0[2] + w1 * p1[2] + w2 * p2[2], w0, w1, w2)
+                        };
 
-                fb.rgba[p_idx] = linear_to_srgb_u8(r);
-                fb.rgba[p_idx + 1] = linear_to_srgb_u8(g);
-                fb.rgba[p_idx + 2] = linear_to_srgb_u8(b);
-                fb.rgba[p_idx + 3] = 255;
+                        let idx = row + px_i as usize;
+                        if z <= tile_fb.depth[idx] {
+                            continue;
+                        }
+                        tile_fb.depth[idx] = z;
+
+                        let mut n = normalize([
+                            b0 * n0[0] + b1 * n1[0] + b2 * n2[0],
+                            b0 * n0[1] + b1 * n1[1] + b2 * n2[1],
+                            b0 * n0[2] + b1 * n1[2] + b2 * n2[2],
+                        ]);
+
+                        let p_idx = idx * 4;
+                        if shading == ShadingMode::Normals {
+                            // Unlit world-space RGB normal map encoding: [-1,1] -> [0,255].
+                            tile_fb.rgba[p_idx] =
+                                ((n[0] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
+                            tile_fb.rgba[p_idx + 1] =
+                                ((n[1] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
+                            tile_fb.rgba[p_idx + 2] =
+                                ((n[2] * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
+                            tile_fb.rgba[p_idx + 3] = 255;
+                            continue;
+                        }
+
+                        let view_dir = if let Some(eye) = eye_pos {
+                            let wp = [
+                                b0 * wpos0[0] + b1 * wpos1[0] + b2 * wpos2[0],
+                                b0 * wpos0[1] + b1 * wpos1[1] + b2 * wpos2[1],
+                                b0 * wpos0[2] + b1 * wpos1[2] + b2 * wpos2[2],
+                            ];
+                            normalize(sub(eye, wp))
+                        } else {
+                            basis.fwd
+                        };
+
+                        let is_back = dot(n, view_dir) < 0.0;
+                        let (surf_color, back_dim, spec_weight, rim_weight) = if is_back {
+                            n = scale_v3(n, -1.0);
+                            if has_section {
+                                (CUTAWAY_INTERIOR_LINEAR, 1.0, 0.04, 0.04)
+                            } else {
+                                (base_color, 0.72, 0.18, 0.10)
+                            }
+                        } else {
+                            (base_color, 1.0, 0.18, 0.10)
+                        };
+
+                        let diff_key = dot(n, key_dir).max(0.0);
+                        let diff_fill = dot(n, fill_dir).max(0.0);
+                        let diff_rim = dot(n, rim_dir).max(0.0);
+                        let spec = dot(n, half_vec).max(0.0).powf(28.0) * spec_weight;
+                        let hemi = 0.18 + 0.10 * (0.5 * dot(n, basis.up) + 0.5);
+
+                        let r = (surf_color[0] * (hemi + 0.72 * diff_key + 0.22 * diff_fill)
+                            + rim_weight * diff_rim
+                            + spec)
+                            * back_dim;
+                        let g = (surf_color[1] * (hemi + 0.72 * diff_key + 0.24 * diff_fill)
+                            + (rim_weight * 1.1) * diff_rim
+                            + spec)
+                            * back_dim;
+                        let b = (surf_color[2] * (hemi + 0.70 * diff_key + 0.28 * diff_fill)
+                            + (rim_weight * 1.3) * diff_rim
+                            + spec)
+                            * back_dim;
+
+                        tile_fb.rgba[p_idx] = linear_to_srgb_u8(r);
+                        tile_fb.rgba[p_idx + 1] = linear_to_srgb_u8(g);
+                        tile_fb.rgba[p_idx + 2] = linear_to_srgb_u8(b);
+                        tile_fb.rgba[p_idx + 3] = 255;
+                    }
+                }
             }
         }
     }
 
-    if wireframe {
-        let z_bias = proj.depth_span * 0.004;
-        let mut draw_segment = |a: [f32; 3], b: [f32; 3]| {
-            let pa = proj.project(a);
-            let pb = proj.project(b);
-            let dx = pb[0] - pa[0];
-            let dy = pb[1] - pa[1];
-            let steps = dx.abs().max(dy.abs()).ceil() as i32;
-            if steps <= 0 {
+    // Screen-Space Cavity / Ambient Occlusion pass (skip for unlit world-normal visualization).
+    if ao && shading != ShadingMode::Normals {
+        apply_ssao(&mut tile_fb, &proj, ss);
+    }
+
+    // Shared depth-tested 3D segment drawer (handles section & perspective near clipping).
+    let draw_segment_3d = |fb: &mut Framebuffer,
+                           mut a: [f32; 3],
+                           mut b: [f32; 3],
+                           rgb: [u8; 3],
+                           alpha_pct: u16,
+                           z_bias: f32,
+                           thick: bool,
+                           clip_section: bool| {
+        if clip_section && let Some(plane) = section_plane {
+            let Some((ca, cb)) = clip_segment_plane(a, b, plane) else {
                 return;
-            }
-            let inv = 1.0 / steps as f32;
-            for step in 0..=steps {
-                let t = step as f32 * inv;
-                let sx = (pa[0] + dx * t).floor() as i32;
-                let sy = (pa[1] + dy * t).floor() as i32;
-                if sx < vp_x_min || sx > vp_x_max || sy < vp_y_min || sy > vp_y_max {
+            };
+            a = ca;
+            b = cb;
+        }
+        if let Some(ref np) = near_plane {
+            let Some((ca, cb)) = clip_segment_plane(a, b, np) else {
+                return;
+            };
+            a = ca;
+            b = cb;
+        }
+        let pa = proj.project_xyzw(a);
+        let pb = proj.project_xyzw(b);
+        let dx = pb[0] - pa[0];
+        let dy = pb[1] - pa[1];
+        let steps = dx.abs().max(dy.abs()).ceil() as i32;
+        if steps <= 0 {
+            return;
+        }
+        let inv = 1.0 / steps as f32;
+        let inv_pct = 100 - alpha_pct;
+        let stamps: &[(i32, i32)] = if thick {
+            &[(0, 0), (1, 0), (0, 1), (-1, 0), (0, -1)]
+        } else if ss >= 2 {
+            &[(0, 0), (1, 0), (0, 1)]
+        } else {
+            &[(0, 0)]
+        };
+        for step in 0..=steps {
+            let t = step as f32 * inv;
+            let sx = (pa[0] + dx * t).floor() as i32;
+            let sy = (pa[1] + dy * t).floor() as i32;
+            let z = if let Some(cam_dist) = persp_cam_dist {
+                let inv_w = pa[3] + (pb[3] - pa[3]) * t;
+                if inv_w <= 1e-12 {
                     continue;
                 }
-                let z = pa[2] + (pb[2] - pa[2]) * t + z_bias;
-                let idx = sy as usize * fb.width + sx as usize;
+                cam_dist - (1.0 / inv_w) + z_bias
+            } else {
+                pa[2] + (pb[2] - pa[2]) * t + z_bias
+            };
+            for &(ox, oy) in stamps {
+                let px = sx + ox;
+                let py = sy + oy;
+                if px < 0 || px > vp_x_max || py < 0 || py > vp_y_max {
+                    continue;
+                }
+                let idx = py as usize * fb.width + px as usize;
                 if z >= fb.depth[idx] {
                     let p_idx = idx * 4;
-                    fb.rgba[p_idx] = ((u16::from(fb.rgba[p_idx]) * 35 + 18 * 65) / 100) as u8;
-                    fb.rgba[p_idx + 1] =
-                        ((u16::from(fb.rgba[p_idx + 1]) * 35 + 24 * 65) / 100) as u8;
-                    fb.rgba[p_idx + 2] =
-                        ((u16::from(fb.rgba[p_idx + 2]) * 35 + 32 * 65) / 100) as u8;
+                    fb.rgba[p_idx] = ((u16::from(fb.rgba[p_idx]) * inv_pct
+                        + u16::from(rgb[0]) * alpha_pct)
+                        / 100) as u8;
+                    fb.rgba[p_idx + 1] = ((u16::from(fb.rgba[p_idx + 1]) * inv_pct
+                        + u16::from(rgb[1]) * alpha_pct)
+                        / 100) as u8;
+                    fb.rgba[p_idx + 2] = ((u16::from(fb.rgba[p_idx + 2]) * inv_pct
+                        + u16::from(rgb[2]) * alpha_pct)
+                        / 100) as u8;
                     fb.rgba[p_idx + 3] = 255;
                 }
             }
-        };
+        }
+    };
 
+    if wireframe {
+        let z_bias = proj.depth_span * 0.004;
         if !mesh.edges.is_empty() {
             for edge in mesh.edges.values() {
                 if let (Some(&a), Some(&b)) = (
                     mesh.vertices.get(&edge.vertices[0]),
                     mesh.vertices.get(&edge.vertices[1]),
                 ) {
-                    draw_segment(a, b);
+                    draw_segment_3d(&mut tile_fb, a, b, [18, 24, 32], 65, z_bias, false, true);
                 }
             }
         } else {
@@ -1091,7 +1948,16 @@ fn rasterize_view(
                             if let (Some(&a), Some(&b)) =
                                 (mesh.vertices.get(&va), mesh.vertices.get(&vb))
                             {
-                                draw_segment(a, b);
+                                draw_segment_3d(
+                                    &mut tile_fb,
+                                    a,
+                                    b,
+                                    [18, 24, 32],
+                                    65,
+                                    z_bias,
+                                    false,
+                                    true,
+                                );
                             }
                         }
                     }
@@ -1100,7 +1966,25 @@ fn rasterize_view(
         }
     }
 
-    Some(proj)
+    // Bright cutaway cut-edge contour lines along the section-plane intersection segments.
+    if !cut_segments.is_empty() {
+        let cut_bias = proj.depth_span * 0.012;
+        for (a, b) in cut_segments {
+            draw_segment_3d(
+                &mut tile_fb,
+                a,
+                b,
+                CUTAWAY_EDGE_RGB,
+                95,
+                cut_bias,
+                true,
+                false,
+            );
+        }
+    }
+
+    dest_fb.blit_tile(&tile_fb, vp, ss);
+    Some(proj_1x)
 }
 
 fn encode_png(fb: &Framebuffer) -> Result<Vec<u8>> {
@@ -1119,6 +2003,10 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
     if !(MIN_SIZE..=MAX_SIZE).contains(&opts.size) {
         return Err(format!("render_preview size must be in {MIN_SIZE}..={MAX_SIZE}").into());
     }
+    let clip_plane = match opts.section_plane {
+        Some((origin, normal)) => Some(ClipPlane::new(origin, normal)?),
+        None => None,
+    };
 
     let (triangulation, corner_normals) =
         mesh_model::shading::triangulate_with_corner_normals(mesh)?;
@@ -1128,7 +2016,8 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
     let width = opts.size as usize;
     let height = opts.size as usize;
     let mut fb = Framebuffer::new(width, height);
-    let margin_scale = if opts.annotate || opts.labels {
+    let has_labels = opts.labels && !opts.role_labels.is_empty();
+    let margin_scale = if opts.annotate || has_labels {
         1.28
     } else {
         1.15
@@ -1180,7 +2069,9 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
             ),
         ];
         for (sub_view, vp, show_dims) in quads {
-            let proj = rasterize_view(
+            let tile_has_labels = has_labels && sub_view == CameraView::ThreeQuarter;
+            let gutter = label_gutter_px(vp, tile_has_labels);
+            let proj = rasterize_tile(
                 &mut fb,
                 mesh,
                 &triangulation,
@@ -1191,6 +2082,11 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
                 opts.shading,
                 opts.materials,
                 margin_scale,
+                opts.aa,
+                opts.ao,
+                opts.perspective,
+                clip_plane.as_ref(),
+                gutter,
             );
             let mut occupied = Vec::new();
             if opts.annotate {
@@ -1225,11 +2121,8 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
                 }
                 occupied.push(draw_axis_triad(&mut fb, view_basis(sub_view), vp));
             }
-            if opts.labels
-                && sub_view == CameraView::ThreeQuarter
-                && let Some(ref p) = proj
-            {
-                draw_role_callouts(&mut fb, p, vp, opts.role_labels, &mut occupied);
+            if tile_has_labels && let Some(ref p) = proj {
+                let _ = draw_role_callouts(&mut fb, p, vp, opts.role_labels, &mut occupied);
             }
         }
         fb.draw_divider_vline(half_w);
@@ -1241,7 +2134,8 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
             w: width,
             h: height,
         };
-        let proj = rasterize_view(
+        let gutter = label_gutter_px(vp, has_labels);
+        let proj = rasterize_tile(
             &mut fb,
             mesh,
             &triangulation,
@@ -1252,6 +2146,11 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
             opts.shading,
             opts.materials,
             margin_scale,
+            opts.aa,
+            opts.ao,
+            opts.perspective,
+            clip_plane.as_ref(),
+            gutter,
         );
         let mut occupied = Vec::new();
         if opts.annotate {
@@ -1267,12 +2166,27 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
                 text_scale,
             );
             occupied.push([6, 6, bw + 4, bh + 4]);
+            let mut left_badge_right = 8 + bw;
+            if clip_plane.is_some() {
+                let (cw, ch) = fb.draw_badge(
+                    left_badge_right + 6,
+                    8,
+                    "CUT",
+                    [255, 206, 188],
+                    [62, 22, 18],
+                    220,
+                    Some([224, 108, 80]),
+                    1,
+                );
+                occupied.push([left_badge_right + 4, 6, cw + 4, ch + 4]);
+                left_badge_right += 6 + cw;
+            }
             if let Some(header) = &dim_header {
                 let dim_scale = 1;
                 let (tw, _) = measure_text(header, dim_scale);
                 let dw = tw + 8;
                 let dx = width as i32 - dw - 8;
-                if dx > bw + 14 {
+                if dx > left_badge_right + 6 {
                     let (dbw, dbh) = fb.draw_badge(
                         dx,
                         8,
@@ -1288,10 +2202,8 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
             }
             occupied.push(draw_axis_triad(&mut fb, view_basis(opts.view), vp));
         }
-        if opts.labels
-            && let Some(ref p) = proj
-        {
-            draw_role_callouts(&mut fb, p, vp, opts.role_labels, &mut occupied);
+        if has_labels && let Some(ref p) = proj {
+            let _ = draw_role_callouts(&mut fb, p, vp, opts.role_labels, &mut occupied);
         }
     }
 
@@ -1389,7 +2301,7 @@ pub(crate) fn render_variant_grid_png(
             } else {
                 tile.view
             };
-            let _ = rasterize_view(
+            let _ = rasterize_tile(
                 &mut fb,
                 mesh,
                 &triangulation,
@@ -1400,6 +2312,11 @@ pub(crate) fn render_variant_grid_png(
                 tile.shading,
                 &empty_materials,
                 1.30,
+                false,
+                true,
+                false,
+                None,
+                0,
             );
 
             // Subtle green status accent bar at top of valid tile.
@@ -1534,4 +2451,289 @@ pub(crate) fn render_variant_grid_png(
         vertex_count: total_verts,
         bounds: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mesh_model::{Operation, Primitive};
+
+    fn make_box(size: [f32; 3]) -> PolyMesh {
+        let plan = mesh_model::plan(
+            &PolyMesh::default(),
+            &Operation::Primitive(Primitive::Box { size }),
+        )
+        .expect("box plan");
+        mesh_model::evaluate_reference(&plan).expect("box mesh")
+    }
+
+    fn make_pocketed_box() -> PolyMesh {
+        let base = make_box([2.0, 2.0, 2.0]);
+        let top_faces = mesh_model::select_normal(&base, [0.0, 0.0, 1.0], 0.99).expect("top");
+        let top = top_faces[0];
+        let inset_plan = mesh_model::plan(
+            &base,
+            &Operation::Inset {
+                face: top,
+                distance: 0.35,
+            },
+        )
+        .expect("inset plan");
+        let inset_mesh = mesh_model::evaluate_reference(&inset_plan).expect("inset mesh");
+        let cap_face = inset_plan.output_roles["cap"][0];
+        let ext_plan = mesh_model::plan(
+            &inset_mesh,
+            &Operation::Extrude {
+                faces: vec![cap_face],
+                offset: [0.0, 0.0, -0.7],
+            },
+        )
+        .expect("pocket extrude plan");
+        mesh_model::evaluate_reference(&ext_plan).expect("pocket mesh")
+    }
+
+    fn decode_rgba(png_bytes: &[u8]) -> (u32, u32, Vec<u8>) {
+        let decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
+        let mut reader = decoder.read_info().expect("valid png header");
+        let mut buf = vec![0u8; reader.output_buffer_size().expect("png output buffer size")];
+        let info = reader.next_frame(&mut buf).expect("valid png frame");
+        buf.truncate(info.buffer_size());
+        (info.width, info.height, buf)
+    }
+
+    #[test]
+    fn ssaa_and_ao_render_valid_png_with_non_uniform_shading() {
+        let mesh = make_pocketed_box();
+        let opts_ao = RenderOptions {
+            size: 192,
+            wireframe: true,
+            annotate: false,
+            aa: true,
+            ao: true,
+            ..Default::default()
+        };
+        let out_ao = render_png(&mesh, &opts_ao).expect("render with aa+ao");
+        assert_eq!(&out_ao.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+        let (w, h, rgba_ao) = decode_rgba(&out_ao.png_bytes);
+        assert_eq!((w, h), (192, 192));
+
+        let mut unique_luma = std::collections::BTreeSet::new();
+        for px in rgba_ao.as_chunks::<4>().0 {
+            let luma = (u16::from(px[0]) + u16::from(px[1]) + u16::from(px[2])) / 3;
+            unique_luma.insert(luma);
+        }
+        assert!(
+            unique_luma.len() > 24,
+            "expected rich non-uniform shading, got only {} distinct luma levels",
+            unique_luma.len()
+        );
+
+        // Verify AO actually darkens recessed pocket creases compared to AO disabled.
+        let opts_no_ao = RenderOptions {
+            ao: false,
+            ..opts_ao
+        };
+        let out_no_ao = render_png(&mesh, &opts_no_ao).expect("render without ao");
+        let (_, _, rgba_no_ao) = decode_rgba(&out_no_ao.png_bytes);
+        let darkened_pixels = rgba_ao
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(rgba_no_ao.as_chunks::<4>().0.iter())
+            .filter(|(a, b)| a[0] < b[0] && a[1] < b[1] && a[2] < b[2])
+            .count();
+        assert!(
+            darkened_pixels > 20,
+            "expected SSAO to darken recessed pocket creases, darkened_pixels={darkened_pixels}"
+        );
+    }
+
+    #[test]
+    fn perspective_camera_renders_valid_png() {
+        let mesh = make_box([2.0, 1.5, 1.2]);
+        let out = render_png(
+            &mesh,
+            &RenderOptions {
+                size: 160,
+                wireframe: true,
+                perspective: true,
+                aa: true,
+                ao: true,
+                ..Default::default()
+            },
+        )
+        .expect("perspective render");
+        assert_eq!(&out.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+        let (w, h, rgba) = decode_rgba(&out.png_bytes);
+        assert_eq!((w, h), (160, 160));
+        // Confirm non-background foreground geometry was drawn.
+        let fg_pixels = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] > 70 || px[1] > 70 || px[2] > 70)
+            .count();
+        assert!(
+            fg_pixels > 500,
+            "expected visible box in perspective render"
+        );
+    }
+
+    #[test]
+    fn section_plane_clips_box_and_exposes_coral_interior() {
+        let mesh = make_box([2.0, 2.0, 2.0]);
+        let out = render_png(
+            &mesh,
+            &RenderOptions {
+                size: 192,
+                view: CameraView::ThreeQuarter,
+                wireframe: true,
+                annotate: false,
+                aa: true,
+                ao: true,
+                section_plane: Some(([0.0, 0.0, 0.0], [1.0, 0.0, 0.0])),
+                ..Default::default()
+            },
+        )
+        .expect("section_plane render");
+        assert_eq!(&out.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+        let (w, h, rgba) = decode_rgba(&out.png_bytes);
+        assert_eq!((w, h), (192, 192));
+
+        // Warm coral-terracotta interior pixels have strong red channel well above green & blue.
+        let coral_pixels = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| {
+                let r = i32::from(px[0]);
+                let g = i32::from(px[1]);
+                let b = i32::from(px[2]);
+                r >= 120 && (r - g) >= 45 && (r - b) >= 60
+            })
+            .count();
+        assert!(
+            coral_pixels > 400,
+            "expected exposed coral cutaway interior pixels, got {coral_pixels}"
+        );
+    }
+
+    #[test]
+    fn margin_routed_callouts_render_cleanly_without_overlap() {
+        assert_eq!(
+            shorten_role_label("housing.top.rim.inset", 16),
+            "..top.rim.inset"
+        );
+        assert_eq!(
+            shorten_role_label("housing_enclosure.top_flange.rim.inset", 16),
+            "..rim.inset"
+        );
+        assert_eq!(shorten_role_label("base.pocket.rim", 16), "base.pocket.rim");
+        assert!(shorten_role_label("very_long_single_identifier_role_name", 16).len() <= 16);
+
+        let mesh = make_box([2.0, 2.0, 2.0]);
+        let (triangulation, corner_normals) =
+            mesh_model::shading::triangulate_with_corner_normals(&mesh).expect("triangulate");
+        let role_labels = vec![
+            RoleLabel {
+                name: "housing.top.rim.inset".into(),
+                position: [-0.8, -0.5, 0.9],
+            },
+            RoleLabel {
+                name: "housing.mid.pocket.rim".into(),
+                position: [-0.75, -0.45, 0.6],
+            },
+            RoleLabel {
+                name: "housing.bot.flange.lip".into(),
+                position: [-0.7, -0.4, -0.6],
+            },
+            RoleLabel {
+                name: "right_wall.outer.cap".into(),
+                position: [0.8, 0.3, 0.85],
+            },
+            RoleLabel {
+                name: "right_wall.boss.bore".into(),
+                position: [0.85, 0.25, 0.55],
+            },
+            RoleLabel {
+                name: "right_wall.base.foot".into(),
+                position: [0.75, 0.2, -0.7],
+            },
+        ];
+
+        let vp = Viewport {
+            x0: 0,
+            y0: 0,
+            w: 420,
+            h: 420,
+        };
+        let mut fb = Framebuffer::new(vp.w, vp.h);
+        let gutter = label_gutter_px(vp, true);
+        let proj = rasterize_tile(
+            &mut fb,
+            &mesh,
+            &triangulation,
+            &corner_normals,
+            CameraView::ThreeQuarter,
+            vp,
+            true,
+            ShadingMode::Clay,
+            &EMPTY_MATERIALS,
+            1.28,
+            true,
+            true,
+            false,
+            None,
+            gutter,
+        )
+        .expect("projection");
+
+        let mut occupied = Vec::new();
+        let (bw, bh) = fb.draw_badge(
+            8,
+            8,
+            "3/4",
+            [245, 248, 252],
+            [15, 20, 28],
+            210,
+            Some([96, 114, 140]),
+            2,
+        );
+        occupied.push([6, 6, bw + 4, bh + 4]);
+        occupied.push(draw_axis_triad(
+            &mut fb,
+            view_basis(CameraView::ThreeQuarter),
+            vp,
+        ));
+
+        let placed = draw_role_callouts(&mut fb, &proj, vp, &role_labels, &mut occupied);
+        assert_eq!(
+            placed.len(),
+            role_labels.len(),
+            "all 6 margin-routed callouts should fit cleanly"
+        );
+        for i in 0..placed.len() {
+            for j in (i + 1)..placed.len() {
+                assert!(
+                    !rects_overlap(placed[i], placed[j]),
+                    "callout rects {i} ({:?}) and {j} ({:?}) overlap",
+                    placed[i],
+                    placed[j]
+                );
+            }
+        }
+
+        // Also verify full render_png path with labels: true produces valid PNG.
+        let out = render_png(
+            &mesh,
+            &RenderOptions {
+                size: 420,
+                labels: true,
+                role_labels: &role_labels,
+                ..Default::default()
+            },
+        )
+        .expect("render with margin callouts");
+        assert_eq!(&out.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+    }
 }

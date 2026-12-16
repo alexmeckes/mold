@@ -189,7 +189,7 @@ def bench_enclosure_recessed_boss(sess: BenchSession) -> tuple[str, dict[str, An
 
 
 def bench_drilled_flange_bracket(sess: BenchSession) -> tuple[str, dict[str, Any]]:
-    """2. Box flange -> 4 cylinder boolean bolt holes -> bevel_edges -> 0 self-intersections."""
+    """2. Box flange -> batched 4-cylinder boolean bolt holes -> bevel_edges -> 0 self-intersections."""
     sess.call("build_primitive", {"kind": "box", "size": [6.0, 4.0, 1.0], "output_prefix": "flange"})
 
     hole_centers = [
@@ -198,21 +198,24 @@ def bench_drilled_flange_bracket(sess: BenchSession) -> tuple[str, dict[str, Any
         [2.0, 1.0, 0.0],
         [-2.0, 1.0, 0.0],
     ]
-    for idx, center in enumerate(hole_centers, start=1):
-        sess.call(
-            "boolean_op",
-            {
-                "operation": "difference",
-                "tool": {
+    batched = sess.call(
+        "boolean_op",
+        {
+            "operation": "difference",
+            "tools": [
+                {
                     "kind": "cylinder",
                     "radius": 0.375,
                     "height": 2.0,
                     "segments": 12,
                     "center": center,
-                },
-                "output_prefix": f"hole_{idx}",
-            },
-        )
+                }
+                for center in hole_centers
+            ],
+            "output_prefix": "holes",
+        },
+    )["data"]
+    assert batched.get("batched_single_pass") is True, f"expected batched single-pass boolean: {batched}"
 
     sess.call(
         "bevel_edges",
@@ -231,8 +234,15 @@ def bench_drilled_flange_bracket(sess: BenchSession) -> tuple[str, dict[str, Any
     status = sess.call("inspect_scene", {"view": "status"})["data"]
     v, e, f = _extract_mesh_counts(status)
     assert f > 6, f"expected drilled + beveled flange with >6 faces, got {f}"
-    metrics = f"V={v} F={f} holes={len(hole_centers)} intersections=0"
-    return metrics, {"vertices": v, "edges": e, "faces": f, "holes": len(hole_centers), "intersections": 0}
+    metrics = f"V={v} F={f} holes={len(hole_centers)} single_pass=True ix=0"
+    return metrics, {
+        "vertices": v,
+        "edges": e,
+        "faces": f,
+        "holes": len(hole_centers),
+        "batched_single_pass": True,
+        "intersections": 0,
+    }
 
 
 def bench_stepped_collar_solid(sess: BenchSession) -> tuple[str, dict[str, Any]]:
@@ -735,6 +745,187 @@ def bench_binary_checkpoint_persistence(sess: BenchSession) -> tuple[str, dict[s
     }
 
 
+def bench_revolved_stepped_vessel(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """11. Revolve a stepped nozzle/vessel profile + perspective SSAA/AO preview."""
+    sess.call(
+        "revolve_profile",
+        {
+            "points": [
+                [0.8, 0.0],
+                [1.4, 0.0],
+                [1.4, 0.5],
+                [1.0, 1.2],
+                [1.3, 2.0],
+                [0.9, 2.5],
+                [0.6, 2.5],
+                [0.6, 0.4],
+                [0.8, 0.4],
+            ],
+            "segments": 24,
+            "angle_deg": 360.0,
+            "output_prefix": "vessel",
+        },
+    )
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix.get("intersections", [])) == 0, f"revolve intersections: {ix}"
+    preview = sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "view": "three_quarter",
+            "size": 256,
+            "wireframe": True,
+            "annotate": True,
+            "perspective": True,
+            "aa": True,
+            "ao": True,
+        },
+    )
+    png_bytes = _assert_png(preview["images"], "revolved_stepped_vessel")
+    saved = sess.maybe_save_png("11_revolved_stepped_vessel.png", png_bytes)
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    assert f >= 100, f"expected revolved vessel with >=100 faces, got {f}"
+    metrics = f"V={v} F={f} persp+SSAA+AO PNG={len(png_bytes)}B ix=0"
+    return metrics, {"vertices": v, "edges": e, "faces": f, "png_bytes": len(png_bytes), "preview": saved}
+
+
+def bench_lofted_duct_transition(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """12. Loft rectangle -> rounded_rectangle -> circle transition duct + render."""
+    sess.call(
+        "loft_sections",
+        {
+            "sections": [
+                {
+                    "outer": {"kind": "rectangle", "size": [3.0, 2.0]},
+                    "origin": [0.0, 0.0, 0.0],
+                },
+                {
+                    "outer": {"kind": "rounded_rectangle", "size": [2.2, 2.2], "radius": 0.4, "segments": 4},
+                    "origin": [0.0, 0.0, 1.8],
+                },
+                {
+                    "outer": {"kind": "circle", "radius": 1.0, "segments": 16},
+                    "origin": [0.0, 0.0, 3.6],
+                },
+            ],
+            "capped": True,
+            "output_prefix": "duct",
+        },
+    )
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix.get("intersections", [])) == 0, f"loft intersections: {ix}"
+    preview = sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "view": "three_quarter",
+            "size": 256,
+            "wireframe": True,
+            "annotate": True,
+            "aa": True,
+            "ao": True,
+        },
+    )
+    png_bytes = _assert_png(preview["images"], "lofted_duct_transition")
+    saved = sess.maybe_save_png("12_lofted_duct_transition.png", png_bytes)
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    assert f >= 34, f"expected lofted duct with >=34 faces, got {f}"
+    metrics = f"V={v} F={f} sections=3 PNG={len(png_bytes)}B ix=0"
+    return metrics, {"vertices": v, "edges": e, "faces": f, "png_bytes": len(png_bytes), "preview": saved}
+
+
+def bench_swept_3d_pipe(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """13. Sweep circular profile along a 3D multi-segment bent path + intersection audit."""
+    sess.call(
+        "sweep_profile",
+        {
+            "profile": {"kind": "circle", "radius": 0.35, "segments": 16},
+            "path": [
+                [0.0, 0.0, 0.0],
+                [0.0, 0.0, 2.0],
+                [1.5, 0.0, 3.5],
+                [3.5, 1.0, 3.5],
+            ],
+            "closed": False,
+            "capped": True,
+            "output_prefix": "pipe",
+        },
+    )
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix.get("intersections", [])) == 0, f"sweep intersections: {ix}"
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    assert f >= 40, f"expected swept pipe with >=40 faces, got {f}"
+    metrics = f"V={v} F={f} path_pts=4 ix=0"
+    return metrics, {"vertices": v, "edges": e, "faces": f, "intersections": 0}
+
+
+def bench_shelled_enclosure_cutaway(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """14. Hollow open-top enclosure via shell_solid + coral cross-section cutaway PNG."""
+    sess.call("build_primitive", {"kind": "box", "size": [4.0, 3.0, 2.0], "output_prefix": "housing"})
+    sel = sess.call(
+        "select_geometry",
+        {"name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99},
+    )["data"]
+    assert int(sel.get("matched_count", 0)) == 1
+    sess.call(
+        "shell_solid",
+        {
+            "thickness": 0.25,
+            "open_faces": "$top",
+            "direction": "inward",
+            "output_prefix": "shelled",
+        },
+    )
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix.get("intersections", [])) == 0, f"shell intersections: {ix}"
+    preview = sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "view": "three_quarter",
+            "size": 256,
+            "wireframe": True,
+            "annotate": True,
+            "aa": True,
+            "ao": True,
+            "section_plane": {"origin": [0.0, 0.0, 0.0], "normal": [0.0, -1.0, 0.0]},
+        },
+    )
+    png_bytes = _assert_png(preview["images"], "shelled_enclosure_cutaway")
+    saved = sess.maybe_save_png("14_shelled_enclosure_cutaway.png", png_bytes)
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    assert f >= 14, f"expected shelled open-top box with >=14 faces, got {f}"
+    metrics = f"V={v} F={f} t=0.25 cutaway PNG={len(png_bytes)}B ix=0"
+    return metrics, {"vertices": v, "edges": e, "faces": f, "png_bytes": len(png_bytes), "preview": saved}
+
+
+def bench_angled_plane_cut_section(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """15. Angled plane_cut with automatic cap + intersection check."""
+    sess.call("build_primitive", {"kind": "box", "size": [3.0, 3.0, 3.0], "output_prefix": "block"})
+    sess.call(
+        "plane_cut",
+        {
+            "origin": [0.0, 0.0, 0.25],
+            "normal": [0.35, 0.2, 1.0],
+            "keep": "negative",
+            "cap": True,
+            "cap_material": 2,
+            "output_prefix": "sliced",
+        },
+    )
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix.get("intersections", [])) == 0, f"plane_cut intersections: {ix}"
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    assert f >= 6, f"expected capped plane_cut solid, got {f}"
+    metrics = f"V={v} F={f} capped=True ix=0"
+    return metrics, {"vertices": v, "edges": e, "faces": f, "intersections": 0}
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -746,6 +937,11 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("precision_f64_roundtrip", bench_precision_f64_roundtrip),
     ("high_density_4096tri_spatial", bench_high_density_4096tri_spatial),
     ("binary_checkpoint_persistence", bench_binary_checkpoint_persistence),
+    ("revolved_stepped_vessel", bench_revolved_stepped_vessel),
+    ("lofted_duct_transition", bench_lofted_duct_transition),
+    ("swept_3d_pipe", bench_swept_3d_pipe),
+    ("shelled_enclosure_cutaway", bench_shelled_enclosure_cutaway),
+    ("angled_plane_cut_section", bench_angled_plane_cut_section),
 ]
 
 

@@ -1,4 +1,4 @@
-//! Native Rust MCP stdio JSON-RPC 2.0 server (`mesh-cli mcp [--reference]`).
+//! Native Rust MCP stdio JSON-RPC 2.0 server (`mesh-cli mcp [--reference] [--live-preview PATH]`).
 pub(crate) mod modeling;
 pub(crate) mod render;
 pub(crate) mod resources;
@@ -6,12 +6,18 @@ pub(crate) mod tools;
 pub(crate) mod variants;
 
 use crate::{
-    Result, Session,
+    Result, Session, inspect,
     protocol::{diagnostic, read_request_into},
 };
+use mesh_document::Executor;
+use mesh_model::PolyMesh;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::io::{self, BufWriter, Write};
+use std::{
+    collections::BTreeMap,
+    io::{self, BufWriter, Write},
+    path::{Path, PathBuf},
+};
 
 const PROTOCOL_LATEST: &str = "2025-03-26";
 const PROTOCOL_LEGACY: &str = "2024-11-05";
@@ -93,155 +99,384 @@ fn negotiate_protocol_version(params: &Value) -> &'static str {
     }
 }
 
-fn handle_request(
-    session: &mut Session,
-    req: JsonRpcRequest,
-    raw_line: Option<&str>,
-) -> Option<Value> {
-    // JSON-RPC 2.0 notifications omit `id` and MUST NOT produce a response.
-    let id = req.id?;
+const LIVE_REFRESH_SNIPPET: &str = r#"<style>#live-refresh-toggle{position:fixed;right:16px;bottom:16px;z-index:9999;display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid #465566;background:rgba(20,24,30,.92);color:#e6edf5;font:600 12px/1 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.45);backdrop-filter:blur(6px)}#live-refresh-toggle:hover{border-color:#7896b2;background:rgba(32,40,50,.96)}#live-refresh-dot{width:8px;height:8px;border-radius:50%;background:#46d984;display:inline-block}#live-refresh-toggle[data-paused="true"] #live-refresh-dot{background:#f0a848}</style><button type="button" id="live-refresh-toggle" data-paused="false" title="Toggle live viewport auto-refresh"><span id="live-refresh-dot"></span><span id="live-refresh-label">Auto-refresh: ON</span></button><script>(function(){const KEY='mesh_cli_live_preview_paused';function readPaused(){try{return sessionStorage.getItem(KEY)==='1'}catch(_){return window.name===KEY}}function writePaused(v){try{sessionStorage.setItem(KEY,v?'1':'0')}catch(_){window.name=v?KEY:''}}let paused=readPaused(),dragging=false,timer=null,lastStamp=null;const btn=document.getElementById('live-refresh-toggle'),lbl=document.getElementById('live-refresh-label');function sync(){btn.dataset.paused=String(paused);lbl.textContent=paused?'Auto-refresh: PAUSED':'Auto-refresh: ON'}window.addEventListener('pointerdown',()=>{dragging=true},true);window.addEventListener('pointerup',()=>{dragging=false},true);window.addEventListener('pointercancel',()=>{dragging=false},true);function schedule(){if(timer)clearTimeout(timer);if(paused)return;if(location.protocol==='file:'){timer=setTimeout(()=>{if(!paused&&!dragging)location.reload();else schedule()},2000)}else{timer=setTimeout(async()=>{if(paused||dragging){schedule();return}try{const r=await fetch(location.href,{method:'HEAD',cache:'no-store'});const stamp=(r.headers.get('etag')||'')+'|'+(r.headers.get('last-modified')||'')+'|'+(r.headers.get('content-length')||'');if(lastStamp===null)lastStamp=stamp;else if(stamp!==lastStamp){location.reload();return}}catch(_){}schedule()},1000)}}btn.addEventListener('click',()=>{paused=!paused;writePaused(paused);sync();schedule()});sync();schedule()})();</script>"#;
 
-    if req.jsonrpc.as_deref() != Some("2.0") {
-        return Some(rpc_error(
-            id,
-            -32600,
-            "Invalid Request: expected jsonrpc \"2.0\"",
-        ));
-    }
-
-    match req.method.as_str() {
-        "initialize" => {
-            let version = negotiate_protocol_version(&req.params);
-            Some(rpc_result(
-                id,
-                json!({
-                    "protocolVersion": version,
-                    "capabilities": {
-                        "tools": { "listChanged": false },
-                        "resources": { "subscribe": false, "listChanged": false }
-                    },
-                    "serverInfo": {
-                        "name": "mesh-cli",
-                        "version": env!("CARGO_PKG_VERSION")
-                    },
-                    "instructions": "Stateful 3D geometry modeling kernel. Start with build_primitive or sketch_extrude, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit."
-                }),
-            ))
-        }
-        "ping" => Some(rpc_result(id, json!({}))),
-        "tools/list" => Some(rpc_result(
-            id,
-            json!({
-                "tools": tools::definitions()
-            }),
-        )),
-        "tools/call" => {
-            let Some(tool_name) = req.params.get("name").and_then(Value::as_str) else {
-                return Some(rpc_error(
-                    id,
-                    -32602,
-                    "Invalid params: tools/call requires string 'name'",
-                ));
-            };
-            if !tools::is_known_tool(tool_name) {
-                return Some(rpc_error(id, -32602, format!("Unknown tool: {tool_name}")));
-            }
-            let arguments = req
-                .params
-                .get("arguments")
-                .cloned()
-                .unwrap_or_else(|| json!({}));
-
-            let tool_result = match tools::call(session, tool_name, arguments, raw_line) {
-                Ok(tools::ToolSuccess::Json(value)) => {
-                    let text = serde_json::to_string(&value).unwrap_or_else(|_| "{}".to_owned());
-                    json!({
-                        "content": [
-                            { "type": "text", "text": text }
-                        ],
-                        "isError": false
-                    })
-                }
-                Ok(tools::ToolSuccess::ImageAndText {
-                    png_base64,
-                    metadata,
-                }) => {
-                    let text = serde_json::to_string(&metadata).unwrap_or_else(|_| "{}".to_owned());
-                    json!({
-                        "content": [
-                            {
-                                "type": "image",
-                                "data": png_base64,
-                                "mimeType": "image/png"
-                            },
-                            {
-                                "type": "text",
-                                "text": text
-                            }
-                        ],
-                        "isError": false
-                    })
-                }
-                Err(err) => {
-                    let diag = diagnostic(err.as_ref());
-                    let hint = recovery_hint(&diag, session);
-                    let error_payload = json!({
-                        "error": err.to_string(),
-                        "diagnostic": diag,
-                        "recovery_hint": hint,
-                        "session_mode": session.session_mode(),
-                        "document_id": session.active_document_id(),
-                        "revision": session.active_revision(),
-                        "pending_tokens": session.pending_tokens(),
-                    });
-                    let text = serde_json::to_string(&error_payload)
-                        .unwrap_or_else(|_| format!("{{\"error\":{:?}}}", err.to_string()));
-                    json!({
-                        "content": [
-                            { "type": "text", "text": text }
-                        ],
-                        "isError": true
-                    })
-                }
-            };
-            Some(rpc_result(id, tool_result))
-        }
-        "resources/list" => Some(rpc_result(
-            id,
-            json!({
-                "resources": resources::definitions()
-            }),
-        )),
-        "resources/read" => {
-            let Some(uri) = req.params.get("uri").and_then(Value::as_str) else {
-                return Some(rpc_error(
-                    id,
-                    -32602,
-                    "Invalid params: resources/read requires string 'uri'",
-                ));
-            };
-            match resources::read(session, uri) {
-                Ok(content) => Some(rpc_result(
-                    id,
-                    json!({
-                        "contents": [
-                            {
-                                "uri": content.uri,
-                                "mimeType": content.mime_type,
-                                "text": content.text
-                            }
-                        ]
-                    }),
-                )),
-                Err(err) => Some(rpc_error(id, -32002, err.to_string())),
-            }
-        }
-        other => Some(rpc_error(id, -32601, format!("Method not found: {other}"))),
+fn inject_live_refresh(html: &str) -> String {
+    if let Some(pos) = html.rfind("</body>") {
+        let mut out = String::with_capacity(html.len() + LIVE_REFRESH_SNIPPET.len());
+        out.push_str(&html[..pos]);
+        out.push_str(LIVE_REFRESH_SNIPPET);
+        out.push_str(&html[pos..]);
+        out
+    } else if let Some(pos) = html.rfind("</html>") {
+        let mut out = String::with_capacity(html.len() + LIVE_REFRESH_SNIPPET.len());
+        out.push_str(&html[..pos]);
+        out.push_str(LIVE_REFRESH_SNIPPET);
+        out.push_str(&html[pos..]);
+        out
+    } else {
+        let mut out = String::with_capacity(html.len() + LIVE_REFRESH_SNIPPET.len());
+        out.push_str(html);
+        out.push_str(LIVE_REFRESH_SNIPPET);
+        out
     }
 }
 
-pub(crate) fn run(reference: bool) -> Result<()> {
-    let mut session = Box::new(Session::new(reference)?);
+fn live_preview_mesh(session: &Session) -> Result<Option<PolyMesh>> {
+    match session.session_mode() {
+        "ordinary" => {
+            let mesh = session.document.mesh();
+            if mesh.vertices.is_empty() || mesh.faces.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(mesh.clone()))
+            }
+        }
+        "asset" => {
+            let Some(asset) = &session.asset else {
+                return Ok(None);
+            };
+            let resolved = asset.resolve()?;
+            let mut combined = PolyMesh::default();
+            let mut next_vid = 1u64;
+            let mut next_eid = 1u64;
+            let mut next_fid = 1u64;
+            for instance in &resolved.instances {
+                let Some(part) = resolved.parts.get(&instance.part) else {
+                    continue;
+                };
+                let frame = &instance.frame;
+                let mut vmap = BTreeMap::new();
+                for (&old_vid, &p) in &part.mesh.vertices {
+                    let local = [
+                        p[0] - part.pivot[0],
+                        p[1] - part.pivot[1],
+                        p[2] - part.pivot[2],
+                    ];
+                    let rot = frame.rotation;
+                    let world = [
+                        rot[0][0] * local[0]
+                            + rot[0][1] * local[1]
+                            + rot[0][2] * local[2]
+                            + frame.translation[0],
+                        rot[1][0] * local[0]
+                            + rot[1][1] * local[1]
+                            + rot[1][2] * local[2]
+                            + frame.translation[1],
+                        rot[2][0] * local[0]
+                            + rot[2][1] * local[1]
+                            + rot[2][2] * local[2]
+                            + frame.translation[2],
+                    ];
+                    let new_vid = mesh_model::VertexId(next_vid);
+                    next_vid += 1;
+                    vmap.insert(old_vid, new_vid);
+                    combined.vertices.insert(new_vid, world);
+                }
+                for edge in part.mesh.edges.values() {
+                    let new_eid = mesh_model::EdgeId(next_eid);
+                    next_eid += 1;
+                    let mut cloned = edge.clone();
+                    cloned.vertices = [vmap[&edge.vertices[0]], vmap[&edge.vertices[1]]];
+                    combined.edges.insert(new_eid, cloned);
+                }
+                for face in part.mesh.faces.values() {
+                    let new_fid = mesh_model::FaceId(next_fid);
+                    next_fid += 1;
+                    let mut cloned = face.clone();
+                    cloned.vertices = face.vertices.iter().map(|v| vmap[v]).collect();
+                    combined.faces.insert(new_fid, cloned);
+                }
+            }
+            combined.next_id = next_vid.max(next_eid).max(next_fid);
+            if combined.vertices.is_empty() || combined.faces.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(combined))
+            }
+        }
+        "precise" => {
+            let Some(precise) = &session.precise else {
+                return Ok(None);
+            };
+            let precise_mesh = &precise.content().mesh;
+            if precise_mesh.vertices.is_empty() || precise_mesh.faces.is_empty() {
+                return Ok(None);
+            }
+            let mut poly = PolyMesh {
+                next_id: precise_mesh.next_id,
+                ..PolyMesh::default()
+            };
+            for (&vid, pos) in &precise_mesh.vertices {
+                poly.vertices
+                    .insert(vid, [pos[0] as f32, pos[1] as f32, pos[2] as f32]);
+            }
+            poly.edges = precise_mesh.edges.clone();
+            poly.faces = precise_mesh.faces.clone();
+            Ok(Some(poly))
+        }
+        _ => Ok(None),
+    }
+}
+
+fn temp_sibling_path(target: &Path, seq: u64) -> PathBuf {
+    let file_name = target
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("live_preview.html");
+    let tmp_name = format!(".{file_name}.{}.{seq}.tmp", std::process::id());
+    match target.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join(tmp_name),
+        _ => PathBuf::from(tmp_name),
+    }
+}
+
+struct McpServer {
+    session: Session,
+    live_preview: Option<PathBuf>,
+    last_published_rev: Option<(String, u64)>,
+    live_write_seq: u64,
+}
+
+impl McpServer {
+    fn new(reference: bool, live_preview: Option<PathBuf>) -> Result<Self> {
+        Ok(Self {
+            session: Session::new(reference)?,
+            live_preview,
+            last_published_rev: None,
+            live_write_seq: 0,
+        })
+    }
+
+    fn write_live_preview_atomic(&mut self, target: &Path) -> Result<bool> {
+        let Some(mesh) = live_preview_mesh(&self.session)? else {
+            return Ok(false);
+        };
+        if let Some(parent) = target.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        self.live_write_seq = self.live_write_seq.wrapping_add(1);
+        let tmp_path = temp_sibling_path(target, self.live_write_seq);
+        let doc_id = self.session.active_document_id();
+        let rev = self.session.active_revision();
+        let backend = self.session.backend.backend_name();
+        let materials = BTreeMap::new();
+
+        let write_result: Result<()> = (|| {
+            inspect::write_mesh_view(
+                &mesh,
+                &doc_id,
+                rev,
+                backend,
+                &tmp_path,
+                None,
+                inspect::ViewOptions {
+                    materials: &materials,
+                    compact_normals: false,
+                },
+            )?;
+            let raw_html = std::fs::read_to_string(&tmp_path)?;
+            let live_html = inject_live_refresh(&raw_html);
+            std::fs::write(&tmp_path, live_html)?;
+            std::fs::rename(&tmp_path, target)?;
+            Ok(())
+        })();
+
+        if let Err(err) = write_result {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(err);
+        }
+        Ok(true)
+    }
+
+    fn maybe_publish_live_preview(&mut self) {
+        let Some(target) = self.live_preview.clone() else {
+            return;
+        };
+        let rev_key = (
+            self.session.active_document_id(),
+            self.session.active_revision(),
+        );
+        if self.last_published_rev.as_ref() == Some(&rev_key) {
+            return;
+        }
+        match self.write_live_preview_atomic(&target) {
+            Ok(true) => {
+                self.last_published_rev = Some(rev_key);
+            }
+            Ok(false) => {}
+            Err(err) => {
+                eprintln!(
+                    "mesh-cli live preview warning ({}): {err}",
+                    target.display()
+                );
+            }
+        }
+    }
+
+    fn handle_request(&mut self, req: JsonRpcRequest, raw_line: Option<&str>) -> Option<Value> {
+        // JSON-RPC 2.0 notifications omit `id` and MUST NOT produce a response.
+        let id = req.id?;
+
+        if req.jsonrpc.as_deref() != Some("2.0") {
+            return Some(rpc_error(
+                id,
+                -32600,
+                "Invalid Request: expected jsonrpc \"2.0\"",
+            ));
+        }
+
+        match req.method.as_str() {
+            "initialize" => {
+                let version = negotiate_protocol_version(&req.params);
+                Some(rpc_result(
+                    id,
+                    json!({
+                        "protocolVersion": version,
+                        "capabilities": {
+                            "tools": { "listChanged": false },
+                            "resources": { "subscribe": false, "listChanged": false }
+                        },
+                        "serverInfo": {
+                            "name": "mesh-cli",
+                            "version": env!("CARGO_PKG_VERSION")
+                        },
+                        "instructions": "Stateful 3D geometry modeling kernel. Start with build_primitive or sketch_extrude, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit."
+                    }),
+                ))
+            }
+            "ping" => Some(rpc_result(id, json!({}))),
+            "tools/list" => Some(rpc_result(
+                id,
+                json!({
+                    "tools": tools::definitions()
+                }),
+            )),
+            "tools/call" => {
+                let Some(tool_name) = req.params.get("name").and_then(Value::as_str) else {
+                    return Some(rpc_error(
+                        id,
+                        -32602,
+                        "Invalid params: tools/call requires string 'name'",
+                    ));
+                };
+                if !tools::is_known_tool(tool_name) {
+                    return Some(rpc_error(id, -32602, format!("Unknown tool: {tool_name}")));
+                }
+                let arguments = req
+                    .params
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
+
+                let (tool_result, is_error) =
+                    match tools::call(&mut self.session, tool_name, arguments, raw_line) {
+                        Ok(tools::ToolSuccess::Json(value)) => {
+                            let text =
+                                serde_json::to_string(&value).unwrap_or_else(|_| "{}".to_owned());
+                            (
+                                json!({
+                                    "content": [
+                                        { "type": "text", "text": text }
+                                    ],
+                                    "isError": false
+                                }),
+                                false,
+                            )
+                        }
+                        Ok(tools::ToolSuccess::ImageAndText {
+                            png_base64,
+                            metadata,
+                        }) => {
+                            let text = serde_json::to_string(&metadata)
+                                .unwrap_or_else(|_| "{}".to_owned());
+                            (
+                                json!({
+                                    "content": [
+                                        {
+                                            "type": "image",
+                                            "data": png_base64,
+                                            "mimeType": "image/png"
+                                        },
+                                        {
+                                            "type": "text",
+                                            "text": text
+                                        }
+                                    ],
+                                    "isError": false
+                                }),
+                                false,
+                            )
+                        }
+                        Err(err) => {
+                            let diag = diagnostic(err.as_ref());
+                            let hint = recovery_hint(&diag, &self.session);
+                            let error_payload = json!({
+                                "error": err.to_string(),
+                                "diagnostic": diag,
+                                "recovery_hint": hint,
+                                "session_mode": self.session.session_mode(),
+                                "document_id": self.session.active_document_id(),
+                                "revision": self.session.active_revision(),
+                                "pending_tokens": self.session.pending_tokens(),
+                            });
+                            let text = serde_json::to_string(&error_payload)
+                                .unwrap_or_else(|_| format!("{{\"error\":{:?}}}", err.to_string()));
+                            (
+                                json!({
+                                    "content": [
+                                        { "type": "text", "text": text }
+                                    ],
+                                    "isError": true
+                                }),
+                                true,
+                            )
+                        }
+                    };
+                if !is_error {
+                    self.maybe_publish_live_preview();
+                }
+                Some(rpc_result(id, tool_result))
+            }
+            "resources/list" => Some(rpc_result(
+                id,
+                json!({
+                    "resources": resources::definitions()
+                }),
+            )),
+            "resources/read" => {
+                let Some(uri) = req.params.get("uri").and_then(Value::as_str) else {
+                    return Some(rpc_error(
+                        id,
+                        -32602,
+                        "Invalid params: resources/read requires string 'uri'",
+                    ));
+                };
+                match resources::read(&mut self.session, uri) {
+                    Ok(content) => Some(rpc_result(
+                        id,
+                        json!({
+                            "contents": [
+                                {
+                                    "uri": content.uri,
+                                    "mimeType": content.mime_type,
+                                    "text": content.text
+                                }
+                            ]
+                        }),
+                    )),
+                    Err(err) => Some(rpc_error(id, -32002, err.to_string())),
+                }
+            }
+            other => Some(rpc_error(id, -32601, format!("Method not found: {other}"))),
+        }
+    }
+}
+
+pub(crate) fn run(reference: bool, live_preview: Option<PathBuf>) -> Result<()> {
+    let mut server = Box::new(McpServer::new(reference, live_preview)?);
     let stdin = io::stdin();
     let mut input = stdin.lock();
     let stdout = io::stdout();
@@ -261,7 +496,7 @@ pub(crate) fn run(reference: bool) -> Result<()> {
         } else {
             let raw_str = std::str::from_utf8(&line).ok();
             match serde_json::from_slice::<JsonRpcRequest>(&line) {
-                Ok(req) => handle_request(&mut session, req, raw_str),
+                Ok(req) => server.handle_request(req, raw_str),
                 Err(err) => Some(rpc_error(
                     Value::Null,
                     -32700,
@@ -276,4 +511,53 @@ pub(crate) fn run(reference: bool) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_preview_writes_html_with_auto_refresh_toggle_on_box_creation() {
+        let path = std::env::temp_dir().join(format!(
+            "mesh-cli-live-preview-test-{}.html",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+
+        let mut server = McpServer::new(true, Some(path.clone())).expect("mcp server");
+        let req = JsonRpcRequest {
+            jsonrpc: Some("2.0".into()),
+            id: Some(json!(1)),
+            method: "tools/call".into(),
+            params: json!({
+                "name": "build_primitive",
+                "arguments": {
+                    "kind": "box",
+                    "size": [2.0, 2.0, 2.0]
+                }
+            }),
+        };
+        let resp = server.handle_request(req, None).expect("json-rpc response");
+        assert_eq!(resp["result"]["isError"], json!(false));
+        assert!(
+            path.exists(),
+            "expected live preview HTML file to be written"
+        );
+
+        let html = std::fs::read_to_string(&path).expect("read live preview HTML");
+        let _ = std::fs::remove_file(&path);
+
+        assert!(html.contains(r#"id="mesh-data">"#));
+        assert!(html.contains("Auto-refresh: ON"));
+        assert!(html.contains(r#"id="live-refresh-toggle""#));
+        assert!(html.contains("location.reload()"));
+        assert_eq!(
+            server.last_published_rev,
+            Some((
+                server.session.active_document_id(),
+                server.session.active_revision()
+            ))
+        );
+    }
 }
