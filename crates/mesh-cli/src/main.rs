@@ -86,6 +86,25 @@ impl Executor for Backend {
             }
         }
     }
+    fn accepts_reference_output(&self) -> bool {
+        matches!(self, Self::Reference)
+    }
+    fn execute_planned(
+        &mut self,
+        plan: &OperationPlan,
+        reference_output: Option<PolyMesh>,
+    ) -> std::result::Result<PolyMesh, mesh_document::ExecutionFailure> {
+        match self {
+            Self::Reference => {
+                if let Some(mesh) = reference_output {
+                    Ok(mesh)
+                } else {
+                    self.execute_detailed(plan)
+                }
+            }
+            Self::Gpu(_) => self.execute_detailed(plan),
+        }
+    }
 }
 pub(crate) enum PendingEntry {
     Owned(PreparedTransaction),
@@ -213,6 +232,12 @@ impl Session {
             return Err(mesh_document::DocumentError::Stale.into());
         }
         Ok(())
+    }
+    fn with_validated_mesh_reuse<T>(&self, f: impl FnOnce() -> Result<T>) -> Result<T> {
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            mesh_model::spatial::remember_validated_mesh(self.document.mesh());
+            f()
+        })
     }
     fn request_guard(&self, expected: u64, id: &str, commands: &[DocumentCommand]) -> Result<()> {
         if expected == self.document.revision() {
@@ -735,11 +760,13 @@ impl Session {
                 options,
             } => {
                 self.guard(expected_revision)?;
-                let report = mesh_model::quality::inspect(
-                    self.document.mesh(),
-                    reference.as_ref(),
-                    &options,
-                )?;
+                let report = self.with_validated_mesh_reuse(|| {
+                    Ok(mesh_model::quality::inspect(
+                        self.document.mesh(),
+                        reference.as_ref(),
+                        &options,
+                    )?)
+                })?;
                 json!({"report":report,"document_id":self.document.id(),"revision":self.document.revision(),"executor":"cpu_diagnostic","read_only":true,"published":false})
             }
             Request::InspectAttributePreservation {
@@ -753,20 +780,25 @@ impl Session {
                 if candidate.is_some() && token.is_some() {
                     return Err("candidate and token are mutually exclusive".into());
                 }
-                let (candidate_mesh, candidate_scope) = if let Some(token) = &token {
+                let (candidate_mesh, candidate_scope, prevalidated) = if let Some(token) = &token {
                     let pending = self.pending.get(token).ok_or("unknown preview token")?;
                     self.guard(pending.base_revision())?;
-                    (&pending.preview().mesh, "prepared")
+                    (&pending.preview().mesh, "prepared", true)
                 } else if let Some(candidate) = &candidate {
-                    (candidate, "provided")
+                    (candidate, "provided", false)
                 } else {
-                    (self.document.mesh(), "current_document")
+                    (self.document.mesh(), "current_document", true)
                 };
-                let report = mesh_model::attribute_preservation::inspect(
-                    &reference,
-                    candidate_mesh,
-                    &options,
-                )?;
+                let report = mesh_model::spatial::with_intersection_audit_reuse(|| {
+                    if prevalidated {
+                        mesh_model::spatial::remember_validated_mesh(candidate_mesh);
+                    }
+                    mesh_model::attribute_preservation::inspect(
+                        &reference,
+                        candidate_mesh,
+                        &options,
+                    )
+                })?;
                 json!({"report":report,"document_id":self.document.id(),"revision":self.document.revision(),"candidate_scope":candidate_scope,"token":token,"executor":"cpu_diagnostic","read_only":true,"published":false})
             }
             Request::History {} => {
@@ -882,11 +914,17 @@ impl Session {
                 inspect::document(&self.document)?
             }
             Request::Save { path } => {
-                self.document.save(&path)?;
+                self.with_validated_mesh_reuse(|| {
+                    self.document.save(&path)?;
+                    Ok(())
+                })?;
                 json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision()})
             }
             Request::SaveCompact { path } => {
-                self.document.save_compact(&path)?;
+                self.with_validated_mesh_reuse(|| {
+                    self.document.save_compact(&path)?;
+                    Ok(())
+                })?;
                 json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision(),"encoding":"compact_json","history_policy":"full","historical_replay_retained":true})
             }
             Request::SaveWithDimensionTarget {
@@ -895,8 +933,11 @@ impl Session {
                 target,
             } => {
                 self.guard(expected_revision)?;
-                self.document
-                    .save_with_dimension_target(&path, expected_revision, target)?;
+                self.with_validated_mesh_reuse(|| {
+                    self.document
+                        .save_with_dimension_target(&path, expected_revision, target)?;
+                    Ok(())
+                })?;
                 json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision(),"encoding":"compact_json","history_policy":"full","historical_replay_retained":true})
             }
             Request::ReadDimensionTarget {} => {
@@ -904,11 +945,13 @@ impl Session {
                 json!({"document_id":self.document.id(),"revision":self.document.revision(),"target_revision":attachment.map(|v|v.revision),"target":attachment.map(|v|&v.target)})
             }
             Request::SaveCurrent { path } => {
-                let report = self.document.save_current(&path)?;
+                let report =
+                    self.with_validated_mesh_reuse(|| Ok(self.document.save_current(&path)?))?;
                 json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision(),"report":report})
             }
             Request::SaveBinary { path } => {
-                let report = self.document.save_binary(&path)?;
+                let report =
+                    self.with_validated_mesh_reuse(|| Ok(self.document.save_binary(&path)?))?;
                 json!({"saved":path,"document_id":report.document_id,"revision":report.revision,"encoding":"binary_v1","bytes":report.bytes,"unique_meshes":report.unique_meshes,"report":report})
             }
             Request::Load {
@@ -1023,7 +1066,10 @@ impl Session {
                     self.document.content()
                 };
                 let faces = content.resolve_faces(&selection)?;
-                let report = mesh_model::game::uv_quality::assess(&content.mesh, &faces, &options)?;
+                let report = mesh_model::spatial::with_intersection_audit_reuse(|| {
+                    mesh_model::spatial::remember_validated_mesh(&content.mesh);
+                    mesh_model::game::uv_quality::assess(&content.mesh, &faces, &options)
+                })?;
                 serde_json::to_value(agent_api::UvQualityResponse {
                     backend: "cpu-uv-quality".into(),
                     document_id: self.document.id().into(),
@@ -1107,10 +1153,13 @@ impl Session {
                 json!({"hit":mesh_model::collision::ray_cast(&output,origin,direction)?})
             }
             Request::ExportGlb { path, options } => {
-                std::fs::write(
-                    &path,
-                    mesh_model::game::export::glb(self.document.mesh(), &options)?,
-                )?;
+                let bytes = self.with_validated_mesh_reuse(|| {
+                    Ok(mesh_model::game::export::glb(
+                        self.document.mesh(),
+                        &options,
+                    )?)
+                })?;
+                std::fs::write(&path, bytes)?;
                 json!({"path":path,"format":"glb"})
             }
             Request::GetMesh {} => json!({"mesh":self.document.mesh()}),
@@ -1223,7 +1272,17 @@ impl Session {
                 method,
                 max_error,
             } => {
-                json!({"backend":"cpu-asset-derivation", "document_id":self.document.id(), "revision":self.document.revision(), "report":mesh_model::game::derived::inspect_lod_feasibility_with_max_error(self.document.mesh(), &targets, method, max_error)?})
+                let report = self.with_validated_mesh_reuse(|| {
+                    Ok(
+                        mesh_model::game::derived::inspect_lod_feasibility_with_max_error(
+                            self.document.mesh(),
+                            &targets,
+                            method,
+                            max_error,
+                        )?,
+                    )
+                })?;
+                json!({"backend":"cpu-asset-derivation", "document_id":self.document.id(), "revision":self.document.revision(), "report":report})
             }
             Request::GenerateLods {
                 targets,
@@ -1267,13 +1326,15 @@ impl Session {
                 units,
                 metres_per_model_unit,
             } => {
-                inspect::write_obj_with_options(
-                    self.document.mesh(),
-                    &path,
-                    triangulated,
-                    units,
-                    metres_per_model_unit,
-                )?;
+                self.with_validated_mesh_reuse(|| {
+                    inspect::write_obj_with_options(
+                        self.document.mesh(),
+                        &path,
+                        triangulated,
+                        units,
+                        metres_per_model_unit,
+                    )
+                })?;
                 if !triangulated && matches!(units, protocol::ObjUnits::Model) {
                     json!({"exported":path,"revision":self.document.revision()})
                 } else {

@@ -4,7 +4,8 @@ use super::*;
 use num_bigint::BigInt;
 use num_rational::BigRational as R;
 use num_traits::{One, Signed, ToPrimitive, Zero};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 mod attributed;
 pub const MAX_INPUT_TRIANGLES: usize = 256;
 pub const MAX_SOURCE_TRIANGLES: usize = 2048;
@@ -27,15 +28,110 @@ enum Origin {
     Source(FaceId),
     Operand(FaceId),
 }
+/// Legacy rational vertex used exclusively at the `attributed::Charts` boundary.
 #[derive(Clone)]
 struct V {
     p: [R; 3],
+    #[allow(dead_code)]
     uv: [R; 2],
+}
+/// Legacy rational polygon used exclusively at the `attributed::Charts` boundary.
+#[derive(Clone)]
+struct Polygon {
+    v: Vec<V>,
+    origin: Origin,
+}
+impl Polygon {
+    #[allow(dead_code)]
+    fn new(
+        v: Vec<V>,
+        _plane: Plane,
+        origin: Origin,
+        _material: u32,
+        _shading: FaceShading,
+    ) -> Self {
+        Self { v, origin }
+    }
+}
+/// Canonical reduced exact 3D position in `unit_shift_p` dyadic units.
+/// Invariants:
+/// - `d > 0`
+/// - `gcd(d, |p[0]|, |p[1]|, |p[2]|) == 1`
+/// - `Big` is used iff at least one of `p[0..3]` or `d` does not fit in `i128`.
+///
+/// Therefore derived `Eq` and `Hash` are exact mathematical equality with zero multiplications.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum ExactPoint {
+    I128 { p: [i128; 3], d: i128 },
+    Big { p: [BigInt; 3], d: BigInt },
+}
+/// Homogeneous exact vertex coordinates in `(unit_shift_p, unit_shift_uv)` dyadic units.
+/// Invariant: `d > 0`, reduced by common trailing zeros and `gcd(d, p[0..3], uv[0..2])`.
+#[derive(Clone)]
+enum ExactCoord {
+    I128 {
+        p: [i128; 3],
+        uv: [i128; 2],
+        d: i128,
+    },
+    Big {
+        p: [BigInt; 3],
+        uv: [BigInt; 2],
+        d: BigInt,
+    },
+}
+#[derive(Clone)]
+struct FastV {
+    coord: ExactCoord,
+    approx_f64: Option<[f64; 3]>,
+    exact_f64: bool,
+}
+#[derive(Clone)]
+enum SignedNumer {
+    I128(i128),
+    Big(BigInt),
+}
+impl SignedNumer {
+    fn is_zero(&self) -> bool {
+        match self {
+            Self::I128(v) => *v == 0,
+            Self::Big(v) => v.is_zero(),
+        }
+    }
+    fn sign_type(&self) -> u8 {
+        match self {
+            Self::I128(v) => {
+                if *v > 0 {
+                    1
+                } else if *v < 0 {
+                    2
+                } else {
+                    0
+                }
+            }
+            Self::Big(v) => {
+                if v.is_positive() {
+                    1
+                } else if v.is_negative() {
+                    2
+                } else {
+                    0
+                }
+            }
+        }
+    }
+    fn to_bigint(&self) -> BigInt {
+        match self {
+            Self::I128(v) => BigInt::from(*v),
+            Self::Big(v) => v.clone(),
+        }
+    }
 }
 #[derive(Clone)]
 struct Plane {
     n: [BigInt; 3],
     w: BigInt,
+    i128_plane: Option<([i128; 3], i128)>,
     n_f64: [f64; 3],
     w_f64: f64,
     approx_ok: bool,
@@ -46,19 +142,20 @@ struct Bounds64 {
     hi: [f64; 3],
 }
 #[derive(Clone)]
-struct Polygon {
-    v: Vec<V>,
+struct FastPolygon {
+    v: Vec<FastV>,
     plane: Plane,
     bounds: Option<Bounds64>,
     origin: Origin,
     material: u32,
     shading: FaceShading,
+    coplanar_hit: bool,
 }
 #[derive(Default)]
 struct Node {
     plane: Option<Plane>,
     depth: usize,
-    polygons: Vec<Polygon>,
+    polygons: Vec<FastPolygon>,
     front: Option<Box<Node>>,
     back: Option<Box<Node>>,
 }
@@ -73,7 +170,7 @@ struct SolidBsp {
 }
 struct Cluster {
     bounds: Option<Bounds64>,
-    polygons: Vec<Polygon>,
+    polygons: Vec<FastPolygon>,
 }
 struct Budget {
     limit: usize,
@@ -81,6 +178,7 @@ struct Budget {
     work: usize,
     fragments: usize,
 }
+type WorkerResult<T> = (Result<T, ModelError>, usize, usize);
 impl Budget {
     fn tick(&mut self) -> Result<(), ModelError> {
         self.work += 1;
@@ -89,6 +187,87 @@ impl Budget {
         }
         Ok(())
     }
+    fn fork(&self) -> Self {
+        Self {
+            limit: self.limit,
+            depth_limit: self.depth_limit,
+            work: self.work,
+            fragments: self.fragments,
+        }
+    }
+    fn merge_worker<T>(
+        &mut self,
+        (res, d_work, d_frags): WorkerResult<T>,
+    ) -> Result<T, ModelError> {
+        self.work = self.work.saturating_add(d_work);
+        self.fragments = self.fragments.saturating_add(d_frags);
+        let val = res?;
+        if self.work > self.limit {
+            return Err(unsupported("Boolean exact clipping work budget exceeded"));
+        }
+        if self.fragments > 8192 {
+            return Err(unsupported("Boolean exceeds 8192 intermediate fragments"));
+        }
+        Ok(val)
+    }
+}
+fn max_workers() -> usize {
+    static WORKERS: OnceLock<usize> = OnceLock::new();
+    *WORKERS.get_or_init(|| {
+        std::thread::available_parallelism()
+            .map(|n| n.get().min(8))
+            .unwrap_or(1)
+    })
+}
+fn common_dyadic_shift32<'a>(values: impl Iterator<Item = &'a f32>) -> u32 {
+    values
+        .filter(|&&value| value != 0. && value.is_finite())
+        .map(|value| ((value.to_bits() >> 23) & 255).saturating_sub(1))
+        .min()
+        .unwrap_or(0)
+}
+fn scaled_dyadic32_i128(value: f32, unit_shift: u32) -> Option<i128> {
+    if value == 0. {
+        return Some(0);
+    }
+    let bits = value.to_bits();
+    let exponent = (bits >> 23) & 255;
+    let eff_exp = exponent.saturating_sub(1);
+    let shift = eff_exp.checked_sub(unit_shift)?;
+    if shift > 103 {
+        return None;
+    }
+    let fraction = bits & 0x7fffff;
+    let mantissa = if exponent == 0 {
+        fraction
+    } else {
+        fraction | 0x800000
+    };
+    let integer = (mantissa as i128) << shift;
+    Some(if bits >> 31 != 0 { -integer } else { integer })
+}
+fn try_scaled_dyadic32_big(value: f32, unit_shift: u32) -> Option<BigInt> {
+    if value == 0. {
+        return Some(BigInt::zero());
+    }
+    if !value.is_finite() {
+        return None;
+    }
+    let bits = value.to_bits();
+    let exponent = (bits >> 23) & 255;
+    let eff_exp = exponent.saturating_sub(1);
+    let shift = eff_exp.checked_sub(unit_shift)?;
+    let fraction = bits & 0x7fffff;
+    let mantissa = if exponent == 0 {
+        fraction
+    } else {
+        fraction | 0x800000
+    };
+    let integer = BigInt::from(mantissa) << (shift as usize);
+    Some(if bits >> 31 != 0 { -integer } else { integer })
+}
+fn scaled_dyadic32_big(value: f32, unit_shift: u32) -> BigInt {
+    try_scaled_dyadic32_big(value, unit_shift).expect("value exponent >= unit_shift")
 }
 pub(crate) fn integer(v: f32) -> BigInt {
     let b = v.to_bits();
@@ -104,16 +283,74 @@ pub(crate) fn integer(v: f32) -> BigInt {
 fn rational(v: f32) -> R {
     R::from_integer(integer(v))
 }
-fn scaled_bigint(n: &BigInt) -> (f64, i64) {
-    let bits = n.bits();
+fn scaled_i128(n: i128) -> (f64, i64) {
+    if n == 0 {
+        return (0.0, 0);
+    }
+    let mag = n.unsigned_abs();
+    let bits = 128 - mag.leading_zeros();
     let shift = bits.saturating_sub(53);
-    let top = (n >> shift as usize).to_i64().unwrap() as f64;
+    // Rust i128 arithmetic right shift matches BigInt floor right shift exactly.
+    let top = (n >> shift) as i64 as f64;
     (top, shift as i64)
 }
-fn rounded(v: &R) -> Result<f32, ModelError> {
-    let (a, ea) = scaled_bigint(v.numer());
-    let (b, eb) = scaled_bigint(v.denom());
-    let p = ((a / b) * 2f64.powi((ea - eb - 149) as i32)) as f32;
+/// Zero-allocation extraction of top 53+ bits of `n` matching `(n >> shift).to_i64()`
+/// with exact negative arithmetic floor-shift semantics.
+fn scaled_bigint(n: &BigInt) -> (f64, i64) {
+    if n.is_zero() {
+        return (0.0, 0);
+    }
+    let bits = n.bits();
+    let shift = bits.saturating_sub(53);
+    let neg = n.is_negative();
+    let word_shift = (shift / 64) as usize;
+    let bit_shift = (shift % 64) as u32;
+    let mut digits = n.iter_u64_digits();
+    let len = digits.len();
+    let mut has_lower = false;
+    if neg && shift > 0 {
+        for _ in 0..word_shift {
+            if digits.next().unwrap_or(0) != 0 {
+                has_lower = true;
+            }
+        }
+    } else if word_shift > 0 {
+        digits.nth(word_shift - 1);
+    }
+    let lo = digits.next().unwrap_or(0);
+    let hi = if bit_shift > 0 && word_shift + 1 < len {
+        digits.next().unwrap_or(0)
+    } else {
+        0
+    };
+    if neg && bit_shift > 0 && (lo & ((1u64 << bit_shift) - 1)) != 0 {
+        has_lower = true;
+    }
+    let mag_top = if bit_shift == 0 {
+        lo
+    } else {
+        (lo >> bit_shift) | (hi << (64 - bit_shift))
+    };
+    let top_i64 = if neg {
+        let adj = mag_top + u64::from(has_lower);
+        -(adj as i64)
+    } else {
+        mag_top as i64
+    };
+    (top_i64 as f64, shift as i64)
+}
+fn rounded_from_scaled(
+    a: f64,
+    ea: i64,
+    b: f64,
+    eb: i64,
+    unit_shift: u32,
+) -> Result<f32, ModelError> {
+    if a == 0.0 {
+        return Ok(0.0);
+    }
+    let exp = (ea - eb + i64::from(unit_shift) - 149).clamp(-2000, 2000) as i32;
+    let p = ((a / b) * 2f64.powi(exp)) as f32;
     if !p.is_finite() {
         return Err(unsupported(
             "Boolean rational output is outside finite f32 coordinates",
@@ -121,76 +358,826 @@ fn rounded(v: &R) -> Result<f32, ModelError> {
     }
     Ok(if p == 0. { 0. } else { p })
 }
-/// Conservative outward-padded f64 interval [lo, hi] guaranteed to enclose `r`.
-/// Returns `None` if `r` cannot be safely bounded in finite f64.
-fn rational_bounds_f64(r: &R) -> Option<(f64, f64)> {
-    if r.is_zero() {
-        return Some((0.0, 0.0));
+fn rounded(v: &R) -> Result<f32, ModelError> {
+    let (a, ea) = scaled_bigint(v.numer());
+    let (b, eb) = scaled_bigint(v.denom());
+    rounded_from_scaled(a, ea, b, eb, 0)
+}
+fn rounded_shifted_i128(n: i128, d: i128, unit_shift: u32) -> Result<f32, ModelError> {
+    if n == 0 {
+        return Ok(0.0);
     }
-    let n = r.numer();
-    let d = r.denom();
+    let (a, ea) = scaled_i128(n);
+    let (b, eb) = scaled_i128(d);
+    rounded_from_scaled(a, ea, b, eb, unit_shift)
+}
+fn rounded_shifted_big(n: &BigInt, d: &BigInt, unit_shift: u32) -> Result<f32, ModelError> {
+    if n.is_zero() {
+        return Ok(0.0);
+    }
+    let (a, ea) = scaled_bigint(n);
+    let (b, eb) = scaled_bigint(d);
+    rounded_from_scaled(a, ea, b, eb, unit_shift)
+}
+fn gcd_u64(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        let r = a % b;
+        a = b;
+        b = r;
+    }
+    a
+}
+fn gcd_u128(mut a: u128, mut b: u128) -> u128 {
+    if a == 0 {
+        return b;
+    }
+    if b == 0 {
+        return a;
+    }
+    let shift = (a | b).trailing_zeros();
+    a >>= a.trailing_zeros();
+    loop {
+        b >>= b.trailing_zeros();
+        if a > b {
+            std::mem::swap(&mut a, &mut b);
+        }
+        if b <= u64::MAX as u128 {
+            return (gcd_u64(a as u64, b as u64) as u128) << shift;
+        }
+        b -= a;
+        if b == 0 {
+            return a << shift;
+        }
+    }
+}
+fn gcd_bigint(a: &BigInt, b: &BigInt) -> BigInt {
+    if a.is_zero() {
+        return b.abs();
+    }
+    if b.is_zero() {
+        return a.abs();
+    }
+    let x = a.abs();
+    let y = b.abs();
+    if let (Some(xu), Some(yu)) = (x.to_u128(), y.to_u128()) {
+        return BigInt::from(gcd_u128(xu, yu));
+    }
+    let r = R::new(x, y.clone());
+    if r.denom() == &y {
+        BigInt::one()
+    } else {
+        y / r.denom()
+    }
+}
+fn bigint_ratio_approx_f64(n: &BigInt, d: &BigInt) -> Option<f64> {
+    if n.is_zero() {
+        return Some(0.0);
+    }
     if d.is_one() {
-        let sig_bits = n.bits().saturating_sub(n.trailing_zeros().unwrap_or(0));
-        if sig_bits <= 53 {
-            let f = n.to_f64()?;
-            return f.is_finite().then_some((f, f));
-        }
         let f = n.to_f64()?;
-        if f.is_finite() {
-            let pad = 4.0 * f64::EPSILON * f.abs();
-            let lo = f - pad;
-            let hi = f + pad;
-            if lo.is_finite() && hi.is_finite() {
-                return Some((lo, hi));
-            }
-        }
-        return None;
+        return f.is_finite().then_some(f);
     }
     if n.bits() <= 1000 && d.bits() <= 1000 {
         let nf = n.to_f64()?;
         let df = d.to_f64()?;
         let q = nf / df;
-        if q.is_finite() && q.is_normal() {
-            let pad = 8.0 * f64::EPSILON * q.abs();
-            let lo = q - pad;
-            let hi = q + pad;
-            if lo.is_finite() && hi.is_finite() {
-                return Some((lo, hi));
-            }
-        }
-        return None;
+        return (q.is_finite() && (q == 0.0 || q.is_normal())).then_some(q);
     }
     let (a, ea) = scaled_bigint(n);
     let (b, eb) = scaled_bigint(d);
     let exp = ea - eb;
     if (-900..=900).contains(&exp) {
         let q = (a / b) * 2f64.powi(exp as i32);
-        if q.is_finite() && q.is_normal() {
-            let pad = 16.0 * f64::EPSILON * q.abs();
-            let lo = q - pad;
-            let hi = q + pad;
-            if lo.is_finite() && hi.is_finite() {
-                return Some((lo, hi));
-            }
+        if q.is_finite() && (q == 0.0 || q.is_normal()) {
+            return Some(q);
         }
     }
     None
 }
-impl Bounds64 {
-    fn from_point(p: &[R; 3]) -> Option<Self> {
-        let (lx, hx) = rational_bounds_f64(&p[0])?;
-        let (ly, hy) = rational_bounds_f64(&p[1])?;
-        let (lz, hz) = rational_bounds_f64(&p[2])?;
-        Some(Self {
-            lo: [lx, ly, lz],
-            hi: [hx, hy, hz],
-        })
+#[cfg(test)]
+fn rational_approx_f64(r: &R) -> Option<f64> {
+    bigint_ratio_approx_f64(r.numer(), r.denom())
+}
+impl ExactPoint {
+    fn from_i128(mut p: [i128; 3], mut d: i128) -> Self {
+        debug_assert!(d != 0);
+        if d < 0 {
+            if let (Some(dn), Some(p0), Some(p1), Some(p2)) = (
+                d.checked_neg(),
+                p[0].checked_neg(),
+                p[1].checked_neg(),
+                p[2].checked_neg(),
+            ) {
+                d = dn;
+                p = [p0, p1, p2];
+            } else {
+                return Self::from_big(p.map(BigInt::from), BigInt::from(d));
+            }
+        }
+        let all_or = (d as u128) | (p[0] as u128) | (p[1] as u128) | (p[2] as u128);
+        let tz = all_or.trailing_zeros();
+        if tz > 0 {
+            d >>= tz;
+            p[0] >>= tz;
+            p[1] >>= tz;
+            p[2] >>= tz;
+        }
+        if d > 1 {
+            let mut g = d as u128;
+            for &val in &p {
+                if g == 1 {
+                    break;
+                }
+                let a = val.unsigned_abs();
+                if a != 0 {
+                    g = gcd_u128(g, a);
+                }
+            }
+            if g > 1 {
+                let gi = g as i128;
+                d /= gi;
+                p[0] /= gi;
+                p[1] /= gi;
+                p[2] /= gi;
+            }
+        }
+        Self::I128 { p, d }
     }
-    fn from_vertices(vs: &[V]) -> Option<Self> {
+    fn from_big(mut p: [BigInt; 3], mut d: BigInt) -> Self {
+        debug_assert!(!d.is_zero());
+        if d.is_negative() {
+            d = -d;
+            for c in &mut p {
+                *c = -std::mem::take(c);
+            }
+        }
+        let mut min_tz = d.trailing_zeros().unwrap_or(0);
+        if min_tz > 0 {
+            for c in &p {
+                if let Some(tz) = c.trailing_zeros() {
+                    min_tz = min_tz.min(tz);
+                    if min_tz == 0 {
+                        break;
+                    }
+                }
+            }
+            if min_tz > 0 {
+                let shift = min_tz as usize;
+                d >>= shift;
+                for c in &mut p {
+                    *c >>= shift;
+                }
+            }
+        }
+        if !d.is_one() {
+            let mut g = d.clone();
+            for c in &p {
+                if g.is_one() {
+                    break;
+                }
+                if !c.is_zero() {
+                    g = gcd_bigint(&g, c);
+                }
+            }
+            if !g.is_one() {
+                d /= &g;
+                for c in &mut p {
+                    *c /= &g;
+                }
+            }
+        }
+        if let (Some(di), Some(p0), Some(p1), Some(p2)) =
+            (d.to_i128(), p[0].to_i128(), p[1].to_i128(), p[2].to_i128())
+        {
+            Self::I128 {
+                p: [p0, p1, p2],
+                d: di,
+            }
+        } else {
+            Self::Big { p, d }
+        }
+    }
+    fn from_f32(pos: [f32; 3], unit_shift_p: u32) -> Self {
+        if let (Some(x), Some(y), Some(z)) = (
+            scaled_dyadic32_i128(pos[0], unit_shift_p),
+            scaled_dyadic32_i128(pos[1], unit_shift_p),
+            scaled_dyadic32_i128(pos[2], unit_shift_p),
+        ) {
+            Self::I128 { p: [x, y, z], d: 1 }
+        } else {
+            Self::Big {
+                p: pos.map(|v| scaled_dyadic32_big(v, unit_shift_p)),
+                d: BigInt::one(),
+            }
+        }
+    }
+    fn approx_f64(&self) -> (Option<[f64; 3]>, bool) {
+        match self {
+            Self::I128 { p, d } => {
+                if *d == 1 {
+                    let f = [p[0] as f64, p[1] as f64, p[2] as f64];
+                    let exact = p.iter().all(|&x| {
+                        if x == 0 {
+                            true
+                        } else {
+                            let m = x.unsigned_abs();
+                            (128 - m.leading_zeros() - m.trailing_zeros()) <= 53
+                        }
+                    });
+                    (Some(f), exact)
+                } else {
+                    let df = *d as f64;
+                    let mut out = [0.0f64; 3];
+                    for k in 0..3 {
+                        if p[k] != 0 {
+                            let q = (p[k] as f64) / df;
+                            if !(q.is_finite() && q.is_normal()) {
+                                return (None, false);
+                            }
+                            out[k] = q;
+                        }
+                    }
+                    (Some(out), false)
+                }
+            }
+            Self::Big { p, d } => {
+                if d.is_one() {
+                    let mut out = [0.0f64; 3];
+                    for k in 0..3 {
+                        let Some(f) = p[k].to_f64() else {
+                            return (None, false);
+                        };
+                        if !f.is_finite() {
+                            return (None, false);
+                        }
+                        out[k] = f;
+                    }
+                    let exact = p.iter().all(|x| {
+                        x.is_zero()
+                            || x.bits().saturating_sub(x.trailing_zeros().unwrap_or(0)) <= 53
+                    });
+                    (Some(out), exact)
+                } else {
+                    let mut out = [0.0f64; 3];
+                    for k in 0..3 {
+                        let Some(q) = bigint_ratio_approx_f64(&p[k], d) else {
+                            return (None, false);
+                        };
+                        out[k] = q;
+                    }
+                    (Some(out), false)
+                }
+            }
+        }
+    }
+    fn rounded(&self, unit_shift_p: u32) -> Result<[f32; 3], ModelError> {
+        match self {
+            Self::I128 { p, d } => Ok([
+                rounded_shifted_i128(p[0], *d, unit_shift_p)?,
+                rounded_shifted_i128(p[1], *d, unit_shift_p)?,
+                rounded_shifted_i128(p[2], *d, unit_shift_p)?,
+            ]),
+            Self::Big { p, d } => Ok([
+                rounded_shifted_big(&p[0], d, unit_shift_p)?,
+                rounded_shifted_big(&p[1], d, unit_shift_p)?,
+                rounded_shifted_big(&p[2], d, unit_shift_p)?,
+            ]),
+        }
+    }
+}
+fn cmp_exact_point(a: &ExactPoint, b: &ExactPoint) -> std::cmp::Ordering {
+    match (a, b) {
+        (ExactPoint::I128 { p: pa, d: da }, ExactPoint::I128 { p: pb, d: db }) => {
+            if da == db {
+                return pa.cmp(pb);
+            }
+            for k in 0..3 {
+                let ord = if let (Some(lhs), Some(rhs)) =
+                    (pa[k].checked_mul(*db), pb[k].checked_mul(*da))
+                {
+                    lhs.cmp(&rhs)
+                } else {
+                    (BigInt::from(pa[k]) * BigInt::from(*db))
+                        .cmp(&(BigInt::from(pb[k]) * BigInt::from(*da)))
+                };
+                if ord != std::cmp::Ordering::Equal {
+                    return ord;
+                }
+            }
+            std::cmp::Ordering::Equal
+        }
+        _ => {
+            let (pa, da) = match a {
+                ExactPoint::I128 { p, d } => (p.map(BigInt::from), BigInt::from(*d)),
+                ExactPoint::Big { p, d } => (p.clone(), d.clone()),
+            };
+            let (pb, db) = match b {
+                ExactPoint::I128 { p, d } => (p.map(BigInt::from), BigInt::from(*d)),
+                ExactPoint::Big { p, d } => (p.clone(), d.clone()),
+            };
+            for k in 0..3 {
+                let ord = (&pa[k] * &db).cmp(&(&pb[k] * &da));
+                if ord != std::cmp::Ordering::Equal {
+                    return ord;
+                }
+            }
+            std::cmp::Ordering::Equal
+        }
+    }
+}
+fn cmp_exact_point_with_approx(
+    a: &ExactPoint,
+    af: Option<[f64; 3]>,
+    b: &ExactPoint,
+    bf: Option<[f64; 3]>,
+) -> std::cmp::Ordering {
+    if let (Some(af), Some(bf)) = (af, bf) {
+        for k in 0..3 {
+            let pad = 32.0 * f64::EPSILON * af[k].abs().max(bf[k].abs()) + 32.0 * f64::MIN_POSITIVE;
+            if af[k] + pad < bf[k] {
+                return std::cmp::Ordering::Less;
+            }
+            if af[k] > bf[k] + pad {
+                return std::cmp::Ordering::Greater;
+            }
+            // Fall back to exact on axis k when intervals overlap.
+            let ord = match (a, b) {
+                (ExactPoint::I128 { p: pa, d: da }, ExactPoint::I128 { p: pb, d: db }) => {
+                    if da == db {
+                        pa[k].cmp(&pb[k])
+                    } else if let (Some(lhs), Some(rhs)) =
+                        (pa[k].checked_mul(*db), pb[k].checked_mul(*da))
+                    {
+                        lhs.cmp(&rhs)
+                    } else {
+                        (BigInt::from(pa[k]) * BigInt::from(*db))
+                            .cmp(&(BigInt::from(pb[k]) * BigInt::from(*da)))
+                    }
+                }
+                _ => return cmp_exact_point(a, b),
+            };
+            if ord != std::cmp::Ordering::Equal {
+                return ord;
+            }
+        }
+        return std::cmp::Ordering::Equal;
+    }
+    cmp_exact_point(a, b)
+}
+impl ExactCoord {
+    fn from_i128(mut p: [i128; 3], mut uv: [i128; 2], mut d: i128) -> Self {
+        debug_assert!(d != 0);
+        if d < 0 {
+            if let (Some(dn), Some(p0), Some(p1), Some(p2), Some(u0), Some(u1)) = (
+                d.checked_neg(),
+                p[0].checked_neg(),
+                p[1].checked_neg(),
+                p[2].checked_neg(),
+                uv[0].checked_neg(),
+                uv[1].checked_neg(),
+            ) {
+                d = dn;
+                p = [p0, p1, p2];
+                uv = [u0, u1];
+            } else {
+                return Self::from_big(p.map(BigInt::from), uv.map(BigInt::from), BigInt::from(d));
+            }
+        }
+        let all_or = (d as u128)
+            | (p[0] as u128)
+            | (p[1] as u128)
+            | (p[2] as u128)
+            | (uv[0] as u128)
+            | (uv[1] as u128);
+        let tz = all_or.trailing_zeros();
+        if tz > 0 {
+            d >>= tz;
+            p[0] >>= tz;
+            p[1] >>= tz;
+            p[2] >>= tz;
+            uv[0] >>= tz;
+            uv[1] >>= tz;
+        }
+        if d > 1 {
+            let mut g = d as u128;
+            for &val in p.iter().chain(uv.iter()) {
+                if g == 1 {
+                    break;
+                }
+                let a = val.unsigned_abs();
+                if a != 0 {
+                    g = gcd_u128(g, a);
+                }
+            }
+            if g > 1 {
+                let gi = g as i128;
+                d /= gi;
+                p[0] /= gi;
+                p[1] /= gi;
+                p[2] /= gi;
+                uv[0] /= gi;
+                uv[1] /= gi;
+            }
+        }
+        Self::I128 { p, uv, d }
+    }
+    fn from_big(mut p: [BigInt; 3], mut uv: [BigInt; 2], mut d: BigInt) -> Self {
+        debug_assert!(!d.is_zero());
+        if d.is_negative() {
+            d = -d;
+            for c in &mut p {
+                *c = -std::mem::take(c);
+            }
+            for c in &mut uv {
+                *c = -std::mem::take(c);
+            }
+        }
+        let mut min_tz = d.trailing_zeros().unwrap_or(0);
+        if min_tz > 0 {
+            for c in p.iter().chain(uv.iter()) {
+                if let Some(tz) = c.trailing_zeros() {
+                    min_tz = min_tz.min(tz);
+                    if min_tz == 0 {
+                        break;
+                    }
+                }
+            }
+            if min_tz > 0 {
+                let shift = min_tz as usize;
+                d >>= shift;
+                for c in &mut p {
+                    *c >>= shift;
+                }
+                for c in &mut uv {
+                    *c >>= shift;
+                }
+            }
+        }
+        if !d.is_one() {
+            let mut g = d.clone();
+            for c in p.iter().chain(uv.iter()) {
+                if g.is_one() {
+                    break;
+                }
+                if !c.is_zero() {
+                    g = gcd_bigint(&g, c);
+                }
+            }
+            if !g.is_one() {
+                d /= &g;
+                for c in &mut p {
+                    *c /= &g;
+                }
+                for c in &mut uv {
+                    *c /= &g;
+                }
+            }
+        }
+        if let (Some(di), Some(p0), Some(p1), Some(p2), Some(u0), Some(u1)) = (
+            d.to_i128(),
+            p[0].to_i128(),
+            p[1].to_i128(),
+            p[2].to_i128(),
+            uv[0].to_i128(),
+            uv[1].to_i128(),
+        ) {
+            Self::I128 {
+                p: [p0, p1, p2],
+                uv: [u0, u1],
+                d: di,
+            }
+        } else {
+            Self::Big { p, uv, d }
+        }
+    }
+    fn is_integer_position(&self) -> bool {
+        match self {
+            Self::I128 { d, .. } => *d == 1,
+            Self::Big { d, .. } => d.is_one(),
+        }
+    }
+    fn to_big_parts(&self) -> ([BigInt; 3], [BigInt; 2], BigInt) {
+        match self {
+            Self::I128 { p, uv, d } => {
+                (p.map(BigInt::from), uv.map(BigInt::from), BigInt::from(*d))
+            }
+            Self::Big { p, uv, d } => (p.clone(), uv.clone(), d.clone()),
+        }
+    }
+    fn position_key(&self) -> ExactPoint {
+        match self {
+            Self::I128 { p, d, .. } => {
+                if *d == 1 {
+                    ExactPoint::I128 { p: *p, d: 1 }
+                } else {
+                    ExactPoint::from_i128(*p, *d)
+                }
+            }
+            Self::Big { p, d, .. } => {
+                if d.is_one() {
+                    if let (Some(p0), Some(p1), Some(p2)) =
+                        (p[0].to_i128(), p[1].to_i128(), p[2].to_i128())
+                    {
+                        ExactPoint::I128 {
+                            p: [p0, p1, p2],
+                            d: 1,
+                        }
+                    } else {
+                        ExactPoint::Big {
+                            p: p.clone(),
+                            d: BigInt::one(),
+                        }
+                    }
+                } else {
+                    ExactPoint::from_big(p.clone(), d.clone())
+                }
+            }
+        }
+    }
+    fn same_uv(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::I128 { uv: ua, d: da, .. }, Self::I128 { uv: ub, d: db, .. }) => {
+                if da == db {
+                    return ua == ub;
+                }
+                for k in 0..2 {
+                    let eq = if let (Some(lhs), Some(rhs)) =
+                        (ua[k].checked_mul(*db), ub[k].checked_mul(*da))
+                    {
+                        lhs == rhs
+                    } else {
+                        BigInt::from(ua[k]) * BigInt::from(*db)
+                            == BigInt::from(ub[k]) * BigInt::from(*da)
+                    };
+                    if !eq {
+                        return false;
+                    }
+                }
+                true
+            }
+            _ => {
+                let (ua, da) = match self {
+                    Self::I128 { uv, d, .. } => (uv.map(BigInt::from), BigInt::from(*d)),
+                    Self::Big { uv, d, .. } => (uv.clone(), d.clone()),
+                };
+                let (ub, db) = match other {
+                    Self::I128 { uv, d, .. } => (uv.map(BigInt::from), BigInt::from(*d)),
+                    Self::Big { uv, d, .. } => (uv.clone(), d.clone()),
+                };
+                (0..2).all(|k| &ua[k] * &db == &ub[k] * &da)
+            }
+        }
+    }
+    fn compute_approx_f64(&self) -> (Option<[f64; 3]>, bool) {
+        match self {
+            Self::I128 { p, d, .. } => {
+                if *d == 1 {
+                    let f = [p[0] as f64, p[1] as f64, p[2] as f64];
+                    let exact = p.iter().all(|&x| {
+                        if x == 0 {
+                            true
+                        } else {
+                            let m = x.unsigned_abs();
+                            (128 - m.leading_zeros() - m.trailing_zeros()) <= 53
+                        }
+                    });
+                    (Some(f), exact)
+                } else {
+                    let df = *d as f64;
+                    let mut out = [0.0f64; 3];
+                    for k in 0..3 {
+                        if p[k] != 0 {
+                            let q = (p[k] as f64) / df;
+                            if !(q.is_finite() && q.is_normal()) {
+                                return (None, false);
+                            }
+                            out[k] = q;
+                        }
+                    }
+                    (Some(out), false)
+                }
+            }
+            Self::Big { p, d, .. } => {
+                if d.is_one() {
+                    let mut out = [0.0f64; 3];
+                    for k in 0..3 {
+                        let Some(f) = p[k].to_f64() else {
+                            return (None, false);
+                        };
+                        if !f.is_finite() {
+                            return (None, false);
+                        }
+                        out[k] = f;
+                    }
+                    let exact = p.iter().all(|x| {
+                        x.is_zero()
+                            || x.bits().saturating_sub(x.trailing_zeros().unwrap_or(0)) <= 53
+                    });
+                    (Some(out), exact)
+                } else {
+                    let mut out = [0.0f64; 3];
+                    for k in 0..3 {
+                        let Some(q) = bigint_ratio_approx_f64(&p[k], d) else {
+                            return (None, false);
+                        };
+                        out[k] = q;
+                    }
+                    (Some(out), false)
+                }
+            }
+        }
+    }
+    fn check_bit_budget(&self, msg: &'static str) -> Result<(), ModelError> {
+        let Self::Big { p, uv, d } = self else {
+            return Ok(());
+        };
+        let ok = |num: &BigInt, den: &BigInt| -> bool {
+            if num.is_zero() || (num.bits() <= 4096 && den.bits() <= 4096) {
+                return true;
+            }
+            let g = gcd_bigint(num, den);
+            if g.is_one() {
+                false
+            } else {
+                (num / &g).bits() <= 4096 && (den / &g).bits() <= 4096
+            }
+        };
+        if p.iter().chain(uv.iter()).all(|c| ok(c, d)) {
+            Ok(())
+        } else {
+            Err(unsupported(msg))
+        }
+    }
+}
+impl FastV {
+    fn from_coord(coord: ExactCoord) -> Self {
+        let (approx_f64, exact_f64) = coord.compute_approx_f64();
+        Self {
+            coord,
+            approx_f64,
+            exact_f64,
+        }
+    }
+    fn from_f32(pos: [f32; 3], uv: [f32; 2], shift_p: u32, shift_uv: u32) -> Self {
+        if let (Some(px), Some(py), Some(pz), Some(u0), Some(u1)) = (
+            scaled_dyadic32_i128(pos[0], shift_p),
+            scaled_dyadic32_i128(pos[1], shift_p),
+            scaled_dyadic32_i128(pos[2], shift_p),
+            scaled_dyadic32_i128(uv[0], shift_uv),
+            scaled_dyadic32_i128(uv[1], shift_uv),
+        ) {
+            Self {
+                coord: ExactCoord::I128 {
+                    p: [px, py, pz],
+                    uv: [u0, u1],
+                    d: 1,
+                },
+                approx_f64: Some([px as f64, py as f64, pz as f64]),
+                exact_f64: true,
+            }
+        } else {
+            Self::from_coord(ExactCoord::Big {
+                p: pos.map(|v| scaled_dyadic32_big(v, shift_p)),
+                uv: uv.map(|v| scaled_dyadic32_big(v, shift_uv)),
+                d: BigInt::one(),
+            })
+        }
+    }
+    fn from_point_and_uv(point: &ExactPoint, uv_num: [BigInt; 2], uv_den: BigInt) -> Self {
+        match point {
+            ExactPoint::I128 { p, d: dp } => {
+                if let (Some(u0), Some(u1), Some(du)) =
+                    (uv_num[0].to_i128(), uv_num[1].to_i128(), uv_den.to_i128())
+                {
+                    let g = gcd_u128(*dp as u128, du as u128) as i128;
+                    let m_p = du / g;
+                    let m_u = *dp / g;
+                    if let (Some(d), Some(p0), Some(p1), Some(p2), Some(nu0), Some(nu1)) = (
+                        dp.checked_mul(m_p),
+                        p[0].checked_mul(m_p),
+                        p[1].checked_mul(m_p),
+                        p[2].checked_mul(m_p),
+                        u0.checked_mul(m_u),
+                        u1.checked_mul(m_u),
+                    ) {
+                        return Self::from_coord(ExactCoord::from_i128(
+                            [p0, p1, p2],
+                            [nu0, nu1],
+                            d,
+                        ));
+                    }
+                }
+                let dp_big = BigInt::from(*dp);
+                let g = gcd_bigint(&dp_big, &uv_den);
+                let m_p = &uv_den / &g;
+                let m_u = &dp_big / &g;
+                let d = &dp_big * &m_p;
+                let p_big = p.map(|c| BigInt::from(c) * &m_p);
+                let [u0, u1] = uv_num;
+                let uv_big = [u0 * &m_u, u1 * &m_u];
+                Self::from_coord(ExactCoord::from_big(p_big, uv_big, d))
+            }
+            ExactPoint::Big { p, d: dp } => {
+                let g = gcd_bigint(dp, &uv_den);
+                let m_p = &uv_den / &g;
+                let m_u = dp / &g;
+                let d = dp * &m_p;
+                let p_big = std::array::from_fn(|k| &p[k] * &m_p);
+                let [u0, u1] = uv_num;
+                let uv_big = [u0 * &m_u, u1 * &m_u];
+                Self::from_coord(ExactCoord::from_big(p_big, uv_big, d))
+            }
+        }
+    }
+    fn position_key(&self) -> ExactPoint {
+        self.coord.position_key()
+    }
+    fn rounded_p(&self, unit_shift_p: u32) -> Result<[f32; 3], ModelError> {
+        match &self.coord {
+            ExactCoord::I128 { p, d, .. } => Ok([
+                rounded_shifted_i128(p[0], *d, unit_shift_p)?,
+                rounded_shifted_i128(p[1], *d, unit_shift_p)?,
+                rounded_shifted_i128(p[2], *d, unit_shift_p)?,
+            ]),
+            ExactCoord::Big { p, d, .. } => Ok([
+                rounded_shifted_big(&p[0], d, unit_shift_p)?,
+                rounded_shifted_big(&p[1], d, unit_shift_p)?,
+                rounded_shifted_big(&p[2], d, unit_shift_p)?,
+            ]),
+        }
+    }
+    fn rounded_uv(&self, unit_shift_uv: u32) -> Result<[f32; 2], ModelError> {
+        match &self.coord {
+            ExactCoord::I128 { uv, d, .. } => Ok([
+                rounded_shifted_i128(uv[0], *d, unit_shift_uv)?,
+                rounded_shifted_i128(uv[1], *d, unit_shift_uv)?,
+            ]),
+            ExactCoord::Big { uv, d, .. } => Ok([
+                rounded_shifted_big(&uv[0], d, unit_shift_uv)?,
+                rounded_shifted_big(&uv[1], d, unit_shift_uv)?,
+            ]),
+        }
+    }
+    fn to_legacy_v(&self, unit_shift_p: u32, unit_shift_uv: u32) -> V {
+        let sp = unit_shift_p as usize;
+        let su = unit_shift_uv as usize;
+        match &self.coord {
+            ExactCoord::I128 { p, uv, d } => {
+                let d_big = BigInt::from(*d);
+                V {
+                    p: std::array::from_fn(|k| R::new(BigInt::from(p[k]) << sp, d_big.clone())),
+                    uv: std::array::from_fn(|k| R::new(BigInt::from(uv[k]) << su, d_big.clone())),
+                }
+            }
+            ExactCoord::Big { p, uv, d } => V {
+                p: std::array::from_fn(|k| R::new(&p[k] << sp, d.clone())),
+                uv: std::array::from_fn(|k| R::new(&uv[k] << su, d.clone())),
+            },
+        }
+    }
+}
+fn to_legacy_polygon(fp: &FastPolygon, unit_shift_p: u32, unit_shift_uv: u32) -> Polygon {
+    Polygon {
+        v: fp
+            .v
+            .iter()
+            .map(|v| v.to_legacy_v(unit_shift_p, unit_shift_uv))
+            .collect(),
+        origin: fp.origin,
+    }
+}
+fn to_legacy_polygons(fps: &[FastPolygon], unit_shift_p: u32, unit_shift_uv: u32) -> Vec<Polygon> {
+    fps.iter()
+        .map(|fp| to_legacy_polygon(fp, unit_shift_p, unit_shift_uv))
+        .collect()
+}
+impl Bounds64 {
+    fn from_approx(pf: [f64; 3], exact: bool) -> Option<Self> {
+        if exact {
+            return Some(Self { lo: pf, hi: pf });
+        }
+        let mut lo = [0.0f64; 3];
+        let mut hi = [0.0f64; 3];
+        for k in 0..3 {
+            let pad = 16.0 * f64::EPSILON * pf[k].abs() + 16.0 * f64::MIN_POSITIVE;
+            let l = pf[k] - pad;
+            let h = pf[k] + pad;
+            if !l.is_finite() || !h.is_finite() {
+                return None;
+            }
+            lo[k] = l;
+            hi[k] = h;
+        }
+        Some(Self { lo, hi })
+    }
+    fn from_vertex(v: &FastV) -> Option<Self> {
+        Self::from_approx(v.approx_f64?, v.exact_f64)
+    }
+    fn from_vertices(vs: &[FastV]) -> Option<Self> {
         let mut iter = vs.iter();
-        let mut b = Self::from_point(&iter.next()?.p)?;
+        let mut b = Self::from_vertex(iter.next()?)?;
         for v in iter {
-            let p = Self::from_point(&v.p)?;
+            let p = Self::from_vertex(v)?;
             for k in 0..3 {
                 b.lo[k] = b.lo[k].min(p.lo[k]);
                 b.hi[k] = b.hi[k].max(p.hi[k]);
@@ -198,7 +1185,7 @@ impl Bounds64 {
         }
         Some(b)
     }
-    fn from_polygons(polygons: &[Polygon]) -> Option<Self> {
+    fn from_polygons(polygons: &[FastPolygon]) -> Option<Self> {
         let mut iter = polygons.iter();
         let mut b = iter.next()?.bounds?;
         for p in iter {
@@ -224,33 +1211,12 @@ impl Bounds64 {
         (0..3).any(|k| a.hi[k] < b.lo[k] || a.lo[k] > b.hi[k])
     }
 }
-fn rational_approx_f64(r: &R) -> Option<f64> {
-    if r.denom().is_one() {
-        let f = r.numer().to_f64()?;
-        return f.is_finite().then_some(f);
-    }
-    let n = r.numer();
-    let d = r.denom();
-    if n.bits() <= 1000 && d.bits() <= 1000 {
-        let nf = n.to_f64()?;
-        let df = d.to_f64()?;
-        let q = nf / df;
-        return (q.is_finite() && (q == 0.0 || q.is_normal())).then_some(q);
-    }
-    None
-}
-fn point_approx_f64(p: &[R; 3]) -> Option<[f64; 3]> {
-    Some([
-        rational_approx_f64(&p[0])?,
-        rational_approx_f64(&p[1])?,
-        rational_approx_f64(&p[2])?,
-    ])
-}
 fn aabb_contains_approx(a: [f64; 3], b: [f64; 3], p: [f64; 3]) -> bool {
     for k in 0..3 {
         let lo = a[k].min(b[k]);
         let hi = a[k].max(b[k]);
-        let pad = 16.0 * f64::EPSILON * lo.abs().max(hi.abs()).max(p[k].abs());
+        let pad =
+            16.0 * f64::EPSILON * lo.abs().max(hi.abs()).max(p[k].abs()) + 16.0 * f64::MIN_POSITIVE;
         if p[k] < lo - pad || p[k] > hi + pad {
             return false;
         }
@@ -284,6 +1250,77 @@ fn definitely_not_collinear_f64(a: [f64; 3], b: [f64; 3], p: [f64; 3]) -> bool {
     }
     false
 }
+enum CoplanarRouting<'a> {
+    Collect(&'a mut Vec<FastPolygon>),
+    FrontBack,
+    SwappedFrontBack,
+}
+fn split_vertex(
+    vi: &FastV,
+    vj: &FastV,
+    si: &SignedNumer,
+    sj: &SignedNumer,
+) -> Result<FastV, ModelError> {
+    let coord = if let (
+        ExactCoord::I128 {
+            p: pi,
+            uv: uvi,
+            d: di,
+        },
+        ExactCoord::I128 {
+            p: pj,
+            uv: uvj,
+            d: dj,
+        },
+        SignedNumer::I128(si_i),
+        SignedNumer::I128(sj_i),
+    ) = (&vi.coord, &vj.coord, si, sj)
+    {
+        let try_i128 = || -> Option<ExactCoord> {
+            let p0 = si_i
+                .checked_mul(pj[0])?
+                .checked_sub(sj_i.checked_mul(pi[0])?)?;
+            let p1 = si_i
+                .checked_mul(pj[1])?
+                .checked_sub(sj_i.checked_mul(pi[1])?)?;
+            let p2 = si_i
+                .checked_mul(pj[2])?
+                .checked_sub(sj_i.checked_mul(pi[2])?)?;
+            let u0 = si_i
+                .checked_mul(uvj[0])?
+                .checked_sub(sj_i.checked_mul(uvi[0])?)?;
+            let u1 = si_i
+                .checked_mul(uvj[1])?
+                .checked_sub(sj_i.checked_mul(uvi[1])?)?;
+            let d = si_i.checked_mul(*dj)?.checked_sub(sj_i.checked_mul(*di)?)?;
+            Some(ExactCoord::from_i128([p0, p1, p2], [u0, u1], d))
+        };
+        if let Some(c) = try_i128() {
+            c
+        } else {
+            let si_b = BigInt::from(*si_i);
+            let sj_b = BigInt::from(*sj_i);
+            let p_new =
+                std::array::from_fn(|k| &si_b * BigInt::from(pj[k]) - &sj_b * BigInt::from(pi[k]));
+            let uv_new = std::array::from_fn(|k| {
+                &si_b * BigInt::from(uvj[k]) - &sj_b * BigInt::from(uvi[k])
+            });
+            let d_new = &si_b * BigInt::from(*dj) - &sj_b * BigInt::from(*di);
+            ExactCoord::from_big(p_new, uv_new, d_new)
+        }
+    } else {
+        let (pi, uvi, di) = vi.coord.to_big_parts();
+        let (pj, uvj, dj) = vj.coord.to_big_parts();
+        let si_b = si.to_bigint();
+        let sj_b = sj.to_bigint();
+        let p_new = std::array::from_fn(|k| &si_b * &pj[k] - &sj_b * &pi[k]);
+        let uv_new = std::array::from_fn(|k| &si_b * &uvj[k] - &sj_b * &uvi[k]);
+        let d_new = &si_b * &dj - &sj_b * &di;
+        ExactCoord::from_big(p_new, uv_new, d_new)
+    };
+    coord.check_bit_budget("Boolean exact rational bit budget exceeded")?;
+    Ok(FastV::from_coord(coord))
+}
 impl Plane {
     fn new(mut n: [BigInt; 3], mut w: BigInt) -> Self {
         let mut min_tz = u64::MAX;
@@ -302,30 +1339,78 @@ impl Plane {
             }
             w >>= shift;
         }
-        let n_f64 = [
-            n[0].to_f64().unwrap_or(f64::INFINITY),
-            n[1].to_f64().unwrap_or(f64::INFINITY),
-            n[2].to_f64().unwrap_or(f64::INFINITY),
-        ];
-        let w_f64 = w.to_f64().unwrap_or(f64::INFINITY);
-        let approx_ok = n_f64.iter().all(|x| x.is_finite()) && w_f64.is_finite();
+        let i128_plane = match (n[0].to_i128(), n[1].to_i128(), n[2].to_i128(), w.to_i128()) {
+            (Some(nx), Some(ny), Some(nz), Some(wi)) => Some(([nx, ny, nz], wi)),
+            _ => None,
+        };
+        let (n_f64, w_f64, approx_ok) = if let Some(([nx, ny, nz], wi)) = i128_plane {
+            ([nx as f64, ny as f64, nz as f64], wi as f64, true)
+        } else {
+            let nf = [
+                n[0].to_f64().unwrap_or(f64::INFINITY),
+                n[1].to_f64().unwrap_or(f64::INFINITY),
+                n[2].to_f64().unwrap_or(f64::INFINITY),
+            ];
+            let wf = w.to_f64().unwrap_or(f64::INFINITY);
+            let ok = nf.iter().all(|x| x.is_finite()) && wf.is_finite();
+            (nf, wf, ok)
+        };
         Self {
             n,
             w,
+            i128_plane,
             n_f64,
             w_f64,
             approx_ok,
         }
     }
-    /// Certified f64 sign of plane distance: 1 = strictly front, 2 = strictly back,
-    /// 0 = indeterminate or near-coplanar (must evaluate exactly).
-    fn certified_sign_f64(&self, p: &[R; 3]) -> u8 {
+    fn from_i128(mut n: [i128; 3], mut w: i128) -> Self {
+        let all_or = (n[0] as u128) | (n[1] as u128) | (n[2] as u128) | (w as u128);
+        if all_or != 0 {
+            let tz = all_or.trailing_zeros();
+            if tz > 0 {
+                n[0] >>= tz;
+                n[1] >>= tz;
+                n[2] >>= tz;
+                w >>= tz;
+            }
+        }
+        Self {
+            n: n.map(BigInt::from),
+            w: BigInt::from(w),
+            i128_plane: Some((n, w)),
+            n_f64: [n[0] as f64, n[1] as f64, n[2] as f64],
+            w_f64: w as f64,
+            approx_ok: true,
+        }
+    }
+    fn same_exact(&self, other: &Self) -> bool {
+        if let (Some((an, aw)), Some((bn, bw))) = (self.i128_plane, other.i128_plane) {
+            an == bn && aw == bw
+        } else {
+            self.n == other.n && self.w == other.w
+        }
+    }
+    fn dot_normal_positive(&self, other: &Self) -> bool {
+        if let (Some((sn, _)), Some((pn, _))) = (self.i128_plane, other.i128_plane)
+            && let Some(d) = sn[0]
+                .checked_mul(pn[0])
+                .and_then(|a| sn[1].checked_mul(pn[1]).and_then(|b| a.checked_add(b)))
+                .and_then(|ab| sn[2].checked_mul(pn[2]).and_then(|c| ab.checked_add(c)))
+        {
+            return d > 0;
+        }
+        (0..3)
+            .map(|i| &self.n[i] * &other.n[i])
+            .sum::<BigInt>()
+            .is_positive()
+    }
+    /// Certified f64 sign of plane distance from cached point approximation:
+    /// 1 = strictly front, 2 = strictly back, 0 = indeterminate or near-coplanar.
+    fn certified_sign_f64(&self, pf: [f64; 3]) -> u8 {
         if !self.approx_ok {
             return 0;
         }
-        let Some(pf) = point_approx_f64(p) else {
-            return 0;
-        };
         let t0 = self.n_f64[0] * pf[0];
         let t1 = self.n_f64[1] * pf[1];
         let t2 = self.n_f64[2] * pf[2];
@@ -335,7 +1420,7 @@ impl Plane {
         if !d_hat.is_finite() || !mag.is_finite() {
             return 0;
         }
-        let err = 32.0 * f64::EPSILON * mag;
+        let err = 64.0 * f64::EPSILON * mag + 64.0 * f64::MIN_POSITIVE;
         if d_hat > err {
             1
         } else if d_hat < -err {
@@ -344,36 +1429,135 @@ impl Plane {
             0
         }
     }
-    fn distance(&self, p: &[R; 3]) -> R {
-        if p[0].denom().is_one() && p[1].denom().is_one() && p[2].denom().is_one() {
-            let d =
-                &self.n[0] * p[0].numer() + &self.n[1] * p[1].numer() + &self.n[2] * p[2].numer()
-                    - &self.w;
-            return R::from_integer(d);
+    /// Certified 6-FLOP AABB-vs-plane reject: 1 = entire AABB strictly front,
+    /// 2 = entire AABB strictly back, 0 = straddling or indeterminate.
+    fn certified_bounds_sign_f64(&self, b: Bounds64) -> u8 {
+        if !self.approx_ok {
+            return 0;
         }
-        (0..3)
-            .map(|i| R::from_integer(self.n[i].clone()) * &p[i])
-            .sum::<R>()
-            - R::from_integer(self.w.clone())
+        let x0 = if self.n_f64[0] >= 0.0 {
+            b.lo[0]
+        } else {
+            b.hi[0]
+        };
+        let x1 = if self.n_f64[1] >= 0.0 {
+            b.lo[1]
+        } else {
+            b.hi[1]
+        };
+        let x2 = if self.n_f64[2] >= 0.0 {
+            b.lo[2]
+        } else {
+            b.hi[2]
+        };
+        let t0 = self.n_f64[0] * x0;
+        let t1 = self.n_f64[1] * x1;
+        let t2 = self.n_f64[2] * x2;
+        let tw = self.w_f64;
+        let d_min = ((t0 + t1) + t2) - tw;
+        let mag_min = t0.abs() + t1.abs() + t2.abs() + tw.abs();
+        if d_min.is_finite()
+            && mag_min.is_finite()
+            && d_min > 64.0 * f64::EPSILON * mag_min + 64.0 * f64::MIN_POSITIVE
+        {
+            return 1;
+        }
+        let y0 = if self.n_f64[0] >= 0.0 {
+            b.hi[0]
+        } else {
+            b.lo[0]
+        };
+        let y1 = if self.n_f64[1] >= 0.0 {
+            b.hi[1]
+        } else {
+            b.lo[1]
+        };
+        let y2 = if self.n_f64[2] >= 0.0 {
+            b.hi[2]
+        } else {
+            b.lo[2]
+        };
+        let u0 = self.n_f64[0] * y0;
+        let u1 = self.n_f64[1] * y1;
+        let u2 = self.n_f64[2] * y2;
+        let d_max = ((u0 + u1) + u2) - tw;
+        let mag_max = u0.abs() + u1.abs() + u2.abs() + tw.abs();
+        if d_max.is_finite()
+            && mag_max.is_finite()
+            && d_max < -(64.0 * f64::EPSILON * mag_max + 64.0 * f64::MIN_POSITIVE)
+        {
+            return 2;
+        }
+        0
+    }
+    /// Exact signed plane numerator `s = n · P - w * D` (has exact same sign as distance `s / D`).
+    fn signed_numer(&self, coord: &ExactCoord) -> SignedNumer {
+        if let (Some((n, w)), ExactCoord::I128 { p, d, .. }) = (self.i128_plane, coord)
+            && let Some(s) = n[0]
+                .checked_mul(p[0])
+                .and_then(|t0| n[1].checked_mul(p[1]).and_then(|t1| t0.checked_add(t1)))
+                .and_then(|t01| n[2].checked_mul(p[2]).and_then(|t2| t01.checked_add(t2)))
+                .and_then(|dot| w.checked_mul(*d).and_then(|tw| dot.checked_sub(tw)))
+        {
+            return SignedNumer::I128(s);
+        }
+        let s = match coord {
+            ExactCoord::I128 { p, d, .. } => {
+                &self.n[0] * BigInt::from(p[0])
+                    + &self.n[1] * BigInt::from(p[1])
+                    + &self.n[2] * BigInt::from(p[2])
+                    - &self.w * BigInt::from(*d)
+            }
+            ExactCoord::Big { p, d, .. } => {
+                if d.is_one() {
+                    &self.n[0] * &p[0] + &self.n[1] * &p[1] + &self.n[2] * &p[2] - &self.w
+                } else {
+                    &self.n[0] * &p[0] + &self.n[1] * &p[1] + &self.n[2] * &p[2] - &self.w * d
+                }
+            }
+        };
+        if let Some(si) = s.to_i128() {
+            SignedNumer::I128(si)
+        } else {
+            SignedNumer::Big(s)
+        }
     }
     fn flip(&mut self) {
         for x in &mut self.n {
             *x = -std::mem::take(x);
         }
         self.w = -std::mem::take(&mut self.w);
+        self.i128_plane = self.i128_plane.and_then(|([nx, ny, nz], wi)| {
+            Some((
+                [nx.checked_neg()?, ny.checked_neg()?, nz.checked_neg()?],
+                wi.checked_neg()?,
+            ))
+        });
         self.n_f64 = self.n_f64.map(|x| -x);
         self.w_f64 = -self.w_f64;
     }
     fn split(
         &self,
-        p: Polygon,
-        cf: &mut Vec<Polygon>,
-        cb: &mut Vec<Polygon>,
-        front: &mut Vec<Polygon>,
-        back: &mut Vec<Polygon>,
+        mut p: FastPolygon,
+        coplanar: CoplanarRouting<'_>,
+        front: &mut Vec<FastPolygon>,
+        back: &mut Vec<FastPolygon>,
         budget: &mut Budget,
     ) -> Result<(), ModelError> {
         budget.tick()?;
+        if let Some(b) = p.bounds {
+            match self.certified_bounds_sign_f64(b) {
+                1 => {
+                    front.push(p);
+                    return Ok(());
+                }
+                2 => {
+                    back.push(p);
+                    return Ok(());
+                }
+                _ => {}
+            }
+        }
         let n = p.v.len();
         let mut stack_types = [0u8; 64];
         let mut heap_types = Vec::new();
@@ -383,30 +1567,26 @@ impl Plane {
             heap_types.resize(n, 0);
             &mut heap_types
         };
-        let mut ds: Vec<Option<R>> = Vec::new();
+        let mut ss: Vec<Option<SignedNumer>> = Vec::new();
         let mut all = 0u8;
         for (i, v) in p.v.iter().enumerate() {
-            let approx_t = if self.approx_ok {
-                self.certified_sign_f64(&v.p)
+            let approx_t = if self.approx_ok
+                && let Some(pf) = v.approx_f64
+            {
+                self.certified_sign_f64(pf)
             } else {
                 0
             };
             let t = if approx_t != 0 {
                 approx_t
             } else {
-                let d = self.distance(&v.p);
-                let exact_t = if d.is_positive() {
-                    1
-                } else if d.is_negative() {
-                    2
-                } else {
-                    0
-                };
+                let s = self.signed_numer(&v.coord);
+                let exact_t = s.sign_type();
                 if exact_t != 0 {
-                    if ds.is_empty() {
-                        ds.resize(n, None);
+                    if ss.is_empty() {
+                        ss.resize(n, None);
                     }
-                    ds[i] = Some(d);
+                    ss[i] = Some(s);
                 }
                 exact_t
             };
@@ -414,14 +1594,24 @@ impl Plane {
             all |= t;
         }
         match all {
-            0 => {
-                let dot = (0..3).map(|i| &self.n[i] * &p.plane.n[i]).sum::<BigInt>();
-                if dot.is_positive() {
-                    cf.push(p)
-                } else {
-                    cb.push(p)
+            0 => match coplanar {
+                CoplanarRouting::Collect(out) => out.push(p),
+                CoplanarRouting::FrontBack => {
+                    p.coplanar_hit = true;
+                    if self.dot_normal_positive(&p.plane) {
+                        front.push(p);
+                    } else {
+                        back.push(p);
+                    }
                 }
-            }
+                CoplanarRouting::SwappedFrontBack => {
+                    if self.dot_normal_positive(&p.plane) {
+                        back.push(p);
+                    } else {
+                        front.push(p);
+                    }
+                }
+            },
             1 => front.push(p),
             2 => back.push(p),
             _ => {
@@ -429,8 +1619,8 @@ impl Plane {
                 if budget.fragments > 8192 {
                     return Err(unsupported("Boolean exceeds 8192 intermediate fragments"));
                 }
-                if ds.is_empty() {
-                    ds.resize(n, None);
+                if ss.is_empty() {
+                    ss.resize(n, None);
                 }
                 let mut f = Vec::with_capacity(n + 1);
                 let mut b = Vec::with_capacity(n + 1);
@@ -443,30 +1633,15 @@ impl Plane {
                         b.push(p.v[i].clone());
                     }
                     if types[i] | types[j] == 3 {
-                        if ds[i].is_none() {
-                            ds[i] = Some(self.distance(&p.v[i].p));
+                        if ss[i].is_none() {
+                            ss[i] = Some(self.signed_numer(&p.v[i].coord));
                         }
-                        if ds[j].is_none() {
-                            ds[j] = Some(self.distance(&p.v[j].p));
+                        if ss[j].is_none() {
+                            ss[j] = Some(self.signed_numer(&p.v[j].coord));
                         }
-                        let di = ds[i].as_ref().unwrap();
-                        let dj = ds[j].as_ref().unwrap();
-                        let t = di / (di - dj);
-                        let v = V {
-                            p: std::array::from_fn(|k| {
-                                &p.v[i].p[k] + &t * (&p.v[j].p[k] - &p.v[i].p[k])
-                            }),
-                            uv: std::array::from_fn(|k| {
-                                &p.v[i].uv[k] + &t * (&p.v[j].uv[k] - &p.v[i].uv[k])
-                            }),
-                        };
-                        if v.p
-                            .iter()
-                            .chain(&v.uv)
-                            .any(|r| r.numer().bits() > 4096 || r.denom().bits() > 4096)
-                        {
-                            return Err(unsupported("Boolean exact rational bit budget exceeded"));
-                        }
+                        let si = ss[i].as_ref().unwrap();
+                        let sj = ss[j].as_ref().unwrap();
+                        let v = split_vertex(&p.v[i], &p.v[j], si, sj)?;
                         f.push(v.clone());
                         b.push(v);
                     }
@@ -480,21 +1655,66 @@ impl Plane {
                 let material = p.material;
                 let shading = p.shading;
                 let plane = p.plane;
+                let coplanar_hit = p.coplanar_hit;
                 if f.len() >= 3 && b.len() >= 3 {
-                    front.push(Polygon::new(f, plane.clone(), origin, material, shading));
-                    back.push(Polygon::new(b, plane, origin, material, shading));
+                    front.push(FastPolygon::with_coplanar_hit(
+                        f,
+                        plane.clone(),
+                        origin,
+                        material,
+                        shading,
+                        coplanar_hit,
+                    ));
+                    back.push(FastPolygon::with_coplanar_hit(
+                        b,
+                        plane,
+                        origin,
+                        material,
+                        shading,
+                        coplanar_hit,
+                    ));
                 } else if f.len() >= 3 {
-                    front.push(Polygon::new(f, plane, origin, material, shading));
+                    front.push(FastPolygon::with_coplanar_hit(
+                        f,
+                        plane,
+                        origin,
+                        material,
+                        shading,
+                        coplanar_hit,
+                    ));
                 } else if b.len() >= 3 {
-                    back.push(Polygon::new(b, plane, origin, material, shading));
+                    back.push(FastPolygon::with_coplanar_hit(
+                        b,
+                        plane,
+                        origin,
+                        material,
+                        shading,
+                        coplanar_hit,
+                    ));
                 }
             }
         }
         Ok(())
     }
 }
-impl Polygon {
-    fn new(v: Vec<V>, plane: Plane, origin: Origin, material: u32, shading: FaceShading) -> Self {
+impl FastPolygon {
+    fn new(
+        v: Vec<FastV>,
+        plane: Plane,
+        origin: Origin,
+        material: u32,
+        shading: FaceShading,
+    ) -> Self {
+        Self::with_coplanar_hit(v, plane, origin, material, shading, false)
+    }
+    fn with_coplanar_hit(
+        v: Vec<FastV>,
+        plane: Plane,
+        origin: Origin,
+        material: u32,
+        shading: FaceShading,
+        coplanar_hit: bool,
+    ) -> Self {
         let bounds = Bounds64::from_vertices(&v);
         Self {
             v,
@@ -503,6 +1723,7 @@ impl Polygon {
             origin,
             material,
             shading,
+            coplanar_hit,
         }
     }
     fn flip(&mut self) {
@@ -510,22 +1731,29 @@ impl Polygon {
         self.plane.flip();
     }
 }
-fn plane_splits_any(plane: &Plane, polygons: &[Polygon]) -> bool {
+fn plane_splits_any(plane: &Plane, polygons: &[FastPolygon]) -> bool {
     if !plane.approx_ok {
         return true;
     }
     for p in polygons {
+        if let Some(b) = p.bounds
+            && plane.certified_bounds_sign_f64(b) != 0
+        {
+            continue;
+        }
         let mut mask = 0u8;
         for v in &p.v {
-            mask |= plane.certified_sign_f64(&v.p);
-            if mask == 3 {
-                return true;
+            if let Some(pf) = v.approx_f64 {
+                mask |= plane.certified_sign_f64(pf);
+                if mask == 3 {
+                    return true;
+                }
             }
         }
     }
     false
 }
-fn choose_split_plane(polygons: &[Polygon]) -> Plane {
+fn choose_split_plane(polygons: &[FastPolygon], unit_shift_p: u32) -> Plane {
     if polygons.len() < 4 {
         return polygons[0].plane.clone();
     }
@@ -540,7 +1768,7 @@ fn choose_split_plane(polygons: &[Polygon]) -> Plane {
         let mut best_zero_sep: Option<(usize, Plane)> = None;
         let mut best_blocker: Option<(usize, usize)> = None; // (straddle_count + diff, poly_idx)
         let mut coords = Vec::with_capacity(polygons.len() * 2);
-        let scale_to_f32 = 2f64.powi(-149);
+        let scale_to_f32 = 2f64.powi(unit_shift_p as i32 - 149);
         for axis in axes {
             if overall.hi[axis] <= overall.lo[axis] {
                 continue;
@@ -569,7 +1797,9 @@ fn choose_split_plane(polygons: &[Polygon]) -> Plane {
                 if !val_f32.is_finite() {
                     continue;
                 }
-                let w = integer(val_f32);
+                let Some(w) = try_scaled_dyadic32_big(val_f32, unit_shift_p) else {
+                    continue;
+                };
                 let Some(w_f64) = w.to_f64() else {
                     continue;
                 };
@@ -602,9 +1832,16 @@ fn choose_split_plane(polygons: &[Polygon]) -> Plane {
                     if straddle == 0 {
                         let score = front.abs_diff(back);
                         if best_zero_sep.as_ref().is_none_or(|(s, _)| score < *s) {
-                            let mut normal = [BigInt::zero(), BigInt::zero(), BigInt::zero()];
-                            normal[axis] = BigInt::from(1);
-                            best_zero_sep = Some((score, Plane::new(normal, w)));
+                            let plane = if let Some(wi) = w.to_i128() {
+                                let mut normal = [0i128; 3];
+                                normal[axis] = 1;
+                                Plane::from_i128(normal, wi)
+                            } else {
+                                let mut normal = [BigInt::zero(), BigInt::zero(), BigInt::zero()];
+                                normal[axis] = BigInt::from(1);
+                                Plane::new(normal, w)
+                            };
+                            best_zero_sep = Some((score, plane));
                         }
                     } else if best_zero_sep.is_none() && straddle <= straddlers.len() {
                         // A small number of spanning polygons (e.g. cylinder caps or straight
@@ -645,13 +1882,35 @@ fn choose_split_plane(polygons: &[Polygon]) -> Plane {
         let mut splits = 0usize;
         for si in 0..sample_count {
             let p_idx = si * polygons.len() / sample_count;
-            let mut mask = 0u8;
-            for v in &polygons[p_idx].v {
-                mask |= plane.certified_sign_f64(&v.p);
-                if mask == 3 {
-                    break;
+            let poly = &polygons[p_idx];
+            let mask = if let Some(b) = poly.bounds {
+                let bs = plane.certified_bounds_sign_f64(b);
+                if bs != 0 {
+                    bs
+                } else {
+                    let mut m = 0u8;
+                    for v in &poly.v {
+                        if let Some(pf) = v.approx_f64 {
+                            m |= plane.certified_sign_f64(pf);
+                            if m == 3 {
+                                break;
+                            }
+                        }
+                    }
+                    m
                 }
-            }
+            } else {
+                let mut m = 0u8;
+                for v in &poly.v {
+                    if let Some(pf) = v.approx_f64 {
+                        m |= plane.certified_sign_f64(pf);
+                        if m == 3 {
+                            break;
+                        }
+                    }
+                }
+                m
+            };
             match mask {
                 1 => front += 1,
                 2 => back += 1,
@@ -667,54 +1926,114 @@ fn choose_split_plane(polygons: &[Polygon]) -> Plane {
     }
     polygons[best_idx].plane.clone()
 }
-fn exact_integer_aabb(polygons: &[Polygon]) -> Option<([BigInt; 3], [BigInt; 3])> {
-    let mut lo: Option<[BigInt; 3]> = None;
-    let mut hi: Option<[BigInt; 3]> = None;
+enum ExactAabb {
+    I128([i128; 3], [i128; 3]),
+    Big([BigInt; 3], [BigInt; 3]),
+}
+fn exact_integer_aabb(polygons: &[FastPolygon]) -> Option<ExactAabb> {
+    let mut lo_i: Option<[i128; 3]> = None;
+    let mut hi_i: Option<[i128; 3]> = None;
+    let mut lo_b: Option<[BigInt; 3]> = None;
+    let mut hi_b: Option<[BigInt; 3]> = None;
     for p in polygons {
         for v in &p.v {
-            if !v.p.iter().all(|c| c.denom().is_one()) {
+            if !v.coord.is_integer_position() {
                 return None;
             }
-            match (&mut lo, &mut hi) {
-                (Some(l), Some(h)) => {
-                    for k in 0..3 {
-                        let n = v.p[k].numer();
-                        if n < &l[k] {
-                            l[k] = n.clone();
+            match &v.coord {
+                ExactCoord::I128 { p: coords, .. } => {
+                    if let (Some(lb), Some(hb)) = (&mut lo_b, &mut hi_b) {
+                        for k in 0..3 {
+                            let c = BigInt::from(coords[k]);
+                            if c < lb[k] {
+                                lb[k] = c.clone();
+                            }
+                            if c > hb[k] {
+                                hb[k] = c;
+                            }
                         }
-                        if n > &h[k] {
-                            h[k] = n.clone();
+                    } else if let (Some(li), Some(hi)) = (&mut lo_i, &mut hi_i) {
+                        for k in 0..3 {
+                            li[k] = li[k].min(coords[k]);
+                            hi[k] = hi[k].max(coords[k]);
                         }
+                    } else {
+                        lo_i = Some(*coords);
+                        hi_i = Some(*coords);
                     }
                 }
-                _ => {
-                    let coords: [BigInt; 3] = std::array::from_fn(|k| v.p[k].numer().clone());
-                    lo = Some(coords.clone());
-                    hi = Some(coords);
+                ExactCoord::Big { p: coords, .. } => {
+                    if lo_b.is_none() {
+                        if let (Some(li), Some(hi)) = (lo_i.take(), hi_i.take()) {
+                            lo_b = Some(li.map(BigInt::from));
+                            hi_b = Some(hi.map(BigInt::from));
+                        } else {
+                            lo_b = Some(coords.clone());
+                            hi_b = Some(coords.clone());
+                            continue;
+                        }
+                    }
+                    let lb = lo_b.as_mut().unwrap();
+                    let hb = hi_b.as_mut().unwrap();
+                    for k in 0..3 {
+                        if coords[k] < lb[k] {
+                            lb[k] = coords[k].clone();
+                        }
+                        if coords[k] > hb[k] {
+                            hb[k] = coords[k].clone();
+                        }
+                    }
                 }
             }
         }
     }
-    Some((lo?, hi?))
+    if let (Some(lb), Some(hb)) = (lo_b, hi_b) {
+        Some(ExactAabb::Big(lb, hb))
+    } else {
+        Some(ExactAabb::I128(lo_i?, hi_i?))
+    }
 }
-fn wrap_with_aabb_guards(inner: Node, lo: [BigInt; 3], hi: [BigInt; 3]) -> Node {
-    let guards = [
-        Plane::new(
-            [BigInt::from(1), BigInt::zero(), BigInt::zero()],
-            hi[0].clone(),
-        ),
-        Plane::new([BigInt::from(-1), BigInt::zero(), BigInt::zero()], -&lo[0]),
-        Plane::new(
-            [BigInt::zero(), BigInt::from(1), BigInt::zero()],
-            hi[1].clone(),
-        ),
-        Plane::new([BigInt::zero(), BigInt::from(-1), BigInt::zero()], -&lo[1]),
-        Plane::new(
-            [BigInt::zero(), BigInt::zero(), BigInt::from(1)],
-            hi[2].clone(),
-        ),
-        Plane::new([BigInt::zero(), BigInt::zero(), BigInt::from(-1)], -&lo[2]),
-    ];
+fn wrap_with_aabb_guards(inner: Node, aabb: ExactAabb) -> Node {
+    let guards = match aabb {
+        ExactAabb::I128(lo, hi) => {
+            let neg_plane = |axis: usize, v: i128| {
+                if let Some(nv) = v.checked_neg() {
+                    let mut n = [0i128; 3];
+                    n[axis] = -1;
+                    Plane::from_i128(n, nv)
+                } else {
+                    let mut n = [BigInt::zero(), BigInt::zero(), BigInt::zero()];
+                    n[axis] = BigInt::from(-1);
+                    Plane::new(n, -BigInt::from(v))
+                }
+            };
+            [
+                Plane::from_i128([1, 0, 0], hi[0]),
+                neg_plane(0, lo[0]),
+                Plane::from_i128([0, 1, 0], hi[1]),
+                neg_plane(1, lo[1]),
+                Plane::from_i128([0, 0, 1], hi[2]),
+                neg_plane(2, lo[2]),
+            ]
+        }
+        ExactAabb::Big(lo, hi) => [
+            Plane::new(
+                [BigInt::from(1), BigInt::zero(), BigInt::zero()],
+                hi[0].clone(),
+            ),
+            Plane::new([BigInt::from(-1), BigInt::zero(), BigInt::zero()], -&lo[0]),
+            Plane::new(
+                [BigInt::zero(), BigInt::from(1), BigInt::zero()],
+                hi[1].clone(),
+            ),
+            Plane::new([BigInt::zero(), BigInt::from(-1), BigInt::zero()], -&lo[1]),
+            Plane::new(
+                [BigInt::zero(), BigInt::zero(), BigInt::from(1)],
+                hi[2].clone(),
+            ),
+            Plane::new([BigInt::zero(), BigInt::zero(), BigInt::from(-1)], -&lo[2]),
+        ],
+    };
     let mut node = inner;
     for plane in guards.into_iter().rev() {
         node = Node {
@@ -727,8 +2046,42 @@ fn wrap_with_aabb_guards(inner: Node, lo: [BigInt; 3], hi: [BigInt; 3]) -> Node 
     }
     node
 }
+fn clip_slot_coplanar_only(
+    polys: Vec<FastPolygon>,
+    other: &SolidBsp,
+    b: &mut Budget,
+    allow_parallel: bool,
+) -> Result<Vec<FastPolygon>, ModelError> {
+    if !polys.iter().any(|p| p.coplanar_hit) {
+        return Ok(polys);
+    }
+    if polys.iter().all(|p| p.coplanar_hit) {
+        return other.clip_impl(polys, b, allow_parallel);
+    }
+    let mut out = Vec::with_capacity(polys.len());
+    let mut batch = Vec::new();
+    for p in polys {
+        if p.coplanar_hit {
+            batch.push(p);
+        } else {
+            if !batch.is_empty() {
+                out.extend(other.clip_impl(std::mem::take(&mut batch), b, allow_parallel)?);
+            }
+            out.push(p);
+        }
+    }
+    if !batch.is_empty() {
+        out.extend(other.clip_impl(batch, b, allow_parallel)?);
+    }
+    Ok(out)
+}
 impl Node {
-    fn build(&mut self, polygons: Vec<Polygon>, b: &mut Budget) -> Result<(), ModelError> {
+    fn build(
+        &mut self,
+        polygons: Vec<FastPolygon>,
+        unit_shift_p: u32,
+        b: &mut Budget,
+    ) -> Result<(), ModelError> {
         if self.depth > b.depth_limit {
             return Err(unsupported("Boolean BSP exceeds depth budget"));
         }
@@ -736,19 +2089,19 @@ impl Node {
             return Ok(());
         }
         if self.plane.is_none() {
-            self.plane = Some(choose_split_plane(&polygons));
+            self.plane = Some(choose_split_plane(&polygons, unit_shift_p));
         }
-        let mut f = vec![];
-        let mut back = vec![];
-        let mut cf = vec![];
-        let mut cb = vec![];
         let plane = self.plane.as_ref().unwrap();
+        let mut f = Vec::new();
+        let mut back = Vec::new();
         for p in polygons {
-            cf.clear();
-            cb.clear();
-            plane.split(p, &mut cf, &mut cb, &mut f, &mut back, b)?;
-            self.polygons.append(&mut cf);
-            self.polygons.append(&mut cb);
+            plane.split(
+                p,
+                CoplanarRouting::Collect(&mut self.polygons),
+                &mut f,
+                &mut back,
+                b,
+            )?;
         }
         if !f.is_empty() {
             self.front
@@ -758,7 +2111,7 @@ impl Node {
                         ..Default::default()
                     })
                 })
-                .build(f, b)?;
+                .build(f, unit_shift_p, b)?;
         }
         if !back.is_empty() {
             self.back
@@ -768,7 +2121,7 @@ impl Node {
                         ..Default::default()
                     })
                 })
-                .build(back, b)?;
+                .build(back, unit_shift_p, b)?;
         }
         Ok(())
     }
@@ -796,23 +2149,58 @@ impl Node {
             n.clear_polygons();
         }
     }
-    fn clip(&self, polygons: Vec<Polygon>, b: &mut Budget) -> Result<Vec<Polygon>, ModelError> {
+    fn clip(
+        &self,
+        polygons: Vec<FastPolygon>,
+        b: &mut Budget,
+    ) -> Result<Vec<FastPolygon>, ModelError> {
         if polygons.is_empty() {
             return Ok(polygons);
         }
         let Some(plane) = &self.plane else {
             return Ok(polygons);
         };
-        let mut f = vec![];
-        let mut back = vec![];
-        let mut cf = vec![];
-        let mut cb = vec![];
+        // Zero-alloc single-side pass-through when all polygon AABBs classify strictly
+        // to the same side of this plane.
+        if plane.approx_ok {
+            let mut side = 0u8;
+            let mut all_same = true;
+            for p in &polygons {
+                let s = p.bounds.map_or(0, |pb| plane.certified_bounds_sign_f64(pb));
+                if s == 0 {
+                    all_same = false;
+                    break;
+                }
+                if side == 0 {
+                    side = s;
+                } else if side != s {
+                    all_same = false;
+                    break;
+                }
+            }
+            if all_same && side != 0 {
+                if b.work + polygons.len() > b.limit {
+                    b.work = b.limit + 1;
+                    return Err(unsupported("Boolean exact clipping work budget exceeded"));
+                }
+                b.work += polygons.len();
+                return if side == 1 {
+                    if let Some(n) = &self.front {
+                        n.clip(polygons, b)
+                    } else {
+                        Ok(polygons)
+                    }
+                } else if let Some(n) = &self.back {
+                    n.clip(polygons, b)
+                } else {
+                    Ok(Vec::new())
+                };
+            }
+        }
+        let mut f = Vec::new();
+        let mut back = Vec::new();
         for p in polygons {
-            cf.clear();
-            cb.clear();
-            plane.split(p, &mut cf, &mut cb, &mut f, &mut back, b)?;
-            f.append(&mut cf);
-            back.append(&mut cb);
+            plane.split(p, CoplanarRouting::FrontBack, &mut f, &mut back, b)?;
         }
         if !f.is_empty()
             && let Some(n) = &self.front
@@ -826,22 +2214,119 @@ impl Node {
         } else {
             back.clear();
         }
-        f.extend(back);
-        Ok(f)
+        if back.is_empty() {
+            Ok(f)
+        } else if f.is_empty() {
+            Ok(back)
+        } else {
+            f.extend(back);
+            Ok(f)
+        }
     }
-    fn clip_to(&mut self, other: &SolidBsp, b: &mut Budget) -> Result<(), ModelError> {
-        if !self.polygons.is_empty() {
-            self.polygons = other.clip(std::mem::take(&mut self.polygons), b)?;
+    fn collect_polygon_slots<'a>(
+        &'a mut self,
+        slots: &mut Vec<&'a mut Vec<FastPolygon>>,
+        coplanar_only: bool,
+    ) {
+        if !self.polygons.is_empty()
+            && (!coplanar_only || self.polygons.iter().any(|p| p.coplanar_hit))
+        {
+            slots.push(&mut self.polygons);
         }
         if let Some(n) = &mut self.front {
-            n.clip_to(other, b)?;
+            n.collect_polygon_slots(slots, coplanar_only);
         }
         if let Some(n) = &mut self.back {
-            n.clip_to(other, b)?;
+            n.collect_polygon_slots(slots, coplanar_only);
+        }
+    }
+    fn clip_to_impl(
+        &mut self,
+        other: &SolidBsp,
+        b: &mut Budget,
+        coplanar_only: bool,
+        allow_parallel: bool,
+    ) -> Result<(), ModelError> {
+        let mut slots = Vec::new();
+        self.collect_polygon_slots(&mut slots, coplanar_only);
+        if slots.is_empty() {
+            return Ok(());
+        }
+        let total_polys: usize = slots.iter().map(|s| s.len()).sum();
+        let workers = max_workers();
+        if allow_parallel && workers > 1 && slots.len() >= 2 && total_polys >= 64 {
+            let num_chunks = workers.min(slots.len());
+            let target = total_polys.div_ceil(num_chunks);
+            let mut chunks: Vec<&mut [&mut Vec<FastPolygon>]> = Vec::with_capacity(num_chunks);
+            let mut rest = slots.as_mut_slice();
+            for chunk_i in 0..num_chunks {
+                if rest.is_empty() {
+                    break;
+                }
+                if chunk_i + 1 == num_chunks {
+                    chunks.push(rest);
+                    break;
+                }
+                let mut acc = 0usize;
+                let mut split_idx = 0usize;
+                let max_take = rest.len() - (num_chunks - 1 - chunk_i);
+                while split_idx < max_take && (split_idx == 0 || acc < target) {
+                    acc += rest[split_idx].len();
+                    split_idx += 1;
+                }
+                let (head, tail) = rest.split_at_mut(split_idx);
+                chunks.push(head);
+                rest = tail;
+            }
+            let base_work = b.work;
+            let base_frags = b.fragments;
+            let results: Vec<WorkerResult<()>> = std::thread::scope(|scope| {
+                let handles: Vec<_> = chunks
+                    .into_iter()
+                    .map(|chunk| {
+                        let mut local = b.fork();
+                        scope.spawn(move || {
+                            let mut res = Ok(());
+                            for slot in chunk {
+                                let polys = std::mem::take(*slot);
+                                let clipped = if coplanar_only {
+                                    clip_slot_coplanar_only(polys, other, &mut local, false)
+                                } else {
+                                    other.clip_impl(polys, &mut local, false)
+                                };
+                                match clipped {
+                                    Ok(v) => **slot = v,
+                                    Err(e) => {
+                                        res = Err(e);
+                                        break;
+                                    }
+                                }
+                            }
+                            (res, local.work - base_work, local.fragments - base_frags)
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("BSP clip worker panicked"))
+                    .collect()
+            });
+            for result in results {
+                b.merge_worker(result)?;
+            }
+            return Ok(());
+        }
+        for slot in slots {
+            let polys = std::mem::take(slot);
+            *slot = if coplanar_only {
+                clip_slot_coplanar_only(polys, other, b, allow_parallel)?
+            } else {
+                other.clip_impl(polys, b, allow_parallel)?
+            };
         }
         Ok(())
     }
-    fn into_all(self, out: &mut Vec<Polygon>) {
+    fn into_all(self, out: &mut Vec<FastPolygon>) {
         out.extend(self.polygons);
         if let Some(n) = self.front {
             n.into_all(out);
@@ -851,33 +2336,100 @@ impl Node {
         }
     }
 }
+fn build_component(
+    cluster: Cluster,
+    unit_shift_p: u32,
+    b: &mut Budget,
+) -> Result<ComponentBsp, ModelError> {
+    let use_guards = cluster.polygons.len() >= 8;
+    let exact_aabb = if use_guards {
+        exact_integer_aabb(&cluster.polygons)
+    } else {
+        None
+    };
+    let mut root = Node::default();
+    root.build(cluster.polygons, unit_shift_p, b)?;
+    if let Some(aabb) = exact_aabb {
+        root = wrap_with_aabb_guards(root, aabb);
+    }
+    Ok(ComponentBsp {
+        bounds: cluster.bounds,
+        root,
+    })
+}
 impl SolidBsp {
-    fn build(clusters: Vec<Cluster>, b: &mut Budget) -> Result<Self, ModelError> {
+    fn build(
+        clusters: Vec<Cluster>,
+        unit_shift_p: u32,
+        b: &mut Budget,
+    ) -> Result<Self, ModelError> {
         let mut solid_bounds: Option<Bounds64> = None;
-        let mut first = true;
-        let mut components = Vec::with_capacity(clusters.len());
-        for cluster in clusters {
-            if first {
+        for (i, cluster) in clusters.iter().enumerate() {
+            if i == 0 {
                 solid_bounds = cluster.bounds;
-                first = false;
             } else {
                 solid_bounds = Bounds64::union(solid_bounds, cluster.bounds);
             }
-            let use_guards = cluster.polygons.len() >= 8;
-            let exact_aabb = if use_guards {
-                exact_integer_aabb(&cluster.polygons)
-            } else {
-                None
-            };
-            let mut root = Node::default();
-            root.build(cluster.polygons, b)?;
-            if let Some((lo, hi)) = exact_aabb {
-                root = wrap_with_aabb_guards(root, lo, hi);
+        }
+        let total_polys: usize = clusters.iter().map(|c| c.polygons.len()).sum();
+        let workers = max_workers();
+        if workers > 1 && clusters.len() >= 2 && total_polys >= 32 {
+            let num_chunks = workers.min(clusters.len());
+            let mut chunk_vecs: Vec<Vec<Cluster>> = (0..num_chunks).map(|_| Vec::new()).collect();
+            let base_size = clusters.len() / num_chunks;
+            let extra = clusters.len() % num_chunks;
+            let mut iter = clusters.into_iter();
+            for (ci, bucket) in chunk_vecs.iter_mut().enumerate() {
+                let take = base_size + usize::from(ci < extra);
+                bucket.extend(iter.by_ref().take(take));
             }
-            components.push(ComponentBsp {
-                bounds: cluster.bounds,
-                root,
+            let base_work = b.work;
+            let base_frags = b.fragments;
+            let results: Vec<WorkerResult<Vec<ComponentBsp>>> = std::thread::scope(|scope| {
+                let handles: Vec<_> = chunk_vecs
+                    .into_iter()
+                    .map(|chunk| {
+                        let mut local = b.fork();
+                        scope.spawn(move || {
+                            let mut built = Vec::with_capacity(chunk.len());
+                            for cluster in chunk {
+                                match build_component(cluster, unit_shift_p, &mut local) {
+                                    Ok(comp) => built.push(comp),
+                                    Err(e) => {
+                                        return (
+                                            Err(e),
+                                            local.work - base_work,
+                                            local.fragments - base_frags,
+                                        );
+                                    }
+                                }
+                            }
+                            (
+                                Ok(built),
+                                local.work - base_work,
+                                local.fragments - base_frags,
+                            )
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("BSP build worker panicked"))
+                    .collect()
             });
+            let mut components = Vec::new();
+            for result in results {
+                components.extend(b.merge_worker(result)?);
+            }
+            return Ok(Self {
+                bounds: solid_bounds,
+                inverted: false,
+                components,
+            });
+        }
+        let mut components = Vec::with_capacity(clusters.len());
+        for cluster in clusters {
+            components.push(build_component(cluster, unit_shift_p, b)?);
         }
         Ok(Self {
             bounds: solid_bounds,
@@ -891,54 +2443,106 @@ impl SolidBsp {
             comp.root.invert();
         }
     }
-    fn clip(&self, polygons: Vec<Polygon>, b: &mut Budget) -> Result<Vec<Polygon>, ModelError> {
+    fn clip_impl(
+        &self,
+        polygons: Vec<FastPolygon>,
+        b: &mut Budget,
+        allow_parallel: bool,
+    ) -> Result<Vec<FastPolygon>, ModelError> {
         if polygons.is_empty() {
             return Ok(polygons);
         }
         if !self.inverted {
-            let mut survived = Vec::new();
-            let mut active = Vec::new();
-            for p in polygons {
+            let mut any_disjoint = false;
+            let mut any_active = false;
+            for p in &polygons {
                 if Bounds64::strictly_disjoint(p.bounds, self.bounds) {
-                    survived.push(p);
+                    any_disjoint = true;
                 } else {
-                    active.push(p);
+                    any_active = true;
+                }
+                if any_disjoint && any_active {
+                    break;
                 }
             }
+            if !any_active {
+                return Ok(polygons);
+            }
+            let (mut survived, mut active) = if any_disjoint {
+                let mut s = Vec::new();
+                let mut a = Vec::new();
+                for p in polygons {
+                    if Bounds64::strictly_disjoint(p.bounds, self.bounds) {
+                        s.push(p);
+                    } else {
+                        a.push(p);
+                    }
+                }
+                (s, a)
+            } else {
+                (Vec::new(), polygons)
+            };
             for comp in &self.components {
                 if active.is_empty() {
                     break;
                 }
-                let mut untouched = Vec::new();
-                let mut overlapping = Vec::new();
-                for p in active {
+                let mut comp_disjoint = false;
+                let mut comp_overlap = false;
+                for p in &active {
                     if Bounds64::strictly_disjoint(p.bounds, comp.bounds) {
-                        untouched.push(p);
+                        comp_disjoint = true;
                     } else {
-                        overlapping.push(p);
+                        comp_overlap = true;
+                    }
+                    if comp_disjoint && comp_overlap {
+                        break;
                     }
                 }
-                if !overlapping.is_empty() {
+                if !comp_overlap {
+                    continue;
+                }
+                if !comp_disjoint {
+                    active = comp.root.clip(active, b)?;
+                } else {
+                    let mut untouched = Vec::new();
+                    let mut overlapping = Vec::new();
+                    for p in active {
+                        if Bounds64::strictly_disjoint(p.bounds, comp.bounds) {
+                            untouched.push(p);
+                        } else {
+                            overlapping.push(p);
+                        }
+                    }
                     overlapping = comp.root.clip(overlapping, b)?;
                     untouched.extend(overlapping);
+                    active = untouched;
                 }
-                active = untouched;
             }
-            survived.extend(active);
-            Ok(survived)
+            if survived.is_empty() {
+                Ok(active)
+            } else {
+                survived.extend(active);
+                Ok(survived)
+            }
         } else {
             // Inverted solid: keep only parts strictly inside union_c S_c.
             // Components have pairwise strictly disjoint conservative AABBs,
             // so per-component intersections are pairwise strictly disjoint.
             if self.components.len() == 1 {
                 let comp = &self.components[0];
-                let overlapping: Vec<Polygon> = polygons
+                if polygons
+                    .iter()
+                    .all(|p| !Bounds64::strictly_disjoint(p.bounds, comp.bounds))
+                {
+                    return comp.root.clip(polygons, b);
+                }
+                let overlapping: Vec<FastPolygon> = polygons
                     .into_iter()
                     .filter(|p| !Bounds64::strictly_disjoint(p.bounds, comp.bounds))
                     .collect();
                 return comp.root.clip(overlapping, b);
             }
-            let mut buckets: Vec<Vec<Polygon>> =
+            let mut buckets: Vec<Vec<FastPolygon>> =
                 (0..self.components.len()).map(|_| Vec::new()).collect();
             let mut hits = Vec::new();
             for p in polygons {
@@ -958,16 +2562,79 @@ impl SolidBsp {
                     buckets[last].push(p);
                 }
             }
-            let mut out = Vec::new();
-            for (comp, bucket) in self.components.iter().zip(buckets) {
-                if !bucket.is_empty() {
-                    out.extend(comp.root.clip(bucket, b)?);
+            let non_empty: Vec<(&ComponentBsp, Vec<FastPolygon>)> = self
+                .components
+                .iter()
+                .zip(buckets)
+                .filter(|(_, bucket)| !bucket.is_empty())
+                .collect();
+            let total_bucket_polys: usize = non_empty.iter().map(|(_, bk)| bk.len()).sum();
+            let workers = max_workers();
+            if allow_parallel && workers > 1 && non_empty.len() >= 2 && total_bucket_polys >= 64 {
+                let num_chunks = workers.min(non_empty.len());
+                let mut chunks: Vec<Vec<(&ComponentBsp, Vec<FastPolygon>)>> =
+                    (0..num_chunks).map(|_| Vec::new()).collect();
+                let base_size = non_empty.len() / num_chunks;
+                let extra = non_empty.len() % num_chunks;
+                let mut iter = non_empty.into_iter();
+                for (ci, slot) in chunks.iter_mut().enumerate() {
+                    let take = base_size + usize::from(ci < extra);
+                    slot.extend(iter.by_ref().take(take));
                 }
+                let base_work = b.work;
+                let base_frags = b.fragments;
+                let results: Vec<WorkerResult<Vec<FastPolygon>>> = std::thread::scope(|scope| {
+                    let handles: Vec<_> = chunks
+                        .into_iter()
+                        .map(|chunk| {
+                            let mut local = b.fork();
+                            scope.spawn(move || {
+                                let mut out = Vec::new();
+                                for (comp, bucket) in chunk {
+                                    match comp.root.clip(bucket, &mut local) {
+                                        Ok(clipped) => out.extend(clipped),
+                                        Err(e) => {
+                                            return (
+                                                Err(e),
+                                                local.work - base_work,
+                                                local.fragments - base_frags,
+                                            );
+                                        }
+                                    }
+                                }
+                                (
+                                    Ok(out),
+                                    local.work - base_work,
+                                    local.fragments - base_frags,
+                                )
+                            })
+                        })
+                        .collect();
+                    handles
+                        .into_iter()
+                        .map(|h| h.join().expect("BSP inverted clip worker panicked"))
+                        .collect()
+                });
+                let mut out = Vec::new();
+                for result in results {
+                    out.extend(b.merge_worker(result)?);
+                }
+                return Ok(out);
+            }
+            let mut out = Vec::new();
+            for (comp, bucket) in non_empty {
+                out.extend(comp.root.clip(bucket, b)?);
             }
             Ok(out)
         }
     }
-    fn clip_to(&mut self, other: &SolidBsp, b: &mut Budget) -> Result<(), ModelError> {
+    fn clip_to_impl(
+        &mut self,
+        other: &SolidBsp,
+        b: &mut Budget,
+        coplanar_only: bool,
+    ) -> Result<(), ModelError> {
+        let mut active: Vec<&mut ComponentBsp> = Vec::with_capacity(self.components.len());
         for comp in &mut self.components {
             if Bounds64::strictly_disjoint(comp.bounds, other.bounds) {
                 if other.inverted {
@@ -975,11 +2642,72 @@ impl SolidBsp {
                 }
                 continue;
             }
-            comp.root.clip_to(other, b)?;
+            active.push(comp);
+        }
+        if active.is_empty() {
+            return Ok(());
+        }
+        let workers = max_workers();
+        if workers > 1 && active.len() >= 2 {
+            let num_chunks = workers.min(active.len());
+            let base_size = active.len() / num_chunks;
+            let extra = active.len() % num_chunks;
+            let mut chunks: Vec<&mut [&mut ComponentBsp]> = Vec::with_capacity(num_chunks);
+            let mut rest = active.as_mut_slice();
+            for ci in 0..num_chunks {
+                let take = base_size + usize::from(ci < extra);
+                let (head, tail) = rest.split_at_mut(take);
+                chunks.push(head);
+                rest = tail;
+            }
+            let base_work = b.work;
+            let base_frags = b.fragments;
+            let results: Vec<WorkerResult<()>> = std::thread::scope(|scope| {
+                let handles: Vec<_> = chunks
+                    .into_iter()
+                    .map(|chunk| {
+                        let mut local = b.fork();
+                        scope.spawn(move || {
+                            let mut res = Ok(());
+                            for comp in chunk {
+                                if let Err(e) =
+                                    comp.root
+                                        .clip_to_impl(other, &mut local, coplanar_only, false)
+                                {
+                                    res = Err(e);
+                                    break;
+                                }
+                            }
+                            (res, local.work - base_work, local.fragments - base_frags)
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("SolidBsp clip_to worker panicked"))
+                    .collect()
+            });
+            for result in results {
+                b.merge_worker(result)?;
+            }
+            return Ok(());
+        }
+        for comp in active {
+            comp.root.clip_to_impl(other, b, coplanar_only, true)?;
         }
         Ok(())
     }
-    fn into_all(self, out: &mut Vec<Polygon>) {
+    fn clip_to(&mut self, other: &SolidBsp, b: &mut Budget) -> Result<(), ModelError> {
+        self.clip_to_impl(other, b, false)
+    }
+    fn clip_to_coplanar_only(
+        &mut self,
+        other: &SolidBsp,
+        b: &mut Budget,
+    ) -> Result<(), ModelError> {
+        self.clip_to_impl(other, b, true)
+    }
+    fn into_all(self, out: &mut Vec<FastPolygon>) {
         for comp in self.components {
             comp.root.into_all(out);
         }
@@ -1003,11 +2731,133 @@ fn uf_union(parent: &mut [usize], a: usize, b: usize) {
         }
     }
 }
+fn plane_from_f32_triangle(p: [[f32; 3]; 3], unit_shift_p: u32) -> Plane {
+    if let (Some(p0), Some(p1), Some(p2)) = (
+        scaled_dyadic32_i128(p[0][0], unit_shift_p).and_then(|x| {
+            scaled_dyadic32_i128(p[0][1], unit_shift_p)
+                .and_then(|y| scaled_dyadic32_i128(p[0][2], unit_shift_p).map(|z| [x, y, z]))
+        }),
+        scaled_dyadic32_i128(p[1][0], unit_shift_p).and_then(|x| {
+            scaled_dyadic32_i128(p[1][1], unit_shift_p)
+                .and_then(|y| scaled_dyadic32_i128(p[1][2], unit_shift_p).map(|z| [x, y, z]))
+        }),
+        scaled_dyadic32_i128(p[2][0], unit_shift_p).and_then(|x| {
+            scaled_dyadic32_i128(p[2][1], unit_shift_p)
+                .and_then(|y| scaled_dyadic32_i128(p[2][2], unit_shift_p).map(|z| [x, y, z]))
+        }),
+    ) {
+        let try_i128 = || -> Option<Plane> {
+            let a = [
+                p1[0].checked_sub(p0[0])?,
+                p1[1].checked_sub(p0[1])?,
+                p1[2].checked_sub(p0[2])?,
+            ];
+            let b = [
+                p2[0].checked_sub(p0[0])?,
+                p2[1].checked_sub(p0[1])?,
+                p2[2].checked_sub(p0[2])?,
+            ];
+            let nx = a[1]
+                .checked_mul(b[2])?
+                .checked_sub(a[2].checked_mul(b[1])?)?;
+            let ny = a[2]
+                .checked_mul(b[0])?
+                .checked_sub(a[0].checked_mul(b[2])?)?;
+            let nz = a[0]
+                .checked_mul(b[1])?
+                .checked_sub(a[1].checked_mul(b[0])?)?;
+            let w = nx
+                .checked_mul(p0[0])?
+                .checked_add(ny.checked_mul(p0[1])?)?
+                .checked_add(nz.checked_mul(p0[2])?)?;
+            Some(Plane::from_i128([nx, ny, nz], w))
+        };
+        if let Some(plane) = try_i128() {
+            return plane;
+        }
+    }
+    let pb = p.map(|pt| pt.map(|v| scaled_dyadic32_big(v, unit_shift_p)));
+    let a = std::array::from_fn::<_, 3, _>(|i| &pb[1][i] - &pb[0][i]);
+    let b = std::array::from_fn::<_, 3, _>(|i| &pb[2][i] - &pb[0][i]);
+    let n = [
+        &a[1] * &b[2] - &a[2] * &b[1],
+        &a[2] * &b[0] - &a[0] * &b[2],
+        &a[0] * &b[1] - &a[1] * &b[0],
+    ];
+    let w = (0..3).map(|i| &n[i] * &pb[0][i]).sum();
+    Plane::new(n, w)
+}
+fn corner_convex_nonneg(
+    p0: [f32; 3],
+    p1: [f32; 3],
+    p2: [f32; 3],
+    first: &Plane,
+    unit_shift_p: u32,
+) -> bool {
+    if let Some((fn_i, _)) = first.i128_plane
+        && let (Some(q0), Some(q1), Some(q2)) = (
+            scaled_dyadic32_i128(p0[0], unit_shift_p).and_then(|x| {
+                scaled_dyadic32_i128(p0[1], unit_shift_p)
+                    .and_then(|y| scaled_dyadic32_i128(p0[2], unit_shift_p).map(|z| [x, y, z]))
+            }),
+            scaled_dyadic32_i128(p1[0], unit_shift_p).and_then(|x| {
+                scaled_dyadic32_i128(p1[1], unit_shift_p)
+                    .and_then(|y| scaled_dyadic32_i128(p1[2], unit_shift_p).map(|z| [x, y, z]))
+            }),
+            scaled_dyadic32_i128(p2[0], unit_shift_p).and_then(|x| {
+                scaled_dyadic32_i128(p2[1], unit_shift_p)
+                    .and_then(|y| scaled_dyadic32_i128(p2[2], unit_shift_p).map(|z| [x, y, z]))
+            }),
+        )
+    {
+        let try_i128 = || -> Option<bool> {
+            let a = [
+                q1[0].checked_sub(q0[0])?,
+                q1[1].checked_sub(q0[1])?,
+                q1[2].checked_sub(q0[2])?,
+            ];
+            let b = [
+                q2[0].checked_sub(q0[0])?,
+                q2[1].checked_sub(q0[1])?,
+                q2[2].checked_sub(q0[2])?,
+            ];
+            let nx = a[1]
+                .checked_mul(b[2])?
+                .checked_sub(a[2].checked_mul(b[1])?)?;
+            let ny = a[2]
+                .checked_mul(b[0])?
+                .checked_sub(a[0].checked_mul(b[2])?)?;
+            let nz = a[0]
+                .checked_mul(b[1])?
+                .checked_sub(a[1].checked_mul(b[0])?)?;
+            let dot = nx
+                .checked_mul(fn_i[0])?
+                .checked_add(ny.checked_mul(fn_i[1])?)?
+                .checked_add(nz.checked_mul(fn_i[2])?)?;
+            Some(dot >= 0)
+        };
+        if let Some(ok) = try_i128() {
+            return ok;
+        }
+    }
+    let pb = [p0, p1, p2].map(|pt| pt.map(|v| scaled_dyadic32_big(v, unit_shift_p)));
+    let a = std::array::from_fn::<_, 3, _>(|i| &pb[1][i] - &pb[0][i]);
+    let b = std::array::from_fn::<_, 3, _>(|i| &pb[2][i] - &pb[0][i]);
+    let n = [
+        &a[1] * &b[2] - &a[2] * &b[1],
+        &a[2] * &b[0] - &a[0] * &b[2],
+        &a[0] * &b[1] - &a[1] * &b[0],
+    ];
+    let dot: BigInt = (0..3).map(|k| &n[k] * &first.n[k]).sum();
+    !dot.is_negative()
+}
 fn input_clusters(
     m: &PolyMesh,
     source: bool,
     require_convex: bool,
     preserve_polygons: bool,
+    unit_shift_p: u32,
+    unit_shift_uv: u32,
 ) -> Result<Vec<Cluster>, ModelError> {
     let limit = if require_convex { 256 } else { 2048 };
     if m.vertices.len() > limit || m.faces.len() > limit {
@@ -1018,37 +2868,48 @@ fn input_clusters(
     if !source {
         validate(m)?;
     }
-    let used = m
-        .faces
-        .values()
-        .flat_map(|f| f.vertices.iter().copied())
-        .collect::<BTreeSet<_>>();
     if m.faces.is_empty() {
         return Err(unsupported("Boolean requires nonempty closed solids"));
     }
-    let mut incidence = BTreeMap::new();
     for f in m.faces.values() {
         if f.quad_diagonal.is_some() {
             return Err(unsupported(
                 "Boolean inputs require planar faces, not declared quad surfaces",
             ));
         }
-        for (i, j) in f.boundary_corner_pairs()? {
-            *incidence
-                .entry(key([f.vertices[i], f.vertices[j]]))
-                .or_insert(0) += 1;
+    }
+    let mut cached_triangles: Option<HashMap<FaceId, Vec<[usize; 3]>>> = None;
+    let mut used_coords: Vec<ExactCoord> = Vec::new();
+    if require_convex {
+        let mut incidence = HashMap::<[VertexId; 2], usize>::with_capacity(m.faces.len() * 2);
+        let mut used_set = HashSet::<VertexId>::with_capacity(m.vertices.len());
+        for f in m.faces.values() {
+            f.for_each_boundary_edge(|e| {
+                *incidence.entry(key(e)).or_insert(0) += 1;
+            })?;
+            for &vid in &f.vertices {
+                if used_set.insert(vid) {
+                    used_coords
+                        .push(FastV::from_f32(m.vertices[&vid], [0., 0.], unit_shift_p, 0).coord);
+                }
+            }
         }
-    }
-    if incidence.values().any(|&n| n != 2) {
-        return Err(unsupported("Boolean inputs must be closed solids"));
-    }
-    if !require_convex {
-        super::solid_orientation::certify(m)?;
+        if incidence.values().any(|&n| n != 2) {
+            return Err(unsupported("Boolean inputs must be closed solids"));
+        }
+    } else {
+        match super::solid_orientation::certify_and_triangles(m) {
+            Ok(tris) => cached_triangles = Some(tris),
+            Err(e) if e.to_string().contains("closed two-face edge incidence") => {
+                return Err(unsupported("Boolean inputs must be closed solids"));
+            }
+            Err(e) => return Err(e),
+        }
     }
     let face_count = m.faces.len();
     let mut parent: Vec<usize> = (0..face_count).collect();
     let mut vertex_owner: HashMap<VertexId, usize> = HashMap::with_capacity(m.vertices.len());
-    let mut per_face: Vec<Vec<Polygon>> = Vec::with_capacity(face_count);
+    let mut per_face: Vec<Vec<FastPolygon>> = Vec::with_capacity(face_count);
     let mut triangle_count = 0;
     for (face_idx, (&id, f)) in m.faces.iter().enumerate() {
         for &vid in &f.vertices {
@@ -1058,7 +2919,11 @@ fn input_clusters(
                 vertex_owner.insert(vid, face_idx);
             }
         }
-        let triangles = face_triangles(m, f)?;
+        let triangles = if let Some(cache) = &mut cached_triangles {
+            cache.remove(&id).unwrap()
+        } else {
+            face_triangles(m, f)?
+        };
         triangle_count += triangles.len();
         if triangle_count
             > if require_convex {
@@ -1072,19 +2937,9 @@ fn input_clusters(
             ));
         }
         let plane_for = |t: [usize; 3]| {
-            let p = t.map(|i| m.vertices[&f.vertices[i]].map(integer));
-            let a = std::array::from_fn::<_, 3, _>(|i| &p[1][i] - &p[0][i]);
-            let b = std::array::from_fn::<_, 3, _>(|i| &p[2][i] - &p[0][i]);
-            let n = [
-                &a[1] * &b[2] - &a[2] * &b[1],
-                &a[2] * &b[0] - &a[0] * &b[2],
-                &a[0] * &b[1] - &a[1] * &b[0],
-            ];
-            let w = (0..3).map(|i| &n[i] * &p[0][i]).sum();
-            Plane::new(n, w)
+            plane_from_f32_triangle(t.map(|i| m.vertices[&f.vertices[i]]), unit_shift_p)
         };
         let first = plane_for(triangles[0]);
-        let zero = R::from_integer(BigInt::from(0));
         // Preserve exact planar convex boundaries. Artificial triangle diagonals
         // otherwise create extra rounded vertices that change later clipping planes.
         let polygons = if f.vertices.len() == 3 {
@@ -1094,17 +2949,23 @@ fn input_clusters(
                 vec![triangles[0].to_vec()]
             }
         } else if preserve_polygons && f.hole_starts.is_empty() {
-            let planar = f
-                .vertices
-                .iter()
-                .all(|v| first.distance(&m.vertices[v].map(rational)) == zero);
+            let n_verts = f.vertices.len();
+            let planar = f.vertices.iter().all(|v| {
+                let c = FastV::from_f32(m.vertices[v], [0., 0.], unit_shift_p, 0).coord;
+                first.signed_numer(&c).is_zero()
+            });
             let convex = planar
-                && (0..f.vertices.len()).all(|i| {
-                    let p = plane_for([i, (i + 1) % f.vertices.len(), (i + 2) % f.vertices.len()]);
-                    (0..3).map(|k| &p.n[k] * &first.n[k]).sum::<BigInt>() >= BigInt::from(0)
+                && (0..n_verts).all(|i| {
+                    corner_convex_nonneg(
+                        m.vertices[&f.vertices[i]],
+                        m.vertices[&f.vertices[(i + 1) % n_verts]],
+                        m.vertices[&f.vertices[(i + 2) % n_verts]],
+                        &first,
+                        unit_shift_p,
+                    )
                 });
             if convex {
-                vec![(0..f.vertices.len()).collect::<Vec<_>>()]
+                vec![(0..n_verts).collect::<Vec<_>>()]
             } else {
                 triangles.into_iter().map(|t| t.to_vec()).collect()
             }
@@ -1120,19 +2981,25 @@ fn input_clusters(
             } else {
                 first.clone()
             };
-            for id in used.iter().filter(|_| require_convex) {
-                if plane.distance(&m.vertices[id].map(rational)) > zero {
-                    return Err(unsupported(
-                        "Boolean operand/source requires outward-oriented convex solid",
-                    ));
+            if require_convex {
+                for coord in &used_coords {
+                    if plane.signed_numer(coord).sign_type() == 1 {
+                        return Err(unsupported(
+                            "Boolean operand/source requires outward-oriented convex solid",
+                        ));
+                    }
                 }
             }
-            face_polys.push(Polygon::new(
+            face_polys.push(FastPolygon::new(
                 corners
                     .iter()
-                    .map(|&i| V {
-                        p: m.vertices[&f.vertices[i]].map(rational),
-                        uv: f.corner_uvs[i].map(rational),
+                    .map(|&i| {
+                        FastV::from_f32(
+                            m.vertices[&f.vertices[i]],
+                            f.corner_uvs[i],
+                            unit_shift_p,
+                            unit_shift_uv,
+                        )
                     })
                     .collect(),
                 plane,
@@ -1147,7 +3014,7 @@ fn input_clusters(
         }
         per_face.push(face_polys);
     }
-    let mut grouped = BTreeMap::<usize, Vec<Polygon>>::new();
+    let mut grouped = BTreeMap::<usize, Vec<FastPolygon>>::new();
     for (face_idx, face_polys) in per_face.into_iter().enumerate() {
         let root = uf_find(&mut parent, face_idx);
         grouped.entry(root).or_default().extend(face_polys);
@@ -1184,38 +3051,455 @@ fn input(
     source: bool,
     require_convex: bool,
     preserve_polygons: bool,
-) -> Result<Vec<Polygon>, ModelError> {
-    Ok(
-        input_clusters(m, source, require_convex, preserve_polygons)?
-            .into_iter()
-            .flat_map(|c| c.polygons)
-            .collect(),
-    )
+    unit_shift_p: u32,
+    unit_shift_uv: u32,
+) -> Result<Vec<FastPolygon>, ModelError> {
+    Ok(input_clusters(
+        m,
+        source,
+        require_convex,
+        preserve_polygons,
+        unit_shift_p,
+        unit_shift_uv,
+    )?
+    .into_iter()
+    .flat_map(|c| c.polygons)
+    .collect())
 }
-fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelError> {
-    let points = polygons
-        .iter()
-        .flat_map(|p| p.v.iter().map(|v| v.p.clone()))
-        .collect::<BTreeSet<_>>();
+enum EdgeDiff {
+    I128 {
+        pa: [i128; 3],
+        da: i128,
+        db: i128,
+        diff: [i128; 3],
+        axis: usize,
+    },
+    Big {
+        pa: [BigInt; 3],
+        da: BigInt,
+        db: BigInt,
+        diff: [BigInt; 3],
+        axis: usize,
+    },
+}
+impl EdgeDiff {
+    fn new(a: &ExactPoint, b: &ExactPoint) -> Option<Self> {
+        if let (ExactPoint::I128 { p: pa, d: da }, ExactPoint::I128 { p: pb, d: db }) = (a, b) {
+            let try_i128 = || -> Option<([i128; 3], usize)> {
+                let d0 = pb[0]
+                    .checked_mul(*da)?
+                    .checked_sub(pa[0].checked_mul(*db)?)?;
+                let d1 = pb[1]
+                    .checked_mul(*da)?
+                    .checked_sub(pa[1].checked_mul(*db)?)?;
+                let d2 = pb[2]
+                    .checked_mul(*da)?
+                    .checked_sub(pa[2].checked_mul(*db)?)?;
+                let diff = [d0, d1, d2];
+                let axis = (0..3).find(|&k| diff[k] != 0)?;
+                Some((diff, axis))
+            };
+            if let Some((diff, axis)) = try_i128() {
+                return Some(Self::I128 {
+                    pa: *pa,
+                    da: *da,
+                    db: *db,
+                    diff,
+                    axis,
+                });
+            }
+        }
+        let (pa, da) = match a {
+            ExactPoint::I128 { p, d } => (p.map(BigInt::from), BigInt::from(*d)),
+            ExactPoint::Big { p, d } => (p.clone(), d.clone()),
+        };
+        let (pb, db) = match b {
+            ExactPoint::I128 { p, d } => (p.map(BigInt::from), BigInt::from(*d)),
+            ExactPoint::Big { p, d } => (p.clone(), d.clone()),
+        };
+        let diff = std::array::from_fn::<_, 3, _>(|k| &pb[k] * &da - &pa[k] * &db);
+        let axis = (0..3).find(|&k| !diff[k].is_zero())?;
+        Some(Self::Big {
+            pa,
+            da,
+            db,
+            diff,
+            axis,
+        })
+    }
+    /// Returns `Some(t)` with `0 < t < 1` iff `p` lies strictly inside open segment `(a, b)`.
+    fn interior_param(&self, p: &ExactPoint) -> Option<R> {
+        if let (
+            Self::I128 {
+                pa,
+                da,
+                db,
+                diff,
+                axis,
+            },
+            ExactPoint::I128 { p: pp, d: dp },
+        ) = (self, p)
+        {
+            let try_i128 = || -> Option<Option<(i128, i128)>> {
+                let dap_axis = pp[*axis]
+                    .checked_mul(*da)?
+                    .checked_sub(pa[*axis].checked_mul(*dp)?)?;
+                let mut t_num = dap_axis.checked_mul(*db)?;
+                let mut t_den = diff[*axis].checked_mul(*dp)?;
+                if t_den < 0 {
+                    t_num = t_num.checked_neg()?;
+                    t_den = t_den.checked_neg()?;
+                }
+                if t_num <= 0 || t_num >= t_den {
+                    return Some(None);
+                }
+                for k in 0..3 {
+                    if k == *axis {
+                        continue;
+                    }
+                    let dap_k = pp[k]
+                        .checked_mul(*da)?
+                        .checked_sub(pa[k].checked_mul(*dp)?)?;
+                    let lhs = dap_k.checked_mul(diff[*axis])?;
+                    let rhs = dap_axis.checked_mul(diff[k])?;
+                    if lhs != rhs {
+                        return Some(None);
+                    }
+                }
+                Some(Some((t_num, t_den)))
+            };
+            if let Some(res) = try_i128() {
+                return res.map(|(tn, td)| R::new(BigInt::from(tn), BigInt::from(td)));
+            }
+        }
+        let (pa, da, db, diff, axis) = match self {
+            Self::I128 {
+                pa,
+                da,
+                db,
+                diff,
+                axis,
+            } => (
+                pa.map(BigInt::from),
+                BigInt::from(*da),
+                BigInt::from(*db),
+                diff.map(BigInt::from),
+                *axis,
+            ),
+            Self::Big {
+                pa,
+                da,
+                db,
+                diff,
+                axis,
+            } => (pa.clone(), da.clone(), db.clone(), diff.clone(), *axis),
+        };
+        let (pp, dp) = match p {
+            ExactPoint::I128 { p, d } => (p.map(BigInt::from), BigInt::from(*d)),
+            ExactPoint::Big { p, d } => (p.clone(), d.clone()),
+        };
+        let dap_axis = &pp[axis] * &da - &pa[axis] * &dp;
+        let mut t_num = &dap_axis * &db;
+        let mut t_den = &diff[axis] * &dp;
+        if t_den.is_negative() {
+            t_num = -t_num;
+            t_den = -t_den;
+        }
+        if !t_num.is_positive() || t_num >= t_den {
+            return None;
+        }
+        for k in 0..3 {
+            if k == axis {
+                continue;
+            }
+            let dap_k = &pp[k] * &da - &pa[k] * &dp;
+            if &dap_k * &diff[axis] != &dap_axis * &diff[k] {
+                return None;
+            }
+        }
+        Some(R::new(t_num, t_den))
+    }
+    /// Returns `true` iff `p` lies on closed segment `[a, b]` (`0 <= t <= 1`).
+    fn contains_closed(&self, p: &ExactPoint) -> bool {
+        if let (
+            Self::I128 {
+                pa,
+                da,
+                db,
+                diff,
+                axis,
+            },
+            ExactPoint::I128 { p: pp, d: dp },
+        ) = (self, p)
+        {
+            let try_i128 = || -> Option<bool> {
+                let dap_axis = pp[*axis]
+                    .checked_mul(*da)?
+                    .checked_sub(pa[*axis].checked_mul(*dp)?)?;
+                let mut t_num = dap_axis.checked_mul(*db)?;
+                let mut t_den = diff[*axis].checked_mul(*dp)?;
+                if t_den < 0 {
+                    t_num = t_num.checked_neg()?;
+                    t_den = t_den.checked_neg()?;
+                }
+                if t_num < 0 || t_num > t_den {
+                    return Some(false);
+                }
+                for k in 0..3 {
+                    if k == *axis {
+                        continue;
+                    }
+                    let dap_k = pp[k]
+                        .checked_mul(*da)?
+                        .checked_sub(pa[k].checked_mul(*dp)?)?;
+                    let lhs = dap_k.checked_mul(diff[*axis])?;
+                    let rhs = dap_axis.checked_mul(diff[k])?;
+                    if lhs != rhs {
+                        return Some(false);
+                    }
+                }
+                Some(true)
+            };
+            if let Some(res) = try_i128() {
+                return res;
+            }
+        }
+        let (pa, da, db, diff, axis) = match self {
+            Self::I128 {
+                pa,
+                da,
+                db,
+                diff,
+                axis,
+            } => (
+                pa.map(BigInt::from),
+                BigInt::from(*da),
+                BigInt::from(*db),
+                diff.map(BigInt::from),
+                *axis,
+            ),
+            Self::Big {
+                pa,
+                da,
+                db,
+                diff,
+                axis,
+            } => (pa.clone(), da.clone(), db.clone(), diff.clone(), *axis),
+        };
+        let (pp, dp) = match p {
+            ExactPoint::I128 { p, d } => (p.map(BigInt::from), BigInt::from(*d)),
+            ExactPoint::Big { p, d } => (p.clone(), d.clone()),
+        };
+        let dap_axis = &pp[axis] * &da - &pa[axis] * &dp;
+        let mut t_num = &dap_axis * &db;
+        let mut t_den = &diff[axis] * &dp;
+        if t_den.is_negative() {
+            t_num = -t_num;
+            t_den = -t_den;
+        }
+        if t_num.is_negative() || t_num > t_den {
+            return false;
+        }
+        for k in 0..3 {
+            if k == axis {
+                continue;
+            }
+            let dap_k = &pp[k] * &da - &pa[k] * &dp;
+            if &dap_k * &diff[axis] != &dap_axis * &diff[k] {
+                return false;
+            }
+        }
+        true
+    }
+}
+fn interpolate_uv_vertex(
+    point: &ExactPoint,
+    a: &FastV,
+    b: &FastV,
+    t: &R,
+) -> Result<FastV, ModelError> {
+    let tn = t.numer();
+    let td = t.denom();
+    let omt = td - tn;
+    let (_, ua, da) = a.coord.to_big_parts();
+    let (_, ub, db) = b.coord.to_big_parts();
+    let mut uv_den = &da * &db * td;
+    let mut uv_num = std::array::from_fn::<_, 2, _>(|k| &omt * &ua[k] * &db + tn * &ub[k] * &da);
+    let mut min_tz = uv_den.trailing_zeros().unwrap_or(0);
+    if min_tz > 0 {
+        for c in &uv_num {
+            if let Some(tz) = c.trailing_zeros() {
+                min_tz = min_tz.min(tz);
+                if min_tz == 0 {
+                    break;
+                }
+            }
+        }
+        if min_tz > 0 {
+            let shift = min_tz as usize;
+            uv_den >>= shift;
+            uv_num[0] >>= shift;
+            uv_num[1] >>= shift;
+        }
+    }
+    if !uv_den.is_one() {
+        let mut g = uv_den.clone();
+        for c in &uv_num {
+            if g.is_one() {
+                break;
+            }
+            if !c.is_zero() {
+                g = gcd_bigint(&g, c);
+            }
+        }
+        if !g.is_one() {
+            uv_den /= &g;
+            uv_num[0] /= &g;
+            uv_num[1] /= &g;
+        }
+    }
+    let uv_ok = |c: &BigInt, d: &BigInt| -> bool {
+        if c.is_zero() || (c.bits() <= 4096 && d.bits() <= 4096) {
+            return true;
+        }
+        let g = gcd_bigint(c, d);
+        if g.is_one() {
+            false
+        } else {
+            (c / &g).bits() <= 4096 && (d / &g).bits() <= 4096
+        }
+    };
+    if !uv_ok(&uv_num[0], &uv_den) || !uv_ok(&uv_num[1], &uv_den) {
+        return Err(unsupported(
+            "Boolean conforming UV exceeds exact rational bit budget",
+        ));
+    }
+    Ok(FastV::from_point_and_uv(point, uv_num, uv_den))
+}
+fn uv_matches_affine(a: &FastV, b: &FastV, c: &FastV, t: &R) -> bool {
+    let tn = t.numer();
+    let td = t.denom();
+    let omt = td - tn;
+    let (_, ua, da) = a.coord.to_big_parts();
+    let (_, ub, db) = b.coord.to_big_parts();
+    let (_, uc, dc) = c.coord.to_big_parts();
+    let rhs_scale = &da * &dc * td;
+    (0..2).all(|k| (&omt * &ua[k] * &dc + tn * &uc[k] * &da) * &db == &ub[k] * &rhs_scale)
+}
+type PointEntry = (ExactPoint, Option<[f64; 3]>, Option<Bounds64>);
+type EdgeSplits = Vec<(R, usize)>;
+fn find_edge_splits(
+    lo_id: usize,
+    hi_id: usize,
+    points: &[PointEntry],
+    bounded_indices: &[usize],
+    axes_index: &[Vec<(usize, f64, f64)>; 3],
+    unbounded: &[usize],
+    budget: &mut Budget,
+) -> Result<EdgeSplits, ModelError> {
+    let (a_pt, af, ab) = &points[lo_id];
+    let (b_pt, bf, bb) = &points[hi_id];
+    let edge_bounds = Bounds64::union(*ab, *bb);
+    let mut edge_diff: Option<EdgeDiff> = None;
+    let mut added: Vec<(R, usize)> = Vec::new();
+    let mut test_candidate = |p_idx: usize, budget: &mut Budget| -> Result<(), ModelError> {
+        if p_idx == lo_id || p_idx == hi_id {
+            return Ok(());
+        }
+        budget.tick()?;
+        let (p_pt, pf, pb) = &points[p_idx];
+        if let (Some(pb), Some(eb)) = (*pb, edge_bounds)
+            && Bounds64::strictly_disjoint(Some(pb), Some(eb))
+        {
+            return Ok(());
+        }
+        if let (Some(af), Some(bf), Some(pf)) = (*af, *bf, *pf)
+            && definitely_not_collinear_f64(af, bf, pf)
+        {
+            return Ok(());
+        }
+        let diff = edge_diff.get_or_insert_with(|| {
+            EdgeDiff::new(a_pt, b_pt).expect("distinct endpoints have nonzero edge diff")
+        });
+        if let Some(t) = diff.interior_param(p_pt) {
+            added.push((t, p_idx));
+        }
+        Ok(())
+    };
+    if let Some(eb) = edge_bounds {
+        let mut best_axis = 0usize;
+        let mut best_lo = 0usize;
+        let mut best_hi = 0usize;
+        let mut best_count = usize::MAX;
+        for (k, entries) in axes_index.iter().enumerate() {
+            let lo_idx = entries.partition_point(|e| e.2 < eb.lo[k]);
+            let hi_idx = entries.partition_point(|e| e.1 <= eb.hi[k]);
+            let count = hi_idx.saturating_sub(lo_idx);
+            if count < best_count {
+                best_axis = k;
+                best_lo = lo_idx;
+                best_hi = hi_idx;
+                best_count = count;
+            }
+        }
+        if best_lo < best_hi {
+            for &(p_idx, _, _) in &axes_index[best_axis][best_lo..best_hi] {
+                test_candidate(p_idx, budget)?;
+            }
+        }
+    } else {
+        for &p_idx in bounded_indices {
+            test_candidate(p_idx, budget)?;
+        }
+    }
+    for &p_idx in unbounded {
+        test_candidate(p_idx, budget)?;
+    }
+    added.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(added)
+}
+fn conform(polygons: &mut [FastPolygon], budget: &mut Budget) -> Result<(), ModelError> {
+    let mut point_id_map: HashMap<ExactPoint, usize> = HashMap::new();
+    let mut points: Vec<PointEntry> = Vec::new();
+    let mut poly_pids: Vec<Vec<usize>> = Vec::with_capacity(polygons.len());
+    for p in polygons.iter() {
+        let mut pids = Vec::with_capacity(p.v.len());
+        for v in &p.v {
+            let key = v.position_key();
+            let id = match point_id_map.entry(key) {
+                std::collections::hash_map::Entry::Occupied(e) => *e.get(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    let id = points.len();
+                    let b = Bounds64::from_vertex(v);
+                    points.push((e.key().clone(), v.approx_f64, b));
+                    e.insert(id);
+                    id
+                }
+            };
+            pids.push(id);
+        }
+        poly_pids.push(pids);
+    }
     if points.len() > 4096 {
         return Err(unsupported("Boolean exceeds 4096 exact output vertices"));
     }
-    let mut bounded: Vec<([R; 3], Bounds64, Option<[f64; 3]>)> = Vec::with_capacity(points.len());
-    let mut unbounded: Vec<[R; 3]> = Vec::new();
-    for p in points {
-        if let Some(b) = Bounds64::from_point(&p) {
-            let pf = point_approx_f64(&p);
-            bounded.push((p, b, pf));
+    let mut bounded_indices: Vec<usize> = Vec::with_capacity(points.len());
+    let mut unbounded: Vec<usize> = Vec::new();
+    for (idx, (_, _, b)) in points.iter().enumerate() {
+        if b.is_some() {
+            bounded_indices.push(idx);
         } else {
-            unbounded.push(p);
+            unbounded.push(idx);
         }
     }
-    // Sorted interval index on each axis: (point_idx, lo[axis], prefix_max_hi[axis]).
+    // Sorted interval index on each axis: (global_point_idx, lo[axis], prefix_max_hi[axis]).
     let axes_index: [Vec<(usize, f64, f64)>; 3] = std::array::from_fn(|axis| {
-        let mut entries: Vec<(usize, f64, f64)> = bounded
+        let mut entries: Vec<(usize, f64, f64)> = bounded_indices
             .iter()
-            .enumerate()
-            .map(|(idx, (_, b, _))| (idx, b.lo[axis], b.hi[axis]))
+            .map(|&idx| {
+                let b = points[idx].2.unwrap();
+                (idx, b.lo[axis], b.hi[axis])
+            })
             .collect();
         entries.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
         let mut running_hi = f64::NEG_INFINITY;
@@ -1225,89 +3509,135 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
         }
         entries
     });
-    let one = R::one();
-    for polygon in polygons {
-        let mut vertices = vec![];
-        for i in 0..polygon.v.len() {
-            let a = &polygon.v[i];
-            let b = &polygon.v[(i + 1) % polygon.v.len()];
-            if a.p == b.p {
+    // Collect unique unordered non-degenerate edges in deterministic polygon order.
+    let mut edge_map: HashMap<(usize, usize), usize> = HashMap::new();
+    let mut unique_edges: Vec<(usize, usize)> = Vec::new();
+    for pids in &poly_pids {
+        let n = pids.len();
+        for i in 0..n {
+            let a_id = pids[i];
+            let b_id = pids[(i + 1) % n];
+            if a_id == b_id {
                 continue;
             }
-            vertices.push(a.clone());
+            let key = (a_id.min(b_id), a_id.max(b_id));
+            if let std::collections::hash_map::Entry::Vacant(e) = edge_map.entry(key) {
+                e.insert(unique_edges.len());
+                unique_edges.push(key);
+            }
+        }
+    }
+    let workers = max_workers();
+    let edge_splits: Vec<EdgeSplits> =
+        if workers > 1 && polygons.len() >= 64 && unique_edges.len() >= 16 {
+            let num_chunks = workers.min(unique_edges.len() / 4).max(1);
+            let chunk_size = unique_edges.len().div_ceil(num_chunks);
+            let base_work = budget.work;
+            let base_frags = budget.fragments;
+            let results: Vec<WorkerResult<Vec<EdgeSplits>>> = std::thread::scope(|scope| {
+                let handles: Vec<_> = unique_edges
+                    .chunks(chunk_size)
+                    .map(|chunk| {
+                        let mut local = budget.fork();
+                        let pts = &points;
+                        let b_idx = &bounded_indices;
+                        let a_idx = &axes_index;
+                        let unb = &unbounded;
+                        scope.spawn(move || {
+                            let mut out = Vec::with_capacity(chunk.len());
+                            for &(lo, hi) in chunk {
+                                match find_edge_splits(lo, hi, pts, b_idx, a_idx, unb, &mut local) {
+                                    Ok(s) => out.push(s),
+                                    Err(e) => {
+                                        return (
+                                            Err(e),
+                                            local.work - base_work,
+                                            local.fragments - base_frags,
+                                        );
+                                    }
+                                }
+                            }
+                            (
+                                Ok(out),
+                                local.work - base_work,
+                                local.fragments - base_frags,
+                            )
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("conform worker panicked"))
+                    .collect()
+            });
+            let mut all_splits = Vec::with_capacity(unique_edges.len());
+            for result in results {
+                all_splits.extend(budget.merge_worker(result)?);
+            }
+            all_splits
+        } else {
+            let mut all_splits = Vec::with_capacity(unique_edges.len());
+            for &(lo, hi) in &unique_edges {
+                all_splits.push(find_edge_splits(
+                    lo,
+                    hi,
+                    &points,
+                    &bounded_indices,
+                    &axes_index,
+                    &unbounded,
+                    budget,
+                )?);
+            }
+            all_splits
+        };
+    let one = R::one();
+    for (polygon, pids) in polygons.iter_mut().zip(&poly_pids) {
+        let n = pids.len();
+        let mut needs_rebuild = false;
+        for i in 0..n {
+            let a_id = pids[i];
+            let b_id = pids[(i + 1) % n];
+            if a_id == b_id {
+                needs_rebuild = true;
+                continue;
+            }
             budget.tick()?;
-            let edge_bounds =
-                Bounds64::union(Bounds64::from_point(&a.p), Bounds64::from_point(&b.p));
-            let af = point_approx_f64(&a.p);
-            let bf = point_approx_f64(&b.p);
-            let d = std::array::from_fn::<_, 3, _>(|k| &b.p[k] - &a.p[k]);
-            let axis = (0..3).find(|&k| !d[k].is_zero()).unwrap();
-            let mut added = vec![];
-            if let Some(eb) = edge_bounds {
-                let mut best_axis = 0usize;
-                let mut best_lo = 0usize;
-                let mut best_hi = 0usize;
-                let mut best_count = usize::MAX;
-                for (k, entries) in axes_index.iter().enumerate() {
-                    let lo_idx = entries.partition_point(|e| e.2 < eb.lo[k]);
-                    let hi_idx = entries.partition_point(|e| e.1 <= eb.hi[k]);
-                    let count = hi_idx.saturating_sub(lo_idx);
-                    if count < best_count {
-                        best_axis = k;
-                        best_lo = lo_idx;
-                        best_hi = hi_idx;
-                        best_count = count;
-                    }
-                }
-                if best_lo < best_hi {
-                    for &(p_idx, _, _) in &axes_index[best_axis][best_lo..best_hi] {
-                        budget.tick()?;
-                        let (p, pb, pf) = &bounded[p_idx];
-                        if Bounds64::strictly_disjoint(Some(*pb), Some(eb)) {
-                            continue;
-                        }
-                        if let (Some(af), Some(bf), Some(pf)) = (af, bf, *pf)
-                            && definitely_not_collinear_f64(af, bf, pf)
-                        {
-                            continue;
-                        }
-                        let t = (&p[axis] - &a.p[axis]) / &d[axis];
-                        if t.is_positive()
-                            && t < one
-                            && (0..3).all(|k| &a.p[k] + &t * &d[k] == p[k])
-                        {
-                            added.push((t, p));
-                        }
-                    }
-                }
-            } else {
-                for (p, _, _) in &bounded {
-                    budget.tick()?;
-                    let t = (&p[axis] - &a.p[axis]) / &d[axis];
-                    if t.is_positive() && t < one && (0..3).all(|k| &a.p[k] + &t * &d[k] == p[k]) {
-                        added.push((t, p));
-                    }
-                }
+            let e_idx = edge_map[&(a_id.min(b_id), a_id.max(b_id))];
+            if !edge_splits[e_idx].is_empty() {
+                needs_rebuild = true;
             }
-            for p in &unbounded {
-                budget.tick()?;
-                let t = (&p[axis] - &a.p[axis]) / &d[axis];
-                if t.is_positive() && t < one && (0..3).all(|k| &a.p[k] + &t * &d[k] == p[k]) {
-                    added.push((t, p));
-                }
+        }
+        if !needs_rebuild {
+            if polygon.v.len() > 64 {
+                return Err(unsupported(
+                    "Boolean conforming face exceeds 64 boundary corners",
+                ));
             }
-            added.sort_by(|a, b| a.0.cmp(&b.0));
-            for (t, p) in added {
-                let uv = std::array::from_fn(|k| &a.uv[k] + &t * (&b.uv[k] - &a.uv[k]));
-                if uv
-                    .iter()
-                    .any(|r| r.numer().bits() > 4096 || r.denom().bits() > 4096)
-                {
-                    return Err(unsupported(
-                        "Boolean conforming UV exceeds exact rational bit budget",
-                    ));
+            continue;
+        }
+        let mut vertices = Vec::with_capacity(n + 4);
+        for i in 0..n {
+            let a_id = pids[i];
+            let b_id = pids[(i + 1) % n];
+            if a_id == b_id {
+                continue;
+            }
+            let a = &polygon.v[i];
+            let b = &polygon.v[(i + 1) % n];
+            vertices.push(a.clone());
+            let e_idx = edge_map[&(a_id.min(b_id), a_id.max(b_id))];
+            let splits = &edge_splits[e_idx];
+            if !splits.is_empty() {
+                if a_id < b_id {
+                    for (t, p_idx) in splits {
+                        vertices.push(interpolate_uv_vertex(&points[*p_idx].0, a, b, t)?);
+                    }
+                } else {
+                    for (t_fwd, p_idx) in splits.iter().rev() {
+                        let t = &one - t_fwd;
+                        vertices.push(interpolate_uv_vertex(&points[*p_idx].0, a, b, &t)?);
+                    }
                 }
-                vertices.push(V { p: p.clone(), uv });
             }
         }
         if vertices.len() > 64 {
@@ -1315,7 +3645,6 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
                 "Boolean conforming face exceeds 64 boundary corners",
             ));
         }
-        polygon.bounds = Bounds64::from_vertices(&vertices);
         polygon.v = vertices;
     }
     Ok(())
@@ -1324,28 +3653,30 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
 /// This is an exact boundary union: no positions move, no cross-origin/attribute
 /// seams merge, and unions with multiple loops or branching boundaries stay split.
 fn reconstruct_planar(
-    polygons: &mut Vec<Polygon>,
-    authored: &BTreeSet<[R; 3]>,
+    polygons: &mut Vec<FastPolygon>,
+    authored: &HashSet<ExactPoint>,
     budget: &mut Budget,
 ) -> Result<(), ModelError> {
-    // Deduplicate unique points in canonical ascending [R; 3] order so usize IDs
-    // preserve exact lexicographical ordering for deterministic loop start choice.
-    let point_table = polygons
-        .iter()
-        .flat_map(|p| p.v.iter().map(|v| v.p.clone()))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    let point_id: BTreeMap<&[R; 3], usize> = point_table
+    // Deduplicate unique points via HashMap, then sort in canonical ascending exact order
+    // so usize IDs preserve exact lexicographical ordering for deterministic loop start choice.
+    let mut unique_map: HashMap<ExactPoint, Option<[f64; 3]>> = HashMap::new();
+    for p in polygons.iter() {
+        for v in &p.v {
+            unique_map.entry(v.position_key()).or_insert(v.approx_f64);
+        }
+    }
+    let mut point_table: Vec<(ExactPoint, Option<[f64; 3]>)> = unique_map.into_iter().collect();
+    point_table.sort_by(|a, b| cmp_exact_point_with_approx(&a.0, a.1, &b.0, b.1));
+    let point_id: HashMap<&ExactPoint, usize> = point_table
         .iter()
         .enumerate()
-        .map(|(i, p)| (p, i))
+        .map(|(i, (p, _))| (p, i))
         .collect();
     let mut poly_ids: Vec<Vec<usize>> = polygons
         .iter()
-        .map(|p| p.v.iter().map(|v| point_id[&v.p]).collect())
+        .map(|p| p.v.iter().map(|v| point_id[&v.position_key()]).collect())
         .collect();
-    let same_group = |x: &Polygon, y: &Polygon| {
+    let same_group = |x: &FastPolygon, y: &FastPolygon| {
         x.origin == y.origin && x.material == y.material && x.shading == y.shading
     };
     let mut alive = vec![true; polygons.len()];
@@ -1373,18 +3704,25 @@ fn reconstruct_planar(
         budget.tick()?;
         let x = &polygons[a];
         let y = &polygons[b];
-        if !same_group(x, y)
-            || (x.plane.approx_ok && y.v.iter().any(|v| x.plane.certified_sign_f64(&v.p) != 0))
-            || y.v.iter().any(|v| !x.plane.distance(&v.p).is_zero())
-            || !(0..3)
-                .map(|i| &x.plane.n[i] * &y.plane.n[i])
-                .sum::<BigInt>()
-                .is_positive()
-        {
+        if !same_group(x, y) {
             continue;
         }
-        let mut edges = HashMap::<(usize, usize), &V>::new();
-        let mut uvs = HashMap::<usize, &[R; 2]>::new();
+        let coplanar_same_dir = if x.plane.same_exact(&y.plane) {
+            true
+        } else {
+            !(x.plane.approx_ok
+                && y.v.iter().any(|v| {
+                    v.approx_f64
+                        .is_some_and(|pf| x.plane.certified_sign_f64(pf) != 0)
+                }))
+                && y.v.iter().all(|v| x.plane.signed_numer(&v.coord).is_zero())
+                && x.plane.dot_normal_positive(&y.plane)
+        };
+        if !coplanar_same_dir {
+            continue;
+        }
+        let mut edges = HashMap::<(usize, usize), &FastV>::new();
+        let mut uvs = HashMap::<usize, &FastV>::new();
         let mut compatible = true;
         for (p, ids) in [(x, &poly_ids[a]), (y, &poly_ids[b])] {
             let n = p.v.len();
@@ -1392,7 +3730,10 @@ fn reconstruct_planar(
                 let v_id = ids[i];
                 let w_id = ids[(i + 1) % n];
                 let v = &p.v[i];
-                if uvs.insert(v_id, &v.uv).is_some_and(|old| *old != v.uv) {
+                if uvs
+                    .insert(v_id, v)
+                    .is_some_and(|old| !old.coord.same_uv(&v.coord))
+                {
                     compatible = false;
                 }
                 if edges.remove(&(w_id, v_id)).is_none() && edges.insert((v_id, w_id), v).is_some()
@@ -1404,7 +3745,7 @@ fn reconstruct_planar(
         if !compatible || edges.len() < 3 || edges.len() > 64 {
             continue;
         }
-        let mut next = BTreeMap::<usize, (usize, &V)>::new();
+        let mut next = BTreeMap::<usize, (usize, &FastV)>::new();
         for (&(p_id, q_id), &v) in &edges {
             if next.insert(p_id, (q_id, v)).is_some() {
                 compatible = false;
@@ -1425,7 +3766,7 @@ fn reconstruct_planar(
         if cursor != start || !next.is_empty() {
             continue;
         }
-        let polygon = Polygon::new(ring, x.plane.clone(), x.origin, x.material, x.shading);
+        let polygon = FastPolygon::new(ring, x.plane.clone(), x.origin, x.material, x.shading);
         for slot in [a, b] {
             let ids = &poly_ids[slot];
             let n = ids.len();
@@ -1466,10 +3807,7 @@ fn reconstruct_planar(
     polygons.truncate(write);
     // Remove exact, UV-affine subdivisions. A final conformity pass restores
     // any point still required by a neighboring boundary.
-    let one = R::one();
     for p in polygons {
-        let mut approx: Vec<Option<[f64; 3]>> =
-            p.v.iter().map(|v| point_approx_f64(&v.p)).collect();
         loop {
             for _ in &p.v {
                 budget.tick()?;
@@ -1484,26 +3822,27 @@ fn reconstruct_planar(
                 let a = &p.v[prev];
                 let b = &p.v[i];
                 let c = &p.v[next];
-                if authored.contains(&b.p) {
+                let b_key = b.position_key();
+                if authored.contains(&b_key) {
                     return false;
                 }
-                if let (Some(af), Some(bf), Some(cf)) = (approx[prev], approx[i], approx[next])
+                if let (Some(af), Some(bf), Some(cf)) = (a.approx_f64, b.approx_f64, c.approx_f64)
                     && definitely_not_collinear_f64(af, cf, bf)
                 {
                     return false;
                 }
-                let Some(k) = (0..3).find(|&k| a.p[k] != c.p[k]) else {
+                let a_key = a.position_key();
+                let c_key = c.position_key();
+                let Some(diff) = EdgeDiff::new(&a_key, &c_key) else {
                     return false;
                 };
-                let t = (&b.p[k] - &a.p[k]) / (&c.p[k] - &a.p[k]);
-                t.is_positive()
-                    && t < one
-                    && (0..3).all(|k| &a.p[k] + &t * (&c.p[k] - &a.p[k]) == b.p[k])
-                    && (0..2).all(|k| &a.uv[k] + &t * (&c.uv[k] - &a.uv[k]) == b.uv[k])
+                let Some(t) = diff.interior_param(&b_key) else {
+                    return false;
+                };
+                uv_matches_affine(a, b, c, &t)
             });
             if let Some(i) = removable {
                 p.v.remove(i);
-                approx.remove(i);
             } else {
                 break;
             }
@@ -1512,33 +3851,59 @@ fn reconstruct_planar(
     Ok(())
 }
 
+/// Fast HashMap/HashSet check for whether any two distinct exact vertices collide
+/// under f32 rounding (also validates all vertices round to finite f32).
+fn has_f32_collision(polygons: &[FastPolygon], unit_shift_p: u32) -> Result<bool, ModelError> {
+    let mut seen_exact: HashSet<ExactPoint> = HashSet::new();
+    let mut seen_bits: HashMap<[u32; 3], ExactPoint> = HashMap::new();
+    for poly in polygons {
+        for v in &poly.v {
+            let key = v.position_key();
+            if seen_exact.insert(key.clone()) {
+                let pos = v.rounded_p(unit_shift_p)?;
+                let bits = pos.map(f32::to_bits);
+                if seen_bits.insert(bits, key).is_some() {
+                    return Ok(true);
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// A represented-coordinate quotient requires connected vertex groups with local
 /// Euler value one, unchanged component Euler characteristics, and closed edges.
 /// This adds no displacement beyond ordinary f32 rounding and never epsilon-welds.
-fn coalesce_rounding(polygons: &mut Vec<Polygon>) -> Result<usize, ModelError> {
-    let points = polygons
-        .iter()
-        .flat_map(|p| p.v.iter().map(|v| v.p.clone()))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    let ids = points
-        .iter()
-        .enumerate()
-        .map(|(i, p)| (p.clone(), i))
-        .collect::<BTreeMap<_, _>>();
+fn coalesce_rounding(
+    polygons: &mut Vec<FastPolygon>,
+    unit_shift_p: u32,
+) -> Result<usize, ModelError> {
+    if !has_f32_collision(polygons, unit_shift_p)? {
+        return Ok(0);
+    }
+    let mut unique_map: HashMap<ExactPoint, Option<[f64; 3]>> = HashMap::new();
+    for p in polygons.iter() {
+        for v in &p.v {
+            unique_map.entry(v.position_key()).or_insert(v.approx_f64);
+        }
+    }
+    let mut points_with_approx: Vec<(ExactPoint, Option<[f64; 3]>)> =
+        unique_map.into_iter().collect();
+    points_with_approx.sort_by(|a, b| cmp_exact_point_with_approx(&a.0, a.1, &b.0, b.1));
+    let points: Vec<ExactPoint> = points_with_approx.into_iter().map(|(p, _)| p).collect();
+    let ids: HashMap<&ExactPoint, usize> = points.iter().enumerate().map(|(i, p)| (p, i)).collect();
     let faces = polygons
         .iter()
-        .map(|p| p.v.iter().map(|v| ids[&v.p]).collect::<Vec<_>>())
+        .map(|p| {
+            p.v.iter()
+                .map(|v| ids[&v.position_key()])
+                .collect::<Vec<_>>()
+        })
         .collect::<Vec<_>>();
     let mut groups = BTreeMap::<[u32; 3], Vec<usize>>::new();
     for (i, p) in points.iter().enumerate() {
         groups
-            .entry([
-                rounded(&p[0])?.to_bits(),
-                rounded(&p[1])?.to_bits(),
-                rounded(&p[2])?.to_bits(),
-            ])
+            .entry(p.rounded(unit_shift_p)?.map(f32::to_bits))
             .or_default()
             .push(i);
     }
@@ -1642,13 +4007,14 @@ fn coalesce_rounding(polygons: &mut Vec<Polygon>) -> Result<usize, ModelError> {
         if ring.iter().copied().collect::<BTreeSet<_>>().len() != ring.len() {
             return Err(unsupported("Boolean rounding quotient pinches a face"));
         }
-        let polygon = Polygon::new(
+        let polygon = FastPolygon::new(
             corners
                 .into_iter()
                 .zip(&ring)
-                .map(|(i, &v)| V {
-                    p: points[v].clone(),
-                    uv: polygons[index].v[i].uv.clone(),
+                .map(|(i, &v)| {
+                    let orig_v = &polygons[index].v[i];
+                    let (_, uv_num, uv_den) = orig_v.coord.to_big_parts();
+                    FastV::from_point_and_uv(&points[v], uv_num, uv_den)
                 })
                 .collect(),
             polygons[index].plane.clone(),
@@ -1800,6 +4166,25 @@ fn apply_impl(
     {
         return Err(invalid("invalid Boolean operand roles"));
     }
+    let unit_shift_p = common_dyadic_shift32(
+        source
+            .vertices
+            .values()
+            .flatten()
+            .chain(operand.vertices.values().flatten()),
+    );
+    let unit_shift_uv = common_dyadic_shift32(
+        source
+            .faces
+            .values()
+            .flat_map(|f| f.corner_uvs.iter().flatten())
+            .chain(
+                operand
+                    .faces
+                    .values()
+                    .flat_map(|f| f.corner_uvs.iter().flatten()),
+            ),
+    );
     let mut budget = Budget {
         limit: if convex_source {
             MAX_WORK
@@ -1811,11 +4196,27 @@ fn apply_impl(
         fragments: 0,
     };
     let mut a = SolidBsp::build(
-        input_clusters(source, true, convex_source, !convex_source)?,
+        input_clusters(
+            source,
+            true,
+            convex_source,
+            !convex_source,
+            unit_shift_p,
+            unit_shift_uv,
+        )?,
+        unit_shift_p,
         &mut budget,
     )?;
     let mut b = SolidBsp::build(
-        input_clusters(operand, false, convex_source, !convex_source)?,
+        input_clusters(
+            operand,
+            false,
+            convex_source,
+            !convex_source,
+            unit_shift_p,
+            unit_shift_uv,
+        )?,
+        unit_shift_p,
         &mut budget,
     )?;
     let mut charts = with_attributes.then(|| attributed::Charts::new(source, operand));
@@ -1824,7 +4225,7 @@ fn apply_impl(
             a.clip_to(&b, &mut budget)?;
             b.clip_to(&a, &mut budget)?;
             b.invert();
-            b.clip_to(&a, &mut budget)?;
+            b.clip_to_coplanar_only(&a, &mut budget)?;
             b.invert();
         }
         BooleanKind::Difference => {
@@ -1832,7 +4233,7 @@ fn apply_impl(
             a.clip_to(&b, &mut budget)?;
             b.clip_to(&a, &mut budget)?;
             b.invert();
-            b.clip_to(&a, &mut budget)?;
+            b.clip_to_coplanar_only(&a, &mut budget)?;
             a.invert();
         }
         BooleanKind::Intersection => {
@@ -1840,7 +4241,7 @@ fn apply_impl(
             b.clip_to(&a, &mut budget)?;
             b.invert();
             a.clip_to(&b, &mut budget)?;
-            b.clip_to(&a, &mut budget)?;
+            b.clip_to_coplanar_only(&a, &mut budget)?;
             a.invert();
             b.invert();
         }
@@ -1859,7 +4260,9 @@ fn apply_impl(
             kind,
             operand,
             operand_roles,
-            polygons,
+            &polygons,
+            unit_shift_p,
+            unit_shift_uv,
             charts.as_mut(),
             &mut budget,
             recipes,
@@ -1870,22 +4273,35 @@ fn apply_impl(
     // geometry and shell checks. Reconstruction is an explicit second bounded
     // representation of the SAME exact CSG result, never a relaxed validator or
     // executor fallback. Both attempts share the clipping budget.
-    let mut candidate = out.clone();
+    let mut candidate = PolyMesh {
+        next_id: out.next_id,
+        ..PolyMesh::default()
+    };
     let mut candidate_recipes = BTreeMap::new();
     let mut candidate_provenance = BTreeMap::new();
-    let mut original = polygons.clone();
     let first = (|| {
         if let Some(charts) = &charts {
-            charts.reject_coalescing(&original, &mut budget)?;
+            let legacy = to_legacy_polygons(&polygons, unit_shift_p, unit_shift_uv);
+            charts.reject_coalescing(&legacy, &mut budget)?;
         }
-        coalesce_rounding(&mut original)?;
+        let coalesced: Option<Vec<FastPolygon>>;
+        let active_polys: &[FastPolygon] = if has_f32_collision(&polygons, unit_shift_p)? {
+            let mut copy = polygons.clone();
+            coalesce_rounding(&mut copy, unit_shift_p)?;
+            coalesced = Some(copy);
+            coalesced.as_deref().unwrap()
+        } else {
+            &polygons
+        };
         let roles = materialize(
             source,
             &mut candidate,
             kind,
             operand,
             operand_roles,
-            original,
+            active_polys,
+            unit_shift_p,
+            unit_shift_uv,
             charts.as_mut(),
             &mut budget,
             &mut candidate_recipes,
@@ -1915,20 +4331,24 @@ fn apply_impl(
     }
     // Preserve protected attribute endpoints while removing only exact UV-affine
     // subdivisions. Every retained authored face boundary still keeps its origin.
-    let authored = source
+    let authored: HashSet<ExactPoint> = source
         .edges
         .values()
         .map(|e| (source, e))
         .chain(operand.edges.values().map(|e| (operand, e)))
         .filter(|(_, e)| e.seam || e.crease > 0.)
-        .flat_map(|(m, e)| e.vertices.map(|v| m.vertices[&v].map(rational)))
+        .flat_map(|(m, e)| {
+            e.vertices
+                .map(|v| ExactPoint::from_f32(m.vertices[&v], unit_shift_p))
+        })
         .collect();
     reconstruct_planar(&mut polygons, &authored, &mut budget)?;
     conform(&mut polygons, &mut budget)?;
     if let Some(charts) = &charts {
-        charts.reject_coalescing(&polygons, &mut budget)?;
+        let legacy = to_legacy_polygons(&polygons, unit_shift_p, unit_shift_uv);
+        charts.reject_coalescing(&legacy, &mut budget)?;
     }
-    coalesce_rounding(&mut polygons)?;
+    coalesce_rounding(&mut polygons, unit_shift_p)?;
     // Internal attempts never publish IDs, but keep allocation monotonic anyway.
     out.next_id = out.next_id.max(candidate.next_id);
     let roles = materialize(
@@ -1937,7 +4357,9 @@ fn apply_impl(
         kind,
         operand,
         operand_roles,
-        polygons,
+        &polygons,
+        unit_shift_p,
+        unit_shift_uv,
         charts.as_mut(),
         &mut budget,
         recipes,
@@ -1956,7 +4378,9 @@ fn materialize(
     kind: BooleanKind,
     operand: &PolyMesh,
     operand_roles: &BTreeMap<String, Vec<FaceId>>,
-    polygons: Vec<Polygon>,
+    polygons: &[FastPolygon],
+    unit_shift_p: u32,
+    unit_shift_uv: u32,
     mut charts: Option<&mut attributed::Charts<'_>>,
     budget: &mut Budget,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
@@ -1968,30 +4392,31 @@ fn materialize(
     out.edges.clear();
     recipes.clear();
     provenance.clear();
-    let mut ids = BTreeMap::<[R; 3], VertexId>::new();
-    let mut represented = BTreeMap::<[u32; 3], [R; 3]>::new();
+    let mut ids = HashMap::<ExactPoint, VertexId>::with_capacity(polygons.len() * 2);
+    let mut represented = HashMap::<[u32; 3], ExactPoint>::with_capacity(polygons.len() * 2);
     let mut roles = BTreeMap::from([
-        ("faces".into(), vec![]),
+        ("faces".into(), Vec::with_capacity(polygons.len())),
         ("source_surfaces".into(), vec![]),
         ("operand_surfaces".into(), vec![]),
         ("cut_surfaces".into(), vec![]),
     ]);
-    let mut face_origin = BTreeMap::new();
+    let mut face_origin = HashMap::<FaceId, bool>::with_capacity(polygons.len());
     for polygon in polygons {
-        let mut vertices = vec![];
-        let mut uvs = vec![];
+        let mut vertices = Vec::with_capacity(polygon.v.len());
+        let mut uvs = Vec::with_capacity(polygon.v.len());
         for v in &polygon.v {
-            let id = if let Some(id) = ids.get(&v.p) {
-                *id
+            let key = v.position_key();
+            let id = if let Some(&id) = ids.get(&key) {
+                id
             } else {
-                let position = [rounded(&v.p[0])?, rounded(&v.p[1])?, rounded(&v.p[2])?];
+                let position = v.rounded_p(unit_shift_p)?;
                 let bits = position.map(f32::to_bits);
-                if represented.get(&bits).is_some_and(|p| *p != v.p) {
+                if represented.get(&bits).is_some_and(|p| *p != key) {
                     return Err(unsupported(
                         "distinct exact Boolean vertices collapse under f32 rounding",
                     ));
                 }
-                represented.insert(bits, v.p.clone());
+                represented.insert(bits, key.clone());
                 let id = add_vertex(out, position)?;
                 recipes.insert(
                     id,
@@ -2002,18 +4427,19 @@ fn materialize(
                         offset: position,
                     },
                 );
-                ids.insert(v.p.clone(), id);
+                ids.insert(key, id);
                 id
             };
             vertices.push(id);
-            uvs.push([rounded(&v.uv[0])?, rounded(&v.uv[1])?]);
+            uvs.push(v.rounded_uv(unit_shift_uv)?);
         }
         let face = add_face(out, vertices, uvs, polygon.material)?;
         out.faces.get_mut(&face).unwrap().shading = polygon.shading;
         roles.get_mut("faces").unwrap().push(face);
         face_origin.insert(face, matches!(polygon.origin, Origin::Source(_)));
         if let Some(charts) = &mut charts {
-            charts.transfer(&polygon, out, face, budget)?;
+            let legacy = to_legacy_polygon(polygon, unit_shift_p, unit_shift_uv);
+            charts.transfer(&legacy, out, face, budget)?;
         }
         match polygon.origin {
             Origin::Source(id) => {
@@ -2045,13 +4471,10 @@ fn materialize(
     }
     // Preserve attributes only where an output edge is an exact subsegment of
     // an authored input edge. Newly introduced clipping seams default sharpness0.
-    let exact_by_id = ids
-        .iter()
-        .map(|(p, &id)| (id, (p, point_approx_f64(p), Bounds64::from_point(p))))
-        .collect::<HashMap<_, _>>();
     struct AuthoredEdge {
-        a: [R; 3],
-        b: [R; 3],
+        a: ExactPoint,
+        b: ExactPoint,
+        diff: Option<EdgeDiff>,
         af: Option<[f64; 3]>,
         bf: Option<[f64; 3]>,
         bounds: Option<Bounds64>,
@@ -2067,14 +4490,18 @@ fn materialize(
         .chain(operand.edges.values().map(|e| (operand, e)))
         .filter(|(_, e)| e.seam || e.crease > 0.)
     {
-        let a = m.vertices[&e.vertices[0]].map(rational);
-        let b = m.vertices[&e.vertices[1]].map(rational);
-        let af = point_approx_f64(&a);
-        let bf = point_approx_f64(&b);
-        let bounds = Bounds64::union(Bounds64::from_point(&a), Bounds64::from_point(&b));
+        let a = ExactPoint::from_f32(m.vertices[&e.vertices[0]], unit_shift_p);
+        let b = ExactPoint::from_f32(m.vertices[&e.vertices[1]], unit_shift_p);
+        let (af, a_exact) = a.approx_f64();
+        let (bf, b_exact) = b.approx_f64();
+        let ab = af.and_then(|f| Bounds64::from_approx(f, a_exact));
+        let bb = bf.and_then(|f| Bounds64::from_approx(f, b_exact));
+        let bounds = Bounds64::union(ab, bb);
+        let diff = EdgeDiff::new(&a, &b);
         let item = AuthoredEdge {
             a,
             b,
+            diff,
             af,
             bf,
             bounds,
@@ -2087,72 +4514,136 @@ fn materialize(
             authored_unbounded.push(item);
         }
     }
-    let authored_axes: [Vec<(usize, f64, f64)>; 3] = std::array::from_fn(|axis| {
-        let mut entries: Vec<(usize, f64, f64)> = authored_bounded
-            .iter()
-            .enumerate()
-            .map(|(idx, e)| {
-                let b = e.bounds.unwrap();
-                (idx, b.lo[axis], b.hi[axis])
-            })
-            .collect();
-        entries.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
-        let mut running_hi = f64::NEG_INFINITY;
-        for entry in &mut entries {
-            running_hi = running_hi.max(entry.2);
-            entry.2 = running_hi;
-        }
-        entries
-    });
-    let mut pairs = BTreeSet::new();
-    let mut charts = BTreeMap::new();
-    let mut chart_seams = BTreeSet::new();
-    for f in out.faces.values() {
+    let has_authored = !authored_bounded.is_empty() || !authored_unbounded.is_empty();
+    struct EdgeInfo {
+        first_uv: [[f32; 2]; 2],
+        chart_seam: bool,
+        origin_count: u8,
+        first_origin: bool,
+        mixed_origin: bool,
+    }
+    let mut edge_map = HashMap::<[VertexId; 2], EdgeInfo>::with_capacity(out.faces.len() * 2);
+    for (fid, f) in &out.faces {
+        let is_source = face_origin[fid];
         for (i, j) in f.boundary_corner_pairs()? {
             let pair = key([f.vertices[i], f.vertices[j]]);
-            pairs.insert(pair);
             let uv = if f.vertices[i] < f.vertices[j] {
                 [f.corner_uvs[i], f.corner_uvs[j]]
             } else {
                 [f.corner_uvs[j], f.corner_uvs[i]]
             };
-            if let Some(old) = charts.insert(pair, uv)
-                && old != uv
-            {
-                chart_seams.insert(pair);
+            match edge_map.entry(pair) {
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    e.insert(EdgeInfo {
+                        first_uv: uv,
+                        chart_seam: false,
+                        origin_count: 1,
+                        first_origin: is_source,
+                        mixed_origin: false,
+                    });
+                }
+                std::collections::hash_map::Entry::Occupied(mut e) => {
+                    let info = e.get_mut();
+                    if info.first_uv != uv {
+                        info.chart_seam = true;
+                    }
+                    if info.origin_count < 3 {
+                        info.origin_count += 1;
+                    }
+                    if info.first_origin != is_source {
+                        info.mixed_origin = true;
+                    }
+                }
             }
         }
     }
-    let has_authored = !authored_bounded.is_empty() || !authored_unbounded.is_empty();
-    let check_authored = |edge: &AuthoredEdge,
-                          p0: &[R; 3],
-                          p1: &[R; 3],
-                          p0f: Option<[f64; 3]>,
-                          p1f: Option<[f64; 3]>,
-                          seam: &mut bool,
-                          crease: &mut f32| {
-        if (p0 == &edge.a && p1 == &edge.b) || (p0 == &edge.b && p1 == &edge.a) {
-            *seam |= edge.seam;
-            *crease = crease.max(edge.crease);
-            return;
+    let mut intersections = Vec::new();
+    if !has_authored {
+        let mut seam_pairs = Vec::new();
+        for (pair, info) in edge_map {
+            if info.chart_seam {
+                seam_pairs.push(pair);
+            }
+            if info.origin_count == 2 && info.mixed_origin {
+                intersections.push(pair);
+            }
         }
-        if let (Some(af), Some(bf), Some(p0f), Some(p1f)) = (edge.af, edge.bf, p0f, p1f)
-            && (!aabb_contains_approx(af, bf, p0f)
-                || !aabb_contains_approx(af, bf, p1f)
-                || definitely_not_collinear_f64(af, bf, p0f)
-                || definitely_not_collinear_f64(af, bf, p1f))
-        {
-            return;
+        seam_pairs.sort_unstable();
+        intersections.sort_unstable();
+        for pair in seam_pairs {
+            let id = EdgeId(alloc(out)?);
+            out.edges.insert(
+                id,
+                PolyEdge {
+                    vertices: pair,
+                    seam: true,
+                    crease: 0.0,
+                },
+            );
         }
-        if on_segment_exact(&edge.a, &edge.b, p0) && on_segment_exact(&edge.a, &edge.b, p1) {
-            *seam |= edge.seam;
-            *crease = crease.max(edge.crease);
-        }
-    };
-    for pair in pairs {
-        let mut seam = chart_seams.contains(&pair);
-        let mut crease = 0f32;
-        if has_authored {
+    } else {
+        type ExactVertexInfo<'a> = (&'a ExactPoint, Option<[f64; 3]>, Option<Bounds64>);
+        let exact_by_id: HashMap<VertexId, ExactVertexInfo<'_>> = ids
+            .iter()
+            .map(|(p, &id)| {
+                let (pf, exact) = p.approx_f64();
+                let pb = pf.and_then(|f| Bounds64::from_approx(f, exact));
+                (id, (p, pf, pb))
+            })
+            .collect();
+        let authored_axes: [Vec<(usize, f64, f64)>; 3] = std::array::from_fn(|axis| {
+            let mut entries: Vec<(usize, f64, f64)> = authored_bounded
+                .iter()
+                .enumerate()
+                .map(|(idx, e)| {
+                    let b = e.bounds.unwrap();
+                    (idx, b.lo[axis], b.hi[axis])
+                })
+                .collect();
+            entries.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+            let mut running_hi = f64::NEG_INFINITY;
+            for entry in &mut entries {
+                running_hi = running_hi.max(entry.2);
+                entry.2 = running_hi;
+            }
+            entries
+        });
+        let check_authored = |edge: &AuthoredEdge,
+                              p0: &ExactPoint,
+                              p1: &ExactPoint,
+                              p0f: Option<[f64; 3]>,
+                              p1f: Option<[f64; 3]>,
+                              seam: &mut bool,
+                              crease: &mut f32| {
+            if (p0 == &edge.a && p1 == &edge.b) || (p0 == &edge.b && p1 == &edge.a) {
+                *seam |= edge.seam;
+                *crease = crease.max(edge.crease);
+                return;
+            }
+            if let (Some(af), Some(bf), Some(p0f), Some(p1f)) = (edge.af, edge.bf, p0f, p1f)
+                && (!aabb_contains_approx(af, bf, p0f)
+                    || !aabb_contains_approx(af, bf, p1f)
+                    || definitely_not_collinear_f64(af, bf, p0f)
+                    || definitely_not_collinear_f64(af, bf, p1f))
+            {
+                return;
+            }
+            if let Some(diff) = &edge.diff
+                && diff.contains_closed(p0)
+                && diff.contains_closed(p1)
+            {
+                *seam |= edge.seam;
+                *crease = crease.max(edge.crease);
+            }
+        };
+        let mut sorted_edges: Vec<([VertexId; 2], EdgeInfo)> = edge_map.into_iter().collect();
+        sorted_edges.sort_unstable_by_key(|(pair, _)| *pair);
+        for (pair, info) in sorted_edges {
+            if info.origin_count == 2 && info.mixed_origin {
+                intersections.push(pair);
+            }
+            let mut seam = info.chart_seam;
+            let mut crease = 0f32;
             let (p0, p0f, p0b) = exact_by_id[&pair[0]];
             let (p1, p1f, p1b) = exact_by_id[&pair[1]];
             if !authored_bounded.is_empty() {
@@ -2191,33 +4682,19 @@ fn materialize(
                 budget.tick()?;
                 check_authored(edge, p0, p1, p0f, p1f, &mut seam, &mut crease);
             }
-        }
-        if seam || crease > 0. {
-            let id = EdgeId(alloc(out)?);
-            out.edges.insert(
-                id,
-                PolyEdge {
-                    vertices: pair,
-                    seam,
-                    crease,
-                },
-            );
-        }
-    }
-    let mut incident = BTreeMap::<[VertexId; 2], Vec<bool>>::new();
-    for (id, f) in &out.faces {
-        for (i, j) in f.boundary_corner_pairs()? {
-            incident
-                .entry(key([f.vertices[i], f.vertices[j]]))
-                .or_default()
-                .push(face_origin[id]);
+            if seam || crease > 0. {
+                let id = EdgeId(alloc(out)?);
+                out.edges.insert(
+                    id,
+                    PolyEdge {
+                        vertices: pair,
+                        seam,
+                        crease,
+                    },
+                );
+            }
         }
     }
-    let intersections = incident
-        .into_iter()
-        .filter(|(_, o)| o.len() == 2 && o[0] != o[1])
-        .map(|(e, _)| e)
-        .collect();
     Ok(BooleanOutput {
         roles,
         edge_roles: BTreeMap::from([("intersection".into(), intersections)]),
@@ -2246,6 +4723,8 @@ pub fn edge_descendants(
     for (id, e) in source.edges.iter().filter(|(id, _)| requested.contains(id)) {
         let a_f32 = source.vertices[&e.vertices[0]];
         let b_f32 = source.vertices[&e.vertices[1]];
+        let af = a_f32.map(f64::from);
+        let bf = b_f32.map(f64::from);
         let lo = std::array::from_fn::<_, 3, _>(|k| a_f32[k].min(b_f32[k]));
         let hi = std::array::from_fn::<_, 3, _>(|k| a_f32[k].max(b_f32[k]));
         let mut ab_rat: Option<([R; 3], [R; 3])> = None;
@@ -2253,7 +4732,20 @@ pub fn edge_descendants(
         for (cid, child) in &output.edges {
             let c0 = output.vertices[&child.vertices[0]];
             let c1 = output.vertices[&child.vertices[1]];
+            if (c0 == a_f32 && c1 == b_f32) || (c0 == b_f32 && c1 == a_f32) {
+                if a_f32 != b_f32 {
+                    children.push(*cid);
+                }
+                continue;
+            }
             if (0..3).any(|k| c0[k] < lo[k] || c0[k] > hi[k] || c1[k] < lo[k] || c1[k] > hi[k]) {
+                continue;
+            }
+            let c0f = c0.map(f64::from);
+            let c1f = c1.map(f64::from);
+            if definitely_not_collinear_f64(af, bf, c0f)
+                || definitely_not_collinear_f64(af, bf, c1f)
+            {
                 continue;
             }
             let (a, b) = ab_rat.get_or_insert_with(|| (a_f32.map(rational), b_f32.map(rational)));
@@ -2271,7 +4763,7 @@ pub fn edge_descendants(
 #[cfg(test)]
 mod rounding_tests {
     use super::*;
-    fn cube_polygons() -> Vec<Polygon> {
+    fn cube_polygons() -> Vec<FastPolygon> {
         let mesh = evaluate_reference(
             &plan(
                 &PolyMesh::default(),
@@ -2280,60 +4772,77 @@ mod rounding_tests {
             .unwrap(),
         )
         .unwrap();
-        input(&mesh, true, true, true).unwrap()
+        input(&mesh, true, true, true, 0, 0).unwrap()
+    }
+    fn fast_v_from_r(p: [R; 3], uv: [R; 2]) -> FastV {
+        // Convert [R; 3] + [R; 2] into homogeneous ExactCoord via common denominator.
+        let mut d = BigInt::one();
+        for r in p.iter().chain(uv.iter()) {
+            let g = gcd_bigint(&d, r.denom());
+            d = (&d / &g) * r.denom();
+        }
+        let p_num = std::array::from_fn(|k| p[k].numer() * (&d / p[k].denom()));
+        let uv_num = std::array::from_fn(|k| uv[k].numer() * (&d / uv[k].denom()));
+        FastV::from_coord(ExactCoord::from_big(p_num, uv_num, d))
+    }
+    fn point_r(v: &FastV) -> [R; 3] {
+        v.to_legacy_v(0, 0).p
+    }
+    fn uv_r(v: &FastV) -> [R; 2] {
+        v.to_legacy_v(0, 0).uv
     }
     #[test]
     fn rounding_quotient_removes_only_a_collapsed_edge_subdivision() {
         let mut polygons = cube_polygons();
-        let a = polygons[0].v[0].p.clone();
-        let b = polygons[0].v[1].p.clone();
+        let a = polygons[0].v[0].position_key();
+        let b = polygons[0].v[1].position_key();
+        let ar = point_r(&polygons[0].v[0]);
+        let br = point_r(&polygons[0].v[1]);
         let t = R::new(BigInt::from(1), BigInt::from(1) << 30usize);
-        let p = std::array::from_fn(|k| &a[k] + &t * (&b[k] - &a[k]));
+        let pr: [R; 3] = std::array::from_fn(|k| &ar[k] + &t * (&br[k] - &ar[k]));
         let mut inserted = 0;
         for polygon in &mut polygons {
             let found = (0..polygon.v.len()).find(|&i| {
                 let j = (i + 1) % polygon.v.len();
-                (polygon.v[i].p == a && polygon.v[j].p == b)
-                    || (polygon.v[i].p == b && polygon.v[j].p == a)
+                let pi = polygon.v[i].position_key();
+                let pj = polygon.v[j].position_key();
+                (pi == a && pj == b) || (pi == b && pj == a)
             });
             if let Some(i) = found {
-                polygon.v.insert(
-                    i + 1,
-                    V {
-                        p: p.clone(),
-                        uv: polygon.v[i].uv.clone(),
-                    },
-                );
+                let uvi = uv_r(&polygon.v[i]);
+                polygon.v.insert(i + 1, fast_v_from_r(pr.clone(), uvi));
                 inserted += 1;
             }
         }
         assert_eq!(inserted, 2);
-        assert_eq!(coalesce_rounding(&mut polygons).unwrap(), 1);
+        assert_eq!(coalesce_rounding(&mut polygons, 0).unwrap(), 1);
         assert_eq!(polygons.len(), 6);
         assert!(polygons.iter().all(|p| p.v.len() == 4));
         assert!(
-            polygons
+            polygons.iter().flat_map(|p| p.v.iter()).all(|v| v
+                .rounded_p(0)
+                .unwrap()
                 .iter()
-                .flat_map(|p| p.v.iter())
-                .flat_map(|v| v.p.iter())
-                .all(|x| rounded(x).unwrap().abs() == 1.)
+                .all(|x| x.abs() == 1.))
         );
     }
     #[test]
     fn rounding_quotient_rejects_nonlocal_collisions_and_shell_collapse() {
         let mut polygons = cube_polygons();
-        let a = polygons[0].v[0].p.clone();
-        let b = a.clone().map(|v| -v);
+        let ar = point_r(&polygons[0].v[0]);
+        let br: [R; 3] = ar.clone().map(|v| -v);
+        let b_key = fast_v_from_r(br, [rational(0.), rational(0.)]).position_key();
         let epsilon = R::from_integer(BigInt::from(1) << 110usize);
+        let shifted: [R; 3] = std::array::from_fn(|k| &ar[k] + &epsilon);
         for p in &mut polygons {
             for v in &mut p.v {
-                if v.p == b {
-                    v.p = std::array::from_fn(|k| &a[k] + &epsilon);
+                if v.position_key() == b_key {
+                    *v = fast_v_from_r(shifted.clone(), uv_r(v));
                 }
             }
         }
         assert!(
-            coalesce_rounding(&mut polygons)
+            coalesce_rounding(&mut polygons, 0)
                 .unwrap_err()
                 .to_string()
                 .contains("nonlocal")
@@ -2341,13 +4850,15 @@ mod rounding_tests {
         let mut polygons = cube_polygons();
         for p in &mut polygons {
             for v in &mut p.v {
-                v.p = std::array::from_fn(|k| {
-                    rational(1.) + &v.p[k] / R::from_integer(BigInt::from(1) << 30usize)
+                let vr = point_r(v);
+                let shrunk = std::array::from_fn(|k| {
+                    rational(1.) + &vr[k] / R::from_integer(BigInt::from(1) << 30usize)
                 });
+                *v = fast_v_from_r(shrunk, uv_r(v));
             }
         }
         assert!(
-            coalesce_rounding(&mut polygons)
+            coalesce_rounding(&mut polygons, 0)
                 .unwrap_err()
                 .to_string()
                 .contains("noncontractible")
@@ -2362,14 +4873,14 @@ mod rounding_tests {
         let mut b = polygon.clone();
         b.v = [0, 2, 3].map(|i| polygon.v[i].clone()).to_vec();
         let pair = vec![a, b];
-        let run = |mut p: Vec<Polygon>| {
+        let run = |mut p: Vec<FastPolygon>| {
             let mut budget = Budget {
                 limit: 10000,
                 depth_limit: 192,
                 work: 0,
                 fragments: 0,
             };
-            reconstruct_planar(&mut p, &BTreeSet::new(), &mut budget).unwrap();
+            reconstruct_planar(&mut p, &HashSet::new(), &mut budget).unwrap();
             p
         };
         let merged = run(pair.clone());
@@ -2383,7 +4894,9 @@ mod rounding_tests {
                 2 => p[1].shading = FaceShading::Smooth,
                 _ => {
                     for v in &mut p[1].v {
-                        v.uv[0] += rational(1.);
+                        let mut uv = uv_r(v);
+                        uv[0] += rational(1.);
+                        *v = fast_v_from_r(point_r(v), uv);
                     }
                 }
             }
@@ -2394,11 +4907,15 @@ mod rounding_tests {
     fn reconstruction_keeps_protected_collinear_attribute_endpoints() {
         let mut p = cube_polygons().remove(0);
         let two = R::from_integer(BigInt::from(2));
-        let mid = V {
-            p: std::array::from_fn(|k| (&p.v[0].p[k] + &p.v[1].p[k]) / &two),
-            uv: std::array::from_fn(|k| (&p.v[0].uv[k] + &p.v[1].uv[k]) / &two),
-        };
-        let protected = BTreeSet::from([mid.p.clone()]);
+        let p0 = point_r(&p.v[0]);
+        let p1 = point_r(&p.v[1]);
+        let u0 = uv_r(&p.v[0]);
+        let u1 = uv_r(&p.v[1]);
+        let mid = fast_v_from_r(
+            std::array::from_fn(|k| (&p0[k] + &p1[k]) / &two),
+            std::array::from_fn(|k| (&u0[k] + &u1[k]) / &two),
+        );
+        let protected = HashSet::from([mid.position_key()]);
         p.v.insert(1, mid);
         let mut kept = vec![p.clone()];
         let mut simplified = vec![p];
@@ -2409,9 +4926,88 @@ mod rounding_tests {
             fragments: 0,
         };
         reconstruct_planar(&mut kept, &protected, &mut budget).unwrap();
-        reconstruct_planar(&mut simplified, &BTreeSet::new(), &mut budget).unwrap();
+        reconstruct_planar(&mut simplified, &HashSet::new(), &mut budget).unwrap();
         assert_eq!(kept[0].v.len(), 5);
         assert_eq!(simplified[0].v.len(), 4);
+    }
+    #[test]
+    fn zero_alloc_scaled_bigint_and_large_rational_approx_are_exact() {
+        let ref_scaled = |n: &BigInt| -> (f64, i64) {
+            let bits = n.bits();
+            let shift = bits.saturating_sub(53);
+            let top = (n >> shift as usize).to_i64().unwrap() as f64;
+            (top, shift as i64)
+        };
+        let samples = [
+            BigInt::zero(),
+            BigInt::from(1),
+            BigInt::from(-1),
+            BigInt::from((1i64 << 53) - 1),
+            BigInt::from(-((1i64 << 53) - 1)),
+            BigInt::from(1i64 << 53),
+            BigInt::from(-(1i64 << 53)),
+            BigInt::from((1i64 << 53) + 1),
+            BigInt::from(-((1i64 << 53) + 1)),
+            BigInt::from((1i64 << 54) - 1),
+            BigInt::from(-((1i64 << 54) - 1)),
+            (BigInt::from(1u8) << 64usize) + 1u8,
+            -((BigInt::from(1u8) << 64usize) + 1u8),
+            BigInt::from(1u8) << 116usize,
+            -((BigInt::from(1u8) << 116usize) + 1u8),
+            (BigInt::from(1u8) << 128usize) + (BigInt::from(1u8) << 64usize) + 1u8,
+            -((BigInt::from(1u8) << 128usize) + (BigInt::from(1u8) << 64usize) + 1u8),
+            BigInt::from(i128::MIN),
+            BigInt::from(i128::MAX),
+            (BigInt::from(3u8) << 1500usize) + 7u8,
+            -((BigInt::from(3u8) << 1500usize) + 7u8),
+        ];
+        for n in &samples {
+            let (a1, e1) = scaled_bigint(n);
+            let (a2, e2) = ref_scaled(n);
+            assert_eq!(a1.to_bits(), a2.to_bits(), "mismatch for {n}");
+            assert_eq!(e1, e2, "shift mismatch for {n}");
+            if let Some(ni) = n.to_i128() {
+                let (ai, ei) = scaled_i128(ni);
+                assert_eq!(ai.to_bits(), a2.to_bits(), "i128 mismatch for {ni}");
+                assert_eq!(ei, e2, "i128 shift mismatch for {ni}");
+            }
+        }
+        // Verify >1000-bit rational does not hit the 1000-bit f64 cliff.
+        let big_n = (BigInt::from(3) << 1500usize) + 1;
+        let big_d = (BigInt::from(2) << 1500usize) + 1;
+        let r = R::new(big_n, big_d);
+        let approx = rational_approx_f64(&r).expect("must approximate >1000-bit rational");
+        assert!((approx - 1.5).abs() < 1e-12);
+
+        // Verify common_dyadic_shift32 rounding is bit-exact with unshifted rounded().
+        let vals = [
+            0.0f32,
+            1.0,
+            -1.0,
+            0.125,
+            3.1415927,
+            -1024.5,
+            f32::from_bits(0x3f80_0001),
+            f32::from_bits(1),
+        ];
+        let shift = common_dyadic_shift32(vals.iter());
+        for &v in &vals {
+            let unshifted = rounded(&rational(v)).unwrap();
+            let si = scaled_dyadic32_i128(v, shift);
+            let sb = scaled_dyadic32_big(v, shift);
+            assert_eq!(
+                rounded_shifted_big(&sb, &BigInt::one(), shift)
+                    .unwrap()
+                    .to_bits(),
+                unshifted.to_bits()
+            );
+            if let Some(i) = si {
+                assert_eq!(
+                    rounded_shifted_i128(i, 1, shift).unwrap().to_bits(),
+                    unshifted.to_bits()
+                );
+            }
+        }
     }
 }
 
@@ -2534,7 +5130,13 @@ mod bsp_perf_tests {
     #[test]
     fn balanced_bsp_reduces_cylinder_tree_depth() {
         let cyl = cylinder(8., 24., 32, [0.; 3]);
-        let clusters = input_clusters(&cyl, false, false, true).unwrap();
+        let shift_p = common_dyadic_shift32(cyl.vertices.values().flatten());
+        let shift_uv = common_dyadic_shift32(
+            cyl.faces
+                .values()
+                .flat_map(|f| f.corner_uvs.iter().flatten()),
+        );
+        let clusters = input_clusters(&cyl, false, false, true, shift_p, shift_uv).unwrap();
         assert_eq!(clusters.len(), 1);
         assert_eq!(clusters[0].polygons.len(), 34);
         let mut budget = Budget {
@@ -2544,7 +5146,7 @@ mod bsp_perf_tests {
             fragments: 0,
         };
         let mut root = Node::default();
-        root.build(clusters[0].polygons.clone(), &mut budget)
+        root.build(clusters[0].polygons.clone(), shift_p, &mut budget)
             .unwrap();
         let depth = node_max_depth(&root);
         println!(
@@ -2568,8 +5170,27 @@ mod bsp_perf_tests {
             cylinder(8., 24., 32, [0., 0., 0.]),
         ];
         let operand = merge_disjoint(&holes);
+        let shift_p = common_dyadic_shift32(
+            plate
+                .vertices
+                .values()
+                .flatten()
+                .chain(operand.vertices.values().flatten()),
+        );
+        let shift_uv = common_dyadic_shift32(
+            plate
+                .faces
+                .values()
+                .flat_map(|f| f.corner_uvs.iter().flatten())
+                .chain(
+                    operand
+                        .faces
+                        .values()
+                        .flat_map(|f| f.corner_uvs.iter().flatten()),
+                ),
+        );
 
-        let clusters = input_clusters(&operand, false, false, true).unwrap();
+        let clusters = input_clusters(&operand, false, false, true, shift_p, shift_uv).unwrap();
         assert_eq!(
             clusters.len(),
             5,
@@ -2585,18 +5206,19 @@ mod bsp_perf_tests {
             fragments: 0,
         };
         let mut a = SolidBsp::build(
-            input_clusters(&plate, true, false, true).unwrap(),
+            input_clusters(&plate, true, false, true, shift_p, shift_uv).unwrap(),
+            shift_p,
             &mut budget,
         )
         .unwrap();
-        let mut b = SolidBsp::build(clusters, &mut budget).unwrap();
+        let mut b = SolidBsp::build(clusters, shift_p, &mut budget).unwrap();
         let build_work = budget.work;
         let build_fragments = budget.fragments;
         a.invert();
         a.clip_to(&b, &mut budget).unwrap();
         b.clip_to(&a, &mut budget).unwrap();
         b.invert();
-        b.clip_to(&a, &mut budget).unwrap();
+        b.clip_to_coplanar_only(&a, &mut budget).unwrap();
         a.invert();
         let clip_work = budget.work - build_work;
         let clip_fragments = budget.fragments - build_fragments;
@@ -2666,7 +5288,9 @@ mod bsp_perf_tests {
         let batched = merge_disjoint(&[c1.clone(), c2.clone(), c3.clone()]);
 
         assert_eq!(
-            input_clusters(&batched, false, false, true).unwrap().len(),
+            input_clusters(&batched, false, false, true, 0, 0)
+                .unwrap()
+                .len(),
             3
         );
 
@@ -2758,12 +5382,41 @@ mod bsp_perf_tests {
         .unwrap();
         let cavity = run_boolean_solid(&outer, &inner, BooleanKind::Difference);
         assert_eq!(
-            input_clusters(&cavity, false, false, true).unwrap().len(),
+            input_clusters(&cavity, false, false, true, 0, 0)
+                .unwrap()
+                .len(),
             1,
             "nested cavity must remain in the same AABB cluster as its outer shell"
         );
         let refilled = run_boolean_solid(&cavity, &inner, BooleanKind::Union);
         assert!((signed_volume(&refilled) - 64.).abs() < 1e-6);
+
+        // Coplanar touching/overlapping boxes verify Pass 2 coplanar_hit handling.
+        let box_a = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box { size: [4., 4., 4.] }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let box_b = translate(
+            &evaluate_reference(
+                &plan(
+                    &PolyMesh::default(),
+                    &Operation::Primitive(Primitive::Box { size: [2., 4., 4.] }),
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+            [1., 0., 0.],
+        );
+        let diff_cop = run_boolean_solid(&box_a, &box_b, BooleanKind::Difference);
+        assert!((signed_volume(&diff_cop) - 32.).abs() < 1e-5);
+        let inter_cop = run_boolean_solid(&box_a, &box_b, BooleanKind::Intersection);
+        assert!((signed_volume(&inter_cop) - 32.).abs() < 1e-5);
+        let union_cop = run_boolean_solid(&box_a, &box_b, BooleanKind::Union);
+        assert!((signed_volume(&union_cop) - 64.).abs() < 1e-5);
     }
 }
 
@@ -2800,10 +5453,36 @@ pub(crate) fn cut(
             "plane cut requires finite origin, nonzero normal, and positive separation only when retaining both sides",
         ));
     }
-    let n = normal.map(integer);
-    let p = origin.map(integer);
-    let w = (0..3).map(|k| &n[k] * &p[k]).sum();
-    let plane = Plane::new(n, w);
+    let unit_shift_p =
+        common_dyadic_shift32(source.vertices.values().flatten().chain(origin.iter()));
+    let unit_shift_n = common_dyadic_shift32(normal.iter());
+    let unit_shift_uv = common_dyadic_shift32(
+        source
+            .faces
+            .values()
+            .flat_map(|f| f.corner_uvs.iter().flatten()),
+    );
+    let plane = if let (Some(ni), Some(pi)) = (
+        scaled_dyadic32_i128(normal[0], unit_shift_n).and_then(|x| {
+            scaled_dyadic32_i128(normal[1], unit_shift_n)
+                .and_then(|y| scaled_dyadic32_i128(normal[2], unit_shift_n).map(|z| [x, y, z]))
+        }),
+        scaled_dyadic32_i128(origin[0], unit_shift_p).and_then(|x| {
+            scaled_dyadic32_i128(origin[1], unit_shift_p)
+                .and_then(|y| scaled_dyadic32_i128(origin[2], unit_shift_p).map(|z| [x, y, z]))
+        }),
+    ) && let Some(wi) = ni[0]
+        .checked_mul(pi[0])
+        .and_then(|a| ni[1].checked_mul(pi[1]).and_then(|b| a.checked_add(b)))
+        .and_then(|ab| ni[2].checked_mul(pi[2]).and_then(|c| ab.checked_add(c)))
+    {
+        Plane::from_i128(ni, wi)
+    } else {
+        let n = normal.map(|v| scaled_dyadic32_big(v, unit_shift_n));
+        let p = origin.map(|v| scaled_dyadic32_big(v, unit_shift_p));
+        let w = (0..3).map(|k| &n[k] * &p[k]).sum();
+        Plane::new(n, w)
+    };
     let mut budget = Budget {
         limit: MAX_SOLID_WORK,
         depth_limit: 192,
@@ -2812,22 +5491,15 @@ pub(crate) fn cut(
     };
     let mut positive = vec![];
     let mut negative = vec![];
-    let mut cf = vec![];
-    let mut cb = vec![];
-    for polygon in input(source, true, false, true)? {
-        cf.clear();
-        cb.clear();
+    for polygon in input(source, true, false, true, unit_shift_p, unit_shift_uv)? {
+        // A coplanar outward face bounds material on its inward side.
         plane.split(
             polygon,
-            &mut cf,
-            &mut cb,
+            CoplanarRouting::SwappedFrontBack,
             &mut positive,
             &mut negative,
             &mut budget,
         )?;
-        // A coplanar outward face bounds material on its inward side.
-        negative.append(&mut cf);
-        positive.append(&mut cb);
     }
     out.vertices.clear();
     out.faces.clear();
@@ -2859,7 +5531,9 @@ pub(crate) fn cut(
             BooleanKind::Intersection,
             &PolyMesh::default(),
             &BTreeMap::new(),
-            polygons,
+            &polygons,
+            unit_shift_p,
+            unit_shift_uv,
             None,
             &mut budget,
             &mut pr,
@@ -2903,6 +5577,132 @@ pub(crate) fn cut(
     Ok(roles)
 }
 
+fn shoelace_sign_2d(pts: &[[f32; 2]], cap_shift: &mut Option<u32>, all_vals: &[[f32; 2]]) -> i8 {
+    let n = pts.len();
+    let mut area_f64 = 0.0f64;
+    let mut mag_f64 = 0.0f64;
+    for i in 0..n {
+        let a = pts[i].map(f64::from);
+        let b = pts[(i + 1) % n].map(f64::from);
+        let p0 = a[0] * b[1];
+        let p1 = a[1] * b[0];
+        area_f64 += p0 - p1;
+        mag_f64 += p0.abs() + p1.abs();
+    }
+    let err = (16.0 + 2.0 * n as f64) * f64::EPSILON * mag_f64 + 64.0 * f64::MIN_POSITIVE;
+    if area_f64.is_finite() && mag_f64.is_finite() && area_f64.abs() > err {
+        return if area_f64 > 0.0 { 1 } else { -1 };
+    }
+    let shift = *cap_shift.get_or_insert_with(|| common_dyadic_shift32(all_vals.iter().flatten()));
+    let try_i128 = || -> Option<i8> {
+        let mut area = 0i128;
+        for i in 0..n {
+            let ax = scaled_dyadic32_i128(pts[i][0], shift)?;
+            let ay = scaled_dyadic32_i128(pts[i][1], shift)?;
+            let bx = scaled_dyadic32_i128(pts[(i + 1) % n][0], shift)?;
+            let by = scaled_dyadic32_i128(pts[(i + 1) % n][1], shift)?;
+            let term = ax.checked_mul(by)?.checked_sub(ay.checked_mul(bx)?)?;
+            area = area.checked_add(term)?;
+        }
+        Some(if area > 0 {
+            1
+        } else if area < 0 {
+            -1
+        } else {
+            0
+        })
+    };
+    if let Some(sign) = try_i128() {
+        return sign;
+    }
+    let area: BigInt = (0..n)
+        .map(|i| {
+            let ax = scaled_dyadic32_big(pts[i][0], shift);
+            let ay = scaled_dyadic32_big(pts[i][1], shift);
+            let bx = scaled_dyadic32_big(pts[(i + 1) % n][0], shift);
+            let by = scaled_dyadic32_big(pts[(i + 1) % n][1], shift);
+            ax * by - ay * bx
+        })
+        .sum();
+    if area.is_positive() {
+        1
+    } else if area.is_negative() {
+        -1
+    } else {
+        0
+    }
+}
+
+fn ray_contains_2d(
+    ring: &[[f32; 2]],
+    p: [f32; 2],
+    cap_shift: &mut Option<u32>,
+    all_vals: &[[f32; 2]],
+) -> bool {
+    let pf = p.map(f64::from);
+    let mut inside = false;
+    let n = ring.len();
+    for i in 0..n {
+        let a = ring[i];
+        let b = ring[(i + 1) % n];
+        // f32 -> f64 is lossless, so y comparisons are exact.
+        let af = a.map(f64::from);
+        let bf = b.map(f64::from);
+        if (af[1] > pf[1]) != (bf[1] > pf[1]) {
+            let dy_pos = bf[1] > af[1];
+            let dx_ab = bf[0] - af[0];
+            let dy_ab = bf[1] - af[1];
+            let dx_ap = pf[0] - af[0];
+            let dy_ap = pf[1] - af[1];
+            let det = dx_ab * dy_ap - dy_ab * dx_ap;
+            let mag = (bf[0].abs() + af[0].abs()) * (pf[1].abs() + af[1].abs())
+                + (bf[1].abs() + af[1].abs()) * (pf[0].abs() + af[0].abs());
+            let crosses = if det.is_finite()
+                && mag.is_finite()
+                && det.abs() > 64.0 * f64::EPSILON * mag + 64.0 * f64::MIN_POSITIVE
+            {
+                (det > 0.0) == dy_pos
+            } else {
+                let shift = *cap_shift
+                    .get_or_insert_with(|| common_dyadic_shift32(all_vals.iter().flatten()));
+                let try_i128 = || -> Option<bool> {
+                    let ax = scaled_dyadic32_i128(a[0], shift)?;
+                    let ay = scaled_dyadic32_i128(a[1], shift)?;
+                    let bx = scaled_dyadic32_i128(b[0], shift)?;
+                    let by = scaled_dyadic32_i128(b[1], shift)?;
+                    let px = scaled_dyadic32_i128(p[0], shift)?;
+                    let py = scaled_dyadic32_i128(p[1], shift)?;
+                    let d = bx
+                        .checked_sub(ax)?
+                        .checked_mul(py.checked_sub(ay)?)?
+                        .checked_sub(by.checked_sub(ay)?.checked_mul(px.checked_sub(ax)?)?)?;
+                    Some(if dy_pos { d > 0 } else { d < 0 })
+                };
+                if let Some(c) = try_i128() {
+                    c
+                } else {
+                    let ax = scaled_dyadic32_big(a[0], shift);
+                    let ay = scaled_dyadic32_big(a[1], shift);
+                    let bx = scaled_dyadic32_big(b[0], shift);
+                    let by = scaled_dyadic32_big(b[1], shift);
+                    let px = scaled_dyadic32_big(p[0], shift);
+                    let py = scaled_dyadic32_big(p[1], shift);
+                    let d = (&bx - &ax) * (&py - &ay) - (&by - &ay) * (&px - &ax);
+                    if dy_pos {
+                        d.is_positive()
+                    } else {
+                        d.is_negative()
+                    }
+                }
+            };
+            if crosses {
+                inside = !inside;
+            }
+        }
+    }
+    inside
+}
+
 // Cap every boundary cycle, grouping holes by exact projected containment. The
 // source was closed, so every newly open boundary belongs to the cutting plane.
 fn cap_boundaries(
@@ -2910,16 +5710,19 @@ fn cap_boundaries(
     normal: [f64; 3],
     material: u32,
 ) -> Result<Vec<FaceId>, ModelError> {
-    let mut incidence = BTreeMap::<[VertexId; 2], Vec<[VertexId; 2]>>::new();
+    let mut incidence =
+        HashMap::<[VertexId; 2], (u8, [VertexId; 2])>::with_capacity(m.faces.len() * 2);
     for f in m.faces.values() {
-        for (i, j) in f.boundary_corner_pairs()? {
-            let e = [f.vertices[i], f.vertices[j]];
-            incidence.entry(key(e)).or_default().push(e);
-        }
+        f.for_each_boundary_edge(|e| {
+            incidence
+                .entry(key(e))
+                .and_modify(|(count, _)| *count = count.saturating_add(1))
+                .or_insert((1, e));
+        })?;
     }
     let mut next = BTreeMap::new();
-    for es in incidence.values().filter(|es| es.len() == 1) {
-        if next.insert(es[0][1], es[0][0]).is_some() {
+    for &(_, e) in incidence.values().filter(|&&(c, _)| c == 1) {
+        if next.insert(e[1], e[0]).is_some() {
             return Err(unsupported("cut boundary branches"));
         }
     }
@@ -2948,56 +5751,57 @@ fn cap_boundaries(
         .unwrap();
     let u = (axis + 1) % 3;
     let v = (axis + 2) % 3;
-    let point = |id: VertexId| [rational(m.vertices[&id][u]), rational(m.vertices[&id][v])];
-    let projected = rings
+    let projected: Vec<Vec<[f32; 2]>> = rings
         .iter()
-        .map(|r| r.iter().map(|&id| point(id)).collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    let zero = R::from_integer(BigInt::from(0));
+        .map(|r| {
+            r.iter()
+                .map(|&id| [m.vertices[&id][u], m.vertices[&id][v]])
+                .collect()
+        })
+        .collect();
+    let all_pts: Vec<[f32; 2]> = projected.iter().flatten().copied().collect();
+    let mut cap_shift: Option<u32> = None;
     let outer = projected
         .iter()
         .map(|r| {
-            let area = (0..r.len())
-                .map(|i| &r[i][0] * &r[(i + 1) % r.len()][1] - &r[i][1] * &r[(i + 1) % r.len()][0])
-                .sum::<R>();
-            if area == zero {
+            let sign = shoelace_sign_2d(r, &mut cap_shift, &all_pts);
+            if sign == 0 {
                 return Err(unsupported("cut cap has zero projected area"));
             }
-            Ok((area > zero) == (normal[axis] > 0.))
+            Ok((sign > 0) == (normal[axis] > 0.))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let contains = |r: &Vec<[R; 2]>, p: &[R; 2]| {
-        let mut inside = false;
-        for i in 0..r.len() {
-            let a = &r[i];
-            let b = &r[(i + 1) % r.len()];
-            if (a[1] > p[1]) != (b[1] > p[1]) {
-                let x = &a[0] + (&p[1] - &a[1]) * (&b[0] - &a[0]) / (&b[1] - &a[1]);
-                if p[0] < x {
-                    inside = !inside;
-                }
-            }
-        }
-        inside
-    };
     let mut holes = BTreeMap::<usize, Vec<usize>>::new();
     for i in 0..rings.len() {
         if outer[i] {
             continue;
         }
         // Choose the innermost containing outer loop (nested solid islands allowed).
-        let candidates = (0..rings.len())
-            .filter(|&j| outer[j] && contains(&projected[j], &projected[i][0]))
-            .collect::<Vec<_>>();
-        let owner = candidates
-            .iter()
-            .copied()
-            .find(|&j| {
-                !candidates
-                    .iter()
-                    .any(|&k| k != j && contains(&projected[j], &projected[k][0]))
-            })
-            .ok_or_else(|| unsupported("cut hole has no unambiguous containing cap"))?;
+        let mut candidates = Vec::new();
+        for j in 0..rings.len() {
+            if outer[j] && ray_contains_2d(&projected[j], projected[i][0], &mut cap_shift, &all_pts)
+            {
+                candidates.push(j);
+            }
+        }
+        let mut owner = None;
+        for &j in &candidates {
+            let mut contains_other = false;
+            for &k in &candidates {
+                if k != j
+                    && ray_contains_2d(&projected[j], projected[k][0], &mut cap_shift, &all_pts)
+                {
+                    contains_other = true;
+                    break;
+                }
+            }
+            if !contains_other {
+                owner = Some(j);
+                break;
+            }
+        }
+        let owner =
+            owner.ok_or_else(|| unsupported("cut hole has no unambiguous containing cap"))?;
         holes.entry(owner).or_default().push(i);
     }
     let mut caps = vec![];
@@ -3028,7 +5832,7 @@ fn cap_boundaries(
     for e in m.edges.values_mut() {
         if incidence
             .get(&key(e.vertices))
-            .is_some_and(|es| es.len() == 1)
+            .is_some_and(|&(count, _)| count == 1)
         {
             e.seam = true;
         }

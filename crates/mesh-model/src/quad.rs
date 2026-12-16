@@ -202,41 +202,95 @@ pub(crate) fn triangles(
     triangles_from_positions(p, d)
 }
 
-pub(crate) fn triangles_from_positions(
+#[inline]
+fn cross_with_mag(a: [f64; 3], b: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let pos = [a[1] * b[2], a[2] * b[0], a[0] * b[1]];
+    let neg = [a[2] * b[1], a[0] * b[2], a[1] * b[0]];
+    (
+        [pos[0] - neg[0], pos[1] - neg[1], pos[2] - neg[2]],
+        [
+            pos[0].abs() + neg[0].abs(),
+            pos[1].abs() + neg[1].abs(),
+            pos[2].abs() + neg[2].abs(),
+        ],
+    )
+}
+
+/// Certified f64 interval filter for `exact_fold_accepts`.
+/// Returns `Some(true)` only when exact `dot > 1e-6 * |n0| * |n1|` and both
+/// exact normals are strictly nonzero; `Some(false)` only when exact
+/// `dot <= 1e-6 * |n0| * |n1|`; and `None` in the narrow indeterminate band.
+#[inline]
+fn certified_fold_f64(
+    m0: [f64; 3],
+    len0: f64,
+    m1: [f64; 3],
+    len1: f64,
+    dot01: f64,
+) -> Option<bool> {
+    if !len0.is_finite() || !len1.is_finite() || !dot01.is_finite() {
+        return None;
+    }
+    let e0 = 16.0 * f64::EPSILON * (m0[0] + m0[1] + m0[2]);
+    let e1 = 16.0 * f64::EPSILON * (m1[0] + m1[1] + m1[2]);
+    let e_dot = 32.0 * f64::EPSILON * (m0[0] * m1[0] + m0[1] * m1[1] + m0[2] * m1[2]);
+    if !e0.is_finite() || !e1.is_finite() || !e_dot.is_finite() {
+        return None;
+    }
+    let len0_lo = (len0 - e0).max(0.0);
+    let len1_lo = (len1 - e1).max(0.0);
+    let len0_hi = len0 + e0;
+    let len1_hi = len1 + e1;
+    let dot_lo = dot01 - e_dot;
+    let dot_hi = dot01 + e_dot;
+    const THRESHOLD_HI: f64 = 1e-6 * (1.0 + 16.0 * f64::EPSILON);
+    const THRESHOLD_LO: f64 = 1e-6 * (1.0 - 16.0 * f64::EPSILON);
+    if len0_lo > 0.0 && len1_lo > 0.0 && dot_lo > THRESHOLD_HI * len0_hi * len1_hi {
+        return Some(true);
+    }
+    if dot_hi <= 0.0 || dot_hi <= THRESHOLD_LO * len0_lo * len1_lo {
+        return Some(false);
+    }
+    None
+}
+
+pub(crate) fn triangles_from_positions_array(
     p: [[f32; 3]; 4],
     d: QuadDiagonal,
-) -> Result<Vec<[usize; 3]>, ModelError> {
+) -> Result<[[usize; 3]; 2], ModelError> {
     if p.iter().flatten().any(|x| !x.is_finite()) {
         return Err(invalid("nonfinite quad position"));
     }
     let ts = match d {
-        QuadDiagonal::ZeroTwo => vec![[0, 1, 2], [0, 2, 3]],
-        QuadDiagonal::OneThree => vec![[0, 1, 3], [1, 2, 3]],
+        QuadDiagonal::ZeroTwo => [[0, 1, 2], [0, 2, 3]],
+        QuadDiagonal::OneThree => [[0, 1, 3], [1, 2, 3]],
     };
+    let (n0, m0) = cross_with_mag(sub(p[ts[0][1]], p[ts[0][0]]), sub(p[ts[0][2]], p[ts[0][0]]));
+    let (n1, m1) = cross_with_mag(sub(p[ts[1][1]], p[ts[1][0]]), sub(p[ts[1][2]], p[ts[1][0]]));
+    let lengths = [dot(n0, n0).sqrt(), dot(n1, n1).sqrt()];
+    let dot01 = dot(n0, n1);
     // Exact dyadic dot/cosine test for represented f32 input. Requiring
     // cos(theta)>1e-6 rejects ambiguous right-angle and reversed folds without
     // relying on rounded cancellation-prone cross products.
-    if !checked_fold_accepts(&p, &ts).unwrap_or_else(|| exact_fold_accepts(&p, &ts)) {
+    let exact_ok = certified_fold_f64(m0, lengths[0], m1, lengths[1], dot01).unwrap_or_else(|| {
+        checked_fold_accepts(&p, &ts).unwrap_or_else(|| exact_fold_accepts(&p, &ts))
+    });
+    if !exact_ok {
         return Err(unsupported(
             "quad is degenerate, folded, or has an ambiguous near-right-angle fold",
         ));
     }
-    let normals = ts
-        .iter()
-        .map(|t| cross(sub(p[t[1]], p[t[0]]), sub(p[t[2]], p[t[0]])))
-        .collect::<Vec<_>>();
-    let lengths = normals
-        .iter()
-        .map(|n| dot(*n, *n).sqrt())
-        .collect::<Vec<_>>();
-    if lengths.iter().any(|x| !x.is_finite() || *x == 0.)
-        || dot(normals[0], normals[1]) <= 1e-6 * lengths[0] * lengths[1]
+    if lengths[0] == 0.
+        || !lengths[0].is_finite()
+        || lengths[1] == 0.
+        || !lengths[1].is_finite()
+        || dot01 <= 1e-6 * lengths[0] * lengths[1]
     {
         return Err(unsupported(
             "quad is degenerate, folded, or has an ambiguous near-right-angle fold",
         ));
     }
-    let sum: [f64; 3] = std::array::from_fn(|i| normals[0][i] + normals[1][i]);
+    let sum = [n0[0] + n1[0], n0[1] + n1[1], n0[2] + n1[2]];
     let drop = (0..3)
         .max_by(|&i, &j| sum[i].abs().total_cmp(&sum[j].abs()))
         .unwrap();
@@ -246,10 +300,10 @@ pub(crate) fn triangles_from_positions(
         _ => [0, 1],
     };
     let q = p.map(|p| [p[axes[0]], p[axes[1]]]);
-    let signs = ts
-        .iter()
-        .map(|t| orient(q[t[0]], q[t[1]], q[t[2]]))
-        .collect::<Vec<_>>();
+    let signs = [
+        orient(q[ts[0][0]], q[ts[0][1]], q[ts[0][2]]),
+        orient(q[ts[1][0]], q[ts[1][1]], q[ts[1][2]]),
+    ];
     if signs[0] == 0
         || signs[0] != signs[1]
         || intersect(q[0], q[1], q[2], q[3])
@@ -260,6 +314,13 @@ pub(crate) fn triangles_from_positions(
         ));
     }
     Ok(ts)
+}
+
+pub(crate) fn triangles_from_positions(
+    p: [[f32; 3]; 4],
+    d: QuadDiagonal,
+) -> Result<Vec<[usize; 3]>, ModelError> {
+    triangles_from_positions_array(p, d).map(|ts| ts.to_vec())
 }
 
 #[cfg(test)]

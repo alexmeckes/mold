@@ -138,25 +138,66 @@ pub(crate) fn build(out: &mut PolyMesh, primitive: &Primitive) -> Result<(), Mod
         next_id: out.next_id,
         ..PolyMesh::default()
     };
-    let mut vertices = vec![];
+    let mut vertices = Vec::with_capacity(meridian.len());
     for &[r, z] in &meridian {
         vertices.push(add_vertex(&mut scratch, [r, 0., z])?);
     }
     let face = add_face(&mut scratch, vertices, meridian, 0)?;
     rebuild_edges(&mut scratch)?;
-    let (_plan, built) = plan_and_evaluate(
+    validate(&scratch)?;
+    let mut built = scratch.clone();
+    let mut recipes = BTreeMap::new();
+    for &v in scratch.vertices.keys() {
+        recipes.insert(v, copy_recipe(v));
+    }
+    let mut provenance = BTreeMap::new();
+    let result = revolve::apply(
         &scratch,
-        &Operation::Revolve {
-            face,
-            axis_origin: [0.; 3],
-            axis_direction: [0., 0., 1.],
-            angle_degrees: 360.,
-            segments,
-        },
+        &mut built,
+        face,
+        [0.; 3],
+        [0., 0., 1.],
+        360.,
+        segments,
+        &mut recipes,
+        &mut provenance,
     )?;
+    for (&v, pos) in &mut built.vertices {
+        let r = recipes
+            .get(&v)
+            .ok_or_else(|| invalid("missing geometry recipe"))?;
+        let mut p = [0f32; 3];
+        for term in &r.terms {
+            let input = scratch
+                .vertices
+                .get(&term.source)
+                .ok_or_else(|| invalid("missing position source"))?;
+            for k in 0..3 {
+                p[k] += input[k] * term.weight;
+            }
+        }
+        *pos = std::array::from_fn(|k| {
+            let xy = r.matrix[k][0] * p[0] + r.matrix[k][1] * p[1];
+            let xyz = xy + r.matrix[k][2] * p[2];
+            0.0f32 + (xyz + r.offset[k])
+        });
+    }
+    rebuild_edges(&mut built)?;
+    for edge in built.edges.values_mut() {
+        if let Some(&(seam, crease)) = result.edge_attributes.get(&key(edge.vertices)) {
+            edge.seam = seam;
+            edge.crease = crease;
+        }
+    }
     out.next_id = built.next_id;
-    out.vertices.extend(built.vertices);
-    out.faces.extend(built.faces);
-    out.edges.extend(built.edges);
+    if out.vertices.is_empty() && out.faces.is_empty() && out.edges.is_empty() {
+        out.vertices = built.vertices;
+        out.faces = built.faces;
+        out.edges = built.edges;
+    } else {
+        out.vertices.extend(built.vertices);
+        out.faces.extend(built.faces);
+        out.edges.extend(built.edges);
+    }
     Ok(())
 }

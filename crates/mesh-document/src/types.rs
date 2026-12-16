@@ -60,6 +60,21 @@ pub trait Executor {
     ) -> std::result::Result<PolyMesh, ExecutionFailure> {
         self.execute(plan).map_err(ExecutionFailure::Backend)
     }
+    /// Whether this executor is the CPU reference evaluator and may directly consume
+    /// the already-evaluated reference output produced during planning.
+    /// Production GPU executors and independent test executors keep the default `false`.
+    fn accepts_reference_output(&self) -> bool {
+        false
+    }
+    /// Execute a validated plan, optionally receiving the reference output already
+    /// computed by `mesh_model::plan_and_evaluate` when `accepts_reference_output()` is true.
+    fn execute_planned(
+        &mut self,
+        plan: &OperationPlan,
+        _reference_output: Option<PolyMesh>,
+    ) -> std::result::Result<PolyMesh, ExecutionFailure> {
+        self.execute_detailed(plan)
+    }
 }
 
 #[derive(Debug, thiserror::Error)]

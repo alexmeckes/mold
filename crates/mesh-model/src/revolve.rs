@@ -2,6 +2,7 @@
 //! actual positions remain GPU recipe outputs, including non-axis vertices.
 use super::*;
 use num_bigint::BigInt;
+use std::collections::{HashMap, HashSet};
 pub(crate) struct RevolveOutput {
     pub roles: BTreeMap<String, Vec<FaceId>>,
     pub edge_attributes: BTreeMap<[VertexId; 2], (bool, f32)>,
@@ -97,7 +98,7 @@ pub(crate) fn apply(
             "revolve currently supports one boundary without holes",
         ));
     }
-    let selected = sf.vertices.iter().copied().collect::<BTreeSet<_>>();
+    let selected = sf.vertices.iter().copied().collect::<HashSet<_>>();
     if source
         .faces
         .iter()
@@ -275,9 +276,10 @@ pub(crate) fn apply(
             }
         }
     }
-    let mut mapped = vec![sf.vertices.clone()];
+    let mut mapped = Vec::with_capacity(rings);
+    mapped.push(sf.vertices.clone());
     for (matrix, offset) in transforms {
-        let mut ring = vec![];
+        let mut ring = Vec::with_capacity(sf.vertices.len());
         for (i, &v) in sf.vertices.iter().enumerate() {
             if poles[i] {
                 ring.push(v);
@@ -295,11 +297,15 @@ pub(crate) fn apply(
     }
     out.faces.remove(&face);
     let mut roles = BTreeMap::new();
-    let mut faces = vec![];
-    let mut sides = vec![];
+    let mut faces = Vec::with_capacity(new_faces);
+    let mut sides = Vec::with_capacity(surface_edges * count);
     for i in 0..sf.vertices.len() {
         let j = (i + 1) % sf.vertices.len();
-        let mut edge_faces = vec![];
+        let mut edge_faces = if poles[i] && poles[j] {
+            Vec::new()
+        } else {
+            Vec::with_capacity(count)
+        };
         if !(poles[i] && poles[j]) {
             for k in 0..count {
                 let next = if k + 1 == rings { 0 } else { k + 1 };
@@ -307,8 +313,8 @@ pub(crate) fn apply(
                 let u1 = (k + 1) as f32 / count as f32;
                 let raw = [mapped[k][i], mapped[k][j], mapped[next][j], mapped[next][i]];
                 let uv = [[u0, 0.], [u0, 1.], [u1, 1.], [u1, 0.]];
-                let mut vertices = vec![];
-                let mut uvs = vec![];
+                let mut vertices = Vec::with_capacity(4);
+                let mut uvs = Vec::with_capacity(4);
                 for (v, uv) in raw.into_iter().zip(uv) {
                     if vertices.last() != Some(&v) {
                         vertices.push(v);
@@ -354,20 +360,33 @@ pub(crate) fn apply(
             faces.push(id);
         }
     }
+    let meridian_len = sf.vertices.len();
+    let mut input_key_to_idx = HashMap::with_capacity(meridian_len);
+    for i in 0..meridian_len {
+        let j = (i + 1) % meridian_len;
+        input_key_to_idx.insert(key([sf.vertices[i], sf.vertices[j]]), i);
+    }
+    let mut input_edge_slots = vec![None; meridian_len];
+    let mut found_edges = 0usize;
+    for e in source.edges.values() {
+        if let Some(&idx) = input_key_to_idx.get(&key(e.vertices)) {
+            input_edge_slots[idx] = Some((e.seam, e.crease));
+            found_edges += 1;
+            if found_edges == meridian_len {
+                break;
+            }
+        }
+    }
+    let input_edge_attrs: Vec<(bool, f32)> =
+        input_edge_slots.into_iter().map(Option::unwrap).collect();
     let mut attributes = BTreeMap::new();
     for (k, ring) in mapped.iter().enumerate() {
-        for i in 0..sf.vertices.len() {
-            let j = (i + 1) % sf.vertices.len();
-            let input_key = key([sf.vertices[i], sf.vertices[j]]);
-            let input = source
-                .edges
-                .values()
-                .find(|e| key(e.vertices) == input_key)
-                .unwrap();
+        for (i, &(input_seam, input_crease)) in input_edge_attrs.iter().enumerate() {
+            let j = (i + 1) % meridian_len;
             let a = ring[i];
             let b = ring[j];
             if a != b {
-                let value = (input.seam || (full && k == 0), input.crease);
+                let value = (input_seam || (full && k == 0), input_crease);
                 attributes
                     .entry(key([a, b]))
                     .and_modify(|old: &mut (bool, f32)| {
@@ -380,7 +399,7 @@ pub(crate) fn apply(
     }
     // Each profile edge owns a separate chart. Mark every actual UV
     // discontinuity, including orbit boundaries and partial-turn cap borders.
-    let mut charts = BTreeMap::<[VertexId; 2], [[f32; 2]; 2]>::new();
+    let mut charts = HashMap::<[VertexId; 2], [[f32; 2]; 2]>::with_capacity(faces.len() * 2);
     for id in &faces {
         let f = &out.faces[id];
         for i in 0..f.vertices.len() {

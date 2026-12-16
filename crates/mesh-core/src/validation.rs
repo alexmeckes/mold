@@ -17,43 +17,215 @@ pub fn validate_mesh_with(mesh: &Mesh, mode: ValidationMode) -> Result<(), Kerne
         ValidationMode::Optimized | ValidationMode::ChangedRegion => validate_optimized(mesh),
     }
 }
-struct Edge {
-    endpoints: [u32; 2],
+const PACKED_FACE_VERTEX_LIMIT: usize = 1 << 21;
+
+#[inline]
+fn sort3(mut v: [u32; 3]) -> [u32; 3] {
+    if v[0] > v[1] {
+        v.swap(0, 1);
+    }
+    if v[1] > v[2] {
+        v.swap(1, 2);
+    }
+    if v[0] > v[1] {
+        v.swap(0, 1);
+    }
+    v
+}
+
+enum FaceKeys {
+    Packed(Vec<u64>),
+    Wide(Vec<[u32; 3]>),
+}
+
+impl FaceKeys {
+    fn with_capacity(face_count: usize, vertex_count: usize) -> Self {
+        if vertex_count <= PACKED_FACE_VERTEX_LIMIT {
+            Self::Packed(Vec::with_capacity(face_count))
+        } else {
+            Self::Wide(Vec::with_capacity(face_count))
+        }
+    }
+
+    #[inline]
+    fn push(&mut self, sorted: [u32; 3]) {
+        match self {
+            Self::Packed(v) => {
+                v.push(((sorted[0] as u64) << 42) | ((sorted[1] as u64) << 21) | (sorted[2] as u64))
+            }
+            Self::Wide(v) => v.push(sorted),
+        }
+    }
+
+    fn has_duplicate(self) -> bool {
+        match self {
+            Self::Packed(mut v) => {
+                v.sort_unstable();
+                v.windows(2).any(|w| w[0] == w[1])
+            }
+            Self::Wide(mut v) => {
+                v.sort_unstable();
+                v.windows(2).any(|w| w[0] == w[1])
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct CompactEdge {
+    key: u64,
+    corners: [u32; 2],
+}
+
+const _: () = assert!(std::mem::size_of::<CompactEdge>() <= 16);
+
+impl CompactEdge {
+    #[inline]
+    fn new(a: u32, b: u32, ca: u32, cb: u32) -> Self {
+        if a < b {
+            Self {
+                key: ((a as u64) << 32) | (b as u64),
+                corners: [ca, cb],
+            }
+        } else {
+            Self {
+                key: ((b as u64) << 32) | (a as u64),
+                corners: [cb, ca],
+            }
+        }
+    }
+
+    /// Recover directed edge orientation from corner order within a triangle.
+    /// Within a triangle, cyclic corner pairs `(0,1)`, `(1,2)`, `(2,0)` satisfy
+    /// `corners[1].wrapping_sub(corners[0]) ∈ {1, u32::MAX - 1}` when ascending,
+    /// and `{u32::MAX, 2}` when reversed.
+    #[inline]
+    fn ascending(self) -> bool {
+        let diff = self.corners[1].wrapping_sub(self.corners[0]);
+        diff == 1 || diff == u32::MAX - 1
+    }
+}
+
+#[derive(Clone, Copy)]
+struct WideEdge {
+    key: u64,
     ascending: bool,
     corners: [usize; 2],
 }
-struct Connectivity {
+
+impl WideEdge {
+    #[inline]
+    fn new(a: u32, b: u32, ca: usize, cb: usize) -> Self {
+        if a < b {
+            Self {
+                key: ((a as u64) << 32) | (b as u64),
+                ascending: true,
+                corners: [ca, cb],
+            }
+        } else {
+            Self {
+                key: ((b as u64) << 32) | (a as u64),
+                ascending: false,
+                corners: [cb, ca],
+            }
+        }
+    }
+}
+
+struct CompactConnectivity {
+    parent: Vec<u32>,
+    rank: Vec<u8>,
+}
+
+impl CompactConnectivity {
+    fn new(count: u32) -> Self {
+        Self {
+            parent: (0..count).collect(),
+            rank: vec![0; count as usize],
+        }
+    }
+
+    #[inline]
+    fn root(&mut self, mut i: u32) -> u32 {
+        loop {
+            let p = self.parent[i as usize];
+            if p == i {
+                return i;
+            }
+            let gp = self.parent[p as usize];
+            if gp == p {
+                return p;
+            }
+            self.parent[i as usize] = gp;
+            i = gp;
+        }
+    }
+
+    #[inline]
+    fn join(&mut self, a: u32, b: u32) {
+        let (mut a, mut b) = (self.root(a), self.root(b));
+        if a == b {
+            return;
+        }
+        let ra = self.rank[a as usize];
+        let rb = self.rank[b as usize];
+        if ra < rb {
+            std::mem::swap(&mut a, &mut b);
+        }
+        self.parent[b as usize] = a;
+        if ra == rb {
+            self.rank[a as usize] = ra + 1;
+        }
+    }
+}
+
+struct WideConnectivity {
     parent: Vec<usize>,
     rank: Vec<u8>,
 }
-impl Connectivity {
+
+impl WideConnectivity {
     fn new(count: usize) -> Self {
         Self {
             parent: (0..count).collect(),
             rank: vec![0; count],
         }
     }
+
+    #[inline]
     fn root(&mut self, mut i: usize) -> usize {
-        while self.parent[i] != i {
-            self.parent[i] = self.parent[self.parent[i]];
-            i = self.parent[i];
+        loop {
+            let p = self.parent[i];
+            if p == i {
+                return i;
+            }
+            let gp = self.parent[p];
+            if gp == p {
+                return p;
+            }
+            self.parent[i] = gp;
+            i = gp;
         }
-        i
     }
+
+    #[inline]
     fn join(&mut self, a: usize, b: usize) {
         let (mut a, mut b) = (self.root(a), self.root(b));
         if a == b {
             return;
         }
-        if self.rank[a] < self.rank[b] {
+        let ra = self.rank[a];
+        let rb = self.rank[b];
+        if ra < rb {
             std::mem::swap(&mut a, &mut b);
         }
         self.parent[b] = a;
-        if self.rank[a] == self.rank[b] {
-            self.rank[a] += 1;
+        if ra == rb {
+            self.rank[a] = ra + 1;
         }
     }
 }
+
 fn validate_optimized(mesh: &Mesh) -> Result<(), KernelError> {
     if mesh.positions.len() > u32::MAX as usize || mesh.triangles.len() != mesh.corner_uvs.len() {
         return Err(invalid("size or corner attribute mismatch"));
@@ -61,9 +233,15 @@ fn validate_optimized(mesh: &Mesh) -> Result<(), KernelError> {
     if mesh
         .positions
         .iter()
-        .flatten()
-        .chain(mesh.corner_uvs.iter().flatten().flatten())
-        .any(|x| !x.is_finite())
+        .any(|p| !(p[0].is_finite() & p[1].is_finite() & p[2].is_finite()))
+        || mesh.corner_uvs.iter().any(|uvs| {
+            !(uvs[0][0].is_finite()
+                & uvs[0][1].is_finite()
+                & uvs[1][0].is_finite()
+                & uvs[1][1].is_finite()
+                & uvs[2][0].is_finite()
+                & uvs[2][1].is_finite())
+        })
     {
         return Err(invalid("nonfinite coordinate or UV"));
     }
@@ -72,77 +250,161 @@ fn validate_optimized(mesh: &Mesh) -> Result<(), KernelError> {
         .len()
         .checked_mul(3)
         .ok_or_else(|| invalid("face corner capacity overflow"))?;
-    let mut faces = Vec::with_capacity(mesh.triangles.len());
-    let mut edges = Vec::with_capacity(corners);
-    for (fi, t) in mesh.triangles.iter().enumerate() {
-        if t.iter().any(|&v| v as usize >= mesh.positions.len()) {
+    if let Ok(corners_u32) = u32::try_from(corners) {
+        validate_compact(mesh, corners_u32)
+    } else {
+        validate_wide(mesh, corners)
+    }
+}
+
+fn validate_compact(mesh: &Mesh, corners: u32) -> Result<(), KernelError> {
+    let positions = mesh.positions.as_slice();
+    let v_count = positions.len() as u32;
+    let mut faces = FaceKeys::with_capacity(mesh.triangles.len(), positions.len());
+    let mut edges = Vec::with_capacity(corners as usize);
+    for (fi, &[v0, v1, v2]) in mesh.triangles.iter().enumerate() {
+        let sorted = sort3([v0, v1, v2]);
+        if sorted[2] >= v_count {
             return Err(invalid(format!("face {fi} index out of range")));
         }
-        let mut sorted = *t;
-        sorted.sort_unstable();
         if sorted[0] == sorted[1]
             || sorted[1] == sorted[2]
-            || crate::predicates::triangle_degenerate_filtered(
-                t.map(|v| mesh.positions[v as usize]),
-            )
+            || crate::predicates::triangle_degenerate_filtered([
+                positions[v0 as usize],
+                positions[v1 as usize],
+                positions[v2 as usize],
+            ])
         {
             return Err(invalid(format!("degenerate face {fi}")));
         }
         faces.push(sorted);
-        for k in 0..3 {
-            let next = (k + 1) % 3;
-            let (a, b) = (t[k], t[next]);
-            let ascending = a < b;
-            edges.push(Edge {
-                endpoints: [a.min(b), a.max(b)],
-                ascending,
-                corners: if ascending {
-                    [fi * 3 + k, fi * 3 + next]
-                } else {
-                    [fi * 3 + next, fi * 3 + k]
-                },
-            });
-        }
+        let base = (fi * 3) as u32;
+        edges.push(CompactEdge::new(v0, v1, base, base + 1));
+        edges.push(CompactEdge::new(v1, v2, base + 1, base + 2));
+        edges.push(CompactEdge::new(v2, v0, base + 2, base));
     }
-    faces.sort_unstable();
-    if faces.windows(2).any(|w| w[0] == w[1]) {
+    if faces.has_duplicate() {
         return Err(invalid("duplicate face"));
     }
-    edges.sort_unstable_by_key(|e| e.endpoints);
-    let mut connectivity = Connectivity::new(corners);
+    edges.sort_unstable_by_key(|e| e.key);
+    let mut connectivity = CompactConnectivity::new(corners);
     let mut i = 0;
-    while i < edges.len() {
-        let mut end = i + 1;
-        while end < edges.len() && edges[end].endpoints == edges[i].endpoints {
-            end += 1;
-        }
-        if end - i > 2 || (end - i == 2 && edges[i].ascending == edges[i + 1].ascending) {
-            return Err(invalid("nonmanifold or inconsistently oriented edge"));
-        }
-        if end - i == 2 {
-            for k in 0..2 {
-                connectivity.join(edges[i].corners[k], edges[i + 1].corners[k]);
+    let edge_len = edges.len();
+    while i < edge_len {
+        let e0 = edges[i];
+        if i + 1 < edge_len && edges[i + 1].key == e0.key {
+            let e1 = edges[i + 1];
+            if (i + 2 < edge_len && edges[i + 2].key == e0.key) || e0.ascending() == e1.ascending()
+            {
+                return Err(invalid("nonmanifold or inconsistently oriented edge"));
             }
+            connectivity.join(e0.corners[0], e1.corners[0]);
+            connectivity.join(e0.corners[1], e1.corners[1]);
+            i += 2;
+        } else {
+            i += 1;
         }
-        i = end;
     }
+    drop(edges);
     // A corner represents one incident face at its vertex. Union exactly the pairs
     // of incident faces linked by an interior edge at that vertex. Thus DSU roots
     // are precisely the connected components traversed by the reference DFS.
-    let mut vertex_roots = vec![None; mesh.positions.len()];
-    for (fi, t) in mesh.triangles.iter().enumerate() {
-        for (k, &v) in t.iter().enumerate() {
-            let root = connectivity.root(fi * 3 + k);
-            match vertex_roots[v as usize] {
-                None => vertex_roots[v as usize] = Some(root),
-                Some(old) if old != root => {
-                    return Err(invalid(format!("disconnected vertex fan {v}")));
-                }
-                _ => {}
+    // Because every valid corner index is strictly less than `u32::MAX` (even when
+    // `corners == u32::MAX`), `u32::MAX` is a collision-free sentinel for unseen vertices.
+    const UNSEEN: u32 = u32::MAX;
+    let mut vertex_roots = vec![UNSEEN; positions.len()];
+    let mut seen_vertices = 0usize;
+    let mut corner = 0u32;
+    for t in &mesh.triangles {
+        for &v in t {
+            let root = connectivity.root(corner);
+            corner = corner.wrapping_add(1);
+            let slot = &mut vertex_roots[v as usize];
+            if *slot == UNSEEN {
+                *slot = root;
+                seen_vertices += 1;
+            } else if *slot != root {
+                return Err(invalid(format!("disconnected vertex fan {v}")));
             }
         }
     }
-    if let Some(v) = vertex_roots.iter().position(Option::is_none) {
+    if seen_vertices != positions.len() {
+        let v = vertex_roots.iter().position(|&r| r == UNSEEN).unwrap_or(0);
+        return Err(invalid(format!("isolated vertex {v}")));
+    }
+    Ok(())
+}
+
+fn validate_wide(mesh: &Mesh, corners: usize) -> Result<(), KernelError> {
+    let positions = mesh.positions.as_slice();
+    let v_count = positions.len() as u32;
+    let mut faces = FaceKeys::with_capacity(mesh.triangles.len(), positions.len());
+    let mut edges = Vec::with_capacity(corners);
+    for (fi, &[v0, v1, v2]) in mesh.triangles.iter().enumerate() {
+        let sorted = sort3([v0, v1, v2]);
+        if sorted[2] >= v_count {
+            return Err(invalid(format!("face {fi} index out of range")));
+        }
+        if sorted[0] == sorted[1]
+            || sorted[1] == sorted[2]
+            || crate::predicates::triangle_degenerate_filtered([
+                positions[v0 as usize],
+                positions[v1 as usize],
+                positions[v2 as usize],
+            ])
+        {
+            return Err(invalid(format!("degenerate face {fi}")));
+        }
+        faces.push(sorted);
+        let base = fi * 3;
+        edges.push(WideEdge::new(v0, v1, base, base + 1));
+        edges.push(WideEdge::new(v1, v2, base + 1, base + 2));
+        edges.push(WideEdge::new(v2, v0, base + 2, base));
+    }
+    if faces.has_duplicate() {
+        return Err(invalid("duplicate face"));
+    }
+    edges.sort_unstable_by_key(|e| e.key);
+    let mut connectivity = WideConnectivity::new(corners);
+    let mut i = 0;
+    let edge_len = edges.len();
+    while i < edge_len {
+        let e0 = edges[i];
+        if i + 1 < edge_len && edges[i + 1].key == e0.key {
+            let e1 = edges[i + 1];
+            if (i + 2 < edge_len && edges[i + 2].key == e0.key) || e0.ascending == e1.ascending {
+                return Err(invalid("nonmanifold or inconsistently oriented edge"));
+            }
+            connectivity.join(e0.corners[0], e1.corners[0]);
+            connectivity.join(e0.corners[1], e1.corners[1]);
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    drop(edges);
+    let mut vertex_roots = vec![None; positions.len()];
+    let mut seen_vertices = 0usize;
+    let mut corner = 0usize;
+    for t in &mesh.triangles {
+        for &v in t {
+            let root = connectivity.root(corner);
+            corner += 1;
+            let slot = &mut vertex_roots[v as usize];
+            match *slot {
+                None => {
+                    *slot = Some(root);
+                    seen_vertices += 1;
+                }
+                Some(old) if old != root => {
+                    return Err(invalid(format!("disconnected vertex fan {v}")));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    if seen_vertices != positions.len() {
+        let v = vertex_roots.iter().position(Option::is_none).unwrap_or(0);
         return Err(invalid(format!("isolated vertex {v}")));
     }
     Ok(())
@@ -264,6 +526,99 @@ mod tests {
             let mut line = m.clone();
             line.positions[2] = [scale, 0., 0.];
             compare(&line);
+        }
+    }
+
+    #[test]
+    fn compact_edge_layout_and_orientation_decoding() {
+        assert_eq!(std::mem::size_of::<CompactEdge>(), 16);
+        for base in [0u32, 3, 99, u32::MAX - 3] {
+            for (k, next) in [(0u32, 1u32), (1, 2), (2, 0)] {
+                let asc = CompactEdge::new(10, 20, base + k, base + next);
+                assert!(asc.ascending());
+                assert_eq!(asc.key, (10u64 << 32) | 20);
+                assert_eq!(asc.corners, [base + k, base + next]);
+
+                let desc = CompactEdge::new(20, 10, base + k, base + next);
+                assert!(!desc.ascending());
+                assert_eq!(desc.key, (10u64 << 32) | 20);
+                assert_eq!(desc.corners, [base + next, base + k]);
+            }
+        }
+    }
+
+    #[test]
+    fn compact_and_wide_paths_match_exact_errors() {
+        let base = fan(5);
+        let mut cases = vec![
+            Mesh {
+                positions: vec![],
+                triangles: vec![],
+                corner_uvs: vec![],
+            },
+            base.clone(),
+        ];
+        // Opposite-orientation duplicate ("pancake") face.
+        let mut pancake = Mesh {
+            positions: vec![[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]],
+            triangles: vec![[0, 1, 2], [0, 2, 1]],
+            corner_uvs: vec![[[0.; 2]; 3]; 2],
+        };
+        cases.push(pancake.clone());
+        // Nonmanifold 3-face edge.
+        pancake.positions.push([0., 0., 1.]);
+        pancake.triangles[1] = [1, 0, 3];
+        pancake.triangles.push([0, 1, 3]);
+        pancake.corner_uvs.push([[0.; 2]; 3]);
+        cases.push(pancake);
+        // Flipped neighbor orientation.
+        let mut flipped = base.clone();
+        flipped.triangles[0].swap(1, 2);
+        cases.push(flipped);
+        // Out of range index.
+        let mut oor = base.clone();
+        oor.triangles[2][1] = 999;
+        cases.push(oor);
+        // Degenerate (repeated vertex).
+        let mut degen = base.clone();
+        degen.triangles[1][2] = degen.triangles[1][0];
+        cases.push(degen);
+        // Isolated vertex.
+        let mut iso = base.clone();
+        iso.positions.push([5., 5., 0.]);
+        cases.push(iso);
+
+        for mesh in &cases {
+            let corners = mesh.triangles.len() * 3;
+            let compact = validate_compact(mesh, corners as u32).map_err(|e| e.to_string());
+            let wide = validate_wide(mesh, corners).map_err(|e| e.to_string());
+            let reference = crate::validate_mesh(mesh).map_err(|e| e.to_string());
+            assert_eq!(compact, wide, "{mesh:?}");
+            assert_eq!(compact.is_ok(), reference.is_ok(), "{mesh:?}");
+        }
+    }
+
+    #[test]
+    fn face_keys_packed_and_wide_agree() {
+        let max_v = (PACKED_FACE_VERTEX_LIMIT - 1) as u32;
+        let sample = [
+            sort3([max_v, 0, 1]),
+            sort3([max_v - 1, max_v, 10]),
+            sort3([100, 200, 300]),
+        ];
+        for duplicate in [false, true] {
+            let mut packed = FaceKeys::with_capacity(4, PACKED_FACE_VERTEX_LIMIT);
+            let mut wide = FaceKeys::with_capacity(4, PACKED_FACE_VERTEX_LIMIT + 1);
+            for &tri in &sample {
+                packed.push(tri);
+                wide.push(tri);
+            }
+            if duplicate {
+                packed.push(sample[0]);
+                wide.push(sample[0]);
+            }
+            assert_eq!(packed.has_duplicate(), duplicate);
+            assert_eq!(wide.has_duplicate(), duplicate);
         }
     }
 }

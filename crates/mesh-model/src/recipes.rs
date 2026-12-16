@@ -1,10 +1,11 @@
 //! Operation plan, GPU construction recipes, and independent CPU reference evaluator.
+use crate::fast_hash::{self, FastHashSet};
 use crate::{
     EdgeId, FaceId, IDENTITY, ModelError, PolyFace, PolyMesh, VertexId, invalid, unsupported,
     validate,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -111,6 +112,64 @@ pub fn evaluate_reference(plan: &OperationPlan) -> Result<PolyMesh, ModelError> 
     evaluate_with_validated_source(plan)
 }
 
+enum VertexPresence {
+    Flat { min_id: u64, present: Vec<bool> },
+    Set(FastHashSet<VertexId>),
+}
+
+impl VertexPresence {
+    fn new(vertices: &BTreeMap<VertexId, [f32; 3]>) -> Self {
+        let count = vertices.len();
+        if count == 0 {
+            return Self::Flat {
+                min_id: 0,
+                present: Vec::new(),
+            };
+        }
+        let min_id = vertices.first_key_value().unwrap().0.0;
+        let max_id = vertices.last_key_value().unwrap().0.0;
+        let span = max_id - min_id;
+        let limit = (count.max(64) as u64).saturating_mul(4);
+        if span <= limit {
+            Self::Flat {
+                min_id,
+                present: vec![false; (span as usize) + 1],
+            }
+        } else {
+            Self::Set(fast_hash::set_with_capacity(count))
+        }
+    }
+
+    #[inline]
+    fn insert(&mut self, id: VertexId) {
+        match self {
+            Self::Flat { min_id, present } => {
+                if let Some(offset) = id.0.checked_sub(*min_id)
+                    && let Some(slot) = present.get_mut(offset as usize)
+                {
+                    *slot = true;
+                }
+            }
+            Self::Set(set) => {
+                set.insert(id);
+            }
+        }
+    }
+
+    #[inline]
+    fn contains(&self, id: VertexId) -> bool {
+        match self {
+            Self::Flat { min_id, present } => {
+                id.0.checked_sub(*min_id)
+                    .and_then(|offset| present.get(offset as usize))
+                    .copied()
+                    .unwrap_or(false)
+            }
+            Self::Set(set) => set.contains(&id),
+        }
+    }
+}
+
 pub(crate) fn evaluate_with_validated_source(plan: &OperationPlan) -> Result<PolyMesh, ModelError> {
     let positions_cover = plan.positions.len() == plan.topology.vertices.len()
         && (plan
@@ -119,7 +178,7 @@ pub(crate) fn evaluate_with_validated_source(plan: &OperationPlan) -> Result<Pol
             .map(|r| r.vertex)
             .eq(plan.topology.vertices.keys().copied())
             || {
-                let mut seen = HashSet::with_capacity(plan.positions.len());
+                let mut seen = fast_hash::set_with_capacity(plan.positions.len());
                 plan.positions.iter().all(|r| {
                     plan.topology.vertices.contains_key(&r.vertex) && seen.insert(r.vertex)
                 })
@@ -129,18 +188,19 @@ pub(crate) fn evaluate_with_validated_source(plan: &OperationPlan) -> Result<Pol
             "position recipes must cover every output vertex exactly once",
         ));
     }
-    let faces_cover = plan.faces.len() == plan.topology.faces.len()
-        && (plan
+    let faces_aligned = plan.faces.len() == plan.topology.faces.len()
+        && plan
             .faces
             .iter()
             .map(|r| r.face)
-            .eq(plan.topology.faces.keys().copied())
-            || {
-                let mut seen = HashSet::with_capacity(plan.faces.len());
-                plan.faces
-                    .iter()
-                    .all(|r| plan.topology.faces.contains_key(&r.face) && seen.insert(r.face))
-            });
+            .eq(plan.topology.faces.keys().copied());
+    let faces_cover = faces_aligned
+        || (plan.faces.len() == plan.topology.faces.len() && {
+            let mut seen = fast_hash::set_with_capacity(plan.faces.len());
+            plan.faces
+                .iter()
+                .all(|r| plan.topology.faces.contains_key(&r.face) && seen.insert(r.face))
+        });
     if !faces_cover {
         return Err(invalid(
             "face recipes must cover every output face exactly once",
@@ -153,6 +213,7 @@ pub(crate) fn evaluate_with_validated_source(plan: &OperationPlan) -> Result<Pol
         edges: plan.topology.edges.clone(),
         next_id: plan.topology.next_id,
     };
+    let mut vertex_present = VertexPresence::new(&plan.topology.vertices);
     for r in &plan.positions {
         if r.terms.len() > 64 {
             return Err(unsupported("position recipe term budget"));
@@ -173,29 +234,34 @@ pub(crate) fn evaluate_with_validated_source(plan: &OperationPlan) -> Result<Pol
                 ));
             }
             m.vertices.insert(r.vertex, r.offset);
+            vertex_present.insert(r.vertex);
             continue;
         }
-        let mut p = [0f32; 3];
-        for term in &r.terms {
-            let input = plan
-                .source
-                .vertices
-                .get(&term.source)
-                .ok_or_else(|| invalid("missing position source"))?;
-            for k in 0..3 {
-                p[k] += input[k] * term.weight;
+        let out = if r.terms.is_empty() && r.matrix == IDENTITY {
+            r.offset.map(|x| 0.0f32 + x)
+        } else {
+            let mut p = [0f32; 3];
+            for term in &r.terms {
+                let input = plan
+                    .source
+                    .vertices
+                    .get(&term.source)
+                    .ok_or_else(|| invalid("missing position source"))?;
+                for k in 0..3 {
+                    p[k] += input[k] * term.weight;
+                }
             }
-        }
-        let out = std::array::from_fn(|k| {
-            let xy = r.matrix[k][0] * p[0] + r.matrix[k][1] * p[1];
-            let xyz = xy + r.matrix[k][2] * p[2];
-            xyz + r.offset[k]
-        });
+            std::array::from_fn(|k| {
+                let xy = r.matrix[k][0] * p[0] + r.matrix[k][1] * p[1];
+                let xyz = xy + r.matrix[k][2] * p[2];
+                xyz + r.offset[k]
+            })
+        };
         m.vertices.insert(r.vertex, out);
+        vertex_present.insert(r.vertex);
     }
-    for r in &plan.faces {
-        let expected = &plan.topology.faces[&r.face];
-        if expected.ring_ranges().is_err() || r.corners.len() != expected.vertices.len() {
+    let mut evaluate_face = |r: &FaceRecipe, expected: &PolyFace| -> Result<(), ModelError> {
+        if !expected.has_valid_rings() || r.corners.len() != expected.vertices.len() {
             return Err(invalid("face recipe corner count mismatch"));
         }
         let (vertices, uvs) = match &r.construction {
@@ -279,7 +345,7 @@ pub(crate) fn evaluate_with_validated_source(plan: &OperationPlan) -> Result<Pol
                 "constructed face differs from planned IDs, corners, or material",
             ));
         }
-        if vertices.iter().any(|v| !m.vertices.contains_key(v)) {
+        if vertices.iter().any(|&v| !vertex_present.contains(v)) {
             return Err(invalid("face recipe references missing output vertex"));
         }
         m.faces.insert(
@@ -294,6 +360,16 @@ pub(crate) fn evaluate_with_validated_source(plan: &OperationPlan) -> Result<Pol
                 hole_names: expected.hole_names.clone(),
             },
         );
+        Ok(())
+    };
+    if faces_aligned {
+        for (r, expected) in plan.faces.iter().zip(plan.topology.faces.values()) {
+            evaluate_face(r, expected)?;
+        }
+    } else {
+        for r in &plan.faces {
+            evaluate_face(r, &plan.topology.faces[&r.face])?;
+        }
     }
     validate(&m)?;
     Ok(m)

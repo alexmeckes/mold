@@ -3,14 +3,7 @@ use mesh_model::{
     EdgeId, FaceId, FaceShading, PolyEdge, PolyFace, PolyMesh, QuadDiagonal, Triangulation,
     VertexId, game, precise::PreciseMeshV1,
 };
-use serde::{
-    Serialize, Serializer,
-    ser::{
-        SerializeMap, SerializeSeq, SerializeStruct, SerializeStructVariant, SerializeTuple,
-        SerializeTupleStruct, SerializeTupleVariant,
-    },
-};
-use std::{cmp::Ordering, collections::BTreeMap, fmt, io};
+use std::{cmp::Ordering, collections::BTreeMap, io};
 
 const POW10: [u64; 20] = [
     1,
@@ -35,8 +28,16 @@ const POW10: [u64; 20] = [
     10_000_000_000_000_000_000,
 ];
 
+const DIGITS2: &[u8; 200] = b"\
+0001020304050607080910111213141516171819\
+2021222324252627282930313233343536373839\
+4041424344454647484950515253545556575859\
+6061626364656667686970717273747576777879\
+8081828384858687888990919293949596979899";
+
 /// Compare two `u64` values in canonical unsigned decimal lexicographic order without allocation.
 #[inline]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn cmp_u64_decimal_lex(a: u64, b: u64) -> Ordering {
     if a == b {
         return Ordering::Equal;
@@ -64,311 +65,144 @@ pub(crate) fn cmp_u64_decimal_lex(a: u64, b: u64) -> Ordering {
     }
 }
 
-struct ValueCompat<'a, T: ?Sized>(&'a T);
-
-impl<T: Serialize + ?Sized> Serialize for ValueCompat<'_, T> {
-    #[inline]
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.serialize(ValueCompatSerializer(serializer))
+#[inline]
+fn digit_count_u64(v: u64) -> usize {
+    if v < 10 {
+        1
+    } else if v < 100 {
+        2
+    } else if v < 1_000 {
+        3
+    } else if v < 10_000 {
+        4
+    } else if v < 100_000 {
+        5
+    } else if v < 1_000_000 {
+        6
+    } else {
+        1 + POW10[1..].partition_point(|&p| p <= v)
     }
 }
 
-/// Serializer adapter matching `serde_json::Value`'s wire encoding:
-/// widens `f32` to `f64::from(v)` while keeping `u64`/`i64`/`f64` lossless.
-pub(crate) struct ValueCompatSerializer<S>(pub(crate) S);
-
-pub(crate) struct ValueCompatCompound<C>(C);
-
-impl<C: SerializeSeq> SerializeSeq for ValueCompatCompound<C> {
-    type Ok = C::Ok;
-    type Error = C::Error;
-    #[inline]
-    fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
-        self.0.serialize_element(&ValueCompat(value))
+#[inline]
+fn push_u64(buf: &mut Vec<u8>, mut v: u64) {
+    if v < 10 {
+        buf.push(b'0' + v as u8);
+        return;
     }
-    #[inline]
-    fn end(self) -> Result<Self::Ok, Self::Error> {
-        self.0.end()
+    if v < 100 {
+        let idx = (v as usize) * 2;
+        buf.push(DIGITS2[idx]);
+        buf.push(DIGITS2[idx + 1]);
+        return;
+    }
+    let mut tmp = [0u8; 20];
+    let mut pos = 20usize;
+    while v >= 100 {
+        let rem = (v % 100) as usize * 2;
+        v /= 100;
+        pos -= 2;
+        tmp[pos] = DIGITS2[rem];
+        tmp[pos + 1] = DIGITS2[rem + 1];
+    }
+    if v >= 10 {
+        let rem = (v as usize) * 2;
+        pos -= 2;
+        tmp[pos] = DIGITS2[rem];
+        tmp[pos + 1] = DIGITS2[rem + 1];
+    } else {
+        pos -= 1;
+        tmp[pos] = b'0' + v as u8;
+    }
+    buf.extend_from_slice(&tmp[pos..]);
+}
+
+#[inline]
+fn push_u32(buf: &mut Vec<u8>, v: u32) {
+    push_u64(buf, u64::from(v));
+}
+
+#[inline]
+#[allow(dead_code)]
+fn push_usize(buf: &mut Vec<u8>, v: usize) {
+    push_u64(buf, v as u64);
+}
+
+#[inline]
+#[allow(dead_code)]
+fn push_i64(buf: &mut Vec<u8>, v: i64) {
+    if v < 0 {
+        buf.push(b'-');
+    }
+    push_u64(buf, v.unsigned_abs());
+}
+
+#[inline]
+fn push_f32_as_f64(buf: &mut Vec<u8>, v: f32) {
+    const BITS_POS_ZERO: u32 = 0.0_f32.to_bits();
+    const BITS_NEG_ZERO: u32 = (-0.0_f32).to_bits();
+    const BITS_POS_ONE: u32 = 1.0_f32.to_bits();
+    const BITS_NEG_ONE: u32 = (-1.0_f32).to_bits();
+    const BITS_POS_HALF: u32 = 0.5_f32.to_bits();
+    const BITS_NEG_HALF: u32 = (-0.5_f32).to_bits();
+    const BITS_QUARTER: u32 = 0.25_f32.to_bits();
+    const BITS_THREE_QUARTERS: u32 = 0.75_f32.to_bits();
+
+    match v.to_bits() {
+        BITS_POS_ZERO => buf.extend_from_slice(b"0.0"),
+        BITS_NEG_ZERO => buf.extend_from_slice(b"-0.0"),
+        BITS_POS_ONE => buf.extend_from_slice(b"1.0"),
+        BITS_NEG_ONE => buf.extend_from_slice(b"-1.0"),
+        BITS_POS_HALF => buf.extend_from_slice(b"0.5"),
+        BITS_NEG_HALF => buf.extend_from_slice(b"-0.5"),
+        BITS_QUARTER => buf.extend_from_slice(b"0.25"),
+        BITS_THREE_QUARTERS => buf.extend_from_slice(b"0.75"),
+        _ if !v.is_finite() => buf.extend_from_slice(b"null"),
+        _ => {
+            let _ = serde_json::ser::Formatter::write_f64(
+                &mut serde_json::ser::CompactFormatter,
+                buf,
+                f64::from(v),
+            );
+        }
     }
 }
 
-impl<C: SerializeTuple> SerializeTuple for ValueCompatCompound<C> {
-    type Ok = C::Ok;
-    type Error = C::Error;
-    #[inline]
-    fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
-        self.0.serialize_element(&ValueCompat(value))
-    }
-    #[inline]
-    fn end(self) -> Result<Self::Ok, Self::Error> {
-        self.0.end()
+#[inline]
+fn push_f64(buf: &mut Vec<u8>, v: f64) {
+    const BITS_POS_ZERO: u64 = 0.0_f64.to_bits();
+    const BITS_NEG_ZERO: u64 = (-0.0_f64).to_bits();
+    const BITS_POS_ONE: u64 = 1.0_f64.to_bits();
+    const BITS_NEG_ONE: u64 = (-1.0_f64).to_bits();
+    const BITS_POS_HALF: u64 = 0.5_f64.to_bits();
+    const BITS_NEG_HALF: u64 = (-0.5_f64).to_bits();
+    const BITS_QUARTER: u64 = 0.25_f64.to_bits();
+    const BITS_THREE_QUARTERS: u64 = 0.75_f64.to_bits();
+
+    match v.to_bits() {
+        BITS_POS_ZERO => buf.extend_from_slice(b"0.0"),
+        BITS_NEG_ZERO => buf.extend_from_slice(b"-0.0"),
+        BITS_POS_ONE => buf.extend_from_slice(b"1.0"),
+        BITS_NEG_ONE => buf.extend_from_slice(b"-1.0"),
+        BITS_POS_HALF => buf.extend_from_slice(b"0.5"),
+        BITS_NEG_HALF => buf.extend_from_slice(b"-0.5"),
+        BITS_QUARTER => buf.extend_from_slice(b"0.25"),
+        BITS_THREE_QUARTERS => buf.extend_from_slice(b"0.75"),
+        _ if !v.is_finite() => buf.extend_from_slice(b"null"),
+        _ => {
+            let _ = serde_json::ser::Formatter::write_f64(
+                &mut serde_json::ser::CompactFormatter,
+                buf,
+                v,
+            );
+        }
     }
 }
 
-impl<C: SerializeTupleStruct> SerializeTupleStruct for ValueCompatCompound<C> {
-    type Ok = C::Ok;
-    type Error = C::Error;
-    #[inline]
-    fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
-        self.0.serialize_field(&ValueCompat(value))
-    }
-    #[inline]
-    fn end(self) -> Result<Self::Ok, Self::Error> {
-        self.0.end()
-    }
-}
-
-impl<C: SerializeTupleVariant> SerializeTupleVariant for ValueCompatCompound<C> {
-    type Ok = C::Ok;
-    type Error = C::Error;
-    #[inline]
-    fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
-        self.0.serialize_field(&ValueCompat(value))
-    }
-    #[inline]
-    fn end(self) -> Result<Self::Ok, Self::Error> {
-        self.0.end()
-    }
-}
-
-impl<C: SerializeMap> SerializeMap for ValueCompatCompound<C> {
-    type Ok = C::Ok;
-    type Error = C::Error;
-    #[inline]
-    fn serialize_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), Self::Error> {
-        self.0.serialize_key(&ValueCompat(key))
-    }
-    #[inline]
-    fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
-        self.0.serialize_value(&ValueCompat(value))
-    }
-    #[inline]
-    fn end(self) -> Result<Self::Ok, Self::Error> {
-        self.0.end()
-    }
-}
-
-impl<C: SerializeStruct> SerializeStruct for ValueCompatCompound<C> {
-    type Ok = C::Ok;
-    type Error = C::Error;
-    #[inline]
-    fn serialize_field<T: Serialize + ?Sized>(
-        &mut self,
-        key: &'static str,
-        value: &T,
-    ) -> Result<(), Self::Error> {
-        self.0.serialize_field(key, &ValueCompat(value))
-    }
-    #[inline]
-    fn end(self) -> Result<Self::Ok, Self::Error> {
-        self.0.end()
-    }
-}
-
-impl<C: SerializeStructVariant> SerializeStructVariant for ValueCompatCompound<C> {
-    type Ok = C::Ok;
-    type Error = C::Error;
-    #[inline]
-    fn serialize_field<T: Serialize + ?Sized>(
-        &mut self,
-        key: &'static str,
-        value: &T,
-    ) -> Result<(), Self::Error> {
-        self.0.serialize_field(key, &ValueCompat(value))
-    }
-    #[inline]
-    fn end(self) -> Result<Self::Ok, Self::Error> {
-        self.0.end()
-    }
-}
-
-impl<S: Serializer> Serializer for ValueCompatSerializer<S> {
-    type Ok = S::Ok;
-    type Error = S::Error;
-    type SerializeSeq = ValueCompatCompound<S::SerializeSeq>;
-    type SerializeTuple = ValueCompatCompound<S::SerializeTuple>;
-    type SerializeTupleStruct = ValueCompatCompound<S::SerializeTupleStruct>;
-    type SerializeTupleVariant = ValueCompatCompound<S::SerializeTupleVariant>;
-    type SerializeMap = ValueCompatCompound<S::SerializeMap>;
-    type SerializeStruct = ValueCompatCompound<S::SerializeStruct>;
-    type SerializeStructVariant = ValueCompatCompound<S::SerializeStructVariant>;
-
-    #[inline]
-    fn serialize_bool(self, v: bool) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_bool(v)
-    }
-    #[inline]
-    fn serialize_i8(self, v: i8) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_i8(v)
-    }
-    #[inline]
-    fn serialize_i16(self, v: i16) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_i16(v)
-    }
-    #[inline]
-    fn serialize_i32(self, v: i32) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_i32(v)
-    }
-    #[inline]
-    fn serialize_i64(self, v: i64) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_i64(v)
-    }
-    #[inline]
-    fn serialize_i128(self, v: i128) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_i128(v)
-    }
-    #[inline]
-    fn serialize_u8(self, v: u8) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_u8(v)
-    }
-    #[inline]
-    fn serialize_u16(self, v: u16) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_u16(v)
-    }
-    #[inline]
-    fn serialize_u32(self, v: u32) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_u32(v)
-    }
-    #[inline]
-    fn serialize_u64(self, v: u64) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_u64(v)
-    }
-    #[inline]
-    fn serialize_u128(self, v: u128) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_u128(v)
-    }
-    #[inline]
-    fn serialize_f32(self, v: f32) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_f64(f64::from(v))
-    }
-    #[inline]
-    fn serialize_f64(self, v: f64) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_f64(v)
-    }
-    #[inline]
-    fn serialize_char(self, v: char) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_char(v)
-    }
-    #[inline]
-    fn serialize_str(self, v: &str) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_str(v)
-    }
-    #[inline]
-    fn serialize_bytes(self, v: &[u8]) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_bytes(v)
-    }
-    #[inline]
-    fn serialize_none(self) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_none()
-    }
-    #[inline]
-    fn serialize_some<T: Serialize + ?Sized>(self, value: &T) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_some(&ValueCompat(value))
-    }
-    #[inline]
-    fn serialize_unit(self) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_unit()
-    }
-    #[inline]
-    fn serialize_unit_struct(self, name: &'static str) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_unit_struct(name)
-    }
-    #[inline]
-    fn serialize_unit_variant(
-        self,
-        name: &'static str,
-        variant_index: u32,
-        variant: &'static str,
-    ) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_unit_variant(name, variant_index, variant)
-    }
-    #[inline]
-    fn serialize_newtype_struct<T: Serialize + ?Sized>(
-        self,
-        name: &'static str,
-        value: &T,
-    ) -> Result<Self::Ok, Self::Error> {
-        self.0.serialize_newtype_struct(name, &ValueCompat(value))
-    }
-    #[inline]
-    fn serialize_newtype_variant<T: Serialize + ?Sized>(
-        self,
-        name: &'static str,
-        variant_index: u32,
-        variant: &'static str,
-        value: &T,
-    ) -> Result<Self::Ok, Self::Error> {
-        self.0
-            .serialize_newtype_variant(name, variant_index, variant, &ValueCompat(value))
-    }
-    #[inline]
-    fn serialize_seq(self, len: Option<usize>) -> Result<Self::SerializeSeq, Self::Error> {
-        Ok(ValueCompatCompound(self.0.serialize_seq(len)?))
-    }
-    #[inline]
-    fn serialize_tuple(self, len: usize) -> Result<Self::SerializeTuple, Self::Error> {
-        Ok(ValueCompatCompound(self.0.serialize_tuple(len)?))
-    }
-    #[inline]
-    fn serialize_tuple_struct(
-        self,
-        name: &'static str,
-        len: usize,
-    ) -> Result<Self::SerializeTupleStruct, Self::Error> {
-        Ok(ValueCompatCompound(
-            self.0.serialize_tuple_struct(name, len)?,
-        ))
-    }
-    #[inline]
-    fn serialize_tuple_variant(
-        self,
-        name: &'static str,
-        variant_index: u32,
-        variant: &'static str,
-        len: usize,
-    ) -> Result<Self::SerializeTupleVariant, Self::Error> {
-        Ok(ValueCompatCompound(self.0.serialize_tuple_variant(
-            name,
-            variant_index,
-            variant,
-            len,
-        )?))
-    }
-    #[inline]
-    fn serialize_map(self, len: Option<usize>) -> Result<Self::SerializeMap, Self::Error> {
-        Ok(ValueCompatCompound(self.0.serialize_map(len)?))
-    }
-    #[inline]
-    fn serialize_struct(
-        self,
-        name: &'static str,
-        len: usize,
-    ) -> Result<Self::SerializeStruct, Self::Error> {
-        Ok(ValueCompatCompound(self.0.serialize_struct(name, len)?))
-    }
-    #[inline]
-    fn serialize_struct_variant(
-        self,
-        name: &'static str,
-        variant_index: u32,
-        variant: &'static str,
-        len: usize,
-    ) -> Result<Self::SerializeStructVariant, Self::Error> {
-        Ok(ValueCompatCompound(self.0.serialize_struct_variant(
-            name,
-            variant_index,
-            variant,
-            len,
-        )?))
-    }
-    #[inline]
-    fn collect_str<T: fmt::Display + ?Sized>(self, value: &T) -> Result<Self::Ok, Self::Error> {
-        self.0.collect_str(value)
-    }
-    #[inline]
-    fn is_human_readable(&self) -> bool {
-        self.0.is_human_readable()
-    }
+#[inline]
+fn push_escaped_str(buf: &mut Vec<u8>, s: &str) -> crate::Result<()> {
+    serde_json::to_writer(&mut *buf, s)?;
+    Ok(())
 }
 
 trait IdKey: Copy + Ord {
@@ -393,275 +227,412 @@ impl IdKey for EdgeId {
     }
 }
 
-struct StreamIdMap<'a, K, V, F> {
-    map: &'a BTreeMap<K, V>,
-    wrap: F,
-}
-
-impl<'a, K, V, F, W> Serialize for StreamIdMap<'a, K, V, F>
+/// Emit a `BTreeMap<IdKey, V>` as a JSON object in canonical decimal-lexicographic key order
+/// using an O(N) K-way merge over the `<= 20` contiguous digit-count runs (zero divisions).
+fn write_id_map<K, V, F>(
+    buf: &mut Vec<u8>,
+    map: &BTreeMap<K, V>,
+    mut write_val: F,
+) -> crate::Result<()>
 where
     K: IdKey,
-    F: Fn(&'a V) -> W,
-    W: Serialize,
+    F: FnMut(&mut Vec<u8>, &V) -> crate::Result<()>,
 {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let len = self.map.len();
-        let mut out = serializer.serialize_map(Some(len))?;
-        if len == 0 {
-            return out.end();
-        }
-        // When all keys share the same decimal digit count, ascending u64 order
-        // is already identical to decimal-lexicographic string order (0 allocations!).
-        let first_id = self.map.first_key_value().unwrap().0.as_u64();
-        let last_id = self.map.last_key_value().unwrap().0.as_u64();
-        if first_id.checked_ilog10().unwrap_or(0) == last_id.checked_ilog10().unwrap_or(0) {
-            for (k, v) in self.map {
-                out.serialize_entry(&k.as_u64(), &(self.wrap)(v))?;
+    buf.push(b'{');
+    if map.is_empty() {
+        buf.push(b'}');
+        return Ok(());
+    }
+    let first_id = map.first_key_value().unwrap().0.as_u64();
+    let last_id = map.last_key_value().unwrap().0.as_u64();
+    let first_digits = digit_count_u64(first_id);
+    let last_digits = digit_count_u64(last_id);
+    if first_digits == last_digits {
+        let mut first = true;
+        for (k, v) in map {
+            if !first {
+                buf.push(b',');
             }
-            return out.end();
+            first = false;
+            buf.push(b'"');
+            push_u64(buf, k.as_u64());
+            buf.extend_from_slice(b"\":");
+            write_val(buf, v)?;
         }
-        let mut entries: Vec<(u64, &'a V)> = Vec::with_capacity(len);
-        for (k, v) in self.map {
-            entries.push((k.as_u64(), v));
-        }
-        entries.sort_unstable_by(|a, b| cmp_u64_decimal_lex(a.0, b.0));
-        for (k, v) in entries {
-            out.serialize_entry(&k, &(self.wrap)(v))?;
-        }
-        out.end()
+        buf.push(b'}');
+        return Ok(());
     }
-}
 
-pub(crate) struct StreamPolyEdge<'a>(pub(crate) &'a PolyEdge);
-
-impl Serialize for StreamPolyEdge<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let PolyEdge {
-            vertices,
-            seam,
-            crease,
-        } = self.0;
-        let mut s = serializer.serialize_struct("PolyEdge", 3)?;
-        s.serialize_field("crease", crease)?;
-        s.serialize_field("seam", seam)?;
-        s.serialize_field("vertices", vertices)?;
-        s.end()
+    struct Run {
+        pos: usize,
+        end: usize,
+        scale: u128,
+        digits: u128,
+        sort_key: u128,
     }
-}
 
-pub(crate) struct StreamPolyFace<'a>(pub(crate) &'a PolyFace);
+    let mut entries: Vec<(u64, &V)> = Vec::with_capacity(map.len());
+    let mut runs: Vec<Run> = Vec::with_capacity(last_digits - first_digits + 1);
+    let mut cur_digits = first_digits;
+    let mut cur_limit = if cur_digits < 20 {
+        POW10[cur_digits]
+    } else {
+        u64::MAX
+    };
+    let mut run_start = 0usize;
 
-impl Serialize for StreamPolyFace<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let PolyFace {
-            quad_diagonal,
-            shading,
-            vertices,
-            corner_uvs,
-            material,
-            hole_starts,
-            hole_names,
-        } = self.0;
-        let mut count = 3;
-        if !hole_names.is_empty() {
-            count += 1;
+    for (k, v) in map {
+        let id = k.as_u64();
+        if cur_digits < 20 && id >= cur_limit {
+            let end = entries.len();
+            if end > run_start {
+                let scale = u128::from(POW10[20 - cur_digits]);
+                let d = cur_digits as u128;
+                let sort_key = ((u128::from(entries[run_start].0) * scale) << 5) | d;
+                runs.push(Run {
+                    pos: run_start,
+                    end,
+                    scale,
+                    digits: d,
+                    sort_key,
+                });
+            }
+            run_start = end;
+            cur_digits = digit_count_u64(id);
+            cur_limit = if cur_digits < 20 {
+                POW10[cur_digits]
+            } else {
+                u64::MAX
+            };
         }
-        if !hole_starts.is_empty() {
-            count += 1;
-        }
-        if quad_diagonal.is_some() {
-            count += 1;
-        }
-        if !shading.is_flat() {
-            count += 1;
-        }
-        let mut s = serializer.serialize_struct("PolyFace", count)?;
-        s.serialize_field("corner_uvs", corner_uvs)?;
-        if !hole_names.is_empty() {
-            s.serialize_field("hole_names", hole_names)?;
-        }
-        if !hole_starts.is_empty() {
-            s.serialize_field("hole_starts", hole_starts)?;
-        }
-        s.serialize_field("material", material)?;
-        if let Some(diag) = quad_diagonal {
-            let diag: &QuadDiagonal = diag;
-            s.serialize_field("quad_diagonal", diag)?;
-        }
-        if !shading.is_flat() {
-            let shading: &FaceShading = shading;
-            s.serialize_field("shading", shading)?;
-        }
-        s.serialize_field("vertices", vertices)?;
-        s.end()
+        entries.push((id, v));
     }
-}
+    if entries.len() > run_start {
+        let scale = u128::from(POW10[20 - cur_digits]);
+        let d = cur_digits as u128;
+        let sort_key = ((u128::from(entries[run_start].0) * scale) << 5) | d;
+        runs.push(Run {
+            pos: run_start,
+            end: entries.len(),
+            scale,
+            digits: d,
+            sort_key,
+        });
+    }
 
-pub(crate) struct StreamGameAttributes<'a>(pub(crate) &'a game::Attributes);
-
-impl Serialize for StreamGameAttributes<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let game::Attributes { colors, uv1 } = self.0;
-        let count = usize::from(!colors.is_empty()) + usize::from(!uv1.is_empty());
-        let mut s = serializer.serialize_struct("Attributes", count)?;
-        if !colors.is_empty() {
-            s.serialize_field(
-                "colors",
-                &StreamIdMap {
-                    map: colors,
-                    wrap: |v| v,
-                },
-            )?;
+    let mut first = true;
+    while runs.len() > 1 {
+        let mut best = 0usize;
+        let mut best_key = runs[0].sort_key;
+        for (i, run) in runs.iter().enumerate().skip(1) {
+            if run.sort_key < best_key {
+                best_key = run.sort_key;
+                best = i;
+            }
         }
-        if !uv1.is_empty() {
-            s.serialize_field(
-                "uv1",
-                &StreamIdMap {
-                    map: uv1,
-                    wrap: |v| v,
-                },
-            )?;
+        let (id, v) = entries[runs[best].pos];
+        if !first {
+            buf.push(b',');
         }
-        s.end()
-    }
-}
+        first = false;
+        buf.push(b'"');
+        push_u64(buf, id);
+        buf.extend_from_slice(b"\":");
+        write_val(buf, v)?;
 
-pub(crate) struct StreamPolyMesh<'a>(pub(crate) &'a PolyMesh);
-
-impl Serialize for StreamPolyMesh<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let PolyMesh {
-            game_attributes,
-            vertices,
-            faces,
-            edges,
-            next_id,
-        } = self.0;
-        let has_attrs = !game_attributes.is_empty();
-        let mut s = serializer.serialize_struct("PolyMesh", 4 + usize::from(has_attrs))?;
-        s.serialize_field(
-            "edges",
-            &StreamIdMap {
-                map: edges,
-                wrap: StreamPolyEdge,
-            },
-        )?;
-        s.serialize_field(
-            "faces",
-            &StreamIdMap {
-                map: faces,
-                wrap: StreamPolyFace,
-            },
-        )?;
-        if has_attrs {
-            s.serialize_field("game_attributes", &StreamGameAttributes(game_attributes))?;
+        let run = &mut runs[best];
+        run.pos += 1;
+        if run.pos < run.end {
+            run.sort_key = ((u128::from(entries[run.pos].0) * run.scale) << 5) | run.digits;
+        } else {
+            runs.swap_remove(best);
         }
-        s.serialize_field("next_id", next_id)?;
-        s.serialize_field(
-            "vertices",
-            &StreamIdMap {
-                map: vertices,
-                wrap: |v| v,
-            },
-        )?;
-        s.end()
     }
-}
-
-pub(crate) struct StreamPreciseMesh<'a>(pub(crate) &'a PreciseMeshV1);
-
-impl Serialize for StreamPreciseMesh<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let PreciseMeshV1 {
-            game_attributes,
-            vertices,
-            faces,
-            edges,
-            next_id,
-        } = self.0;
-        let has_attrs = !game_attributes.is_empty();
-        let mut s = serializer.serialize_struct("PreciseMeshV1", 4 + usize::from(has_attrs))?;
-        s.serialize_field(
-            "edges",
-            &StreamIdMap {
-                map: edges,
-                wrap: StreamPolyEdge,
-            },
-        )?;
-        s.serialize_field(
-            "faces",
-            &StreamIdMap {
-                map: faces,
-                wrap: StreamPolyFace,
-            },
-        )?;
-        if has_attrs {
-            s.serialize_field("game_attributes", &StreamGameAttributes(game_attributes))?;
+    if let Some(last_run) = runs.first() {
+        for &(id, v) in &entries[last_run.pos..last_run.end] {
+            if !first {
+                buf.push(b',');
+            }
+            first = false;
+            buf.push(b'"');
+            push_u64(buf, id);
+            buf.extend_from_slice(b"\":");
+            write_val(buf, v)?;
         }
-        s.serialize_field("next_id", next_id)?;
-        s.serialize_field(
-            "vertices",
-            &StreamIdMap {
-                map: vertices,
-                wrap: |v| v,
-            },
-        )?;
-        s.end()
     }
+    buf.push(b'}');
+    Ok(())
 }
 
-struct StreamPartTriangulation<'a>(&'a Triangulation);
+#[inline]
+fn write_f32_vec2(buf: &mut Vec<u8>, v: &[f32; 2]) {
+    buf.push(b'[');
+    push_f32_as_f64(buf, v[0]);
+    buf.push(b',');
+    push_f32_as_f64(buf, v[1]);
+    buf.push(b']');
+}
 
-impl Serialize for StreamPartTriangulation<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut s = serializer.serialize_struct("PartTriangulation", 3)?;
-        s.serialize_field("positions", &self.0.mesh.positions)?;
-        s.serialize_field("triangle_faces", &self.0.triangle_faces)?;
-        s.serialize_field("triangles", &self.0.mesh.triangles)?;
-        s.end()
+#[inline]
+fn write_f32_vec3(buf: &mut Vec<u8>, v: &[f32; 3]) {
+    buf.push(b'[');
+    push_f32_as_f64(buf, v[0]);
+    buf.push(b',');
+    push_f32_as_f64(buf, v[1]);
+    buf.push(b',');
+    push_f32_as_f64(buf, v[2]);
+    buf.push(b']');
+}
+
+#[inline]
+fn write_f32_vec4(buf: &mut Vec<u8>, v: &[f32; 4]) {
+    buf.push(b'[');
+    push_f32_as_f64(buf, v[0]);
+    buf.push(b',');
+    push_f32_as_f64(buf, v[1]);
+    buf.push(b',');
+    push_f32_as_f64(buf, v[2]);
+    buf.push(b',');
+    push_f32_as_f64(buf, v[3]);
+    buf.push(b']');
+}
+
+#[inline]
+fn write_f64_vec3(buf: &mut Vec<u8>, v: &[f64; 3]) {
+    buf.push(b'[');
+    push_f64(buf, v[0]);
+    buf.push(b',');
+    push_f64(buf, v[1]);
+    buf.push(b',');
+    push_f64(buf, v[2]);
+    buf.push(b']');
+}
+
+fn write_poly_edge(buf: &mut Vec<u8>, edge: &PolyEdge) -> crate::Result<()> {
+    let PolyEdge {
+        vertices,
+        seam,
+        crease,
+    } = edge;
+    buf.extend_from_slice(b"{\"crease\":");
+    push_f32_as_f64(buf, *crease);
+    if *seam {
+        buf.extend_from_slice(b",\"seam\":true,\"vertices\":[");
+    } else {
+        buf.extend_from_slice(b",\"seam\":false,\"vertices\":[");
     }
+    push_u64(buf, vertices[0].0);
+    buf.push(b',');
+    push_u64(buf, vertices[1].0);
+    buf.extend_from_slice(b"]}");
+    Ok(())
 }
 
-struct StreamAssetGetMeshResult<'a> {
-    asset_id: &'a str,
-    document_id: &'a str,
-    mesh: StreamPolyMesh<'a>,
-    part: &'a str,
-    part_revision: u64,
-    revision: u64,
-    triangulation: StreamPartTriangulation<'a>,
-}
-
-impl Serialize for StreamAssetGetMeshResult<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut s = serializer.serialize_struct("MeshResult", 7)?;
-        s.serialize_field("asset_id", self.asset_id)?;
-        s.serialize_field("document_id", self.document_id)?;
-        s.serialize_field("mesh", &self.mesh)?;
-        s.serialize_field("part", self.part)?;
-        s.serialize_field("part_revision", &self.part_revision)?;
-        s.serialize_field("revision", &self.revision)?;
-        s.serialize_field("triangulation", &self.triangulation)?;
-        s.end()
+fn write_poly_face(buf: &mut Vec<u8>, face: &PolyFace) -> crate::Result<()> {
+    let PolyFace {
+        quad_diagonal,
+        shading,
+        vertices,
+        corner_uvs,
+        material,
+        hole_starts,
+        hole_names,
+    } = face;
+    buf.extend_from_slice(b"{\"corner_uvs\":[");
+    for (i, uv) in corner_uvs.iter().enumerate() {
+        if i > 0 {
+            buf.push(b',');
+        }
+        write_f32_vec2(buf, uv);
     }
+    buf.push(b']');
+    if !hole_names.is_empty() {
+        buf.extend_from_slice(b",\"hole_names\":[");
+        for (i, name) in hole_names.iter().enumerate() {
+            if i > 0 {
+                buf.push(b',');
+            }
+            push_escaped_str(buf, name)?;
+        }
+        buf.push(b']');
+    }
+    if !hole_starts.is_empty() {
+        buf.extend_from_slice(b",\"hole_starts\":[");
+        for (i, &start) in hole_starts.iter().enumerate() {
+            if i > 0 {
+                buf.push(b',');
+            }
+            push_u32(buf, start);
+        }
+        buf.push(b']');
+    }
+    buf.extend_from_slice(b",\"material\":");
+    push_u32(buf, *material);
+    if let Some(diag) = quad_diagonal {
+        match diag {
+            QuadDiagonal::ZeroTwo => buf.extend_from_slice(b",\"quad_diagonal\":\"zero_two\""),
+            QuadDiagonal::OneThree => buf.extend_from_slice(b",\"quad_diagonal\":\"one_three\""),
+        }
+    }
+    if !shading.is_flat() {
+        match shading {
+            FaceShading::Flat => {}
+            FaceShading::Smooth => buf.extend_from_slice(b",\"shading\":\"smooth\""),
+        }
+    }
+    buf.extend_from_slice(b",\"vertices\":[");
+    for (i, &vid) in vertices.iter().enumerate() {
+        if i > 0 {
+            buf.push(b',');
+        }
+        push_u64(buf, vid.0);
+    }
+    buf.extend_from_slice(b"]}");
+    Ok(())
 }
 
-/// Stream a `Value`-compatible JSON value directly to `out` without building a DOM.
-pub(crate) fn to_writer_value_compat<W: io::Write, T: Serialize + ?Sized>(
-    out: W,
-    value: &T,
-) -> serde_json::Result<()> {
-    let mut ser = serde_json::Serializer::new(out);
-    value.serialize(ValueCompatSerializer(&mut ser))
+fn write_game_attributes(buf: &mut Vec<u8>, attrs: &game::Attributes) -> crate::Result<()> {
+    let game::Attributes { colors, uv1 } = attrs;
+    buf.push(b'{');
+    let mut wrote_any = false;
+    if !colors.is_empty() {
+        buf.extend_from_slice(b"\"colors\":");
+        write_id_map(buf, colors, |buf, vals| {
+            buf.push(b'[');
+            for (i, c) in vals.iter().enumerate() {
+                if i > 0 {
+                    buf.push(b',');
+                }
+                write_f32_vec4(buf, c);
+            }
+            buf.push(b']');
+            Ok(())
+        })?;
+        wrote_any = true;
+    }
+    if !uv1.is_empty() {
+        if wrote_any {
+            buf.push(b',');
+        }
+        buf.extend_from_slice(b"\"uv1\":");
+        write_id_map(buf, uv1, |buf, vals| {
+            buf.push(b'[');
+            for (i, uv) in vals.iter().enumerate() {
+                if i > 0 {
+                    buf.push(b',');
+                }
+                write_f32_vec2(buf, uv);
+            }
+            buf.push(b']');
+            Ok(())
+        })?;
+    }
+    buf.push(b'}');
+    Ok(())
+}
+
+fn write_poly_mesh(buf: &mut Vec<u8>, mesh: &PolyMesh) -> crate::Result<()> {
+    let PolyMesh {
+        game_attributes,
+        vertices,
+        faces,
+        edges,
+        next_id,
+    } = mesh;
+    buf.extend_from_slice(b"{\"edges\":");
+    write_id_map(buf, edges, write_poly_edge)?;
+    buf.extend_from_slice(b",\"faces\":");
+    write_id_map(buf, faces, write_poly_face)?;
+    if !game_attributes.is_empty() {
+        buf.extend_from_slice(b",\"game_attributes\":");
+        write_game_attributes(buf, game_attributes)?;
+    }
+    buf.extend_from_slice(b",\"next_id\":");
+    push_u64(buf, *next_id);
+    buf.extend_from_slice(b",\"vertices\":");
+    write_id_map(buf, vertices, |buf, pos| {
+        write_f32_vec3(buf, pos);
+        Ok(())
+    })?;
+    buf.push(b'}');
+    Ok(())
+}
+
+fn write_precise_mesh(buf: &mut Vec<u8>, mesh: &PreciseMeshV1) -> crate::Result<()> {
+    let PreciseMeshV1 {
+        game_attributes,
+        vertices,
+        faces,
+        edges,
+        next_id,
+    } = mesh;
+    buf.extend_from_slice(b"{\"edges\":");
+    write_id_map(buf, edges, write_poly_edge)?;
+    buf.extend_from_slice(b",\"faces\":");
+    write_id_map(buf, faces, write_poly_face)?;
+    if !game_attributes.is_empty() {
+        buf.extend_from_slice(b",\"game_attributes\":");
+        write_game_attributes(buf, game_attributes)?;
+    }
+    buf.extend_from_slice(b",\"next_id\":");
+    push_u64(buf, *next_id);
+    buf.extend_from_slice(b",\"vertices\":");
+    write_id_map(buf, vertices, |buf, pos| {
+        write_f64_vec3(buf, pos);
+        Ok(())
+    })?;
+    buf.push(b'}');
+    Ok(())
+}
+
+fn write_part_triangulation(buf: &mut Vec<u8>, tri: &Triangulation) {
+    buf.extend_from_slice(b"{\"positions\":[");
+    for (i, pos) in tri.mesh.positions.iter().enumerate() {
+        if i > 0 {
+            buf.push(b',');
+        }
+        write_f32_vec3(buf, pos);
+    }
+    buf.extend_from_slice(b"],\"triangle_faces\":[");
+    for (i, &fid) in tri.triangle_faces.iter().enumerate() {
+        if i > 0 {
+            buf.push(b',');
+        }
+        push_u64(buf, fid.0);
+    }
+    buf.extend_from_slice(b"],\"triangles\":[");
+    for (i, &[a, b, c]) in tri.mesh.triangles.iter().enumerate() {
+        if i > 0 {
+            buf.push(b',');
+        }
+        buf.push(b'[');
+        push_u32(buf, a);
+        buf.push(b',');
+        push_u32(buf, b);
+        buf.push(b',');
+        push_u32(buf, c);
+        buf.push(b']');
+    }
+    buf.extend_from_slice(b"]}");
+}
+
+fn estimate_mesh_bytes(verts: usize, edges: usize, faces: usize) -> usize {
+    256 + verts * 48 + edges * 64 + faces * 192
 }
 
 pub(crate) fn write_get_mesh_response(
     out: &mut impl io::Write,
     mesh: &PolyMesh,
 ) -> crate::Result<()> {
-    out.write_all(b"{\"ok\":true,\"result\":{\"mesh\":")?;
-    to_writer_value_compat(&mut *out, &StreamPolyMesh(mesh))?;
-    out.write_all(b"}}\n")?;
+    let mut buf = Vec::with_capacity(estimate_mesh_bytes(
+        mesh.vertices.len(),
+        mesh.edges.len(),
+        mesh.faces.len(),
+    ));
+    buf.extend_from_slice(b"{\"ok\":true,\"result\":{\"mesh\":");
+    write_poly_mesh(&mut buf, mesh)?;
+    buf.extend_from_slice(b"}}\n");
+    out.write_all(&buf)?;
     Ok(())
 }
 
@@ -676,20 +647,30 @@ pub(crate) fn write_asset_get_mesh_response(
     mesh: &PolyMesh,
     triangulation: &Triangulation,
 ) -> crate::Result<()> {
-    out.write_all(b"{\"ok\":true,\"result\":")?;
-    to_writer_value_compat(
-        &mut *out,
-        &StreamAssetGetMeshResult {
-            asset_id,
-            document_id,
-            mesh: StreamPolyMesh(mesh),
-            part,
-            part_revision,
-            revision,
-            triangulation: StreamPartTriangulation(triangulation),
-        },
-    )?;
-    out.write_all(b"}\n")?;
+    let cap = estimate_mesh_bytes(mesh.vertices.len(), mesh.edges.len(), mesh.faces.len())
+        + triangulation.mesh.positions.len() * 40
+        + triangulation.mesh.triangles.len() * 28
+        + asset_id.len()
+        + document_id.len()
+        + part.len()
+        + 256;
+    let mut buf = Vec::with_capacity(cap);
+    buf.extend_from_slice(b"{\"ok\":true,\"result\":{\"asset_id\":");
+    push_escaped_str(&mut buf, asset_id)?;
+    buf.extend_from_slice(b",\"document_id\":");
+    push_escaped_str(&mut buf, document_id)?;
+    buf.extend_from_slice(b",\"mesh\":");
+    write_poly_mesh(&mut buf, mesh)?;
+    buf.extend_from_slice(b",\"part\":");
+    push_escaped_str(&mut buf, part)?;
+    buf.extend_from_slice(b",\"part_revision\":");
+    push_u64(&mut buf, part_revision);
+    buf.extend_from_slice(b",\"revision\":");
+    push_u64(&mut buf, revision);
+    buf.extend_from_slice(b",\"triangulation\":");
+    write_part_triangulation(&mut buf, triangulation);
+    buf.extend_from_slice(b"}}\n");
+    out.write_all(&buf)?;
     Ok(())
 }
 
@@ -698,9 +679,18 @@ pub(crate) fn write_precise_get_mesh_response(
     mesh: &PreciseMeshV1,
     revision: u64,
 ) -> crate::Result<()> {
-    out.write_all(b"{\"ok\":true,\"result\":{\"geometry\":\"precise_polygon_mesh_v1\",\"mesh\":")?;
-    to_writer_value_compat(&mut *out, &StreamPreciseMesh(mesh))?;
-    writeln!(out, ",\"revision\":{revision}}}}}")?;
+    let mut buf = Vec::with_capacity(
+        estimate_mesh_bytes(mesh.vertices.len(), mesh.edges.len(), mesh.faces.len())
+            + mesh.vertices.len() * 24,
+    );
+    buf.extend_from_slice(
+        b"{\"ok\":true,\"result\":{\"geometry\":\"precise_polygon_mesh_v1\",\"mesh\":",
+    );
+    write_precise_mesh(&mut buf, mesh)?;
+    buf.extend_from_slice(b",\"revision\":");
+    push_u64(&mut buf, revision);
+    buf.extend_from_slice(b"}}\n");
+    out.write_all(&buf)?;
     Ok(())
 }
 
@@ -750,6 +740,62 @@ mod tests {
                     "mismatch for a={a}, b={b}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn kway_merge_id_map_and_fast_primitives_match_serde_json() {
+        let samples = [
+            0u64,
+            1,
+            2,
+            9,
+            10,
+            11,
+            19,
+            20,
+            99,
+            100,
+            101,
+            110,
+            199,
+            999,
+            1_000,
+            9_999,
+            10_000,
+            999_999,
+            1_000_000,
+            9_007_199_254_740_993,
+            9_999_999_999_999_999_999,
+            10_000_000_000_000_000_000,
+            u64::MAX - 1,
+            u64::MAX,
+        ];
+        let mut map = BTreeMap::new();
+        for &id in &samples {
+            map.insert(VertexId(id), id);
+        }
+        let mut buf = Vec::new();
+        write_id_map(&mut buf, &map, |b, &v| {
+            push_u64(b, v);
+            Ok(())
+        })
+        .unwrap();
+        let expected = serde_json::to_vec(&json!(map)).unwrap();
+        assert_eq!(buf, expected);
+
+        for &v in &[0i64, -1, 1, -42, 42, i64::MIN, i64::MAX] {
+            let mut b = Vec::new();
+            push_i64(&mut b, v);
+            assert_eq!(b, v.to_string().as_bytes());
+        }
+        for &f in &[
+            0.0_f32, -0.0, 1.0, -1.0, 0.5, -0.5, 0.25, 0.75, 0.1, -3.5, 1e-7, 1e20,
+        ] {
+            let mut b = Vec::new();
+            push_f32_as_f64(&mut b, f);
+            let exp = serde_json::to_vec(&json!(f)).unwrap();
+            assert_eq!(b, exp, "f32 mismatch for {f:?}");
         }
     }
 

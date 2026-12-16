@@ -260,6 +260,7 @@ pub mod quad_edit;
 pub mod revolve;
 pub mod sweep;
 pub use profile::{Profile, ProfileHole, ProfileShape};
+mod fast_hash;
 mod mesh;
 mod normal_select;
 mod primitives;
@@ -271,7 +272,7 @@ mod validation;
 pub use mesh::{EdgeId, FaceId, ModelError, PolyEdge, PolyFace, PolyMesh, VertexId};
 pub(crate) use mesh::{
     IDENTITY, add_face, add_vertex, alloc, cross, deserialize_id_map, dot, invalid, key, prune,
-    rebuild_edges, sub, unsupported,
+    rebuild_edges, rebuild_edges_with_boundary, sub, unsupported,
 };
 pub use normal_select::{select_faces_by_normal, select_normal};
 pub use primitives::Primitive;
@@ -4193,12 +4194,11 @@ fn plan_with_reference_output(
         if !source.faces.contains_key(&id)
             && let Some(ancestors) = provenance.get(&id)
         {
-            let policies = ancestors
+            let mut policies = ancestors
                 .iter()
-                .filter_map(|id| source.faces.get(id).map(|f| f.shading))
-                .collect::<Vec<_>>();
-            if let Some(&policy) = policies.first()
-                && policies.iter().all(|&p| p == policy)
+                .filter_map(|id| source.faces.get(id).map(|f| f.shading));
+            if let Some(policy) = policies.next()
+                && policies.all(|p| p == policy)
             {
                 face.shading = policy;
             }
@@ -4221,7 +4221,27 @@ fn plan_with_reference_output(
             attribute_transfer::bevel(source, &mut m, &recipes, &provenance)?;
         }
     }
-    rebuild_edges(&mut m)?;
+    let edges_already_rebuilt = matches!(
+        operation,
+        Operation::BooleanSolid { .. }
+            | Operation::AttributedBooleanSolid { .. }
+            | Operation::InsetRegion {
+                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                ..
+            }
+            | Operation::ExtrudeRegion {
+                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                ..
+            }
+    );
+    let boundary_edge_ids = if edges_already_rebuilt {
+        None
+    } else if roles.contains_key("cap") {
+        rebuild_edges(&mut m)?;
+        None
+    } else {
+        Some(rebuild_edges_with_boundary(&mut m)?)
+    };
     if matches!(
         operation,
         Operation::ProfileOffsetJoined { .. }
@@ -4259,10 +4279,12 @@ fn plan_with_reference_output(
         }
         _ => {}
     }
-    for edge in m.edges.values_mut() {
-        if let Some(&(seam, crease)) = revolve_edge_attributes.get(&key(edge.vertices)) {
-            edge.seam = seam;
-            edge.crease = crease;
+    if !revolve_edge_attributes.is_empty() {
+        for edge in m.edges.values_mut() {
+            if let Some(&(seam, crease)) = revolve_edge_attributes.get(&key(edge.vertices)) {
+                edge.seam = seam;
+                edge.crease = crease;
+            }
         }
     }
 
@@ -4335,29 +4357,39 @@ fn plan_with_reference_output(
         let faces = roles.values().flatten().copied().collect();
         profile_extrude::mark_chart_seams(&mut m, &faces)?;
     }
-    let mut source_uv_index: std::collections::HashMap<[u32; 2], (FaceId, usize)> =
-        std::collections::HashMap::new();
-    for (&fid, sf) in &source.faces {
-        for (k, u) in sf.corner_uvs.iter().enumerate() {
-            source_uv_index
-                .entry(u.map(f32::to_bits))
-                .or_insert((fid, k));
-        }
-    }
-    let mut face_recipes = vec![];
-    for (&id, f) in &m.faces {
-        let mut corners = vec![];
-        for (&v, &uv) in f.vertices.iter().zip(&f.corner_uvs) {
-            let source_corner = source_uv_index.get(&uv.map(f32::to_bits)).copied();
-            corners.push(if let Some((face, k)) = source_corner {
-                CornerRecipe::Source {
-                    face,
-                    corner: k as u32,
-                    vertex: v,
+    let source_uv_index: Option<fast_hash::FastHashMap<[u32; 2], (FaceId, usize)>> =
+        if source.faces.is_empty() {
+            None
+        } else {
+            let est_uvs: usize = source.faces.values().map(|sf| sf.corner_uvs.len()).sum();
+            let mut index = fast_hash::map_with_capacity(est_uvs);
+            for (&fid, sf) in &source.faces {
+                for (k, u) in sf.corner_uvs.iter().enumerate() {
+                    index.entry(u.map(f32::to_bits)).or_insert((fid, k));
                 }
-            } else {
-                CornerRecipe::Explicit { vertex: v, uv }
-            });
+            }
+            Some(index)
+        };
+    let mut face_recipes = Vec::with_capacity(m.faces.len());
+    for (&id, f) in &m.faces {
+        let mut corners = Vec::with_capacity(f.vertices.len());
+        if let Some(uv_index) = &source_uv_index {
+            for (&v, &uv) in f.vertices.iter().zip(&f.corner_uvs) {
+                let source_corner = uv_index.get(&uv.map(f32::to_bits)).copied();
+                corners.push(if let Some((face, k)) = source_corner {
+                    CornerRecipe::Source {
+                        face,
+                        corner: k as u32,
+                        vertex: v,
+                    }
+                } else {
+                    CornerRecipe::Explicit { vertex: v, uv }
+                });
+            }
+        } else {
+            for (&v, &uv) in f.vertices.iter().zip(&f.corner_uvs) {
+                corners.push(CornerRecipe::Explicit { vertex: v, uv });
+            }
         }
         let construction = constructions
             .remove(&id)
@@ -4389,8 +4421,8 @@ fn plan_with_reference_output(
         .copied()
         .collect::<Vec<_>>();
     let mut vertex_roles = BTreeMap::from([("created".to_string(), created_vertices)]);
-    let mut boundary_keys = BTreeSet::new();
-    if let Some(cap) = roles.get("cap") {
+    let boundary_edges: Vec<EdgeId> = if let Some(cap) = roles.get("cap") {
+        let mut boundary_keys = fast_hash::set_with_capacity(m.edges.len());
         let selected = cap.iter().copied().collect::<BTreeSet<_>>();
         if let Ok(boundary) = disk_boundary(&m, &selected) {
             for (f, k) in boundary {
@@ -4406,34 +4438,33 @@ fn plan_with_reference_output(
                 .into_iter()
                 .collect(),
         );
+        m.edges
+            .iter()
+            .filter(|(_, e)| boundary_keys.contains(&key(e.vertices)))
+            .map(|(&id, _)| id)
+            .collect()
+    } else if let Some(ids) = boundary_edge_ids {
+        ids
     } else {
-        let mut counts = std::collections::HashMap::with_capacity(m.edges.len());
+        let mut counts = fast_hash::map_with_capacity(m.edges.len());
         for f in m.faces.values() {
             f.for_each_boundary_edge(|e| {
                 *counts.entry(key(e)).or_insert(0usize) += 1;
             })?;
         }
-        boundary_keys.extend(
-            counts
-                .into_iter()
-                .filter(|(_, count)| *count == 1)
-                .map(|(edge, _)| edge),
-        );
-    }
-    let mut edge_roles = BTreeMap::from([(
-        "boundary".into(),
         m.edges
             .iter()
-            .filter(|(_, e)| boundary_keys.contains(&key(e.vertices)))
+            .filter(|(_, e)| counts.get(&key(e.vertices)) == Some(&1))
             .map(|(&id, _)| id)
-            .collect(),
-    )]);
+            .collect()
+    };
+    let mut edge_roles = BTreeMap::from([("boundary".into(), boundary_edges)]);
     if !named_edge_pairs.is_empty() {
-        let edge_by_pair: std::collections::HashMap<[VertexId; 2], EdgeId> = m
-            .edges
-            .iter()
-            .map(|(&id, e)| (key(e.vertices), id))
-            .collect();
+        let mut edge_by_pair: fast_hash::FastHashMap<[VertexId; 2], EdgeId> =
+            fast_hash::map_with_capacity(m.edges.len());
+        for (&id, e) in &m.edges {
+            edge_by_pair.insert(key(e.vertices), id);
+        }
         for (name, pairs) in named_edge_pairs {
             if name == "cut_edges" {
                 vertex_roles.insert(
@@ -4503,13 +4534,9 @@ fn plan_with_reference_output(
         provenance,
     };
     // This private plan owns an unchanged clone of the source validated above.
+    // BooleanSolid and AttributedBooleanSolid already certified solid orientation
+    // on the exact output inside `boolean::apply_solid` / `apply_attributed_solid`.
     let evaluated = evaluate_with_validated_source(&result)?;
-    if matches!(
-        operation,
-        Operation::BooleanSolid { .. } | Operation::AttributedBooleanSolid { .. }
-    ) {
-        solid_orientation::certify(&evaluated)?;
-    }
     if let Operation::EdgeCollapse { edge } = operation {
         let endpoints = source.edges[edge].vertices;
         for (&face, old) in &source.faces {

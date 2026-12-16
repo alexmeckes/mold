@@ -249,29 +249,46 @@ fn check_selection(mesh: &PolyMesh, s: &Selection) -> Result<()> {
     }
     Ok(())
 }
-fn check_content(c: &Content) -> Result<()> {
-    check_content_inner(c, true)
+#[derive(Clone, Copy)]
+struct ContentCheck {
+    program_definition: bool,
+    program_base: bool,
+    mesh: bool,
+    selections_and_outputs: bool,
 }
-fn check_content_inner(c: &Content, validate_program_definition: bool) -> Result<()> {
+
+#[derive(Clone, Copy)]
+struct CandidateValidation {
+    mesh_validated: bool,
+    selections_outputs_validated: bool,
+}
+
+fn check_content_with(c: &Content, check: ContentCheck) -> Result<()> {
     if let Some(p) = &c.program {
-        if validate_program_definition {
+        if check.program_definition {
             p.definition.validate()?;
         }
-        model(mesh_model::validate(&p.base))?;
+        if check.program_base {
+            model(mesh_model::validate(&p.base))?;
+        }
         if p.base.next_id > c.mesh.next_id {
             return Err(DocumentError::Invalid(
                 "program base allocator exceeds evaluated content".into(),
             ));
         }
     }
-    model(mesh_model::validate(&c.mesh))?;
-    for (name, s) in c.selections.iter().chain(c.outputs.iter()) {
-        if !valid_name(name) {
-            return Err(DocumentError::Invalid(
-                "invalid selection/output name".into(),
-            ));
+    if check.mesh {
+        model(mesh_model::validate(&c.mesh))?;
+    }
+    if check.selections_and_outputs {
+        for (name, s) in c.selections.iter().chain(c.outputs.iter()) {
+            if !valid_name(name) {
+                return Err(DocumentError::Invalid(
+                    "invalid selection/output name".into(),
+                ));
+            }
+            check_selection(&c.mesh, s)?;
         }
-        check_selection(&c.mesh, s)?;
     }
     components::check(c)?;
     Ok(())
@@ -440,6 +457,10 @@ impl Document {
         let mut provenance = vec![];
         let mut sampled_surface_work = 0usize;
         let mut checked_by_regenerate = false;
+        let mut validation = CandidateValidation {
+            mesh_validated: true,
+            selections_outputs_validated: true,
+        };
         for (operation_index, command) in commands.iter().enumerate() {
             if matches!(command, Command::CheckGoals { .. }) {
                 continue;
@@ -459,6 +480,7 @@ impl Document {
                 &backend,
                 executor,
                 &mut provenance,
+                &mut validation,
             )?;
             checked_by_regenerate = matches!(
                 command,
@@ -468,7 +490,15 @@ impl Document {
             );
         }
         if !checked_by_regenerate {
-            check_content(&candidate)?;
+            check_content_with(
+                &candidate,
+                ContentCheck {
+                    program_definition: true,
+                    program_base: true,
+                    mesh: !validation.mesh_validated,
+                    selections_and_outputs: !validation.selections_outputs_validated,
+                },
+            )?;
         }
         let goals = if goals.is_empty() {
             None
@@ -491,6 +521,7 @@ impl Document {
             replay: None,
         })
     }
+    #[allow(clippy::too_many_arguments)]
     fn execute_command(
         &mut self,
         candidate: &mut Content,
@@ -499,6 +530,7 @@ impl Document {
         backend: &str,
         executor: &mut impl Executor,
         provenance: &mut Vec<Provenance>,
+        validation: &mut CandidateValidation,
     ) -> Result<()> {
         match command {
             Command::DefineProgram {
@@ -521,6 +553,7 @@ impl Document {
                     backend,
                     executor,
                     provenance,
+                    validation,
                 );
             }
             Command::SetParameters { values } => {
@@ -536,6 +569,7 @@ impl Document {
                     backend,
                     executor,
                     provenance,
+                    validation,
                 );
             }
             Command::ReplaceProgram {
@@ -553,6 +587,7 @@ impl Document {
                     backend,
                     executor,
                     provenance,
+                    validation,
                 );
             }
             Command::BakeProgram {} => {
@@ -639,8 +674,14 @@ impl Document {
                         mesh_model::spatial::remember_validated_mesh(&candidate.mesh);
                     }
                 }
-                let plan = match mesh_model::plan(&candidate.mesh, operation) {
-                    Ok(plan) => plan,
+                let planned = if executor.accepts_reference_output() {
+                    mesh_model::plan_and_evaluate(&candidate.mesh, operation)
+                        .map(|(plan, output)| (plan, Some(output)))
+                } else {
+                    mesh_model::plan(&candidate.mesh, operation).map(|plan| (plan, None))
+                };
+                let (plan, reference_output) = match planned {
+                    Ok(result) => result,
                     Err(source) => {
                         // Intersection reports expose provisional IDs. Reserve their
                         // entire allocation range so a retry cannot alias those IDs.
@@ -660,7 +701,12 @@ impl Document {
                 // Planned IDs are reserved even if execution/validation later rejects. No
                 // published state changes, and a stale/abandoned preview cannot reuse IDs.
                 self.state.next_id = self.state.next_id.max(plan.topology.next_id);
-                let output = match executor.execute_detailed(&plan) {
+                let exec_result = if reference_output.is_some() {
+                    executor.execute_planned(&plan, reference_output)
+                } else {
+                    executor.execute_detailed(&plan)
+                };
+                let output = match exec_result {
                     Ok(output) => output,
                     Err(ExecutionFailure::Backend(reason)) => {
                         return Err(DocumentError::Execution {
@@ -693,10 +739,15 @@ impl Document {
                 }
                 let (created, removed) = diff_mesh_entities(&candidate.mesh, &output);
                 let mut roles = BTreeMap::new();
+                let had_named_entities =
+                    !candidate.selections.is_empty() || !candidate.outputs.is_empty();
+                let mut remapped_named_entities = false;
                 if let Operation::PartingCut { faces, params } = operation {
                     parting_cut_ancestry::remap(candidate, &output, &plan, faces, params)?;
+                    remapped_named_entities = had_named_entities;
                 } else if let Operation::PlaneTrim { faces, params } = operation {
                     plane_trim_ancestry::remap(candidate, &output, &plan, faces, params)?;
+                    remapped_named_entities = had_named_entities;
                 } else if matches!(
                     operation,
                     Operation::BooleanSolid { .. }
@@ -706,6 +757,7 @@ impl Document {
                         | Operation::PlaneCut { .. }
                         | Operation::InsetRegion { .. }
                 ) {
+                    remapped_named_entities = had_named_entities;
                     let edges = candidate
                         .outputs
                         .values()
@@ -765,6 +817,10 @@ impl Document {
                     }
                 }
                 candidate.mesh = output;
+                validation.mesh_validated = true;
+                if remapped_named_entities {
+                    validation.selections_outputs_validated = false;
+                }
                 prune(candidate);
                 for (role, faces) in &plan.output_roles {
                     let role = output_prefix
@@ -783,6 +839,9 @@ impl Document {
                         || format!("vertices.{role}"),
                         |p| format!("{p}.vertices.{role}"),
                     );
+                    if !valid_name(&name) {
+                        validation.selections_outputs_validated = false;
+                    }
                     let selection = Selection {
                         entities: ids.iter().copied().map(EntityRef::Vertex).collect(),
                     };
@@ -794,6 +853,9 @@ impl Document {
                     let name = output_prefix
                         .as_ref()
                         .map_or_else(|| format!("edges.{role}"), |p| format!("{p}.edges.{role}"));
+                    if !valid_name(&name) {
+                        validation.selections_outputs_validated = false;
+                    }
                     let selection = Selection {
                         entities: ids.iter().copied().map(EntityRef::Edge).collect(),
                     };
@@ -845,9 +907,9 @@ impl Document {
                     *normal,
                     *min_dot,
                 ))?;
-                candidate
-                    .selections
-                    .insert(name.clone(), Selection::faces(faces));
+                let selection = Selection::faces(faces);
+                check_selection(&candidate.mesh, &selection)?;
+                candidate.selections.insert(name.clone(), selection);
             }
             Command::SelectQuery { name, query } => {
                 if !valid_name(name) {
@@ -887,6 +949,7 @@ impl Document {
         }
         Ok(())
     }
+    #[allow(clippy::too_many_arguments)]
     fn regenerate(
         &mut self,
         candidate: &mut Content,
@@ -895,6 +958,7 @@ impl Document {
         backend: &str,
         executor: &mut impl Executor,
         provenance: &mut Vec<Provenance>,
+        validation: &mut CandidateValidation,
     ) -> Result<()> {
         state.definition.validate()?;
         let (created, removed) = diff_mesh_entities(&candidate.mesh, &state.base);
@@ -905,11 +969,17 @@ impl Document {
             selections: BTreeMap::new(),
             outputs: BTreeMap::new(),
         };
+        let mut regen_validation = CandidateValidation {
+            mesh_validated: true,
+            selections_outputs_validated: true,
+        };
         if candidate.mesh.next_id != self.state.next_id {
             let increased = self.state.next_id > candidate.mesh.next_id;
             candidate.mesh.next_id = self.state.next_id;
             if increased {
                 mesh_model::spatial::remember_validated_mesh(&candidate.mesh);
+            } else {
+                regen_validation.mesh_validated = false;
             }
         }
         // Reset retires the previous generated entities; immutable base identities survive.
@@ -973,6 +1043,7 @@ impl Document {
                 backend,
                 executor,
                 provenance,
+                &mut regen_validation,
             )
             .map_err(|e| program::step_failure(&step.name, e))?;
             for p in &mut provenance[start..] {
@@ -980,7 +1051,20 @@ impl Document {
             }
         }
         candidate.program = Some(state);
-        check_content_inner(candidate, false)
+        check_content_with(
+            candidate,
+            ContentCheck {
+                program_definition: false,
+                program_base: true,
+                mesh: !regen_validation.mesh_validated,
+                selections_and_outputs: !regen_validation.selections_outputs_validated,
+            },
+        )?;
+        *validation = CandidateValidation {
+            mesh_validated: true,
+            selections_outputs_validated: true,
+        };
+        Ok(())
     }
     pub fn commit(&mut self, prepared: PreparedTransaction) -> Result<CommitReceipt> {
         if prepared.owner != self.identity || prepared.base_revision != self.state.revision {
@@ -1086,6 +1170,18 @@ impl Document {
         Ok(())
     }
     fn check(&self) -> Result<()> {
+        self.check_inner(true)
+    }
+    pub(crate) fn check_with_validated_meshes(&self) -> Result<()> {
+        self.check_inner(false)
+    }
+    fn check_inner(&self, validate_meshes: bool) -> Result<()> {
+        let content_check = ContentCheck {
+            program_definition: true,
+            program_base: validate_meshes,
+            mesh: validate_meshes,
+            selections_and_outputs: true,
+        };
         if let Some(target) = &self.state.dimension_target {
             native::validate_dimension_target(target, self.state.revision)?;
         }
@@ -1118,7 +1214,7 @@ impl Document {
                 "invalid current-state checkpoint request barriers/history base".into(),
             ));
         }
-        check_content(&self.state.content)?;
+        check_content_with(&self.state.content, content_check)?;
         let mut previous: Option<&Content> = None;
         let mut previous_revision = 0;
         let mut cursor_matches_content = false;
@@ -1146,14 +1242,14 @@ impl Document {
                 cursor_matches_content = true;
             }
             if !before_matches_previous && !before_matches_current {
-                check_content(&entry.before)?;
+                check_content_with(&entry.before, content_check)?;
             }
             let after_matches_current =
                 index + 1 == self.state.cursor && entry.after == self.state.content;
             if after_matches_current {
                 cursor_matches_content = true;
             } else {
-                check_content(&entry.after)?;
+                check_content_with(&entry.after, content_check)?;
             }
             if previous.is_some() && !before_matches_previous {
                 return Err(DocumentError::Invalid("broken history chain".into()));
@@ -3708,5 +3804,120 @@ mod typed_selection_tests {
             )
             .unwrap_err();
         assert!(matches!(err, DocumentError::Model(_)));
+    }
+
+    #[test]
+    fn reference_output_fast_path_reuses_plan_evaluation_and_keeps_validation() {
+        struct FastReferenceExecutor {
+            planned_hits: usize,
+            detailed_calls: usize,
+            tamper_next_id: bool,
+        }
+        impl Executor for FastReferenceExecutor {
+            fn backend_name(&self) -> &str {
+                "test-fast-reference"
+            }
+            fn execute(&mut self, plan: &OperationPlan) -> std::result::Result<PolyMesh, String> {
+                mesh_model::evaluate_reference(plan).map_err(|e| e.to_string())
+            }
+            fn execute_detailed(
+                &mut self,
+                plan: &OperationPlan,
+            ) -> std::result::Result<PolyMesh, ExecutionFailure> {
+                self.detailed_calls += 1;
+                mesh_model::evaluate_reference(plan).map_err(ExecutionFailure::Model)
+            }
+            fn accepts_reference_output(&self) -> bool {
+                true
+            }
+            fn execute_planned(
+                &mut self,
+                plan: &OperationPlan,
+                reference_output: Option<PolyMesh>,
+            ) -> std::result::Result<PolyMesh, ExecutionFailure> {
+                let mut mesh = match reference_output {
+                    Some(out) => {
+                        self.planned_hits += 1;
+                        out
+                    }
+                    None => {
+                        mesh_model::evaluate_reference(plan).map_err(ExecutionFailure::Model)?
+                    }
+                };
+                if self.tamper_next_id {
+                    mesh.next_id += 1;
+                }
+                Ok(mesh)
+            }
+        }
+
+        struct StandardExecutor {
+            detailed_calls: usize,
+        }
+        impl Executor for StandardExecutor {
+            fn backend_name(&self) -> &str {
+                "test-standard"
+            }
+            fn execute(&mut self, plan: &OperationPlan) -> std::result::Result<PolyMesh, String> {
+                mesh_model::evaluate_reference(plan).map_err(|e| e.to_string())
+            }
+            fn execute_detailed(
+                &mut self,
+                plan: &OperationPlan,
+            ) -> std::result::Result<PolyMesh, ExecutionFailure> {
+                self.detailed_calls += 1;
+                mesh_model::evaluate_reference(plan).map_err(ExecutionFailure::Model)
+            }
+        }
+
+        let mut fast = FastReferenceExecutor {
+            planned_hits: 0,
+            detailed_calls: 0,
+            tamper_next_id: false,
+        };
+        let mut std_exec = StandardExecutor { detailed_calls: 0 };
+        let mut fast_doc = Document::new(PolyMesh::default()).unwrap();
+        let mut std_doc = Document::new(PolyMesh::default()).unwrap();
+
+        let ops = vec![
+            Command::from(Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })),
+            Command::SelectNormal {
+                name: "top".into(),
+                normal: [0., 0., 1.],
+                min_dot: 0.9,
+            },
+            Command::ApplyToSelection {
+                name: "top".into(),
+                operation: SelectionOperation::Extrude {
+                    offset: [0., 0., 1.],
+                },
+                output_prefix: None,
+            },
+        ];
+        fast_doc
+            .apply_commands("build", ops.clone(), &mut fast)
+            .unwrap();
+        std_doc.apply_commands("build", ops, &mut std_exec).unwrap();
+
+        assert_eq!(fast.planned_hits, 2);
+        assert_eq!(fast.detailed_calls, 0);
+        assert_eq!(std_exec.detailed_calls, 2);
+        assert_eq!(fast_doc.mesh(), std_doc.mesh());
+
+        // Tampered output from execute_planned must still be rejected.
+        fast.tamper_next_id = true;
+        let mut tampered_doc = Document::new(PolyMesh::default()).unwrap();
+        let err = tampered_doc
+            .apply(
+                "tampered",
+                vec![Operation::Primitive(mesh_model::Primitive::Box {
+                    size: [1.; 3],
+                })],
+                &mut fast,
+            )
+            .unwrap_err();
+        assert!(matches!(err, DocumentError::Invalid(_)), "got {err:?}");
     }
 }

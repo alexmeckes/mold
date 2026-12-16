@@ -3,7 +3,7 @@ use mesh_document::Document;
 use mesh_model::{FaceId, PolyMesh};
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     fmt::Write,
     path::Path,
 };
@@ -208,13 +208,20 @@ pub fn write_obj_with_options(
         return Err("OBJ cannot preserve UV1/colors; use export_glb or native save".into());
     }
     mesh_model::validate(m)?;
-    let slots = m
-        .vertices
-        .keys()
-        .enumerate()
-        .map(|(i, &id)| (id, i + 1))
-        .collect::<BTreeMap<_, _>>();
-    let mut text = String::from(if triangulated {
+    let (triangulation, normals) = mesh_model::shading::triangulate_with_corner_normals(m)?;
+    let mut slots = HashMap::with_capacity(triangulation.vertex_ids.len());
+    for (i, &id) in triangulation.vertex_ids.iter().enumerate() {
+        slots.insert(id, i + 1);
+    }
+    let total_corners: usize = m.faces.values().map(|f| f.vertices.len()).sum();
+    let estimated_bytes = 256
+        + m.vertices.len() * 32
+        + total_corners * 24
+        + normals.len() * 96
+        + m.faces.len() * 48
+        + normals.len() * 36;
+    let mut text = String::with_capacity(estimated_bytes);
+    text.push_str(if triangulated {
         "# Owned mesh kernel; triangulated OBJ; corner UVs and material groups preserved\n"
     } else {
         "# Owned mesh kernel; polygon OBJ; corner UVs and material groups preserved\n"
@@ -246,30 +253,57 @@ pub fn write_obj_with_options(
             writeln!(text, "vt {} {}", uv[0], uv[1])?;
         }
     }
-    let normals = mesh_model::shading::corner_normals(m)?;
     for triangle in &normals {
         for n in triangle {
             writeln!(text, "vn {} {} {}", n[0], n[1], n[2])?;
         }
     }
-    let mut corner = 1;
-    let mut triangle_offset = 0;
+    let mut corner = 1usize;
+    let mut triangle_offset = 0usize;
+    let mut normal_slots: Vec<usize> = Vec::new();
+    let mut corner_lookup: HashMap<mesh_model::VertexId, usize> = HashMap::new();
     for (id, f) in &m.faces {
         writeln!(text, "# logical_face {}", id.0)?;
         writeln!(text, "usemtl material_{}", f.material)?;
-        let triangles = mesh_model::face_triangles(m, f)?;
-        let mut normal_slots = BTreeMap::new();
-        for (i, triangle) in triangles.iter().enumerate() {
-            for (k, &corner) in triangle.iter().enumerate() {
-                normal_slots
-                    .entry(corner)
-                    .or_insert((triangle_offset + i) * 3 + k + 1);
+        let mut triangle_end = triangle_offset;
+        while triangle_end < triangulation.triangle_faces.len()
+            && triangulation.triangle_faces[triangle_end] == *id
+        {
+            triangle_end += 1;
+        }
+        let face_tris = &triangulation.mesh.triangles[triangle_offset..triangle_end];
+        let use_map = f.vertices.len() > 8;
+        if use_map {
+            corner_lookup.clear();
+            for (k, &vid) in f.vertices.iter().enumerate() {
+                corner_lookup.insert(vid, k);
             }
         }
+        let corner_index = |v_slot: u32, map: &HashMap<mesh_model::VertexId, usize>| -> usize {
+            let vid = triangulation.vertex_ids[v_slot as usize];
+            if use_map {
+                map[&vid]
+            } else {
+                f.vertices
+                    .iter()
+                    .position(|&v| v == vid)
+                    .expect("triangulated vertex belongs to face")
+            }
+        };
         if !triangulated && f.hole_starts.is_empty() && f.quad_diagonal.is_none() {
+            normal_slots.clear();
+            normal_slots.resize(f.vertices.len(), 0);
+            for (i, triangle) in face_tris.iter().enumerate() {
+                for (j, &v_slot) in triangle.iter().enumerate() {
+                    let k = corner_index(v_slot, &corner_lookup);
+                    if normal_slots[k] == 0 {
+                        normal_slots[k] = (triangle_offset + i) * 3 + j + 1;
+                    }
+                }
+            }
             write!(text, "f")?;
             for (k, v) in f.vertices.iter().enumerate() {
-                write!(text, " {}/{}/{}", slots[v], corner + k, normal_slots[&k])?;
+                write!(text, " {}/{}/{}", slots[v], corner + k, normal_slots[k])?;
             }
             writeln!(text)?;
         } else {
@@ -282,13 +316,14 @@ pub fn write_obj_with_options(
                     f.hole_starts.len()
                 )?;
             }
-            for (i, triangle) in triangles.iter().enumerate() {
+            for (i, triangle) in face_tris.iter().enumerate() {
                 write!(text, "f")?;
-                for (j, &k) in triangle.iter().enumerate() {
+                for (j, &v_slot) in triangle.iter().enumerate() {
+                    let k = corner_index(v_slot, &corner_lookup);
                     write!(
                         text,
                         " {}/{}/{}",
-                        slots[&f.vertices[k]],
+                        v_slot as usize + 1,
                         corner + k,
                         (triangle_offset + i) * 3 + j + 1
                     )?;
@@ -297,7 +332,7 @@ pub fn write_obj_with_options(
             }
         }
         corner += f.vertices.len();
-        triangle_offset += triangles.len();
+        triangle_offset = triangle_end;
     }
     std::fs::write(path, text)?;
     Ok(())
