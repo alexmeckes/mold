@@ -151,7 +151,7 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "check_quality",
-            "Run read-only quality and verification checks: preflight, mesh_quality, uv_quality, lod_feasibility, attribute_preservation, or verify_export.",
+            "Run read-only quality and verification checks: preflight, mesh_quality, uv_quality, lod_feasibility, attribute_preservation, or verify_export. Note: mode='preflight' dry-runs a specific `request` (DocumentCommand / Operation dry-run: { kind: 'direct', operation } or { kind: 'target', target, operation }) before mutation; full mesh validity, bounds, volume, Euler characteristic, and watertightness metrics are returned by inspect_scene(view='full', detail='compact'), and triangle shape metrics by check_quality(mode='mesh_quality').",
             json!({
                 "type": "object",
                 "properties": {
@@ -160,7 +160,7 @@ pub(crate) fn definitions() -> Value {
                         "enum": ["preflight", "mesh_quality", "uv_quality", "lod_feasibility", "attribute_preservation", "verify_export"]
                     },
                     "expected_revision": { "type": "integer", "minimum": 0 },
-                    "request": { "type": "object", "description": "PreflightRequest (for preflight) or ExportCheckRequest (for verify_export)." },
+                    "request": { "type": "object", "description": "Required for mode='preflight' (PreflightRequest: { kind: 'direct', operation: <Operation> } or { kind: 'target', target: <Target>, operation: <SelectionOperation> }) or mode='verify_export' (ExportCheckRequest)." },
                     "reference": { "type": "object", "description": "Optional reference PolyMesh for mesh_quality or required reference PolyMesh for attribute_preservation." },
                     "candidate": { "type": "object", "description": "Optional candidate PolyMesh for attribute_preservation." },
                     "options": { "type": "object", "description": "Mode-specific quality options." },
@@ -1261,10 +1261,17 @@ fn tool_check_quality(
         optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
     let res = match mode {
         "preflight" => {
-            let req_val = args
-                .get("request")
-                .ok_or("check_quality(mode='preflight') requires 'request'")?;
-            let request = Box::new(serde_json::from_value(req_val.clone())?);
+            const PREFLIGHT_USAGE: &str = "check_quality(mode='preflight') dry-runs a specific DocumentCommand/Operation before mutation and requires a non-empty 'request' object of the form {\"kind\":\"direct\",\"operation\":<Operation>} or {\"kind\":\"target\",\"target\":<Target>,\"operation\":<SelectionOperation>}. For full mesh validity, bounds, volume, Euler characteristic, and watertightness metrics use inspect_scene(view='full', detail='compact'); for triangle shape metrics use check_quality(mode='mesh_quality').";
+            let req_val = match args.get("request") {
+                None | Some(Value::Null) => return Err(PREFLIGHT_USAGE.into()),
+                Some(Value::Object(map)) if map.is_empty() => return Err(PREFLIGHT_USAGE.into()),
+                Some(v) => v,
+            };
+            let request = Box::new(serde_json::from_value(req_val.clone()).map_err(|err| {
+                format!(
+                    "invalid check_quality(mode='preflight') 'request': {err}. {PREFLIGHT_USAGE}"
+                )
+            })?);
             exec_req(
                 session,
                 Request::Preflight {

@@ -2052,3 +2052,323 @@ fn mcp_live_http_sse_viewport_streams_revisions_without_disk_io() {
         "expected startup message on stderr, got: {stderr_text}"
     );
 }
+
+#[test]
+fn mcp_phase9_holed_bevel_chained_boolean_order_subdiv4_and_compact_gbin() {
+    let init_client = |name: &str| -> McpClient {
+        let mut client = McpClient::spawn();
+        let init = client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": name, "version": "0.1.0" }
+            }),
+        );
+        assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+        client.send_notification("notifications/initialized", json!({}));
+        client
+    };
+
+    let assert_nema23_bounds_and_euler = |client: &mut McpClient, expected_euler: i64| -> u64 {
+        let full = client.call_tool_json("inspect_scene", json!({ "view": "full" }));
+        let mesh = &full["mesh"];
+        assert_eq!(
+            mesh["euler_characteristic"].as_i64(),
+            Some(expected_euler),
+            "unexpected Euler characteristic: {mesh}"
+        );
+        assert_eq!(
+            mesh["boundary_edges"].as_u64(),
+            Some(0),
+            "expected watertight mesh with 0 boundary edges"
+        );
+        let min = mesh["bounds"]["min"].as_array().unwrap();
+        let max = mesh["bounds"]["max"].as_array().unwrap();
+        let expected_min = [-28.2, -28.2, 0.0];
+        let expected_max = [28.2, 28.2, 12.0];
+        for axis in 0..3 {
+            let lo = min[axis].as_f64().unwrap();
+            let hi = max[axis].as_f64().unwrap();
+            assert!(
+                (lo - expected_min[axis]).abs() < 1e-3,
+                "min[{axis}] expected {}, got {lo} (bounds={})",
+                expected_min[axis],
+                mesh["bounds"]
+            );
+            assert!(
+                (hi - expected_max[axis]).abs() < 1e-3,
+                "max[{axis}] expected {}, got {hi} (bounds={})",
+                expected_max[axis],
+                mesh["bounds"]
+            );
+        }
+        mesh["faces"].as_u64().unwrap()
+    };
+
+    let assert_corner_hole_radius = |client: &mut McpClient| {
+        // 20-segment circle at (23.57, 23.57) with R=2.6: ray through facet 0 midpoint at pi/20.
+        let half_step = std::f64::consts::PI / 20.0;
+        let dir = [half_step.cos(), half_step.sin(), 0.0];
+        for z in [6.0, 11.9] {
+            let ray = client.call_tool_json(
+                "measure_geometry",
+                json!({
+                    "mode": "ray_cast",
+                    "origin": [23.57, 23.57, z],
+                    "direction": dir
+                }),
+            );
+            let dist = ray["hit"]["distance"]
+                .as_f64()
+                .unwrap_or_else(|| panic!("expected corner hole ray hit at z={z}: {ray}"));
+            let measured_radius = dist / half_step.cos();
+            assert!(
+                (measured_radius - 2.6).abs() < 1e-3,
+                "corner hole radius at z={z} expected 2.600 mm, got {measured_radius:.6} mm (hit={ray})"
+            );
+        }
+    };
+
+    let nema23_holes = || {
+        json!([
+            { "name": "bore", "kind": "circle", "center": [0.0, 0.0], "radius": 11.0, "segments": 32 },
+            { "name": "mount_1", "kind": "circle", "center": [-23.57, -23.57], "radius": 2.6, "segments": 20 },
+            { "name": "mount_2", "kind": "circle", "center": [23.57, -23.57], "radius": 2.6, "segments": 20 },
+            { "name": "mount_3", "kind": "circle", "center": [23.57, 23.57], "radius": 2.6, "segments": 20 },
+            { "name": "mount_4", "kind": "circle", "center": [-23.57, 23.57], "radius": 2.6, "segments": 20 }
+        ])
+    };
+
+    // 1a. Holed-face outer-only bevel_edges via explicit "$body.edges.top_outer" & "$body.edges.bottom_outer".
+    {
+        let mut client = init_client("phase9-holed-outer-bevel-loops");
+        client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": {
+                    "kind": "rounded_rectangle",
+                    "size": [56.4, 56.4],
+                    "radius": 6.0,
+                    "segments": 8
+                },
+                "holes": nema23_holes(),
+                "height": 12.0,
+                "output_prefix": "body"
+            }),
+        );
+
+        let top_chamfer = client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "$body.edges.top_outer",
+                "width": 0.8,
+                "segments": 1,
+                "output_prefix": "top_chamfer"
+            }),
+        );
+        assert_eq!(top_chamfer["kernel_op"], "planar_cap_chamfer");
+        assert_eq!(top_chamfer["chamfered_caps"], 1);
+
+        let bottom_chamfer = client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "$body.edges.bottom_outer",
+                "width": 0.8,
+                "segments": 1,
+                "output_prefix": "bottom_chamfer"
+            }),
+        );
+        assert_eq!(bottom_chamfer["kernel_op"], "planar_cap_chamfer");
+        assert_eq!(bottom_chamfer["chamfered_caps"], 1);
+
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+        assert_nema23_bounds_and_euler(&mut client, -8);
+        assert_corner_hole_radius(&mut client);
+    }
+
+    // 1b. Holed-face outer-only bevel_edges via target="all" on the same 5-hole NEMA-23 solid.
+    {
+        let mut client = init_client("phase9-holed-outer-bevel-all");
+        client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": {
+                    "kind": "rounded_rectangle",
+                    "size": [56.4, 56.4],
+                    "radius": 6.0,
+                    "segments": 8
+                },
+                "holes": nema23_holes(),
+                "height": 12.0,
+                "output_prefix": "body"
+            }),
+        );
+
+        let all_chamfer = client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "all",
+                "width": 0.8,
+                "segments": 1,
+                "output_prefix": "chamfer"
+            }),
+        );
+        assert_eq!(all_chamfer["kernel_op"], "planar_cap_chamfer");
+        assert_eq!(all_chamfer["chamfered_caps"], 2);
+
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+        assert_nema23_bounds_and_euler(&mut client, -8);
+        assert_corner_hole_radius(&mut client);
+    }
+
+    // 2 & 3. Chained concentric Boolean order-independence (pilot recess FIRST, 5 through-holes SECOND)
+    //        + GEOMBIN1 v2 compact checkpoint (< 350 KB) and load_binary roundtrip.
+    {
+        let mut client = init_client("phase9-chained-boolean-and-gbin");
+        client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": {
+                    "kind": "rounded_rectangle",
+                    "size": [56.4, 56.4],
+                    "radius": 6.0,
+                    "segments": 8
+                },
+                "height": 12.0,
+                "output_prefix": "body"
+            }),
+        );
+
+        let chamfer = client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "all",
+                "width": 0.8,
+                "segments": 1,
+                "output_prefix": "chamfer"
+            }),
+        );
+        assert_eq!(chamfer["kernel_op"], "planar_cap_chamfer");
+        assert_eq!(chamfer["chamfered_caps"], 2);
+
+        // Cut 36-seg pilot recess (R=19.05, Z=8.5..13.5) FIRST.
+        let pilot = client.call_tool_json(
+            "boolean_op",
+            json!({
+                "operation": "difference",
+                "tool": {
+                    "kind": "cylinder",
+                    "radius": 19.05,
+                    "height": 5.0,
+                    "segments": 36,
+                    "center": [0.0, 0.0, 11.0]
+                },
+                "output_prefix": "pilot_recess"
+            }),
+        );
+        assert_eq!(pilot["operation"], "difference");
+        assert_eq!(pilot["current_revision"], 3);
+
+        // Cut 5 through-holes (32-seg R=11 + 4x20-seg R=2.6) SECOND in a single batched pass.
+        let holes = client.call_tool_json(
+            "boolean_op",
+            json!({
+                "operation": "difference",
+                "tools": [
+                    { "kind": "cylinder", "radius": 11.0, "height": 16.0, "segments": 32, "center": [0.0, 0.0, 6.0] },
+                    { "kind": "cylinder", "radius": 2.6, "height": 16.0, "segments": 20, "center": [-23.57, -23.57, 6.0] },
+                    { "kind": "cylinder", "radius": 2.6, "height": 16.0, "segments": 20, "center": [23.57, -23.57, 6.0] },
+                    { "kind": "cylinder", "radius": 2.6, "height": 16.0, "segments": 20, "center": [23.57, 23.57, 6.0] },
+                    { "kind": "cylinder", "radius": 2.6, "height": 16.0, "segments": 20, "center": [-23.57, 23.57, 6.0] }
+                ],
+                "output_prefix": "through_holes"
+            }),
+        );
+        assert_eq!(holes["tool_count"], 5);
+        assert_eq!(holes["batched_single_pass"], true);
+        assert_eq!(holes["boolean_passes"], 1);
+        assert_eq!(holes["current_revision"], 4);
+
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+        let expected_faces = assert_nema23_bounds_and_euler(&mut client, -8);
+
+        // 3. GEOMBIN1 v2 compact checkpoint: save_binary (< 350_000 bytes) + load_binary roundtrip.
+        let out_dir = temp_dir("phase9-gbin");
+        let bin_path = out_dir.join("nema23_flange.gbin");
+        let saved_bin = client.call_tool_json(
+            "export_mesh",
+            json!({
+                "action": "save_binary",
+                "path": bin_path.to_str().unwrap()
+            }),
+        );
+        let file_bytes = std::fs::metadata(&bin_path).unwrap().len();
+        assert!(
+            file_bytes > 0 && file_bytes < 350_000,
+            "expected compact GEOMBIN1 v2 checkpoint < 350_000 bytes, got {file_bytes} bytes ({saved_bin})"
+        );
+        assert_eq!(saved_bin["bytes"].as_u64(), Some(file_bytes));
+
+        let mut reader_client = init_client("phase9-gbin-roundtrip");
+        let loaded = reader_client.call_tool_json(
+            "export_mesh",
+            json!({
+                "action": "load_binary",
+                "path": bin_path.to_str().unwrap(),
+                "detail": "compact"
+            }),
+        );
+        assert_eq!(loaded["revision"], saved_bin["revision"]);
+        assert_eq!(loaded["mesh"]["faces"].as_u64(), Some(expected_faces));
+        let loaded_inter =
+            reader_client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(loaded_inter["intersections"].as_array().unwrap().len(), 0);
+        let _ = std::fs::remove_dir_all(&out_dir);
+    }
+
+    // 4. subdivide_or_smooth(levels=4) in ONE call -> 1,536 faces & 0 self-intersections,
+    //    plus actionable check_quality(mode='preflight') UX on missing/empty request.
+    {
+        let mut client = init_client("phase9-subdiv4-and-preflight-ux");
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [2.0, 2.0, 2.0], "output_prefix": "cube" }),
+        );
+
+        let sub = client.call_tool_json(
+            "subdivide_or_smooth",
+            json!({
+                "levels": 4,
+                "output_prefix": "smooth4"
+            }),
+        );
+        assert_eq!(sub["levels"], 4);
+        assert_eq!(sub["current_revision"], 2);
+
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert_eq!(status["mesh"]["faces"], 1536);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+
+        for bad_args in [
+            json!({ "mode": "preflight" }),
+            json!({ "mode": "preflight", "request": {} }),
+        ] {
+            let err_res = client.call_tool("check_quality", bad_args);
+            assert_eq!(err_res["isError"], true);
+            let err_text = err_res["content"][0]["text"].as_str().unwrap();
+            assert!(
+                err_text.contains("inspect_scene(view='full', detail='compact')"),
+                "expected inspect_scene guidance in preflight error: {err_text}"
+            );
+            assert!(
+                err_text.contains("check_quality(mode='mesh_quality')"),
+                "expected mesh_quality guidance in preflight error: {err_text}"
+            );
+        }
+    }
+}

@@ -25,7 +25,7 @@ mod cad;
 const SHARP_EDGE_MAX_DOT: f64 = 0.999;
 const IDENTITY_F32: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 const MAX_BATCHED_BOOLEAN_TOOLS: usize = 32;
-const MAX_BOOLEAN_CHUNK_TRIANGLES: usize = 160;
+const MAX_BOOLEAN_CHUNK_TRIANGLES: usize = 512;
 const MAX_TRIANGULATE_FACES_BATCH: usize = 256;
 
 pub(crate) struct CompiledVerb {
@@ -276,11 +276,11 @@ pub(crate) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "subdivide_or_smooth",
-            "Run 1..=3 chained Catmull-Clark subdivision passes over all faces or a named component selection in one atomic transaction.",
+            "Run 1..=4 chained Catmull-Clark subdivision passes over all faces or a named component selection in one atomic transaction.",
             json!({
                 "type": "object",
                 "properties": {
-                    "levels": { "type": "integer", "minimum": 1, "maximum": 3, "default": 1, "description": "Number of Catmull-Clark subdivision passes (1..=3)." },
+                    "levels": { "type": "integer", "minimum": 1, "maximum": 4, "default": 1, "description": "Number of Catmull-Clark subdivision passes (1..=4)." },
                     "target": { "type": "string", "description": "Optional face selection/output name (auto-prefixed with '$') or 'all' (default: all faces)." },
                     "output_prefix": { "type": "string" },
                     "prepare_only": { "type": "boolean", "default": false },
@@ -2021,8 +2021,14 @@ fn try_plan_planar_cap_chamfers(
         };
 
         // Step A: Inset the planar cap face (skip simple `Inset` when pre-check shows `InsetRegion` is needed).
+        // For holed caps, inset ONLY the outer boundary ring so interior holes stay untouched at authored positions/diameters.
         let use_simple_inset =
             !has_holes && can_simple_inset(&working, face, n_face, f64::from(width));
+        let region_policy = if has_holes {
+            RegionAttributePolicy::GeneratedChartsOuterOnly
+        } else {
+            RegionAttributePolicy::GeneratedCharts
+        };
         let inset_candidates: Vec<Operation> = if use_simple_inset {
             vec![
                 Operation::Inset {
@@ -2032,14 +2038,14 @@ fn try_plan_planar_cap_chamfers(
                 Operation::InsetRegion {
                     faces: vec![fid],
                     distance: width,
-                    attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                    attribute_policy: region_policy,
                 },
             ]
         } else {
             vec![Operation::InsetRegion {
                 faces: vec![fid],
                 distance: width,
-                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                attribute_policy: region_policy,
             }]
         };
 
@@ -3044,8 +3050,8 @@ fn compile_subdivide_or_smooth(
     args: &Map<String, Value>,
 ) -> Result<CompiledVerb> {
     let levels = optional_u32(args, "levels")?.unwrap_or(1);
-    if !(1..=3).contains(&levels) {
-        return Err("subdivide_or_smooth 'levels' must be in 1..=3".into());
+    if !(1..=4).contains(&levels) {
+        return Err("subdivide_or_smooth 'levels' must be in 1..=4".into());
     }
     let target = optional_str(args, "target")?;
     let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);

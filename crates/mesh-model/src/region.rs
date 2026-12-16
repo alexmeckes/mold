@@ -11,10 +11,16 @@ pub enum RegionAttributePolicy {
     Legacy,
     /// Retain cap corner samples and author separate unit charts for each wall.
     GeneratedCharts,
+    /// Retain cap corner samples and author separate unit charts for each wall,
+    /// insetting ONLY the outer boundary ring while leaving interior hole rings untouched.
+    GeneratedChartsOuterOnly,
 }
 impl RegionAttributePolicy {
     pub fn is_legacy(&self) -> bool {
         *self == Self::Legacy
+    }
+    pub fn is_outer_only(&self) -> bool {
+        *self == Self::GeneratedChartsOuterOnly
     }
 }
 pub(crate) struct Region {
@@ -280,6 +286,7 @@ pub(crate) fn apply(
         ));
     }
     let generated = !attribute_policy.is_legacy();
+    let outer_only = inset && attribute_policy.is_outer_only();
     let r = region(source, ids, generated && !inset)?;
     let (uv1, colors) = if generated {
         (
@@ -295,14 +302,21 @@ pub(crate) fn apply(
         .iter()
         .flat_map(|f| source.faces[f].vertices.iter().copied())
         .collect::<BTreeSet<_>>();
-    let moving = if inset {
+    let moving = if outer_only {
+        r.rings[0].iter().copied().collect::<BTreeSet<_>>()
+    } else if inset {
         r.rings.iter().flatten().copied().collect::<BTreeSet<_>>()
     } else {
         selected_vertices
     };
     let mut target = BTreeMap::new();
     if inset {
-        for ring in &r.rings {
+        let inset_rings = if outer_only {
+            &r.rings[..1]
+        } else {
+            &r.rings[..]
+        };
+        for ring in inset_rings {
             for i in 0..ring.len() {
                 let a = source.vertices[&ring[(i + ring.len() - 1) % ring.len()]];
                 let b = source.vertices[&ring[i]];
@@ -382,11 +396,20 @@ pub(crate) fn apply(
                 out.game_attributes.colors.remove(f);
             }
         }
+        let mapped_ref = &mapped;
         let vs = r
             .rings
             .iter()
-            .flatten()
-            .map(|v| mapped[v])
+            .enumerate()
+            .flat_map(|(ring_index, ring)| {
+                ring.iter().map(move |v| {
+                    if outer_only && ring_index > 0 {
+                        *v
+                    } else {
+                        mapped_ref[v]
+                    }
+                })
+            })
             .collect::<Vec<_>>();
         let uv = r.rings.iter().flatten().map(|v| r.uv[v]).collect();
         let cap = add_face(out, vs, uv, sf.material)?;
@@ -421,7 +444,12 @@ pub(crate) fn apply(
         roles.insert("top".into(), r.faces.iter().copied().collect());
     }
     let mut sides = vec![];
-    for (ring_index, ring) in r.rings.iter().enumerate() {
+    let wall_rings = if outer_only {
+        &r.rings[..1]
+    } else {
+        &r.rings[..]
+    };
+    for (ring_index, ring) in wall_rings.iter().enumerate() {
         let mut wall = vec![];
         for i in 0..ring.len() {
             let a = ring[i];
@@ -533,4 +561,235 @@ pub(crate) fn generated_edges(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ring_diameter(mesh: &PolyMesh, ring: &[VertexId]) -> f64 {
+        let mut max_d2 = 0.0f64;
+        for (i, a) in ring.iter().enumerate() {
+            let pa = mesh.vertices[a];
+            for b in &ring[i + 1..] {
+                let d = sub(mesh.vertices[b], pa);
+                max_d2 = max_d2.max(dot(d, d));
+            }
+        }
+        max_d2.sqrt()
+    }
+
+    #[test]
+    fn nema23_outer_only_inset_preserves_holes_and_supports_chamfer() {
+        let profile_plan = crate::plan(
+            &PolyMesh::default(),
+            &Operation::Primitive(Primitive::Profile {
+                profile: Profile {
+                    outer: ProfileShape::RoundedRectangle {
+                        center: [0.0, 0.0],
+                        size: [56.4, 56.4],
+                        radius: 6.0,
+                        segments: 8,
+                    },
+                    holes: vec![
+                        ProfileHole {
+                            name: "center".into(),
+                            shape: ProfileShape::Circle {
+                                center: [0.0, 0.0],
+                                radius: 11.0,
+                                segments: 32,
+                            },
+                        },
+                        ProfileHole {
+                            name: "corner_pp".into(),
+                            shape: ProfileShape::Circle {
+                                center: [23.57, 23.57],
+                                radius: 2.6,
+                                segments: 16,
+                            },
+                        },
+                        ProfileHole {
+                            name: "corner_np".into(),
+                            shape: ProfileShape::Circle {
+                                center: [-23.57, 23.57],
+                                radius: 2.6,
+                                segments: 16,
+                            },
+                        },
+                        ProfileHole {
+                            name: "corner_nn".into(),
+                            shape: ProfileShape::Circle {
+                                center: [-23.57, -23.57],
+                                radius: 2.6,
+                                segments: 16,
+                            },
+                        },
+                        ProfileHole {
+                            name: "corner_pn".into(),
+                            shape: ProfileShape::Circle {
+                                center: [23.57, -23.57],
+                                radius: 2.6,
+                                segments: 16,
+                            },
+                        },
+                    ],
+                },
+            }),
+        )
+        .unwrap();
+        let profile_mesh = crate::evaluate_reference(&profile_plan).unwrap();
+        let base_face = *profile_mesh.faces.keys().next().unwrap();
+
+        let extrude_plan = crate::plan(
+            &profile_mesh,
+            &Operation::ExtrudeProfile {
+                face: base_face,
+                height: 12.0,
+            },
+        )
+        .unwrap();
+        let extruded = crate::evaluate_reference(&extrude_plan).unwrap();
+        let top = extrude_plan.output_roles["top"][0];
+        let top_face = &extruded.faces[&top];
+        let top_ranges = top_face.ring_ranges().unwrap();
+        assert_eq!(top_ranges.len(), 6);
+
+        let original_outer: Vec<VertexId> = top_face.vertices[top_ranges[0].clone()].to_vec();
+        let original_holes = top_ranges
+            .iter()
+            .skip(1)
+            .enumerate()
+            .map(|(h, range)| {
+                let ring = &top_face.vertices[range.clone()];
+                let verts: BTreeSet<VertexId> = ring.iter().copied().collect();
+                let positions: BTreeMap<VertexId, [f32; 3]> =
+                    ring.iter().map(|&v| (v, extruded.vertices[&v])).collect();
+                let diam = ring_diameter(&extruded, ring);
+                (top_face.hole_names[h].clone(), verts, positions, diam)
+            })
+            .collect::<Vec<_>>();
+
+        // Standard GeneratedCharts insets both outer and hole rings by 0.8 mm each
+        // (1.6 mm total > 1.463 mm corner land) and must fail.
+        assert!(
+            crate::plan(
+                &extruded,
+                &Operation::InsetRegion {
+                    faces: vec![top],
+                    distance: 0.8,
+                    attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                },
+            )
+            .is_err()
+        );
+
+        // GeneratedChartsOuterOnly insets only the outer perimeter and succeeds cleanly.
+        let inset_plan = crate::plan(
+            &extruded,
+            &Operation::InsetRegion {
+                faces: vec![top],
+                distance: 0.8,
+                attribute_policy: RegionAttributePolicy::GeneratedChartsOuterOnly,
+            },
+        )
+        .unwrap();
+        let inset_mesh = crate::evaluate_reference(&inset_plan).unwrap();
+        validate(&inset_mesh).unwrap();
+
+        assert_eq!(inset_plan.output_roles["rim"].len(), original_outer.len());
+        assert!(
+            !inset_plan
+                .output_roles
+                .keys()
+                .any(|k| k.starts_with("hole_walls."))
+        );
+
+        let cap_id = inset_plan.output_roles["cap"][0];
+        let cap_face = &inset_mesh.faces[&cap_id];
+        let cap_ranges = cap_face.ring_ranges().unwrap();
+        assert_eq!(cap_ranges.len(), 6);
+        assert_eq!(cap_face.hole_names.len(), 5);
+
+        for (name, orig_verts, orig_positions, orig_diam) in &original_holes {
+            let h = cap_face
+                .hole_names
+                .iter()
+                .position(|n| n == name)
+                .expect("hole name preserved");
+            let cap_ring = &cap_face.vertices[cap_ranges[h + 1].clone()];
+            let cap_verts: BTreeSet<VertexId> = cap_ring.iter().copied().collect();
+            assert_eq!(&cap_verts, orig_verts);
+            for (&v, &orig_pos) in orig_positions {
+                assert_eq!(inset_mesh.vertices[&v], orig_pos);
+            }
+            assert!((ring_diameter(&inset_mesh, cap_ring) - orig_diam).abs() < 1e-12);
+        }
+
+        // Translating the original outer ring down by -0.8 produces a valid,
+        // watertight 0.8 mm chamfered top perimeter with zero self-intersections.
+        let chamfer_plan = crate::plan(
+            &inset_mesh,
+            &Operation::Transform {
+                vertices: original_outer.clone(),
+                matrix: IDENTITY,
+                offset: [0.0, 0.0, -0.8],
+            },
+        )
+        .unwrap();
+        let chamfered = crate::evaluate_reference(&chamfer_plan).unwrap();
+        validate(&chamfered).unwrap();
+        assert!(chamfer_plan.edge_roles["boundary"].is_empty());
+
+        // Verify watertight edge incidence (every edge shared by exactly 2 faces).
+        let mut edge_counts: BTreeMap<[VertexId; 2], usize> = BTreeMap::new();
+        for f in chamfered.faces.values() {
+            f.for_each_boundary_edge(|e| {
+                *edge_counts.entry(key(e)).or_insert(0) += 1;
+            })
+            .unwrap();
+        }
+        assert!(edge_counts.values().all(|&c| c == 2));
+
+        for &v in &original_outer {
+            assert!((chamfered.vertices[&v][2] - 11.2).abs() < 1e-5);
+        }
+        for (_, orig_verts, orig_positions, _) in &original_holes {
+            for &v in orig_verts {
+                assert_eq!(chamfered.vertices[&v], orig_positions[&v]);
+            }
+        }
+    }
+
+    #[test]
+    fn outer_only_matches_generated_charts_on_hole_free_face() {
+        let mut box_mesh = PolyMesh::default();
+        primitive_mesh(
+            &mut box_mesh,
+            &Primitive::Box {
+                size: [4.0, 4.0, 4.0],
+            },
+        )
+        .unwrap();
+        rebuild_edges(&mut box_mesh).unwrap();
+        let face = *box_mesh.faces.keys().next().unwrap();
+        let plan_std = crate::plan(
+            &box_mesh,
+            &Operation::InsetRegion {
+                faces: vec![face],
+                distance: 0.5,
+                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+            },
+        )
+        .unwrap();
+        let plan_outer = crate::plan(
+            &box_mesh,
+            &Operation::InsetRegion {
+                faces: vec![face],
+                distance: 0.5,
+                attribute_policy: RegionAttributePolicy::GeneratedChartsOuterOnly,
+            },
+        )
+        .unwrap();
+        assert_eq!(plan_std, plan_outer);
+    }
 }

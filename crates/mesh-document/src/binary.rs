@@ -1,32 +1,34 @@
 //! Compact deduplicated binary native checkpoints.
 //!
-//! Format (`GEOMBIN1`, version 1):
+//! Format (`GEOMBIN1`, version 2; version 1 remains fully supported on decode):
 //! - `magic`: `[u8; 8]` = `b"GEOMBIN1"`
-//! - `version`: `u32` LE = `1`
+//! - `version`: `u32` LE (`1` = legacy fixed-width pool + raw commands; `2` = varint pool + interned Boolean operands + deduplicated history/request metadata)
 //! - `mesh_count`: `u32` LE
 //! - `mesh_pool`: `mesh_count` back-to-back little-endian encoded `PolyMesh` entries
 //! - `metadata_len`: `u32` LE
-//! - `metadata_json`: compact UTF-8 JSON for `BinaryCheckpoint` referencing pool indices
+//! - `metadata_json`: compact UTF-8 JSON referencing pool indices
 //! - `checksum`: `u64` LE FNV-1a64 over all preceding bytes
 
 use super::{
-    Checkpoint, Command, CommitReceipt, Content, DimensionTarget, Document, DocumentError, Entry,
-    HistoryEntry, MAX_FILE_BYTES, NEXT_DOCUMENT, Request, Result, Selection, components, native,
-    program,
+    Checkpoint, Command, CommitReceipt, Content, DimensionTarget, Document, DocumentError,
+    EntityRef, Entry, HistoryEntry, MAX_FILE_BYTES, NEXT_DOCUMENT, Provenance, Request, Result,
+    Selection, components, guards, native, program,
 };
 use mesh_model::{
-    EdgeId, FaceId, FaceShading, PolyEdge, PolyFace, PolyMesh, QuadDiagonal, VertexId,
+    BooleanKind, EdgeId, FaceId, FaceShading, Operation, PolyEdge, PolyFace, PolyMesh,
+    QuadDiagonal, VertexId,
 };
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    io::{Read, Write},
+    io::Read,
     path::Path,
     sync::{Arc, atomic::Ordering},
 };
 
 const MAGIC: &[u8; 8] = b"GEOMBIN1";
-const VERSION: u32 = 1;
+const VERSION_V1: u32 = 1;
+const VERSION: u32 = 2;
 const HEADER_LEN: usize = 8 + 4 + 4; // magic + version + mesh_count
 const MIN_CHECKPOINT_BYTES: usize = HEADER_LEN + 4 + 8; // header + metadata_len + checksum
 const FNV_OFFSET_BASIS: u64 = 0xcbf29ce484222325;
@@ -42,12 +44,32 @@ pub struct BinaryCheckpointReport {
     pub revision: u64,
 }
 
+fn is_empty_map<K, V>(map: &&BTreeMap<K, V>) -> bool {
+    map.is_empty()
+}
+
+fn is_empty_set<T>(set: &&BTreeSet<T>) -> bool {
+    set.is_empty()
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BinaryProgramState {
     definition: program::Program,
     base_mesh: u32,
 }
+
+#[derive(Serialize)]
+struct BinaryProgramStateRef<'a> {
+    definition: &'a program::Program,
+    base_mesh: u32,
+}
+
+// --- Version 1 wire metadata (backwards-compatible decode; test-only encode) ---
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -91,22 +113,9 @@ struct BinaryCheckpoint {
     dimension_target: Option<DimensionTarget>,
 }
 
-fn is_empty_map<K, V>(map: &&BTreeMap<K, V>) -> bool {
-    map.is_empty()
-}
-
-fn is_empty_set<T>(set: &&BTreeSet<T>) -> bool {
-    set.is_empty()
-}
-
+#[cfg(test)]
 #[derive(Serialize)]
-struct BinaryProgramStateRef<'a> {
-    definition: &'a program::Program,
-    base_mesh: u32,
-}
-
-#[derive(Serialize)]
-struct BinaryContentRef<'a> {
+struct BinaryContentV1Ref<'a> {
     #[serde(skip_serializing_if = "is_empty_map")]
     components: &'a BTreeMap<String, components::ComponentSelection>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -116,24 +125,26 @@ struct BinaryContentRef<'a> {
     outputs: &'a BTreeMap<String, Selection>,
 }
 
+#[cfg(test)]
 #[derive(Serialize)]
-struct BinaryEntryRef<'a> {
-    before: BinaryContentRef<'a>,
-    after: BinaryContentRef<'a>,
+struct BinaryEntryV1Ref<'a> {
+    before: BinaryContentV1Ref<'a>,
+    after: BinaryContentV1Ref<'a>,
     commands: &'a [Command],
     receipt: &'a CommitReceipt,
     operation_version: u32,
 }
 
+#[cfg(test)]
 #[derive(Serialize)]
-struct BinaryCheckpointRef<'a> {
+struct BinaryCheckpointV1Ref<'a> {
     document_id: &'a str,
     schema: u32,
     capabilities: &'a [String],
     revision: u64,
     next_id: u64,
-    content: BinaryContentRef<'a>,
-    history: Vec<BinaryEntryRef<'a>>,
+    content: BinaryContentV1Ref<'a>,
+    history: Vec<BinaryEntryV1Ref<'a>>,
     cursor: usize,
     requests: &'a BTreeMap<String, Request>,
     #[serde(skip_serializing_if = "is_empty_set")]
@@ -142,6 +153,248 @@ struct BinaryCheckpointRef<'a> {
     history_base_revision: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     dimension_target: Option<&'a DimensionTarget>,
+}
+
+// --- Version 2 wire metadata (interned Boolean operands + deduplicated history/requests) ---
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum BinaryCommandRef<'a> {
+    BooleanSolid {
+        kind: BooleanKind,
+        operand_mesh: u32,
+        #[serde(skip_serializing_if = "is_empty_map")]
+        operand_roles: &'a BTreeMap<String, Vec<FaceId>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        output_prefix: Option<&'a str>,
+    },
+    AttributedBooleanSolid {
+        kind: BooleanKind,
+        operand_mesh: u32,
+        #[serde(skip_serializing_if = "is_empty_map")]
+        operand_roles: &'a BTreeMap<String, Vec<FaceId>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        output_prefix: Option<&'a str>,
+    },
+    Boolean {
+        kind: BooleanKind,
+        operand_mesh: u32,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        output_prefix: Option<&'a str>,
+    },
+    Raw(&'a Command),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum BinaryCommand {
+    BooleanSolid {
+        kind: BooleanKind,
+        operand_mesh: u32,
+        #[serde(default)]
+        operand_roles: BTreeMap<String, Vec<FaceId>>,
+        #[serde(default)]
+        output_prefix: Option<String>,
+    },
+    AttributedBooleanSolid {
+        kind: BooleanKind,
+        operand_mesh: u32,
+        #[serde(default)]
+        operand_roles: BTreeMap<String, Vec<FaceId>>,
+        #[serde(default)]
+        output_prefix: Option<String>,
+    },
+    Boolean {
+        kind: BooleanKind,
+        operand_mesh: u32,
+        #[serde(default)]
+        output_prefix: Option<String>,
+    },
+    Raw(Box<Command>),
+}
+
+#[derive(Serialize)]
+struct BinaryProvenanceRef<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    program_step: Option<&'a str>,
+    operation_index: usize,
+    operation_version: u32,
+    backend: &'a str,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    created: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    removed: String,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    output_roles: BTreeMap<&'a str, String>,
+    #[serde(skip_serializing_if = "is_empty_map")]
+    face_ancestry: &'a BTreeMap<FaceId, Vec<FaceId>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryProvenance {
+    #[serde(default)]
+    program_step: Option<String>,
+    operation_index: usize,
+    operation_version: u32,
+    backend: String,
+    #[serde(default)]
+    created: String,
+    #[serde(default)]
+    removed: String,
+    #[serde(default)]
+    output_roles: BTreeMap<String, String>,
+    #[serde(default)]
+    face_ancestry: BTreeMap<FaceId, Vec<FaceId>>,
+}
+
+#[derive(Serialize)]
+struct BinaryReceiptRef<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    goals: Option<&'a guards::GuardReport>,
+    request_id: &'a str,
+    revision: u64,
+    backend: &'a str,
+    #[serde(skip_serializing_if = "is_false")]
+    replayed: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    outputs_from_after: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    outputs: Option<BTreeMap<&'a str, String>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    provenance: Vec<BinaryProvenanceRef<'a>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryReceipt {
+    #[serde(default)]
+    goals: Option<guards::GuardReport>,
+    request_id: String,
+    revision: u64,
+    backend: String,
+    #[serde(default)]
+    replayed: bool,
+    #[serde(default)]
+    outputs_from_after: bool,
+    #[serde(default)]
+    outputs: Option<BTreeMap<String, String>>,
+    #[serde(default)]
+    provenance: Vec<BinaryProvenance>,
+}
+
+#[derive(Serialize)]
+struct BinaryContentV2Ref<'a> {
+    #[serde(skip_serializing_if = "is_empty_map")]
+    components: &'a BTreeMap<String, components::ComponentSelection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    program: Option<BinaryProgramStateRef<'a>>,
+    mesh: u32,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    selections: BTreeMap<&'a str, String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    outputs: BTreeMap<&'a str, String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryContentV2 {
+    #[serde(default)]
+    components: BTreeMap<String, components::ComponentSelection>,
+    #[serde(default)]
+    program: Option<BinaryProgramState>,
+    mesh: u32,
+    #[serde(default)]
+    selections: BTreeMap<String, String>,
+    #[serde(default)]
+    outputs: BTreeMap<String, String>,
+}
+
+#[derive(Serialize)]
+struct BinaryEntryV2Ref<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    before: Option<BinaryContentV2Ref<'a>>,
+    after: BinaryContentV2Ref<'a>,
+    commands: Vec<BinaryCommandRef<'a>>,
+    receipt: BinaryReceiptRef<'a>,
+    operation_version: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryEntryV2 {
+    #[serde(default)]
+    before: Option<BinaryContentV2>,
+    after: BinaryContentV2,
+    commands: Vec<BinaryCommand>,
+    receipt: BinaryReceipt,
+    operation_version: u32,
+}
+
+#[derive(Serialize)]
+struct BinaryRequestRef<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    commands_from_history: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    commands: Option<Vec<BinaryCommandRef<'a>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    receipt_from_history: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    receipt: Option<BinaryReceiptRef<'a>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryRequest {
+    #[serde(default)]
+    commands_from_history: Option<u32>,
+    #[serde(default)]
+    commands: Option<Vec<BinaryCommand>>,
+    #[serde(default)]
+    receipt_from_history: Option<u32>,
+    #[serde(default)]
+    receipt: Option<BinaryReceipt>,
+}
+
+#[derive(Serialize)]
+struct BinaryCheckpointV2Ref<'a> {
+    document_id: &'a str,
+    schema: u32,
+    capabilities: &'a [String],
+    revision: u64,
+    next_id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content: Option<BinaryContentV2Ref<'a>>,
+    history: Vec<BinaryEntryV2Ref<'a>>,
+    cursor: usize,
+    requests: BTreeMap<&'a str, BinaryRequestRef<'a>>,
+    #[serde(skip_serializing_if = "is_empty_set")]
+    retired_requests: &'a BTreeSet<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    history_base_revision: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dimension_target: Option<&'a DimensionTarget>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryCheckpointV2 {
+    document_id: String,
+    schema: u32,
+    capabilities: Vec<String>,
+    revision: u64,
+    next_id: u64,
+    #[serde(default)]
+    content: Option<BinaryContentV2>,
+    history: Vec<BinaryEntryV2>,
+    cursor: usize,
+    requests: BTreeMap<String, BinaryRequest>,
+    #[serde(default)]
+    retired_requests: BTreeSet<String>,
+    #[serde(default)]
+    history_base_revision: Option<u64>,
+    #[serde(default)]
+    dimension_target: Option<DimensionTarget>,
 }
 
 fn fnv1a64_bytes(bytes: &[u8]) -> u64 {
@@ -180,6 +433,15 @@ fn push_u64(out: &mut Vec<u8>, v: u64) {
     out.extend_from_slice(&v.to_le_bytes());
 }
 
+fn push_varint_u64(out: &mut Vec<u8>, mut v: u64) {
+    while v >= 0x80 {
+        out.push((v as u8) | 0x80);
+        v >>= 7;
+    }
+    out.push(v as u8);
+}
+
+#[cfg(test)]
 fn encode_mesh(mesh: &PolyMesh, out: &mut Vec<u8>) -> Result<()> {
     let estimated = 28usize
         .saturating_add(mesh.vertices.len().saturating_mul(20))
@@ -288,6 +550,191 @@ fn encode_mesh(mesh: &PolyMesh, out: &mut Vec<u8>) -> Result<()> {
     Ok(())
 }
 
+fn encode_mesh_v2(mesh: &PolyMesh, out: &mut Vec<u8>) -> Result<()> {
+    let estimated = 16usize
+        .saturating_add(mesh.vertices.len().saturating_mul(14))
+        .saturating_add(mesh.edges.len().saturating_mul(6))
+        .saturating_add(mesh.faces.len().saturating_mul(44));
+    out.reserve(estimated);
+    push_varint_u64(out, mesh.next_id);
+
+    // Vertices: ascending delta-encoded VertexId + 3 exact f32 bit patterns
+    push_varint_u64(
+        out,
+        u64::from(to_u32_len(mesh.vertices.len(), "vertex count")?),
+    );
+    let mut prev_vertex_id: Option<u64> = None;
+    for (&id, pos) in &mesh.vertices {
+        let delta = match prev_vertex_id {
+            None => id.0,
+            Some(prev) => id.0 - prev - 1,
+        };
+        prev_vertex_id = Some(id.0);
+        push_varint_u64(out, delta);
+        for coord in pos {
+            push_u32(out, coord.to_bits());
+        }
+    }
+
+    // Faces: ascending delta-encoded FaceId + compact flags + varint vertex IDs + exact UVs
+    push_varint_u64(out, u64::from(to_u32_len(mesh.faces.len(), "face count")?));
+    let mut prev_face_id: Option<u64> = None;
+    for (&id, face) in &mesh.faces {
+        let delta = match prev_face_id {
+            None => id.0,
+            Some(prev) => id.0 - prev - 1,
+        };
+        prev_face_id = Some(id.0);
+        push_varint_u64(out, delta);
+
+        let mut flags = 0u8;
+        if matches!(face.shading, FaceShading::Smooth) {
+            flags |= 0x01;
+        }
+        match face.quad_diagonal {
+            None => {}
+            Some(QuadDiagonal::ZeroTwo) => flags |= 1 << 1,
+            Some(QuadDiagonal::OneThree) => flags |= 2 << 1,
+        }
+        if face.material != 0 {
+            flags |= 0x08;
+        }
+        let has_uvs = !face.corner_uvs.is_empty();
+        let uvs_match_verts = has_uvs && face.corner_uvs.len() == face.vertices.len();
+        if uvs_match_verts {
+            flags |= 0x10;
+        } else if has_uvs {
+            flags |= 0x20;
+        }
+        let has_holes = !face.hole_starts.is_empty() || !face.hole_names.is_empty();
+        if has_holes {
+            flags |= 0x40;
+        }
+        out.push(flags);
+
+        if face.material != 0 {
+            push_varint_u64(out, u64::from(face.material));
+        }
+
+        push_varint_u64(
+            out,
+            u64::from(to_u32_len(face.vertices.len(), "face vertex count")?),
+        );
+        for &vid in &face.vertices {
+            push_varint_u64(out, vid.0);
+        }
+
+        if has_uvs {
+            if !uvs_match_verts {
+                push_varint_u64(
+                    out,
+                    u64::from(to_u32_len(face.corner_uvs.len(), "face corner_uv count")?),
+                );
+            }
+            for uv in &face.corner_uvs {
+                push_u32(out, uv[0].to_bits());
+                push_u32(out, uv[1].to_bits());
+            }
+        }
+
+        if has_holes {
+            push_varint_u64(
+                out,
+                u64::from(to_u32_len(
+                    face.hole_starts.len(),
+                    "face hole_starts count",
+                )?),
+            );
+            for &start in &face.hole_starts {
+                push_varint_u64(out, u64::from(start));
+            }
+            push_varint_u64(
+                out,
+                u64::from(to_u32_len(face.hole_names.len(), "face hole_names count")?),
+            );
+            for name in &face.hole_names {
+                let bytes = name.as_bytes();
+                push_varint_u64(out, u64::from(to_u32_len(bytes.len(), "hole name length")?));
+                out.extend_from_slice(bytes);
+            }
+        }
+    }
+
+    // Edges: ascending delta-encoded EdgeId + varint endpoints + compact seam/crease flags
+    push_varint_u64(out, u64::from(to_u32_len(mesh.edges.len(), "edge count")?));
+    let mut prev_edge_id: Option<u64> = None;
+    for (&id, edge) in &mesh.edges {
+        let delta = match prev_edge_id {
+            None => id.0,
+            Some(prev) => id.0 - prev - 1,
+        };
+        prev_edge_id = Some(id.0);
+        push_varint_u64(out, delta);
+        push_varint_u64(out, edge.vertices[0].0);
+        push_varint_u64(out, edge.vertices[1].0);
+        let crease_bits = edge.crease.to_bits();
+        let mut flags = u8::from(edge.seam);
+        if crease_bits != 0 {
+            flags |= 0x02;
+        }
+        out.push(flags);
+        if crease_bits != 0 {
+            push_u32(out, crease_bits);
+        }
+    }
+
+    // Game attributes: uv1 & colors
+    push_varint_u64(
+        out,
+        u64::from(to_u32_len(
+            mesh.game_attributes.uv1.len(),
+            "uv1 face count",
+        )?),
+    );
+    let mut prev_uv1_id: Option<u64> = None;
+    for (&face_id, uvs) in &mesh.game_attributes.uv1 {
+        let delta = match prev_uv1_id {
+            None => face_id.0,
+            Some(prev) => face_id.0 - prev - 1,
+        };
+        prev_uv1_id = Some(face_id.0);
+        push_varint_u64(out, delta);
+        push_varint_u64(out, u64::from(to_u32_len(uvs.len(), "uv1 corner count")?));
+        for uv in uvs {
+            push_u32(out, uv[0].to_bits());
+            push_u32(out, uv[1].to_bits());
+        }
+    }
+
+    push_varint_u64(
+        out,
+        u64::from(to_u32_len(
+            mesh.game_attributes.colors.len(),
+            "color face count",
+        )?),
+    );
+    let mut prev_color_id: Option<u64> = None;
+    for (&face_id, colors) in &mesh.game_attributes.colors {
+        let delta = match prev_color_id {
+            None => face_id.0,
+            Some(prev) => face_id.0 - prev - 1,
+        };
+        prev_color_id = Some(face_id.0);
+        push_varint_u64(out, delta);
+        push_varint_u64(
+            out,
+            u64::from(to_u32_len(colors.len(), "color corner count")?),
+        );
+        for rgba in colors {
+            for channel in rgba {
+                push_u32(out, channel.to_bits());
+            }
+        }
+    }
+
+    Ok(())
+}
+
 type MeshShape = (u64, usize, usize, usize, usize, usize);
 
 fn mesh_shape(mesh: &PolyMesh) -> MeshShape {
@@ -362,6 +809,23 @@ fn mesh_bit_eq(a: &PolyMesh, b: &PolyMesh) -> bool {
             })
 }
 
+fn content_bit_eq(a: &Content, b: &Content) -> bool {
+    if std::ptr::eq(a, b) {
+        return true;
+    }
+    mesh_bit_eq(&a.mesh, &b.mesh)
+        && a.selections == b.selections
+        && a.outputs == b.outputs
+        && a.components == b.components
+        && match (&a.program, &b.program) {
+            (None, None) => true,
+            (Some(pa), Some(pb)) => {
+                pa.definition == pb.definition && mesh_bit_eq(&pa.base, &pb.base)
+            }
+            _ => false,
+        }
+}
+
 struct MeshPool<'a> {
     data: Vec<u8>,
     ranges: Vec<(usize, usize)>,
@@ -384,6 +848,14 @@ impl<'a> MeshPool<'a> {
     }
 
     fn intern(&mut self, mesh: &'a PolyMesh) -> Result<u32> {
+        self.intern_with(mesh, encode_mesh_v2)
+    }
+
+    fn intern_with(
+        &mut self,
+        mesh: &'a PolyMesh,
+        encode: fn(&PolyMesh, &mut Vec<u8>) -> Result<()>,
+    ) -> Result<u32> {
         if let Some(idx) = self.last_idx
             && mesh_bit_eq(self.meshes[idx as usize], mesh)
         {
@@ -408,7 +880,7 @@ impl<'a> MeshPool<'a> {
         }
 
         let start = self.data.len();
-        encode_mesh(mesh, &mut self.data)?;
+        encode(mesh, &mut self.data)?;
         let encoded = &self.data[start..];
         let hash = fnv1a64_bytes(encoded);
         if let Some(indices) = self.buckets.get(&hash) {
@@ -472,12 +944,43 @@ impl<'a> Reader<'a> {
         self.read_bytes(total)
     }
 
+    fn read_u8(&mut self) -> Result<u8> {
+        Ok(self.read_bytes(1)?[0])
+    }
+
     fn read_u32(&mut self) -> Result<u32> {
         Ok(u32_le(self.read_bytes(4)?))
     }
 
     fn read_u64(&mut self) -> Result<u64> {
         Ok(u64_le(self.read_bytes(8)?))
+    }
+
+    fn read_varint_u64(&mut self) -> Result<u64> {
+        let mut value = 0u64;
+        let mut shift = 0u32;
+        loop {
+            let byte = self.read_u8()?;
+            if shift == 63 && byte > 1 {
+                return Err(DocumentError::Invalid(
+                    "varint overflow in binary checkpoint".into(),
+                ));
+            }
+            value |= u64::from(byte & 0x7f) << shift;
+            if (byte & 0x80) == 0 {
+                return Ok(value);
+            }
+            shift += 7;
+        }
+    }
+
+    fn read_varint_u32(&mut self) -> Result<u32> {
+        u32::try_from(self.read_varint_u64()?)
+            .map_err(|_| DocumentError::Invalid("binary checkpoint u32 value out of range".into()))
+    }
+
+    fn read_varint_usize(&mut self) -> Result<usize> {
+        Ok(self.read_varint_u32()? as usize)
     }
 
     fn check_count(&self, count: usize, min_bytes_per_item: usize) -> Result<()> {
@@ -489,6 +992,20 @@ impl<'a> Reader<'a> {
         }
         Ok(())
     }
+}
+
+fn next_delta_id(prev: &mut Option<u64>, delta: u64, label: &str) -> Result<u64> {
+    let id = match *prev {
+        None => delta,
+        Some(p) => p
+            .checked_add(1)
+            .and_then(|v| v.checked_add(delta))
+            .ok_or_else(|| {
+                DocumentError::Invalid(format!("{label} ID overflow in binary checkpoint"))
+            })?,
+    };
+    *prev = Some(id);
+    Ok(id)
 }
 
 fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
@@ -671,19 +1188,484 @@ fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
     })
 }
 
-fn pack_content_ref<'a>(
+fn decode_mesh_v2(r: &mut Reader<'_>) -> Result<PolyMesh> {
+    let next_id = r.read_varint_u64()?;
+
+    // Vertices: at least 1 byte delta + 12 bytes coordinates
+    let vertex_count = r.read_varint_usize()?;
+    r.check_count(vertex_count, 13)?;
+    let mut vertices = BTreeMap::new();
+    let mut prev_vertex_id = None;
+    for _ in 0..vertex_count {
+        let id_val = next_delta_id(&mut prev_vertex_id, r.read_varint_u64()?, "vertex")?;
+        let p = r.read_bytes(12)?;
+        let pos = [f32_le(&p[0..4]), f32_le(&p[4..8]), f32_le(&p[8..12])];
+        vertices.insert(VertexId(id_val), pos);
+    }
+
+    // Faces: at least 1 byte delta + 1 byte flags + 1 byte v_count
+    let face_count = r.read_varint_usize()?;
+    r.check_count(face_count, 3)?;
+    let mut faces = BTreeMap::new();
+    let mut prev_face_id = None;
+    for _ in 0..face_count {
+        let id_val = next_delta_id(&mut prev_face_id, r.read_varint_u64()?, "face")?;
+        let flags = r.read_u8()?;
+        if (flags & 0x80) != 0 || (flags & 0x30) == 0x30 {
+            return Err(DocumentError::Invalid(
+                "invalid face flags in binary checkpoint".into(),
+            ));
+        }
+        let shading = if (flags & 0x01) != 0 {
+            FaceShading::Smooth
+        } else {
+            FaceShading::Flat
+        };
+        let quad_diagonal = match (flags >> 1) & 0x03 {
+            0 => None,
+            1 => Some(QuadDiagonal::ZeroTwo),
+            2 => Some(QuadDiagonal::OneThree),
+            _ => {
+                return Err(DocumentError::Invalid(
+                    "invalid quad diagonal discriminant in binary checkpoint".into(),
+                ));
+            }
+        };
+        let material = if (flags & 0x08) != 0 {
+            r.read_varint_u32()?
+        } else {
+            0
+        };
+
+        let v_count = r.read_varint_usize()?;
+        r.check_count(v_count, 1)?;
+        let mut face_vertices = Vec::with_capacity(v_count);
+        for _ in 0..v_count {
+            face_vertices.push(VertexId(r.read_varint_u64()?));
+        }
+
+        let uv_count = if (flags & 0x10) != 0 {
+            v_count
+        } else if (flags & 0x20) != 0 {
+            r.read_varint_usize()?
+        } else {
+            0
+        };
+        let mut corner_uvs = Vec::with_capacity(uv_count);
+        if uv_count > 0 {
+            let uv_bytes = r.read_checked_slice(uv_count, 8)?;
+            for chunk in uv_bytes.as_chunks::<8>().0 {
+                corner_uvs.push([f32_le(&chunk[0..4]), f32_le(&chunk[4..8])]);
+            }
+        }
+
+        let (hole_starts, hole_names) = if (flags & 0x40) != 0 {
+            let hole_start_count = r.read_varint_usize()?;
+            r.check_count(hole_start_count, 1)?;
+            let mut starts = Vec::with_capacity(hole_start_count);
+            for _ in 0..hole_start_count {
+                starts.push(r.read_varint_u32()?);
+            }
+            let hole_name_count = r.read_varint_usize()?;
+            r.check_count(hole_name_count, 1)?;
+            let mut names = Vec::with_capacity(hole_name_count);
+            for _ in 0..hole_name_count {
+                let len = r.read_varint_usize()?;
+                let raw = r.read_bytes(len)?;
+                let name = std::str::from_utf8(raw).map_err(|_| {
+                    DocumentError::Invalid("invalid UTF-8 hole name in binary checkpoint".into())
+                })?;
+                names.push(name.to_owned());
+            }
+            (starts, names)
+        } else {
+            (Vec::new(), Vec::new())
+        };
+
+        faces.insert(
+            FaceId(id_val),
+            PolyFace {
+                quad_diagonal,
+                shading,
+                vertices: face_vertices,
+                corner_uvs,
+                material,
+                hole_starts,
+                hole_names,
+            },
+        );
+    }
+
+    // Edges: at least 1 byte delta + 1 byte v0 + 1 byte v1 + 1 byte flags
+    let edge_count = r.read_varint_usize()?;
+    r.check_count(edge_count, 4)?;
+    let mut edges = BTreeMap::new();
+    let mut prev_edge_id = None;
+    for _ in 0..edge_count {
+        let id_val = next_delta_id(&mut prev_edge_id, r.read_varint_u64()?, "edge")?;
+        let v0 = VertexId(r.read_varint_u64()?);
+        let v1 = VertexId(r.read_varint_u64()?);
+        let flags = r.read_u8()?;
+        if (flags & !0x03) != 0 {
+            return Err(DocumentError::Invalid(
+                "invalid edge flags in binary checkpoint".into(),
+            ));
+        }
+        let seam = (flags & 0x01) != 0;
+        let crease = if (flags & 0x02) != 0 {
+            f32::from_bits(r.read_u32()?)
+        } else {
+            0.0
+        };
+        edges.insert(
+            EdgeId(id_val),
+            PolyEdge {
+                vertices: [v0, v1],
+                seam,
+                crease,
+            },
+        );
+    }
+
+    // Game attributes: uv1 (at least 2 bytes per face entry)
+    let uv1_face_count = r.read_varint_usize()?;
+    r.check_count(uv1_face_count, 2)?;
+    let mut uv1 = BTreeMap::new();
+    let mut prev_uv1_id = None;
+    for _ in 0..uv1_face_count {
+        let face_id = FaceId(next_delta_id(
+            &mut prev_uv1_id,
+            r.read_varint_u64()?,
+            "uv1 face",
+        )?);
+        let corner_count = r.read_varint_usize()?;
+        let corner_bytes = r.read_checked_slice(corner_count, 8)?;
+        let mut corners = Vec::with_capacity(corner_count);
+        for chunk in corner_bytes.as_chunks::<8>().0 {
+            corners.push([f32_le(&chunk[0..4]), f32_le(&chunk[4..8])]);
+        }
+        uv1.insert(face_id, corners);
+    }
+
+    // Game attributes: colors (at least 2 bytes per face entry)
+    let color_face_count = r.read_varint_usize()?;
+    r.check_count(color_face_count, 2)?;
+    let mut colors = BTreeMap::new();
+    let mut prev_color_id = None;
+    for _ in 0..color_face_count {
+        let face_id = FaceId(next_delta_id(
+            &mut prev_color_id,
+            r.read_varint_u64()?,
+            "color face",
+        )?);
+        let corner_count = r.read_varint_usize()?;
+        let corner_bytes = r.read_checked_slice(corner_count, 16)?;
+        let mut corners = Vec::with_capacity(corner_count);
+        for chunk in corner_bytes.as_chunks::<16>().0 {
+            corners.push([
+                f32_le(&chunk[0..4]),
+                f32_le(&chunk[4..8]),
+                f32_le(&chunk[8..12]),
+                f32_le(&chunk[12..16]),
+            ]);
+        }
+        colors.insert(face_id, corners);
+    }
+
+    Ok(PolyMesh {
+        game_attributes: mesh_model::game::Attributes { colors, uv1 },
+        vertices,
+        faces,
+        edges,
+        next_id,
+    })
+}
+
+fn encode_entity_refs(entities: &[EntityRef]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(entities.len().saturating_mul(6));
+    for (idx, entity) in entities.iter().enumerate() {
+        if idx > 0 {
+            out.push(',');
+        }
+        let (tag, id) = match *entity {
+            EntityRef::Vertex(id) => ('v', id.0),
+            EntityRef::Edge(id) => ('e', id.0),
+            EntityRef::Face(id) => ('f', id.0),
+        };
+        let _ = write!(out, "{tag}{id}");
+    }
+    out
+}
+
+fn decode_entity_refs(encoded: &str) -> Result<Vec<EntityRef>> {
+    if encoded.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut entities = Vec::new();
+    for token in encoded.split(',') {
+        let mut chars = token.chars();
+        let tag = chars.next().ok_or_else(|| {
+            DocumentError::Invalid("invalid compact entity reference in binary checkpoint".into())
+        })?;
+        let id_str = chars.as_str();
+        if id_str.is_empty() || !id_str.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(DocumentError::Invalid(
+                "invalid compact entity ID in binary checkpoint".into(),
+            ));
+        }
+        let id: u64 = id_str.parse().map_err(|_| {
+            DocumentError::Invalid("invalid compact entity ID in binary checkpoint".into())
+        })?;
+        let entity = match tag {
+            'v' => EntityRef::Vertex(VertexId(id)),
+            'e' => EntityRef::Edge(EdgeId(id)),
+            'f' => EntityRef::Face(FaceId(id)),
+            _ => {
+                return Err(DocumentError::Invalid(
+                    "invalid compact entity kind in binary checkpoint".into(),
+                ));
+            }
+        };
+        entities.push(entity);
+    }
+    Ok(entities)
+}
+
+fn pack_selections(map: &BTreeMap<String, Selection>) -> BTreeMap<&str, String> {
+    map.iter()
+        .map(|(name, sel)| (name.as_str(), encode_entity_refs(&sel.entities)))
+        .collect()
+}
+
+fn unpack_selections(map: BTreeMap<String, String>) -> Result<BTreeMap<String, Selection>> {
+    let mut out = BTreeMap::new();
+    for (name, encoded) in map {
+        out.insert(
+            name,
+            Selection {
+                entities: decode_entity_refs(&encoded)?,
+            },
+        );
+    }
+    Ok(out)
+}
+
+fn pack_provenance_ref(p: &Provenance) -> BinaryProvenanceRef<'_> {
+    BinaryProvenanceRef {
+        program_step: p.program_step.as_deref(),
+        operation_index: p.operation_index,
+        operation_version: p.operation_version,
+        backend: &p.backend,
+        created: encode_entity_refs(&p.created),
+        removed: encode_entity_refs(&p.removed),
+        output_roles: pack_selections(&p.output_roles),
+        face_ancestry: &p.face_ancestry,
+    }
+}
+
+fn unpack_provenance(p: BinaryProvenance) -> Result<Provenance> {
+    Ok(Provenance {
+        program_step: p.program_step,
+        operation_index: p.operation_index,
+        operation_version: p.operation_version,
+        backend: p.backend,
+        created: decode_entity_refs(&p.created)?,
+        removed: decode_entity_refs(&p.removed)?,
+        output_roles: unpack_selections(p.output_roles)?,
+        face_ancestry: p.face_ancestry,
+    })
+}
+
+fn pack_receipt_ref<'a>(
+    receipt: &'a CommitReceipt,
+    after_outputs: Option<&BTreeMap<String, Selection>>,
+) -> BinaryReceiptRef<'a> {
+    let outputs_from_after = after_outputs.is_some_and(|out| out == &receipt.outputs);
+    BinaryReceiptRef {
+        goals: receipt.goals.as_ref(),
+        request_id: &receipt.request_id,
+        revision: receipt.revision,
+        backend: &receipt.backend,
+        replayed: receipt.replayed,
+        outputs_from_after,
+        outputs: if outputs_from_after {
+            None
+        } else {
+            Some(pack_selections(&receipt.outputs))
+        },
+        provenance: receipt.provenance.iter().map(pack_provenance_ref).collect(),
+    }
+}
+
+fn unpack_receipt(
+    receipt: BinaryReceipt,
+    after_outputs: Option<&BTreeMap<String, Selection>>,
+) -> Result<CommitReceipt> {
+    let outputs = match (receipt.outputs_from_after, receipt.outputs, after_outputs) {
+        (true, None, Some(after)) => after.clone(),
+        (false, Some(encoded), _) => unpack_selections(encoded)?,
+        _ => {
+            return Err(DocumentError::Invalid(
+                "binary checkpoint receipt outputs encoding is inconsistent".into(),
+            ));
+        }
+    };
+    let mut provenance = Vec::with_capacity(receipt.provenance.len());
+    for p in receipt.provenance {
+        provenance.push(unpack_provenance(p)?);
+    }
+    Ok(CommitReceipt {
+        goals: receipt.goals,
+        request_id: receipt.request_id,
+        revision: receipt.revision,
+        backend: receipt.backend,
+        replayed: receipt.replayed,
+        outputs,
+        provenance,
+    })
+}
+
+fn pack_command_ref<'a>(
+    command: &'a Command,
+    pool: &mut MeshPool<'a>,
+) -> Result<BinaryCommandRef<'a>> {
+    match command {
+        Command::Operation {
+            operation:
+                Operation::BooleanSolid {
+                    kind,
+                    operand,
+                    operand_roles,
+                },
+            output_prefix,
+        } => Ok(BinaryCommandRef::BooleanSolid {
+            kind: *kind,
+            operand_mesh: pool.intern(operand)?,
+            operand_roles,
+            output_prefix: output_prefix.as_deref(),
+        }),
+        Command::Operation {
+            operation:
+                Operation::AttributedBooleanSolid {
+                    kind,
+                    operand,
+                    operand_roles,
+                },
+            output_prefix,
+        } => Ok(BinaryCommandRef::AttributedBooleanSolid {
+            kind: *kind,
+            operand_mesh: pool.intern(operand)?,
+            operand_roles,
+            output_prefix: output_prefix.as_deref(),
+        }),
+        Command::Operation {
+            operation: Operation::Boolean { kind, operand },
+            output_prefix,
+        } => Ok(BinaryCommandRef::Boolean {
+            kind: *kind,
+            operand_mesh: pool.intern(operand)?,
+            output_prefix: output_prefix.as_deref(),
+        }),
+        other => Ok(BinaryCommandRef::Raw(other)),
+    }
+}
+
+fn pack_commands_ref<'a>(
+    commands: &'a [Command],
+    pool: &mut MeshPool<'a>,
+) -> Result<Vec<BinaryCommandRef<'a>>> {
+    let mut packed = Vec::with_capacity(commands.len());
+    for cmd in commands {
+        packed.push(pack_command_ref(cmd, pool)?);
+    }
+    Ok(packed)
+}
+
+fn lookup_pool_mesh(pool: &[PolyMesh], idx: u32) -> Result<PolyMesh> {
+    pool.get(idx as usize).cloned().ok_or_else(|| {
+        DocumentError::Invalid("binary checkpoint mesh pool index out of range".into())
+    })
+}
+
+fn lookup_content_mesh(
+    pool: &[PolyMesh],
+    idx: u32,
+    content_pool_refs: &mut [bool],
+) -> Result<PolyMesh> {
+    let slot = idx as usize;
+    let mesh = pool.get(slot).cloned().ok_or_else(|| {
+        DocumentError::Invalid("binary checkpoint mesh pool index out of range".into())
+    })?;
+    content_pool_refs[slot] = true;
+    Ok(mesh)
+}
+
+fn unpack_command(command: BinaryCommand, pool: &[PolyMesh]) -> Result<Command> {
+    match command {
+        BinaryCommand::BooleanSolid {
+            kind,
+            operand_mesh,
+            operand_roles,
+            output_prefix,
+        } => Ok(Command::Operation {
+            operation: Operation::BooleanSolid {
+                kind,
+                operand: Box::new(lookup_pool_mesh(pool, operand_mesh)?),
+                operand_roles,
+            },
+            output_prefix,
+        }),
+        BinaryCommand::AttributedBooleanSolid {
+            kind,
+            operand_mesh,
+            operand_roles,
+            output_prefix,
+        } => Ok(Command::Operation {
+            operation: Operation::AttributedBooleanSolid {
+                kind,
+                operand: Box::new(lookup_pool_mesh(pool, operand_mesh)?),
+                operand_roles,
+            },
+            output_prefix,
+        }),
+        BinaryCommand::Boolean {
+            kind,
+            operand_mesh,
+            output_prefix,
+        } => Ok(Command::Operation {
+            operation: Operation::Boolean {
+                kind,
+                operand: Box::new(lookup_pool_mesh(pool, operand_mesh)?),
+            },
+            output_prefix,
+        }),
+        BinaryCommand::Raw(command) => Ok(*command),
+    }
+}
+
+fn unpack_commands(commands: Vec<BinaryCommand>, pool: &[PolyMesh]) -> Result<Vec<Command>> {
+    let mut unpacked = Vec::with_capacity(commands.len());
+    for cmd in commands {
+        unpacked.push(unpack_command(cmd, pool)?);
+    }
+    Ok(unpacked)
+}
+
+#[cfg(test)]
+fn pack_content_v1_ref<'a>(
     content: &'a Content,
     pool: &mut MeshPool<'a>,
-) -> Result<BinaryContentRef<'a>> {
-    let mesh = pool.intern(&content.mesh)?;
+) -> Result<BinaryContentV1Ref<'a>> {
+    let mesh = pool.intern_with(&content.mesh, encode_mesh)?;
     let program = match &content.program {
         Some(p) => Some(BinaryProgramStateRef {
             definition: &p.definition,
-            base_mesh: pool.intern(&p.base)?,
+            base_mesh: pool.intern_with(&p.base, encode_mesh)?,
         }),
         None => None,
     };
-    Ok(BinaryContentRef {
+    Ok(BinaryContentV1Ref {
         components: &content.components,
         program,
         mesh,
@@ -692,17 +1674,16 @@ fn pack_content_ref<'a>(
     })
 }
 
-fn unpack_content(content: BinaryContent, pool: &[PolyMesh]) -> Result<Content> {
-    let lookup = |idx: u32| -> Result<PolyMesh> {
-        pool.get(idx as usize).cloned().ok_or_else(|| {
-            DocumentError::Invalid("binary checkpoint mesh pool index out of range".into())
-        })
-    };
-    let mesh = lookup(content.mesh)?;
+fn unpack_content(
+    content: BinaryContent,
+    pool: &[PolyMesh],
+    content_pool_refs: &mut [bool],
+) -> Result<Content> {
+    let mesh = lookup_content_mesh(pool, content.mesh, content_pool_refs)?;
     let program = match content.program {
         Some(p) => Some(program::ProgramState {
             definition: p.definition,
-            base: lookup(p.base_mesh)?,
+            base: lookup_content_mesh(pool, p.base_mesh, content_pool_refs)?,
         }),
         None => None,
     };
@@ -715,7 +1696,195 @@ fn unpack_content(content: BinaryContent, pool: &[PolyMesh]) -> Result<Content> 
     })
 }
 
+fn pack_content_v2_ref<'a>(
+    content: &'a Content,
+    pool: &mut MeshPool<'a>,
+) -> Result<BinaryContentV2Ref<'a>> {
+    let mesh = pool.intern(&content.mesh)?;
+    let program = match &content.program {
+        Some(p) => Some(BinaryProgramStateRef {
+            definition: &p.definition,
+            base_mesh: pool.intern(&p.base)?,
+        }),
+        None => None,
+    };
+    Ok(BinaryContentV2Ref {
+        components: &content.components,
+        program,
+        mesh,
+        selections: pack_selections(&content.selections),
+        outputs: pack_selections(&content.outputs),
+    })
+}
+
+fn unpack_content_v2(
+    content: BinaryContentV2,
+    pool: &[PolyMesh],
+    content_pool_refs: &mut [bool],
+) -> Result<Content> {
+    let mesh = lookup_content_mesh(pool, content.mesh, content_pool_refs)?;
+    let program = match content.program {
+        Some(p) => Some(program::ProgramState {
+            definition: p.definition,
+            base: lookup_content_mesh(pool, p.base_mesh, content_pool_refs)?,
+        }),
+        None => None,
+    };
+    Ok(Content {
+        components: content.components,
+        program,
+        mesh,
+        selections: unpack_selections(content.selections)?,
+        outputs: unpack_selections(content.outputs)?,
+    })
+}
+
+fn decode_v1_checkpoint(
+    metadata_bytes: &[u8],
+    pool: &[PolyMesh],
+    content_pool_refs: &mut [bool],
+) -> Result<Checkpoint> {
+    let meta: BinaryCheckpoint = serde_json::from_slice(metadata_bytes)?;
+    let content = unpack_content(meta.content, pool, content_pool_refs)?;
+    let mut history = Vec::with_capacity(meta.history.len());
+    for entry in meta.history {
+        history.push(HistoryEntry(Arc::new(Entry {
+            before: unpack_content(entry.before, pool, content_pool_refs)?,
+            after: unpack_content(entry.after, pool, content_pool_refs)?,
+            commands: entry.commands,
+            receipt: entry.receipt,
+            operation_version: entry.operation_version,
+        })));
+    }
+    Ok(Checkpoint {
+        document_id: meta.document_id,
+        schema: meta.schema,
+        capabilities: meta.capabilities,
+        revision: meta.revision,
+        next_id: meta.next_id,
+        content,
+        history,
+        cursor: meta.cursor,
+        requests: meta.requests,
+        retired_requests: meta.retired_requests,
+        history_base_revision: meta.history_base_revision,
+        dimension_target: meta.dimension_target,
+    })
+}
+
+fn decode_v2_checkpoint(
+    metadata_bytes: &[u8],
+    pool: &[PolyMesh],
+    content_pool_refs: &mut [bool],
+) -> Result<Checkpoint> {
+    let meta: BinaryCheckpointV2 = serde_json::from_slice(metadata_bytes)?;
+    let mut history: Vec<HistoryEntry> = Vec::with_capacity(meta.history.len());
+    for entry in meta.history {
+        let before = match entry.before {
+            Some(c) => unpack_content_v2(c, pool, content_pool_refs)?,
+            None => {
+                let prev = history.last().ok_or_else(|| {
+                    DocumentError::Invalid(
+                        "binary checkpoint initial history entry missing before content".into(),
+                    )
+                })?;
+                prev.after.clone()
+            }
+        };
+        let after = unpack_content_v2(entry.after, pool, content_pool_refs)?;
+        let commands = unpack_commands(entry.commands, pool)?;
+        let receipt = unpack_receipt(entry.receipt, Some(&after.outputs))?;
+        history.push(HistoryEntry(Arc::new(Entry {
+            before,
+            after,
+            commands,
+            receipt,
+            operation_version: entry.operation_version,
+        })));
+    }
+
+    let content = match meta.content {
+        Some(c) => unpack_content_v2(c, pool, content_pool_refs)?,
+        None => {
+            if meta.cursor > 0 {
+                history
+                    .get(meta.cursor - 1)
+                    .ok_or_else(|| {
+                        DocumentError::Invalid(
+                            "binary checkpoint history cursor out of bounds".into(),
+                        )
+                    })?
+                    .after
+                    .clone()
+            } else {
+                history
+                    .first()
+                    .ok_or_else(|| {
+                        DocumentError::Invalid("binary checkpoint missing content".into())
+                    })?
+                    .before
+                    .clone()
+            }
+        }
+    };
+
+    let mut requests = BTreeMap::new();
+    for (req_id, req) in meta.requests {
+        let commands = match (req.commands_from_history, req.commands) {
+            (Some(idx), None) => history
+                .get(idx as usize)
+                .ok_or_else(|| {
+                    DocumentError::Invalid(
+                        "binary checkpoint request history index out of range".into(),
+                    )
+                })?
+                .commands
+                .clone(),
+            (None, Some(cmds)) => unpack_commands(cmds, pool)?,
+            (Some(_), Some(_)) | (None, None) => {
+                return Err(DocumentError::Invalid(
+                    "binary checkpoint request must specify exactly one of commands or commands_from_history".into(),
+                ));
+            }
+        };
+        let receipt = match (req.receipt_from_history, req.receipt) {
+            (Some(idx), None) => history
+                .get(idx as usize)
+                .ok_or_else(|| {
+                    DocumentError::Invalid(
+                        "binary checkpoint request receipt history index out of range".into(),
+                    )
+                })?
+                .receipt
+                .clone(),
+            (None, Some(receipt)) => unpack_receipt(receipt, None)?,
+            (Some(_), Some(_)) | (None, None) => {
+                return Err(DocumentError::Invalid(
+                    "binary checkpoint request must specify exactly one of receipt or receipt_from_history".into(),
+                ));
+            }
+        };
+        requests.insert(req_id, Request { commands, receipt });
+    }
+
+    Ok(Checkpoint {
+        document_id: meta.document_id,
+        schema: meta.schema,
+        capabilities: meta.capabilities,
+        revision: meta.revision,
+        next_id: meta.next_id,
+        content,
+        history,
+        cursor: meta.cursor,
+        requests,
+        retired_requests: meta.retired_requests,
+        history_base_revision: meta.history_base_revision,
+        dimension_target: meta.dimension_target,
+    })
+}
+
 fn write_binary_atomic(bytes: &[u8], path: &Path) -> Result<()> {
+    use std::io::Write as _;
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -756,19 +1925,79 @@ impl Document {
             self.check()?;
 
             let mut pool = MeshPool::new();
-            let content = pack_content_ref(&self.state.content, &mut pool)?;
             let mut history = Vec::with_capacity(self.state.history.len());
-            for entry in &self.state.history {
-                history.push(BinaryEntryRef {
-                    before: pack_content_ref(&entry.before, &mut pool)?,
-                    after: pack_content_ref(&entry.after, &mut pool)?,
-                    commands: &entry.commands,
-                    receipt: &entry.receipt,
+            let mut history_by_request_id: HashMap<&str, usize> =
+                HashMap::with_capacity(self.state.history.len());
+
+            for (idx, entry) in self.state.history.iter().enumerate() {
+                history_by_request_id.insert(entry.receipt.request_id.as_str(), idx);
+                let before = if idx > 0
+                    && content_bit_eq(&entry.before, &self.state.history[idx - 1].after)
+                {
+                    None
+                } else {
+                    Some(pack_content_v2_ref(&entry.before, &mut pool)?)
+                };
+                let after = pack_content_v2_ref(&entry.after, &mut pool)?;
+                let commands = pack_commands_ref(&entry.commands, &mut pool)?;
+                let receipt = pack_receipt_ref(&entry.receipt, Some(&entry.after.outputs));
+                history.push(BinaryEntryV2Ref {
+                    before,
+                    after,
+                    commands,
+                    receipt,
                     operation_version: entry.operation_version,
                 });
             }
 
-            let metadata = BinaryCheckpointRef {
+            let cursor_matches_history = if self.state.cursor > 0 {
+                self.state
+                    .history
+                    .get(self.state.cursor - 1)
+                    .is_some_and(|e| content_bit_eq(&self.state.content, &e.after))
+            } else {
+                self.state
+                    .history
+                    .first()
+                    .is_some_and(|e| content_bit_eq(&self.state.content, &e.before))
+            };
+            let content = if cursor_matches_history {
+                None
+            } else {
+                Some(pack_content_v2_ref(&self.state.content, &mut pool)?)
+            };
+
+            let mut requests = BTreeMap::new();
+            for (req_id, request) in &self.state.requests {
+                let matched_history_idx = history_by_request_id.get(req_id.as_str()).copied();
+                let commands_idx = matched_history_idx
+                    .filter(|&idx| self.state.history[idx].commands == request.commands)
+                    .map(|idx| to_u32_len(idx, "history index"))
+                    .transpose()?;
+                let receipt_idx = matched_history_idx
+                    .filter(|&idx| self.state.history[idx].receipt == request.receipt)
+                    .map(|idx| to_u32_len(idx, "history index"))
+                    .transpose()?;
+                let commands = match commands_idx {
+                    Some(_) => None,
+                    None => Some(pack_commands_ref(&request.commands, &mut pool)?),
+                };
+                let receipt = match receipt_idx {
+                    Some(_) => None,
+                    None => Some(pack_receipt_ref(&request.receipt, None)),
+                };
+                requests.insert(
+                    req_id.as_str(),
+                    BinaryRequestRef {
+                        commands_from_history: commands_idx,
+                        commands,
+                        receipt_from_history: receipt_idx,
+                        receipt,
+                    },
+                );
+            }
+
+            let metadata = BinaryCheckpointV2Ref {
                 document_id: &self.state.document_id,
                 schema: self.state.schema,
                 capabilities: &self.state.capabilities,
@@ -777,7 +2006,7 @@ impl Document {
                 content,
                 history,
                 cursor: self.state.cursor,
-                requests: &self.state.requests,
+                requests,
                 retired_requests: &self.state.retired_requests,
                 history_base_revision: self.state.history_base_revision,
                 dimension_target: self.state.dimension_target.as_ref(),
@@ -814,7 +2043,7 @@ impl Document {
         })
     }
 
-    /// Decode and fully validate a `GEOMBIN1` binary checkpoint.
+    /// Decode and fully validate a `GEOMBIN1` binary checkpoint (v1 or v2).
     pub fn from_binary(bytes: &[u8]) -> Result<Self> {
         mesh_model::spatial::with_intersection_audit_reuse(|| {
             if bytes.len() as u64 > MAX_FILE_BYTES {
@@ -831,7 +2060,7 @@ impl Document {
                 ));
             }
             let version = u32_le(&bytes[8..12]);
-            if version != VERSION {
+            if version != VERSION_V1 && version != VERSION {
                 return Err(DocumentError::Invalid(format!(
                     "unsupported binary checkpoint version {version}"
                 )));
@@ -847,11 +2076,19 @@ impl Document {
 
             let mut reader = Reader::new(payload, 12);
             let mesh_count = reader.read_u32()? as usize;
-            // Minimum encoded size of an empty PolyMesh: 8 (next_id) + 5 * 4 (map counts) = 28 bytes.
-            reader.check_count(mesh_count, 28)?;
+            // Minimum encoded size of an empty PolyMesh:
+            // - v1: 8 (next_id) + 5 * 4 (map counts) = 28 bytes
+            // - v2: 1 (next_id) + 5 * 1 (varint map counts) = 6 bytes
+            let min_mesh_bytes = if version == VERSION_V1 { 28 } else { 6 };
+            reader.check_count(mesh_count, min_mesh_bytes)?;
             let mut pool = Vec::with_capacity(mesh_count);
             for _ in 0..mesh_count {
-                pool.push(decode_mesh(&mut reader)?);
+                let mesh = if version == VERSION_V1 {
+                    decode_mesh(&mut reader)?
+                } else {
+                    decode_mesh_v2(&mut reader)?
+                };
+                pool.push(mesh);
             }
 
             let metadata_len = reader.read_u32()? as usize;
@@ -862,37 +2099,18 @@ impl Document {
                 ));
             }
 
-            let meta: BinaryCheckpoint = serde_json::from_slice(metadata_bytes)?;
-            let content = unpack_content(meta.content, &pool)?;
-            let mut history = Vec::with_capacity(meta.history.len());
-            for entry in meta.history {
-                history.push(HistoryEntry(Arc::new(Entry {
-                    before: unpack_content(entry.before, &pool)?,
-                    after: unpack_content(entry.after, &pool)?,
-                    commands: entry.commands,
-                    receipt: entry.receipt,
-                    operation_version: entry.operation_version,
-                })));
-            }
-
-            let mut state = Checkpoint {
-                document_id: meta.document_id,
-                schema: meta.schema,
-                capabilities: meta.capabilities,
-                revision: meta.revision,
-                next_id: meta.next_id,
-                content,
-                history,
-                cursor: meta.cursor,
-                requests: meta.requests,
-                retired_requests: meta.retired_requests,
-                history_base_revision: meta.history_base_revision,
-                dimension_target: meta.dimension_target,
+            let mut content_pool_refs = vec![false; pool.len()];
+            let mut state = match version {
+                VERSION_V1 => decode_v1_checkpoint(metadata_bytes, &pool, &mut content_pool_refs)?,
+                VERSION => decode_v2_checkpoint(metadata_bytes, &pool, &mut content_pool_refs)?,
+                _ => unreachable!("version validated above"),
             };
             native::migrate_capabilities(&mut state)?;
-            for mesh in &pool {
-                mesh_model::validate(mesh).map_err(DocumentError::Model)?;
-                mesh_model::spatial::remember_validated_mesh(mesh);
+            for (mesh, &needs_validation) in pool.iter().zip(&content_pool_refs) {
+                if needs_validation {
+                    mesh_model::validate(mesh).map_err(DocumentError::Model)?;
+                    mesh_model::spatial::remember_validated_mesh(mesh);
+                }
             }
             drop(pool);
             let doc = Self {
@@ -946,7 +2164,7 @@ impl Document {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mesh_model::{Operation, OperationPlan, Primitive};
+    use mesh_model::{OperationPlan, Primitive};
 
     struct ReferenceExecutor;
     impl crate::Executor for ReferenceExecutor {
@@ -964,6 +2182,46 @@ mod tests {
             std::process::id(),
             NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed)
         ))
+    }
+
+    fn encode_v1_for_test(doc: &Document) -> Vec<u8> {
+        let mut pool = MeshPool::new();
+        let content = pack_content_v1_ref(&doc.state.content, &mut pool).unwrap();
+        let mut history = Vec::with_capacity(doc.state.history.len());
+        for entry in &doc.state.history {
+            history.push(BinaryEntryV1Ref {
+                before: pack_content_v1_ref(&entry.before, &mut pool).unwrap(),
+                after: pack_content_v1_ref(&entry.after, &mut pool).unwrap(),
+                commands: &entry.commands,
+                receipt: &entry.receipt,
+                operation_version: entry.operation_version,
+            });
+        }
+        let metadata = BinaryCheckpointV1Ref {
+            document_id: &doc.state.document_id,
+            schema: doc.state.schema,
+            capabilities: &doc.state.capabilities,
+            revision: doc.state.revision,
+            next_id: doc.state.next_id,
+            content,
+            history,
+            cursor: doc.state.cursor,
+            requests: &doc.state.requests,
+            retired_requests: &doc.state.retired_requests,
+            history_base_revision: doc.state.history_base_revision,
+            dimension_target: doc.state.dimension_target.as_ref(),
+        };
+        let metadata_json = serde_json::to_vec(&metadata).unwrap();
+        let mut out = Vec::new();
+        out.extend_from_slice(MAGIC);
+        push_u32(&mut out, VERSION_V1);
+        push_u32(&mut out, pool.len() as u32);
+        out.extend_from_slice(&pool.data);
+        push_u32(&mut out, metadata_json.len() as u32);
+        out.extend_from_slice(&metadata_json);
+        let checksum = fnv1a64_bytes(&out);
+        push_u64(&mut out, checksum);
+        out
     }
 
     #[test]
@@ -1259,14 +2517,16 @@ mod tests {
         let err = Document::from_binary(&bad_magic).err().unwrap().to_string();
         assert!(err.contains("magic"), "expected magic error, got: {err}");
 
-        // 4) Bad version
-        let mut bad_ver = valid.clone();
-        bad_ver[8..12].copy_from_slice(&2u32.to_le_bytes());
-        let err = Document::from_binary(&bad_ver).err().unwrap().to_string();
-        assert!(
-            err.contains("version"),
-            "expected version error, got: {err}"
-        );
+        // 4) Bad versions (0 and 3)
+        for bad in [0u32, 3u32] {
+            let mut bad_ver = valid.clone();
+            bad_ver[8..12].copy_from_slice(&bad.to_le_bytes());
+            let err = Document::from_binary(&bad_ver).err().unwrap().to_string();
+            assert!(
+                err.contains("version"),
+                "expected version error for {bad}, got: {err}"
+            );
+        }
 
         // 5) Truncated buffer (both shorter than header and mid-payload)
         assert!(Document::from_binary(&valid[..10]).is_err());
@@ -1276,5 +2536,197 @@ mod tests {
         // 6) Oversized rejection on load_binary (directory is not a regular file)
         let dir_err = Document::load_binary(std::env::temp_dir()).err().unwrap();
         assert!(dir_err.to_string().contains("regular file"));
+    }
+
+    #[test]
+    fn binary_checkpoint_decodes_legacy_v1_format_identically() {
+        let mut exec = ReferenceExecutor;
+
+        let mut cyl_doc = Document::new(PolyMesh::default()).unwrap();
+        cyl_doc
+            .apply(
+                "cyl",
+                vec![Operation::Primitive(Primitive::Cylinder {
+                    radius: 0.5,
+                    height: 2.0,
+                    segments: 12,
+                })],
+                &mut exec,
+            )
+            .unwrap();
+        let cyl_mesh = cyl_doc.mesh().clone();
+
+        let mut doc = Document::new(PolyMesh::default()).unwrap();
+        doc.apply(
+            "req-box",
+            vec![Operation::Primitive(Primitive::Box {
+                size: [3.0, 3.0, 1.0],
+            })],
+            &mut exec,
+        )
+        .unwrap();
+        doc.apply_commands(
+            "req-diff",
+            vec![Command::Operation {
+                operation: Operation::BooleanSolid {
+                    kind: BooleanKind::Difference,
+                    operand: Box::new(cyl_mesh),
+                    operand_roles: BTreeMap::new(),
+                },
+                output_prefix: None,
+            }],
+            &mut exec,
+        )
+        .unwrap();
+
+        let v1_bytes = encode_v1_for_test(&doc);
+        assert_eq!(u32_le(&v1_bytes[8..12]), VERSION_V1);
+
+        let loaded_v1 = Document::from_binary(&v1_bytes).unwrap();
+        assert!(loaded_v1.state == doc.state);
+        assert_eq!(
+            loaded_v1.to_compact_json().unwrap(),
+            doc.to_compact_json().unwrap()
+        );
+
+        let (v2_bytes, _) = doc.to_binary().unwrap();
+        assert_eq!(u32_le(&v2_bytes[8..12]), VERSION);
+        assert!(
+            v2_bytes.len() < v1_bytes.len(),
+            "expected v2 ({} bytes) to be smaller than v1 ({} bytes)",
+            v2_bytes.len(),
+            v1_bytes.len()
+        );
+    }
+
+    #[test]
+    fn binary_v2_interns_boolean_operands_and_deduplicates_requests() {
+        let mut exec = ReferenceExecutor;
+
+        // Build operand 1: 24-segment cylinder along Z cleanly piercing the base box.
+        let mut cyl_doc = Document::new(PolyMesh::default()).unwrap();
+        cyl_doc
+            .apply(
+                "build-cyl",
+                vec![Operation::Primitive(Primitive::Cylinder {
+                    radius: 0.75,
+                    height: 2.0,
+                    segments: 24,
+                })],
+                &mut exec,
+            )
+            .unwrap();
+        let cyl_mesh = cyl_doc.mesh().clone();
+        let cyl_faces: Vec<FaceId> = cyl_mesh.faces.keys().copied().collect();
+
+        // Build operand 2: offset box overlapping the base box away from the central bore.
+        let mut box2_doc = Document::new(PolyMesh::default()).unwrap();
+        box2_doc
+            .apply(
+                "build-box2",
+                vec![Operation::Primitive(Primitive::Box {
+                    size: [1.2, 1.2, 2.0],
+                })],
+                &mut exec,
+            )
+            .unwrap();
+        let box2_verts: Vec<VertexId> = box2_doc.mesh().vertices.keys().copied().collect();
+        box2_doc
+            .apply(
+                "move-box2",
+                vec![Operation::Transform {
+                    vertices: box2_verts,
+                    matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                    offset: [1.8, 0.0, 0.0],
+                }],
+                &mut exec,
+            )
+            .unwrap();
+        let box2_mesh = box2_doc.mesh().clone();
+
+        // Multi-step BooleanSolid workflow: box -> minus 24-seg cylinder -> union second box.
+        let mut doc = Document::new(PolyMesh::default()).unwrap();
+        doc.apply(
+            "req-base-box",
+            vec![Operation::Primitive(Primitive::Box {
+                size: [4.0, 4.0, 1.0],
+            })],
+            &mut exec,
+        )
+        .unwrap();
+        doc.apply_commands(
+            "req-diff-cyl",
+            vec![Command::Operation {
+                operation: Operation::BooleanSolid {
+                    kind: BooleanKind::Difference,
+                    operand: Box::new(cyl_mesh),
+                    operand_roles: BTreeMap::from([("bore".into(), cyl_faces)]),
+                },
+                output_prefix: Some("bore_cut".into()),
+            }],
+            &mut exec,
+        )
+        .unwrap();
+        doc.apply_commands(
+            "req-union-box",
+            vec![Command::Operation {
+                operation: Operation::BooleanSolid {
+                    kind: BooleanKind::Union,
+                    operand: Box::new(box2_mesh),
+                    operand_roles: BTreeMap::new(),
+                },
+                output_prefix: None,
+            }],
+            &mut exec,
+        )
+        .unwrap();
+
+        let (bin, report) = doc.to_binary().unwrap();
+        assert_eq!(u32_le(&bin[8..12]), VERSION);
+        assert_eq!(report.bytes, bin.len() as u64);
+        // 6 unique meshes: empty, base box, 24-seg cylinder operand, holed box,
+        // second box operand, and final unioned solid.
+        assert_eq!(report.unique_meshes, 6);
+
+        let compact_json = doc.to_compact_json().unwrap();
+        assert!(
+            bin.len() * 5 < compact_json.len(),
+            "expected v2 binary ({} bytes) to be at least 5x smaller than compact JSON ({} bytes)",
+            bin.len(),
+            compact_json.len()
+        );
+
+        let reopened = Document::from_binary(&bin).unwrap();
+        assert_eq!(reopened.content(), doc.content());
+        assert!(reopened.state.history == doc.state.history);
+        assert_eq!(reopened.state.requests, doc.state.requests);
+        assert_eq!(reopened.next_id(), doc.next_id());
+        assert_eq!(reopened.revision(), doc.revision());
+        assert!(reopened.state == doc.state);
+        assert_eq!(reopened.to_compact_json().unwrap(), compact_json);
+
+        // Also verify undo + branch (retained BooleanSolid request no longer in history).
+        doc.undo().unwrap();
+        let first_face = *doc.mesh().faces.keys().next().unwrap();
+        doc.apply_commands(
+            "req-branch-mat",
+            vec![Command::Operation {
+                operation: Operation::SetMaterial {
+                    faces: vec![first_face],
+                    material: 2,
+                },
+                output_prefix: None,
+            }],
+            &mut exec,
+        )
+        .unwrap();
+        assert!(doc.state.requests.len() > doc.state.history.len());
+        let (branched_bin, _) = doc.to_binary().unwrap();
+        let reopened_branched = Document::from_binary(&branched_bin).unwrap();
+        assert!(reopened_branched.state == doc.state);
+        assert_eq!(
+            reopened_branched.to_compact_json().unwrap(),
+            doc.to_compact_json().unwrap()
+        );
     }
 }

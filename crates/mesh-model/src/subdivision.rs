@@ -4,7 +4,7 @@
 //! executor constructs these recipes; no execution backend fallback is involved.
 use super::*;
 use crate::fast_hash::{self, FastHashMap};
-use crate::repetition::{RepeatOutput, complete_selection};
+use crate::repetition::RepeatOutput;
 
 #[inline]
 fn pack_edge(a: u32, b: u32) -> u64 {
@@ -91,6 +91,8 @@ impl DenseWeightAcc {
 fn recipe_dense(
     positions: &[[f32; 3]],
     tolerance: f64,
+    scale_limit: f64,
+    all_within_scale: bool,
     id: VertexId,
     weights: &[(u32, f64)],
 ) -> Result<PositionRecipe, ModelError> {
@@ -99,23 +101,32 @@ fn recipe_dense(
             "subdivision affine stencil exceeds 64 source vertices",
         ));
     }
-    if weights.iter().any(|&(vi, _)| {
-        positions[vi as usize]
-            .iter()
-            .any(|x| f64::from(*x).abs() > tolerance * 1e13)
-    }) {
+    if !all_within_scale
+        && weights.iter().any(|&(vi, _)| {
+            positions[vi as usize]
+                .iter()
+                .any(|x| f64::from(*x).abs() > scale_limit)
+        })
+    {
         return Err(unsupported(
             "subdivision coordinate/edge scale exceeds numeric audit range 1e8",
         ));
     }
     let anchor = positions[weights[0].0 as usize];
+    let b0 = f64::from(anchor[0]);
+    let b1 = f64::from(anchor[1]);
+    let b2 = f64::from(anchor[2]);
+    let mut s0 = 0.0f64;
+    let mut s1 = 0.0f64;
+    let mut s2 = 0.0f64;
+    for &(vi, w) in weights {
+        let p = positions[vi as usize];
+        s0 += w * (f64::from(p[0]) - b0);
+        s1 += w * (f64::from(p[1]) - b1);
+        s2 += w * (f64::from(p[2]) - b2);
+    }
     let mut offset = [0f32; 3];
-    for (k, &base) in anchor.iter().enumerate() {
-        let expected = f64::from(base)
-            + weights
-                .iter()
-                .map(|&(vi, w)| w * (f64::from(positions[vi as usize][k]) - f64::from(base)))
-                .sum::<f64>();
+    for (k, expected) in [b0 + s0, b1 + s1, b2 + s2].into_iter().enumerate() {
         // Absolute f32 weighted sums compound rounding over a high-valence
         // stencil, even when the true target is representable within the
         // unchanged source-edge tolerance. Round the anchored f64 target once.
@@ -164,18 +175,26 @@ fn child_diagonal(
     child_diagonal_positions(points)
 }
 
+struct SmoothTopology<'a> {
+    ve_offsets: &'a [u32],
+    ve_flat: &'a [[u32; 2]],
+    vf_offsets: &'a [u32],
+    vf_flat: &'a [u32],
+    face_sorted_offsets: &'a [u32],
+    face_sorted_flat: &'a [u32],
+    face_inv_len: &'a [f64],
+}
+
 fn smooth_weights_dense(
     vi: u32,
-    vertex_edges: &[Vec<[u32; 2]>],
-    vertex_faces: &[Vec<u32>],
-    face_sorted_verts: &[Vec<u32>],
-    face_inv_len: &[f64],
+    topo: &SmoothTopology<'_>,
     acc: &mut DenseWeightAcc,
     out: &mut Vec<(u32, f64)>,
 ) -> Result<(), ModelError> {
-    let edges = &vertex_edges[vi as usize];
+    let idx = vi as usize;
+    let edges = &topo.ve_flat[topo.ve_offsets[idx] as usize..topo.ve_offsets[idx + 1] as usize];
     let n = edges.len();
-    let incident = &vertex_faces[vi as usize];
+    let incident = &topo.vf_flat[topo.vf_offsets[idx] as usize..topo.vf_offsets[idx + 1] as usize];
     if n < 3 || incident.len() != n {
         return Err(unsupported(
             "subdivision smooth vertex requires a complete interior fan",
@@ -184,9 +203,12 @@ fn smooth_weights_dense(
     acc.clear();
     let inv_n2 = 1. / (n * n) as f64;
     for &fi in incident {
+        let fi_usize = fi as usize;
+        let f_start = topo.face_sorted_offsets[fi_usize] as usize;
+        let f_end = topo.face_sorted_offsets[fi_usize + 1] as usize;
         acc.add_face_weight(
-            &face_sorted_verts[fi as usize],
-            face_inv_len[fi as usize],
+            &topo.face_sorted_flat[f_start..f_end],
+            topo.face_inv_len[fi_usize],
             inv_n2,
         );
     }
@@ -234,32 +256,61 @@ fn apply_impl(
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<RepeatOutput, ModelError> {
-    let (selected, vertices) = complete_selection(source, faces)?;
+    let mut selected_set = fast_hash::set_with_capacity(faces.len());
+    let mut sel_faces = Vec::with_capacity(faces.len());
+    for &fid in faces {
+        if !selected_set.insert(fid) || !source.faces.contains_key(&fid) {
+            return Err(invalid(
+                "operation requires unique existing faces of complete components",
+            ));
+        }
+        sel_faces.push(fid);
+    }
+    if sel_faces.is_empty() {
+        return Err(invalid(
+            "operation requires unique existing faces of complete components",
+        ));
+    }
+    sel_faces.sort_unstable();
+    let full_mesh = sel_faces.len() == source.faces.len();
+
+    let f_count = sel_faces.len();
+    let mut sel_face_refs: Vec<&PolyFace> = Vec::with_capacity(f_count);
+    let mut corners = 0usize;
+    let mut vertex_set = fast_hash::set_with_capacity(source.vertices.len());
+    let mut sel_verts = Vec::with_capacity(source.vertices.len());
+    for &fid in &sel_faces {
+        let f = &source.faces[&fid];
+        corners += f.vertices.len();
+        sel_face_refs.push(f);
+        for &v in &f.vertices {
+            if vertex_set.insert(v) {
+                sel_verts.push(v);
+            }
+        }
+    }
+    if !full_mesh
+        && source.faces.iter().any(|(id, f)| {
+            !selected_set.contains(id) && f.vertices.iter().any(|v| vertex_set.contains(v))
+        })
+    {
+        return Err(unsupported(
+            "operation selection must contain complete vertex-connected components",
+        ));
+    }
+    sel_verts.sort_unstable();
 
     // Build contiguous dense tables in ascending VertexId / FaceId order so all
     // hot-loop stencil math, adjacency, and edge indexing avoid BTreeMap probes.
-    let v_count = vertices.len();
-    let f_count = selected.len();
-    let mut sel_verts = Vec::with_capacity(v_count);
+    let v_count = sel_verts.len();
     let mut sel_positions = Vec::with_capacity(v_count);
     let mut vert_to_dense = fast_hash::map_with_capacity(v_count);
-    for (idx, vid) in vertices.into_iter().enumerate() {
-        sel_verts.push(vid);
+    for (idx, &vid) in sel_verts.iter().enumerate() {
         sel_positions.push(source.vertices[&vid]);
         vert_to_dense.insert(vid, idx as u32);
     }
 
-    let mut sel_faces = Vec::with_capacity(f_count);
-    let mut sel_face_refs = Vec::with_capacity(f_count);
-    let mut corners = 0usize;
-    for fid in selected {
-        let f = &source.faces[&fid];
-        corners += f.vertices.len();
-        sel_faces.push(fid);
-        sel_face_refs.push(f);
-    }
-
-    let mut min_edge_len = f64::INFINITY;
+    let mut min_edge_len_sq = f64::INFINITY;
     let mut edge_lookup: FastHashMap<u64, &PolyEdge> =
         fast_hash::map_with_capacity(source.edges.len());
     for e in source.edges.values() {
@@ -268,23 +319,32 @@ fn apply_impl(
             vert_to_dense.get(&e.vertices[1]),
         ) {
             let d = sub(sel_positions[ia as usize], sel_positions[ib as usize]);
-            min_edge_len = min_edge_len.min(dot(d, d).sqrt());
+            min_edge_len_sq = min_edge_len_sq.min(dot(d, d));
             edge_lookup.insert(pack_edge(ia, ib), e);
         }
     }
-    let tolerance = min_edge_len * 1e-5;
+    let tolerance = min_edge_len_sq.sqrt() * 1e-5;
+    let scale_limit = tolerance * 1e13;
+    let all_within_scale = sel_positions
+        .iter()
+        .all(|p| p.iter().all(|x| f64::from(*x).abs() <= scale_limit));
 
     if source.faces.len() + corners > 100000 || source.vertices.len() + corners + f_count > 100000 {
         return Err(unsupported("subdivision exceeds mesh capacity"));
     }
 
     let mut half_edges: Vec<(u64, u32)> = Vec::with_capacity(corners);
-    let mut face_dense_verts: Vec<Vec<u32>> = Vec::with_capacity(f_count);
-    let mut face_sorted_verts: Vec<Vec<u32>> = Vec::with_capacity(f_count);
+    let mut face_dense_flat: Vec<u32> = Vec::with_capacity(corners);
+    let mut face_offsets: Vec<u32> = Vec::with_capacity(f_count + 1);
+    face_offsets.push(0);
+    let mut face_sorted_flat: Vec<u32> = Vec::with_capacity(corners);
+    let mut face_sorted_offsets: Vec<u32> = Vec::with_capacity(f_count + 1);
+    face_sorted_offsets.push(0);
     let mut face_inv_len: Vec<f64> = Vec::with_capacity(f_count);
     let mut face_points: Vec<VertexId> = Vec::with_capacity(f_count);
     let mut face_points_pos: Vec<[f32; 3]> = Vec::with_capacity(f_count);
-    let mut vertex_faces: Vec<Vec<u32>> = vec![Vec::new(); v_count];
+    let mut vf_deg: Vec<u32> = vec![0; v_count];
+    let mut sorted_buf: Vec<u32> = Vec::with_capacity(64);
     let mut weight_buf: Vec<(u32, f64)> = Vec::with_capacity(64);
 
     for (fi, &f) in sel_face_refs.iter().enumerate() {
@@ -294,7 +354,10 @@ fn apply_impl(
             ));
         }
         let fi_u32 = fi as u32;
-        let dense_verts: Vec<u32> = f.vertices.iter().map(|v| vert_to_dense[v]).collect();
+        let dense_start = face_dense_flat.len();
+        face_dense_flat.extend(f.vertices.iter().map(|v| vert_to_dense[v]));
+        let dense_verts = &face_dense_flat[dense_start..];
+        face_offsets.push(face_dense_flat.len() as u32);
         if f.hole_names.is_empty() && (3..=64).contains(&dense_verts.len()) {
             let n = dense_verts.len();
             for k in 0..n {
@@ -307,43 +370,94 @@ fn apply_impl(
             })?;
         }
 
-        let mut sorted = dense_verts.clone();
-        sorted.sort_unstable();
-        sorted.dedup();
-        for &vi in &sorted {
-            vertex_faces[vi as usize].push(fi_u32);
+        sorted_buf.clear();
+        sorted_buf.extend_from_slice(dense_verts);
+        sorted_buf.sort_unstable();
+        sorted_buf.dedup();
+        for &vi in &sorted_buf {
+            vf_deg[vi as usize] += 1;
         }
+        face_sorted_flat.extend_from_slice(&sorted_buf);
+        face_sorted_offsets.push(face_sorted_flat.len() as u32);
+
         let inv_len = 1. / f.vertices.len() as f64;
         weight_buf.clear();
-        weight_buf.extend(sorted.iter().map(|&vi| (vi, inv_len)));
+        weight_buf.extend(sorted_buf.iter().map(|&vi| (vi, inv_len)));
 
         let id = add_vertex(out, [0.; 3])?;
-        let rec = recipe_dense(&sel_positions, tolerance, id, &weight_buf)?;
+        let rec = recipe_dense(
+            &sel_positions,
+            tolerance,
+            scale_limit,
+            all_within_scale,
+            id,
+            &weight_buf,
+        )?;
         face_points_pos.push(rec.offset);
         recipes.insert(id, rec);
         face_points.push(id);
-        face_dense_verts.push(dense_verts);
-        face_sorted_verts.push(sorted);
         face_inv_len.push(inv_len);
+    }
+
+    let mut vf_offsets = Vec::with_capacity(v_count + 1);
+    let mut vf_total = 0u32;
+    for &d in &vf_deg {
+        vf_offsets.push(vf_total);
+        vf_total += d;
+    }
+    vf_offsets.push(vf_total);
+    let mut vf_cursor = vf_offsets[..v_count].to_vec();
+    let mut vf_flat = vec![0u32; vf_total as usize];
+    for (fi, window) in face_sorted_offsets.windows(2).enumerate() {
+        for &vi in &face_sorted_flat[window[0] as usize..window[1] as usize] {
+            let pos = vf_cursor[vi as usize] as usize;
+            vf_flat[pos] = fi as u32;
+            vf_cursor[vi as usize] += 1;
+        }
     }
 
     // Sorting `(packed_edge, fi)` yields edges in exact ascending `[VertexId; 2]`
     // order with incident faces in exact ascending `FaceId` order.
     half_edges.sort_unstable();
 
+    let mut ve_deg = vec![0u32; v_count];
+    let mut unique_edges = 0usize;
+    {
+        let mut i = 0usize;
+        while i < half_edges.len() {
+            let packed = half_edges[i].0;
+            let pair = unpack_edge(packed);
+            ve_deg[pair[0] as usize] += 1;
+            ve_deg[pair[1] as usize] += 1;
+            unique_edges += 1;
+            i += 1;
+            while i < half_edges.len() && half_edges[i].0 == packed {
+                i += 1;
+            }
+        }
+    }
+    let mut ve_offsets = Vec::with_capacity(v_count + 1);
+    let mut ve_total = 0u32;
+    for &d in &ve_deg {
+        ve_offsets.push(ve_total);
+        ve_total += d;
+    }
+    ve_offsets.push(ve_total);
+    let mut ve_cursor = ve_offsets[..v_count].to_vec();
+    let mut ve_flat = vec![[0u32; 2]; ve_total as usize];
+    let mut sharp_flat: Vec<(u32, f64)> = if decay.is_some() {
+        vec![(0, 0.0); ve_total as usize]
+    } else {
+        Vec::new()
+    };
+    let mut hard_info: Vec<(u8, [u32; 2])> = if decay.is_none() {
+        vec![(0, [0, 0]); v_count]
+    } else {
+        Vec::new()
+    };
+
     let mut edge_points: FastHashMap<u64, (VertexId, [f32; 3])> =
-        fast_hash::map_with_capacity(half_edges.len() / 2 + 1);
-    let mut hard_neighbors: Vec<Vec<u32>> = if decay.is_none() {
-        vec![Vec::new(); v_count]
-    } else {
-        Vec::new()
-    };
-    let mut vertex_edges: Vec<Vec<[u32; 2]>> = vec![Vec::new(); v_count];
-    let mut sharp_neighbors: Vec<Vec<(u32, f64)>> = if decay.is_some() {
-        vec![Vec::new(); v_count]
-    } else {
-        Vec::new()
-    };
+        fast_hash::map_with_capacity(unique_edges);
     let mut attributes = BTreeMap::new();
     let mut acc_main = DenseWeightAcc::new(v_count);
     let mut acc_tmp = DenseWeightAcc::new(v_count);
@@ -372,117 +486,164 @@ fn apply_impl(
         };
         for (slot, &vi) in pair.iter().enumerate() {
             let other = pair[1 - slot];
-            vertex_edges[vi as usize].push(pair);
+            let pos = ve_cursor[vi as usize] as usize;
+            ve_flat[pos] = pair;
             if decay.is_some() {
-                sharp_neighbors[vi as usize].push((other, sharpness));
+                sharp_flat[pos] = (other, sharpness);
             } else if hard {
-                hard_neighbors[vi as usize].push(other);
+                let entry = &mut hard_info[vi as usize];
+                if entry.0 < 2 {
+                    entry.1[entry.0 as usize] = other;
+                }
+                entry.0 = entry.0.saturating_add(1);
             }
+            ve_cursor[vi as usize] += 1;
         }
 
-        acc_main.clear();
         if hard {
-            acc_main.add_edge_average(pair, 1.0);
+            weight_buf.clear();
+            weight_buf.push((pair[0], 0.5));
+            if pair[1] != pair[0] {
+                weight_buf.push((pair[1], 0.5));
+            }
         } else if adj_len == 2 {
+            acc_main.clear();
             acc_main.add_one(pair[0], 0.25);
             acc_main.add_one(pair[1], 0.25);
             for &(_, fi) in &half_edges[run_start..run_end] {
+                let fi_usize = fi as usize;
+                let f_start = face_sorted_offsets[fi_usize] as usize;
+                let f_end = face_sorted_offsets[fi_usize + 1] as usize;
                 acc_main.add_face_weight(
-                    &face_sorted_verts[fi as usize],
-                    face_inv_len[fi as usize],
+                    &face_sorted_flat[f_start..f_end],
+                    face_inv_len[fi_usize],
                     0.25,
                 );
+            }
+            acc_main.snapshot(&mut weight_buf);
+            if decay.is_some() && e.crease > 0.0 {
+                acc_tmp.clear();
+                acc_tmp.add_scaled(&weight_buf, 1. - f64::from(e.crease));
+                acc_tmp.add_edge_average(pair, f64::from(e.crease));
+                acc_tmp.snapshot(&mut weight_buf);
             }
         } else {
             return Err(unsupported("subdivision requires manifold edges"));
         }
-        acc_main.snapshot(&mut weight_buf);
-
-        if decay.is_some() && !hard {
-            acc_tmp.clear();
-            acc_tmp.add_scaled(&weight_buf, 1. - f64::from(e.crease));
-            acc_tmp.add_edge_average(pair, f64::from(e.crease));
-            acc_tmp.snapshot(&mut weight_buf);
-        }
 
         let id = add_vertex(out, [0.; 3])?;
-        let rec = recipe_dense(&sel_positions, tolerance, id, &weight_buf)?;
+        let rec = recipe_dense(
+            &sel_positions,
+            tolerance,
+            scale_limit,
+            all_within_scale,
+            id,
+            &weight_buf,
+        )?;
         let pos = rec.offset;
         recipes.insert(id, rec);
         edge_points.insert(packed, (id, pos));
         let child_crease = decay.map_or(e.crease, |d| (e.crease - d).max(0.));
-        for vi in pair {
-            attributes.insert(key([sel_verts[vi as usize], id]), (e.seam, child_crease));
+        // Child edges reference freshly allocated edge-point vertices, so
+        // rebuild_edges always initializes them to (seam=false, crease=0.0).
+        if e.seam || child_crease != 0.0 {
+            for vi in pair {
+                attributes.insert(key([sel_verts[vi as usize], id]), (e.seam, child_crease));
+            }
         }
         run_start = run_end;
     }
 
+    let smooth_topo = SmoothTopology {
+        ve_offsets: &ve_offsets,
+        ve_flat: &ve_flat,
+        vf_offsets: &vf_offsets,
+        vf_flat: &vf_flat,
+        face_sorted_offsets: &face_sorted_offsets,
+        face_sorted_flat: &face_sorted_flat,
+        face_inv_len: &face_inv_len,
+    };
     let mut vertex_new_pos: Vec<[f32; 3]> = Vec::with_capacity(v_count);
     for (vi_usize, &v) in sel_verts.iter().enumerate() {
         let vi = vi_usize as u32;
         if decay.is_some() {
-            let neighbors = &mut sharp_neighbors[vi_usize];
-            neighbors.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            let e_start = ve_offsets[vi_usize] as usize;
+            let e_end = ve_offsets[vi_usize + 1] as usize;
+            let neighbors = &mut sharp_flat[e_start..e_end];
+            neighbors.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
             let second = neighbors.get(1).map_or(0., |p| p.1);
             let third = neighbors.get(2).map_or(0., |p| p.1);
-            acc_main.clear();
-            if second < 1. {
-                smooth_weights_dense(
-                    vi,
-                    &vertex_edges,
-                    &vertex_faces,
-                    &face_sorted_verts,
-                    &face_inv_len,
-                    &mut acc_tmp,
-                    &mut tmp_buf,
-                )?;
-                acc_main.add_scaled(&tmp_buf, 1. - second);
-            }
-            if second > third {
-                let blend = second - third;
-                acc_main.add_one(vi, 0.75 * blend);
-                for &(n, _) in neighbors.iter().take(2) {
-                    acc_main.add_one(n, 0.125 * blend);
-                }
-            }
-            if third > 0. {
-                acc_main.add_one(vi, third);
-            }
-            acc_main.snapshot(&mut weight_buf);
-        } else {
-            let hard = hard_neighbors[vi_usize].as_slice();
-            if hard.len() >= 3 {
-                weight_buf.clear();
-                weight_buf.push((vi, 1.0));
-            } else if hard.len() == 2 {
+            if second == 0. {
+                smooth_weights_dense(vi, &smooth_topo, &mut acc_main, &mut weight_buf)?;
+            } else {
                 acc_main.clear();
-                acc_main.add_one(vi, 0.75);
-                for &n in hard {
-                    acc_main.add_one(n, 0.125);
+                if second < 1. {
+                    smooth_weights_dense(vi, &smooth_topo, &mut acc_tmp, &mut tmp_buf)?;
+                    acc_main.add_scaled(&tmp_buf, 1. - second);
+                }
+                if second > third {
+                    let blend = second - third;
+                    acc_main.add_one(vi, 0.75 * blend);
+                    for &(n, _) in neighbors.iter().take(2) {
+                        acc_main.add_one(n, 0.125 * blend);
+                    }
+                }
+                if third > 0. {
+                    acc_main.add_one(vi, third);
                 }
                 acc_main.snapshot(&mut weight_buf);
+            }
+        } else {
+            let (hard_count, hard_pair) = hard_info[vi_usize];
+            if hard_count >= 3 {
+                weight_buf.clear();
+                weight_buf.push((vi, 1.0));
+            } else if hard_count == 2 {
+                weight_buf.clear();
+                weight_buf.push((vi, 0.75));
+                weight_buf.push((hard_pair[0], 0.125));
+                weight_buf.push((hard_pair[1], 0.125));
+                weight_buf.sort_unstable_by_key(|&(idx, _)| idx);
             } else {
-                smooth_weights_dense(
-                    vi,
-                    &vertex_edges,
-                    &vertex_faces,
-                    &face_sorted_verts,
-                    &face_inv_len,
-                    &mut acc_main,
-                    &mut weight_buf,
-                )?;
+                smooth_weights_dense(vi, &smooth_topo, &mut acc_main, &mut weight_buf)?;
             }
         }
-        let rec = recipe_dense(&sel_positions, tolerance, v, &weight_buf)?;
+        let rec = recipe_dense(
+            &sel_positions,
+            tolerance,
+            scale_limit,
+            all_within_scale,
+            v,
+            &weight_buf,
+        )?;
         vertex_new_pos.push(rec.offset);
         recipes.insert(v, rec);
     }
 
     let source_has_game_attrs = !source.game_attributes.is_empty();
+    if full_mesh {
+        out.faces.clear();
+        if source_has_game_attrs {
+            out.game_attributes.uv1.clear();
+            out.game_attributes.colors.clear();
+        }
+    } else {
+        for &fid in &sel_faces {
+            out.faces.remove(&fid);
+            if source_has_game_attrs {
+                out.game_attributes.uv1.remove(&fid);
+                out.game_attributes.colors.remove(&fid);
+            }
+        }
+    }
+
     let mut generated = Vec::with_capacity(corners);
+    let mut face_edge_pts: Vec<(VertexId, [f32; 3])> = Vec::with_capacity(64);
+    let mut face_edge_mids: Vec<[f32; 2]> = Vec::with_capacity(64);
     for (fi, (&fid, &f)) in sel_faces.iter().zip(&sel_face_refs).enumerate() {
         let n = f.vertices.len();
-        let dense_verts = &face_dense_verts[fi];
+        let dense_verts =
+            &face_dense_flat[face_offsets[fi] as usize..face_offsets[fi + 1] as usize];
         let face_pt_id = face_points[fi];
         let face_pt_pos = face_points_pos[fi];
         let center = std::array::from_fn(|k| {
@@ -496,36 +657,45 @@ fn apply_impl(
         } else {
             Vec::new()
         };
+        face_edge_pts.clear();
+        face_edge_mids.clear();
         for i in 0..n {
-            let previous = (i + n - 1) % n;
-            let next = (i + 1) % n;
-            let midpoint = |a: usize, b: usize| {
-                std::array::from_fn(|k| {
-                    ((f64::from(f.corner_uvs[a][k]) + f64::from(f.corner_uvs[b][k])) * 0.5) as f32
-                })
-            };
+            let next = if i + 1 == n { 0 } else { i + 1 };
+            face_edge_pts.push(edge_points[&pack_edge(dense_verts[i], dense_verts[next])]);
+            face_edge_mids.push(std::array::from_fn(|k| {
+                ((f64::from(f.corner_uvs[i][k]) + f64::from(f.corner_uvs[next][k])) * 0.5) as f32
+            }));
+        }
+        for i in 0..n {
+            let previous = if i == 0 { n - 1 } else { i - 1 };
+            let next = if i + 1 == n { 0 } else { i + 1 };
             let vi = dense_verts[i];
-            let (e_next_id, e_next_pos) = edge_points[&pack_edge(vi, dense_verts[next])];
-            let (e_prev_id, e_prev_pos) = edge_points[&pack_edge(dense_verts[previous], vi)];
-            let id = add_face(
-                out,
-                vec![f.vertices[i], e_next_id, face_pt_id, e_prev_id],
-                vec![
-                    f.corner_uvs[i],
-                    midpoint(i, next),
-                    center,
-                    midpoint(previous, i),
-                ],
-                f.material,
-            )?;
-            let face = out.faces.get_mut(&id).unwrap();
-            face.shading = f.shading;
-            face.quad_diagonal = Some(child_diagonal_positions([
+            let (e_next_id, e_next_pos) = face_edge_pts[i];
+            let (e_prev_id, e_prev_pos) = face_edge_pts[previous];
+            let diag = child_diagonal_positions([
                 vertex_new_pos[vi as usize],
                 e_next_pos,
                 face_pt_pos,
                 e_prev_pos,
-            ])?);
+            ])?;
+            let id = FaceId(alloc(out)?);
+            out.faces.insert(
+                id,
+                PolyFace {
+                    quad_diagonal: Some(diag),
+                    shading: f.shading,
+                    vertices: vec![f.vertices[i], e_next_id, face_pt_id, e_prev_id],
+                    corner_uvs: vec![
+                        f.corner_uvs[i],
+                        face_edge_mids[i],
+                        center,
+                        face_edge_mids[previous],
+                    ],
+                    material: f.material,
+                    hole_starts: vec![],
+                    hole_names: vec![],
+                },
+            );
             if has_game_attrs {
                 let weights = [
                     vec![(i, 1.)],
@@ -537,11 +707,6 @@ fn apply_impl(
             }
             provenance.insert(id, vec![fid]);
             generated.push(id);
-        }
-        out.faces.remove(&fid);
-        if has_game_attrs {
-            out.game_attributes.uv1.remove(&fid);
-            out.game_attributes.colors.remove(&fid);
         }
     }
     Ok(RepeatOutput {
