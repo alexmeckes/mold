@@ -1,0 +1,96 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geometry-kernel"
+version = "0.1.0"
+description = "Standard-library Python SDK for the mesh-cli geometry kernel"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT OR Apache-2.0" }
+dependencies = []
+
+[project.optional-dependencies]
+visual = ["numpy>=1.24", "Pillow>=10.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+geometry-sdk = "geometry_kernel.__main__:main"
+
+[tool.setuptools]
+packages = ["geometry_kernel"]
+py-modules = [
+    "mesh",
+    "mesh_advice",
+    "mesh_assembly_author",
+    "mesh_attribute_preservation",
+    "mesh_author",
+    "mesh_box_check",
+    "mesh_box_face_edit",
+    "mesh_box_material",
+    "mesh_boxes",
+    "mesh_cage_edit",
+    "mesh_cage_policy",
+    "mesh_cells",
+    "mesh_convex_solid",
+    "mesh_delivery",
+    "mesh_dimension_edit",
+    "mesh_dimension_policy",
+    "mesh_drawing",
+    "mesh_edit_files",
+    "mesh_edit_info",
+    "mesh_editable",
+    "mesh_export_checks",
+    "mesh_field",
+    "mesh_field_check",
+    "mesh_glb_check",
+    "mesh_grid_solid",
+    "mesh_handoff",
+    "mesh_indexed",
+    "mesh_indexed_author",
+    "mesh_intent",
+    "mesh_kernel",
+    "mesh_layout",
+    "mesh_material_intervals",
+    "mesh_measure",
+    "mesh_moves",
+    "mesh_native_io",
+    "mesh_obj_check",
+    "mesh_outline",
+    "mesh_output",
+    "mesh_panel_check",
+    "mesh_parameter_guard",
+    "mesh_plane_profile_edit",
+    "mesh_plane_profile_policy",
+    "mesh_polygon",
+    "mesh_prism_edit",
+    "mesh_profile",
+    "mesh_profile_check",
+    "mesh_program",
+    "mesh_quality",
+    "mesh_quality_lod",
+    "mesh_receipt",
+    "mesh_rectangular_sections_policy",
+    "mesh_relief_edit",
+    "mesh_relief_policy",
+    "mesh_revision_compare",
+    "mesh_rust_checks",
+    "mesh_section_edit",
+    "mesh_sections",
+    "mesh_solid",
+    "mesh_solid_cli",
+    "mesh_solid_policy",
+    "mesh_source_edit",
+    "mesh_surface",
+    "mesh_surface_cli",
+    "mesh_surface_edit",
+    "mesh_surface_plan",
+    "mesh_triangle_contacts",
+    "mesh_triangle_quality",
+    "mesh_uv_quality",
+    "mesh_visual_review",
+]
+
+[tool.setuptools.package-data]
+geometry_kernel = ["py.typed"]

@@ -1,2 +1,11 @@
-# Preserve raw verification logs, including the test runner's trailing blank line.
-artifacts/**/*.log whitespace=-blank-at-eof
+# Mark test fixtures and benchmark evidence as generated so Linguist reports Rust accurately.
+artifacts/** linguist-generated=true
+benchmarks/** linguist-generated=true
+*.html linguist-generated=true
+
+# Binary fixture archives and 3D assets.
+*.glb binary
+*.gz binary
+
+*.json text eol=lf
+*.jsonl text eol=lf

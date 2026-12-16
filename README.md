@@ -62,6 +62,30 @@ cargo build --locked --release -p mesh-cli
 target/release/mesh-cli run --reference < docs/examples/modeling.jsonl
 ```
 
+### Native MCP server & Python SDK
+
+For direct LLM / agent integration, `mesh-cli mcp` starts a zero-dependency stdio JSON-RPC 2.0
+MCP server exposing 16 curated tools (`discover_operations`, `describe_tool_contract`,
+`inspect_scene`, `measure_geometry`, `check_quality`, `build_primitive`, `apply_operations`,
+`prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo`, `define_or_edit_program`,
+`manage_asset_or_precise`, `render_preview` with pure-Rust PNG snapshots and 2×2 quad sheets,
+`export_mesh`, and `kernel_raw`) plus 5 live session resources:
+
+```sh
+target/release/mesh-cli mcp --reference
+```
+
+For Python workflows, install the packaged SDK (zero core third-party dependencies):
+
+```sh
+pip install -e sdk/python
+```
+
+Use `import geometry_kernel` for the curated namespace (`transport`, `modeling`, `edits`,
+`checks`, `drawings`, `review`), or `import mesh` for backward-compatible flat imports.
+Query `{"command":"capabilities","detail":"core_v2"}` for the 37-operation canonical core
+vocabulary and domain-pack index.
+
 `run` consumes one JSON request per line and returns one JSON response per line.
 `--reference` explicitly chooses CPU diagnostic execution. Without it, commands use
 GPU execution and require a compatible compute adapter. Retained GPU checks use

@@ -24,9 +24,10 @@
   adds CPU tests and `gpu` adds the workspace/GPU suite. Docs-only changes need
   link/example checks, not the full GPU suite. Report checks actually run, their
   executor, and unavailable GPU checks accurately.
-- Preserve checked-in `artifacts/` and `benchmarks/`: they include evidence and fixtures.
+- Keep `artifacts/` and `benchmarks/` slim: only commit fixtures referenced by automated
+  tests (the repository retains those fixtures and ignores generated HTML/logs/visual outputs).
   Write disposable output to a fresh directory under ignored `artifacts/local/`.
-  Never rerun recorded drivers over retained evidence or infer new performance claims.
+  Never infer performance claims without paired, unchanged-policy benchmarks (`scripts/benchmark_kernel_v2.py`).
 
 ## Parallel work
 

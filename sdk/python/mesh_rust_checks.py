@@ -1,8 +1,8 @@
 """Transport for Rust geometry diagnostics; no Python numerical fallback.
 
 An active Client supplies its pinned executable/session. Standalone callers may
-set MESH_GEOMETRY_BINARY (or MESH_TEST_BINARY in tests); repository and packaged
-SDK layouts also locate their adjacent release executable.
+set MESH_GEOMETRY_BINARY, MESH_CLI, or MESH_TEST_BINARY; repository and packaged
+SDK layouts also locate their adjacent release executable or fall back to PATH.
 """
 from contextvars import ContextVar
 import json
@@ -18,15 +18,33 @@ MAX_INPUT_BYTES = 64 * 1024 * 1024
 def _binary(client=None):
     if client is not None:
         return client.binary
-    configured = os.environ.get("MESH_GEOMETRY_BINARY") or os.environ.get("MESH_TEST_BINARY")
+    configured = (
+        os.environ.get("MESH_GEOMETRY_BINARY")
+        or os.environ.get("MESH_CLI")
+        or os.environ.get("MESH_TEST_BINARY")
+    )
     if configured:
-        return str(Path(shutil.which(configured) or configured).resolve())
+        candidate = Path(shutil.which(configured) or configured)
+        if os.name == "nt" and not candidate.is_file() and not candidate.suffix:
+            exe = candidate.with_suffix(".exe")
+            if exe.is_file():
+                candidate = exe
+        return str(candidate.resolve())
+    names = ("mesh-cli.exe", "mesh-cli") if os.name == "nt" else ("mesh-cli",)
     here = Path(__file__).resolve()
-    for path in (here.parent / "mesh-cli", here.parent.parent / "mesh-cli",
-                 here.parent.parent.parent / "target" / "release" / "mesh-cli"):
-        if path.is_file():
-            return str(path)
-    raise ValueError("Rust geometry checks require mesh-cli; set MESH_GEOMETRY_BINARY to a current build")
+    search_dirs = [here.parent, here.parent.parent]
+    if len(here.parents) >= 3:
+        search_dirs.append(here.parents[2] / "target" / "release")
+    for directory in search_dirs:
+        for name in names:
+            path = directory / name
+            if path.is_file():
+                return str(path)
+    for name in names:
+        located = shutil.which(name)
+        if located:
+            return str(Path(located).resolve())
+    raise ValueError("Rust geometry checks require mesh-cli; set MESH_GEOMETRY_BINARY or MESH_CLI to a current build")
 
 
 def verify(checker, *, path=None, mesh=None, options=None):

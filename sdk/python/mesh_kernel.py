@@ -124,6 +124,7 @@ class Client:
         self._ordinary_identity = None
         self._session_mode = "ordinary"
         self._lock = threading.Lock()
+        self._stderr_lock = threading.Lock()
         # Snapshot-based edits pin this under _lock; revisions alone cannot
         # detect a source replacement that happens to reuse the same revision.
         self._send_generation = 0
@@ -164,8 +165,24 @@ class Client:
 
     def stderr_tail(self, limit=8192):
         # The child writes directly to a file, so stderr can never fill a pipe.
-        size = os.fstat(self._stderr.fileno()).st_size
-        return os.pread(self._stderr.fileno(), limit, max(0, size - limit)).decode("utf-8", errors="replace")
+        fd = self._stderr.fileno()
+        if hasattr(os, "pread"):
+            size = os.fstat(fd).st_size
+            return os.pread(fd, limit, max(0, size - limit)).decode("utf-8", errors="replace")
+        if limit <= 0:
+            return ""
+        lock = getattr(self, "_stderr_lock", None)
+        if lock is None:
+            lock = self._stderr_lock = threading.Lock()
+        with lock:
+            self._stderr.flush()
+            size = os.fstat(fd).st_size
+            self._stderr.seek(max(0, size - limit))
+            try:
+                data = self._stderr.read(limit)
+            finally:
+                self._stderr.seek(0, os.SEEK_END)
+        return data.decode("utf-8", errors="replace")
 
     def _receive(self, timeout):
         try:

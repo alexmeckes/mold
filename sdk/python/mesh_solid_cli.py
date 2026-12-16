@@ -2,7 +2,9 @@
 import argparse
 import json
 import math
+import os
 from pathlib import Path
+import shutil
 import sys
 
 from mesh_kernel import Client
@@ -179,10 +181,44 @@ def _indexed_transform_matrix(args):
     return matrix
 
 
+def _default_binary():
+    configured = (
+        os.environ.get("MESH_GEOMETRY_BINARY")
+        or os.environ.get("MESH_CLI")
+        or os.environ.get("MESH_TEST_BINARY")
+    )
+    if configured:
+        candidate = Path(shutil.which(configured) or configured)
+        if os.name == "nt" and not candidate.is_file() and not candidate.suffix:
+            exe = candidate.with_suffix(".exe")
+            if exe.is_file():
+                candidate = exe
+        return str(candidate.resolve())
+    names = ("mesh-cli.exe", "mesh-cli") if os.name == "nt" else ("mesh-cli",)
+    here = Path(__file__).resolve()
+    search_dirs = []
+    if len(here.parents) >= 3:
+        search_dirs.append(here.parents[2] / "target" / "release")
+    search_dirs.extend((here.parent, here.parent.parent))
+    for directory in search_dirs:
+        for name in names:
+            path = directory / name
+            if path.is_file():
+                return str(path)
+    for name in names:
+        located = shutil.which(name)
+        if located:
+            return str(Path(located).resolve())
+    exe_name = "mesh-cli.exe" if os.name == "nt" else "mesh-cli"
+    if len(here.parents) >= 3:
+        return str(here.parents[2] / "target" / "release" / exe_name)
+    return exe_name
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--binary", default=str(Path(__file__).resolve().parents[2] / "target/release/mesh-cli"))
+    common.add_argument("--binary", default=_default_binary())
     common.add_argument("--reference", action="store_true", help="Explicit CPU reference; default is GPU")
     commands = parser.add_subparsers(dest="command", required=True)
     add_surface_command(commands, common)
