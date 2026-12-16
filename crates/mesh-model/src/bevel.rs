@@ -201,6 +201,28 @@ pub(crate) fn apply_network(
     if selected.is_empty() || selected.len() != ids.len() || selected.len() > 256 {
         return Err(unsupported("bevel requires 1..256 unique connected edges"));
     }
+    let mut edge_faces: std::collections::HashMap<[VertexId; 2], Vec<(FaceId, &PolyFace)>> =
+        std::collections::HashMap::with_capacity(source.edges.len());
+    let mut vertex_faces: std::collections::HashMap<VertexId, Vec<(FaceId, &PolyFace)>> =
+        std::collections::HashMap::with_capacity(source.vertices.len());
+    for (&fid, f) in &source.faces {
+        for &v in &f.vertices {
+            vertex_faces.entry(v).or_default().push((fid, f));
+        }
+        for (a, b) in corner_pairs(f) {
+            edge_faces
+                .entry(key([f.vertices[a], f.vertices[b]]))
+                .or_default()
+                .push((fid, f));
+        }
+    }
+    let mut vertex_edges: std::collections::HashMap<VertexId, Vec<&PolyEdge>> =
+        std::collections::HashMap::with_capacity(source.vertices.len());
+    for e in source.edges.values() {
+        for v in e.vertices {
+            vertex_edges.entry(v).or_default().push(e);
+        }
+    }
     let mut selected_pairs = BTreeSet::new();
     let mut affected = BTreeSet::new();
     let mut patches = vec![];
@@ -209,25 +231,18 @@ pub(crate) fn apply_network(
             .edges
             .get(&id)
             .ok_or_else(|| invalid("missing bevel edge"))?;
-        selected_pairs.insert(key(e.vertices));
+        let pair_key = key(e.vertices);
+        selected_pairs.insert(pair_key);
         affected.extend(e.vertices);
-        let adjacent = source
-            .faces
-            .iter()
-            .filter(|(_, f)| {
-                corner_pairs(f)
-                    .into_iter()
-                    .any(|(a, b)| key([f.vertices[a], f.vertices[b]]) == key(e.vertices))
-            })
-            .collect::<Vec<_>>();
+        let adjacent = edge_faces.get(&pair_key).map_or(&[][..], Vec::as_slice);
         if adjacent.len() != 2 {
             return Err(unsupported("bevel requires interior edges"));
         }
-        let (&first_id, first) = adjacent[0];
-        let (&second_id, second) = adjacent[1];
+        let (first_id, first) = adjacent[0];
+        let (second_id, second) = adjacent[1];
         let (k, next) = corner_pairs(first)
             .into_iter()
-            .find(|&(a, b)| key([first.vertices[a], first.vertices[b]]) == key(e.vertices))
+            .find(|&(a, b)| key([first.vertices[a], first.vertices[b]]) == pair_key)
             .unwrap();
         let a = first.vertices[k];
         let b = first.vertices[next];
@@ -283,19 +298,9 @@ pub(crate) fn apply_network(
     let mut fractions = BTreeMap::new();
     let mut degree = BTreeMap::new();
     for &v in &affected {
-        let edges = source
-            .edges
-            .values()
-            .filter(|e| e.vertices.contains(&v))
-            .collect::<Vec<_>>();
-        if edges.len() != 3
-            || source
-                .faces
-                .values()
-                .filter(|f| f.vertices.contains(&v))
-                .count()
-                != 3
-        {
+        let edges = vertex_edges.get(&v).map_or(&[][..], Vec::as_slice);
+        let face_count = vertex_faces.get(&v).map_or(0, Vec::len);
+        if edges.len() != 3 || face_count != 3 {
             return Err(unsupported(
                 "bevel endpoints must have exactly three incident edges and faces",
             ));
@@ -516,14 +521,10 @@ pub(crate) fn apply_network(
     let mut corner_faces = vec![];
     for (&v, &count) in &degree {
         if count == 3 {
-            let incident = source
-                .faces
-                .iter()
-                .filter(|(_, f)| f.vertices.contains(&v))
-                .collect::<Vec<_>>();
+            let incident = vertex_faces.get(&v).map_or(&[][..], Vec::as_slice);
             let mut points = incident
                 .iter()
-                .map(|&(&face, _)| face_points[&(face, v)][0])
+                .map(|&(face, _)| face_points[&(face, v)][0])
                 .collect::<Vec<_>>();
             let position = |id: VertexId| {
                 let r = &recipes[&id];
@@ -538,7 +539,7 @@ pub(crate) fn apply_network(
             let p = points.iter().map(|&id| position(id)).collect::<Vec<_>>();
             let n = cross(sub(p[1], p[0]), sub(p[2], p[0]));
             let mut outward = [0.; 3];
-            for (_, face) in &incident {
+            for &(_, face) in incident {
                 let n = normal(source, face);
                 for k in 0..3 {
                     outward[k] += n[k];
@@ -553,7 +554,7 @@ pub(crate) fn apply_network(
                 vec![[0., 0.], [1., 0.], [0., 1.]],
                 incident[0].1.material,
             )?;
-            provenance.insert(id, incident.iter().map(|&(&face, _)| face).collect());
+            provenance.insert(id, incident.iter().map(|&(face, _)| face).collect());
             corner_faces.push(id);
         }
     }

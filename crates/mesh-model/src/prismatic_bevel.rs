@@ -102,7 +102,7 @@ pub(crate) fn build(
                 &result.bevel_faces,
             );
         }
-        validate(&mesh)?;
+        validate_topology(&mesh)?;
         modified.extend(result.modified_faces);
         bevel.extend(result.bevel_faces);
         let old = ancestry.clone();

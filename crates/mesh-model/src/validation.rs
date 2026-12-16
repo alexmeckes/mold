@@ -80,17 +80,30 @@ pub(crate) fn on_segment(a: [f32; 2], b: [f32; 2], p: [f32; 2]) -> bool {
 }
 
 pub(crate) fn intersect(a: [f32; 2], b: [f32; 2], c: [f32; 2], d: [f32; 2]) -> bool {
+    if a[0].max(b[0]) < c[0].min(d[0])
+        || c[0].max(d[0]) < a[0].min(b[0])
+        || a[1].max(b[1]) < c[1].min(d[1])
+        || c[1].max(d[1]) < a[1].min(b[1])
+    {
+        return false;
+    }
     let (x, y, z, w) = (
         orient(a, b, c),
         orient(a, b, d),
         orient(c, d, a),
         orient(c, d, b),
     );
+    let in_box = |p: [f32; 2], q: [f32; 2], r: [f32; 2]| {
+        r[0] >= p[0].min(q[0])
+            && r[0] <= p[0].max(q[0])
+            && r[1] >= p[1].min(q[1])
+            && r[1] <= p[1].max(q[1])
+    };
     (x * y < 0 && z * w < 0)
-        || on_segment(a, b, c)
-        || on_segment(a, b, d)
-        || on_segment(c, d, a)
-        || on_segment(c, d, b)
+        || (x == 0 && in_box(a, b, c))
+        || (y == 0 && in_box(a, b, d))
+        || (z == 0 && in_box(c, d, a))
+        || (w == 0 && in_box(c, d, b))
 }
 
 /// Recognize the complete oriented incidence of one triangle or a split quad.
@@ -167,23 +180,161 @@ fn simple_triangle_corners(p: [[f32; 3]; 3]) -> Result<[usize; 3], ModelError> {
     }
 }
 
+/// Zero-allocation triangulation fast-path for simple 4-vertex hole-free planar faces.
+/// Matches `face_projection` + `profile::triangulate_boundaries` error checks and ear order.
+fn simple_quad_corners(p: [[f32; 3]; 4]) -> Result<[[usize; 3]; 2], ModelError> {
+    let origin = p[0];
+    let d1 = sub(p[1], origin);
+    let d2 = sub(p[2], origin);
+    let d3 = sub(p[3], origin);
+    let n1 = cross(d1, d2);
+    let n2 = cross(d2, d3);
+    let mut normal = [n1[0] + n2[0], n1[1] + n2[1], n1[2] + n2[2]];
+    let length = dot(normal, normal).sqrt();
+    if length == 0. || !length.is_finite() {
+        return Err(invalid("degenerate polygon"));
+    }
+    normal = normal.map(|x| x / length);
+    let extent = dot(d1, d1)
+        .sqrt()
+        .max(dot(d2, d2).sqrt())
+        .max(dot(d3, d3).sqrt());
+    let limit = extent.max(1e-20) * 1e-5;
+    if dot(d1, normal).abs() > limit
+        || dot(d2, normal).abs() > limit
+        || dot(d3, normal).abs() > limit
+    {
+        return Err(unsupported("nonplanar polygon"));
+    }
+    let drop = (0..3)
+        .max_by(|&a, &b| normal[a].abs().total_cmp(&normal[b].abs()))
+        .unwrap();
+    let axes = match drop {
+        0 => [1, 2],
+        1 => [2, 0],
+        _ => [0, 1],
+    };
+    let q = [
+        [p[0][axes[0]], p[0][axes[1]]],
+        [p[1][axes[0]], p[1][axes[1]]],
+        [p[2][axes[0]], p[2][axes[1]]],
+        [p[3][axes[0]], p[3][axes[1]]],
+    ];
+    let o0 = f64::from(q[0][0]);
+    let o1 = f64::from(q[0][1]);
+    let area = ((f64::from(q[1][0]) - o0) * (f64::from(q[2][1]) - o1)
+        - (f64::from(q[1][1]) - o1) * (f64::from(q[2][0]) - o0))
+        + ((f64::from(q[2][0]) - o0) * (f64::from(q[3][1]) - o1)
+            - (f64::from(q[2][1]) - o1) * (f64::from(q[3][0]) - o0));
+    if area == 0. {
+        return Err(invalid("zero polygon area"));
+    }
+    // Exact check order matching `profile::check`.
+    if q[0] == q[1] {
+        return Err(invalid("zero-length profile edge"));
+    }
+    if intersect(q[0], q[1], q[2], q[3]) {
+        return Err(invalid("self-crossing or touching profile loop"));
+    }
+    if q[1] == q[2] {
+        return Err(invalid("zero-length profile edge"));
+    }
+    if intersect(q[1], q[2], q[3], q[0]) {
+        return Err(invalid("self-crossing or touching profile loop"));
+    }
+    if q[2] == q[3] || q[3] == q[0] {
+        return Err(invalid("zero-length profile edge"));
+    }
+    let ext = (0..4)
+        .min_by(|&a, &b| {
+            if q[a][0] == q[b][0] {
+                q[a][1].total_cmp(&q[b][1])
+            } else {
+                q[a][0].total_cmp(&q[b][0])
+            }
+        })
+        .unwrap();
+    if orient(q[(ext + 3) % 4], q[ext], q[(ext + 1) % 4]) == 0 {
+        return Err(invalid("profile loop has a degenerate extreme corner"));
+    }
+    let poly = if area < 0. {
+        [3usize, 2, 1, 0]
+    } else {
+        [0usize, 1, 2, 3]
+    };
+    for k in 0..4 {
+        let a = poly[(k + 3) % 4];
+        let b = poly[k];
+        let c = poly[(k + 1) % 4];
+        let d = poly[(k + 2) % 4];
+        if orient(q[a], q[b], q[c]) <= 0 {
+            continue;
+        }
+        let contains = q[d] != q[a]
+            && q[d] != q[b]
+            && q[d] != q[c]
+            && orient(q[a], q[b], q[d]) >= 0
+            && orient(q[b], q[c], q[d]) >= 0
+            && orient(q[c], q[a], q[d]) >= 0;
+        if !contains {
+            let mut t0 = [a, b, c];
+            let mut t1 = match k {
+                0 => [poly[1], poly[2], poly[3]],
+                1 => [poly[0], poly[2], poly[3]],
+                2 => [poly[0], poly[1], poly[3]],
+                _ => [poly[0], poly[1], poly[2]],
+            };
+            if orient(q[t1[0]], q[t1[1]], q[t1[2]]) <= 0 {
+                return Err(invalid("degenerate final profile triangle"));
+            }
+            if area < 0. {
+                t0.swap(1, 2);
+                t1.swap(1, 2);
+            }
+            return Ok([t0, t1]);
+        }
+    }
+    Err(unsupported(
+        "hole triangulation could not find a nondegenerate ear",
+    ))
+}
+
 pub fn face_triangles(m: &PolyMesh, f: &PolyFace) -> Result<Vec<[usize; 3]>, ModelError> {
     if let Some(diagonal) = f.quad_diagonal {
         return quad::triangles(m, f, diagonal);
     }
-    if f.hole_starts.is_empty() && f.hole_names.is_empty() && f.vertices.len() == 3 {
-        let p = [
-            *m.vertices
-                .get(&f.vertices[0])
-                .ok_or_else(|| invalid("missing face vertex"))?,
-            *m.vertices
-                .get(&f.vertices[1])
-                .ok_or_else(|| invalid("missing face vertex"))?,
-            *m.vertices
-                .get(&f.vertices[2])
-                .ok_or_else(|| invalid("missing face vertex"))?,
-        ];
-        return Ok(vec![simple_triangle_corners(p)?]);
+    if f.hole_starts.is_empty() && f.hole_names.is_empty() {
+        if f.vertices.len() == 3 {
+            let p = [
+                *m.vertices
+                    .get(&f.vertices[0])
+                    .ok_or_else(|| invalid("missing face vertex"))?,
+                *m.vertices
+                    .get(&f.vertices[1])
+                    .ok_or_else(|| invalid("missing face vertex"))?,
+                *m.vertices
+                    .get(&f.vertices[2])
+                    .ok_or_else(|| invalid("missing face vertex"))?,
+            ];
+            return Ok(vec![simple_triangle_corners(p)?]);
+        }
+        if f.vertices.len() == 4 {
+            let p = [
+                *m.vertices
+                    .get(&f.vertices[0])
+                    .ok_or_else(|| invalid("missing face vertex"))?,
+                *m.vertices
+                    .get(&f.vertices[1])
+                    .ok_or_else(|| invalid("missing face vertex"))?,
+                *m.vertices
+                    .get(&f.vertices[2])
+                    .ok_or_else(|| invalid("missing face vertex"))?,
+                *m.vertices
+                    .get(&f.vertices[3])
+                    .ok_or_else(|| invalid("missing face vertex"))?,
+            ];
+            return Ok(simple_quad_corners(p)?.to_vec());
+        }
     }
     let (projected, sign) = face_projection(m, f)?;
     let triangles = profile::triangulate_boundaries(&projected, &f.ring_ranges()?, sign)?;
@@ -258,28 +409,50 @@ pub fn triangulate(m: &PolyMesh) -> Result<Triangulation, ModelError> {
         if f.corner_uvs.len() != f.vertices.len() {
             return Err(invalid("corner attribute count"));
         }
-        if f.quad_diagonal.is_none()
-            && f.hole_starts.is_empty()
-            && f.hole_names.is_empty()
-            && f.vertices.len() == 3
-        {
-            let v_idx = [
-                *indices
-                    .get(&f.vertices[0])
-                    .ok_or_else(|| invalid("missing face vertex"))?,
-                *indices
-                    .get(&f.vertices[1])
-                    .ok_or_else(|| invalid("missing face vertex"))?,
-                *indices
-                    .get(&f.vertices[2])
-                    .ok_or_else(|| invalid("missing face vertex"))?,
-            ];
-            let p = v_idx.map(|i| result.mesh.positions[i as usize]);
-            let t = simple_triangle_corners(p)?;
-            result.mesh.triangles.push(t.map(|k| v_idx[k]));
-            result.mesh.corner_uvs.push(t.map(|k| f.corner_uvs[k]));
-            result.triangle_faces.push(id);
-            continue;
+        if f.quad_diagonal.is_none() && f.hole_starts.is_empty() && f.hole_names.is_empty() {
+            if f.vertices.len() == 3 {
+                let v_idx = [
+                    *indices
+                        .get(&f.vertices[0])
+                        .ok_or_else(|| invalid("missing face vertex"))?,
+                    *indices
+                        .get(&f.vertices[1])
+                        .ok_or_else(|| invalid("missing face vertex"))?,
+                    *indices
+                        .get(&f.vertices[2])
+                        .ok_or_else(|| invalid("missing face vertex"))?,
+                ];
+                let p = v_idx.map(|i| result.mesh.positions[i as usize]);
+                let t = simple_triangle_corners(p)?;
+                result.mesh.triangles.push(t.map(|k| v_idx[k]));
+                result.mesh.corner_uvs.push(t.map(|k| f.corner_uvs[k]));
+                result.triangle_faces.push(id);
+                continue;
+            }
+            if f.vertices.len() == 4 {
+                let v_idx = [
+                    *indices
+                        .get(&f.vertices[0])
+                        .ok_or_else(|| invalid("missing face vertex"))?,
+                    *indices
+                        .get(&f.vertices[1])
+                        .ok_or_else(|| invalid("missing face vertex"))?,
+                    *indices
+                        .get(&f.vertices[2])
+                        .ok_or_else(|| invalid("missing face vertex"))?,
+                    *indices
+                        .get(&f.vertices[3])
+                        .ok_or_else(|| invalid("missing face vertex"))?,
+                ];
+                let p = v_idx.map(|i| result.mesh.positions[i as usize]);
+                let tris = simple_quad_corners(p)?;
+                for t in tris {
+                    result.mesh.triangles.push(t.map(|k| v_idx[k]));
+                    result.mesh.corner_uvs.push(t.map(|k| f.corner_uvs[k]));
+                    result.triangle_faces.push(id);
+                }
+                continue;
+            }
         }
         for t in face_triangles(m, f)? {
             result
@@ -356,10 +529,14 @@ pub(crate) fn validated_topology_triangulation(m: &PolyMesh) -> Result<Triangula
 }
 
 pub fn validate(m: &PolyMesh) -> Result<(), ModelError> {
-    m.game_attributes.validate(m)?;
+    if spatial::audit_reuse::contains_mesh(m) {
+        return Ok(());
+    }
     // SpatialIndex checks its derived-triangle budget before structural
     // validation/triangulation, and then checks every geometric contact.
-    spatial::reject_intersections(m)
+    spatial::reject_intersections(m)?;
+    spatial::audit_reuse::remember_mesh(m);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -401,6 +578,48 @@ mod simple_face_boundary_tests {
                     valid,
                     "{triangles:?}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn simple_quad_corners_matches_general_profile_triangulation() {
+        use super::{face_projection, simple_quad_corners};
+        use crate::{PolyMesh, add_face, add_vertex, profile, rebuild_edges};
+        let quads: [[[f32; 3]; 4]; 8] = [
+            // CCW square
+            [[0., 0., 0.], [1., 0., 0.], [1., 1., 0.], [0., 1., 0.]],
+            // CW square
+            [[0., 0., 0.], [0., 1., 0.], [1., 1., 0.], [1., 0., 0.]],
+            // Concave arrow (reflex at 2)
+            [[0., 0., 0.], [4., 0., 0.], [1., 1., 0.], [0., 4., 0.]],
+            // Concave arrow CW (reflex at 0)
+            [[1., 1., 0.], [4., 0., 0.], [0., 0., 0.], [0., 4., 0.]],
+            // Tilted plane (YZ dominant)
+            [[2., 0., 0.], [2., 3., 1.], [2., 2., 4.], [2., -1., 2.]],
+            // Bowtie self-crossing
+            [[0., 0., 0.], [2., 2., 0.], [2., 0., 0.], [0., 2., 0.]],
+            // Nonplanar quad
+            [[0., 0., 0.], [1., 0., 0.], [1., 1., 0.5], [0., 1., 0.]],
+            // Collinear/degenerate quad
+            [[0., 0., 0.], [1., 0., 0.], [2., 0., 0.], [3., 0., 0.]],
+        ];
+        for p in quads {
+            let mut m = PolyMesh::default();
+            let vs: Vec<_> = p
+                .iter()
+                .map(|&pt| add_vertex(&mut m, pt).unwrap())
+                .collect();
+            let fid = add_face(&mut m, vs, vec![[0., 0.]; 4], 0).unwrap();
+            let _ = rebuild_edges(&mut m);
+            let f = &m.faces[&fid];
+            let expected = face_projection(&m, f)
+                .and_then(|(proj, sign)| profile::triangulate_boundaries(&proj, &[0..4], sign));
+            let actual = simple_quad_corners(p).map(|t| t.to_vec());
+            match (actual, expected) {
+                (Ok(a), Ok(b)) => assert_eq!(a, b, "quad {p:?}"),
+                (Err(ea), Err(eb)) => assert_eq!(ea.to_string(), eb.to_string(), "quad {p:?}"),
+                (a, b) => panic!("mismatch for quad {p:?}: fast={a:?} vs general={b:?}"),
             }
         }
     }

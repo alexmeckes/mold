@@ -16,6 +16,7 @@ use mesh_document::{Command as DocumentCommand, Document, EntityRef};
 use mesh_model::{Operation, PolyMesh, Primitive};
 use serde_json::{Map, Value, json};
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet},
     path::PathBuf,
 };
@@ -745,12 +746,12 @@ fn collect_role_labels(
     labels
 }
 
-fn preview_polymesh(
-    session: &Session,
+fn preview_polymesh<'a>(
+    session: &'a Session,
     token: Option<&str>,
     collect_labels: bool,
     label_filter: Option<&[String]>,
-) -> Result<(PolyMesh, &'static str, Vec<RoleLabel>)> {
+) -> Result<(Cow<'a, PolyMesh>, &'static str, Vec<RoleLabel>)> {
     match session.session_mode() {
         "ordinary" => {
             let (content, scope) = if let Some(tok) = token {
@@ -770,7 +771,7 @@ fn preview_polymesh(
             } else {
                 Vec::new()
             };
-            Ok((content.mesh.clone(), scope, labels))
+            Ok((Cow::Borrowed(&content.mesh), scope, labels))
         }
         "precise" => {
             let (precise_content, scope) = if let Some(tok) = token {
@@ -814,7 +815,7 @@ fn preview_polymesh(
             } else {
                 Vec::new()
             };
-            Ok((poly, scope, labels))
+            Ok((Cow::Owned(poly), scope, labels))
         }
         "asset" => {
             if token.is_some() {
@@ -877,7 +878,7 @@ fn preview_polymesh(
                 }
             }
             combined.next_id = next_vid.max(next_eid).max(next_fid);
-            Ok((combined, "published", Vec::new()))
+            Ok((Cow::Owned(combined), "published", Vec::new()))
         }
         _ => unreachable!(),
     }
@@ -1888,7 +1889,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 materials: &materials,
                 role_labels: &role_labels,
             };
-            let rendered = render_png(&mesh, &opts)?;
+            let rendered = render_png(mesh.as_ref(), &opts)?;
             let saved_path = if let Some(path_str) = optional_str(args, "path")? {
                 std::fs::write(path_str, &rendered.png_bytes)?;
                 Some(path_str.to_owned())

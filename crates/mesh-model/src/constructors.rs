@@ -144,7 +144,7 @@ pub(crate) fn build(out: &mut PolyMesh, primitive: &Primitive) -> Result<(), Mod
     }
     let face = add_face(&mut scratch, vertices, meridian, 0)?;
     rebuild_edges(&mut scratch)?;
-    let plan = plan(
+    let (_plan, built) = plan_and_evaluate(
         &scratch,
         &Operation::Revolve {
             face,
@@ -154,7 +154,6 @@ pub(crate) fn build(out: &mut PolyMesh, primitive: &Primitive) -> Result<(), Mod
             segments,
         },
     )?;
-    let built = evaluate_reference(&plan)?;
     out.next_id = built.next_id;
     out.vertices.extend(built.vertices);
     out.faces.extend(built.faces);

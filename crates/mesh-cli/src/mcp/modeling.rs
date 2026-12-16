@@ -774,8 +774,8 @@ fn build_boolean_tool_mesh(tool: &Map<String, Value>) -> Result<PolyMesh> {
     let center = optional_vec3_f64(tool, "center")?.unwrap_or([0.0, 0.0, 0.0]);
     let rotation_deg = optional_vec3_f64(tool, "rotation_deg")?.unwrap_or([0.0, 0.0, 0.0]);
 
-    let plan = mesh_model::plan(&PolyMesh::default(), &Operation::Primitive(primitive))?;
-    let mut mesh = mesh_model::evaluate_reference(&plan)?;
+    let (_plan, mut mesh) =
+        mesh_model::plan_and_evaluate(&PolyMesh::default(), &Operation::Primitive(primitive))?;
 
     let has_rot = rotation_deg.iter().any(|&a| a != 0.0);
     let has_trans = center.iter().any(|&c| c != 0.0);
@@ -1062,62 +1062,130 @@ fn try_plan_bevel_component(
     edges: &[EdgeId],
     width: f32,
     segments: u32,
-) -> Option<(Operation, &'static str, mesh_model::OperationPlan)> {
-    let candidates: Vec<(Operation, &'static str)> = if segments == 1 {
-        vec![
-            (
+    need_mesh: bool,
+) -> Option<(Operation, &'static str, Option<PolyMesh>)> {
+    if edges.is_empty() {
+        return None;
+    }
+
+    // Cheap O(|F| + |E|) precondition scan so we never invoke `mesh_model::plan` on
+    // kernel variants guaranteed to reject (e.g. >64 edges, holed incident faces, or
+    // non-trivalent / creased endpoints).
+    let mut affected_verts: BTreeSet<VertexId> = BTreeSet::new();
+    for eid in edges {
+        if let Some(edge) = mesh.edges.get(eid) {
+            affected_verts.insert(edge.vertices[0]);
+            affected_verts.insert(edge.vertices[1]);
+        }
+    }
+    let mut any_incident_hole = false;
+    let mut any_incident_quad_diag = false;
+    let mut face_deg: BTreeMap<VertexId, usize> = BTreeMap::new();
+    for face in mesh.faces.values() {
+        let mut touches = false;
+        for &v in &face.vertices {
+            if affected_verts.contains(&v) {
+                touches = true;
+                *face_deg.entry(v).or_default() += 1;
+            }
+        }
+        if touches {
+            if !face.hole_starts.is_empty() {
+                any_incident_hole = true;
+            }
+            if face.quad_diagonal.is_some() {
+                any_incident_quad_diag = true;
+            }
+        }
+    }
+    let mut edge_deg: BTreeMap<VertexId, usize> = BTreeMap::new();
+    let mut any_incident_crease = false;
+    for edge in mesh.edges.values() {
+        let mut touches = false;
+        for v in edge.vertices {
+            if affected_verts.contains(&v) {
+                touches = true;
+                *edge_deg.entry(v).or_default() += 1;
+            }
+        }
+        if touches && edge.crease != 0.0 {
+            any_incident_crease = true;
+        }
+    }
+    let all_trivalent_no_crease = !any_incident_crease
+        && affected_verts
+            .iter()
+            .all(|v| face_deg.get(v) == Some(&3) && edge_deg.get(v) == Some(&3));
+    let within_8192 = mesh.vertices.len() <= 8192 && mesh.faces.len() <= 8192;
+
+    let mut candidates: Vec<(Operation, &'static str)> = Vec::with_capacity(4);
+    if segments == 1 {
+        if edges.len() <= 64 && within_8192 && !any_incident_hole && all_trivalent_no_crease {
+            candidates.push((
                 Operation::ConnectedBevel {
                     edges: edges.to_vec(),
                     width,
                 },
                 "connected_bevel",
-            ),
-            (
+            ));
+        }
+        if edges.len() <= 256 {
+            candidates.push((
                 Operation::BevelEdges {
                     edges: edges.to_vec(),
                     width,
                 },
                 "bevel_edges",
-            ),
-            (
+            ));
+        }
+        if edges.len() <= 256 && !any_incident_hole && !any_incident_quad_diag {
+            candidates.push((
                 Operation::ChamferNetwork {
                     edges: edges.to_vec(),
                     width,
                 },
                 "chamfer_network",
-            ),
-            (
+            ));
+        }
+        if edges.len() <= 64 && !any_incident_hole {
+            candidates.push((
                 Operation::LocalBevel {
                     edges: edges.to_vec(),
                     width,
                     segments: 1,
                 },
                 "local_bevel",
-            ),
-        ]
+            ));
+        }
     } else {
-        vec![
-            (
+        if edges.len() <= 64 && within_8192 && !any_incident_hole && all_trivalent_no_crease {
+            candidates.push((
                 Operation::RoundedBevel {
                     edges: edges.to_vec(),
                     width,
                     segments,
                 },
                 "rounded_bevel",
-            ),
-            (
+            ));
+        }
+        if edges.len() <= 64 && !any_incident_hole {
+            candidates.push((
                 Operation::LocalBevel {
                     edges: edges.to_vec(),
                     width,
                     segments,
                 },
                 "local_bevel",
-            ),
-        ]
-    };
+            ));
+        }
+    }
     for (op, name) in candidates {
-        if let Ok(plan) = mesh_model::plan(mesh, &op) {
-            return Some((op, name, plan));
+        if need_mesh {
+            if let Ok((_plan, next_mesh)) = mesh_model::plan_and_evaluate(mesh, &op) {
+                return Some((op, name, Some(next_mesh)));
+            }
+        } else if mesh_model::plan(mesh, &op).is_ok() {
+            return Some((op, name, None));
         }
     }
     None
@@ -1155,7 +1223,8 @@ fn try_plan_prismatic_subset(
     edges: &[EdgeId],
     width: f32,
     segments: u32,
-) -> Option<(Operation, &'static str, usize, mesh_model::OperationPlan)> {
+    need_mesh: bool,
+) -> Option<(Operation, &'static str, usize, Option<PolyMesh>)> {
     let mut chosen = Vec::new();
     let mut used_verts = BTreeSet::new();
     for &eid in edges {
@@ -1189,8 +1258,15 @@ fn try_plan_prismatic_subset(
         segments,
         attribute_policy: BevelAttributePolicy::GeneratedCharts,
     };
-    let plan = mesh_model::plan(mesh, &op).ok()?;
-    Some((op, "prismatic_bevel", count, plan))
+    if need_mesh {
+        let (_plan, next_mesh) = mesh_model::plan_and_evaluate(mesh, &op).ok()?;
+        Some((op, "prismatic_bevel", count, Some(next_mesh)))
+    } else if count == 1 {
+        Some((op, "prismatic_bevel", 1, None))
+    } else {
+        let _plan = mesh_model::plan(mesh, &op).ok()?;
+        Some((op, "prismatic_bevel", count, None))
+    }
 }
 
 fn dot_f64(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -1484,9 +1560,7 @@ fn try_plan_planar_cap_chamfers(
 
         let mut step_a = None;
         for op in inset_candidates {
-            if let Ok(plan) = mesh_model::plan(&working, &op)
-                && let Ok(next_mesh) = mesh_model::evaluate_reference(&plan)
-            {
+            if let Ok((_plan, next_mesh)) = mesh_model::plan_and_evaluate(&working, &op) {
                 step_a = Some((op, next_mesh));
                 break;
             }
@@ -1511,15 +1585,11 @@ fn try_plan_planar_cap_chamfers(
             matrix: IDENTITY_F32,
             offset,
         };
-        let Ok(transform_plan) = mesh_model::plan(&after_inset, &transform_op) else {
+        let Ok((_transform_plan, after_transform)) =
+            mesh_model::plan_and_evaluate(&after_inset, &transform_op)
+        else {
             continue;
         };
-        let Ok(after_transform) = mesh_model::evaluate_reference(&transform_plan) else {
-            continue;
-        };
-        if mesh_model::validate(&after_transform).is_err() {
-            continue;
-        }
         let Some(bbox_after) = mesh_aabb(&after_transform) else {
             continue;
         };
@@ -1645,8 +1715,8 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
     // Fast path for a single connected component: probe directly against content.mesh without cloning.
     if components.len() == 1 {
         let comp = &components[0];
-        if let Some((op, kernel_op, _plan)) =
-            try_plan_bevel_component(&content.mesh, comp, width_f32, segments)
+        if let Some((op, kernel_op, _next)) =
+            try_plan_bevel_component(&content.mesh, comp, width_f32, segments, false)
         {
             let mut extra = Map::new();
             extra.insert("kernel_op".into(), json!(kernel_op));
@@ -1723,11 +1793,11 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
         if active.is_empty() {
             continue;
         }
-        if let Some((op, name, plan)) =
-            try_plan_bevel_component(&working, &active, width_f32, segments)
+        if let Some((op, name, next_mesh)) =
+            try_plan_bevel_component(&working, &active, width_f32, segments, has_more)
         {
             let count = active.len();
-            if has_more && let Ok(next_mesh) = mesh_model::evaluate_reference(&plan) {
+            if let Some(next_mesh) = next_mesh {
                 working = next_mesh;
             }
             beveled_count += count;
@@ -1743,13 +1813,12 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
         if !trivalent.is_empty() && trivalent.len() < active.len() {
             let sub_comps = connected_edge_components(&working, &trivalent);
             for (sidx, sub) in sub_comps.iter().enumerate() {
-                if let Some((op, name, plan)) =
-                    try_plan_bevel_component(&working, sub, width_f32, segments)
+                let need_next = has_more || sidx + 1 < sub_comps.len();
+                if let Some((op, name, next_mesh)) =
+                    try_plan_bevel_component(&working, sub, width_f32, segments, need_next)
                 {
                     let count = sub.len();
-                    if (has_more || sidx + 1 < sub_comps.len())
-                        && let Ok(next_mesh) = mesh_model::evaluate_reference(&plan)
-                    {
+                    if let Some(next_mesh) = next_mesh {
                         working = next_mesh;
                     }
                     beveled_count += count;
@@ -1788,10 +1857,10 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
             if active.is_empty() {
                 continue;
             }
-            if let Some((op, name, count, plan)) =
-                try_plan_prismatic_subset(&working, &active, width_f32, segments)
+            if let Some((op, name, count, next_mesh)) =
+                try_plan_prismatic_subset(&working, &active, width_f32, segments, has_more)
             {
-                if has_more && let Ok(next_mesh) = mesh_model::evaluate_reference(&plan) {
+                if let Some(next_mesh) = next_mesh {
                     working = next_mesh;
                 }
                 beveled_count += count;
@@ -1874,8 +1943,19 @@ fn mesh_triangle_count(mesh: &PolyMesh) -> usize {
         .sum()
 }
 
-fn merge_disjoint_meshes(meshes: &[PolyMesh]) -> Option<PolyMesh> {
-    let total_tris: usize = meshes.iter().map(mesh_triangle_count).sum();
+fn aabbs_disjoint(a: ([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> bool {
+    (0..3).any(|k| a.1[k] < b.0[k] || b.1[k] < a.0[k])
+}
+
+fn aabb_union(a: ([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> ([f64; 3], [f64; 3]) {
+    (
+        [a.0[0].min(b.0[0]), a.0[1].min(b.0[1]), a.0[2].min(b.0[2])],
+        [a.1[0].max(b.1[0]), a.1[1].max(b.1[1]), a.1[2].max(b.1[2])],
+    )
+}
+
+fn merge_disjoint_meshes(meshes: &[&PolyMesh]) -> Option<PolyMesh> {
+    let total_tris: usize = meshes.iter().map(|m| mesh_triangle_count(m)).sum();
     if total_tris > mesh_model::boolean::MAX_SOURCE_TRIANGLES {
         return None;
     }
@@ -1891,7 +1971,7 @@ fn merge_disjoint_meshes(meshes: &[PolyMesh]) -> Option<PolyMesh> {
 
     // Allocate vertices, then faces, then edges from a single monotonic next_id so
     // topology_ids::valid takes its O(1) disjoint-range fast path.
-    for mesh in meshes {
+    for &mesh in meshes {
         let mut vmap = BTreeMap::new();
         for (&old_vid, &pos) in &mesh.vertices {
             let new_vid = VertexId(next_id);
@@ -1902,7 +1982,7 @@ fn merge_disjoint_meshes(meshes: &[PolyMesh]) -> Option<PolyMesh> {
         vmaps.push(vmap);
     }
 
-    for (mesh, vmap) in meshes.iter().zip(&vmaps) {
+    for (&mesh, vmap) in meshes.iter().zip(&vmaps) {
         for (&old_fid, face) in &mesh.faces {
             let new_fid = FaceId(next_id);
             next_id += 1;
@@ -1921,7 +2001,7 @@ fn merge_disjoint_meshes(meshes: &[PolyMesh]) -> Option<PolyMesh> {
         }
     }
 
-    for (mesh, vmap) in meshes.iter().zip(&vmaps) {
+    for (&mesh, vmap) in meshes.iter().zip(&vmaps) {
         for edge in mesh.edges.values() {
             let new_eid = EdgeId(next_id);
             next_id += 1;
@@ -1936,26 +2016,56 @@ fn merge_disjoint_meshes(meshes: &[PolyMesh]) -> Option<PolyMesh> {
     Some(combined)
 }
 
+struct BooleanChunk {
+    mesh: PolyMesh,
+    tris: usize,
+    aabb: Option<([f64; 3], [f64; 3])>,
+    member_aabbs: Vec<([f64; 3], [f64; 3])>,
+}
+
 fn pack_disjoint_boolean_chunks(tool_meshes: Vec<PolyMesh>, max_tris: usize) -> Vec<PolyMesh> {
-    let mut chunks: Vec<(PolyMesh, usize)> = Vec::new();
+    let mut chunks: Vec<BooleanChunk> = Vec::new();
     for mesh in tool_meshes {
         let tris = mesh_triangle_count(&mesh);
+        let tool_aabb = mesh_aabb(&mesh);
         let mut placed = false;
-        for (chunk_mesh, chunk_tris) in &mut chunks {
-            if *chunk_tris + tris <= max_tris
-                && let Some(merged) = merge_disjoint_meshes(&[chunk_mesh.clone(), mesh.clone()])
-            {
-                *chunk_mesh = merged;
-                *chunk_tris += tris;
+        for chunk in &mut chunks {
+            if chunk.tris + tris > max_tris {
+                continue;
+            }
+            // Fast f64 AABB disjointness pre-check before merging/validating.
+            let aabb_disjoint = match (chunk.aabb, tool_aabb) {
+                (Some(ca), Some(ta)) => {
+                    aabbs_disjoint(ca, ta)
+                        || chunk.member_aabbs.iter().all(|&ma| aabbs_disjoint(ma, ta))
+                }
+                _ => true,
+            };
+            if aabb_disjoint && let Some(merged) = merge_disjoint_meshes(&[&chunk.mesh, &mesh]) {
+                chunk.mesh = merged;
+                chunk.tris += tris;
+                if let Some(ta) = tool_aabb {
+                    chunk.aabb = Some(match chunk.aabb {
+                        Some(ca) => aabb_union(ca, ta),
+                        None => ta,
+                    });
+                    chunk.member_aabbs.push(ta);
+                }
                 placed = true;
                 break;
             }
         }
         if !placed {
-            chunks.push((mesh, tris));
+            let member_aabbs = tool_aabb.into_iter().collect();
+            chunks.push(BooleanChunk {
+                mesh,
+                tris,
+                aabb: tool_aabb,
+                member_aabbs,
+            });
         }
     }
-    chunks.into_iter().map(|(m, _)| m).collect()
+    chunks.into_iter().map(|c| c.mesh).collect()
 }
 
 fn compile_boolean_op(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
@@ -2025,7 +2135,10 @@ fn compile_boolean_op(content: &Content, args: &Map<String, Value>) -> Result<Co
             }],
             false,
         )
-    } else if let Some(combined) = merge_disjoint_meshes(&tool_meshes) {
+    } else if let Some(combined) = {
+        let refs: Vec<&PolyMesh> = tool_meshes.iter().collect();
+        merge_disjoint_meshes(&refs)
+    } {
         (
             vec![DocumentCommand::Operation {
                 operation: Operation::BooleanSolid {
@@ -2547,30 +2660,33 @@ fn execute_compiled_verb(
         .map(str::to_owned)
         .unwrap_or_else(|| session.next_mcp_request_id(tool));
 
-    let compiled = compile_verb(session.document.content(), tool, args)?;
-    let req = if prepare_only {
-        Request::Prepare {
-            detail: ResponseDetail::Compact,
-            request_id,
-            expected_revision,
-            commands: compiled.commands,
-        }
-    } else {
-        Request::Apply {
-            detail: ResponseDetail::Compact,
-            request_id,
-            expected_revision,
-            commands: compiled.commands,
-        }
-    };
+    mesh_model::spatial::with_intersection_audit_reuse(|| {
+        mesh_model::spatial::remember_validated_mesh(session.document.mesh());
+        let compiled = compile_verb(session.document.content(), tool, args)?;
+        let req = if prepare_only {
+            Request::Prepare {
+                detail: ResponseDetail::Compact,
+                request_id,
+                expected_revision,
+                commands: compiled.commands,
+            }
+        } else {
+            Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id,
+                expected_revision,
+                commands: compiled.commands,
+            }
+        };
 
-    let mut res = session.execute(req)?;
-    if let Some(obj) = res.as_object_mut() {
-        for (k, v) in compiled.extra_metadata {
-            obj.entry(k).or_insert(v);
+        let mut res = session.execute(req)?;
+        if let Some(obj) = res.as_object_mut() {
+            for (k, v) in compiled.extra_metadata {
+                obj.entry(k).or_insert(v);
+            }
         }
-    }
-    Ok(ToolSuccess::Json(res))
+        Ok(ToolSuccess::Json(res))
+    })
 }
 
 #[inline(never)]

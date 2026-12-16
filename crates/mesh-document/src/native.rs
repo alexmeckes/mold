@@ -3419,29 +3419,31 @@ pub(super) fn validate_dimension_target(target: &DimensionTarget, revision: u64)
 impl Document {
     /// Serialize a current-state copy, retaining every consumed request ID as a rejection barrier.
     pub fn to_current_json(&self) -> Result<String> {
-        mesh_model::spatial::with_intersection_audit_reuse(|| self.check())?;
-        let mut retired_requests = self.state.retired_requests.clone();
-        retired_requests.extend(self.state.requests.keys().cloned());
-        let state = Checkpoint {
-            document_id: self.state.document_id.clone(),
-            schema: self.state.schema,
-            capabilities: self.state.capabilities.clone(),
-            revision: self.state.revision,
-            next_id: self.state.next_id,
-            content: self.state.content.clone(),
-            history: vec![],
-            cursor: 0,
-            requests: Default::default(),
-            retired_requests,
-            history_base_revision: Some(self.state.revision),
-            dimension_target: self.state.dimension_target.clone(),
-        };
-        Self {
-            identity: self.identity,
-            query_index: Default::default(),
-            state,
-        }
-        .to_json()
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            self.check()?;
+            let mut retired_requests = self.state.retired_requests.clone();
+            retired_requests.extend(self.state.requests.keys().cloned());
+            let state = Checkpoint {
+                document_id: self.state.document_id.clone(),
+                schema: self.state.schema,
+                capabilities: self.state.capabilities.clone(),
+                revision: self.state.revision,
+                next_id: self.state.next_id,
+                content: self.state.content.clone(),
+                history: vec![],
+                cursor: 0,
+                requests: Default::default(),
+                retired_requests,
+                history_base_revision: Some(self.state.revision),
+                dimension_target: self.state.dimension_target.clone(),
+            };
+            Self {
+                identity: self.identity,
+                query_index: Default::default(),
+                state,
+            }
+            .to_json()
+        })
     }
     /// Atomically save the explicit current-state copy without changing this document.
     pub fn save_current(&self, path: impl AsRef<Path>) -> Result<CurrentCheckpointReport> {
@@ -3557,20 +3559,22 @@ impl Document {
         if expected_revision != self.revision() {
             return Err(DocumentError::Stale);
         }
-        mesh_model::spatial::with_intersection_audit_reuse(|| self.check())?;
-        let target = DimensionTarget {
-            revision: expected_revision,
-            target,
-        };
-        validate_dimension_target(&target, self.revision())?;
-        let mut state = self.state.clone();
-        state.dimension_target = Some(target);
-        Self {
-            identity: self.identity,
-            query_index: Default::default(),
-            state,
-        }
-        .save_compact(path)
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            self.check()?;
+            let target = DimensionTarget {
+                revision: expected_revision,
+                target,
+            };
+            validate_dimension_target(&target, self.revision())?;
+            let mut state = self.state.clone();
+            state.dimension_target = Some(target);
+            Self {
+                identity: self.identity,
+                query_index: Default::default(),
+                state,
+            }
+            .save_compact(path)
+        })
     }
 }
 

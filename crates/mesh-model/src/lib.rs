@@ -1584,7 +1584,24 @@ fn disk_boundary(
 /// independently on CPU as a precondition check. Production publication still
 /// requires GPU recipe evaluation and validation of its actual returned mesh.
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
-    plan_with_reference_output(source, operation, None)
+    spatial::with_intersection_audit_reuse(|| plan_with_reference_output(source, operation, None))
+}
+
+/// Plan logical topology and GPU recipes and return the already-evaluated,
+/// validated reference `PolyMesh` without discarding and re-evaluating it.
+pub fn plan_and_evaluate(
+    source: &PolyMesh,
+    op: &Operation,
+) -> Result<(OperationPlan, PolyMesh), ModelError> {
+    spatial::with_intersection_audit_reuse(|| {
+        let mut evaluated = None;
+        let plan = plan_with_reference_output(source, op, Some(&mut evaluated))?;
+        let mesh = match evaluated {
+            Some(mesh) => mesh,
+            None => evaluate_reference(&plan)?,
+        };
+        Ok((plan, mesh))
+    })
 }
 
 /// The standard planner already evaluates its recipes for validation. A nested
@@ -4318,18 +4335,20 @@ fn plan_with_reference_output(
         let faces = roles.values().flatten().copied().collect();
         profile_extrude::mark_chart_seams(&mut m, &faces)?;
     }
+    let mut source_uv_index: std::collections::HashMap<[u32; 2], (FaceId, usize)> =
+        std::collections::HashMap::new();
+    for (&fid, sf) in &source.faces {
+        for (k, u) in sf.corner_uvs.iter().enumerate() {
+            source_uv_index
+                .entry(u.map(f32::to_bits))
+                .or_insert((fid, k));
+        }
+    }
     let mut face_recipes = vec![];
     for (&id, f) in &m.faces {
         let mut corners = vec![];
         for (&v, &uv) in f.vertices.iter().zip(&f.corner_uvs) {
-            let source_corner = source.faces.iter().find_map(|(&fid, sf)| {
-                sf.vertices
-                    .iter()
-                    .zip(&sf.corner_uvs)
-                    .enumerate()
-                    .find(|(_, (_, u))| u.map(f32::to_bits) == uv.map(f32::to_bits))
-                    .map(|(k, _)| (fid, k))
-            });
+            let source_corner = source_uv_index.get(&uv.map(f32::to_bits)).copied();
             corners.push(if let Some((face, k)) = source_corner {
                 CornerRecipe::Source {
                     face,
