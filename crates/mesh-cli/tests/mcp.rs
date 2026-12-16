@@ -1509,3 +1509,277 @@ fn mcp_phase4_cad_verbs_and_batched_booleans() {
         assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
     }
 }
+
+#[test]
+fn mcp_phase5_blind_trial_friction_fixes() {
+    let assert_exact_bounds =
+        |client: &mut McpClient, expected_min: [f64; 3], expected_max: [f64; 3]| {
+            let preview = client.call_tool(
+                "render_preview",
+                json!({
+                    "view": "three_quarter",
+                    "width": 64,
+                    "height": 64,
+                    "aa": false
+                }),
+            );
+            assert_ne!(preview["isError"], true, "render_preview failed: {preview}");
+            let meta: Value =
+                serde_json::from_str(preview["content"][1]["text"].as_str().unwrap()).unwrap();
+            let min = meta["bounds"]["min"].as_array().unwrap();
+            let max = meta["bounds"]["max"].as_array().unwrap();
+            for axis in 0..3 {
+                let lo = min[axis].as_f64().unwrap();
+                let hi = max[axis].as_f64().unwrap();
+                assert!(
+                    (lo - expected_min[axis]).abs() < 1e-3,
+                    "min[{axis}] expected {}, got {lo} (bounds={})",
+                    expected_min[axis],
+                    meta["bounds"]
+                );
+                assert!(
+                    (hi - expected_max[axis]).abs() < 1e-3,
+                    "max[{axis}] expected {}, got {hi} (bounds={})",
+                    expected_max[axis],
+                    meta["bounds"]
+                );
+            }
+        };
+
+    // 1. Blind trial adapter: 60x40x18 rounded-rectangle prism -> bevel_edges(target="all", width=0.7, segments=1)
+    //    -> inset_faces recessed pocket -> batched 5-hole boolean_op(tools=[...]).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase5-rounded-rect-adapter", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        // Verify workflow docs cover Phase 5 improvements.
+        let docs = client.request(
+            "resources/read",
+            json!({ "uri": "geometry://docs/workflow" }),
+        );
+        let docs_text = docs["result"]["contents"][0]["text"].as_str().unwrap();
+        assert!(docs_text.contains("planar_cap_chamfer"));
+        assert!(docs_text.contains("declared quad surfaces"));
+
+        client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": {
+                    "kind": "rounded_rectangle",
+                    "size": [60.0, 40.0],
+                    "radius": 4.0,
+                    "segments": 6
+                },
+                "height": 18.0,
+                "output_prefix": "body"
+            }),
+        );
+
+        let chamfer = client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "all",
+                "width": 0.7,
+                "segments": 1,
+                "output_prefix": "chamfer"
+            }),
+        );
+        assert_eq!(chamfer["kernel_op"], "planar_cap_chamfer");
+        assert_eq!(chamfer["chamfered_caps"], 2);
+        let inset_roles = chamfer["inset_roles"].as_array().unwrap();
+        assert_eq!(inset_roles.len(), 2);
+        let top_inset_role = inset_roles[0].as_str().unwrap().to_owned();
+
+        let inter1 = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter1["intersections"].as_array().unwrap().len(), 0);
+        assert_exact_bounds(&mut client, [-30.0, -20.0, 0.0], [30.0, 20.0, 18.0]);
+
+        // Recessed pocket in the chamfered top cap face.
+        let pocket = client.call_tool_json(
+            "inset_faces",
+            json!({
+                "target": format!("${top_inset_role}"),
+                "distance": 2.5,
+                "depth": -4.0,
+                "output_prefix": "pocket"
+            }),
+        );
+        assert_eq!(pocket["current_revision"], 3);
+        let inter2 = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter2["intersections"].as_array().unwrap().len(), 0);
+
+        // Batched 5-hole boolean_op (4 corner mounting bores + 1 center through-bore).
+        let holes = client.call_tool_json(
+            "boolean_op",
+            json!({
+                "operation": "difference",
+                "tools": [
+                    { "kind": "cylinder", "radius": 2.5, "height": 24.0, "segments": 12, "center": [-22.0, -12.0, 9.0] },
+                    { "kind": "cylinder", "radius": 2.5, "height": 24.0, "segments": 12, "center": [22.0, -12.0, 9.0] },
+                    { "kind": "cylinder", "radius": 2.5, "height": 24.0, "segments": 12, "center": [22.0, 12.0, 9.0] },
+                    { "kind": "cylinder", "radius": 2.5, "height": 24.0, "segments": 12, "center": [-22.0, 12.0, 9.0] },
+                    { "kind": "cylinder", "radius": 6.0, "height": 24.0, "segments": 16, "center": [0.0, 0.0, 9.0] }
+                ],
+                "output_prefix": "bores"
+            }),
+        );
+        assert_eq!(holes["tool_count"], 5);
+        assert_eq!(holes["batched_single_pass"], true);
+        assert_eq!(holes["boolean_passes"], 1);
+        let inter3 = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter3["intersections"].as_array().unwrap().len(), 0);
+        assert_exact_bounds(&mut client, [-30.0, -20.0, 0.0], [30.0, 20.0, 18.0]);
+    }
+
+    // 2. Explicit perimeter edge loop target ("$body.edges.top_outer") on 60x40x18 rounded-rectangle prism.
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase5-edge-loop-chamfer", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": {
+                    "kind": "rounded_rectangle",
+                    "size": [60.0, 40.0],
+                    "radius": 4.0,
+                    "segments": 6
+                },
+                "height": 18.0,
+                "output_prefix": "body"
+            }),
+        );
+
+        let chamfer = client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "$body.edges.top_outer",
+                "width": 0.7,
+                "segments": 1,
+                "output_prefix": "top_chamfer"
+            }),
+        );
+        assert_eq!(chamfer["kernel_op"], "planar_cap_chamfer");
+        assert_eq!(chamfer["chamfered_caps"], 1);
+        assert_eq!(chamfer["inset_roles"], json!(["top_chamfer.inset"]));
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+        assert_exact_bounds(&mut client, [-30.0, -20.0, 0.0], [30.0, 20.0, 18.0]);
+    }
+
+    // 3. Seamless loft_sections (3-section transition duct) -> boolean_op(operation="difference", tool=cylinder).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase5-loft-boolean", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "loft_sections",
+            json!({
+                "sections": [
+                    {
+                        "outer": { "kind": "rectangle", "size": [3.0, 2.0] },
+                        "origin": [0.0, 0.0, 0.0],
+                        "normal": [0.0, 0.0, 1.0]
+                    },
+                    {
+                        "outer": { "kind": "rounded_rectangle", "size": [2.4, 1.8], "radius": 0.4, "segments": 3 },
+                        "origin": [0.0, 0.0, 1.5],
+                        "normal": [0.0, 0.0, 1.0]
+                    },
+                    {
+                        "outer": { "kind": "circle", "radius": 0.9, "segments": 16 },
+                        "origin": [0.0, 0.0, 3.0],
+                        "normal": [0.0, 0.0, 1.0]
+                    }
+                ],
+                "capped": true,
+                "output_prefix": "duct"
+            }),
+        );
+
+        let cut = client.call_tool_json(
+            "boolean_op",
+            json!({
+                "operation": "difference",
+                "tool": {
+                    "kind": "cylinder",
+                    "radius": 0.45,
+                    "height": 4.0,
+                    "segments": 12,
+                    "center": [0.0, 0.0, 1.5]
+                },
+                "output_prefix": "duct_bore"
+            }),
+        );
+        assert_eq!(cut["auto_triangulated_quads"], true);
+        assert!(cut["triangulated_quad_count"].as_u64().unwrap() > 0);
+        assert_eq!(cut["current_revision"], 2);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 4. Bounded disjoint chunking fallback when tools contain an overlapping pair alongside disjoint cuts.
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase5-chunked-boolean", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [12.0, 6.0, 1.0], "output_prefix": "plate" }),
+        );
+
+        let chunked = client.call_tool_json(
+            "boolean_op",
+            json!({
+                "operation": "difference",
+                "tools": [
+                    { "kind": "box", "size": [0.8, 0.8, 2.0], "center": [-4.5, -1.5, 0.0] },
+                    { "kind": "box", "size": [0.8, 0.8, 2.0], "center": [-1.5, -1.5, 0.0] },
+                    { "kind": "box", "size": [0.8, 0.8, 2.0], "center": [1.5, -1.5, 0.0] },
+                    { "kind": "box", "size": [0.8, 0.8, 2.0], "center": [4.5, -1.5, 0.0] },
+                    { "kind": "box", "size": [0.8, 0.8, 2.0], "center": [-4.5, 1.5, 0.0] },
+                    { "kind": "box", "size": [1.2, 0.8, 2.0], "center": [0.0, 1.5, 0.0] },
+                    { "kind": "box", "size": [1.2, 0.8, 2.0], "center": [0.5, 1.5, 0.0] }
+                ],
+                "output_prefix": "slots"
+            }),
+        );
+        assert_eq!(chunked["tool_count"], 7);
+        assert_eq!(chunked["batched_single_pass"], false);
+        assert_eq!(chunked["boolean_passes"], 2);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+}

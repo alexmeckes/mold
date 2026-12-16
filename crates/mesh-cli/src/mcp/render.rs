@@ -1,7 +1,7 @@
 //! Pure-Rust safe orthographic & perspective z-buffer rasterizer producing CAD-grade PNG previews for MCP.
 use crate::{Result, protocol::ViewMaterial};
 use mesh_model::PolyMesh;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const DEFAULT_SIZE: u32 = 512;
 pub(crate) const MIN_SIZE: u32 = 64;
@@ -426,49 +426,221 @@ fn truncate_ascii(text: &str, max_chars: usize) -> String {
     out
 }
 
-/// Smartly shorten dotted/hierarchical role names to `max_chars` while keeping the informative suffix
-/// (e.g. `housing.top.rim.inset` -> `..rim.inset`).
-fn shorten_role_label(text: &str, max_chars: usize) -> String {
-    let count = text.chars().count();
-    if count <= max_chars {
+fn trim_trailing_sep(chars: &[char]) -> &[char] {
+    let mut end = chars.len();
+    while end > 2 && matches!(chars[end - 1], '.' | '_' | '-') {
+        end -= 1;
+    }
+    &chars[..end]
+}
+
+fn shorten_single_role(text: &str, max_chars: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= max_chars {
         return text.to_owned();
     }
     if max_chars <= 3 {
         return truncate_ascii(text, max_chars);
     }
     let budget = max_chars - 2; // room for ".."
-    if text.contains('.') {
-        let parts: Vec<&str> = text.split('.').collect();
-        let mut kept = Vec::new();
-        let mut used = 0usize;
-        for &part in parts.iter().rev() {
-            let plen = part.chars().count();
-            let extra = if kept.is_empty() { plen } else { plen + 1 };
-            if used + extra <= budget {
-                kept.push(part);
-                used += extra;
-            } else {
+    if let Some((head, tail)) = text.rsplit_once('.') {
+        let head_chars: Vec<char> = head.chars().collect();
+        let tail_chars: Vec<char> = tail.chars().collect();
+        if !head_chars.is_empty() && !tail_chars.is_empty() && tail_chars.len() + 2 <= budget {
+            let prefix_len = (budget - tail_chars.len()).min(head_chars.len());
+            let prefix: String = trim_trailing_sep(&head_chars[..prefix_len])
+                .iter()
+                .collect();
+            return format!("{prefix}..{tail}");
+        }
+    }
+    // Middle-shorten single long tokens or long suffixes to preserve both prefix and suffix.
+    let prefix_len = budget.div_ceil(2);
+    let suffix_len = budget - prefix_len;
+    let prefix: String = trim_trailing_sep(&chars[..prefix_len]).iter().collect();
+    let suffix: String = chars[chars.len() - suffix_len..].iter().collect();
+    format!("{prefix}..{suffix}")
+}
+
+fn longest_common_prefix_chars(slices: &[&[char]]) -> usize {
+    let Some(first) = slices.first() else {
+        return 0;
+    };
+    let mut lcp = first.len();
+    for s in &slices[1..] {
+        let mut i = 0;
+        let limit = lcp.min(s.len());
+        while i < limit && first[i] == s[i] {
+            i += 1;
+        }
+        lcp = i;
+    }
+    lcp
+}
+
+fn shorten_from_divergence(chars: &[char], lcp: usize, max_chars: usize) -> String {
+    if chars.len() <= max_chars {
+        return chars.iter().collect();
+    }
+    if max_chars <= 3 {
+        let text: String = chars.iter().collect();
+        return truncate_ascii(&text, max_chars);
+    }
+    // Back up slightly to a nearby separator so tokens like `01.cap` stay intact.
+    let mut start = lcp.min(chars.len());
+    if start > 0 {
+        let lookback = start.saturating_sub(3);
+        for pos in (lookback..start).rev() {
+            if matches!(chars[pos], '_' | '.' | '-') {
+                start = pos + 1;
                 break;
             }
         }
-        if !kept.is_empty() {
-            kept.reverse();
-            let suffix = kept.join(".");
-            return format!("..{suffix}");
+    }
+    let rest = &chars[start..];
+    if rest.len() + 2 <= max_chars {
+        let rest_str: String = rest.iter().collect();
+        let head_room = max_chars - 2 - rest.len();
+        if head_room >= 2 && start > 0 {
+            let head: String = trim_trailing_sep(&chars[..head_room.min(start)])
+                .iter()
+                .collect();
+            return format!("{head}..{rest_str}");
+        }
+        return format!("..{rest_str}");
+    }
+    let inner_budget = max_chars - 2;
+    if let Some(dot_pos) = rest.iter().rposition(|&c| c == '.') {
+        let rhead = &rest[..dot_pos];
+        let rtail = &rest[dot_pos + 1..];
+        if !rhead.is_empty() && !rtail.is_empty() && rtail.len() + 4 <= inner_budget {
+            let rhead_len = (inner_budget - 2 - rtail.len()).min(rhead.len());
+            let rhead_str: String = trim_trailing_sep(&rhead[..rhead_len]).iter().collect();
+            let rtail_str: String = rtail.iter().collect();
+            return format!("..{rhead_str}..{rtail_str}");
         }
     }
-    // Middle-shorten single long tokens to preserve both prefix and suffix.
-    let chars: Vec<char> = text.chars().collect();
-    let prefix_len = budget / 2;
-    let suffix_len = budget - prefix_len;
-    let mut out = String::with_capacity(max_chars);
-    for &ch in &chars[..prefix_len] {
-        out.push(ch);
+    if inner_budget >= 4 {
+        let chunk: String = trim_trailing_sep(&rest[..inner_budget - 2])
+            .iter()
+            .collect();
+        format!("..{chunk}..")
+    } else {
+        let chunk: String = rest[..inner_budget.min(rest.len())].iter().collect();
+        format!("..{chunk}")
     }
-    out.push_str("..");
-    for &ch in &chars[chars.len() - suffix_len..] {
-        out.push(ch);
+}
+
+/// Shorten a batch of role names to `<= max_chars` while preserving distinguishing prefixes
+/// (`prefix..suffix`) and guaranteeing unique display strings across the entire batch.
+fn shorten_role_labels_unique<S: AsRef<str>>(names: &[S], max_chars: usize) -> Vec<String> {
+    if names.is_empty() {
+        return Vec::new();
     }
+    if max_chars == 0 {
+        return vec![String::new(); names.len()];
+    }
+    let mut out: Vec<String> = names
+        .iter()
+        .map(|n| shorten_single_role(n.as_ref(), max_chars))
+        .collect();
+
+    let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (idx, label) in out.iter().enumerate() {
+        groups.entry(label.clone()).or_default().push(idx);
+    }
+
+    let mut used: BTreeSet<String> = BTreeSet::new();
+    for (label, idxs) in &groups {
+        if idxs.len() == 1 {
+            used.insert(label.clone());
+        }
+    }
+
+    for idxs in groups.values() {
+        if idxs.len() <= 1 {
+            continue;
+        }
+        let orig_chars: Vec<Vec<char>> = idxs
+            .iter()
+            .map(|&idx| names[idx].as_ref().chars().collect())
+            .collect();
+
+        // Attempt 1: wider prefix slice (gives prefix up to max_chars - 2 chars).
+        if max_chars >= 4 {
+            let wider: Vec<String> = orig_chars
+                .iter()
+                .map(|chars| {
+                    if chars.len() <= max_chars {
+                        chars.iter().collect()
+                    } else {
+                        let prefix: String =
+                            trim_trailing_sep(&chars[..max_chars - 2]).iter().collect();
+                        format!("{prefix}..")
+                    }
+                })
+                .collect();
+            let mut trial = BTreeSet::new();
+            if wider
+                .iter()
+                .all(|cand| !used.contains(cand) && trial.insert(cand.clone()))
+            {
+                for (&idx, cand) in idxs.iter().zip(wider) {
+                    used.insert(cand.clone());
+                    out[idx] = cand;
+                }
+                continue;
+            }
+        }
+
+        // Attempt 2: slice starting at the point where the colliding names diverge.
+        let char_refs: Vec<&[char]> = orig_chars.iter().map(Vec::as_slice).collect();
+        let lcp = longest_common_prefix_chars(&char_refs);
+        let diverged: Vec<String> = orig_chars
+            .iter()
+            .map(|chars| shorten_from_divergence(chars, lcp, max_chars))
+            .collect();
+        let mut trial = BTreeSet::new();
+        if diverged
+            .iter()
+            .all(|cand| !used.contains(cand) && trial.insert(cand.clone()))
+        {
+            for (&idx, cand) in idxs.iter().zip(diverged) {
+                used.insert(cand.clone());
+                out[idx] = cand;
+            }
+            continue;
+        }
+
+        // Attempt 3: guaranteed fallback with `#2`, `#3`, ... numeric tag.
+        for (pos, &idx) in idxs.iter().enumerate() {
+            if pos == 0 && !used.contains(&out[idx]) {
+                used.insert(out[idx].clone());
+                continue;
+            }
+            let base_chars: Vec<char> = out[idx].chars().collect();
+            let mut n = 2usize;
+            loop {
+                let tag = format!("#{n}");
+                let tag_len = tag.chars().count();
+                let candidate = if tag_len >= max_chars {
+                    let digits = n.to_string();
+                    digits.chars().take(max_chars).collect()
+                } else {
+                    let keep = max_chars - tag_len;
+                    let prefix: String = base_chars.iter().take(keep).collect();
+                    format!("{prefix}{tag}")
+                };
+                if !used.contains(&candidate) || n > 999 {
+                    used.insert(candidate.clone());
+                    out[idx] = candidate;
+                    break;
+                }
+                n += 1;
+            }
+        }
+    }
+
     out
 }
 
@@ -1480,6 +1652,98 @@ fn pack_margin_lane(
     placed
 }
 
+const CALLOUT_DEDUP_RADIUS_PX: f32 = 6.0;
+
+struct ProjectedCallout<'a> {
+    orig_idx: usize,
+    name: &'a str,
+    sx: f32,
+    sy: f32,
+    z: f32,
+}
+
+fn extract_step_number(name: &str) -> u64 {
+    let prefix = name.rsplit_once('.').map_or(name, |(head, _)| head);
+    let bytes = prefix.as_bytes();
+    let mut end = bytes.len();
+    while end > 0 && !bytes[end - 1].is_ascii_digit() {
+        end -= 1;
+    }
+    if end == 0 {
+        return 0;
+    }
+    let mut start = end;
+    while start > 0 && bytes[start - 1].is_ascii_digit() {
+        start -= 1;
+    }
+    prefix[start..end].parse::<u64>().unwrap_or(0)
+}
+
+fn role_priority_key(name: &str, orig_idx: usize) -> (u8, u64, usize, usize, &str) {
+    if !name.contains('.') {
+        // User-named selections (e.g. "top"): prefer shortest name, then latest index.
+        return (
+            0,
+            name.chars().count() as u64,
+            usize::MAX - orig_idx,
+            0,
+            name,
+        );
+    }
+    let prefix = name.rsplit_once('.').map_or(name, |(head, _)| head);
+    let is_generic =
+        prefix.starts_with("step_") || prefix.starts_with("op_") || prefix.starts_with("cmd_");
+    let tier = if is_generic { 2 } else { 1 };
+    let step_num = extract_step_number(name);
+    (
+        tier,
+        u64::MAX - step_num,
+        usize::MAX - orig_idx,
+        name.chars().count(),
+        name,
+    )
+}
+
+fn candidate_is_better(a: &ProjectedCallout<'_>, b: &ProjectedCallout<'_>, depth_tol: f32) -> bool {
+    if (a.z - b.z).abs() > depth_tol {
+        return a.z > b.z;
+    }
+    role_priority_key(a.name, a.orig_idx) < role_priority_key(b.name, b.orig_idx)
+}
+
+fn deduplicate_projected_callouts<'a>(
+    mut projected: Vec<ProjectedCallout<'a>>,
+    depth_tol: f32,
+) -> Vec<ProjectedCallout<'a>> {
+    let radius_sq = CALLOUT_DEDUP_RADIUS_PX * CALLOUT_DEDUP_RADIUS_PX;
+    projected.sort_by(|a, b| {
+        role_priority_key(a.name, a.orig_idx).cmp(&role_priority_key(b.name, b.orig_idx))
+    });
+    let mut kept: Vec<ProjectedCallout<'a>> = Vec::with_capacity(projected.len());
+    for cand in projected {
+        let mut conflicts = Vec::new();
+        for (idx, existing) in kept.iter().enumerate() {
+            let dx = cand.sx - existing.sx;
+            let dy = cand.sy - existing.sy;
+            if dx * dx + dy * dy <= radius_sq {
+                conflicts.push(idx);
+            }
+        }
+        if conflicts.is_empty() {
+            kept.push(cand);
+        } else if conflicts
+            .iter()
+            .all(|&idx| candidate_is_better(&cand, &kept[idx], depth_tol))
+        {
+            for &idx in conflicts.iter().rev() {
+                kept.remove(idx);
+            }
+            kept.push(cand);
+        }
+    }
+    kept
+}
+
 fn draw_role_callouts(
     fb: &mut Framebuffer,
     proj: &Projection,
@@ -1503,10 +1767,8 @@ fn draw_role_callouts(
         9
     };
 
-    let mut left_bucket = Vec::new();
-    let mut right_bucket = Vec::new();
-
-    for l in role_labels {
+    let mut projected = Vec::with_capacity(role_labels.len());
+    for (orig_idx, l) in role_labels.iter().enumerate() {
         let p = proj.project(l.position);
         if p[0] < vx0 as f32 + 4.0
             || p[0] > vx1 as f32 - 4.0
@@ -1515,17 +1777,33 @@ fn draw_role_callouts(
         {
             continue;
         }
-        let label = shorten_role_label(&l.name, max_chars);
+        projected.push(ProjectedCallout {
+            orig_idx,
+            name: &l.name,
+            sx: p[0],
+            sy: p[1],
+            z: p[2],
+        });
+    }
+
+    let depth_tol = (proj.depth_span * 1e-3).max(1e-4);
+    let deduped = deduplicate_projected_callouts(projected, depth_tol);
+    let raw_names: Vec<&str> = deduped.iter().map(|c| c.name).collect();
+    let short_labels = shorten_role_labels_unique(&raw_names, max_chars);
+
+    let mut left_bucket = Vec::new();
+    let mut right_bucket = Vec::new();
+    for (c, label) in deduped.into_iter().zip(short_labels) {
         let (tw, th) = measure_text(&label, 1);
         let candidate = MarginCalloutCandidate {
             label,
-            px: p[0].round() as i32,
-            py: p[1].round() as i32,
-            z: p[2],
+            px: c.sx.round() as i32,
+            py: c.sy.round() as i32,
+            z: c.z,
             bw: tw + 8,
             bh: th + 6,
         };
-        if p[0] < mid_x {
+        if c.sx < mid_x {
             left_bucket.push(candidate);
         } else {
             right_bucket.push(candidate);
@@ -2620,16 +2898,19 @@ mod tests {
 
     #[test]
     fn margin_routed_callouts_render_cleanly_without_overlap() {
-        assert_eq!(
-            shorten_role_label("housing.top.rim.inset", 16),
-            "..top.rim.inset"
+        let shortened = shorten_role_labels_unique(
+            &[
+                "housing.top.rim.inset",
+                "housing_enclosure.top_flange.rim.inset",
+                "base.pocket.rim",
+                "very_long_single_identifier_role_name",
+            ],
+            16,
         );
-        assert_eq!(
-            shorten_role_label("housing_enclosure.top_flange.rim.inset", 16),
-            "..rim.inset"
-        );
-        assert_eq!(shorten_role_label("base.pocket.rim", 16), "base.pocket.rim");
-        assert!(shorten_role_label("very_long_single_identifier_role_name", 16).len() <= 16);
+        assert_eq!(shortened[2], "base.pocket.rim");
+        assert!(shortened.iter().all(|s| s.chars().count() <= 16));
+        let unique: BTreeSet<&String> = shortened.iter().collect();
+        assert_eq!(unique.len(), shortened.len());
 
         let mesh = make_box([2.0, 2.0, 2.0]);
         let (triangulation, corner_normals) =
@@ -2735,5 +3016,151 @@ mod tests {
         )
         .expect("render with margin callouts");
         assert_eq!(&out.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+    }
+
+    #[test]
+    fn margin_callouts_deduplicate_coincident_anchors_and_preserve_unique_names() {
+        // 1. Prefix-preserving unique shortening prevents duplicate "..cap" pills.
+        let pair = shorten_role_labels_unique(
+            &["top_chamfer_extrude.cap", "pocket_recess_extrude.cap"],
+            16,
+        );
+        assert_eq!(pair.len(), 2);
+        assert_ne!(
+            pair[0], pair[1],
+            "distinct roles sharing .cap suffix must produce distinct display labels"
+        );
+        assert!(pair[0].chars().count() <= 16);
+        assert!(pair[1].chars().count() <= 16);
+        assert!(pair[0].starts_with("top"));
+        assert!(pair[0].ends_with("..cap"));
+        assert!(pair[1].starts_with("pocket"));
+        assert!(pair[1].ends_with("..cap"));
+
+        // 2. Colliding long prefixes + suffixes and exact duplicates also stay strictly unique.
+        let collisions = shorten_role_labels_unique(
+            &[
+                "adapter_flange_upper_extrude.cap",
+                "adapter_flange_lower_extrude.cap",
+                "adapter_flange_lower_extrude.cap",
+            ],
+            16,
+        );
+        assert!(collisions.iter().all(|s| s.chars().count() <= 16));
+        let unique_collisions: BTreeSet<&String> = collisions.iter().collect();
+        assert_eq!(
+            unique_collisions.len(),
+            collisions.len(),
+            "all shortened pills must be unique, got {collisions:?}"
+        );
+
+        // 3. Coincident screen anchors collapse cleanly, preferring short user selections / latest steps.
+        let deduped_with_user = deduplicate_projected_callouts(
+            vec![
+                ProjectedCallout {
+                    orig_idx: 0,
+                    name: "step_01_extrude.cap",
+                    sx: 210.0,
+                    sy: 210.0,
+                    z: 1.0,
+                },
+                ProjectedCallout {
+                    orig_idx: 1,
+                    name: "step_02_extrude.cap",
+                    sx: 211.5,
+                    sy: 210.5,
+                    z: 1.0,
+                },
+                ProjectedCallout {
+                    orig_idx: 2,
+                    name: "top",
+                    sx: 210.2,
+                    sy: 209.8,
+                    z: 1.0,
+                },
+            ],
+            1e-3,
+        );
+        assert_eq!(deduped_with_user.len(), 1);
+        assert_eq!(deduped_with_user[0].name, "top");
+
+        let deduped_steps = deduplicate_projected_callouts(
+            vec![
+                ProjectedCallout {
+                    orig_idx: 0,
+                    name: "step_01_extrude.cap",
+                    sx: 150.0,
+                    sy: 150.0,
+                    z: 0.5,
+                },
+                ProjectedCallout {
+                    orig_idx: 1,
+                    name: "step_02_extrude.cap",
+                    sx: 152.0,
+                    sy: 151.0,
+                    z: 0.5,
+                },
+            ],
+            1e-3,
+        );
+        assert_eq!(deduped_steps.len(), 1);
+        assert_eq!(deduped_steps[0].name, "step_02_extrude.cap");
+
+        // 4. End-to-end draw_role_callouts collapses coincident anchors on the rendered tile.
+        let mesh = make_box([2.0, 2.0, 2.0]);
+        let (triangulation, corner_normals) =
+            mesh_model::shading::triangulate_with_corner_normals(&mesh).expect("triangulate");
+        let vp = Viewport {
+            x0: 0,
+            y0: 0,
+            w: 420,
+            h: 420,
+        };
+        let mut fb = Framebuffer::new(vp.w, vp.h);
+        let gutter = label_gutter_px(vp, true);
+        let proj = rasterize_tile(
+            &mut fb,
+            &mesh,
+            &triangulation,
+            &corner_normals,
+            CameraView::ThreeQuarter,
+            vp,
+            true,
+            ShadingMode::Clay,
+            &EMPTY_MATERIALS,
+            1.28,
+            false,
+            false,
+            false,
+            None,
+            gutter,
+        )
+        .expect("projection");
+
+        let coincident_labels = vec![
+            RoleLabel {
+                name: "base_extrude.cap".into(),
+                position: [0.0, 0.0, 1.0],
+            },
+            RoleLabel {
+                name: "top_chamfer_extrude.cap".into(),
+                position: [0.0, 0.0, 1.0],
+            },
+            RoleLabel {
+                name: "pocket_recess_extrude.cap".into(),
+                position: [0.0, 0.0, 1.0],
+            },
+            RoleLabel {
+                name: "side_wall.outer".into(),
+                position: [1.0, 0.0, 0.0],
+            },
+        ];
+        let mut occupied = Vec::new();
+        let placed = draw_role_callouts(&mut fb, &proj, vp, &coincident_labels, &mut occupied);
+        assert_eq!(
+            placed.len(),
+            2,
+            "three coincident center roles must collapse to 1 pill + 1 distinct side pill"
+        );
     }
 }

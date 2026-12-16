@@ -52,7 +52,15 @@ fn rpc_error(id: Value, code: i64, message: impl Into<String>) -> Value {
     })
 }
 
-fn recovery_hint(diag: &Value, session: &Session) -> String {
+fn recovery_hint(diag: &Value, err_msg: &str, session: &Session) -> String {
+    if err_msg.contains("Boolean exact clipping work budget exceeded")
+        || diag
+            .get("condition")
+            .and_then(Value::as_str)
+            .is_some_and(|c| c.contains("Boolean exact clipping work budget exceeded"))
+    {
+        return "Exact Boolean clipping exceeded the work budget. Reduce cylinder/arc segment counts (e.g. segments=12..24 on bores, segments=4..6 on corner arcs) and pass all disjoint tool primitives together in one batched boolean_op(tools=[...]) call instead of sequential booleans.".to_owned();
+    }
     let rev = session.active_revision();
     match diag.get("code").and_then(Value::as_str) {
         Some("stale_revision") => format!(
@@ -411,10 +419,11 @@ impl McpServer {
                             )
                         }
                         Err(err) => {
+                            let err_msg = err.to_string();
                             let diag = diagnostic(err.as_ref());
-                            let hint = recovery_hint(&diag, &self.session);
+                            let hint = recovery_hint(&diag, &err_msg, &self.session);
                             let error_payload = json!({
-                                "error": err.to_string(),
+                                "error": err_msg,
                                 "diagnostic": diag,
                                 "recovery_hint": hint,
                                 "session_mode": self.session.session_mode(),
