@@ -76,39 +76,30 @@ fn material_map<'de, D: serde::Deserializer<'de>>(
         })
         .collect()
 }
-fn attribute(
-    data: &mut Vec<u8>,
+fn push_accessor(
     views: &mut Vec<Value>,
     accessors: &mut Vec<Value>,
-    values: &[Vec<f32>],
+    byte_offset: usize,
+    byte_length: usize,
+    count: usize,
     kind: &str,
-    bounds: bool,
+    bounds: Option<([f32; 3], [f32; 3])>,
 ) -> usize {
-    let offset = data.len();
-    for value in values {
-        for x in value {
-            data.extend(x.to_le_bytes());
-        }
-    }
     let view = views.len();
-    views.push(
-        json!({"buffer":0,"byteOffset":offset,"byteLength":data.len()-offset,"target":34962}),
-    );
+    views.push(json!({
+        "buffer": 0,
+        "byteOffset": byte_offset,
+        "byteLength": byte_length,
+        "target": 34962
+    }));
     let id = accessors.len();
-    let mut a = json!({"bufferView":view,"componentType":5126,"count":values.len(),"type":kind});
-    if bounds {
-        let n = values[0].len();
-        let lo = (0..n)
-            .map(|k| values.iter().map(|v| v[k]).fold(f32::INFINITY, f32::min))
-            .collect::<Vec<_>>();
-        let hi = (0..n)
-            .map(|k| {
-                values
-                    .iter()
-                    .map(|v| v[k])
-                    .fold(f32::NEG_INFINITY, f32::max)
-            })
-            .collect::<Vec<_>>();
+    let mut a = json!({
+        "bufferView": view,
+        "componentType": 5126,
+        "count": count,
+        "type": kind
+    });
+    if let Some((lo, hi)) = bounds {
         a["min"] = json!(lo);
         a["max"] = json!(hi);
     }
@@ -127,16 +118,17 @@ fn fallback_frame(normal: [f32; 3]) -> Result<[f32; 4], ModelError> {
 }
 /// MikkTSpace reference algorithm (mikktspace crate), using split normals and UV0.
 /// Degenerate UVs are rejected: normal-map frames require a defined parameterization.
-fn mikk_tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
-    validate(m)?;
-    let normals = shading::corner_normals(m)?;
-    let mut triangles = Vec::new();
-    for (&id, face) in &m.faces {
-        for triangle in face_triangles(m, face)? {
-            triangles.push((id, triangle, triangles.len()));
-        }
-    }
-    mikk_tangents_for(m, &normals, &triangles)
+fn mikk_tangents_with(
+    m: &PolyMesh,
+    normals: &[[[f32; 3]; 3]],
+    face_tris: &[(FaceId, [usize; 3])],
+) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
+    let triangles: Vec<ExportTriangle> = face_tris
+        .iter()
+        .enumerate()
+        .map(|(index, &(id, tri))| (id, tri, index))
+        .collect();
+    mikk_tangents_for(m, normals, &triangles)
 }
 pub(crate) type ExportTriangle = (FaceId, [usize; 3], usize);
 /// The caller supplies triangles and normals from the same immutable validated
@@ -173,11 +165,12 @@ fn mikk_tangents_for(
             self.output[f][v] = t;
         }
     }
+    let count = triangles.len();
     let mut g = Geometry {
-        positions: vec![],
-        normals: vec![],
-        uvs: vec![],
-        output: vec![],
+        positions: Vec::with_capacity(count),
+        normals: Vec::with_capacity(count),
+        uvs: Vec::with_capacity(count),
+        output: Vec::with_capacity(count),
     };
     for &(id, t, ti) in triangles {
         let f = &m.faces[&id];
@@ -224,21 +217,20 @@ fn mikk_tangents_for(
 /// MikkTSpace frames for valid UVs; deterministic orthogonal frames for degenerate
 /// UVs or unsupported Mikk frames. Fallback frames are not normal-map compatible.
 pub fn tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
-    match mikk_tangents(m) {
+    validate(m)?;
+    let (normals, face_tris) = shading::corner_normals_with_face_triangles(m)?;
+    match mikk_tangents_with(m, &normals, &face_tris) {
         Ok(t) => Ok(t),
-        Err(_) => {
-            validate(m)?;
-            shading::corner_normals(m)?
-                .into_iter()
-                .map(|ns| {
-                    let mut result = [[0.; 4]; 3];
-                    for (i, n) in ns.into_iter().enumerate() {
-                        result[i] = fallback_frame(n)?;
-                    }
-                    Ok(result)
-                })
-                .collect()
-        }
+        Err(_) => normals
+            .into_iter()
+            .map(|ns| {
+                let mut result = [[0.; 4]; 3];
+                for (i, n) in ns.into_iter().enumerate() {
+                    result[i] = fallback_frame(n)?;
+                }
+                Ok(result)
+            })
+            .collect(),
     }
 }
 /// Per-material exporter frames; callers retain the immutable source normal indices.
@@ -354,16 +346,20 @@ fn glb_encoded(
     embedded: &EmbeddedTextures,
 ) -> Result<Vec<u8>, ModelError> {
     validate_options(m, options)?;
-    let normals = shading::corner_normals(m)?;
+    let (normals, face_tris) = shading::corner_normals_with_face_triangles(m)?;
+    let total_corners = face_tris.len() * 3;
+    let has_uv1 = !m.game_attributes.uv1.is_empty();
+    let has_colors = !m.game_attributes.colors.is_empty();
     let mut groups = BTreeMap::<u32, Vec<ExportTriangle>>::new();
-    let mut index = 0;
-    for (&id, f) in &m.faces {
-        for tri in face_triangles(m, f)? {
-            groups.entry(f.material).or_default().push((id, tri, index));
-            index += 1;
-        }
+    for (index, (id, tri)) in face_tris.into_iter().enumerate() {
+        groups
+            .entry(m.faces[&id].material)
+            .or_default()
+            .push((id, tri, index));
     }
-    let mut data = vec![];
+    let bytes_per_corner =
+        12 + 12 + 8 + 16 + if has_uv1 { 8 } else { 0 } + if has_colors { 16 } else { 0 };
+    let mut data = Vec::with_capacity(total_corners * bytes_per_corner);
     let mut views = vec![];
     let mut accessors = vec![];
     let mut primitives = vec![];
@@ -380,7 +376,7 @@ fn glb_encoded(
         let (tangents, mikk_compatible) =
             material_tangent_frames(m, &normals, &tris, mat.normal_texture.is_some())?;
         let mat_index = materials.len();
-        let mut value = json!({"name":format!("material_{material}"),"pbrMetallicRoughness":{"baseColorFactor":mat.base_color,"metallicFactor":mat.metallic,"roughnessFactor":mat.roughness},"doubleSided":mat.double_sided,"alphaMode":mat.alpha_mode.clone().unwrap_or_else(|| if mat.base_color[3]<1. || m.faces.iter().any(|(id,f)| f.material==material && m.game_attributes.colors.get(id).is_some_and(|c|c.iter().any(|v|v[3]<1.))) { AlphaMode::Blend } else { AlphaMode::Opaque })});
+        let mut value = json!({"name":format!("material_{material}"),"pbrMetallicRoughness":{"baseColorFactor":mat.base_color,"metallicFactor":mat.metallic,"roughnessFactor":mat.roughness},"doubleSided":mat.double_sided,"alphaMode":mat.alpha_mode.clone().unwrap_or_else(|| if mat.base_color[3]<1. || (has_colors && m.faces.iter().any(|(id,f)| f.material==material && m.game_attributes.colors.get(id).is_some_and(|c|c.iter().any(|v|v[3]<1.)))) { AlphaMode::Blend } else { AlphaMode::Opaque })});
         if mat.alpha_mode == Some(AlphaMode::Mask) {
             value["alphaCutoff"] = json!(mat.alpha_cutoff);
         }
@@ -433,79 +429,152 @@ fn glb_encoded(
             }
         }
         materials.push(value);
-        let (mut pos, mut ns, mut ts, mut uv0, mut uv1, mut colors) =
-            (vec![], vec![], vec![], vec![], vec![], vec![]);
+        let corner_count = tris.len() * 3;
+        let pos_len = corner_count * 12;
+        let norm_len = corner_count * 12;
+        let uv0_len = corner_count * 8;
+        let tan_len = corner_count * 16;
+        let uv1_len = if has_uv1 { corner_count * 8 } else { 0 };
+        let col_len = if has_colors { corner_count * 16 } else { 0 };
+        let base_offset = data.len();
+        data.resize(
+            base_offset + pos_len + norm_len + uv0_len + tan_len + uv1_len + col_len,
+            0,
+        );
+        let (pos_bytes, rest) = data[base_offset..].split_at_mut(pos_len);
+        let (norm_bytes, rest) = rest.split_at_mut(norm_len);
+        let (uv0_bytes, rest) = rest.split_at_mut(uv0_len);
+        let (tan_bytes, rest) = rest.split_at_mut(tan_len);
+        let (uv1_bytes, col_bytes) = rest.split_at_mut(uv1_len);
+        let mut pos_min = [f32::INFINITY; 3];
+        let mut pos_max = [f32::NEG_INFINITY; 3];
+        let mut c_idx = 0usize;
         for (local_ti, (id, tri, ti)) in tris.into_iter().enumerate() {
             let f = &m.faces[&id];
+            let face_uv1 = if has_uv1 {
+                m.game_attributes.uv1.get(&id)
+            } else {
+                None
+            };
+            let face_colors = if has_colors {
+                m.game_attributes.colors.get(&id)
+            } else {
+                None
+            };
             for (k, corner) in tri.into_iter().enumerate() {
-                let p = m.vertices[&f.vertices[corner]];
-                let p = std::array::from_fn::<_, 3, _>(|j| p[j] - options.pivot[j]);
-                if p.iter().any(|x| !x.is_finite()) {
+                let raw_p = m.vertices[&f.vertices[corner]];
+                let p = [
+                    raw_p[0] - options.pivot[0],
+                    raw_p[1] - options.pivot[1],
+                    raw_p[2] - options.pivot[2],
+                ];
+                if !p[0].is_finite() || !p[1].is_finite() || !p[2].is_finite() {
                     return Err(invalid("pivot-relative position overflow"));
                 }
-                pos.push(p.to_vec());
-                ns.push(normals[ti][k].to_vec());
-                ts.push(tangents[local_ti][k].to_vec());
-                uv0.push(f.corner_uvs[corner].to_vec());
-                uv1.push(
-                    m.game_attributes
-                        .uv1
-                        .get(&id)
-                        .map_or([0.; 2], |v| v[corner])
-                        .to_vec(),
-                );
-                colors.push(
-                    m.game_attributes
-                        .colors
-                        .get(&id)
-                        .map_or([1.; 4], |v| v[corner])
-                        .to_vec(),
-                );
+                for j in 0..3 {
+                    pos_min[j] = pos_min[j].min(p[j]);
+                    pos_max[j] = pos_max[j].max(p[j]);
+                }
+                let o12 = c_idx * 12;
+                pos_bytes[o12..o12 + 4].copy_from_slice(&p[0].to_le_bytes());
+                pos_bytes[o12 + 4..o12 + 8].copy_from_slice(&p[1].to_le_bytes());
+                pos_bytes[o12 + 8..o12 + 12].copy_from_slice(&p[2].to_le_bytes());
+
+                let n = normals[ti][k];
+                norm_bytes[o12..o12 + 4].copy_from_slice(&n[0].to_le_bytes());
+                norm_bytes[o12 + 4..o12 + 8].copy_from_slice(&n[1].to_le_bytes());
+                norm_bytes[o12 + 8..o12 + 12].copy_from_slice(&n[2].to_le_bytes());
+
+                let uv = f.corner_uvs[corner];
+                let o8 = c_idx * 8;
+                uv0_bytes[o8..o8 + 4].copy_from_slice(&uv[0].to_le_bytes());
+                uv0_bytes[o8 + 4..o8 + 8].copy_from_slice(&uv[1].to_le_bytes());
+
+                let t = tangents[local_ti][k];
+                let o16 = c_idx * 16;
+                tan_bytes[o16..o16 + 4].copy_from_slice(&t[0].to_le_bytes());
+                tan_bytes[o16 + 4..o16 + 8].copy_from_slice(&t[1].to_le_bytes());
+                tan_bytes[o16 + 8..o16 + 12].copy_from_slice(&t[2].to_le_bytes());
+                tan_bytes[o16 + 12..o16 + 16].copy_from_slice(&t[3].to_le_bytes());
+
+                if has_uv1 {
+                    let u1 = face_uv1.map_or([0.; 2], |v| v[corner]);
+                    uv1_bytes[o8..o8 + 4].copy_from_slice(&u1[0].to_le_bytes());
+                    uv1_bytes[o8 + 4..o8 + 8].copy_from_slice(&u1[1].to_le_bytes());
+                }
+                if has_colors {
+                    let col = face_colors.map_or([1.; 4], |v| v[corner]);
+                    col_bytes[o16..o16 + 4].copy_from_slice(&col[0].to_le_bytes());
+                    col_bytes[o16 + 4..o16 + 8].copy_from_slice(&col[1].to_le_bytes());
+                    col_bytes[o16 + 8..o16 + 12].copy_from_slice(&col[2].to_le_bytes());
+                    col_bytes[o16 + 12..o16 + 16].copy_from_slice(&col[3].to_le_bytes());
+                }
+                c_idx += 1;
             }
         }
         let mut attributes = json!({});
-        for (name, values, kind, bounds) in [
-            ("POSITION", &pos, "VEC3", true),
-            ("NORMAL", &ns, "VEC3", false),
-            ("TEXCOORD_0", &uv0, "VEC2", false),
-        ] {
-            attributes[name] = json!(attribute(
-                &mut data,
+        let mut cursor = base_offset;
+        attributes["POSITION"] = json!(push_accessor(
+            &mut views,
+            &mut accessors,
+            cursor,
+            pos_len,
+            corner_count,
+            "VEC3",
+            Some((pos_min, pos_max)),
+        ));
+        cursor += pos_len;
+        attributes["NORMAL"] = json!(push_accessor(
+            &mut views,
+            &mut accessors,
+            cursor,
+            norm_len,
+            corner_count,
+            "VEC3",
+            None,
+        ));
+        cursor += norm_len;
+        attributes["TEXCOORD_0"] = json!(push_accessor(
+            &mut views,
+            &mut accessors,
+            cursor,
+            uv0_len,
+            corner_count,
+            "VEC2",
+            None,
+        ));
+        cursor += uv0_len;
+        attributes["TANGENT"] = json!(push_accessor(
+            &mut views,
+            &mut accessors,
+            cursor,
+            tan_len,
+            corner_count,
+            "VEC4",
+            None,
+        ));
+        cursor += tan_len;
+        if has_uv1 {
+            attributes["TEXCOORD_1"] = json!(push_accessor(
                 &mut views,
                 &mut accessors,
-                values,
-                kind,
-                bounds
-            ));
-        }
-        {
-            attributes["TANGENT"] = json!(attribute(
-                &mut data,
-                &mut views,
-                &mut accessors,
-                &ts,
-                "VEC4",
-                false
-            ));
-        }
-        if !m.game_attributes.uv1.is_empty() {
-            attributes["TEXCOORD_1"] = json!(attribute(
-                &mut data,
-                &mut views,
-                &mut accessors,
-                &uv1,
+                cursor,
+                uv1_len,
+                corner_count,
                 "VEC2",
-                false
+                None,
             ));
+            cursor += uv1_len;
         }
-        if !m.game_attributes.colors.is_empty() {
-            attributes["COLOR_0"] = json!(attribute(
-                &mut data,
+        if has_colors {
+            attributes["COLOR_0"] = json!(push_accessor(
                 &mut views,
                 &mut accessors,
-                &colors,
+                cursor,
+                col_len,
+                corner_count,
                 "VEC4",
-                false
+                None,
             ));
         }
         primitives.push(json!({"attributes":attributes,"material":mat_index,"mode":4,"extras":{"geometryTangentSpace":if mikk_compatible {"MIKKTSPACE"}else{"ORTHOGONAL_FALLBACK"}}}));
@@ -524,7 +593,7 @@ fn glb_encoded(
     }
     let size = 12 + 8 + json.len() + 8 + data.len();
     let size = u32::try_from(size).map_err(|_| unsupported("GLB exceeds u32 length"))?;
-    let mut out = vec![];
+    let mut out = Vec::with_capacity(size as usize);
     out.extend(b"glTF");
     out.extend(2u32.to_le_bytes());
     out.extend(size.to_le_bytes());

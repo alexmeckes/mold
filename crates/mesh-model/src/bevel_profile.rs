@@ -10,34 +10,30 @@ fn unit(d: [f64; 3]) -> [f64; 3] {
     let n = dot(d, d).sqrt();
     d.map(|x| x / n)
 }
-fn pairs(f: &PolyFace) -> impl Iterator<Item = (VertexId, VertexId)> + '_ {
-    f.boundary_corner_pairs()
-        .expect("validated source face")
-        .into_iter()
-        .map(|(i, j)| (f.vertices[i], f.vertices[j]))
-}
 fn neighbor(f: &PolyFace, v: VertexId, other: VertexId) -> Result<VertexId, ModelError> {
-    pairs(f)
-        .find_map(|(a, b)| {
+    let mut found = None;
+    f.for_each_boundary_edge(|[a, b]| {
+        if found.is_none() {
             if a == v && b != other {
-                Some(b)
+                found = Some(b);
             } else if b == v && a != other {
-                Some(a)
-            } else {
-                None
+                found = Some(a);
             }
-        })
-        .ok_or_else(|| unsupported("missing bevel cross-section neighbor"))
+        }
+    })
+    .expect("validated source face");
+    found.ok_or_else(|| unsupported("missing bevel cross-section neighbor"))
 }
 fn normal(mesh: &PolyMesh, f: &PolyFace) -> [f64; 3] {
     let o = mesh.vertices[&f.vertices[0]];
     let mut n = [0.; 3];
-    for (a, b) in pairs(f) {
+    f.for_each_boundary_edge(|[a, b]| {
         let c = cross(sub(mesh.vertices[&a], o), sub(mesh.vertices[&b], o));
         for k in 0..3 {
             n[k] += c[k];
         }
-    }
+    })
+    .expect("validated source face");
     unit(n)
 }
 /// No connected corner blending is implied: only one straight prismatic edge.
@@ -116,46 +112,97 @@ fn apply_impl(
         .edges
         .get(&ids[0])
         .ok_or_else(|| invalid("missing bevel edge"))?;
-    let adjacent = source
-        .faces
-        .iter()
-        .filter(|(_, f)| pairs(f).any(|(a, b)| key([a, b]) == key(edge.vertices)))
-        .collect::<Vec<_>>();
+    let ek = key(edge.vertices);
+    let [e0, e1] = edge.vertices;
+    let mut adjacent = Vec::with_capacity(2);
+    let mut incident_e0 = Vec::with_capacity(3);
+    let mut incident_e1 = Vec::with_capacity(3);
+    let mut first_dir = None;
+    for (fid, f) in &source.faces {
+        let has_e0 = f.vertices.contains(&e0);
+        let has_e1 = f.vertices.contains(&e1);
+        if has_e0 {
+            incident_e0.push((fid, f));
+        }
+        if has_e1 {
+            incident_e1.push((fid, f));
+        }
+        if has_e0 && has_e1 {
+            let mut found_dir = None;
+            f.for_each_boundary_edge(|pair| {
+                if found_dir.is_none() && key(pair) == ek {
+                    found_dir = Some((pair[0], pair[1]));
+                }
+            })
+            .expect("validated source face");
+            if let Some(dir) = found_dir {
+                if adjacent.is_empty() {
+                    first_dir = Some(dir);
+                }
+                adjacent.push((fid, f));
+            }
+        }
+    }
     if adjacent.len() != 2 {
         return Err(unsupported("profile bevel requires an interior edge"));
     }
     let (&f1, first) = adjacent[0];
     let (&f2, second) = adjacent[1];
-    let (a, b) = pairs(first)
-        .find(|&(a, b)| key([a, b]) == key(edge.vertices))
-        .unwrap();
+    if !first.hole_starts.is_empty()
+        || !second.hole_starts.is_empty()
+        || incident_e0.len() != 3
+        || incident_e1.len() != 3
+    {
+        return Err(unsupported(
+            "profile bevel requires trivalent endpoints with simple planar faces",
+        ));
+    }
+    let (a, b) = first_dir.unwrap();
+    let (incident_a, incident_b) = if a == e0 {
+        (incident_e0, incident_e1)
+    } else {
+        (incident_e1, incident_e0)
+    };
+    let mut edges_a = Vec::with_capacity(3);
+    let mut edges_b = Vec::with_capacity(3);
+    for e in source.edges.values() {
+        if e.vertices[0] == a || e.vertices[1] == a {
+            edges_a.push(e);
+        }
+        if e.vertices[0] == b || e.vertices[1] == b {
+            edges_b.push(e);
+        }
+    }
     let axis = unit(sub(source.vertices[&b], source.vertices[&a]));
-    let mut endpoints = vec![];
-    let mut caps = vec![];
-    let mut directions = vec![];
-    for (v, other) in [(a, b), (b, a)] {
-        let incident = source
-            .faces
-            .iter()
-            .filter(|(_, f)| f.vertices.contains(&v))
-            .collect::<Vec<_>>();
-        let edges = source
-            .edges
-            .values()
-            .filter(|e| e.vertices.contains(&v))
-            .collect::<Vec<_>>();
-        if incident.len() != 3
-            || edges.len() != 3
-            || (!bounded && incident.iter().any(|(_, f)| !f.hole_starts.is_empty()))
-            || !first.hole_starts.is_empty()
-            || !second.hole_starts.is_empty()
+    let mut endpoints = Vec::with_capacity(2);
+    let mut caps = Vec::with_capacity(2);
+    let mut directions = Vec::with_capacity(2);
+    let mut n1_cached = None;
+    let mut n2_cached = None;
+    for (pass, ((v, other), incident, edges)) in
+        [((a, b), incident_a, edges_a), ((b, a), incident_b, edges_b)]
+            .into_iter()
+            .enumerate()
+    {
+        if edges.len() != 3 || (!bounded && incident.iter().any(|(_, f)| !f.hole_starts.is_empty()))
         {
             return Err(unsupported(
                 "profile bevel requires trivalent endpoints with simple planar faces",
             ));
         }
-        for (_, face) in &incident {
+        let mut cap_normal = None;
+        for &(&fid, face) in &incident {
+            if pass == 1 && (fid == f1 || fid == f2) {
+                continue;
+            }
             let n = normal(source, face);
+            if fid == f1 {
+                n1_cached = Some(n);
+            } else if fid == f2 {
+                n2_cached = Some(n);
+            } else {
+                cap_normal = Some(n);
+            }
             let origin = source.vertices[&face.vertices[0]];
             let extent = face
                 .vertices
@@ -187,7 +234,8 @@ fn apply_impl(
             .into_iter()
             .find(|(id, _)| **id != f1 && **id != f2)
             .unwrap();
-        if dot(normal(source, cf), axis).abs() < 1. - 1e-5 {
+        let cf_normal = cap_normal.unwrap_or_else(|| normal(source, cf));
+        if dot(cf_normal, axis).abs() < 1. - 1e-5 {
             return Err(unsupported(
                 "profile bevel end caps must be perpendicular to the edge",
             ));
@@ -232,8 +280,8 @@ fn apply_impl(
     // Both side charts must agree on the dihedral sign. Only the legacy
     // operation requires a convex support wedge; bounded edits also fill a
     // reentrant corner. Remote vertices need not lie in either halfspace.
-    let n1 = normal(source, first);
-    let n2 = normal(source, second);
+    let n1 = n1_cached.unwrap_or_else(|| normal(source, first));
+    let n2 = n2_cached.unwrap_or_else(|| normal(source, second));
     let d1 = dot(directions[0].0, n2);
     let d2 = dot(directions[0].1, n1);
     if d1.abs() < 1e-6 || d2.abs() < 1e-6 || d1.signum() != d2.signum() {
@@ -362,8 +410,17 @@ fn apply_impl(
                 arcs[e].clone()
             };
             // Cap boundary order follows its incoming original edge.
-            if fid != f1 && fid != f2 && pairs(f).any(|(from, to)| from == w && to == v) {
-                points.reverse();
+            if fid != f1 && fid != f2 {
+                let mut incoming = false;
+                f.for_each_boundary_edge(|[from, to]| {
+                    if from == w && to == v {
+                        incoming = true;
+                    }
+                })
+                .expect("validated source face");
+                if incoming {
+                    points.reverse();
+                }
             }
             for id in points {
                 let recipe = &recipes[&id];

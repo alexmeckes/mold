@@ -687,6 +687,16 @@ impl Framebuffer {
         Self::new_tile_background(width, height, 0, height, 1)
     }
 
+    /// Unfilled RGBA canvas with no depth buffer, for full-coverage blitted targets (e.g. QuadSheet).
+    fn new_unfilled_canvas(width: usize, height: usize) -> Self {
+        Self {
+            width,
+            height,
+            rgba: vec![0u8; width * height * 4],
+            depth: Vec::new(),
+        }
+    }
+
     /// Create a framebuffer whose vertical studio backdrop matches rows `dest_y0..dest_y0+dest_h`
     /// of a canvas of height `full_height`, scaled by supersampling factor `ss` (`1` or `2`).
     fn new_tile_background(
@@ -707,13 +717,10 @@ impl Framebuffer {
             let g = (33.0 + t * 16.0) as u8;
             let b = (42.0 + t * 18.0) as u8;
             let row = y * width * 4;
-            for x in 0..width {
-                let idx = row + x * 4;
-                rgba[idx] = r;
-                rgba[idx + 1] = g;
-                rgba[idx + 2] = b;
-                rgba[idx + 3] = 255;
-            }
+            rgba[row..row + width * 4]
+                .as_chunks_mut::<4>()
+                .0
+                .fill([r, g, b, 255]);
         }
         Self {
             width,
@@ -723,9 +730,81 @@ impl Framebuffer {
         }
     }
 
+    /// Downsample a 2x2 supersampled framebuffer to 1x, box-filtering RGB and averaging finite
+    /// foreground depth per 2x2 block so SSAO can run at 1x resolution.
+    fn downsample_2x2(&self) -> Self {
+        let out_w = self.width / 2;
+        let out_h = self.height / 2;
+        let pixels = out_w * out_h;
+        let mut rgba = vec![0u8; pixels * 4];
+        let mut depth = vec![f32::NEG_INFINITY; pixels];
+        let src_w = self.width;
+        for dy in 0..out_h {
+            let row0 = (dy * 2) * src_w;
+            let row1 = row0 + src_w;
+            let dst_row = dy * out_w;
+            for dx in 0..out_w {
+                let sx0 = dx * 2;
+                let sx1 = sx0 + 1;
+                let p00 = row0 + sx0;
+                let p10 = row0 + sx1;
+                let p01 = row1 + sx0;
+                let p11 = row1 + sx1;
+                let i00 = p00 * 4;
+                let i10 = p10 * 4;
+                let i01 = p01 * 4;
+                let i11 = p11 * 4;
+                let dst = (dst_row + dx) * 4;
+                for c in 0..3 {
+                    let sum = u16::from(self.rgba[i00 + c])
+                        + u16::from(self.rgba[i10 + c])
+                        + u16::from(self.rgba[i01 + c])
+                        + u16::from(self.rgba[i11 + c]);
+                    rgba[dst + c] = ((sum + 2) >> 2) as u8;
+                }
+                rgba[dst + 3] = 255;
+
+                let d00 = self.depth[p00];
+                let d10 = self.depth[p10];
+                let d01 = self.depth[p01];
+                let d11 = self.depth[p11];
+                let mut z_sum = 0.0f32;
+                let mut fg_cnt = 0u32;
+                if d00.is_finite() {
+                    z_sum += d00;
+                    fg_cnt += 1;
+                }
+                if d10.is_finite() {
+                    z_sum += d10;
+                    fg_cnt += 1;
+                }
+                if d01.is_finite() {
+                    z_sum += d01;
+                    fg_cnt += 1;
+                }
+                if d11.is_finite() {
+                    z_sum += d11;
+                    fg_cnt += 1;
+                }
+                if fg_cnt == 4 {
+                    depth[dst_row + dx] = z_sum * 0.25;
+                } else if fg_cnt > 0 {
+                    depth[dst_row + dx] = z_sum / (fg_cnt as f32);
+                }
+            }
+        }
+        Self {
+            width: out_w,
+            height: out_h,
+            rgba,
+            depth,
+        }
+    }
+
     /// Blit a rendered tile framebuffer into `self` at `vp`, applying a 2x2 box-filter downsample
     /// when `ss == 2`.
     fn blit_tile(&mut self, src: &Framebuffer, vp: Viewport, ss: usize) {
+        let copy_depth = !self.depth.is_empty() && !src.depth.is_empty();
         if ss <= 1 {
             for dy in 0..vp.h {
                 let dst_row = (vp.y0 + dy) * self.width + vp.x0;
@@ -735,8 +814,10 @@ impl Framebuffer {
                 let row_bytes = vp.w * 4;
                 self.rgba[dst_off..dst_off + row_bytes]
                     .copy_from_slice(&src.rgba[src_off..src_off + row_bytes]);
-                self.depth[dst_row..dst_row + vp.w]
-                    .copy_from_slice(&src.depth[src_row..src_row + vp.w]);
+                if copy_depth {
+                    self.depth[dst_row..dst_row + vp.w]
+                        .copy_from_slice(&src.depth[src_row..src_row + vp.w]);
+                }
             }
             return;
         }
@@ -762,11 +843,13 @@ impl Framebuffer {
                     self.rgba[dst + c] = ((sum + 2) >> 2) as u8;
                 }
                 self.rgba[dst + 3] = 255;
-                let z = src.depth[row0 + sx0]
-                    .max(src.depth[row0 + sx1])
-                    .max(src.depth[row1 + sx0])
-                    .max(src.depth[row1 + sx1]);
-                self.depth[dst_row + dx] = z;
+                if copy_depth {
+                    let z = src.depth[row0 + sx0]
+                        .max(src.depth[row0 + sx1])
+                        .max(src.depth[row1 + sx0])
+                        .max(src.depth[row1 + sx1]);
+                    self.depth[dst_row + dx] = z;
+                }
             }
         }
     }
@@ -1099,6 +1182,41 @@ impl Projection {
         }
     }
 
+    /// Derive a tile-local `ss`-scaled projection from a 1x projection in O(1).
+    fn scaled_for_tile(&self, tile_vx0: usize, ss: usize) -> Self {
+        let ss_f = ss as f32;
+        let kind = match self.kind {
+            ProjectionKind::Ortho {
+                u_mid,
+                v_mid,
+                px_per_unit,
+            } => ProjectionKind::Ortho {
+                u_mid,
+                v_mid,
+                px_per_unit: px_per_unit * ss_f,
+            },
+            ProjectionKind::Perspective {
+                cam_dist,
+                near,
+                focal_px,
+            } => ProjectionKind::Perspective {
+                cam_dist,
+                near,
+                focal_px: focal_px * ss_f,
+            },
+        };
+        Self {
+            basis: self.basis,
+            center: self.center,
+            depth_span: self.depth_span,
+            vx0: tile_vx0 as f32,
+            vy0: 0.0,
+            vw: self.vw * ss_f,
+            vh: self.vh * ss_f,
+            kind,
+        }
+    }
+
     /// Project a 3D world point to `[sx, sy, z_fwd, inv_w]`.
     fn project_xyzw(&self, p: [f32; 3]) -> [f32; 4] {
         let d = sub(p, self.center);
@@ -1367,10 +1485,22 @@ fn clip_segment_plane(a: [f32; 3], b: [f32; 3], plane: &ClipPlane) -> Option<([f
     if da > 0.0 { Some((m, b)) } else { Some((a, m)) }
 }
 
+/// Fast rational approximation of `atan(x)` with max error < 0.0045 rad (< 1 LSB in 8-bit AO).
+#[inline(always)]
+fn fast_atan(x: f32) -> f32 {
+    let x2 = x * x;
+    if x.abs() <= 1.0 {
+        x / (1.0 + 0.28 * x2)
+    } else {
+        std::f32::consts::FRAC_PI_2.copysign(x) - x / (x2 + 0.28)
+    }
+}
+
 /// Fast 8-direction opposing-pair depth-horizon SSAO / cavity darkening pass on foreground pixels.
+/// Runs at 1x resolution over `fg_y_range` so background bands are skipped completely.
 /// Multiplies pixel shading by `0.62..=1.0` so pockets, bores, steps, and creases pop without
 /// falsely darkening tilted flat planes or silhouette edges.
-fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, ss: usize) {
+fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, fg_y_range: Option<(usize, usize)>) {
     const DIRS: [(i32, i32, f32); 8] = [
         (1, 0, 1.0),
         (1, 1, std::f32::consts::SQRT_2),
@@ -1381,16 +1511,24 @@ fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, ss: usize) {
         (0, -1, 1.0),
         (1, -1, std::f32::consts::SQRT_2),
     ];
+    let Some((fg_y0, fg_y1)) = fg_y_range else {
+        return;
+    };
     let w = fb.width as i32;
     let h = fb.height as i32;
     if w < 8 || h < 8 {
         return;
     }
-    let ss_i = ss.max(1) as i32;
-    let radii: [i32; 3] = if w.min(h) / ss_i >= 160 {
-        [ss_i, 3 * ss_i, 7 * ss_i]
+    let y_start = (fg_y0 as i32).clamp(0, h);
+    let y_end = ((fg_y1 as i32) + 1).clamp(0, h);
+    if y_start >= y_end {
+        return;
+    }
+
+    let radii: [i32; 3] = if w.min(h) >= 160 {
+        [1, 3, 7]
     } else {
-        [ss_i, 2 * ss_i, 4 * ss_i]
+        [1, 2, 4]
     };
     let max_r = radii[2];
     let max_radius_px = max_r as f32 * std::f32::consts::SQRT_2;
@@ -1411,21 +1549,26 @@ fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, ss: usize) {
         }
     }
 
-    let ortho_consts: Option<(f32, f32, f32)> = match proj.kind {
+    let ortho_consts: Option<(f32, f32)> = match proj.kind {
         ProjectionKind::Ortho { px_per_unit, .. } => {
             let inv_world_per_px = px_per_unit.max(1e-6);
             let max_range = (1.0 / inv_world_per_px) * max_radius_px * 2.5;
             if max_range <= 1e-8 {
                 return;
             }
-            Some((inv_world_per_px, max_range, 1.0 / max_range))
+            for row in &mut inv_dist_px {
+                for v in row {
+                    *v *= inv_world_per_px;
+                }
+            }
+            Some((max_range, 1.0 / max_range))
         }
         ProjectionKind::Perspective { .. } => None,
     };
 
     #[allow(clippy::too_many_arguments)]
     #[inline(always)]
-    fn shade_ssao_pixel<const CHECK_BOUNDS: bool>(
+    fn shade_ssao_pixel<const CHECK_BOUNDS: bool, const IS_ORTHO: bool>(
         fb: &mut Framebuffer,
         proj: &Projection,
         x: i32,
@@ -1437,23 +1580,22 @@ fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, ss: usize) {
         tan_0_08: f32,
         offsets: &[[(i32, i32); 3]; 8],
         flat_offsets: &[[isize; 3]; 8],
-        inv_dist_px: &[[f32; 3]; 8],
-        ortho_consts: Option<(f32, f32, f32)>,
+        inv_dist_scale: &[[f32; 3]; 8],
+        ortho_range: (f32, f32),
     ) {
         let z0 = fb.depth[idx];
         if !z0.is_finite() {
             return;
         }
-        let (inv_world_per_px, max_range, inv_max_range) = match ortho_consts {
-            Some(c) => c,
-            None => {
-                let world_per_px = proj.world_per_pixel(z0);
-                let max_range = world_per_px * max_radius_px * 2.5;
-                if max_range <= 1e-8 {
-                    return;
-                }
-                (1.0 / world_per_px, max_range, 1.0 / max_range)
+        let (inv_world_per_px, max_range, inv_max_range) = if IS_ORTHO {
+            (1.0, ortho_range.0, ortho_range.1)
+        } else {
+            let world_per_px = proj.world_per_pixel(z0);
+            let max_range = world_per_px * max_radius_px * 2.5;
+            if max_range <= 1e-8 {
+                return;
             }
+            (1.0 / world_per_px, max_range, 1.0 / max_range)
         };
 
         let mut max_slopes = [f32::NEG_INFINITY; 8];
@@ -1479,7 +1621,11 @@ fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, ss: usize) {
                 if dz > max_range {
                     continue;
                 }
-                let mut slope = dz * (inv_dist_px[d_idx][r_idx] * inv_world_per_px);
+                let mut slope = if IS_ORTHO {
+                    dz * inv_dist_scale[d_idx][r_idx]
+                } else {
+                    dz * (inv_dist_scale[d_idx][r_idx] * inv_world_per_px)
+                };
                 if dz > 0.0 {
                     slope *= 1.0 - dz * inv_max_range;
                 }
@@ -1507,9 +1653,9 @@ fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, ss: usize) {
                 if sum <= tan_0_08 * denom {
                     continue;
                 }
-                ((sum / denom).atan() - 0.08).max(0.0)
+                (fast_atan(sum / denom) - 0.08).max(0.0)
             } else {
-                (sp.atan() + sn.atan() - 0.08).max(0.0)
+                (fast_atan(sp) + fast_atan(sn) - 0.08).max(0.0)
             };
             occ_sum += (cavity * INV_FRAC_PI_2).min(1.0);
         }
@@ -1523,126 +1669,179 @@ fn apply_ssao(fb: &mut Framebuffer, proj: &Projection, ss: usize) {
         }
     }
 
-    let fb_width = fb.width;
-    if w > 2 * max_r && h > 2 * max_r {
-        // Top border rows
-        for y in 0..max_r {
-            let row = y as usize * fb_width;
-            for x in 0..w {
-                shade_ssao_pixel::<true>(
-                    fb,
-                    proj,
-                    x,
-                    y,
-                    row + x as usize,
-                    w,
-                    h,
-                    max_radius_px,
-                    tan_0_08,
-                    &offsets,
-                    &flat_offsets,
-                    &inv_dist_px,
-                    ortho_consts,
-                );
+    #[allow(clippy::too_many_arguments)]
+    fn run_ssao_rows<const IS_ORTHO: bool>(
+        fb: &mut Framebuffer,
+        proj: &Projection,
+        y_start: i32,
+        y_end: i32,
+        w: i32,
+        h: i32,
+        max_r: i32,
+        max_radius_px: f32,
+        tan_0_08: f32,
+        offsets: &[[(i32, i32); 3]; 8],
+        flat_offsets: &[[isize; 3]; 8],
+        inv_dist_scale: &[[f32; 3]; 8],
+        ortho_range: (f32, f32),
+    ) {
+        let fb_width = fb.width;
+        if w > 2 * max_r && h > 2 * max_r {
+            // Top border rows within foreground band
+            for y in y_start..y_end.min(max_r) {
+                let row = y as usize * fb_width;
+                for x in 0..w {
+                    shade_ssao_pixel::<true, IS_ORTHO>(
+                        fb,
+                        proj,
+                        x,
+                        y,
+                        row + x as usize,
+                        w,
+                        h,
+                        max_radius_px,
+                        tan_0_08,
+                        offsets,
+                        flat_offsets,
+                        inv_dist_scale,
+                        ortho_range,
+                    );
+                }
+            }
+            // Middle rows: left border, fast bounds-free interior, right border
+            let mid_start = y_start.max(max_r);
+            let mid_end = y_end.min(h - max_r);
+            for y in mid_start..mid_end {
+                let row = y as usize * fb_width;
+                for x in 0..max_r {
+                    shade_ssao_pixel::<true, IS_ORTHO>(
+                        fb,
+                        proj,
+                        x,
+                        y,
+                        row + x as usize,
+                        w,
+                        h,
+                        max_radius_px,
+                        tan_0_08,
+                        offsets,
+                        flat_offsets,
+                        inv_dist_scale,
+                        ortho_range,
+                    );
+                }
+                for x in max_r..(w - max_r) {
+                    shade_ssao_pixel::<false, IS_ORTHO>(
+                        fb,
+                        proj,
+                        x,
+                        y,
+                        row + x as usize,
+                        w,
+                        h,
+                        max_radius_px,
+                        tan_0_08,
+                        offsets,
+                        flat_offsets,
+                        inv_dist_scale,
+                        ortho_range,
+                    );
+                }
+                for x in (w - max_r)..w {
+                    shade_ssao_pixel::<true, IS_ORTHO>(
+                        fb,
+                        proj,
+                        x,
+                        y,
+                        row + x as usize,
+                        w,
+                        h,
+                        max_radius_px,
+                        tan_0_08,
+                        offsets,
+                        flat_offsets,
+                        inv_dist_scale,
+                        ortho_range,
+                    );
+                }
+            }
+            // Bottom border rows within foreground band
+            for y in y_start.max(h - max_r)..y_end {
+                let row = y as usize * fb_width;
+                for x in 0..w {
+                    shade_ssao_pixel::<true, IS_ORTHO>(
+                        fb,
+                        proj,
+                        x,
+                        y,
+                        row + x as usize,
+                        w,
+                        h,
+                        max_radius_px,
+                        tan_0_08,
+                        offsets,
+                        flat_offsets,
+                        inv_dist_scale,
+                        ortho_range,
+                    );
+                }
+            }
+        } else {
+            for y in y_start..y_end {
+                let row = y as usize * fb_width;
+                for x in 0..w {
+                    shade_ssao_pixel::<true, IS_ORTHO>(
+                        fb,
+                        proj,
+                        x,
+                        y,
+                        row + x as usize,
+                        w,
+                        h,
+                        max_radius_px,
+                        tan_0_08,
+                        offsets,
+                        flat_offsets,
+                        inv_dist_scale,
+                        ortho_range,
+                    );
+                }
             }
         }
-        // Middle rows: left border, fast bounds-free interior, right border
-        for y in max_r..(h - max_r) {
-            let row = y as usize * fb_width;
-            for x in 0..max_r {
-                shade_ssao_pixel::<true>(
-                    fb,
-                    proj,
-                    x,
-                    y,
-                    row + x as usize,
-                    w,
-                    h,
-                    max_radius_px,
-                    tan_0_08,
-                    &offsets,
-                    &flat_offsets,
-                    &inv_dist_px,
-                    ortho_consts,
-                );
-            }
-            for x in max_r..(w - max_r) {
-                shade_ssao_pixel::<false>(
-                    fb,
-                    proj,
-                    x,
-                    y,
-                    row + x as usize,
-                    w,
-                    h,
-                    max_radius_px,
-                    tan_0_08,
-                    &offsets,
-                    &flat_offsets,
-                    &inv_dist_px,
-                    ortho_consts,
-                );
-            }
-            for x in (w - max_r)..w {
-                shade_ssao_pixel::<true>(
-                    fb,
-                    proj,
-                    x,
-                    y,
-                    row + x as usize,
-                    w,
-                    h,
-                    max_radius_px,
-                    tan_0_08,
-                    &offsets,
-                    &flat_offsets,
-                    &inv_dist_px,
-                    ortho_consts,
-                );
-            }
-        }
-        // Bottom border rows
-        for y in (h - max_r)..h {
-            let row = y as usize * fb_width;
-            for x in 0..w {
-                shade_ssao_pixel::<true>(
-                    fb,
-                    proj,
-                    x,
-                    y,
-                    row + x as usize,
-                    w,
-                    h,
-                    max_radius_px,
-                    tan_0_08,
-                    &offsets,
-                    &flat_offsets,
-                    &inv_dist_px,
-                    ortho_consts,
-                );
-            }
-        }
+    }
+
+    if let Some(ortho_range) = ortho_consts {
+        run_ssao_rows::<true>(
+            fb,
+            proj,
+            y_start,
+            y_end,
+            w,
+            h,
+            max_r,
+            max_radius_px,
+            tan_0_08,
+            &offsets,
+            &flat_offsets,
+            &inv_dist_px,
+            ortho_range,
+        );
     } else {
-        for y in 0..h {
-            let row = y as usize * fb_width;
-            for x in 0..w {
-                shade_ssao_pixel::<true>(
-                    fb,
-                    proj,
-                    x,
-                    y,
-                    row + x as usize,
-                    w,
-                    h,
-                    max_radius_px,
-                    tan_0_08,
-                    &offsets,
-                    &flat_offsets,
-                    &inv_dist_px,
-                    ortho_consts,
-                );
-            }
-        }
+        run_ssao_rows::<false>(
+            fb,
+            proj,
+            y_start,
+            y_end,
+            w,
+            h,
+            max_r,
+            max_radius_px,
+            tan_0_08,
+            &offsets,
+            &flat_offsets,
+            &inv_dist_px,
+            (0.0, 0.0),
+        );
     }
 }
 
@@ -2192,23 +2391,11 @@ fn rasterize_tile_buffer(
         perspective,
     );
 
-    // Supersampled tile framebuffer and matching projection.
+    // Supersampled tile framebuffer and matching projection derived from proj_1x in O(1).
     let tile_w = vp.w * ss;
     let tile_h = vp.h * ss;
     let mut tile_fb = Framebuffer::new_tile_background(tile_w, tile_h, vp.y0, dest_height, ss);
-    let fit_vp_ss = Viewport {
-        x0: gutter * ss,
-        y0: 0,
-        w: (vp.w - 2 * gutter) * ss,
-        h: tile_h,
-    };
-    let proj = Projection::fit(
-        &triangulation.mesh.positions,
-        basis,
-        &fit_vp_ss,
-        margin_scale,
-        perspective,
-    );
+    let proj = proj_1x.scaled_for_tile(gutter * ss, ss);
 
     let key_dir = normalize(add(
         add(scale_v3(basis.right, 0.45), scale_v3(basis.up, 0.62)),
@@ -2236,122 +2423,211 @@ fn rasterize_tile_buffer(
     let mut projected_tris: Vec<ProjectedTri> =
         Vec::with_capacity(triangulation.mesh.triangles.len());
 
-    for (tri_idx, tri) in triangulation.mesh.triangles.iter().enumerate() {
-        let [n0_in, n1_in, n2_in] = corner_normals[tri_idx];
-        let src_tri = [
-            ClipVertex {
-                pos: triangulation.mesh.positions[tri[0] as usize],
-                normal: n0_in,
-            },
-            ClipVertex {
-                pos: triangulation.mesh.positions[tri[1] as usize],
-                normal: n1_in,
-            },
-            ClipVertex {
-                pos: triangulation.mesh.positions[tri[2] as usize],
-                normal: n2_in,
-            },
-        ];
+    if section_plane.is_none() && near_plane.is_none() {
+        // Fast unclipped path: project each unique mesh vertex once (O(V) instead of O(3*T)).
+        let preprojected: Vec<[f32; 4]> = triangulation
+            .mesh
+            .positions
+            .iter()
+            .map(|&p| proj.project_xyzw(p))
+            .collect();
+        for (tri_idx, tri) in triangulation.mesh.triangles.iter().enumerate() {
+            let i0 = tri[0] as usize;
+            let i1 = tri[1] as usize;
+            let i2 = tri[2] as usize;
+            let p0 = preprojected[i0];
+            let p1 = preprojected[i1];
+            let p2 = preprojected[i2];
 
-        // Stage 1: Section-plane half-space clipping `(p - origin)·normal <= 0`.
-        let (sec_tris, sec_count) = if let Some(plane) = section_plane {
-            let clipped = clip_triangle_plane(src_tri, plane);
-            if let Some(seg) = clipped.cut_segment {
-                cut_segments.push(seg);
+            let area = edge_fn(p0, p1, p2[0], p2[1]);
+            if area.abs() < 1e-6 {
+                continue;
             }
-            (clipped.tris, clipped.count)
-        } else {
-            ([src_tri, src_tri], 1)
-        };
-        if sec_count == 0 {
-            continue;
-        }
+            let inv_area = 1.0 / area;
 
-        let face_id = triangulation.triangle_faces[tri_idx];
-        let base_color = match shading {
-            ShadingMode::Clay => CLAY_COLOR,
-            ShadingMode::Material => {
-                let mat_id = mesh.faces.get(&face_id).map_or(0, |f| f.material);
-                material_color(mat_id, materials)
+            let min_x = p0[0].min(p1[0]).min(p2[0]).floor() as i32;
+            let max_x = p0[0].max(p1[0]).max(p2[0]).ceil() as i32;
+            let min_y = p0[1].min(p1[1]).min(p2[1]).floor() as i32;
+            let max_y = p0[1].max(p1[1]).max(p2[1]).ceil() as i32;
+
+            let x0 = min_x.max(0);
+            let x1 = max_x.min(vp_x_max);
+            let y0 = min_y.max(0);
+            let y1 = max_y.min(vp_y_max);
+            if x0 > x1 || y0 > y1 {
+                continue;
             }
-            ShadingMode::Normals => [0.5, 0.5, 0.5],
-        };
 
-        for sec_tri in &sec_tris[..sec_count] {
-            // Stage 2: Perspective near-plane clipping (prevents divide-by-zero / wraparound).
-            let (final_tris, final_count) = if let Some(ref np) = near_plane {
-                let clipped = clip_triangle_plane(*sec_tri, np);
-                (clipped.tris, clipped.count)
-            } else {
-                ([*sec_tri, *sec_tri], 1)
+            let base_color = match shading {
+                ShadingMode::Clay => CLAY_COLOR,
+                ShadingMode::Material => {
+                    let face_id = triangulation.triangle_faces[tri_idx];
+                    let mat_id = mesh.faces.get(&face_id).map_or(0, |f| f.material);
+                    material_color(mat_id, materials)
+                }
+                ShadingMode::Normals => [0.5, 0.5, 0.5],
             };
 
-            for sub_tri in &final_tris[..final_count] {
-                let p0 = proj.project_xyzw(sub_tri[0].pos);
-                let p1 = proj.project_xyzw(sub_tri[1].pos);
-                let p2 = proj.project_xyzw(sub_tri[2].pos);
+            let [n0, n1, n2] = corner_normals[tri_idx];
+            let is_flat = n0 == n1 && n1 == n2;
+            let flat_rgba = if is_flat {
+                Some(shade_surface_rgba(
+                    normalize(n0),
+                    basis.fwd,
+                    base_color,
+                    shading,
+                    false,
+                    key_dir,
+                    fill_dir,
+                    rim_dir,
+                    half_vec,
+                    basis.up,
+                    lut,
+                ))
+            } else {
+                None
+            };
 
-                let area = edge_fn(p0, p1, p2[0], p2[1]);
-                if area.abs() < 1e-6 {
-                    continue;
+            let max_z = p0[2].max(p1[2]).max(p2[2]);
+            projected_tris.push(ProjectedTri {
+                p0,
+                p1,
+                p2,
+                n0,
+                n1,
+                n2,
+                wpos0: triangulation.mesh.positions[i0],
+                wpos1: triangulation.mesh.positions[i1],
+                wpos2: triangulation.mesh.positions[i2],
+                base_color,
+                inv_area,
+                x0,
+                x1,
+                y0,
+                y1,
+                max_z,
+                flat_rgba,
+            });
+        }
+    } else {
+        for (tri_idx, tri) in triangulation.mesh.triangles.iter().enumerate() {
+            let [n0_in, n1_in, n2_in] = corner_normals[tri_idx];
+            let src_tri = [
+                ClipVertex {
+                    pos: triangulation.mesh.positions[tri[0] as usize],
+                    normal: n0_in,
+                },
+                ClipVertex {
+                    pos: triangulation.mesh.positions[tri[1] as usize],
+                    normal: n1_in,
+                },
+                ClipVertex {
+                    pos: triangulation.mesh.positions[tri[2] as usize],
+                    normal: n2_in,
+                },
+            ];
+
+            // Stage 1: Section-plane half-space clipping `(p - origin)·normal <= 0`.
+            let (sec_tris, sec_count) = if let Some(plane) = section_plane {
+                let clipped = clip_triangle_plane(src_tri, plane);
+                if let Some(seg) = clipped.cut_segment {
+                    cut_segments.push(seg);
                 }
-                let inv_area = 1.0 / area;
+                (clipped.tris, clipped.count)
+            } else {
+                ([src_tri, src_tri], 1)
+            };
+            if sec_count == 0 {
+                continue;
+            }
 
-                let min_x = p0[0].min(p1[0]).min(p2[0]).floor() as i32;
-                let max_x = p0[0].max(p1[0]).max(p2[0]).ceil() as i32;
-                let min_y = p0[1].min(p1[1]).min(p2[1]).floor() as i32;
-                let max_y = p0[1].max(p1[1]).max(p2[1]).ceil() as i32;
-
-                let x0 = min_x.max(0);
-                let x1 = max_x.min(vp_x_max);
-                let y0 = min_y.max(0);
-                let y1 = max_y.min(vp_y_max);
-                if x0 > x1 || y0 > y1 {
-                    continue;
+            let face_id = triangulation.triangle_faces[tri_idx];
+            let base_color = match shading {
+                ShadingMode::Clay => CLAY_COLOR,
+                ShadingMode::Material => {
+                    let mat_id = mesh.faces.get(&face_id).map_or(0, |f| f.material);
+                    material_color(mat_id, materials)
                 }
+                ShadingMode::Normals => [0.5, 0.5, 0.5],
+            };
 
-                let n0 = sub_tri[0].normal;
-                let n1 = sub_tri[1].normal;
-                let n2 = sub_tri[2].normal;
-                let is_flat = n0 == n1 && n1 == n2;
-                let flat_rgba = if is_flat && (!perspective || shading == ShadingMode::Normals) {
-                    Some(shade_surface_rgba(
-                        normalize(n0),
-                        basis.fwd,
-                        base_color,
-                        shading,
-                        has_section,
-                        key_dir,
-                        fill_dir,
-                        rim_dir,
-                        half_vec,
-                        basis.up,
-                        lut,
-                    ))
+            for sec_tri in &sec_tris[..sec_count] {
+                // Stage 2: Perspective near-plane clipping (prevents divide-by-zero / wraparound).
+                let (final_tris, final_count) = if let Some(ref np) = near_plane {
+                    let clipped = clip_triangle_plane(*sec_tri, np);
+                    (clipped.tris, clipped.count)
                 } else {
-                    None
+                    ([*sec_tri, *sec_tri], 1)
                 };
 
-                let max_z = p0[2].max(p1[2]).max(p2[2]);
-                projected_tris.push(ProjectedTri {
-                    p0,
-                    p1,
-                    p2,
-                    n0,
-                    n1,
-                    n2,
-                    wpos0: sub_tri[0].pos,
-                    wpos1: sub_tri[1].pos,
-                    wpos2: sub_tri[2].pos,
-                    base_color,
-                    inv_area,
-                    x0,
-                    x1,
-                    y0,
-                    y1,
-                    max_z,
-                    flat_rgba,
-                });
+                for sub_tri in &final_tris[..final_count] {
+                    let p0 = proj.project_xyzw(sub_tri[0].pos);
+                    let p1 = proj.project_xyzw(sub_tri[1].pos);
+                    let p2 = proj.project_xyzw(sub_tri[2].pos);
+
+                    let area = edge_fn(p0, p1, p2[0], p2[1]);
+                    if area.abs() < 1e-6 {
+                        continue;
+                    }
+                    let inv_area = 1.0 / area;
+
+                    let min_x = p0[0].min(p1[0]).min(p2[0]).floor() as i32;
+                    let max_x = p0[0].max(p1[0]).max(p2[0]).ceil() as i32;
+                    let min_y = p0[1].min(p1[1]).min(p2[1]).floor() as i32;
+                    let max_y = p0[1].max(p1[1]).max(p2[1]).ceil() as i32;
+
+                    let x0 = min_x.max(0);
+                    let x1 = max_x.min(vp_x_max);
+                    let y0 = min_y.max(0);
+                    let y1 = max_y.min(vp_y_max);
+                    if x0 > x1 || y0 > y1 {
+                        continue;
+                    }
+
+                    let n0 = sub_tri[0].normal;
+                    let n1 = sub_tri[1].normal;
+                    let n2 = sub_tri[2].normal;
+                    let is_flat = n0 == n1 && n1 == n2;
+                    let flat_rgba = if is_flat && (!perspective || shading == ShadingMode::Normals)
+                    {
+                        Some(shade_surface_rgba(
+                            normalize(n0),
+                            basis.fwd,
+                            base_color,
+                            shading,
+                            has_section,
+                            key_dir,
+                            fill_dir,
+                            rim_dir,
+                            half_vec,
+                            basis.up,
+                            lut,
+                        ))
+                    } else {
+                        None
+                    };
+
+                    let max_z = p0[2].max(p1[2]).max(p2[2]);
+                    projected_tris.push(ProjectedTri {
+                        p0,
+                        p1,
+                        p2,
+                        n0,
+                        n1,
+                        n2,
+                        wpos0: sub_tri[0].pos,
+                        wpos1: sub_tri[1].pos,
+                        wpos2: sub_tri[2].pos,
+                        base_color,
+                        inv_area,
+                        x0,
+                        x1,
+                        y0,
+                        y1,
+                        max_z,
+                        flat_rgba,
+                    });
+                }
             }
         }
     }
@@ -2359,7 +2635,14 @@ fn rasterize_tile_buffer(
     // Front-to-back sort so early-Z rejects occluded back-hemisphere pixels before shading.
     projected_tris.sort_by(|a, b| b.max_z.total_cmp(&a.max_z));
 
+    let mut fg_y0 = tile_h;
+    let mut fg_y1 = 0usize;
+    let mut has_fg = false;
+
     for tri in &projected_tris {
+        fg_y0 = fg_y0.min(tri.y0 as usize);
+        fg_y1 = fg_y1.max(tri.y1 as usize);
+        has_fg = true;
         let p0 = tri.p0;
         let p1 = tri.p1;
         let p2 = tri.p2;
@@ -2516,17 +2799,13 @@ fn rasterize_tile_buffer(
         }
     }
 
-    // Screen-Space Cavity / Ambient Occlusion pass (skip for unlit world-normal visualization).
-    if ao && shading != ShadingMode::Normals {
-        apply_ssao(&mut tile_fb, &proj, ss);
-    }
-
     // Shared depth-tested 3D segment drawer (handles section & perspective near clipping).
+    // Uses fixed-point alpha_256 (>> 8) and incremental stepping to avoid per-pixel divisions.
     let draw_segment_3d = |fb: &mut Framebuffer,
                            mut a: [f32; 3],
                            mut b: [f32; 3],
                            rgb: [u8; 3],
-                           alpha_pct: u16,
+                           alpha_256: u16,
                            z_bias: f32,
                            thick: bool,
                            clip_section: bool| {
@@ -2553,7 +2832,12 @@ fn rasterize_tile_buffer(
             return;
         }
         let inv = 1.0 / steps as f32;
-        let inv_pct = 100 - alpha_pct;
+        let dx_step = dx * inv;
+        let dy_step = dy * inv;
+        let inv_256 = 256 - alpha_256;
+        let r_term = u16::from(rgb[0]) * alpha_256;
+        let g_term = u16::from(rgb[1]) * alpha_256;
+        let b_term = u16::from(rgb[2]) * alpha_256;
         let stamps: &[(i32, i32)] = if thick {
             &[(0, 0), (1, 0), (0, 1), (-1, 0), (0, -1)]
         } else if ss >= 2 {
@@ -2561,39 +2845,66 @@ fn rasterize_tile_buffer(
         } else {
             &[(0, 0)]
         };
-        for step in 0..=steps {
-            let t = step as f32 * inv;
-            let sx = (pa[0] + dx * t).floor() as i32;
-            let sy = (pa[1] + dy * t).floor() as i32;
-            let z = if let Some(cam_dist) = persp_cam_dist {
-                let inv_w = pa[3] + (pb[3] - pa[3]) * t;
-                if inv_w <= 1e-12 {
-                    continue;
+        let mut fx = pa[0];
+        let mut fy = pa[1];
+        if let Some(cam_dist) = persp_cam_dist {
+            let dinv_w_step = (pb[3] - pa[3]) * inv;
+            let mut inv_w = pa[3];
+            for _ in 0..=steps {
+                if inv_w > 1e-12 {
+                    let sx = fx.floor() as i32;
+                    let sy = fy.floor() as i32;
+                    let z = cam_dist - (1.0 / inv_w) + z_bias;
+                    for &(ox, oy) in stamps {
+                        let px = sx + ox;
+                        let py = sy + oy;
+                        if px < 0 || px > vp_x_max || py < 0 || py > vp_y_max {
+                            continue;
+                        }
+                        let idx = py as usize * fb.width + px as usize;
+                        if z >= fb.depth[idx] {
+                            let p_idx = idx * 4;
+                            fb.rgba[p_idx] =
+                                ((u16::from(fb.rgba[p_idx]) * inv_256 + r_term) >> 8) as u8;
+                            fb.rgba[p_idx + 1] =
+                                ((u16::from(fb.rgba[p_idx + 1]) * inv_256 + g_term) >> 8) as u8;
+                            fb.rgba[p_idx + 2] =
+                                ((u16::from(fb.rgba[p_idx + 2]) * inv_256 + b_term) >> 8) as u8;
+                            fb.rgba[p_idx + 3] = 255;
+                        }
+                    }
                 }
-                cam_dist - (1.0 / inv_w) + z_bias
-            } else {
-                pa[2] + (pb[2] - pa[2]) * t + z_bias
-            };
-            for &(ox, oy) in stamps {
-                let px = sx + ox;
-                let py = sy + oy;
-                if px < 0 || px > vp_x_max || py < 0 || py > vp_y_max {
-                    continue;
+                fx += dx_step;
+                fy += dy_step;
+                inv_w += dinv_w_step;
+            }
+        } else {
+            let dz_step = (pb[2] - pa[2]) * inv;
+            let mut z = pa[2] + z_bias;
+            for _ in 0..=steps {
+                let sx = fx.floor() as i32;
+                let sy = fy.floor() as i32;
+                for &(ox, oy) in stamps {
+                    let px = sx + ox;
+                    let py = sy + oy;
+                    if px < 0 || px > vp_x_max || py < 0 || py > vp_y_max {
+                        continue;
+                    }
+                    let idx = py as usize * fb.width + px as usize;
+                    if z >= fb.depth[idx] {
+                        let p_idx = idx * 4;
+                        fb.rgba[p_idx] =
+                            ((u16::from(fb.rgba[p_idx]) * inv_256 + r_term) >> 8) as u8;
+                        fb.rgba[p_idx + 1] =
+                            ((u16::from(fb.rgba[p_idx + 1]) * inv_256 + g_term) >> 8) as u8;
+                        fb.rgba[p_idx + 2] =
+                            ((u16::from(fb.rgba[p_idx + 2]) * inv_256 + b_term) >> 8) as u8;
+                        fb.rgba[p_idx + 3] = 255;
+                    }
                 }
-                let idx = py as usize * fb.width + px as usize;
-                if z >= fb.depth[idx] {
-                    let p_idx = idx * 4;
-                    fb.rgba[p_idx] = ((u16::from(fb.rgba[p_idx]) * inv_pct
-                        + u16::from(rgb[0]) * alpha_pct)
-                        / 100) as u8;
-                    fb.rgba[p_idx + 1] = ((u16::from(fb.rgba[p_idx + 1]) * inv_pct
-                        + u16::from(rgb[1]) * alpha_pct)
-                        / 100) as u8;
-                    fb.rgba[p_idx + 2] = ((u16::from(fb.rgba[p_idx + 2]) * inv_pct
-                        + u16::from(rgb[2]) * alpha_pct)
-                        / 100) as u8;
-                    fb.rgba[p_idx + 3] = 255;
-                }
+                fx += dx_step;
+                fy += dy_step;
+                z += dz_step;
             }
         }
     };
@@ -2606,7 +2917,7 @@ fn rasterize_tile_buffer(
                     mesh.vertices.get(&edge.vertices[0]),
                     mesh.vertices.get(&edge.vertices[1]),
                 ) {
-                    draw_segment_3d(&mut tile_fb, a, b, [18, 24, 32], 65, z_bias, false, true);
+                    draw_segment_3d(&mut tile_fb, a, b, [18, 24, 32], 166, z_bias, false, true);
                 }
             }
         } else {
@@ -2624,7 +2935,7 @@ fn rasterize_tile_buffer(
                                     a,
                                     b,
                                     [18, 24, 32],
-                                    65,
+                                    166,
                                     z_bias,
                                     false,
                                     true,
@@ -2646,7 +2957,7 @@ fn rasterize_tile_buffer(
                 a,
                 b,
                 CUTAWAY_EDGE_RGB,
-                95,
+                243,
                 cut_bias,
                 true,
                 false,
@@ -2654,7 +2965,21 @@ fn rasterize_tile_buffer(
         }
     }
 
-    Some((tile_fb, proj_1x, ss))
+    // Downsample 2x2 -> 1x1 BEFORE SSAO so AO runs on 4x fewer pixels & 4x smaller depth buffer.
+    let (mut out_fb, fg_range_1x) = if ss >= 2 {
+        let fg_1x = has_fg.then(|| (fg_y0 / 2, (fg_y1 / 2).min(vp.h.saturating_sub(1))));
+        (tile_fb.downsample_2x2(), fg_1x)
+    } else {
+        let fg_1x = has_fg.then(|| (fg_y0, fg_y1.min(vp.h.saturating_sub(1))));
+        (tile_fb, fg_1x)
+    };
+
+    // Screen-Space Cavity / Ambient Occlusion pass at 1x resolution (skip for unlit world normals).
+    if ao && shading != ShadingMode::Normals {
+        apply_ssao(&mut out_fb, &proj_1x, fg_range_1x);
+    }
+
+    Some((out_fb, proj_1x, 1))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2697,7 +3022,7 @@ fn rasterize_tile(
 }
 
 fn encode_png(fb: &Framebuffer) -> Result<Vec<u8>> {
-    let mut png_bytes = Vec::new();
+    let mut png_bytes = Vec::with_capacity(fb.width * fb.height);
     {
         let mut encoder = png::Encoder::new(&mut png_bytes, fb.width as u32, fb.height as u32);
         encoder.set_color(png::ColorType::Rgba);
@@ -2725,7 +3050,13 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
 
     let width = opts.size as usize;
     let height = opts.size as usize;
-    let mut fb = Framebuffer::new(width, height);
+    let has_geometry =
+        !triangulation.mesh.positions.is_empty() && !triangulation.mesh.triangles.is_empty();
+    let mut fb = if has_geometry {
+        Framebuffer::new_unfilled_canvas(width, height)
+    } else {
+        Framebuffer::new(width, height)
+    };
     let has_labels = opts.labels && !opts.role_labels.is_empty();
     let margin_scale = if opts.annotate || has_labels {
         1.28
@@ -2778,36 +3109,47 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
                 false,
             ),
         ];
+        let tri_ref = &triangulation;
+        let norm_ref = &corner_normals;
+        let clip_ref = clip_plane.as_ref();
+        let render_one = |(sub_view, vp, _show_dims): (CameraView, Viewport, bool)| {
+            let tile_has_labels = has_labels && sub_view == CameraView::ThreeQuarter;
+            let gutter = label_gutter_px(vp, tile_has_labels);
+            rasterize_tile_buffer(
+                height,
+                mesh,
+                tri_ref,
+                norm_ref,
+                sub_view,
+                vp,
+                opts.wireframe,
+                opts.shading,
+                opts.materials,
+                margin_scale,
+                opts.aa,
+                opts.ao,
+                opts.perspective,
+                clip_ref,
+                gutter,
+            )
+        };
         let rendered_quads: [Option<(Framebuffer, Projection, usize)>; 4] =
-            std::thread::scope(|s| {
-                let tri_ref = &triangulation;
-                let norm_ref = &corner_normals;
-                let clip_ref = clip_plane.as_ref();
-                let handles = quads.map(|(sub_view, vp, _show_dims)| {
-                    let tile_has_labels = has_labels && sub_view == CameraView::ThreeQuarter;
-                    let gutter = label_gutter_px(vp, tile_has_labels);
-                    s.spawn(move || {
-                        rasterize_tile_buffer(
-                            height,
-                            mesh,
-                            tri_ref,
-                            norm_ref,
-                            sub_view,
-                            vp,
-                            opts.wireframe,
-                            opts.shading,
-                            opts.materials,
-                            margin_scale,
-                            opts.aa,
-                            opts.ao,
-                            opts.perspective,
-                            clip_ref,
-                            gutter,
-                        )
-                    })
-                });
-                handles.map(|h| h.join().expect("quad_sheet render thread panicked"))
-            });
+            if width * height >= 256 * 256 {
+                std::thread::scope(|s| {
+                    let h1 = s.spawn(|| render_one(quads[1]));
+                    let h2 = s.spawn(|| render_one(quads[2]));
+                    let h3 = s.spawn(|| render_one(quads[3]));
+                    let q0 = render_one(quads[0]);
+                    [
+                        q0,
+                        h1.join().expect("quad_sheet render thread panicked"),
+                        h2.join().expect("quad_sheet render thread panicked"),
+                        h3.join().expect("quad_sheet render thread panicked"),
+                    ]
+                })
+            } else {
+                quads.map(render_one)
+            };
         for ((sub_view, vp, show_dims), rendered) in quads.into_iter().zip(rendered_quads) {
             let tile_has_labels = has_labels && sub_view == CameraView::ThreeQuarter;
             let proj = rendered.map(|(tile_fb, proj_1x, ss)| {

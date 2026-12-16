@@ -47,6 +47,13 @@ pub struct PolyFace {
 }
 
 impl PolyFace {
+    pub(crate) fn has_valid_rings(&self) -> bool {
+        if self.hole_starts.is_empty() && self.hole_names.is_empty() {
+            return (3..=64).contains(&self.vertices.len());
+        }
+        self.ring_ranges().is_ok()
+    }
+
     pub fn ring_ranges(&self) -> Result<Vec<std::ops::Range<usize>>, ModelError> {
         let n = self.vertices.len();
         if self.hole_starts.is_empty() && self.hole_names.is_empty() {
@@ -321,21 +328,58 @@ pub(crate) fn add_face(
 }
 
 pub(crate) fn rebuild_edges(m: &mut PolyMesh) -> Result<(), ModelError> {
-    let old = m
-        .edges
-        .iter()
-        .map(|(&i, e)| (key(e.vertices), (i, e.clone())))
-        .collect::<BTreeMap<_, _>>();
-    let mut wanted = BTreeSet::new();
+    rebuild_edges_impl(m, false).map(|_| ())
+}
+
+pub(crate) fn rebuild_edges_with_boundary(m: &mut PolyMesh) -> Result<Vec<EdgeId>, ModelError> {
+    rebuild_edges_impl(m, true)
+}
+
+fn rebuild_edges_impl(m: &mut PolyMesh, collect_boundary: bool) -> Result<Vec<EdgeId>, ModelError> {
+    let est_half_edges: usize = m.faces.values().map(|f| f.vertices.len()).sum();
+    let mut raw_edges: Vec<[VertexId; 2]> = Vec::with_capacity(est_half_edges);
     for f in m.faces.values() {
         f.for_each_boundary_edge(|e| {
-            wanted.insert(key(e));
+            raw_edges.push(key(e));
         })?;
     }
-    m.edges.clear();
-    for vertices in wanted {
-        if let Some((id, e)) = old.get(&vertices) {
-            m.edges.insert(*id, e.clone());
+    raw_edges.sort_unstable();
+
+    let old_map = std::mem::take(&mut m.edges);
+    let mut old: Vec<([VertexId; 2], EdgeId, Option<PolyEdge>)> = if old_map.is_empty() {
+        Vec::new()
+    } else {
+        let mut entries: Vec<_> = old_map
+            .into_iter()
+            .map(|(id, e)| (key(e.vertices), id, Some(e)))
+            .collect();
+        entries.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        entries
+    };
+
+    let mut old_idx = 0usize;
+    let mut boundary = Vec::new();
+    let mut i = 0usize;
+    while i < raw_edges.len() {
+        let vertices = raw_edges[i];
+        let mut j = i + 1;
+        while j < raw_edges.len() && raw_edges[j] == vertices {
+            j += 1;
+        }
+        let count = j - i;
+        while old_idx < old.len() && old[old_idx].0 < vertices {
+            old_idx += 1;
+        }
+        let edge_id = if old_idx < old.len() && old[old_idx].0 == vertices {
+            // Preserve BTreeMap::collect semantics: highest EdgeId wins on duplicate keys.
+            while old_idx + 1 < old.len() && old[old_idx + 1].0 == vertices {
+                old_idx += 1;
+            }
+            let id = old[old_idx].1;
+            let edge = old[old_idx].2.take().unwrap();
+            m.edges.insert(id, edge);
+            old_idx += 1;
+            id
         } else {
             let id = EdgeId(alloc(m)?);
             m.edges.insert(
@@ -346,17 +390,24 @@ pub(crate) fn rebuild_edges(m: &mut PolyMesh) -> Result<(), ModelError> {
                     crease: 0.,
                 },
             );
+            id
+        };
+        if collect_boundary && count == 1 {
+            boundary.push(edge_id);
         }
+        i = j;
     }
-    Ok(())
+    if collect_boundary {
+        boundary.sort_unstable();
+    }
+    Ok(boundary)
 }
 
 pub(crate) fn prune(m: &mut PolyMesh) {
-    let used = m
-        .faces
-        .values()
-        .flat_map(|f| f.vertices.iter().copied())
-        .collect::<BTreeSet<_>>();
+    let mut used = crate::fast_hash::set_with_capacity(m.vertices.len());
+    for f in m.faces.values() {
+        used.extend(f.vertices.iter().copied());
+    }
     m.vertices.retain(|v, _| used.contains(v));
 }
 

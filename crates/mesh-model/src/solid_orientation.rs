@@ -4,6 +4,7 @@ use num_bigint::BigInt as I;
 #[cfg(test)]
 use num_traits::ToPrimitive;
 use num_traits::{Signed, Zero};
+use std::collections::HashMap;
 type P = [I; 3];
 type T = [P; 3];
 type BoundsF64 = Option<([f64; 3], [f64; 3])>;
@@ -249,7 +250,7 @@ pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
     let mut shift: Option<u32> = None;
     certify_faces_f64(
         &m.faces,
-        |f| {
+        |_, f| {
             Ok(face_triangles(m, f)?
                 .into_iter()
                 .map(|t| t.map(|i| m.vertices[&f.vertices[i]].map(f64::from)))
@@ -262,6 +263,30 @@ pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
         },
     )
 }
+pub(crate) fn certify_and_triangles(
+    m: &PolyMesh,
+) -> Result<HashMap<FaceId, Vec<[usize; 3]>>, ModelError> {
+    let mut shift: Option<u32> = None;
+    let mut cached = HashMap::with_capacity(m.faces.len());
+    certify_faces_f64(
+        &m.faces,
+        |fid, f| {
+            let tris = face_triangles(m, f)?;
+            let f64_tris = tris
+                .iter()
+                .map(|t| t.map(|i| m.vertices[&f.vertices[i]].map(f64::from)))
+                .collect();
+            cached.insert(fid, tris);
+            Ok(f64_tris)
+        },
+        |p| {
+            let s =
+                *shift.get_or_insert_with(|| common_dyadic_shift32(m.vertices.values().flatten()));
+            p.map(|v| scaled_dyadic32(v as f32, s))
+        },
+    )?;
+    Ok(cached)
+}
 /// Same bounded exact shell certificate in the original binary64 coordinate domain.
 pub(crate) fn certify_precise(m: &precise::PreciseMeshV1) -> Result<(), ModelError> {
     // All shells must share one exact unit for nesting. Only signs and
@@ -270,7 +295,7 @@ pub(crate) fn certify_precise(m: &precise::PreciseMeshV1) -> Result<(), ModelErr
     let mut shift: Option<u64> = None;
     certify_faces_f64(
         &m.faces,
-        |f| {
+        |_, f| {
             Ok(precise::face_indices(m, f)?
                 .into_iter()
                 .map(|t| t.map(|i| m.vertices[&f.vertices[i]]))
@@ -295,7 +320,7 @@ pub(crate) fn certify_polygon_targets(
     let mut shift: Option<u64> = None;
     certify_faces_f64(
         &represented.faces,
-        |face| {
+        |_, face| {
             let triangles = if face.vertices.len() <= 4 {
                 precise::face_indices(authored, face)?
             } else {
@@ -315,7 +340,7 @@ pub(crate) fn certify_polygon_targets(
     )
 }
 fn partition_shells(faces: &BTreeMap<FaceId, PolyFace>) -> Result<Vec<Vec<FaceId>>, ModelError> {
-    let mut incidence = BTreeMap::new();
+    let mut incidence = HashMap::<[VertexId; 2], usize>::with_capacity(faces.len() * 2);
     for f in faces.values() {
         f.for_each_boundary_edge(|e| {
             *incidence.entry(key(e)).or_insert(0usize) += 1;
@@ -324,30 +349,38 @@ fn partition_shells(faces: &BTreeMap<FaceId, PolyFace>) -> Result<Vec<Vec<FaceId
     if incidence.values().any(|n| *n != 2) {
         return Err(unsupported("solid requires closed two-face edge incidence"));
     }
-    let mut by_vertex = BTreeMap::<VertexId, Vec<FaceId>>::new();
-    for (&f, face) in faces {
-        for v in &face.vertices {
-            by_vertex.entry(*v).or_default().push(f);
+    let mut by_vertex = HashMap::<VertexId, Vec<usize>>::with_capacity(faces.len());
+    let mut face_ids = Vec::with_capacity(faces.len());
+    let mut face_refs = Vec::with_capacity(faces.len());
+    for (idx, (&fid, face)) in faces.iter().enumerate() {
+        face_ids.push(fid);
+        face_refs.push(face);
+        for &v in &face.vertices {
+            by_vertex.entry(v).or_default().push(idx);
         }
     }
-    let mut unseen = faces.keys().copied().collect::<BTreeSet<_>>();
+    let mut seen = vec![false; face_refs.len()];
     let mut shells = vec![];
-    while let Some(seed) = unseen.pop_first() {
+    for seed in 0..face_refs.len() {
+        if seen[seed] {
+            continue;
+        }
         if shells.len() == 32 {
             return Err(unsupported("solid exceeds 32 shell budget"));
         }
+        seen[seed] = true;
         let mut pending = vec![seed];
         let mut shell_faces = vec![];
-        while let Some(fid) = pending.pop() {
-            let f = &faces[&fid];
-            for v in &f.vertices {
-                for id in &by_vertex[v] {
-                    if unseen.remove(id) {
-                        pending.push(*id);
+        while let Some(idx) = pending.pop() {
+            for &v in &face_refs[idx].vertices {
+                for &nbr in &by_vertex[&v] {
+                    if !seen[nbr] {
+                        seen[nbr] = true;
+                        pending.push(nbr);
                     }
                 }
             }
-            shell_faces.push(fid);
+            shell_faces.push(face_ids[idx]);
         }
         shells.push(shell_faces);
     }
@@ -355,15 +388,15 @@ fn partition_shells(faces: &BTreeMap<FaceId, PolyFace>) -> Result<Vec<Vec<FaceId
 }
 fn certify_faces_f64(
     faces: &BTreeMap<FaceId, PolyFace>,
-    triangles_f64_for: impl Fn(&PolyFace) -> Result<Vec<[[f64; 3]; 3]>, ModelError>,
+    mut triangles_f64_for: impl FnMut(FaceId, &PolyFace) -> Result<Vec<[[f64; 3]; 3]>, ModelError>,
     mut to_exact: impl FnMut([f64; 3]) -> P,
 ) -> Result<(), ModelError> {
     let shell_faces = partition_shells(faces)?;
     let mut shells_f64: Vec<Vec<[[f64; 3]; 3]>> = Vec::with_capacity(shell_faces.len());
     for fids in &shell_faces {
         let mut tris = Vec::new();
-        for fid in fids {
-            tris.extend(triangles_f64_for(&faces[fid])?);
+        for &fid in fids {
+            tris.extend(triangles_f64_for(fid, &faces[&fid])?);
         }
         shells_f64.push(tris);
     }

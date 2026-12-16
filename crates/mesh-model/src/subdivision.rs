@@ -3,8 +3,8 @@
 //! audits one f32 conversion and emits literal position recipes. The configured
 //! executor constructs these recipes; no execution backend fallback is involved.
 use super::*;
+use crate::fast_hash::{self, FastHashMap};
 use crate::repetition::{RepeatOutput, complete_selection};
-use std::collections::HashMap;
 
 #[inline]
 fn pack_edge(a: u32, b: u32) -> u64 {
@@ -136,10 +136,10 @@ fn recipe_dense(
 }
 
 fn child_diagonal_positions(points: [[f32; 3]; 4]) -> Result<QuadDiagonal, ModelError> {
-    if quad::triangles_from_positions(points, QuadDiagonal::ZeroTwo).is_ok() {
+    if quad::triangles_from_positions_array(points, QuadDiagonal::ZeroTwo).is_ok() {
         return Ok(QuadDiagonal::ZeroTwo);
     }
-    quad::triangles_from_positions(points, QuadDiagonal::OneThree)?;
+    quad::triangles_from_positions_array(points, QuadDiagonal::OneThree)?;
     Ok(QuadDiagonal::OneThree)
 }
 
@@ -242,7 +242,7 @@ fn apply_impl(
     let f_count = selected.len();
     let mut sel_verts = Vec::with_capacity(v_count);
     let mut sel_positions = Vec::with_capacity(v_count);
-    let mut vert_to_dense = HashMap::with_capacity(v_count);
+    let mut vert_to_dense = fast_hash::map_with_capacity(v_count);
     for (idx, vid) in vertices.into_iter().enumerate() {
         sel_verts.push(vid);
         sel_positions.push(source.vertices[&vid]);
@@ -260,7 +260,8 @@ fn apply_impl(
     }
 
     let mut min_edge_len = f64::INFINITY;
-    let mut edge_lookup: HashMap<u64, &PolyEdge> = HashMap::with_capacity(source.edges.len());
+    let mut edge_lookup: FastHashMap<u64, &PolyEdge> =
+        fast_hash::map_with_capacity(source.edges.len());
     for e in source.edges.values() {
         if let (Some(&ia), Some(&ib)) = (
             vert_to_dense.get(&e.vertices[0]),
@@ -294,9 +295,17 @@ fn apply_impl(
         }
         let fi_u32 = fi as u32;
         let dense_verts: Vec<u32> = f.vertices.iter().map(|v| vert_to_dense[v]).collect();
-        f.for_each_boundary_edge(|[va, vb]| {
-            half_edges.push((pack_edge(vert_to_dense[&va], vert_to_dense[&vb]), fi_u32));
-        })?;
+        if f.hole_names.is_empty() && (3..=64).contains(&dense_verts.len()) {
+            let n = dense_verts.len();
+            for k in 0..n {
+                let next = if k + 1 == n { 0 } else { k + 1 };
+                half_edges.push((pack_edge(dense_verts[k], dense_verts[next]), fi_u32));
+            }
+        } else {
+            f.for_each_boundary_edge(|[va, vb]| {
+                half_edges.push((pack_edge(vert_to_dense[&va], vert_to_dense[&vb]), fi_u32));
+            })?;
+        }
 
         let mut sorted = dense_verts.clone();
         sorted.sort_unstable();
@@ -322,11 +331,19 @@ fn apply_impl(
     // order with incident faces in exact ascending `FaceId` order.
     half_edges.sort_unstable();
 
-    let mut edge_points: HashMap<u64, (VertexId, [f32; 3])> =
-        HashMap::with_capacity(half_edges.len() / 2 + 1);
-    let mut hard_neighbors: Vec<Vec<u32>> = vec![Vec::new(); v_count];
+    let mut edge_points: FastHashMap<u64, (VertexId, [f32; 3])> =
+        fast_hash::map_with_capacity(half_edges.len() / 2 + 1);
+    let mut hard_neighbors: Vec<Vec<u32>> = if decay.is_none() {
+        vec![Vec::new(); v_count]
+    } else {
+        Vec::new()
+    };
     let mut vertex_edges: Vec<Vec<[u32; 2]>> = vec![Vec::new(); v_count];
-    let mut sharp_neighbors: Vec<Vec<(u32, f64)>> = vec![Vec::new(); v_count];
+    let mut sharp_neighbors: Vec<Vec<(u32, f64)>> = if decay.is_some() {
+        vec![Vec::new(); v_count]
+    } else {
+        Vec::new()
+    };
     let mut attributes = BTreeMap::new();
     let mut acc_main = DenseWeightAcc::new(v_count);
     let mut acc_tmp = DenseWeightAcc::new(v_count);
@@ -356,8 +373,9 @@ fn apply_impl(
         for (slot, &vi) in pair.iter().enumerate() {
             let other = pair[1 - slot];
             vertex_edges[vi as usize].push(pair);
-            sharp_neighbors[vi as usize].push((other, sharpness));
-            if hard {
+            if decay.is_some() {
+                sharp_neighbors[vi as usize].push((other, sharpness));
+            } else if hard {
                 hard_neighbors[vi as usize].push(other);
             }
         }
@@ -402,7 +420,6 @@ fn apply_impl(
     let mut vertex_new_pos: Vec<[f32; 3]> = Vec::with_capacity(v_count);
     for (vi_usize, &v) in sel_verts.iter().enumerate() {
         let vi = vi_usize as u32;
-        let hard = hard_neighbors[vi_usize].as_slice();
         if decay.is_some() {
             let neighbors = &mut sharp_neighbors[vi_usize];
             neighbors.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -432,32 +449,36 @@ fn apply_impl(
                 acc_main.add_one(vi, third);
             }
             acc_main.snapshot(&mut weight_buf);
-        } else if hard.len() >= 3 {
-            weight_buf.clear();
-            weight_buf.push((vi, 1.0));
-        } else if hard.len() == 2 {
-            acc_main.clear();
-            acc_main.add_one(vi, 0.75);
-            for &n in hard {
-                acc_main.add_one(n, 0.125);
-            }
-            acc_main.snapshot(&mut weight_buf);
         } else {
-            smooth_weights_dense(
-                vi,
-                &vertex_edges,
-                &vertex_faces,
-                &face_sorted_verts,
-                &face_inv_len,
-                &mut acc_main,
-                &mut weight_buf,
-            )?;
+            let hard = hard_neighbors[vi_usize].as_slice();
+            if hard.len() >= 3 {
+                weight_buf.clear();
+                weight_buf.push((vi, 1.0));
+            } else if hard.len() == 2 {
+                acc_main.clear();
+                acc_main.add_one(vi, 0.75);
+                for &n in hard {
+                    acc_main.add_one(n, 0.125);
+                }
+                acc_main.snapshot(&mut weight_buf);
+            } else {
+                smooth_weights_dense(
+                    vi,
+                    &vertex_edges,
+                    &vertex_faces,
+                    &face_sorted_verts,
+                    &face_inv_len,
+                    &mut acc_main,
+                    &mut weight_buf,
+                )?;
+            }
         }
         let rec = recipe_dense(&sel_positions, tolerance, v, &weight_buf)?;
         vertex_new_pos.push(rec.offset);
         recipes.insert(v, rec);
     }
 
+    let source_has_game_attrs = !source.game_attributes.is_empty();
     let mut generated = Vec::with_capacity(corners);
     for (fi, (&fid, &f)) in sel_faces.iter().zip(&sel_face_refs).enumerate() {
         let n = f.vertices.len();
@@ -467,7 +488,14 @@ fn apply_impl(
         let center = std::array::from_fn(|k| {
             (f.corner_uvs.iter().map(|uv| f64::from(uv[k])).sum::<f64>() / n as f64) as f32
         });
-        let center_weights: Vec<(usize, f32)> = (0..n).map(|j| (j, 1. / n as f32)).collect();
+        let has_game_attrs = source_has_game_attrs
+            && (source.game_attributes.uv1.contains_key(&fid)
+                || source.game_attributes.colors.contains_key(&fid));
+        let center_weights: Vec<(usize, f32)> = if has_game_attrs {
+            (0..n).map(|j| (j, 1. / n as f32)).collect()
+        } else {
+            Vec::new()
+        };
         for i in 0..n {
             let previous = (i + n - 1) % n;
             let next = (i + 1) % n;
@@ -498,19 +526,23 @@ fn apply_impl(
                 face_pt_pos,
                 e_prev_pos,
             ])?);
-            let weights = vec![
-                vec![(i, 1.)],
-                vec![(i, 0.5), (next, 0.5)],
-                center_weights.clone(),
-                vec![(previous, 0.5), (i, 0.5)],
-            ];
-            attribute_transfer::corners(source, out, fid, id, &weights);
+            if has_game_attrs {
+                let weights = [
+                    vec![(i, 1.)],
+                    vec![(i, 0.5), (next, 0.5)],
+                    center_weights.clone(),
+                    vec![(previous, 0.5), (i, 0.5)],
+                ];
+                attribute_transfer::corners(source, out, fid, id, &weights);
+            }
             provenance.insert(id, vec![fid]);
             generated.push(id);
         }
         out.faces.remove(&fid);
-        out.game_attributes.uv1.remove(&fid);
-        out.game_attributes.colors.remove(&fid);
+        if has_game_attrs {
+            out.game_attributes.uv1.remove(&fid);
+            out.game_attributes.colors.remove(&fid);
+        }
     }
     Ok(RepeatOutput {
         roles: BTreeMap::from([

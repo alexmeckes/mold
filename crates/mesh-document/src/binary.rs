@@ -42,26 +42,26 @@ pub struct BinaryCheckpointReport {
     pub revision: u64,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BinaryProgramState {
     definition: program::Program,
     base_mesh: u32,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BinaryContent {
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(default)]
     components: BTreeMap<String, components::ComponentSelection>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     program: Option<BinaryProgramState>,
     mesh: u32,
     selections: BTreeMap<String, Selection>,
     outputs: BTreeMap<String, Selection>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BinaryEntry {
     before: BinaryContent,
@@ -71,7 +71,7 @@ struct BinaryEntry {
     operation_version: u32,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BinaryCheckpoint {
     document_id: String,
@@ -83,12 +83,65 @@ struct BinaryCheckpoint {
     history: Vec<BinaryEntry>,
     cursor: usize,
     requests: BTreeMap<String, Request>,
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    #[serde(default)]
     retired_requests: BTreeSet<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     history_base_revision: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     dimension_target: Option<DimensionTarget>,
+}
+
+fn is_empty_map<K, V>(map: &&BTreeMap<K, V>) -> bool {
+    map.is_empty()
+}
+
+fn is_empty_set<T>(set: &&BTreeSet<T>) -> bool {
+    set.is_empty()
+}
+
+#[derive(Serialize)]
+struct BinaryProgramStateRef<'a> {
+    definition: &'a program::Program,
+    base_mesh: u32,
+}
+
+#[derive(Serialize)]
+struct BinaryContentRef<'a> {
+    #[serde(skip_serializing_if = "is_empty_map")]
+    components: &'a BTreeMap<String, components::ComponentSelection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    program: Option<BinaryProgramStateRef<'a>>,
+    mesh: u32,
+    selections: &'a BTreeMap<String, Selection>,
+    outputs: &'a BTreeMap<String, Selection>,
+}
+
+#[derive(Serialize)]
+struct BinaryEntryRef<'a> {
+    before: BinaryContentRef<'a>,
+    after: BinaryContentRef<'a>,
+    commands: &'a [Command],
+    receipt: &'a CommitReceipt,
+    operation_version: u32,
+}
+
+#[derive(Serialize)]
+struct BinaryCheckpointRef<'a> {
+    document_id: &'a str,
+    schema: u32,
+    capabilities: &'a [String],
+    revision: u64,
+    next_id: u64,
+    content: BinaryContentRef<'a>,
+    history: Vec<BinaryEntryRef<'a>>,
+    cursor: usize,
+    requests: &'a BTreeMap<String, Request>,
+    #[serde(skip_serializing_if = "is_empty_set")]
+    retired_requests: &'a BTreeSet<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    history_base_revision: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dimension_target: Option<&'a DimensionTarget>,
 }
 
 fn fnv1a64_bytes(bytes: &[u8]) -> u64 {
@@ -104,6 +157,21 @@ fn to_u32_len(len: usize, label: &str) -> Result<u32> {
         .map_err(|_| DocumentError::Invalid(format!("binary checkpoint {label} exceeds u32 bound")))
 }
 
+#[inline]
+fn u32_le(s: &[u8]) -> u32 {
+    u32::from_le_bytes([s[0], s[1], s[2], s[3]])
+}
+
+#[inline]
+fn u64_le(s: &[u8]) -> u64 {
+    u64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]])
+}
+
+#[inline]
+fn f32_le(s: &[u8]) -> f32 {
+    f32::from_bits(u32_le(s))
+}
+
 fn push_u32(out: &mut Vec<u8>, v: u32) {
     out.extend_from_slice(&v.to_le_bytes());
 }
@@ -113,6 +181,11 @@ fn push_u64(out: &mut Vec<u8>, v: u64) {
 }
 
 fn encode_mesh(mesh: &PolyMesh, out: &mut Vec<u8>) -> Result<()> {
+    let estimated = 28usize
+        .saturating_add(mesh.vertices.len().saturating_mul(20))
+        .saturating_add(mesh.edges.len().saturating_mul(29))
+        .saturating_add(mesh.faces.len().saturating_mul(48));
+    out.reserve(estimated);
     push_u64(out, mesh.next_id);
 
     // Vertices: (VertexId.0: u64, [f32::to_bits(); 3])
@@ -215,22 +288,125 @@ fn encode_mesh(mesh: &PolyMesh, out: &mut Vec<u8>) -> Result<()> {
     Ok(())
 }
 
-struct MeshPool {
+type MeshShape = (u64, usize, usize, usize, usize, usize);
+
+fn mesh_shape(mesh: &PolyMesh) -> MeshShape {
+    (
+        mesh.next_id,
+        mesh.vertices.len(),
+        mesh.faces.len(),
+        mesh.edges.len(),
+        mesh.game_attributes.uv1.len(),
+        mesh.game_attributes.colors.len(),
+    )
+}
+
+fn mesh_bit_eq(a: &PolyMesh, b: &PolyMesh) -> bool {
+    if std::ptr::eq(a, b) {
+        return true;
+    }
+    a.next_id == b.next_id
+        && a.vertices.len() == b.vertices.len()
+        && a.faces.len() == b.faces.len()
+        && a.edges.len() == b.edges.len()
+        && a.game_attributes.uv1.len() == b.game_attributes.uv1.len()
+        && a.game_attributes.colors.len() == b.game_attributes.colors.len()
+        && a.vertices
+            .iter()
+            .zip(&b.vertices)
+            .all(|((ka, pa), (kb, pb))| ka == kb && pa.map(f32::to_bits) == pb.map(f32::to_bits))
+        && a.edges.iter().zip(&b.edges).all(|((ka, ea), (kb, eb))| {
+            ka == kb
+                && ea.vertices == eb.vertices
+                && ea.seam == eb.seam
+                && ea.crease.to_bits() == eb.crease.to_bits()
+        })
+        && a.faces.iter().zip(&b.faces).all(|((ka, fa), (kb, fb))| {
+            ka == kb
+                && fa.material == fb.material
+                && fa.shading == fb.shading
+                && fa.quad_diagonal == fb.quad_diagonal
+                && fa.vertices == fb.vertices
+                && fa.hole_starts == fb.hole_starts
+                && fa.hole_names == fb.hole_names
+                && fa.corner_uvs.len() == fb.corner_uvs.len()
+                && fa
+                    .corner_uvs
+                    .iter()
+                    .zip(&fb.corner_uvs)
+                    .all(|(u, v)| u.map(f32::to_bits) == v.map(f32::to_bits))
+        })
+        && a.game_attributes
+            .uv1
+            .iter()
+            .zip(&b.game_attributes.uv1)
+            .all(|((ka, va), (kb, vb))| {
+                ka == kb
+                    && va.len() == vb.len()
+                    && va
+                        .iter()
+                        .zip(vb)
+                        .all(|(u, v)| u.map(f32::to_bits) == v.map(f32::to_bits))
+            })
+        && a.game_attributes
+            .colors
+            .iter()
+            .zip(&b.game_attributes.colors)
+            .all(|((ka, va), (kb, vb))| {
+                ka == kb
+                    && va.len() == vb.len()
+                    && va
+                        .iter()
+                        .zip(vb)
+                        .all(|(x, y)| x.map(f32::to_bits) == y.map(f32::to_bits))
+            })
+}
+
+struct MeshPool<'a> {
     data: Vec<u8>,
     ranges: Vec<(usize, usize)>,
+    meshes: Vec<&'a PolyMesh>,
+    last_idx: Option<u32>,
+    by_shape: HashMap<MeshShape, Vec<u32>>,
     buckets: HashMap<u64, Vec<u32>>,
 }
 
-impl MeshPool {
+impl<'a> MeshPool<'a> {
     fn new() -> Self {
         Self {
             data: Vec::new(),
             ranges: Vec::new(),
+            meshes: Vec::new(),
+            last_idx: None,
+            by_shape: HashMap::new(),
             buckets: HashMap::new(),
         }
     }
 
-    fn intern(&mut self, mesh: &PolyMesh) -> Result<u32> {
+    fn intern(&mut self, mesh: &'a PolyMesh) -> Result<u32> {
+        if let Some(idx) = self.last_idx
+            && mesh_bit_eq(self.meshes[idx as usize], mesh)
+        {
+            return Ok(idx);
+        }
+        let shape = mesh_shape(mesh);
+        if let Some(candidates) = self.by_shape.get(&shape) {
+            for &idx in candidates.iter().rev().take(4) {
+                if self.last_idx != Some(idx) && mesh_bit_eq(self.meshes[idx as usize], mesh) {
+                    self.last_idx = Some(idx);
+                    return Ok(idx);
+                }
+            }
+            if let Some(&first_idx) = candidates.first()
+                && candidates.len() > 4
+                && self.last_idx != Some(first_idx)
+                && mesh_bit_eq(self.meshes[first_idx as usize], mesh)
+            {
+                self.last_idx = Some(first_idx);
+                return Ok(first_idx);
+            }
+        }
+
         let start = self.data.len();
         encode_mesh(mesh, &mut self.data)?;
         let encoded = &self.data[start..];
@@ -240,6 +416,7 @@ impl MeshPool {
                 let (s, e) = self.ranges[idx as usize];
                 if &self.data[s..e] == encoded {
                     self.data.truncate(start);
+                    self.last_idx = Some(idx);
                     return Ok(idx);
                 }
             }
@@ -251,7 +428,10 @@ impl MeshPool {
         }
         let idx = to_u32_len(self.ranges.len(), "mesh pool count")?;
         self.ranges.push((start, self.data.len()));
+        self.meshes.push(mesh);
+        self.by_shape.entry(shape).or_default().push(idx);
         self.buckets.entry(hash).or_default().push(idx);
+        self.last_idx = Some(idx);
         Ok(idx)
     }
 
@@ -285,24 +465,19 @@ impl<'a> Reader<'a> {
         Ok(slice)
     }
 
-    fn read_u8(&mut self) -> Result<u8> {
-        Ok(self.read_bytes(1)?[0])
+    fn read_checked_slice(&mut self, count: usize, elem_bytes: usize) -> Result<&'a [u8]> {
+        let total = count
+            .checked_mul(elem_bytes)
+            .ok_or_else(|| DocumentError::Invalid("truncated binary checkpoint".into()))?;
+        self.read_bytes(total)
     }
 
     fn read_u32(&mut self) -> Result<u32> {
-        let s = self.read_bytes(4)?;
-        Ok(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+        Ok(u32_le(self.read_bytes(4)?))
     }
 
     fn read_u64(&mut self) -> Result<u64> {
-        let s = self.read_bytes(8)?;
-        Ok(u64::from_le_bytes([
-            s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7],
-        ]))
-    }
-
-    fn read_f32(&mut self) -> Result<f32> {
-        Ok(f32::from_bits(self.read_u32()?))
+        Ok(u64_le(self.read_bytes(8)?))
     }
 
     fn check_count(&self, count: usize, min_bytes_per_item: usize) -> Result<()> {
@@ -321,11 +496,15 @@ fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
 
     // Vertices: each is 8 + 12 = 20 bytes
     let vertex_count = r.read_u32()? as usize;
-    r.check_count(vertex_count, 20)?;
+    let vertex_bytes = r.read_checked_slice(vertex_count, 20)?;
     let mut vertices = BTreeMap::new();
-    for _ in 0..vertex_count {
-        let id = VertexId(r.read_u64()?);
-        let pos = [r.read_f32()?, r.read_f32()?, r.read_f32()?];
+    for chunk in vertex_bytes.as_chunks::<20>().0 {
+        let id = VertexId(u64_le(&chunk[0..8]));
+        let pos = [
+            f32_le(&chunk[8..12]),
+            f32_le(&chunk[12..16]),
+            f32_le(&chunk[16..20]),
+        ];
         if vertices.insert(id, pos).is_some() {
             return Err(DocumentError::Invalid(
                 "duplicate vertex ID in binary checkpoint".into(),
@@ -338,9 +517,10 @@ fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
     r.check_count(face_count, 30)?;
     let mut faces = BTreeMap::new();
     for _ in 0..face_count {
-        let id = FaceId(r.read_u64()?);
-        let material = r.read_u32()?;
-        let shading = match r.read_u8()? {
+        let hdr = r.read_bytes(14)?;
+        let id = FaceId(u64_le(&hdr[0..8]));
+        let material = u32_le(&hdr[8..12]);
+        let shading = match hdr[12] {
             0 => FaceShading::Flat,
             1 => FaceShading::Smooth,
             _ => {
@@ -349,7 +529,7 @@ fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
                 ));
             }
         };
-        let quad_diagonal = match r.read_u8()? {
+        let quad_diagonal = match hdr[13] {
             0 => None,
             1 => Some(QuadDiagonal::ZeroTwo),
             2 => Some(QuadDiagonal::OneThree),
@@ -361,24 +541,24 @@ fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
         };
 
         let v_count = r.read_u32()? as usize;
-        r.check_count(v_count, 8)?;
+        let v_bytes = r.read_checked_slice(v_count, 8)?;
         let mut face_vertices = Vec::with_capacity(v_count);
-        for _ in 0..v_count {
-            face_vertices.push(VertexId(r.read_u64()?));
+        for chunk in v_bytes.as_chunks::<8>().0 {
+            face_vertices.push(VertexId(u64_le(chunk)));
         }
 
         let uv_count = r.read_u32()? as usize;
-        r.check_count(uv_count, 8)?;
+        let uv_bytes = r.read_checked_slice(uv_count, 8)?;
         let mut corner_uvs = Vec::with_capacity(uv_count);
-        for _ in 0..uv_count {
-            corner_uvs.push([r.read_f32()?, r.read_f32()?]);
+        for chunk in uv_bytes.as_chunks::<8>().0 {
+            corner_uvs.push([f32_le(&chunk[0..4]), f32_le(&chunk[4..8])]);
         }
 
         let hole_start_count = r.read_u32()? as usize;
-        r.check_count(hole_start_count, 4)?;
+        let hs_bytes = r.read_checked_slice(hole_start_count, 4)?;
         let mut hole_starts = Vec::with_capacity(hole_start_count);
-        for _ in 0..hole_start_count {
-            hole_starts.push(r.read_u32()?);
+        for chunk in hs_bytes.as_chunks::<4>().0 {
+            hole_starts.push(u32_le(chunk));
         }
 
         let hole_name_count = r.read_u32()? as usize;
@@ -411,14 +591,14 @@ fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
 
     // Edges: each is 8 + 8 + 8 + 4 + 1 = 29 bytes
     let edge_count = r.read_u32()? as usize;
-    r.check_count(edge_count, 29)?;
+    let edge_bytes = r.read_checked_slice(edge_count, 29)?;
     let mut edges = BTreeMap::new();
-    for _ in 0..edge_count {
-        let id = EdgeId(r.read_u64()?);
-        let v0 = VertexId(r.read_u64()?);
-        let v1 = VertexId(r.read_u64()?);
-        let crease = r.read_f32()?;
-        let seam = match r.read_u8()? {
+    for chunk in edge_bytes.as_chunks::<29>().0 {
+        let id = EdgeId(u64_le(&chunk[0..8]));
+        let v0 = VertexId(u64_le(&chunk[8..16]));
+        let v1 = VertexId(u64_le(&chunk[16..24]));
+        let crease = f32_le(&chunk[24..28]);
+        let seam = match chunk[28] {
             0 => false,
             1 => true,
             _ => {
@@ -446,10 +626,10 @@ fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
     for _ in 0..uv1_face_count {
         let face_id = FaceId(r.read_u64()?);
         let corner_count = r.read_u32()? as usize;
-        r.check_count(corner_count, 8)?;
+        let corner_bytes = r.read_checked_slice(corner_count, 8)?;
         let mut corners = Vec::with_capacity(corner_count);
-        for _ in 0..corner_count {
-            corners.push([r.read_f32()?, r.read_f32()?]);
+        for chunk in corner_bytes.as_chunks::<8>().0 {
+            corners.push([f32_le(&chunk[0..4]), f32_le(&chunk[4..8])]);
         }
         if uv1.insert(face_id, corners).is_some() {
             return Err(DocumentError::Invalid(
@@ -465,10 +645,15 @@ fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
     for _ in 0..color_face_count {
         let face_id = FaceId(r.read_u64()?);
         let corner_count = r.read_u32()? as usize;
-        r.check_count(corner_count, 16)?;
+        let corner_bytes = r.read_checked_slice(corner_count, 16)?;
         let mut corners = Vec::with_capacity(corner_count);
-        for _ in 0..corner_count {
-            corners.push([r.read_f32()?, r.read_f32()?, r.read_f32()?, r.read_f32()?]);
+        for chunk in corner_bytes.as_chunks::<16>().0 {
+            corners.push([
+                f32_le(&chunk[0..4]),
+                f32_le(&chunk[4..8]),
+                f32_le(&chunk[8..12]),
+                f32_le(&chunk[12..16]),
+            ]);
         }
         if colors.insert(face_id, corners).is_some() {
             return Err(DocumentError::Invalid(
@@ -486,21 +671,24 @@ fn decode_mesh(r: &mut Reader<'_>) -> Result<PolyMesh> {
     })
 }
 
-fn pack_content(content: &Content, pool: &mut MeshPool) -> Result<BinaryContent> {
+fn pack_content_ref<'a>(
+    content: &'a Content,
+    pool: &mut MeshPool<'a>,
+) -> Result<BinaryContentRef<'a>> {
     let mesh = pool.intern(&content.mesh)?;
     let program = match &content.program {
-        Some(p) => Some(BinaryProgramState {
-            definition: p.definition.clone(),
+        Some(p) => Some(BinaryProgramStateRef {
+            definition: &p.definition,
             base_mesh: pool.intern(&p.base)?,
         }),
         None => None,
     };
-    Ok(BinaryContent {
-        components: content.components.clone(),
+    Ok(BinaryContentRef {
+        components: &content.components,
         program,
         mesh,
-        selections: content.selections.clone(),
-        outputs: content.outputs.clone(),
+        selections: &content.selections,
+        outputs: &content.outputs,
     })
 }
 
@@ -563,157 +751,158 @@ fn write_binary_atomic(bytes: &[u8], path: &Path) -> Result<()> {
 impl Document {
     /// Encode this validated document into the deduplicated `GEOMBIN1` binary checkpoint format.
     pub fn to_binary(&self) -> Result<(Vec<u8>, BinaryCheckpointReport)> {
-        mesh_model::spatial::with_intersection_audit_reuse(|| self.check())?;
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            self.remember_published_meshes();
+            self.check()?;
 
-        let mut pool = MeshPool::new();
-        let content = pack_content(&self.state.content, &mut pool)?;
-        let mut history = Vec::with_capacity(self.state.history.len());
-        for entry in &self.state.history {
-            history.push(BinaryEntry {
-                before: pack_content(&entry.before, &mut pool)?,
-                after: pack_content(&entry.after, &mut pool)?,
-                commands: entry.commands.clone(),
-                receipt: entry.receipt.clone(),
-                operation_version: entry.operation_version,
-            });
-        }
+            let mut pool = MeshPool::new();
+            let content = pack_content_ref(&self.state.content, &mut pool)?;
+            let mut history = Vec::with_capacity(self.state.history.len());
+            for entry in &self.state.history {
+                history.push(BinaryEntryRef {
+                    before: pack_content_ref(&entry.before, &mut pool)?,
+                    after: pack_content_ref(&entry.after, &mut pool)?,
+                    commands: &entry.commands,
+                    receipt: &entry.receipt,
+                    operation_version: entry.operation_version,
+                });
+            }
 
-        let metadata = BinaryCheckpoint {
-            document_id: self.state.document_id.clone(),
-            schema: self.state.schema,
-            capabilities: self.state.capabilities.clone(),
-            revision: self.state.revision,
-            next_id: self.state.next_id,
-            content,
-            history,
-            cursor: self.state.cursor,
-            requests: self.state.requests.clone(),
-            retired_requests: self.state.retired_requests.clone(),
-            history_base_revision: self.state.history_base_revision,
-            dimension_target: self.state.dimension_target.clone(),
-        };
-        let metadata_json = serde_json::to_vec(&metadata)?;
-        let metadata_len = to_u32_len(metadata_json.len(), "metadata length")?;
-        let unique_meshes = pool.len();
-        let mesh_count = to_u32_len(unique_meshes, "mesh pool count")?;
+            let metadata = BinaryCheckpointRef {
+                document_id: &self.state.document_id,
+                schema: self.state.schema,
+                capabilities: &self.state.capabilities,
+                revision: self.state.revision,
+                next_id: self.state.next_id,
+                content,
+                history,
+                cursor: self.state.cursor,
+                requests: &self.state.requests,
+                retired_requests: &self.state.retired_requests,
+                history_base_revision: self.state.history_base_revision,
+                dimension_target: self.state.dimension_target.as_ref(),
+            };
+            let metadata_json = serde_json::to_vec(&metadata)?;
+            let metadata_len = to_u32_len(metadata_json.len(), "metadata length")?;
+            let unique_meshes = pool.len();
+            let mesh_count = to_u32_len(unique_meshes, "mesh pool count")?;
 
-        let total_len = HEADER_LEN + pool.data.len() + 4 + metadata_json.len() + 8;
-        if total_len as u64 > MAX_FILE_BYTES {
-            return Err(DocumentError::Invalid(
-                "checkpoint exceeds 64 MiB bound".into(),
-            ));
-        }
+            let total_len = HEADER_LEN + pool.data.len() + 4 + metadata_json.len() + 8;
+            if total_len as u64 > MAX_FILE_BYTES {
+                return Err(DocumentError::Invalid(
+                    "checkpoint exceeds 64 MiB bound".into(),
+                ));
+            }
 
-        let mut out = Vec::with_capacity(total_len);
-        out.extend_from_slice(MAGIC);
-        push_u32(&mut out, VERSION);
-        push_u32(&mut out, mesh_count);
-        out.extend_from_slice(&pool.data);
-        push_u32(&mut out, metadata_len);
-        out.extend_from_slice(&metadata_json);
-        let checksum = fnv1a64_bytes(&out);
-        push_u64(&mut out, checksum);
+            let mut out = Vec::with_capacity(total_len);
+            out.extend_from_slice(MAGIC);
+            push_u32(&mut out, VERSION);
+            push_u32(&mut out, mesh_count);
+            out.extend_from_slice(&pool.data);
+            push_u32(&mut out, metadata_len);
+            out.extend_from_slice(&metadata_json);
+            let checksum = fnv1a64_bytes(&out);
+            push_u64(&mut out, checksum);
 
-        let report = BinaryCheckpointReport {
-            bytes: out.len() as u64,
-            unique_meshes,
-            document_id: self.state.document_id.clone(),
-            revision: self.state.revision,
-        };
-        Ok((out, report))
+            let report = BinaryCheckpointReport {
+                bytes: out.len() as u64,
+                unique_meshes,
+                document_id: self.state.document_id.clone(),
+                revision: self.state.revision,
+            };
+            Ok((out, report))
+        })
     }
 
     /// Decode and fully validate a `GEOMBIN1` binary checkpoint.
     pub fn from_binary(bytes: &[u8]) -> Result<Self> {
-        if bytes.len() as u64 > MAX_FILE_BYTES {
-            return Err(DocumentError::Invalid(
-                "checkpoint exceeds 64 MiB bound".into(),
-            ));
-        }
-        if bytes.len() < MIN_CHECKPOINT_BYTES {
-            return Err(DocumentError::Invalid("truncated binary checkpoint".into()));
-        }
-        if &bytes[0..8] != MAGIC {
-            return Err(DocumentError::Invalid(
-                "binary checkpoint magic mismatch".into(),
-            ));
-        }
-        let version = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
-        if version != VERSION {
-            return Err(DocumentError::Invalid(format!(
-                "unsupported binary checkpoint version {version}"
-            )));
-        }
+        mesh_model::spatial::with_intersection_audit_reuse(|| {
+            if bytes.len() as u64 > MAX_FILE_BYTES {
+                return Err(DocumentError::Invalid(
+                    "checkpoint exceeds 64 MiB bound".into(),
+                ));
+            }
+            if bytes.len() < MIN_CHECKPOINT_BYTES {
+                return Err(DocumentError::Invalid("truncated binary checkpoint".into()));
+            }
+            if &bytes[0..8] != MAGIC {
+                return Err(DocumentError::Invalid(
+                    "binary checkpoint magic mismatch".into(),
+                ));
+            }
+            let version = u32_le(&bytes[8..12]);
+            if version != VERSION {
+                return Err(DocumentError::Invalid(format!(
+                    "unsupported binary checkpoint version {version}"
+                )));
+            }
 
-        let (payload, checksum_bytes) = bytes.split_at(bytes.len() - 8);
-        let expected_checksum = u64::from_le_bytes([
-            checksum_bytes[0],
-            checksum_bytes[1],
-            checksum_bytes[2],
-            checksum_bytes[3],
-            checksum_bytes[4],
-            checksum_bytes[5],
-            checksum_bytes[6],
-            checksum_bytes[7],
-        ]);
-        if fnv1a64_bytes(payload) != expected_checksum {
-            return Err(DocumentError::Invalid(
-                "binary checkpoint integrity checksum mismatch".into(),
-            ));
-        }
+            let (payload, checksum_bytes) = bytes.split_at(bytes.len() - 8);
+            let expected_checksum = u64_le(checksum_bytes);
+            if fnv1a64_bytes(payload) != expected_checksum {
+                return Err(DocumentError::Invalid(
+                    "binary checkpoint integrity checksum mismatch".into(),
+                ));
+            }
 
-        let mut reader = Reader::new(payload, 12);
-        let mesh_count = reader.read_u32()? as usize;
-        // Minimum encoded size of an empty PolyMesh: 8 (next_id) + 5 * 4 (map counts) = 28 bytes.
-        reader.check_count(mesh_count, 28)?;
-        let mut pool = Vec::with_capacity(mesh_count);
-        for _ in 0..mesh_count {
-            pool.push(decode_mesh(&mut reader)?);
-        }
+            let mut reader = Reader::new(payload, 12);
+            let mesh_count = reader.read_u32()? as usize;
+            // Minimum encoded size of an empty PolyMesh: 8 (next_id) + 5 * 4 (map counts) = 28 bytes.
+            reader.check_count(mesh_count, 28)?;
+            let mut pool = Vec::with_capacity(mesh_count);
+            for _ in 0..mesh_count {
+                pool.push(decode_mesh(&mut reader)?);
+            }
 
-        let metadata_len = reader.read_u32()? as usize;
-        let metadata_bytes = reader.read_bytes(metadata_len)?;
-        if reader.remaining() != 0 {
-            return Err(DocumentError::Invalid(
-                "trailing bytes in binary checkpoint".into(),
-            ));
-        }
+            let metadata_len = reader.read_u32()? as usize;
+            let metadata_bytes = reader.read_bytes(metadata_len)?;
+            if reader.remaining() != 0 {
+                return Err(DocumentError::Invalid(
+                    "trailing bytes in binary checkpoint".into(),
+                ));
+            }
 
-        let meta: BinaryCheckpoint = serde_json::from_slice(metadata_bytes)?;
-        let content = unpack_content(meta.content, &pool)?;
-        let mut history = Vec::with_capacity(meta.history.len());
-        for entry in meta.history {
-            history.push(HistoryEntry(Arc::new(Entry {
-                before: unpack_content(entry.before, &pool)?,
-                after: unpack_content(entry.after, &pool)?,
-                commands: entry.commands,
-                receipt: entry.receipt,
-                operation_version: entry.operation_version,
-            })));
-        }
+            let meta: BinaryCheckpoint = serde_json::from_slice(metadata_bytes)?;
+            let content = unpack_content(meta.content, &pool)?;
+            let mut history = Vec::with_capacity(meta.history.len());
+            for entry in meta.history {
+                history.push(HistoryEntry(Arc::new(Entry {
+                    before: unpack_content(entry.before, &pool)?,
+                    after: unpack_content(entry.after, &pool)?,
+                    commands: entry.commands,
+                    receipt: entry.receipt,
+                    operation_version: entry.operation_version,
+                })));
+            }
 
-        let mut state = Checkpoint {
-            document_id: meta.document_id,
-            schema: meta.schema,
-            capabilities: meta.capabilities,
-            revision: meta.revision,
-            next_id: meta.next_id,
-            content,
-            history,
-            cursor: meta.cursor,
-            requests: meta.requests,
-            retired_requests: meta.retired_requests,
-            history_base_revision: meta.history_base_revision,
-            dimension_target: meta.dimension_target,
-        };
-        native::migrate_capabilities(&mut state)?;
-        let doc = Self {
-            identity: NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed),
-            query_index: Default::default(),
-            state,
-        };
-        mesh_model::spatial::with_intersection_audit_reuse(|| doc.check())?;
-        Ok(doc)
+            let mut state = Checkpoint {
+                document_id: meta.document_id,
+                schema: meta.schema,
+                capabilities: meta.capabilities,
+                revision: meta.revision,
+                next_id: meta.next_id,
+                content,
+                history,
+                cursor: meta.cursor,
+                requests: meta.requests,
+                retired_requests: meta.retired_requests,
+                history_base_revision: meta.history_base_revision,
+                dimension_target: meta.dimension_target,
+            };
+            native::migrate_capabilities(&mut state)?;
+            for mesh in &pool {
+                mesh_model::validate(mesh).map_err(DocumentError::Model)?;
+                mesh_model::spatial::remember_validated_mesh(mesh);
+            }
+            drop(pool);
+            let doc = Self {
+                identity: NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed),
+                query_index: Default::default(),
+                state,
+            };
+            doc.check_with_validated_meshes()?;
+            Ok(doc)
+        })
     }
 
     /// Atomically save this document in the deduplicated `GEOMBIN1` binary checkpoint format.

@@ -5,8 +5,8 @@
 //! corners, vertex-to-face adjacency, and undirected edge-to-face incidence in
 //! contiguous slices for cache-friendly traversal and geometry queries.
 
-use crate::{FaceId, ModelError, PolyMesh, VertexId, cross, dot, invalid};
-use std::collections::HashMap;
+use crate::fast_hash::VertexLookup;
+use crate::{FaceId, ModelError, PolyMesh, VertexId, cross, dot, invalid, unsupported};
 
 /// Sentinel face index used in `DenseMesh::edge_faces` when an edge is on the
 /// mesh boundary (incident to only one face).
@@ -48,12 +48,11 @@ impl DenseMesh {
 
         let mut vertex_ids = Vec::with_capacity(v_count);
         let mut positions = Vec::with_capacity(v_count);
-        let mut vertex_map = HashMap::with_capacity(v_count);
-        for (idx, (&vid, &pos)) in mesh.vertices.iter().enumerate() {
+        for (&vid, &pos) in &mesh.vertices {
             vertex_ids.push(vid);
             positions.push(pos);
-            vertex_map.insert(vid, idx as u32);
         }
+        let vertex_map = VertexLookup::from_vertices(&mesh.vertices);
 
         let mut total_corners = 0usize;
         for face in mesh.faces.values() {
@@ -74,23 +73,40 @@ impl DenseMesh {
 
         for (f_idx, (&fid, face)) in mesh.faces.iter().enumerate() {
             face_ids.push(fid);
+            let face_start = face_vertices.len();
             for &vid in &face.vertices {
-                let &v_idx = vertex_map
-                    .get(&vid)
+                let v_idx = vertex_map
+                    .get(vid)
                     .ok_or_else(|| invalid("dense mesh face references missing vertex"))?;
                 face_vertices.push(v_idx);
                 vertex_face_counts[v_idx as usize] += 1;
             }
-            face_offsets.push(face_vertices.len() as u32);
+            let face_end = face_vertices.len();
+            face_offsets.push(face_end as u32);
 
             let f_u32 = f_idx as u32;
-            face.for_each_boundary_edge(|[va, vb]| {
-                let ia = vertex_map[&va];
-                let ib = vertex_map[&vb];
-                let (lo, hi) = if ia <= ib { (ia, ib) } else { (ib, ia) };
-                let packed = (u64::from(lo) << 32) | u64::from(hi);
-                half_edges.push((packed, f_u32));
-            })?;
+            if face.hole_starts.is_empty() && face.hole_names.is_empty() {
+                let n = face_end - face_start;
+                if !(3..=64).contains(&n) {
+                    return Err(unsupported("each profile boundary requires 3..64 corners"));
+                }
+                let ring = &face_vertices[face_start..face_end];
+                for k in 0..n {
+                    let ia = ring[k];
+                    let ib = ring[if k + 1 == n { 0 } else { k + 1 }];
+                    let (lo, hi) = if ia <= ib { (ia, ib) } else { (ib, ia) };
+                    let packed = (u64::from(lo) << 32) | u64::from(hi);
+                    half_edges.push((packed, f_u32));
+                }
+            } else {
+                face.for_each_boundary_edge(|[va, vb]| {
+                    let ia = vertex_map.get(va).unwrap();
+                    let ib = vertex_map.get(vb).unwrap();
+                    let (lo, hi) = if ia <= ib { (ia, ib) } else { (ib, ia) };
+                    let packed = (u64::from(lo) << 32) | u64::from(hi);
+                    half_edges.push((packed, f_u32));
+                })?;
+            }
         }
 
         // Build CSR vertex -> incident faces table in one linear scatter pass.

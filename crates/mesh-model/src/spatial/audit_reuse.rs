@@ -15,112 +15,119 @@ struct Cache {
     mesh_entries: Vec<(u64, PolyMesh)>,
     mesh_bytes: usize,
 }
-fn fnv1a_u64(hash: &mut u64, value: u64) {
-    for byte in value.to_le_bytes() {
-        *hash ^= u64::from(byte);
-        *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+#[inline]
+fn mix_u64(hash: &mut u64, value: u64) {
+    *hash = (hash.rotate_left(5) ^ value).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+}
+#[inline]
+fn mix_u32(hash: &mut u64, value: u32) {
+    mix_u64(hash, u64::from(value));
+}
+#[inline]
+fn mix_u32_pair(hash: &mut u64, lo: u32, hi: u32) {
+    mix_u64(hash, (u64::from(hi) << 32) | u64::from(lo));
+}
+#[inline]
+fn mix_bytes(hash: &mut u64, mut bytes: &[u8]) {
+    while bytes.len() >= 8 {
+        let (chunk, rest) = bytes.split_at(8);
+        mix_u64(hash, u64::from_le_bytes(chunk.try_into().unwrap()));
+        bytes = rest;
+    }
+    if !bytes.is_empty() {
+        let mut tail = 0u64;
+        for (i, &b) in bytes.iter().enumerate() {
+            tail |= u64::from(b) << (i * 8);
+        }
+        mix_u64(hash, tail ^ ((bytes.len() as u64) << 56));
     }
 }
-fn fnv1a_u32(hash: &mut u64, value: u32) {
-    for byte in value.to_le_bytes() {
-        *hash ^= u64::from(byte);
-        *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-}
-fn fnv1a_bytes(hash: &mut u64, bytes: &[u8]) {
-    for &byte in bytes {
-        *hash ^= u64::from(byte);
-        *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
+#[inline]
+fn finish_hash(mut z: u64) -> u64 {
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
 }
 fn fingerprint(index: &SpatialIndex) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    fnv1a_u64(&mut hash, index.triangles.len() as u64);
+    let mut hash = 0x517c_c1b7_2722_0a95u64;
+    mix_u64(&mut hash, index.triangles.len() as u64);
     for t in &index.triangles {
-        fnv1a_u64(&mut hash, t.face.0);
+        mix_u64(&mut hash, t.face.0);
         for v in t.vertices {
-            fnv1a_u64(&mut hash, v.0);
+            mix_u64(&mut hash, v.0);
         }
         for p in t.raw {
-            for coord in p {
-                fnv1a_u32(&mut hash, coord.to_bits());
-            }
+            mix_u32_pair(&mut hash, p[0].to_bits(), p[1].to_bits());
+            mix_u32(&mut hash, p[2].to_bits());
         }
     }
-    hash
+    finish_hash(hash)
 }
 fn mesh_fingerprint(mesh: &PolyMesh) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    fnv1a_u64(&mut hash, mesh.next_id);
-    fnv1a_u64(&mut hash, mesh.vertices.len() as u64);
+    let mut hash = 0x517c_c1b7_2722_0a95u64;
+    mix_u64(&mut hash, mesh.next_id);
+    mix_u64(&mut hash, mesh.vertices.len() as u64);
     for (&vid, &p) in &mesh.vertices {
-        fnv1a_u64(&mut hash, vid.0);
-        for coord in p {
-            fnv1a_u32(&mut hash, coord.to_bits());
-        }
+        mix_u64(&mut hash, vid.0);
+        mix_u32_pair(&mut hash, p[0].to_bits(), p[1].to_bits());
+        mix_u32(&mut hash, p[2].to_bits());
     }
-    fnv1a_u64(&mut hash, mesh.faces.len() as u64);
+    mix_u64(&mut hash, mesh.faces.len() as u64);
     for (&fid, f) in &mesh.faces {
-        fnv1a_u64(&mut hash, fid.0);
+        mix_u64(&mut hash, fid.0);
         let diag = match f.quad_diagonal {
             None => 0u32,
             Some(QuadDiagonal::ZeroTwo) => 1,
             Some(QuadDiagonal::OneThree) => 2,
         };
-        fnv1a_u32(&mut hash, diag);
         let shading = match f.shading {
             FaceShading::Flat => 0u32,
             FaceShading::Smooth => 1,
         };
-        fnv1a_u32(&mut hash, shading);
-        fnv1a_u32(&mut hash, f.material);
-        fnv1a_u64(&mut hash, f.vertices.len() as u64);
+        mix_u32_pair(&mut hash, diag | (shading << 8), f.material);
+        mix_u64(&mut hash, f.vertices.len() as u64);
         for &v in &f.vertices {
-            fnv1a_u64(&mut hash, v.0);
+            mix_u64(&mut hash, v.0);
         }
-        fnv1a_u64(&mut hash, f.corner_uvs.len() as u64);
+        mix_u64(&mut hash, f.corner_uvs.len() as u64);
         for &uv in &f.corner_uvs {
-            fnv1a_u32(&mut hash, uv[0].to_bits());
-            fnv1a_u32(&mut hash, uv[1].to_bits());
+            mix_u32_pair(&mut hash, uv[0].to_bits(), uv[1].to_bits());
         }
-        fnv1a_u64(&mut hash, f.hole_starts.len() as u64);
+        mix_u64(&mut hash, f.hole_starts.len() as u64);
         for &s in &f.hole_starts {
-            fnv1a_u32(&mut hash, s);
+            mix_u32(&mut hash, s);
         }
-        fnv1a_u64(&mut hash, f.hole_names.len() as u64);
+        mix_u64(&mut hash, f.hole_names.len() as u64);
         for name in &f.hole_names {
-            fnv1a_u64(&mut hash, name.len() as u64);
-            fnv1a_bytes(&mut hash, name.as_bytes());
+            mix_u64(&mut hash, name.len() as u64);
+            mix_bytes(&mut hash, name.as_bytes());
         }
     }
-    fnv1a_u64(&mut hash, mesh.edges.len() as u64);
+    mix_u64(&mut hash, mesh.edges.len() as u64);
     for (&eid, e) in &mesh.edges {
-        fnv1a_u64(&mut hash, eid.0);
-        fnv1a_u64(&mut hash, e.vertices[0].0);
-        fnv1a_u64(&mut hash, e.vertices[1].0);
-        fnv1a_u32(&mut hash, u32::from(e.seam));
-        fnv1a_u32(&mut hash, e.crease.to_bits());
+        mix_u64(&mut hash, eid.0);
+        mix_u64(&mut hash, e.vertices[0].0);
+        mix_u64(&mut hash, e.vertices[1].0);
+        mix_u32_pair(&mut hash, u32::from(e.seam), e.crease.to_bits());
     }
-    fnv1a_u64(&mut hash, mesh.game_attributes.colors.len() as u64);
+    mix_u64(&mut hash, mesh.game_attributes.colors.len() as u64);
     for (&fid, vals) in &mesh.game_attributes.colors {
-        fnv1a_u64(&mut hash, fid.0);
-        fnv1a_u64(&mut hash, vals.len() as u64);
+        mix_u64(&mut hash, fid.0);
+        mix_u64(&mut hash, vals.len() as u64);
         for &rgba in vals {
-            for c in rgba {
-                fnv1a_u32(&mut hash, c.to_bits());
-            }
+            mix_u32_pair(&mut hash, rgba[0].to_bits(), rgba[1].to_bits());
+            mix_u32_pair(&mut hash, rgba[2].to_bits(), rgba[3].to_bits());
         }
     }
-    fnv1a_u64(&mut hash, mesh.game_attributes.uv1.len() as u64);
+    mix_u64(&mut hash, mesh.game_attributes.uv1.len() as u64);
     for (&fid, vals) in &mesh.game_attributes.uv1 {
-        fnv1a_u64(&mut hash, fid.0);
-        fnv1a_u64(&mut hash, vals.len() as u64);
+        mix_u64(&mut hash, fid.0);
+        mix_u64(&mut hash, vals.len() as u64);
         for &uv in vals {
-            fnv1a_u32(&mut hash, uv[0].to_bits());
-            fnv1a_u32(&mut hash, uv[1].to_bits());
+            mix_u32_pair(&mut hash, uv[0].to_bits(), uv[1].to_bits());
         }
     }
-    hash
+    finish_hash(hash)
 }
 fn mesh_bit_eq(a: &PolyMesh, b: &PolyMesh) -> bool {
     a.next_id == b.next_id
@@ -265,7 +272,11 @@ pub(super) fn contains(index: &SpatialIndex) -> bool {
     }
     CACHE.with(|slot| {
         slot.borrow().as_ref().is_some_and(|cache| {
-            if cache.entries.is_empty() {
+            if !cache
+                .entries
+                .iter()
+                .any(|(_, key)| key.len() == index.triangles.len())
+            {
                 return false;
             }
             let hash = fingerprint(index);
@@ -310,10 +321,14 @@ pub(super) fn remember(index: &SpatialIndex) {
 pub(crate) fn contains_mesh(mesh: &PolyMesh) -> bool {
     CACHE.with(|slot| {
         slot.borrow().as_ref().is_some_and(|cache| {
-            if cache.mesh_entries.is_empty() {
-                return false;
-            }
-            if mesh_entry_bytes(mesh).is_none() {
+            if !cache.mesh_entries.iter().any(|(_, saved)| {
+                saved.next_id == mesh.next_id
+                    && saved.vertices.len() == mesh.vertices.len()
+                    && saved.faces.len() == mesh.faces.len()
+                    && saved.edges.len() == mesh.edges.len()
+                    && saved.game_attributes.colors.len() == mesh.game_attributes.colors.len()
+                    && saved.game_attributes.uv1.len() == mesh.game_attributes.uv1.len()
+            }) {
                 return false;
             }
             let hash = mesh_fingerprint(mesh);

@@ -65,17 +65,28 @@ fn encode_poly_mesh_inner(mesh: &PolyMesh, out: &mut Vec<u8>) -> Result<(), Mode
         .saturating_add(4)
         .saturating_add(mesh.faces.len().saturating_mul(MIN_FACE_BYTES + 64))
         .saturating_add(4)
-        .saturating_add(mesh.edges.len().saturating_mul(EDGE_BYTES));
+        .saturating_add(mesh.edges.len().saturating_mul(EDGE_BYTES))
+        .saturating_add(4)
+        .saturating_add(mesh.game_attributes.uv1.len().saturating_mul(48))
+        .saturating_add(4)
+        .saturating_add(mesh.game_attributes.colors.len().saturating_mul(80));
     out.reserve(est_bytes.min(64 * 1024 * 1024));
 
     write_u64(out, mesh.next_id);
 
     write_len(out, mesh.vertices.len(), MAX_VERTICES, "vertex")?;
     for (&VertexId(id), &pos) in &mesh.vertices {
-        write_u64(out, id);
-        for coord in pos {
-            write_finite_f32(out, coord, "vertex coordinate")?;
+        if !pos[0].is_finite() || !pos[1].is_finite() || !pos[2].is_finite() {
+            return Err(invalid(
+                "non-finite vertex coordinate in binary mesh encode",
+            ));
         }
+        let mut rec = [0u8; VERTEX_BYTES];
+        rec[0..8].copy_from_slice(&id.to_le_bytes());
+        rec[8..12].copy_from_slice(&pos[0].to_bits().to_le_bytes());
+        rec[12..16].copy_from_slice(&pos[1].to_bits().to_le_bytes());
+        rec[16..20].copy_from_slice(&pos[2].to_bits().to_le_bytes());
+        out.extend_from_slice(&rec);
     }
 
     write_len(out, mesh.faces.len(), MAX_FACES, "face")?;
@@ -125,11 +136,16 @@ fn encode_poly_mesh_inner(mesh: &PolyMesh, out: &mut Vec<u8>) -> Result<(), Mode
 
     write_len(out, mesh.edges.len(), MAX_EDGES, "edge")?;
     for (&EdgeId(id), edge) in &mesh.edges {
-        write_u64(out, id);
-        write_u64(out, edge.vertices[0].0);
-        write_u64(out, edge.vertices[1].0);
-        write_finite_f32(out, edge.crease, "edge crease")?;
-        write_u8(out, u8::from(edge.seam));
+        if !edge.crease.is_finite() {
+            return Err(invalid("non-finite edge crease in binary mesh encode"));
+        }
+        let mut rec = [0u8; EDGE_BYTES];
+        rec[0..8].copy_from_slice(&id.to_le_bytes());
+        rec[8..16].copy_from_slice(&edge.vertices[0].0.to_le_bytes());
+        rec[16..24].copy_from_slice(&edge.vertices[1].0.to_le_bytes());
+        rec[24..28].copy_from_slice(&edge.crease.to_bits().to_le_bytes());
+        rec[28] = u8::from(edge.seam);
+        out.extend_from_slice(&rec);
     }
 
     write_len(out, mesh.game_attributes.uv1.len(), MAX_FACES, "uv1 face")?;
@@ -194,28 +210,30 @@ fn read_slice<'a>(bytes: &'a [u8], cursor: &mut usize, len: usize) -> Result<&'a
     Ok(slice)
 }
 
-fn read_u8(bytes: &[u8], cursor: &mut usize) -> Result<u8, ModelError> {
-    Ok(read_slice(bytes, cursor, 1)?[0])
+fn decode_u32(slice: &[u8]) -> u32 {
+    u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]])
 }
 
-fn read_u32(bytes: &[u8], cursor: &mut usize) -> Result<u32, ModelError> {
-    let slice = read_slice(bytes, cursor, 4)?;
-    Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
-}
-
-fn read_u64(bytes: &[u8], cursor: &mut usize) -> Result<u64, ModelError> {
-    let slice = read_slice(bytes, cursor, 8)?;
-    Ok(u64::from_le_bytes([
+fn decode_u64(slice: &[u8]) -> u64 {
+    u64::from_le_bytes([
         slice[0], slice[1], slice[2], slice[3], slice[4], slice[5], slice[6], slice[7],
-    ]))
+    ])
 }
 
-fn read_finite_f32(bytes: &[u8], cursor: &mut usize, label: &str) -> Result<f32, ModelError> {
-    let value = f32::from_bits(read_u32(bytes, cursor)?);
+fn decode_finite_f32(slice: &[u8], label: &str) -> Result<f32, ModelError> {
+    let value = f32::from_bits(decode_u32(slice));
     if !value.is_finite() {
         return Err(invalid(format!("non-finite {label} in binary mesh decode")));
     }
     Ok(value)
+}
+
+fn read_u32(bytes: &[u8], cursor: &mut usize) -> Result<u32, ModelError> {
+    Ok(decode_u32(read_slice(bytes, cursor, 4)?))
+}
+
+fn read_u64(bytes: &[u8], cursor: &mut usize) -> Result<u64, ModelError> {
+    Ok(decode_u64(read_slice(bytes, cursor, 8)?))
 }
 
 fn read_bounded_count(
@@ -267,12 +285,13 @@ pub fn decode_poly_mesh(bytes: &[u8], cursor: &mut usize) -> Result<PolyMesh, Mo
     let vertex_count = read_bounded_count(bytes, cursor, MAX_VERTICES, VERTEX_BYTES, "vertex")?;
     let mut vertices = BTreeMap::new();
     let mut prev_vertex = None;
-    for _ in 0..vertex_count {
-        let id = read_u64(bytes, cursor)?;
+    let vertex_bytes = read_slice(bytes, cursor, vertex_count * VERTEX_BYTES)?;
+    for chunk in vertex_bytes.as_chunks::<VERTEX_BYTES>().0 {
+        let id = decode_u64(&chunk[0..8]);
         check_sorted_key(&mut prev_vertex, id, "vertex")?;
-        let x = read_finite_f32(bytes, cursor, "vertex coordinate")?;
-        let y = read_finite_f32(bytes, cursor, "vertex coordinate")?;
-        let z = read_finite_f32(bytes, cursor, "vertex coordinate")?;
+        let x = decode_finite_f32(&chunk[8..12], "vertex coordinate")?;
+        let y = decode_finite_f32(&chunk[12..16], "vertex coordinate")?;
+        let z = decode_finite_f32(&chunk[16..20], "vertex coordinate")?;
         vertices.insert(VertexId(id), [x, y, z]);
     }
 
@@ -281,10 +300,11 @@ pub fn decode_poly_mesh(bytes: &[u8], cursor: &mut usize) -> Result<PolyMesh, Mo
     let mut prev_face = None;
     let mut total_face_corners = 0usize;
     for _ in 0..face_count {
-        let id = read_u64(bytes, cursor)?;
+        let hdr = read_slice(bytes, cursor, 14)?;
+        let id = decode_u64(&hdr[0..8]);
         check_sorted_key(&mut prev_face, id, "face")?;
-        let material = read_u32(bytes, cursor)?;
-        let shading = match read_u8(bytes, cursor)? {
+        let material = decode_u32(&hdr[8..12]);
+        let shading = match hdr[12] {
             0 => FaceShading::Flat,
             1 => FaceShading::Smooth,
             other => {
@@ -293,7 +313,7 @@ pub fn decode_poly_mesh(bytes: &[u8], cursor: &mut usize) -> Result<PolyMesh, Mo
                 )));
             }
         };
-        let quad_diagonal = match read_u8(bytes, cursor)? {
+        let quad_diagonal = match hdr[13] {
             0 => None,
             1 => Some(QuadDiagonal::ZeroTwo),
             2 => Some(QuadDiagonal::OneThree),
@@ -310,22 +330,25 @@ pub fn decode_poly_mesh(bytes: &[u8], cursor: &mut usize) -> Result<PolyMesh, Mo
             .filter(|&n| n <= MAX_TOTAL_CORNERS)
             .ok_or_else(|| invalid("total face corner count exceeds binary codec limit"))?;
         let mut face_vertices = Vec::with_capacity(v_count);
-        for _ in 0..v_count {
-            face_vertices.push(VertexId(read_u64(bytes, cursor)?));
+        for chunk in read_slice(bytes, cursor, v_count * 8)?.as_chunks::<8>().0 {
+            face_vertices.push(VertexId(decode_u64(chunk)));
         }
 
         let uv_count = read_bounded_count(bytes, cursor, MAX_FACE_CORNERS, 8, "corner UV")?;
         let mut corner_uvs = Vec::with_capacity(uv_count);
-        for _ in 0..uv_count {
-            let u = read_finite_f32(bytes, cursor, "corner UV")?;
-            let v = read_finite_f32(bytes, cursor, "corner UV")?;
+        for chunk in read_slice(bytes, cursor, uv_count * 8)?.as_chunks::<8>().0 {
+            let u = decode_finite_f32(&chunk[0..4], "corner UV")?;
+            let v = decode_finite_f32(&chunk[4..8], "corner UV")?;
             corner_uvs.push([u, v]);
         }
 
         let hole_start_count = read_bounded_count(bytes, cursor, MAX_FACE_HOLES, 4, "hole start")?;
         let mut hole_starts = Vec::with_capacity(hole_start_count);
-        for _ in 0..hole_start_count {
-            hole_starts.push(read_u32(bytes, cursor)?);
+        for chunk in read_slice(bytes, cursor, hole_start_count * 4)?
+            .as_chunks::<4>()
+            .0
+        {
+            hole_starts.push(decode_u32(chunk));
         }
 
         let hole_name_count = read_bounded_count(bytes, cursor, MAX_FACE_HOLES, 4, "hole name")?;
@@ -357,13 +380,14 @@ pub fn decode_poly_mesh(bytes: &[u8], cursor: &mut usize) -> Result<PolyMesh, Mo
     let edge_count = read_bounded_count(bytes, cursor, MAX_EDGES, EDGE_BYTES, "edge")?;
     let mut edges = BTreeMap::new();
     let mut prev_edge = None;
-    for _ in 0..edge_count {
-        let id = read_u64(bytes, cursor)?;
+    let edge_bytes = read_slice(bytes, cursor, edge_count * EDGE_BYTES)?;
+    for chunk in edge_bytes.as_chunks::<EDGE_BYTES>().0 {
+        let id = decode_u64(&chunk[0..8]);
         check_sorted_key(&mut prev_edge, id, "edge")?;
-        let v0 = VertexId(read_u64(bytes, cursor)?);
-        let v1 = VertexId(read_u64(bytes, cursor)?);
-        let crease = read_finite_f32(bytes, cursor, "edge crease")?;
-        let seam = match read_u8(bytes, cursor)? {
+        let v0 = VertexId(decode_u64(&chunk[8..16]));
+        let v1 = VertexId(decode_u64(&chunk[16..24]));
+        let crease = decode_finite_f32(&chunk[24..28], "edge crease")?;
+        let seam = match chunk[28] {
             0 => false,
             1 => true,
             other => {
@@ -395,9 +419,9 @@ pub fn decode_poly_mesh(bytes: &[u8], cursor: &mut usize) -> Result<PolyMesh, Mo
             .filter(|&n| n <= MAX_TOTAL_CORNERS)
             .ok_or_else(|| invalid("total uv1 corner count exceeds binary codec limit"))?;
         let mut values = Vec::with_capacity(count);
-        for _ in 0..count {
-            let u = read_finite_f32(bytes, cursor, "uv1 coordinate")?;
-            let v = read_finite_f32(bytes, cursor, "uv1 coordinate")?;
+        for chunk in read_slice(bytes, cursor, count * 8)?.as_chunks::<8>().0 {
+            let u = decode_finite_f32(&chunk[0..4], "uv1 coordinate")?;
+            let v = decode_finite_f32(&chunk[4..8], "uv1 coordinate")?;
             values.push([u, v]);
         }
         uv1.insert(FaceId(id), values);
@@ -417,11 +441,11 @@ pub fn decode_poly_mesh(bytes: &[u8], cursor: &mut usize) -> Result<PolyMesh, Mo
             .filter(|&n| n <= MAX_TOTAL_CORNERS)
             .ok_or_else(|| invalid("total color corner count exceeds binary codec limit"))?;
         let mut values = Vec::with_capacity(count);
-        for _ in 0..count {
-            let r = read_finite_f32(bytes, cursor, "color channel")?;
-            let g = read_finite_f32(bytes, cursor, "color channel")?;
-            let b = read_finite_f32(bytes, cursor, "color channel")?;
-            let a = read_finite_f32(bytes, cursor, "color channel")?;
+        for chunk in read_slice(bytes, cursor, count * 16)?.as_chunks::<16>().0 {
+            let r = decode_finite_f32(&chunk[0..4], "color channel")?;
+            let g = decode_finite_f32(&chunk[4..8], "color channel")?;
+            let b = decode_finite_f32(&chunk[8..12], "color channel")?;
+            let a = decode_finite_f32(&chunk[12..16], "color channel")?;
             values.push([r, g, b, a]);
         }
         colors.insert(FaceId(id), values);

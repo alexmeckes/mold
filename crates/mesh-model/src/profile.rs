@@ -357,20 +357,54 @@ pub(crate) fn check(p: &[[f32; 2]], ranges: &[Range<usize>]) -> Result<(), Model
     }
     for r in ranges {
         for (i, j) in pairs(r) {
-            if p[i] == p[j] {
+            let pi = p[i];
+            let pj = p[j];
+            if pi == pj {
                 return Err(invalid("zero-length profile edge"));
             }
+            let ix0 = pi[0].min(pj[0]);
+            let ix1 = pi[0].max(pj[0]);
+            let iy0 = pi[1].min(pj[1]);
+            let iy1 = pi[1].max(pj[1]);
             for (a, b) in pairs(r) {
                 if a <= i || a == j || b == i {
                     continue;
                 }
-                if intersect(p[i], p[j], p[a], p[b]) {
+                let pa = p[a];
+                let pb = p[b];
+                if ix1 < pa[0].min(pb[0])
+                    || pa[0].max(pb[0]) < ix0
+                    || iy1 < pa[1].min(pb[1])
+                    || pa[1].max(pb[1]) < iy0
+                {
+                    continue;
+                }
+                if intersect(pi, pj, pa, pb) {
                     return Err(invalid("self-crossing or touching profile loop"));
                 }
             }
         }
     }
     let outer = direction(p, &ranges[0])?;
+    if ranges.len() == 1 {
+        return Ok(());
+    }
+    let ring_bounds: Vec<[f32; 4]> = ranges
+        .iter()
+        .map(|r| {
+            let mut min_x = f32::INFINITY;
+            let mut max_x = f32::NEG_INFINITY;
+            let mut min_y = f32::INFINITY;
+            let mut max_y = f32::NEG_INFINITY;
+            for &pt in &p[r.clone()] {
+                min_x = min_x.min(pt[0]);
+                max_x = max_x.max(pt[0]);
+                min_y = min_y.min(pt[1]);
+                max_y = max_y.max(pt[1]);
+            }
+            [min_x, max_x, min_y, max_y]
+        })
+        .collect();
     for i in 1..ranges.len() {
         if direction(p, &ranges[i])? == outer {
             return Err(invalid("holes must wind opposite to the outer boundary"));
@@ -380,10 +414,24 @@ pub(crate) fn check(p: &[[f32; 2]], ranges: &[Range<usize>]) -> Result<(), Model
                 "profile hole is not strictly inside outer boundary",
             ));
         }
+        let bi = ring_bounds[i];
         for j in 0..i {
-            for (a, b) in pairs(&ranges[i]) {
-                for (c, d) in pairs(&ranges[j]) {
-                    if intersect(p[a], p[b], p[c], p[d]) {
+            let bj = ring_bounds[j];
+            if bi[1] < bj[0] || bj[1] < bi[0] || bi[3] < bj[2] || bj[3] < bi[2] {
+                continue;
+            }
+            for (c, d) in pairs(&ranges[j]) {
+                let pc = p[c];
+                let pd = p[d];
+                if pc[0].max(pd[0]) < bi[0]
+                    || bi[1] < pc[0].min(pd[0])
+                    || pc[1].max(pd[1]) < bi[2]
+                    || bi[3] < pc[1].min(pd[1])
+                {
+                    continue;
+                }
+                for (a, b) in pairs(&ranges[i]) {
+                    if intersect(p[a], p[b], pc, pd) {
                         return Err(invalid("profile loops cross or touch"));
                     }
                 }
