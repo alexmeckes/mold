@@ -97,6 +97,7 @@ class GeometryKernelPackageTests(unittest.TestCase):
         self.assertEqual(project["dependencies"], [])
         self.assertEqual(project["optional-dependencies"]["visual"], ["numpy>=1.24", "Pillow>=10.0"])
         self.assertEqual(project["optional-dependencies"]["dev"], ["pytest>=8.0"])
+        self.assertEqual(project["scripts"]["mold-sdk"], "geometry_kernel.__main__:main")
         self.assertEqual(project["scripts"]["geometry-sdk"], "geometry_kernel.__main__:main")
 
         setuptools_cfg = data["tool"]["setuptools"]
@@ -107,7 +108,12 @@ class GeometryKernelPackageTests(unittest.TestCase):
         self.assertEqual(len(py_modules), len(set(py_modules)), "duplicate py-modules entries")
         actual_stems = sorted(path.stem for path in SDK_DIR.glob("*.py"))
         self.assertEqual(sorted(py_modules), actual_stems)
-        self.assertEqual(len(actual_stems), 69)
+        self.assertEqual(len(actual_stems), 70)
+
+        import mold
+        self.assertIs(mold.McpClient, geometry_kernel.McpClient)
+        self.assertIs(mold.Client, geometry_kernel.Client)
+        self.assertIs(mold.extrude, geometry_kernel.extrude)
 
 
 class BinaryDiscoveryTests(unittest.TestCase):
@@ -130,6 +136,7 @@ class BinaryDiscoveryTests(unittest.TestCase):
             fake_transport_file = root / "repo" / "sdk" / "python" / "geometry_kernel" / "transport.py"
 
             base_env = {
+                "MOLD_BINARY": "",
                 "MESH_GEOMETRY_BINARY": str(env_geom),
                 "MESH_CLI": str(env_cli),
                 "MESH_TEST_BINARY": str(env_test),
@@ -151,14 +158,14 @@ class BinaryDiscoveryTests(unittest.TestCase):
 
             with patch.dict(
                 os.environ,
-                {"MESH_GEOMETRY_BINARY": "", "MESH_CLI": "", "MESH_TEST_BINARY": str(env_test)},
+                {"MOLD_BINARY": "", "MESH_GEOMETRY_BINARY": "", "MESH_CLI": "", "MESH_TEST_BINARY": str(env_test)},
                 clear=False,
             ), patch.object(transport, "__file__", str(fake_transport_file)), \
                     patch("geometry_kernel.transport.shutil.which", return_value=str(on_path)):
                 # 4. MESH_TEST_BINARY wins over PATH and repo.
                 self.assertEqual(transport.find_binary(), str(env_test.resolve()))
 
-            empty_env = {"MESH_GEOMETRY_BINARY": "", "MESH_CLI": "", "MESH_TEST_BINARY": ""}
+            empty_env = {"MOLD_BINARY": "", "MESH_GEOMETRY_BINARY": "", "MESH_CLI": "", "MESH_TEST_BINARY": ""}
             with patch.dict(os.environ, empty_env, clear=False), \
                     patch.object(transport, "__file__", str(fake_transport_file)), \
                     patch("geometry_kernel.transport.shutil.which", return_value=str(on_path)):

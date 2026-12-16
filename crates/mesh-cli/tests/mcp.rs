@@ -161,7 +161,7 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
         }),
     );
     assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
-    assert_eq!(init["result"]["serverInfo"]["name"], "mesh-cli");
+    assert_eq!(init["result"]["serverInfo"]["name"], "mold");
 
     client.send_notification("notifications/initialized", json!({}));
     // If notification emitted anything, this ping's id check would fail!
@@ -2048,9 +2048,7 @@ fn mcp_live_http_sse_viewport_streams_revisions_without_disk_io() {
         "expected clean exit code 0; stderr={stderr_text}"
     );
     assert!(
-        stderr_text.contains(&format!(
-            "mesh-cli mcp live viewport listening on {live_url}"
-        )),
+        stderr_text.contains(&format!("mold mcp live viewport listening on {live_url}")),
         "expected startup message on stderr, got: {stderr_text}"
     );
 }

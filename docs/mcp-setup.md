@@ -1,6 +1,6 @@
-# Geometry Kernel MCP Daily-Driver Setup Guide
+# Mold MCP Daily-Driver Setup Guide
 
-Connect the native Rust `mesh-cli` 3D geometry modeling server to **Antigravity**, **Claude Desktop**, **Cursor**, **VS Code / Cline**, or Python in under 5 minutes.
+Connect **Mold** (`mold` / `mesh-cli`), the native Rust exact 3D modeling kernel, to **Antigravity**, **Claude Desktop**, **Cursor**, **VS Code / Cline**, or Python in under 5 minutes.
 
 ## 5-Minute Quickstart
 
@@ -10,7 +10,7 @@ Connect the native Rust `mesh-cli` 3D geometry modeling server to **Antigravity*
 cargo build --release -p mesh-cli
 ```
 
-This produces `target/release/mesh-cli.exe` on Windows or `target/release/mesh-cli` on macOS/Linux.
+This produces `target/release/mold.exe` (and compatibility alias `target/release/mesh-cli.exe`) on Windows, or `target/release/mold` (`target/release/mesh-cli`) on macOS/Linux.
 
 ### 2. Run the one-command verifier & config generator
 
@@ -19,7 +19,7 @@ python scripts/install_mcp.py
 ```
 
 Useful flags:
-- `--build` — build `target/release/mesh-cli` automatically before running the self-test.
+- `--build` — build `target/release/mold` automatically before running the self-test.
 - `--with-python` — install the editable Python SDK (`pip install -e sdk/python`).
 - `--live-port 8765` — start the embedded zero-disk-I/O HTTP/1.1 + SSE live WebGL viewport at `http://127.0.0.1:8765/` (preserves camera orbit, zoom, pan, shading, and wireframe across every edit; use `0` for an OS-assigned ephemeral port).
 - `--live-preview artifacts/local/live.html` — include file-based live browser viewport auto-refresh in the generated MCP config snippet.
@@ -30,16 +30,16 @@ The script runs a live stdio JSON-RPC 2.0 handshake (`initialize` → `tools/lis
 
 - **CPU reference mode** (zero GPU driver requirements, recommended default for daily driving):
   ```bash
-  ./target/release/mesh-cli mcp --reference
+  ./target/release/mold mcp --reference
   ```
 - **With live camera-preserving HTTP + SSE 3D browser viewport (recommended)**:
   ```bash
-  ./target/release/mesh-cli mcp --reference --live-port 8765
+  ./target/release/mold mcp --reference --live-port 8765
   ```
   Open `http://127.0.0.1:8765/` in any browser. Every published edit streams over Server-Sent Events (`/events`) and hot-swaps the WebGL buffers in-memory with zero disk I/O while preserving your orbit camera, pan target, zoom, shading mode, and wireframe toggle. The active URL is logged to `stderr` and exposed as `live_url` in `initialize` (`serverInfo`) and `geometry://session/status`. Pass `--live-port 0` to bind an OS-assigned ephemeral port.
 - **With file-based auto-refreshing 3D browser viewport**:
   ```bash
-  ./target/release/mesh-cli mcp --reference --live-preview artifacts/local/live.html
+  ./target/release/mold mcp --reference --live-preview artifacts/local/live.html
   ```
   Open `artifacts/local/live.html` in any browser. Every published edit atomically updates the interactive WebGL viewer (complete with a floating **Auto-refresh: ON / PAUSED** toggle that pauses while orbiting).
 - **GPU execution mode**: omit `--reference` to use the default `wgpu` GPU executor.
@@ -55,8 +55,8 @@ Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python 
 ```json
 {
   "mcpServers": {
-    "geometry-kernel": {
-      "command": "<ABSOLUTE_PATH_TO_REPO>/target/release/mesh-cli",
+    "mold": {
+      "command": "<ABSOLUTE_PATH_TO_REPO>/target/release/mold",
       "args": [
         "mcp",
         "--reference",
@@ -76,8 +76,8 @@ Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python 
 ```json
 {
   "mcpServers": {
-    "geometry-kernel": {
-      "command": "<ABSOLUTE_PATH_TO_REPO>/target/release/mesh-cli",
+    "mold": {
+      "command": "<ABSOLUTE_PATH_TO_REPO>/target/release/mold",
       "args": ["mcp", "--reference"]
     }
   }
@@ -89,8 +89,8 @@ Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python 
 ```json
 {
   "mcpServers": {
-    "geometry-kernel": {
-      "command": "<ABSOLUTE_PATH_TO_REPO>/target/release/mesh-cli",
+    "mold": {
+      "command": "<ABSOLUTE_PATH_TO_REPO>/target/release/mold",
       "args": [
         "mcp",
         "--reference",
@@ -108,9 +108,9 @@ Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python 
   ```json
   {
     "servers": {
-      "geometry-kernel": {
+      "mold": {
         "type": "stdio",
-        "command": "<ABSOLUTE_PATH_TO_REPO>/target/release/mesh-cli",
+        "command": "<ABSOLUTE_PATH_TO_REPO>/target/release/mold",
         "args": [
           "mcp",
           "--reference",
@@ -123,7 +123,7 @@ Replace `<ABSOLUTE_PATH_TO_REPO>` with your local checkout path (or run `python 
   ```
 - **Cline (`cline_mcp_settings.json`)**: uses the `"mcpServers"` schema identical to Antigravity / Cursor above.
 
-> **Windows note**: Use either forward slashes (`C:/path/to/target/release/mesh-cli.exe`) or escaped backslashes (`C:\\path\\to\\target\\release\\mesh-cli.exe`) in JSON config files.
+> **Windows note**: Use either forward slashes (`C:/path/to/target/release/mold.exe`) or escaped backslashes (`C:\\path\\to\\target\\release\\mold.exe`) in JSON config files.
 
 ---
 

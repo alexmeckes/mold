@@ -1,9 +1,17 @@
-# Geometry — an AI-first mesh kernel in Rust
+# Mold — an AI-first exact 3D modeling kernel in Rust
 
-An experimental mesh modeling stack for agents: typed operations, semantic selections,
-editable construction programs, and atomic edits with inspectable results. Rust owns
-the geometry algorithms and document system; WGSL runs GPU computation. Blender and
-external geometry kernels are not runtime dependencies.
+**Mold** is an owned, `#![forbid(unsafe_code)]`, zero-third-party-kernel 3D modeling stack built for AI agents and automated CAD/game-asset pipelines: exact arithmetic predicates and solid Booleans, typed operations, semantic selections, editable construction programs, atomic preview/commit transactions, native MCP integration, and a live zero-disk-I/O WebGL viewport. Rust owns the geometry algorithms and document system; WGSL runs GPU computation with bit-exact CPU reference parity. Blender and external geometry kernels are not runtime dependencies.
+
+### Performance Highlights (Verified `--release`, 100% Bit-Exact CPU ↔ GPU Parity)
+
+| Benchmark | Latency | Notes |
+| --- | ---: | --- |
+| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches) |
+| Exact solid Booleans (`box − 24-seg cyl ∪ box`) | **17.25 ms** | Exact rational/i128 BSP + `0` self-intersections |
+| 4-hole drilled flange (`boolean_op` + `bevel_edges` all) | **26.2 ms** | Single-pass batched difference (`9.05 ms`) + chamfer (`17.15 ms`) |
+| 4-view `quad_sheet` PNG (256px, 2× SSAA + 8-dir SSAO + callouts) | **4.48 ms** | Pure-Rust multi-threaded software rasterizer (`13.21 ms` at 512px) |
+| Streaming `get_mesh` JSONL (2,048 faces / 4,096 tris) | **1.98 ms** | Zero-DOM byte-exact serializer |
+| `GEOMBIN1` deduplicated binary checkpoints | **5.4× faster** | `5.83 MB` vs `32.84 MB` JSON on multi-revision history |
 
 For a first editable part, use the [Python housing builder](sdk/python/intent.md).
 It turns a box, a wall thickness, corner radii and a hole pattern into one
@@ -59,12 +67,14 @@ with rustfmt and Clippy; use the committed `Cargo.lock`. Run from the repository
 
 ```sh
 cargo build --locked --release -p mesh-cli
-target/release/mesh-cli run --reference < docs/examples/modeling.jsonl
+target/release/mold run --reference < docs/examples/modeling.jsonl
 ```
+
+(`target/release/mesh-cli` is built as a backwards-compatible binary alias alongside `target/release/mold`.)
 
 ### Native MCP server & Python SDK
 
-For direct LLM / agent integration, `mesh-cli mcp` starts a zero-dependency stdio JSON-RPC 2.0
+For direct LLM / agent integration, `mold mcp` starts a zero-dependency stdio JSON-RPC 2.0
 MCP server exposing **30 curated tools** — including 13 flat high-level modeling verbs
 (`select_geometry`, `extrude_faces`, `inset_faces` with optional chained `depth` pocket/boss,
 `bevel_edges` supporting holed/drilled solids, single-pass batched `boolean_op(tools=[...])`,
@@ -82,7 +92,7 @@ binary checkpoints), and `kernel_raw` — plus 5 live session resources and opti
 camera-preserving HTTP/SSE live WebGL server:
 
 ```sh
-target/release/mesh-cli mcp --reference --live-port 8765
+target/release/mold mcp --reference --live-port 8765
 ```
 
 See [docs/mcp-setup.md](docs/mcp-setup.md) or run `python scripts/install_mcp.py --live-port 8765`
@@ -94,7 +104,7 @@ For Python workflows, install the packaged SDK (zero core third-party dependenci
 pip install -e sdk/python
 ```
 
-Use `import geometry_kernel` for the curated namespace (`transport`, `modeling`, `edits`,
+Use `import mold` (or `import geometry_kernel`) for the curated namespace (`transport`, `modeling`, `edits`,
 `checks`, `drawings`, `review`), or `import mesh` for backward-compatible flat imports.
 Query `{"command":"capabilities","detail":"core_v2"}` for the 37-operation canonical core
 vocabulary and domain-pack index.

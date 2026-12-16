@@ -3,6 +3,7 @@ name = "mesh-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+default-run = "mold"
 
 [dependencies]
 schemars.workspace = true
@@ -16,5 +17,9 @@ png = "0.18.1"
 base64 = "0.22.1"
 
 [[bin]]
+name = "mold"
+path = "src/bin/mold.rs"
+
+[[bin]]
 name = "mesh-cli"
-path = "src/main.rs"
+path = "src/bin/mesh-cli.rs"

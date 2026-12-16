@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Locate/build mesh-cli, run a live MCP self-test, and print client JSON configs.
+"""Locate/build Mold (`mold` / `mesh-cli`), run a live MCP self-test, and print client JSON configs.
 
 Uses only the Python standard library and works on Windows, macOS, and Linux.
 """
@@ -28,7 +28,7 @@ def repo_root() -> Path:
 
 
 def default_binary_path(root: Path) -> Path:
-    exe = "mesh-cli.exe" if os.name == "nt" else "mesh-cli"
+    exe = "mold.exe" if os.name == "nt" else "mold"
     return root / "target" / "release" / exe
 
 
@@ -46,16 +46,21 @@ def locate_binary(root: Path, explicit: str | None) -> Path | None:
             return Path(located).resolve()
         return None
 
-    release_bin = default_binary_path(root)
-    if release_bin.is_file():
-        return release_bin.resolve()
+    for name in (("mold.exe", "mesh-cli.exe") if os.name == "nt" else ("mold", "mesh-cli")):
+        release_bin = root / "target" / "release" / name
+        if release_bin.is_file():
+            return release_bin.resolve()
 
-    for env_var in ("MESH_GEOMETRY_BINARY", "MESH_CLI"):
+    for env_var in ("MOLD_BINARY", "MESH_GEOMETRY_BINARY", "MESH_CLI"):
         val = os.environ.get(env_var)
         if val and Path(val).is_file():
             return Path(val).resolve()
 
-    for name in (("mesh-cli.exe", "mesh-cli") if os.name == "nt" else ("mesh-cli",)):
+    for name in (
+        ("mold.exe", "mold", "mesh-cli.exe", "mesh-cli")
+        if os.name == "nt"
+        else ("mold", "mesh-cli")
+    ):
         located = shutil.which(name)
         if located:
             return Path(located).resolve()
@@ -262,12 +267,12 @@ def build_client_configs(
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Verify mesh-cli MCP server and generate ready-to-paste client configs."
+        description="Verify Mold MCP server and generate ready-to-paste client configs."
     )
     parser.add_argument(
         "--binary",
         default=None,
-        help="Explicit path to mesh-cli(.exe). Defaults to target/release/mesh-cli(.exe).",
+        help="Explicit path to mold(.exe) or mesh-cli(.exe). Defaults to target/release/mold(.exe).",
     )
     parser.add_argument(
         "--build",
@@ -299,8 +304,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--server-name",
-        default="geometry-kernel",
-        help="MCP server key name in the generated JSON config (default: geometry-kernel).",
+        default="mold",
+        help="MCP server key name in the generated JSON config (default: mold).",
     )
     return parser.parse_args(argv)
 
@@ -322,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
         if binary is None:
             expected = default_binary_path(root)
             print(
-                f"ERROR: Could not locate mesh-cli binary (expected {expected}).\n"
+                f"ERROR: Could not locate mold binary (expected {expected}).\n"
                 "Run with --build to compile it: python scripts/install_mcp.py --build",
                 file=sys.stderr,
             )
@@ -337,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     report = run_mcp_self_test(binary)
     server_info = report.get("serverInfo") or {}
     print(
-        f"[ok] Live MCP self-test passed: {server_info.get('name', 'mesh-cli')} "
+        f"[ok] Live MCP self-test passed: {server_info.get('name', 'mold')} "
         f"v{server_info.get('version', '?')} "
         f"(protocol {report['protocolVersion']}, "
         f"{report['tool_count']} tools, {report['resource_count']} resources)"

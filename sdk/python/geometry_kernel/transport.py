@@ -1,4 +1,4 @@
-"""JSONL client transport and cross-platform mesh-cli binary discovery."""
+"""JSONL client transport and cross-platform Mold (`mold` / `mesh-cli`) binary discovery."""
 import os
 from pathlib import Path
 import shutil
@@ -28,11 +28,15 @@ __all__ = [
     "save_binary",
 ]
 
-_ENV_VARS = ("MESH_GEOMETRY_BINARY", "MESH_CLI", "MESH_TEST_BINARY")
+_ENV_VARS = ("MOLD_BINARY", "MESH_GEOMETRY_BINARY", "MESH_CLI", "MESH_TEST_BINARY")
 
 
 def _binary_names():
-    return ("mesh-cli.exe", "mesh-cli") if os.name == "nt" else ("mesh-cli",)
+    return (
+        ("mold.exe", "mold", "mesh-cli.exe", "mesh-cli")
+        if os.name == "nt"
+        else ("mold", "mesh-cli")
+    )
 
 
 def _resolve_candidate(candidate):
