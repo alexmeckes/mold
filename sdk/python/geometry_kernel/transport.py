@@ -11,8 +11,12 @@ from mesh_kernel import (
     RequestTimeout,
 )
 
+from .mcp_client import McpClient, McpError
+
 __all__ = [
     "Client",
+    "McpClient",
+    "McpError",
     "Preview",
     "KernelError",
     "MAX_REQUEST_BYTES",

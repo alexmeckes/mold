@@ -1,7 +1,8 @@
-//! 17-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! 25-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
+        modeling,
         render::{
             CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RoleLabel, ShadingMode,
             render_png,
@@ -25,29 +26,35 @@ pub(crate) enum ToolSuccess {
 }
 
 pub(crate) fn is_known_tool(name: &str) -> bool {
-    matches!(
-        name,
-        "discover_operations"
-            | "describe_tool_contract"
-            | "inspect_scene"
-            | "measure_geometry"
-            | "check_quality"
-            | "build_primitive"
-            | "apply_operations"
-            | "prepare_edit"
-            | "commit_edit"
-            | "discard_edit"
-            | "undo_redo"
-            | "define_or_edit_program"
-            | "manage_asset_or_precise"
-            | "render_preview"
-            | "explore_variants"
-            | "export_mesh"
-            | "kernel_raw"
-    )
+    modeling::is_modeling_tool(name)
+        || matches!(
+            name,
+            "discover_operations"
+                | "describe_tool_contract"
+                | "inspect_scene"
+                | "measure_geometry"
+                | "check_quality"
+                | "build_primitive"
+                | "apply_operations"
+                | "prepare_edit"
+                | "commit_edit"
+                | "discard_edit"
+                | "undo_redo"
+                | "define_or_edit_program"
+                | "manage_asset_or_precise"
+                | "render_preview"
+                | "explore_variants"
+                | "export_mesh"
+                | "kernel_raw"
+        )
 }
 
-fn tool_def(name: &str, description: &str, input_schema: Value, read_only: bool) -> Value {
+pub(crate) fn tool_def(
+    name: &str,
+    description: &str,
+    input_schema: Value,
+    read_only: bool,
+) -> Value {
     json!({
         "name": name,
         "description": description,
@@ -59,7 +66,7 @@ fn tool_def(name: &str, description: &str, input_schema: Value, read_only: bool)
 }
 
 pub(crate) fn definitions() -> Value {
-    Value::Array(vec![
+    let defs = vec![
         tool_def(
             "discover_operations",
             "Discover canonical geometry operations, task routes, and compact core_v2 capabilities/domain packs without mutating state.",
@@ -353,6 +360,30 @@ pub(crate) fn definitions() -> Value {
                             "properties": {
                                 "name": { "type": "string", "description": "Unique label for this variant (e.g. 'wall_2mm')." },
                                 "commands": { "type": "array", "items": { "type": "object" }, "description": "Optional list of ordinary DocumentCommands for direct/selection edits." },
+                                "steps": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "op": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "select_geometry",
+                                                    "extrude_faces",
+                                                    "inset_faces",
+                                                    "bevel_edges",
+                                                    "boolean_op",
+                                                    "sketch_extrude",
+                                                    "transform_or_pattern",
+                                                    "subdivide_or_smooth"
+                                                ]
+                                            }
+                                        },
+                                        "required": ["op"],
+                                        "additionalProperties": true
+                                    },
+                                    "description": "Optional list of high-level flat modeling verb steps compiled via the same verb compiler as the top-level MCP modeling tools."
+                                },
                                 "set_parameters": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Optional parameter overrides for sweeping an active Program." },
                                 "goals": { "type": "array", "items": { "type": "object" }, "description": "Optional Goal assertions appended as check_goals." }
                             },
@@ -411,16 +442,19 @@ pub(crate) fn definitions() -> Value {
             }),
             false,
         ),
-    ])
+    ];
+    let mut all = defs;
+    all.extend(modeling::definitions());
+    Value::Array(all)
 }
 
-fn require_str<'a>(obj: &'a Map<String, Value>, key: &str) -> Result<&'a str> {
+pub(crate) fn require_str<'a>(obj: &'a Map<String, Value>, key: &str) -> Result<&'a str> {
     obj.get(key)
         .and_then(Value::as_str)
         .ok_or_else(|| format!("missing required string field {key:?}").into())
 }
 
-fn optional_str<'a>(obj: &'a Map<String, Value>, key: &str) -> Result<Option<&'a str>> {
+pub(crate) fn optional_str<'a>(obj: &'a Map<String, Value>, key: &str) -> Result<Option<&'a str>> {
     match obj.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => v
@@ -430,7 +464,7 @@ fn optional_str<'a>(obj: &'a Map<String, Value>, key: &str) -> Result<Option<&'a
     }
 }
 
-fn optional_bool(obj: &Map<String, Value>, key: &str, default: bool) -> Result<bool> {
+pub(crate) fn optional_bool(obj: &Map<String, Value>, key: &str, default: bool) -> Result<bool> {
     match obj.get(key) {
         None | Some(Value::Null) => Ok(default),
         Some(v) => v
@@ -439,7 +473,7 @@ fn optional_bool(obj: &Map<String, Value>, key: &str, default: bool) -> Result<b
     }
 }
 
-fn optional_u64(obj: &Map<String, Value>, key: &str) -> Result<Option<u64>> {
+pub(crate) fn optional_u64(obj: &Map<String, Value>, key: &str) -> Result<Option<u64>> {
     match obj.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => v
@@ -449,7 +483,7 @@ fn optional_u64(obj: &Map<String, Value>, key: &str) -> Result<Option<u64>> {
     }
 }
 
-fn optional_f32(obj: &Map<String, Value>, key: &str) -> Result<Option<f32>> {
+pub(crate) fn optional_f32(obj: &Map<String, Value>, key: &str) -> Result<Option<f32>> {
     match obj.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => v
@@ -459,11 +493,11 @@ fn optional_f32(obj: &Map<String, Value>, key: &str) -> Result<Option<f32>> {
     }
 }
 
-fn require_f32(obj: &Map<String, Value>, key: &str) -> Result<f32> {
+pub(crate) fn require_f32(obj: &Map<String, Value>, key: &str) -> Result<f32> {
     optional_f32(obj, key)?.ok_or_else(|| format!("missing required numeric field {key:?}").into())
 }
 
-fn optional_u32(obj: &Map<String, Value>, key: &str) -> Result<Option<u32>> {
+pub(crate) fn optional_u32(obj: &Map<String, Value>, key: &str) -> Result<Option<u32>> {
     match obj.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => {
@@ -514,7 +548,7 @@ fn parse_goals(obj: &Map<String, Value>) -> Result<Vec<mesh_document::guards::Go
     }
 }
 
-fn parse_vec3_f64(obj: &Map<String, Value>, key: &str) -> Result<[f64; 3]> {
+pub(crate) fn parse_vec3_f64(obj: &Map<String, Value>, key: &str) -> Result<[f64; 3]> {
     let val = obj
         .get(key)
         .ok_or_else(|| format!("missing required field {key:?}"))?;
@@ -2042,6 +2076,7 @@ pub(crate) fn call(
         "explore_variants" => tool_explore_variants(session, args),
         "export_mesh" => tool_export_mesh(session, args),
         "kernel_raw" => tool_kernel_raw(session, args, raw_line),
+        other if modeling::is_modeling_tool(other) => modeling::call(session, other, args),
         other => Err(format!("unknown MCP tool {other:?}").into()),
     }
 }

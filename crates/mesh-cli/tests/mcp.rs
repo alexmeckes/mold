@@ -138,10 +138,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 17 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 25 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 17, "expected 17 MCP tools");
+    assert_eq!(tools.len(), 25, "expected 25 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -612,4 +612,580 @@ fn mcp_annotated_preview_parallel_variants_precise_bridge_and_binary_checkpoint(
     assert_eq!(status_after["mesh"]["faces"], quantized["faces"]);
 
     let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn mcp_high_level_modeling_verbs_and_variant_steps() {
+    // 1. select_geometry + extrude_faces (distance & offset) + inset_faces (with depth) + bevel_edges.
+    {
+        let mut client = McpClient::spawn();
+        let init = client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase3-verbs", "version": "0.1.0" }
+            }),
+        );
+        assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+        client.send_notification("notifications/initialized", json!({}));
+
+        // Verify workflow resource highlights the 8 flat modeling verbs.
+        let docs = client.request(
+            "resources/read",
+            json!({ "uri": "geometry://docs/workflow" }),
+        );
+        let docs_text = docs["result"]["contents"][0]["text"].as_str().unwrap();
+        for verb in [
+            "select_geometry",
+            "extrude_faces",
+            "inset_faces",
+            "bevel_edges",
+            "boolean_op",
+            "sketch_extrude",
+            "transform_or_pattern",
+            "subdivide_or_smooth",
+        ] {
+            assert!(
+                docs_text.contains(verb),
+                "workflow docs missing verb {verb}"
+            );
+        }
+
+        // Start with a 4x4x2 box.
+        let built = client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [4.0, 4.0, 2.0], "output_prefix": "body" }),
+        );
+        assert_eq!(built["current_revision"], 1);
+
+        // select_geometry (+Z top face).
+        let sel = client.call_tool_json(
+            "select_geometry",
+            json!({ "name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99 }),
+        );
+        assert_eq!(sel["name"], "top");
+        assert_eq!(sel["matched_count"], 1);
+        assert_eq!(sel["entity_kind"], "face");
+        assert_eq!(sel["revision"], 2);
+        assert!(sel["document_id"].is_string());
+
+        // extrude_faces with distance (auto-prefixes '$' on bare 'top' and computes outward normal).
+        let ext_dist = client.call_tool_json(
+            "extrude_faces",
+            json!({
+                "target": "top",
+                "distance": 1.0,
+                "output_prefix": "rise"
+            }),
+        );
+        assert_eq!(ext_dist["current_revision"], 3);
+        assert_eq!(ext_dist["offset"], json!([0.0, 0.0, 1.0]));
+
+        // extrude_faces with explicit offset + prepare_only -> commit_edit.
+        let ext_prep = client.call_tool_json(
+            "extrude_faces",
+            json!({
+                "target": "$rise.cap",
+                "offset": [0.0, 0.0, 0.5],
+                "output_prefix": "rise2",
+                "prepare_only": true
+            }),
+        );
+        let tok = ext_prep["token"]
+            .as_str()
+            .expect("preview token")
+            .to_owned();
+        let committed = client.call_tool_json("commit_edit", json!({ "token": tok }));
+        assert_eq!(committed["current_revision"], 4);
+
+        // inset_faces with negative depth (atomic pocket in ONE transaction).
+        let pocket = client.call_tool_json(
+            "inset_faces",
+            json!({
+                "target": "rise2.cap",
+                "distance": 0.6,
+                "depth": -0.8,
+                "output_prefix": "pock"
+            }),
+        );
+        assert_eq!(pocket["current_revision"], 5);
+        let roles = pocket["output_roles"].as_array().unwrap();
+        assert!(roles.contains(&json!("pock.inset")));
+        assert!(roles.contains(&json!("pock.rim")));
+        assert!(roles.contains(&json!("pock_extrude.cap")));
+
+        // Verify zero self-intersections.
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 2. bevel_edges (chamfer segments=1 on all box edges + rounded bevel segments=3 on $top).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase3-bevel", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [4.0, 4.0, 4.0], "output_prefix": "cube" }),
+        );
+        client.call_tool_json(
+            "select_geometry",
+            json!({ "name": "top", "normal": [0.0, 0.0, 1.0] }),
+        );
+
+        // Rounded bevel (segments=3) on $top face edges.
+        let rounded = client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "$top",
+                "width": 0.3,
+                "segments": 3,
+                "output_prefix": "top_fillet",
+                "prepare_only": true
+            }),
+        );
+        assert_eq!(rounded["kernel_op"], "rounded_bevel");
+        assert_eq!(rounded["beveled_edge_count"], 4);
+        assert!(rounded["preview"]["faces"].as_u64().unwrap() > 14);
+        client.call_tool_json("discard_edit", json!({ "token": rounded["token"] }));
+
+        // Flat chamfer (segments=1) on all sharp edges of the box.
+        let chamfer = client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "all",
+                "width": 0.25,
+                "segments": 1,
+                "output_prefix": "all_chamfer"
+            }),
+        );
+        assert_eq!(chamfer["kernel_op"], "connected_bevel");
+        assert_eq!(chamfer["beveled_edge_count"], 12);
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        // ConnectedBevel on all 12 box edges creates chamfer strips, corner patches, and corner transitions (50 faces).
+        assert_eq!(status["mesh"]["faces"], 50);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 3. boolean_op subtracting an offset rotated cylinder from a box.
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase3-boolean", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [4.0, 4.0, 2.0] }),
+        );
+
+        let diff = client.call_tool_json(
+            "boolean_op",
+            json!({
+                "operation": "difference",
+                "tool": {
+                    "kind": "cylinder",
+                    "radius": 0.6,
+                    "height": 5.0,
+                    "segments": 16,
+                    "center": [0.5, 0.0, 0.0],
+                    "rotation_deg": [90.0, 0.0, 0.0]
+                },
+                "output_prefix": "bore_cut"
+            }),
+        );
+        assert_eq!(diff["operation"], "difference");
+        assert_eq!(diff["tool_kind"], "cylinder");
+        assert_eq!(diff["current_revision"], 2);
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(status["mesh"]["faces"].as_u64().unwrap() > 16);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 4. sketch_extrude with a circular hole (and non-default plane_origin / plane_normal).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase3-sketch", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        let sk = client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": {
+                    "kind": "rounded_rectangle",
+                    "center": [0.0, 0.0],
+                    "size": [6.0, 4.0],
+                    "radius": 0.5,
+                    "segments": 4
+                },
+                "holes": [
+                    {
+                        "name": "center_bore",
+                        "kind": "circle",
+                        "center": [0.0, 0.0],
+                        "radius": 0.75,
+                        "segments": 16
+                    }
+                ],
+                "height": 1.2,
+                "plane_origin": [1.0, 2.0, 0.5],
+                "plane_normal": [0.0, 0.0, 1.0],
+                "output_prefix": "plate"
+            }),
+        );
+        assert_eq!(sk["current_revision"], 1);
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        // Top + bottom + outer walls + 16 hole walls.
+        assert!(status["mesh"]["faces"].as_u64().unwrap() >= 34);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 5. transform_or_pattern (translate + linear_array) and subdivide_or_smooth (levels=2).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase3-xform-subdiv", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [1.0, 1.0, 1.0] }),
+        );
+
+        // Translate by [2, 0, 0].
+        let translated = client.call_tool_json(
+            "transform_or_pattern",
+            json!({
+                "mode": "translate",
+                "offset": [2.0, 0.0, 0.0]
+            }),
+        );
+        assert_eq!(translated["mode"], "translate");
+        assert_eq!(translated["current_revision"], 2);
+
+        // Linear array of 3 instances spaced by [2.5, 0, 0].
+        let arrayed = client.call_tool_json(
+            "transform_or_pattern",
+            json!({
+                "mode": "linear_array",
+                "count": 3,
+                "spacing": [2.5, 0.0, 0.0],
+                "output_prefix": "row"
+            }),
+        );
+        assert_eq!(arrayed["mode"], "linear_array");
+        assert_eq!(arrayed["current_revision"], 3);
+        let status_arr = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        // 3 boxes * 6 faces = 18 faces.
+        assert_eq!(status_arr["mesh"]["faces"], 18);
+
+        // Subdivide 2 levels atomically: 18 * 4^2 = 288 quad faces!
+        let sub = client.call_tool_json(
+            "subdivide_or_smooth",
+            json!({
+                "levels": 2,
+                "output_prefix": "smooth"
+            }),
+        );
+        assert_eq!(sub["levels"], 2);
+        assert_eq!(sub["current_revision"], 4);
+        let status_sub = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert_eq!(status_sub["mesh"]["faces"], 288);
+    }
+
+    // 6. explore_variants using flat `steps` (multi-step + single-step + invalid tile + commit).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase3-variant-steps", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [4.0, 4.0, 2.0] }),
+        );
+        client.call_tool_json(
+            "select_geometry",
+            json!({ "name": "top", "normal": [0.0, 0.0, 1.0] }),
+        );
+
+        let variants_res = client.call_tool(
+            "explore_variants",
+            json!({
+                "view": "three_quarter",
+                "tile_size": 160,
+                "wireframe": true,
+                "variants": [
+                    {
+                        "name": "chamfer_all",
+                        "steps": [
+                            { "op": "bevel_edges", "target": "all", "width": 0.25, "segments": 1 }
+                        ]
+                    },
+                    {
+                        "name": "pocket_then_subdiv",
+                        "steps": [
+                            { "op": "inset_faces", "target": "top", "distance": 0.5, "depth": -0.6, "output_prefix": "cav" },
+                            { "op": "subdivide_or_smooth", "levels": 1 }
+                        ]
+                    },
+                    {
+                        "name": "boolean_hole",
+                        "steps": [
+                            {
+                                "op": "boolean_op",
+                                "operation": "difference",
+                                "tool": { "kind": "cylinder", "radius": 0.7, "height": 4.0, "segments": 16 }
+                            }
+                        ]
+                    },
+                    {
+                        "name": "bad_inset_fail",
+                        "steps": [
+                            { "op": "inset_faces", "target": "top", "distance": 5.0 }
+                        ]
+                    }
+                ]
+            }),
+        );
+        assert_ne!(
+            variants_res["isError"], true,
+            "explore_variants with flat steps failed: {variants_res}"
+        );
+        let content = variants_res["content"].as_array().unwrap();
+        assert_eq!(content.len(), 2);
+        assert_eq!(content[0]["type"], "image");
+        let grid_bytes = STANDARD
+            .decode(content[0]["data"].as_str().unwrap())
+            .expect("valid PNG");
+        assert_eq!(&grid_bytes[..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+
+        let meta: Value = serde_json::from_str(content[1]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(meta["valid_count"], 3);
+        assert_eq!(meta["invalid_count"], 1);
+        let rows = meta["variants"].as_array().unwrap();
+        assert_eq!(rows[0]["valid"], true);
+        assert_eq!(rows[1]["valid"], true);
+        assert_eq!(rows[2]["valid"], true);
+        assert_eq!(rows[3]["valid"], false);
+
+        // Commit the multi-step variant token directly!
+        let winner_token = rows[1]["token"].as_str().unwrap().to_owned();
+        let committed = client.call_tool_json("commit_edit", json!({ "token": winner_token }));
+        assert_eq!(committed["current_revision"], 3);
+        let final_status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(final_status["mesh"]["faces"].as_u64().unwrap() >= 40);
+    }
+}
+
+#[test]
+fn mcp_holed_faces_and_drilled_flange_bevel_regressions() {
+    // 1. Holed face inset_faces (negative pocket + positive boss) and extrude_faces.
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase3-holed-regression", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": {
+                    "kind": "rounded_rectangle",
+                    "size": [8.0, 5.0],
+                    "radius": 0.6,
+                    "center": [0.0, 0.0],
+                    "segments": 4
+                },
+                "holes": [
+                    { "name": "m1", "kind": "circle", "radius": 0.25, "center": [-3.0, -1.5], "segments": 12 },
+                    { "name": "m2", "kind": "circle", "radius": 0.25, "center": [3.0, -1.5], "segments": 12 },
+                    { "name": "m3", "kind": "circle", "radius": 0.25, "center": [3.0, 1.5], "segments": 12 },
+                    { "name": "m4", "kind": "circle", "radius": 0.25, "center": [-3.0, 1.5], "segments": 12 }
+                ],
+                "height": 2.0,
+                "output_prefix": "enclosure"
+            }),
+        );
+        let sel = client.call_tool_json(
+            "select_geometry",
+            json!({ "name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99 }),
+        );
+        assert_eq!(sel["matched_count"], 1);
+
+        // Holed face inset + negative depth pocket in one atomic transaction.
+        let pocket = client.call_tool_json(
+            "inset_faces",
+            json!({
+                "target": "$top",
+                "distance": 0.15,
+                "depth": -0.4,
+                "output_prefix": "pocket"
+            }),
+        );
+        assert_eq!(pocket["kernel_op"], "inset_region");
+        let roles = pocket["output_roles"].as_array().unwrap();
+        assert!(roles.contains(&json!("pocket.inset")));
+        assert!(roles.contains(&json!("pocket_extrude.cap")));
+
+        // Follow-up extrude_faces deepening the holed pocket cap face by -0.2 (away from the pocket walls).
+        let deepened = client.call_tool_json(
+            "extrude_faces",
+            json!({
+                "target": "$pocket_extrude.cap",
+                "distance": -0.2,
+                "output_prefix": "deepen"
+            }),
+        );
+        assert_eq!(deepened["kernel_op"], "extrude_region");
+
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 2. Stepped collar solid (circle with concentric bore -> positive depth boss).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase3-collar-regression", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": { "kind": "circle", "radius": 2.5, "center": [0.0, 0.0], "segments": 24 },
+                "holes": [
+                    { "name": "bore", "kind": "circle", "radius": 0.75, "center": [0.0, 0.0], "segments": 24 }
+                ],
+                "height": 1.0,
+                "output_prefix": "collar"
+            }),
+        );
+        client.call_tool_json(
+            "select_geometry",
+            json!({ "name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99 }),
+        );
+        let boss = client.call_tool_json(
+            "inset_faces",
+            json!({
+                "target": "$top",
+                "distance": 0.35,
+                "depth": 0.5,
+                "output_prefix": "boss"
+            }),
+        );
+        assert_eq!(boss["kernel_op"], "inset_region");
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(status["mesh"]["faces"].as_u64().unwrap() > 50);
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
+
+    // 3. Drilled flange bracket (box - 4 cylinder bolt holes -> bevel_edges(target="all")).
+    {
+        let mut client = McpClient::spawn();
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase3-flange-bevel-regression", "version": "0.1.0" }
+            }),
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({ "kind": "box", "size": [6.0, 4.0, 1.0], "output_prefix": "flange" }),
+        );
+        for (idx, center) in [
+            [-2.0, -1.0, 0.0],
+            [2.0, -1.0, 0.0],
+            [2.0, 1.0, 0.0],
+            [-2.0, 1.0, 0.0],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            client.call_tool_json(
+                "boolean_op",
+                json!({
+                    "operation": "difference",
+                    "tool": {
+                        "kind": "cylinder",
+                        "radius": 0.375,
+                        "height": 2.0,
+                        "segments": 12,
+                        "center": center
+                    },
+                    "output_prefix": format!("hole_{}", idx + 1)
+                }),
+            );
+        }
+
+        let bev = client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "all",
+                "width": 0.06,
+                "segments": 1,
+                "output_prefix": "chamfer"
+            }),
+        );
+        assert!(
+            bev["beveled_edge_count"].as_u64().unwrap() >= 4,
+            "expected outer flange edges to bevel: {bev}"
+        );
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(inter["intersections"].as_array().unwrap().len(), 0);
+    }
 }

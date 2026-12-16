@@ -25,6 +25,7 @@ pub mod clothoid;
 pub mod connected_quad_bevel;
 pub mod copy_face_region;
 pub mod curve_asset_pattern;
+pub mod dense;
 pub mod edge_path_sweep;
 pub mod frond;
 pub mod indexed_surface;

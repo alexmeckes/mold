@@ -2,6 +2,7 @@
 use crate::{
     Backend, MAX_PENDING, PendingEntry, Result, Session,
     mcp::{
+        modeling,
         render::{CameraView, ShadingMode, VariantTile, mesh_bounds, render_variant_grid_png},
         tools::ToolSuccess,
     },
@@ -17,10 +18,78 @@ pub(crate) const DEFAULT_TILE_SIZE: u32 = 224;
 pub(crate) const MIN_TILE_SIZE: u32 = 160;
 pub(crate) const MAX_TILE_SIZE: u32 = 320;
 
+struct ParsedStep {
+    op: String,
+    args: Map<String, Value>,
+}
+
 struct ParsedVariant {
     name: String,
     request_id: String,
     commands: Vec<DocumentCommand>,
+    steps: Vec<ParsedStep>,
+    goals: Option<DocumentCommand>,
+}
+
+fn compile_variant_commands(
+    doc: &Document,
+    snapshot_json: Option<&str>,
+    mut commands: Vec<DocumentCommand>,
+    steps: Vec<ParsedStep>,
+    goals: Option<DocumentCommand>,
+) -> std::result::Result<Vec<DocumentCommand>, String> {
+    if steps.is_empty() {
+        if let Some(g) = goals {
+            commands.push(g);
+        }
+        return Ok(commands);
+    }
+
+    if commands.is_empty() && steps.len() == 1 {
+        let step = &steps[0];
+        let compiled = modeling::compile_verb(doc.content(), &step.op, &step.args)
+            .map_err(|e| e.to_string())?;
+        commands.extend(compiled.commands);
+        if let Some(g) = goals {
+            commands.push(g);
+        }
+        return Ok(commands);
+    }
+
+    let owned_snapshot;
+    let snap = match snapshot_json {
+        Some(s) => s,
+        None => {
+            owned_snapshot = doc.to_compact_json().map_err(|e| e.to_string())?;
+            owned_snapshot.as_str()
+        }
+    };
+    let mut scratch = Document::from_json(snap).map_err(|e| e.to_string())?;
+    let mut ref_backend = Backend::Reference;
+    if !commands.is_empty() {
+        scratch
+            .apply_commands("__variant_base", commands.clone(), &mut ref_backend)
+            .map_err(|e| e.to_string())?;
+    }
+    let total = steps.len();
+    for (idx, step) in steps.into_iter().enumerate() {
+        let compiled = modeling::compile_verb(scratch.content(), &step.op, &step.args)
+            .map_err(|e| e.to_string())?;
+        if idx + 1 < total {
+            scratch
+                .apply_commands(
+                    format!("__variant_step_{idx}"),
+                    compiled.commands.clone(),
+                    &mut ref_backend,
+                )
+                .map_err(|e| e.to_string())?;
+        }
+        commands.extend(compiled.commands);
+    }
+    if let Some(g) = goals {
+        commands.push(g);
+    }
+    Ok(commands)
 }
 
 fn parse_variants(session: &mut Session, args: &Map<String, Value>) -> Result<Vec<ParsedVariant>> {
@@ -71,18 +140,45 @@ fn parse_variants(session: &mut Session, args: &Map<String, Value>) -> Result<Ve
                 .map_err(|e| format!("variants[{idx}].commands invalid: {e}"))?;
             commands.extend(extra);
         }
+        let mut steps = Vec::new();
+        if let Some(steps_val) = obj.get("steps")
+            && !steps_val.is_null()
+        {
+            let raw_steps = steps_val
+                .as_array()
+                .ok_or_else(|| format!("variants[{idx}].steps must be an array"))?;
+            for (sidx, step_val) in raw_steps.iter().enumerate() {
+                let mut step_obj = step_val
+                    .as_object()
+                    .ok_or_else(|| format!("variants[{idx}].steps[{sidx}] must be an object"))?
+                    .clone();
+                let op = step_obj
+                    .remove("op")
+                    .and_then(|v| v.as_str().map(str::to_owned))
+                    .ok_or_else(|| {
+                        format!("variants[{idx}].steps[{sidx}] requires string field 'op'")
+                    })?;
+                if !modeling::is_modeling_tool(&op) {
+                    return Err(
+                        format!("variants[{idx}].steps[{sidx}] has unsupported op {op:?}").into(),
+                    );
+                }
+                steps.push(ParsedStep { op, args: step_obj });
+            }
+        }
+        let mut goals_cmd = None;
         if let Some(goals_val) = obj.get("goals")
             && !goals_val.is_null()
         {
             let goals: Vec<mesh_document::guards::Goal> = serde_json::from_value(goals_val.clone())
                 .map_err(|e| format!("variants[{idx}].goals invalid: {e}"))?;
             if !goals.is_empty() {
-                commands.push(DocumentCommand::CheckGoals { goals });
+                goals_cmd = Some(DocumentCommand::CheckGoals { goals });
             }
         }
-        if commands.is_empty() {
+        if commands.is_empty() && steps.is_empty() {
             return Err(format!(
-                "variants[{idx}] ({name:?}) must provide 'commands' and/or 'set_parameters'"
+                "variants[{idx}] ({name:?}) must provide 'commands', 'steps', and/or 'set_parameters'"
             )
             .into());
         }
@@ -92,6 +188,8 @@ fn parse_variants(session: &mut Session, args: &Map<String, Value>) -> Result<Ve
             name,
             request_id,
             commands,
+            steps,
+            goals: goals_cmd,
         });
     }
     Ok(parsed)
@@ -173,12 +271,18 @@ pub(crate) fn tool_explore_variants(
                             Ok(d) => d,
                             Err(err) => return (variant.name, Err(err.to_string())),
                         };
-                        let mut backend = Backend::Reference;
-                        match doc.prepare_commands(
-                            variant.request_id,
+                        let commands = match compile_variant_commands(
+                            &doc,
+                            Some(snapshot_ref),
                             variant.commands,
-                            &mut backend,
+                            variant.steps,
+                            variant.goals,
                         ) {
+                            Ok(c) => c,
+                            Err(err) => return (variant.name, Err(err)),
+                        };
+                        let mut backend = Backend::Reference;
+                        match doc.prepare_commands(variant.request_id, commands, &mut backend) {
                             Ok(prepared) => (
                                 variant.name,
                                 Ok(PendingEntry::Variant {
@@ -207,9 +311,19 @@ pub(crate) fn tool_explore_variants(
         parsed_variants
             .into_iter()
             .map(|variant| {
+                let commands = match compile_variant_commands(
+                    &session.document,
+                    None,
+                    variant.commands,
+                    variant.steps,
+                    variant.goals,
+                ) {
+                    Ok(c) => c,
+                    Err(err) => return (variant.name, Err(err)),
+                };
                 match session.document.prepare_commands(
                     variant.request_id,
-                    variant.commands,
+                    commands,
                     &mut session.backend,
                 ) {
                     Ok(prepared) => (variant.name, Ok(PendingEntry::Owned(prepared))),

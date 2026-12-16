@@ -1,4 +1,5 @@
 //! Native Rust MCP stdio JSON-RPC 2.0 server (`mesh-cli mcp [--reference]`).
+pub(crate) mod modeling;
 pub(crate) mod render;
 pub(crate) mod resources;
 pub(crate) mod tools;
@@ -123,7 +124,7 @@ fn handle_request(
                         "name": "mesh-cli",
                         "version": env!("CARGO_PKG_VERSION")
                     },
-                    "instructions": "Stateful 3D geometry modeling kernel. Start with discover_operations or inspect_scene, stage edits with prepare_edit, visually verify with render_preview, and publish with commit_edit."
+                    "instructions": "Stateful 3D geometry modeling kernel. Start with build_primitive or sketch_extrude, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit."
                 }),
             ))
         }

@@ -14,17 +14,27 @@ pub(crate) struct ResourceContent {
 const WORKFLOW_DOCS: &str = "\
 # Geometry Kernel MCP Workflow Guide
 
+## High-Level Flat Modeling Verbs (Start Here!)
+Use these zero-friction, LLM-native verbs for everyday CAD & polygon modeling (all support `prepare_only: true`, `output_prefix`, and atomic rollback):
+1. **`select_geometry`**: Select faces by `normal` + `min_dot` into a named selection and immediately see `matched_count` and `entity_kind`.
+2. **`extrude_faces`**: Extrude a named selection (`target`, auto-prefixed with `$`) or explicit `faces` by `offset: [dx,dy,dz]` OR signed `distance` along the average unit normal.
+3. **`inset_faces`**: Inset a face or planar region by `distance`, with optional `depth` (+boss / -pocket) chained atomically in one transaction.
+4. **`bevel_edges`**: Chamfer (`segments: 1` via `connected_bevel`) or round-bevel (`segments: 2..=16` via `rounded_bevel`) named edge/face selections or `'all'` sharp edges.
+5. **`boolean_op`**: Exact solid `union`, `difference`, or `intersection` with an in-memory primitive `tool` (`box`, `cylinder`, `sphere`, `cone`) plus `center` and `rotation_deg` in one call.
+6. **`sketch_extrude`**: Extrude a 2D `outer` profile (`rectangle`, `circle`, `rounded_rectangle`, `polygon`) with optional named `holes` along any `(plane_origin, plane_normal)` into a watertight solid.
+7. **`transform_or_pattern`**: `translate`, `rotate`, `scale`, `mirror`, `linear_array`, or `radial_array` across the entire mesh or a named `target`.
+8. **`subdivide_or_smooth`**: Run `1..=3` chained Catmull-Clark subdivision passes in one atomic transaction.
+
 ## Standard Agent Modeling Loop
-1. **Discover** (`discover_operations`): Query canonical operations or inspect the compact `core_v2` catalog and domain packs.
-2. **Describe** (`describe_tool_contract`): Fetch the compact or full schema & example for any operation or command before authoring.
-3. **Inspect** (`inspect_scene`): Read `status` (compact counts, revision, document_id), `region`, `face`, `section`, `program`, `path`, `history`, `preview`, or `resolve_target`.
-4. **Build or Prepare** (`build_primitive`, `prepare_edit`, `define_or_edit_program`): Author edits privately into a session-scoped preview token (with optional `goals` assertions) before publishing.
-5. **Visual Verify** (`render_preview`): Render an orthographic PNG (`three_quarter`, `front`, `back`, `left`, `right`, `top`, `bottom`, or 2x2 `quad_sheet`, optional `wireframe`, `annotate`, `labels`, `shading: clay|normals|material`) of either the published scene or a prepared `token`.
-6. **Explore Variants in Parallel** (`explore_variants`): Evaluate 2..=8 parameter or command variants in one call, get a labeled PASS/FAIL visual comparison grid PNG, and commit the winning `token` atomically with zero recomputation.
-7. **Commit or Discard** (`commit_edit`, `discard_edit`): Publish verified candidates or discard rejected trials. Use `undo_redo` to step history.
-8. **Measure & Quality Check** (`measure_geometry`, `check_quality`): Run exact intersections, ray casts, nearest queries, lossless measurement specs, preflight, mesh/UV quality, LOD feasibility, or export verification.
-9. **Export / Checkpoint** (`export_mesh`): Save/load native JSON or deduplicated binary checkpoints (`save_binary`/`load_binary`) or export OBJ / GLB.
-10. **Precision Bridge** (`manage_asset_or_precise`): Enter `precise` f64 mode (with optional `auto_bake: true`) and return to ordinary f32 mode via `action: 'quantize_to_standard'`.
+1. **Build or Sketch** (`build_primitive`, `sketch_extrude`): Create a starting solid or perforated 2D-to-3D profile.
+2. **Edit with Flat Verbs** (`select_geometry`, `extrude_faces`, `inset_faces`, `bevel_edges`, `boolean_op`, `transform_or_pattern`, `subdivide_or_smooth`): Pass `prepare_only: true` to stage into a preview token before publishing.
+3. **Visual Verify** (`render_preview`): Render an orthographic PNG (`three_quarter`, `front`, `back`, `left`, `right`, `top`, `bottom`, or 2x2 `quad_sheet`, optional `wireframe`, `annotate`, `labels`, `shading: clay|normals|material`) of either the published scene or a prepared `token`.
+4. **Explore Variants in Parallel** (`explore_variants`): Evaluate 2..=8 variants using flat `steps`, `set_parameters`, or raw `commands` in one call, get a labeled PASS/FAIL comparison grid PNG, and commit the winning `token` atomically.
+5. **Commit, Discard, or Undo** (`commit_edit`, `discard_edit`, `undo_redo`): Publish verified candidates, discard rejected trials, or step history.
+6. **Inspect & Discover Advanced Ops** (`inspect_scene`, `discover_operations`, `describe_tool_contract`, `apply_operations`, `prepare_edit`, `define_or_edit_program`): Drop down to full parametric programs or specialized domain operations whenever needed.
+7. **Measure & Quality Check** (`measure_geometry`, `check_quality`): Run exact intersections, ray casts, nearest queries, lossless measurement specs, preflight, mesh/UV quality, LOD feasibility, or export verification.
+8. **Export / Checkpoint** (`export_mesh`): Save/load native JSON or deduplicated binary checkpoints (`save_binary`/`load_binary`) or export OBJ / GLB.
+9. **Precision Bridge** (`manage_asset_or_precise`): Enter `precise` f64 mode (with optional `auto_bake: true`) and return to ordinary f32 mode via `action: 'quantize_to_standard'`.
 
 ## Revision Safety & Error Recovery
 - Mutating commands are guarded by `expected_revision` and atomic: rejected edits never modify published state.

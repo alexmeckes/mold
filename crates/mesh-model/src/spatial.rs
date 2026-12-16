@@ -68,22 +68,40 @@ impl Bounds {
             })
             .sum()
     }
-    fn ray(self, o: [f64; 3], d: [f64; 3], limit: f64) -> Option<f64> {
+    #[inline]
+    fn ray_inv(self, o: [f64; 3], d: [f64; 3], inv_d: [f64; 3], limit: f64) -> Option<f64> {
         let mut near = 0f64;
         let mut far = limit;
         for k in 0..3 {
-            if d[k] == 0. {
+            let (a, b) = if inv_d[k].is_finite() {
+                (
+                    (self.low[k] - o[k]) * inv_d[k],
+                    (self.high[k] - o[k]) * inv_d[k],
+                )
+            } else if d[k] == 0. {
                 if o[k] < self.low[k] || o[k] > self.high[k] {
                     return None;
                 }
+                continue;
             } else {
-                let a = (self.low[k] - o[k]) / d[k];
-                let b = (self.high[k] - o[k]) / d[k];
-                near = near.max(a.min(b));
-                far = far.min(a.max(b));
-                if near > far {
-                    return None;
-                }
+                ((self.low[k] - o[k]) / d[k], (self.high[k] - o[k]) / d[k])
+            };
+            let t_min = a.min(b);
+            let t_max = a.max(b);
+            let t_min_safe = if t_min > 0. {
+                t_min * (1.0 - 16.0 * f64::EPSILON)
+            } else {
+                t_min
+            };
+            let t_max_safe = if t_max > 0. {
+                t_max * (1.0 + 16.0 * f64::EPSILON)
+            } else {
+                t_max * (1.0 - 16.0 * f64::EPSILON)
+            };
+            near = near.max(t_min_safe);
+            far = far.min(t_max_safe);
+            if near > far {
+                return None;
             }
         }
         Some(near)
@@ -440,16 +458,30 @@ impl SpatialIndex {
         let Some(root) = self.root else {
             return Ok(None);
         };
-        let mut stack = vec![root];
+        let inv_dir = [1.0 / d[0], 1.0 / d[1], 1.0 / d[2]];
+        let Some(root_t) = self.nodes[root]
+            .bounds
+            .ray_inv(origin, d, inv_dir, f64::INFINITY)
+        else {
+            return Ok(None);
+        };
+        let mut stack = TraversalStack::new(root, root_t);
         let mut best: Option<SurfaceHit> = None;
-        while let Some(node) = stack.pop() {
-            let limit = best.as_ref().map_or(f64::INFINITY, |h| h.distance);
-            if self.nodes[node].bounds.ray(origin, d, limit).is_none() {
+        let mut limit = f64::INFINITY;
+        while let Some((node, entry)) = stack.pop() {
+            if entry > limit {
                 continue;
             }
             match self.nodes[node].kind {
                 NodeKind::Leaf { start, end } => {
-                    for &i in &self.order[start..end] {
+                    for idx in start..end {
+                        if self.leaf_bounds[idx]
+                            .ray_inv(origin, d, inv_dir, limit)
+                            .is_none()
+                        {
+                            continue;
+                        }
+                        let i = self.order[idx];
                         if let Some(distance) = ray_triangle(self.triangles[i].p, origin, d) {
                             let hit = SurfaceHit {
                                 face: self.triangles[i].face,
@@ -460,40 +492,81 @@ impl SpatialIndex {
                                 boundary_fallback: false,
                             };
                             if better(&hit, best.as_ref()) {
+                                limit = hit.distance;
                                 best = Some(hit);
                             }
                         }
                     }
                 }
                 NodeKind::Branch { left, right } => {
-                    let l = self.nodes[left].bounds.ray(origin, d, limit);
-                    let r = self.nodes[right].bounds.ray(origin, d, limit);
+                    let l = self.nodes[left].bounds.ray_inv(origin, d, inv_dir, limit);
+                    let r = self.nodes[right].bounds.ray_inv(origin, d, inv_dir, limit);
                     push_ordered(&mut stack, left, right, l, r);
                 }
             }
         }
         Ok(best)
     }
+    pub fn ray_cast_batch(
+        &self,
+        rays: &[([f64; 3], [f64; 3])],
+    ) -> Result<Vec<Option<SurfaceHit>>, ModelError> {
+        let threads = std::thread::available_parallelism()
+            .map(std::num::NonZeroUsize::get)
+            .unwrap_or(1);
+        if rays.len() < 64 || threads < 2 {
+            return rays.iter().map(|&(o, d)| self.ray_cast(o, d)).collect();
+        }
+        let worker_count = threads.min(rays.len().div_ceil(32)).max(1);
+        let chunk_size = rays.len().div_ceil(worker_count);
+        let chunk_results: Vec<Result<Vec<Option<SurfaceHit>>, ModelError>> =
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = rays
+                    .chunks(chunk_size)
+                    .map(|chunk| {
+                        scope.spawn(move || {
+                            chunk
+                                .iter()
+                                .map(|&(o, d)| self.ray_cast(o, d))
+                                .collect::<Result<Vec<_>, _>>()
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("spatial ray_cast_batch worker panicked"))
+                    .collect()
+            });
+        let mut out = Vec::with_capacity(rays.len());
+        for chunk in chunk_results {
+            out.extend(chunk?);
+        }
+        Ok(out)
+    }
     pub fn nearest(&self, point: [f64; 3]) -> Result<Option<SurfaceHit>, ModelError> {
         query_point(point)?;
         let Some(root) = self.root else {
             return Ok(None);
         };
-        let mut stack = vec![root];
+        let root_d2 = self.nodes[root].bounds.distance2(point);
+        let mut stack = TraversalStack::new(root, root_d2);
         let mut best: Option<SurfaceHit> = None;
-        while let Some(node) = stack.pop() {
-            let limit = best
-                .as_ref()
-                .map_or(f64::INFINITY, |h| h.distance * h.distance);
-            if self.nodes[node].bounds.distance2(point) > limit {
+        let mut limit = f64::INFINITY;
+        while let Some((node, dist2)) = stack.pop() {
+            if dist2 > limit {
                 continue;
             }
             match self.nodes[node].kind {
                 NodeKind::Leaf { start, end } => {
-                    for &i in &self.order[start..end] {
+                    for idx in start..end {
+                        if self.leaf_bounds[idx].distance2(point) > limit {
+                            continue;
+                        }
+                        let i = self.order[idx];
                         let (closest, boundary_fallback) =
                             nearest_triangle(self.triangles[i].p, point);
-                        let distance = dot(sub(closest, point), sub(closest, point)).sqrt();
+                        let d2 = dot(sub(closest, point), sub(closest, point));
+                        let distance = d2.sqrt();
                         let hit = SurfaceHit {
                             face: self.triangles[i].face,
                             triangle: i,
@@ -503,20 +576,65 @@ impl SpatialIndex {
                             boundary_fallback,
                         };
                         if better(&hit, best.as_ref()) {
+                            limit = if d2 == 0. {
+                                0.
+                            } else {
+                                d2 * (1.0 + 4.0 * f64::EPSILON)
+                            };
                             best = Some(hit);
                         }
                     }
                 }
-                NodeKind::Branch { left, right } => push_ordered(
-                    &mut stack,
-                    left,
-                    right,
-                    Some(self.nodes[left].bounds.distance2(point)),
-                    Some(self.nodes[right].bounds.distance2(point)),
-                ),
+                NodeKind::Branch { left, right } => {
+                    let ld = self.nodes[left].bounds.distance2(point);
+                    let rd = self.nodes[right].bounds.distance2(point);
+                    push_ordered(
+                        &mut stack,
+                        left,
+                        right,
+                        (ld <= limit).then_some(ld),
+                        (rd <= limit).then_some(rd),
+                    );
+                }
             }
         }
         Ok(best)
+    }
+    pub fn nearest_batch(
+        &self,
+        points: &[[f64; 3]],
+    ) -> Result<Vec<Option<SurfaceHit>>, ModelError> {
+        let threads = std::thread::available_parallelism()
+            .map(std::num::NonZeroUsize::get)
+            .unwrap_or(1);
+        if points.len() < 64 || threads < 2 {
+            return points.iter().map(|&p| self.nearest(p)).collect();
+        }
+        let worker_count = threads.min(points.len().div_ceil(32)).max(1);
+        let chunk_size = points.len().div_ceil(worker_count);
+        let chunk_results: Vec<Result<Vec<Option<SurfaceHit>>, ModelError>> =
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = points
+                    .chunks(chunk_size)
+                    .map(|chunk| {
+                        scope.spawn(move || {
+                            chunk
+                                .iter()
+                                .map(|&p| self.nearest(p))
+                                .collect::<Result<Vec<_>, _>>()
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("spatial nearest_batch worker panicked"))
+                    .collect()
+            });
+        let mut out = Vec::with_capacity(points.len());
+        for chunk in chunk_results {
+            out.extend(chunk?);
+        }
+        Ok(out)
     }
 }
 fn validated_triangles_from_mesh(mesh: &PolyMesh) -> Result<Vec<Triangle>, ModelError> {
@@ -575,19 +693,63 @@ fn better(hit: &SurfaceHit, best: Option<&SurfaceHit>) -> bool {
             || (hit.distance == old.distance && (hit.face, hit.triangle) < (old.face, old.triangle))
     })
 }
-fn push_ordered(stack: &mut Vec<usize>, left: usize, right: usize, l: Option<f64>, r: Option<f64>) {
+struct TraversalStack {
+    inline: [(usize, f64); 64],
+    inline_len: usize,
+    overflow: Vec<(usize, f64)>,
+}
+impl TraversalStack {
+    #[inline]
+    fn new(root: usize, dist: f64) -> Self {
+        let mut inline = [(0usize, 0.0f64); 64];
+        inline[0] = (root, dist);
+        Self {
+            inline,
+            inline_len: 1,
+            overflow: Vec::new(),
+        }
+    }
+    #[inline]
+    fn push(&mut self, item: (usize, f64)) {
+        if self.inline_len < self.inline.len() {
+            self.inline[self.inline_len] = item;
+            self.inline_len += 1;
+        } else {
+            self.overflow.push(item);
+        }
+    }
+    #[inline]
+    fn pop(&mut self) -> Option<(usize, f64)> {
+        if let Some(item) = self.overflow.pop() {
+            Some(item)
+        } else if self.inline_len > 0 {
+            self.inline_len -= 1;
+            Some(self.inline[self.inline_len])
+        } else {
+            None
+        }
+    }
+}
+#[inline]
+fn push_ordered(
+    stack: &mut TraversalStack,
+    left: usize,
+    right: usize,
+    l: Option<f64>,
+    r: Option<f64>,
+) {
     match (l, r) {
         (Some(a), Some(b)) if a <= b => {
-            stack.push(right);
-            stack.push(left);
+            stack.push((right, b));
+            stack.push((left, a));
         }
-        (Some(_), Some(_)) => {
-            stack.push(left);
-            stack.push(right);
+        (Some(a), Some(b)) => {
+            stack.push((left, a));
+            stack.push((right, b));
         }
-        (Some(_), None) => stack.push(left),
-        (None, Some(_)) => stack.push(right),
-        _ => {}
+        (Some(a), None) => stack.push((left, a)),
+        (None, Some(b)) => stack.push((right, b)),
+        (None, None) => {}
     }
 }
 fn build(
@@ -3265,5 +3427,154 @@ mod pair_preparation_tests {
             assert_eq!(par_diags, serial_diags);
         }
         assert_eq!(dense_index.intersections().unwrap(), serial_diags);
+    }
+
+    fn brute_ray_cast(
+        index: &SpatialIndex,
+        origin: [f64; 3],
+        direction: [f64; 3],
+    ) -> Option<SurfaceHit> {
+        let scale = direction.iter().copied().map(f64::abs).fold(0., f64::max);
+        let d = direction.map(|v| v / scale);
+        let length = dot(d, d).sqrt();
+        let d = d.map(|v| v / length);
+        let mut best: Option<SurfaceHit> = None;
+        for (i, tri) in index.triangles.iter().enumerate() {
+            if let Some(distance) = ray_triangle(tri.p, origin, d) {
+                let hit = SurfaceHit {
+                    face: tri.face,
+                    triangle: i,
+                    point: add(origin, mul(d, distance)),
+                    distance,
+                    approximate: true,
+                    boundary_fallback: false,
+                };
+                if better(&hit, best.as_ref()) {
+                    best = Some(hit);
+                }
+            }
+        }
+        best
+    }
+
+    fn brute_nearest(index: &SpatialIndex, point: [f64; 3]) -> Option<SurfaceHit> {
+        let mut best: Option<SurfaceHit> = None;
+        for (i, tri) in index.triangles.iter().enumerate() {
+            let (closest, boundary_fallback) = nearest_triangle(tri.p, point);
+            let distance = dot(sub(closest, point), sub(closest, point)).sqrt();
+            let hit = SurfaceHit {
+                face: tri.face,
+                triangle: i,
+                point: closest,
+                distance,
+                approximate: true,
+                boundary_fallback,
+            };
+            if better(&hit, best.as_ref()) {
+                best = Some(hit);
+            }
+        }
+        best
+    }
+
+    #[test]
+    fn optimized_ray_cast_nearest_and_batches_match_bruteforce_on_large_mesh() {
+        // 24x24 quad grid split into 1,152 triangles (> 1,000 triangles).
+        let mesh = grid_mesh(24, 24, 0.0, 0.0);
+        let index = SpatialIndex::new(&mesh).unwrap();
+        assert!(index.triangle_count() >= 1000);
+
+        let mut state = 0x517c_c1b7_2722_0a95u64;
+        let mut next_unit = || -> f64 {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 11) as f64) / ((1u64 << 53) as f64)
+        };
+
+        // Build 160 diverse rays: hits, misses, axis-aligned zeros, edge/vertex hits.
+        let mut rays = Vec::with_capacity(160);
+        for k in 0..40 {
+            let x = (k % 24) as f64 + 0.5;
+            let y = (k / 24) as f64 * 12.0 + 0.5;
+            rays.push(([x, y, 5.0], [0.0, 0.0, -1.0]));
+        }
+        for k in 0..40 {
+            // Exact grid vertex / shared edge tie-breaks.
+            let x = (k % 20 + 1) as f64;
+            let y = ((k / 20) * 10 + 1) as f64;
+            rays.push(([x, y, 3.0], [0.0, 0.0, -1.0]));
+        }
+        for _ in 0..80 {
+            let ox = next_unit() * 28.0 - 2.0;
+            let oy = next_unit() * 28.0 - 2.0;
+            let oz = next_unit() * 10.0 - 3.0;
+            let dx = next_unit() * 2.0 - 1.0;
+            let dy = next_unit() * 2.0 - 1.0;
+            let dz = next_unit() * 2.0 - 1.0;
+            rays.push(([ox, oy, oz], [dx, dy, if dz == 0.0 { -1.0 } else { dz }]));
+        }
+
+        let serial_rays: Vec<Option<SurfaceHit>> = rays
+            .iter()
+            .map(|&(o, d)| {
+                let got = index.ray_cast(o, d).unwrap();
+                let expected = brute_ray_cast(&index, o, d);
+                assert_eq!(got, expected, "ray mismatch for origin={o:?} dir={d:?}");
+                got
+            })
+            .collect();
+        assert!(serial_rays.iter().any(Option::is_some));
+        assert!(serial_rays.iter().any(Option::is_none));
+
+        let batch_rays = index.ray_cast_batch(&rays).unwrap();
+        assert_eq!(batch_rays, serial_rays);
+        // Also exercise the < 64 serial fallback path.
+        assert_eq!(
+            index.ray_cast_batch(&rays[..16]).unwrap(),
+            serial_rays[..16]
+        );
+
+        // Error propagation parity in ray_cast_batch.
+        let mut bad_rays = rays.clone();
+        bad_rays[70] = ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]);
+        assert!(index.ray_cast_batch(&bad_rays).is_err());
+
+        // Build 160 diverse query points for nearest / nearest_batch.
+        let mut points = Vec::with_capacity(160);
+        for k in 0..40 {
+            // Exact vertices & edges (zero-distance and tie-break queries).
+            let x = (k % 20 + 1) as f64;
+            let y = ((k / 20) * 10 + 1) as f64;
+            points.push([x, y, 0.0]);
+        }
+        for _ in 0..120 {
+            let px = next_unit() * 32.0 - 4.0;
+            let py = next_unit() * 32.0 - 4.0;
+            let pz = next_unit() * 12.0 - 6.0;
+            points.push([px, py, pz]);
+        }
+
+        let serial_nearest: Vec<Option<SurfaceHit>> = points
+            .iter()
+            .map(|&p| {
+                let got = index.nearest(p).unwrap();
+                let expected = brute_nearest(&index, p);
+                assert_eq!(got, expected, "nearest mismatch for point={p:?}");
+                got
+            })
+            .collect();
+        assert!(serial_nearest.iter().all(Option::is_some));
+
+        let batch_nearest = index.nearest_batch(&points).unwrap();
+        assert_eq!(batch_nearest, serial_nearest);
+        assert_eq!(
+            index.nearest_batch(&points[..16]).unwrap(),
+            serial_nearest[..16]
+        );
+
+        let mut bad_points = points.clone();
+        bad_points[75] = [f64::NAN, 0.0, 0.0];
+        assert!(index.nearest_batch(&bad_points).is_err());
     }
 }

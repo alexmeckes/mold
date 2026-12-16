@@ -1,0 +1,941 @@
+#!/usr/bin/env python3
+"""10-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+
+Exercises CAD, mechanical, organic, parallel variant trade-study, multi-part
+assembly, f64 precision bridge, high-density spatial query, and deduplicated
+binary checkpoint workflows through ``geometry_kernel.McpClient``.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass, field
+import json
+from pathlib import Path
+import sys
+import tempfile
+import time
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[1]
+SDK_DIR = ROOT / "sdk" / "python"
+if str(SDK_DIR) not in sys.path:
+    sys.path.insert(0, str(SDK_DIR))
+
+from geometry_kernel import McpClient, McpError, find_binary  # noqa: E402
+
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+class MissingToolError(RuntimeError):
+    """Raised when a workflow requires an MCP tool not advertised by the binary."""
+
+
+@dataclass
+class BenchmarkResult:
+    name: str
+    passed: bool
+    latency_ms: float
+    tool_calls: int
+    metrics: str
+    details: dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
+
+
+class BenchSession:
+    """Instrumented wrapper around ``McpClient`` that counts tool calls and checks tool availability."""
+
+    def __init__(self, client: McpClient, *, work_dir: Path, preview_dir: Path | None) -> None:
+        self.client = client
+        self.work_dir = work_dir
+        self.preview_dir = preview_dir
+        self.tool_calls = 0
+        self.tools: dict[str, dict[str, Any]] = {
+            t["name"]: t for t in client.list_tools() if isinstance(t, dict) and "name" in t
+        }
+
+    def has_tool(self, name: str) -> bool:
+        return name in self.tools
+
+    def tool_properties(self, name: str) -> dict[str, Any]:
+        tool = self.tools.get(name)
+        if not isinstance(tool, dict):
+            return {}
+        schema = tool.get("inputSchema")
+        if not isinstance(schema, dict):
+            return {}
+        props = schema.get("properties")
+        return props if isinstance(props, dict) else {}
+
+    def call(
+        self,
+        name: str,
+        arguments: dict[str, Any] | None = None,
+        *,
+        check: bool = True,
+    ) -> dict[str, Any]:
+        if name not in self.tools:
+            raise MissingToolError(
+                f"MCP tool '{name}' not advertised by server ({len(self.tools)} tools available)"
+            )
+        self.tool_calls += 1
+        return self.client.call_tool(name, arguments or {}, check=check)
+
+    def maybe_save_png(self, filename: str, png_bytes: bytes) -> str | None:
+        if self.preview_dir is None:
+            return None
+        self.preview_dir.mkdir(parents=True, exist_ok=True)
+        out_path = self.preview_dir / filename
+        out_path.write_bytes(png_bytes)
+        return str(out_path)
+
+
+def _assert_png(images: list[bytes], context: str) -> bytes:
+    if not images:
+        raise AssertionError(f"{context}: expected at least 1 PNG image block, got 0")
+    data = images[0]
+    if not data.startswith(PNG_MAGIC):
+        raise AssertionError(f"{context}: image bytes do not start with PNG magic header")
+    return data
+
+
+def _extract_mesh_counts(payload: dict[str, Any]) -> tuple[int, int, int]:
+    mesh = payload.get("mesh") if isinstance(payload, dict) else None
+    if isinstance(mesh, dict):
+        return (
+            int(mesh.get("vertices", 0)),
+            int(mesh.get("edges", 0)),
+            int(mesh.get("faces", 0)),
+        )
+    return (
+        int(payload.get("vertices", 0)),
+        int(payload.get("edges", 0)),
+        int(payload.get("faces", 0)),
+    )
+
+
+def _supports_variant_steps(sess: BenchSession) -> bool:
+    props = sess.tool_properties("explore_variants")
+    variants_schema = props.get("variants") or {}
+    item_props = (variants_schema.get("items") or {}).get("properties") or {}
+    return "steps" in item_props
+
+
+# ---------------------------------------------------------------------------
+# 10 End-to-End Agent Modeling Workflows
+# ---------------------------------------------------------------------------
+
+
+def bench_enclosure_recessed_boss(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """1. Rounded-rectangle enclosure with mounting holes -> top inset recessed pocket -> annotated quad sheet."""
+    sess.call(
+        "sketch_extrude",
+        {
+            "outer": {
+                "kind": "rounded_rectangle",
+                "size": [8.0, 5.0],
+                "radius": 0.6,
+                "center": [0.0, 0.0],
+                "segments": 4,
+            },
+            "holes": [
+                {"name": "m1", "kind": "circle", "radius": 0.25, "center": [-3.0, -1.5], "segments": 12},
+                {"name": "m2", "kind": "circle", "radius": 0.25, "center": [3.0, -1.5], "segments": 12},
+                {"name": "m3", "kind": "circle", "radius": 0.25, "center": [3.0, 1.5], "segments": 12},
+                {"name": "m4", "kind": "circle", "radius": 0.25, "center": [-3.0, 1.5], "segments": 12},
+            ],
+            "height": 2.0,
+            "output_prefix": "enclosure",
+        },
+    )
+    sel = sess.call(
+        "select_geometry",
+        {"name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99},
+    )["data"]
+    assert int(sel.get("matched_count", 0)) >= 1, f"expected top face match, got {sel}"
+
+    sess.call(
+        "inset_faces",
+        {
+            "target": "$top",
+            "distance": 0.15,
+            "depth": -0.4,
+            "output_prefix": "pocket",
+        },
+    )
+    preview = sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "view": "quad_sheet",
+            "size": 256,
+            "wireframe": True,
+            "annotate": True,
+            "labels": True,
+            "shading": "clay",
+        },
+    )
+    png_bytes = _assert_png(preview["images"], "enclosure_recessed_boss")
+    meta = preview["data"]
+    assert meta.get("annotate") is True, f"annotate not enabled: {meta}"
+    assert meta.get("labels") is True, f"labels not enabled: {meta}"
+    assert meta.get("width", 0) >= 256 and meta.get("height", 0) >= 256, f"bad dims: {meta}"
+    saved = sess.maybe_save_png("01_enclosure_recessed_boss.png", png_bytes)
+
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    assert f > 70, f"expected pocketed enclosure with >70 faces, got {f}"
+    metrics = f"V={v} F={f} PNG={len(png_bytes)}B ({meta['width']}x{meta['height']})"
+    return metrics, {"vertices": v, "edges": e, "faces": f, "png_bytes": len(png_bytes), "preview": saved}
+
+
+def bench_drilled_flange_bracket(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """2. Box flange -> 4 cylinder boolean bolt holes -> bevel_edges -> 0 self-intersections."""
+    sess.call("build_primitive", {"kind": "box", "size": [6.0, 4.0, 1.0], "output_prefix": "flange"})
+
+    hole_centers = [
+        [-2.0, -1.0, 0.0],
+        [2.0, -1.0, 0.0],
+        [2.0, 1.0, 0.0],
+        [-2.0, 1.0, 0.0],
+    ]
+    for idx, center in enumerate(hole_centers, start=1):
+        sess.call(
+            "boolean_op",
+            {
+                "operation": "difference",
+                "tool": {
+                    "kind": "cylinder",
+                    "radius": 0.375,
+                    "height": 2.0,
+                    "segments": 12,
+                    "center": center,
+                },
+                "output_prefix": f"hole_{idx}",
+            },
+        )
+
+    sess.call(
+        "bevel_edges",
+        {
+            "target": "all",
+            "width": 0.06,
+            "segments": 1,
+            "output_prefix": "chamfer",
+        },
+    )
+
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    intersections = ix.get("intersections", [])
+    assert len(intersections) == 0, f"expected 0 self-intersections, got {len(intersections)}"
+
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    assert f > 6, f"expected drilled + beveled flange with >6 faces, got {f}"
+    metrics = f"V={v} F={f} holes={len(hole_centers)} intersections=0"
+    return metrics, {"vertices": v, "edges": e, "faces": f, "holes": len(hole_centers), "intersections": 0}
+
+
+def bench_stepped_collar_solid(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """3. Circle with concentric center hole -> select top -> inset_faces(depth=0.5) stepped boss -> mesh_quality."""
+    sess.call(
+        "sketch_extrude",
+        {
+            "outer": {"kind": "circle", "radius": 2.5, "center": [0.0, 0.0], "segments": 24},
+            "holes": [
+                {"name": "bore", "kind": "circle", "radius": 0.75, "center": [0.0, 0.0], "segments": 24}
+            ],
+            "height": 1.0,
+            "output_prefix": "collar",
+        },
+    )
+    sel = sess.call(
+        "select_geometry",
+        {"name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99},
+    )["data"]
+    assert int(sel.get("matched_count", 0)) >= 1, f"expected top face match, got {sel}"
+
+    sess.call(
+        "inset_faces",
+        {
+            "target": "$top",
+            "distance": 0.35,
+            "depth": 0.5,
+            "output_prefix": "boss",
+        },
+    )
+    quality = sess.call("check_quality", {"mode": "mesh_quality"})["data"]
+    report = quality.get("report", quality)
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    assert f > 50, f"expected stepped collar with >50 faces, got {f}"
+    metrics = f"V={v} F={f} quality_ok={bool(report)}"
+    return metrics, {
+        "vertices": v,
+        "edges": e,
+        "faces": f,
+        "quality_keys": sorted(report.keys()) if isinstance(report, dict) else [],
+    }
+
+
+def bench_heatsink_fin_array(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """4. Fin box -> transform_or_pattern(linear_array) -> inspect_scene + render_preview(shading='normals')."""
+    sess.call("build_primitive", {"kind": "box", "size": [0.3, 4.0, 2.5], "output_prefix": "fin"})
+    sess.call(
+        "transform_or_pattern",
+        {
+            "mode": "linear_array",
+            "target": "all",
+            "count": 6,
+            "spacing": [0.8, 0.0, 0.0],
+            "output_prefix": "fins",
+        },
+    )
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    assert f == 36, f"expected 6 fins x 6 faces = 36 faces, got {f}"
+
+    preview = sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "view": "three_quarter",
+            "size": 256,
+            "wireframe": True,
+            "annotate": True,
+            "shading": "normals",
+        },
+    )
+    png_bytes = _assert_png(preview["images"], "heatsink_fin_array")
+    meta = preview["data"]
+    assert meta.get("shading") == "normals", f"expected normals shading: {meta}"
+    saved = sess.maybe_save_png("04_heatsink_fin_array_normals.png", png_bytes)
+    metrics = f"V={v} F={f} fins=6 shading=normals PNG={len(png_bytes)}B"
+    return metrics, {"vertices": v, "edges": e, "faces": f, "png_bytes": len(png_bytes), "preview": saved}
+
+
+def bench_subdivided_organic_pod(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """5. Box -> select top -> extrude_faces -> subdivide_or_smooth(levels=2) -> check_quality(mesh_quality)."""
+    sess.call("build_primitive", {"kind": "box", "size": [2.0, 2.0, 2.0], "output_prefix": "pod"})
+    sel = sess.call(
+        "select_geometry",
+        {"name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99},
+    )["data"]
+    assert int(sel.get("matched_count", 0)) == 1, f"expected 1 top face, got {sel}"
+
+    sess.call(
+        "extrude_faces",
+        {
+            "target": "$top",
+            "distance": 1.5,
+            "output_prefix": "crown",
+        },
+    )
+    sess.call(
+        "subdivide_or_smooth",
+        {
+            "levels": 2,
+            "target": "all",
+            "output_prefix": "smooth_pod",
+        },
+    )
+    quality = sess.call("check_quality", {"mode": "mesh_quality"})["data"]
+    report = quality.get("report", quality)
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    # 10 quad faces after 1 extrude -> 40 after level 1 -> 160 after level 2.
+    assert f >= 160, f"expected >=160 faces after 2 subdivision levels, got {f}"
+    metrics = f"V={v} F={f} levels=2 quality_ok={bool(report)}"
+    return metrics, {"vertices": v, "edges": e, "faces": f, "levels": 2}
+
+
+def bench_parallel_variant_trade_study(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """6. Box -> select top -> explore_variants (3 valid + 1 invalid) -> 2x2 PNG -> commit_edit winner."""
+    sess.call("build_primitive", {"kind": "box", "size": [3.0, 3.0, 2.0], "output_prefix": "base"})
+
+    if sess.has_tool("select_geometry"):
+        sel = sess.call(
+            "select_geometry",
+            {"name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99},
+        )["data"]
+        assert int(sel.get("matched_count", 0)) == 1, f"expected 1 top face, got {sel}"
+    else:
+        sess.call(
+            "apply_operations",
+            {
+                "commands": [
+                    {
+                        "command": "select_normal",
+                        "name": "top",
+                        "normal": [0.0, 0.0, 1.0],
+                        "min_dot": 0.99,
+                    }
+                ]
+            },
+        )
+
+    use_steps = _supports_variant_steps(sess)
+    if use_steps:
+        variants = [
+            {
+                "name": "low_boss",
+                "steps": [
+                    {"op": "inset_faces", "target": "$top", "distance": 0.4, "depth": 0.5, "output_prefix": "low"},
+                ],
+            },
+            {
+                "name": "tall_boss",
+                "steps": [
+                    {"op": "inset_faces", "target": "$top", "distance": 0.5, "depth": 1.2, "output_prefix": "tall"},
+                ],
+            },
+            {
+                "name": "recessed_pocket",
+                "steps": [
+                    {"op": "inset_faces", "target": "$top", "distance": 0.35, "depth": -0.8, "output_prefix": "pocket"},
+                ],
+            },
+            {
+                "name": "invalid_over_inset",
+                "steps": [
+                    {"op": "inset_faces", "target": "$top", "distance": 5.0, "depth": 0.5, "output_prefix": "bad"},
+                ],
+            },
+        ]
+    else:
+        variants = [
+            {
+                "name": "low_boss",
+                "commands": [
+                    {"command": "apply_to_selection", "name": "$top", "operation": {"kind": "inset", "distance": 0.4}, "output_prefix": "ins"},
+                    {"command": "apply_to_selection", "name": "ins.inset", "operation": {"kind": "extrude", "offset": [0.0, 0.0, 0.5]}, "output_prefix": "boss"},
+                ],
+            },
+            {
+                "name": "tall_boss",
+                "commands": [
+                    {"command": "apply_to_selection", "name": "$top", "operation": {"kind": "inset", "distance": 0.5}, "output_prefix": "ins"},
+                    {"command": "apply_to_selection", "name": "ins.inset", "operation": {"kind": "extrude", "offset": [0.0, 0.0, 1.2]}, "output_prefix": "boss"},
+                ],
+            },
+            {
+                "name": "recessed_pocket",
+                "commands": [
+                    {"command": "apply_to_selection", "name": "$top", "operation": {"kind": "inset", "distance": 0.35}, "output_prefix": "ins"},
+                    {"command": "apply_to_selection", "name": "ins.inset", "operation": {"kind": "extrude", "offset": [0.0, 0.0, -0.8]}, "output_prefix": "pocket"},
+                ],
+            },
+            {
+                "name": "invalid_over_inset",
+                "commands": [
+                    {"command": "apply_to_selection", "name": "$top", "operation": {"kind": "inset", "distance": 5.0}, "output_prefix": "bad"},
+                ],
+            },
+        ]
+
+    explored = sess.call(
+        "explore_variants",
+        {
+            "view": "three_quarter",
+            "tile_size": 192,
+            "wireframe": True,
+            "variants": variants,
+        },
+    )
+    png_bytes = _assert_png(explored["images"], "parallel_variant_trade_study")
+    meta = explored["data"]
+    assert meta.get("valid_count") == 3, f"expected 3 valid variants, got {meta}"
+    assert meta.get("invalid_count") == 1, f"expected 1 invalid variant, got {meta}"
+    assert meta.get("width") == 384 and meta.get("height") == 384, f"expected 2x2 384x384 grid, got {meta}"
+    saved = sess.maybe_save_png("06_parallel_variant_trade_study.png", png_bytes)
+
+    rows = meta["variants"]
+    winner = next(row for row in rows if row["name"] == "tall_boss")
+    assert winner["valid"] is True and isinstance(winner["token"], str)
+    rejected = next(row for row in rows if row["name"] == "invalid_over_inset")
+    assert rejected["valid"] is False and rejected["token"] is None
+
+    committed = sess.call("commit_edit", {"token": winner["token"]})["data"]
+    rev = committed.get("current_revision")
+    assert isinstance(rev, int) and rev >= 2, f"unexpected committed revision: {committed}"
+    metrics = f"3/4 valid, 2x2 PNG={len(png_bytes)}B, committed rev={rev} ({'steps' if use_steps else 'commands'})"
+    return metrics, {
+        "valid_count": meta["valid_count"],
+        "invalid_count": meta["invalid_count"],
+        "grid_size": [meta["width"], meta["height"]],
+        "committed_revision": rev,
+        "used_steps": use_steps,
+        "preview": saved,
+    }
+
+
+def bench_multipart_asset_assembly(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """7. Asset mode -> 2 independent parts with rigid frame placement -> inspect_scene(status) -> export_glb."""
+    begun = sess.call(
+        "manage_asset_or_precise",
+        {"namespace": "asset", "action": "begin"},
+    )["data"]
+    assert begun.get("geometry") == "local_parts_v1", f"unexpected asset mode: {begun}"
+
+    part_base = {
+        "version": 1,
+        "parameters": {},
+        "steps": [{"name": "body", "action": {"kind": "box", "size": [3.0, 2.0, 0.5]}}],
+    }
+    part_cap = {
+        "version": 1,
+        "parameters": {},
+        "steps": [{"name": "body", "action": {"kind": "box", "size": [1.2, 1.2, 1.4]}}],
+    }
+    identity_rot = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    sess.call(
+        "apply_operations",
+        {
+            "commands": [
+                {"command": "define_part", "name": "base_plate", "program": part_base},
+                {"command": "define_part", "name": "sensor_mast", "program": part_cap},
+                {
+                    "command": "set_instances",
+                    "instances": [
+                        {
+                            "name": "base_inst",
+                            "part": "base_plate",
+                            "placement": {
+                                "kind": "frame",
+                                "frame": {"translation": [0.0, 0.0, 0.0], "rotation": identity_rot},
+                            },
+                        },
+                        {
+                            "name": "mast_inst",
+                            "part": "sensor_mast",
+                            "placement": {
+                                "kind": "frame",
+                                "frame": {"translation": [0.0, 0.0, 0.95], "rotation": identity_rot},
+                            },
+                        },
+                    ],
+                },
+            ]
+        },
+    )
+
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    assert status.get("geometry") == "local_parts_v1"
+    part_count = int(status.get("part_count", len(status.get("parts", {}))))
+    instance_count = int(status.get("instance_count", len(status.get("instances", []))))
+    assert part_count == 2, f"expected 2 parts, got {part_count} ({status})"
+    assert instance_count == 2, f"expected 2 instances, got {instance_count} ({status})"
+
+    glb_path = sess.work_dir / "multipart_assembly.glb"
+    sess.call("export_mesh", {"action": "export_glb", "path": str(glb_path)})
+    glb_bytes = glb_path.stat().st_size
+    assert glb_bytes > 0, "exported GLB is empty"
+    assert glb_path.read_bytes()[:4] == b"glTF", "exported GLB missing glTF header"
+
+    metrics = f"parts={part_count} instances={instance_count} GLB={glb_bytes}B"
+    return metrics, {"parts": part_count, "instances": instance_count, "glb_bytes": glb_bytes}
+
+
+def bench_precision_f64_roundtrip(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """8. Simple parametric box program -> precise(begin, auto_bake=True) -> quantize_to_standard(1e-4) -> export_obj."""
+    program = {
+        "version": 1,
+        "parameters": {
+            "width": {"value": 4.0, "min": 1.0, "max": 20.0},
+            "depth": {"value": 2.5, "min": 1.0, "max": 20.0},
+            "height": {"value": 1.5, "min": 0.5, "max": 10.0},
+        },
+        "steps": [
+            {
+                "name": "body",
+                "action": {
+                    "kind": "box",
+                    "size": [
+                        {"parameter": "width"},
+                        {"parameter": "depth"},
+                        {"parameter": "height"},
+                    ],
+                },
+            }
+        ],
+    }
+    sess.call("define_or_edit_program", {"action": "define", "program": program})
+
+    precise_begun = sess.call(
+        "manage_asset_or_precise",
+        {"namespace": "precise", "action": "begin", "params": {"auto_bake": True}},
+    )["data"]
+    assert precise_begun.get("geometry") == "precise_polygon_mesh_v1"
+    assert precise_begun.get("auto_baked") is True
+
+    quantized = sess.call(
+        "manage_asset_or_precise",
+        {
+            "namespace": "precise",
+            "action": "quantize_to_standard",
+            "params": {"max_world_error": 1e-4},
+        },
+    )["data"]
+    assert quantized.get("session_mode") == "ordinary"
+    max_err = float(quantized.get("max_world_error", 1.0))
+    assert max_err <= 1e-4, f"quantization error {max_err} exceeded 1e-4"
+
+    obj_path = sess.work_dir / "precision_roundtrip.obj"
+    sess.call("export_mesh", {"action": "export_obj", "path": str(obj_path)})
+    obj_bytes = obj_path.stat().st_size
+    assert obj_bytes > 0, "exported OBJ is empty"
+    metrics = f"auto_baked=True max_err={max_err:.1e} V={quantized['vertices']} F={quantized['faces']} OBJ={obj_bytes}B"
+    return metrics, {
+        "max_world_error": max_err,
+        "vertices": quantized["vertices"],
+        "faces": quantized["faces"],
+        "obj_bytes": obj_bytes,
+    }
+
+
+def bench_high_density_4096tri_spatial(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """9. 64x32 torus (2,048 quads = 4,096 tris) -> intersections + ray_cast + nearest + mesh_quality."""
+    sess.call(
+        "build_primitive",
+        {
+            "kind": "torus",
+            "major_radius": 2.0,
+            "minor_radius": 0.5,
+            "segments": 64,
+            "minor_segments": 32,
+            "output_prefix": "torus",
+        },
+    )
+    status = sess.call("inspect_scene", {"view": "status"})["data"]
+    v, e, f = _extract_mesh_counts(status)
+    tris = f * 2  # quad torus: 64 * 32 = 2,048 quads = 4,096 triangles
+    assert f == 2048 and tris == 4096, f"expected 2048 quad faces (4096 tris), got F={f}"
+
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    intersections = ix.get("intersections", [])
+    assert len(intersections) == 0, f"expected 0 intersections on torus, got {len(intersections)}"
+
+    ray = sess.call(
+        "measure_geometry",
+        {"mode": "ray_cast", "origin": [2.0, 0.0, 3.0], "direction": [0.0, 0.0, -1.0]},
+    )["data"]
+    assert ray.get("hit") is not None, f"expected ray_cast hit on torus, got {ray}"
+
+    nearest = sess.call(
+        "measure_geometry",
+        {"mode": "nearest", "point": [2.0, 0.0, 2.0]},
+    )["data"]
+    assert nearest.get("hit") is not None, f"expected nearest surface hit, got {nearest}"
+
+    quality = sess.call("check_quality", {"mode": "mesh_quality"})["data"]
+    assert isinstance(quality.get("report"), dict), f"missing mesh_quality report: {quality}"
+
+    metrics = f"V={v} F={f} ({tris} tris) ix=0 ray=hit nearest=hit"
+    return metrics, {
+        "vertices": v,
+        "edges": e,
+        "faces": f,
+        "triangles": tris,
+        "intersections": 0,
+        "ray_hit": True,
+        "nearest_hit": True,
+    }
+
+
+def bench_binary_checkpoint_persistence(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """10. Multi-step model -> save_binary vs save_compact -> load_binary -> undo + redo exact counts/revisions."""
+    sess.call("build_primitive", {"kind": "box", "size": [4.0, 3.0, 2.0], "output_prefix": "base"})
+    sess.call(
+        "apply_operations",
+        {
+            "commands": [
+                {"command": "select_normal", "name": "top", "normal": [0.0, 0.0, 1.0], "min_dot": 0.99},
+                {
+                    "command": "apply_to_selection",
+                    "name": "$top",
+                    "operation": {"kind": "inset", "distance": 0.5},
+                    "output_prefix": "ins1",
+                },
+            ]
+        },
+    )
+    sess.call(
+        "apply_operations",
+        {
+            "commands": [
+                {
+                    "command": "apply_to_selection",
+                    "name": "ins1.inset",
+                    "operation": {"kind": "extrude", "offset": [0.0, 0.0, 0.8]},
+                    "output_prefix": "boss1",
+                }
+            ]
+        },
+    )
+    sess.call(
+        "apply_operations",
+        {
+            "commands": [
+                {
+                    "command": "apply_to_selection",
+                    "name": "boss1.top",
+                    "operation": {"kind": "inset", "distance": 0.3},
+                    "output_prefix": "ins2",
+                },
+                {
+                    "command": "apply_to_selection",
+                    "name": "ins2.inset",
+                    "operation": {"kind": "extrude", "offset": [0.0, 0.0, 0.4]},
+                    "output_prefix": "boss2",
+                },
+            ]
+        },
+    )
+
+    before = sess.call("inspect_scene", {"view": "status"})["data"]
+    rev_before = before["revision"]
+    counts_before = _extract_mesh_counts(before)
+
+    bin_path = sess.work_dir / "checkpoint.gbin"
+    json_path = sess.work_dir / "checkpoint.json"
+    saved_bin = sess.call("export_mesh", {"action": "save_binary", "path": str(bin_path)})["data"]
+    saved_json = sess.call("export_mesh", {"action": "save_compact", "path": str(json_path)})["data"]
+    assert saved_bin.get("encoding") == "binary_v1"
+    assert saved_json.get("encoding") == "compact_json"
+
+    bin_size = bin_path.stat().st_size
+    json_size = json_path.stat().st_size
+    assert bin_size > 0 and json_size > 0
+    ratio = bin_size / json_size
+
+    loaded = sess.call("export_mesh", {"action": "load_binary", "path": str(bin_path), "detail": "compact"})["data"]
+    assert loaded.get("revision") == rev_before, f"loaded rev {loaded.get('revision')} != {rev_before}"
+    assert _extract_mesh_counts(loaded) == counts_before, (
+        f"loaded counts {_extract_mesh_counts(loaded)} != {counts_before}"
+    )
+
+    undone = sess.call("undo_redo", {"action": "undo"})["data"]
+    counts_undo = _extract_mesh_counts(undone)
+    assert counts_undo[2] < counts_before[2], f"undo did not reduce faces: {counts_undo} vs {counts_before}"
+
+    redone = sess.call("undo_redo", {"action": "redo"})["data"]
+    counts_redo = _extract_mesh_counts(redone)
+    assert counts_redo == counts_before, f"redo counts {counts_redo} != {counts_before}"
+    assert redone.get("revision") == rev_before + 2, f"unexpected redo revision: {redone}"
+
+    metrics = f"bin={bin_size}B vs json={json_size}B ({ratio:.2f}x) rev={rev_before} undo/redo exact"
+    return metrics, {
+        "binary_bytes": bin_size,
+        "compact_json_bytes": json_size,
+        "size_ratio": round(ratio, 4),
+        "revision_before": rev_before,
+        "revision_after_redo": redone.get("revision"),
+        "counts_before": list(counts_before),
+        "counts_after_undo": list(counts_undo),
+        "counts_after_redo": list(counts_redo),
+    }
+
+
+BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
+    ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
+    ("drilled_flange_bracket", bench_drilled_flange_bracket),
+    ("stepped_collar_solid", bench_stepped_collar_solid),
+    ("heatsink_fin_array", bench_heatsink_fin_array),
+    ("subdivided_organic_pod", bench_subdivided_organic_pod),
+    ("parallel_variant_trade_study", bench_parallel_variant_trade_study),
+    ("multipart_asset_assembly", bench_multipart_asset_assembly),
+    ("precision_f64_roundtrip", bench_precision_f64_roundtrip),
+    ("high_density_4096tri_spatial", bench_high_density_4096tri_spatial),
+    ("binary_checkpoint_persistence", bench_binary_checkpoint_persistence),
+]
+
+
+def run_single(
+    name: str,
+    fn: Callable[[BenchSession], tuple[str, dict[str, Any]]],
+    *,
+    binary: str,
+    preview_dir: Path | None,
+) -> tuple[BenchmarkResult, int]:
+    """Run one benchmark workflow in an isolated ``mesh-cli mcp --reference`` session."""
+    advertised_tools = 0
+    with tempfile.TemporaryDirectory(prefix=f"bench-{name}-") as tmp:
+        work_dir = Path(tmp)
+        started = time.perf_counter()
+        sess: BenchSession | None = None
+        try:
+            with McpClient(binary=binary, reference=True, timeout=60.0) as client:
+                sess = BenchSession(client, work_dir=work_dir, preview_dir=preview_dir)
+                advertised_tools = len(sess.tools)
+                metrics, details = fn(sess)
+                elapsed_ms = (time.perf_counter() - started) * 1000.0
+                return (
+                    BenchmarkResult(
+                        name=name,
+                        passed=True,
+                        latency_ms=elapsed_ms,
+                        tool_calls=sess.tool_calls,
+                        metrics=metrics,
+                        details=details,
+                    ),
+                    advertised_tools,
+                )
+        except (McpError, MissingToolError, AssertionError, Exception) as exc:
+            elapsed_ms = (time.perf_counter() - started) * 1000.0
+            calls = sess.tool_calls if sess is not None else 0
+            err_msg = " ".join(str(exc).split())
+            if len(err_msg) > 140:
+                err_msg = err_msg[:137] + "..."
+            return (
+                BenchmarkResult(
+                    name=name,
+                    passed=False,
+                    latency_ms=elapsed_ms,
+                    tool_calls=calls,
+                    metrics=f"ERROR: {err_msg}",
+                    error=str(exc),
+                ),
+                advertised_tools,
+            )
+
+
+def render_markdown_scorecard(
+    results: list[BenchmarkResult],
+    *,
+    binary: str,
+    advertised_tools: int,
+) -> str:
+    passed = sum(1 for r in results if r.passed)
+    total = len(results)
+    total_calls = sum(r.tool_calls for r in results)
+    total_ms = sum(r.latency_ms for r in results)
+    pass_rate = (100.0 * passed / total) if total else 0.0
+
+    lines = [
+        "# Agent Modeling Benchmark Scorecard",
+        "",
+        f"- **Binary**: `{binary}` (`mesh-cli mcp --reference`, {advertised_tools} MCP tools advertised)",
+        f"- **Pass Rate**: **{passed}/{total} ({pass_rate:.1f}%)**",
+        f"- **Total Tool Calls**: **{total_calls}**",
+        f"- **Total Time**: **{total_ms:.1f} ms** ({total_ms / 1000.0:.2f} s)",
+        "",
+        "| # | Workflow | Status | Latency (ms) | Tool Calls | Validity / Metrics |",
+        "|---:|---|---|---:|---:|---|",
+    ]
+    for idx, res in enumerate(results, start=1):
+        status = "PASS" if res.passed else "FAIL"
+        safe_metrics = res.metrics.replace("|", "\\|")
+        lines.append(
+            f"| {idx} | `{res.name}` | **{status}** | {res.latency_ms:.1f} | {res.tool_calls} | {safe_metrics} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run the 10-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+    )
+    parser.add_argument(
+        "--binary",
+        default=None,
+        help="Path to mesh-cli binary (defaults to geometry_kernel.find_binary()).",
+    )
+    parser.add_argument(
+        "--save-previews",
+        dest="save_previews",
+        default=None,
+        help="Optional directory to write PNG contact sheets and comparison grids.",
+    )
+    parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output instead of a Markdown table.",
+    )
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        help="Run only the specified workflow name(s); repeatable or comma-separated.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    binary = find_binary(args.binary)
+    preview_dir = Path(args.save_previews) if args.save_previews else None
+
+    selected_names: set[str] = set()
+    for entry in args.only:
+        for token in entry.split(","):
+            cleaned = token.strip()
+            if cleaned:
+                selected_names.add(cleaned)
+
+    known_names = {name for name, _ in BENCHMARKS}
+    unknown = sorted(selected_names - known_names)
+    if unknown:
+        print(
+            f"Unknown benchmark name(s): {', '.join(unknown)}. Valid names: {', '.join(n for n, _ in BENCHMARKS)}",
+            file=sys.stderr,
+        )
+        return 2
+
+    suite = [
+        (name, fn)
+        for name, fn in BENCHMARKS
+        if not selected_names or name in selected_names
+    ]
+
+    results: list[BenchmarkResult] = []
+    advertised_tools = 0
+    for name, fn in suite:
+        res, tool_count = run_single(name, fn, binary=binary, preview_dir=preview_dir)
+        advertised_tools = max(advertised_tools, tool_count)
+        results.append(res)
+
+    passed = sum(1 for r in results if r.passed)
+    total = len(results)
+    total_calls = sum(r.tool_calls for r in results)
+    total_ms = sum(r.latency_ms for r in results)
+
+    if args.as_json:
+        payload = {
+            "summary": {
+                "binary": binary,
+                "advertised_tools": advertised_tools,
+                "passed": passed,
+                "total": total,
+                "pass_rate": round((100.0 * passed / total) if total else 0.0, 2),
+                "total_tool_calls": total_calls,
+                "total_latency_ms": round(total_ms, 2),
+            },
+            "results": [
+                {
+                    "name": r.name,
+                    "passed": r.passed,
+                    "latency_ms": round(r.latency_ms, 2),
+                    "tool_calls": r.tool_calls,
+                    "metrics": r.metrics,
+                    "details": r.details,
+                    "error": r.error,
+                }
+                for r in results
+            ],
+        }
+        print(json.dumps(payload, indent=2))
+    else:
+        print(
+            render_markdown_scorecard(
+                results,
+                binary=binary,
+                advertised_tools=advertised_tools,
+            )
+        )
+
+    return 0 if passed == total else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

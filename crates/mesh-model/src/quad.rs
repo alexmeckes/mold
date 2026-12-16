@@ -191,16 +191,21 @@ pub(crate) fn triangles(
             "declared quad requires exactly four corners and no holes",
         ));
     }
-    let p = f
-        .vertices
-        .iter()
-        .map(|v| {
-            m.vertices
-                .get(v)
-                .copied()
-                .ok_or_else(|| invalid("missing quad vertex"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut p = [[0f32; 3]; 4];
+    for (slot, v) in p.iter_mut().zip(&f.vertices) {
+        *slot = m
+            .vertices
+            .get(v)
+            .copied()
+            .ok_or_else(|| invalid("missing quad vertex"))?;
+    }
+    triangles_from_positions(p, d)
+}
+
+pub(crate) fn triangles_from_positions(
+    p: [[f32; 3]; 4],
+    d: QuadDiagonal,
+) -> Result<Vec<[usize; 3]>, ModelError> {
     if p.iter().flatten().any(|x| !x.is_finite()) {
         return Err(invalid("nonfinite quad position"));
     }
@@ -240,10 +245,7 @@ pub(crate) fn triangles(
         1 => [2, 0],
         _ => [0, 1],
     };
-    let q = p
-        .iter()
-        .map(|p| [p[axes[0]], p[axes[1]]])
-        .collect::<Vec<_>>();
+    let q = p.map(|p| [p[axes[0]], p[axes[1]]]);
     let signs = ts
         .iter()
         .map(|t| orient(q[t[0]], q[t[1]], q[t[2]]))

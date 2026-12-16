@@ -100,6 +100,8 @@ from .transport import (
     Client,
     KernelError,
     MAX_REQUEST_BYTES,
+    McpClient,
+    McpError,
     Preview,
     RequestTimeout,
     find_binary,
