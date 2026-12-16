@@ -1,8 +1,0 @@
-{
-  "parent_commit": "d1073c8232b2fbf0f7272cbdd21f0aec640e6c0b",
-  "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --manifest-path artifacts/local/precise-surface-solids-parent-check/Cargo.toml --release -p mesh-model --test modeling_primitives partial_oblique_chamfers_preserve_metadata_and_reject_protected_edges --locked",
-  "parent_test_result": "same stale assertion fails",
-  "changed_file": "crates/mesh-model/tests/modeling_primitives.rs",
-  "geometry_implementation_changed": false,
-  "current_contract": "docs/rounded-edge-modeling.md#crease-policy"
-}

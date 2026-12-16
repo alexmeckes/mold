@@ -1,7 +1,0 @@
-{
-  "target/release/mesh-cli": "fedbd74362549e992b1bc7ce4e3ea91e75fb0894b17312e7cef45c02ccaa3db6",
-  "artifacts/finished-asset-editing/forearm-program.json": "f7720833ec10ac6f6eadbaf90c202a82b0377d1f45c564783603b4e2dd9c84f1",
-  "artifacts/finished-asset-editing/assembly.json": "edb9df61345ad66e8ff6cb9112ca98040efe350d6493e4c2a4c2da7e12a5187c",
-  "artifacts/finished-asset-editing/export-options.json": "0cb73cbb82af0c18ae165b6455c5484dad3f1246ae89d291402de3bcf8cc5302",
-  "artifacts/finished-asset-editing/verify.py": "f62059c4fbf43c04a7cc2aaa5dc24909145592703dc084aa4438adb4153f5ed0"
-}

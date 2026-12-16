@@ -1,5 +1,0 @@
-# Withheld native revision — c05
-
-Add a mounting flange around the original upper outlet. It occupies the rectangular envelope X=[-0.28,+0.28], Y=[-0.28,+0.28], Z=[1.12,1.20], fused to the existing vertical duct. Keep the outlet's original square air opening X/Y=[-0.16,+0.16] clear through the flange. Keep all other original outer duct surfaces and channel surfaces unchanged, including the horizontal mouth. The flange is part of the original editable duct model and one connected wall solid, with no buried joining faces. Do not replace or reconstruct the entire elbow.
-
-Use the same world frame, geometric tolerance, triangle limit and physical quality policy as the initial stage. You have 6 minutes including native reopen, retained-model edit, native save, second reopen/export and autonomous checks. Deliver `revised-native.*` and triangulated `revised.obj`; the export produced after the second reopen must pass independently. The supervisor must retain evidence of the original model being meaningfully edited and reopened.

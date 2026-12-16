@@ -1,3 +1,0 @@
-# Withheld native edit — c02
-
-Rotate only the section at Z=0.40 from 45 to 62 degrees about the same Z axis, retaining its rectangular dimensions and elevation. Keep all other sections and both caps unchanged. Preserve the same two physical triangular regions on each side panel using the stated corresponding corners; only the two spans adjacent to the edited section change. Reopen and meaningfully edit the original retained native model, preserve its identity and unaffected features, save revised native, then reopen and export revised.obj in a second fresh process. Original physical gates and limits apply. Budget 360 seconds including completion response.

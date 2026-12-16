@@ -1,6 +1,0 @@
-
-running 1 test
-test dimensional_profile_junction::tests::export_frozen_ideal_coarse_guides ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 56 filtered out; finished in 0.14s
-

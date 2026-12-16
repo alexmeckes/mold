@@ -1,9 +1,0 @@
-reference: constructing baseline
-reference: baseline passed
-reference: constructing changed
-reference: changed passed
-gpu: constructing baseline
-gpu: baseline passed
-gpu: constructing changed
-gpu: changed passed
-{"status": "passed", "output": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/courtyard-workflow-20261027-2"}

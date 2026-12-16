@@ -1,5 +1,0 @@
-# Withheld native revision — c04
-
-The art director wants broader upper coverage and a shallower boss. In the retained shield, move the four upper side silhouette corners at Z=0.82 and 1.08 from X=±0.45 to X=±0.55; the bottom point, lower corners at Z=0.24 and upper corners at Z=1.20 remain fixed. Apply the same updated silhouette to the outer back/rim and to the ridge/boss placement: ridge remains scale 0.86 and boss scale 0.26 about (0,0.65). Move only the boss plane from Y=-0.18 to -0.12. Keep back Y=0, rim Y=-0.04 and ridge Y=-0.08. Preserve the original shield's editable structure and connected facets; do not replace it with a new mesh.
-
-Use the same world frame, geometric tolerance, triangle limit and physical quality policy as the initial stage. You have 6 minutes including native reopen, retained-model edit, native save, second reopen/export and autonomous checks. Deliver `revised-native.*` and triangulated `revised.obj`; the export produced after the second reopen must pass independently. The supervisor must retain evidence of the original model being meaningfully edited and reopened.

@@ -1,8 +1,0 @@
-{
-  "status": "confirmed_up_to_date",
-  "exit_code": 0,
-  "attempts": 2,
-  "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-api-tuning-current-t_93uasz/mesh-cli",
-  "sha256": "3d208b4a28fc23d23685f34bc0ab31e9a294ab6d1af2f417aab6bd89733b8b0b",
-  "source_manifest_sha256": "7eead1600e98b72af91a6d5d9099aa6bc2bc9442d37e20dd03fcd48cddb23963"
-}

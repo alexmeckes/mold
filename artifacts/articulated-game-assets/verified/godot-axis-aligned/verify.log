@@ -1,9 +1,0 @@
-Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
-
-PHYSICS_DIAGNOSTIC2.0 ray (0.5, 10.0, -3.5) -> (0.5, -90.0, -3.499996) scene [X: (-0.0, 0.0, -1.0), Y: (-1.0, 0.0, 0.0), Z: (0.0, 1.0, 0.0), O: (0.5, 0.0, -3.5)] server [X: (-0.0, 0.0, -1.0), Y: (-1.0, 0.0, 0.0), Z: (0.0, 1.0, 0.0), O: (0.5, 0.0, -3.5)]
-ERROR: Physics ray mismatch t=2.0 got=<null> expected=tip_collision
-   at: push_error (core/variant/variant_utility.cpp:1023)
-   GDScript backtrace (most recent call first):
-       [0] fail (res://verify.gd:14)
-       [1] verify (res://verify.gd:117)
-{"animations":["open"],"checked_collider_bounds":5,"checked_frames":15,"checked_points":5,"checked_rays":5,"failures":["Physics ray mismatch t=2.0 got=<null> expected=tip_collision"],"godot_version":{"build":"official","hash":"5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88","hex":263936,"major":4,"minor":7,"patch":0,"status":"stable","string":"4.7-stable (official)","timestamp":0},"passed":false,"tolerance":0.0001}

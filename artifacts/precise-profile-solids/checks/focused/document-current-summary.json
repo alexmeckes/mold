@@ -1,9 +1,0 @@
-{
-  "command": [
-    "target/release/deps/mesh_document-73463064f6614305",
-    "precise::feature_tests"
-  ],
-  "exit_code": 0,
-  "test_binary_sha256": "c0c69d15f3569cdefeab2595e8e4cc3d4fc63627dd3d5c42b9e0ce17c1791836",
-  "build_provenance": "Current-source Cargo unit build recorded in core-tests-interrupted.log; assertion-correction test passed in that build."
-}

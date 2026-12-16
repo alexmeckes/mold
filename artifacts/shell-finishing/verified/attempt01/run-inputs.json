@@ -1,9 +1,0 @@
-{
-  "inputs": {
-    "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli": "88ccc7856be59f9923f2713dbbe0926442bcbbdbaf963e5684a3d57ab6f4fcf2",
-    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/shell-finishing/shoulder-program.json": "15ce4fabc6ce5d4ee00c8b96feca13e7e409bb4b05e4a2590f76ee15338a1105",
-    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/shell-finishing/assembly.json": "203862b95522a07495c159b5a694206c08fb1affed21426f517649abb543d209",
-    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/shell-finishing/export-options.json": "f78b947c5c3078bf7b115f5985ea3a24572fb1bd1c13fb74935f9546703ddbbd"
-  },
-  "source_open_shell": false
-}

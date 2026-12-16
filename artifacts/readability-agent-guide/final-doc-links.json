@@ -1,9 +1,0 @@
-{
-  "status": "passed",
-  "executor": "Python on root host CPU",
-  "local_link_count": 89,
-  "documents": {
-    "docs/verification-history.md": 75,
-    "artifacts/readability-agent-guide/README.md": 14
-  }
-}

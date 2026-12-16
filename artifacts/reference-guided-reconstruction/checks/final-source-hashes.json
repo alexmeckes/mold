@@ -1,7 +1,0 @@
-{
-  "scripts/prepare_precise_reconstruction.py": "dc6d6aeea28bcfe6d7914119bc1e28bc9952439b954038aa5a783c14bbe096ce",
-  "scripts/prepare_precise_influence.py": "65ea1533f260170be736207853f00162939d8d95ae1450069fb04ba37073603a",
-  "scripts/verify_precise_reconstruction.py": "49cdc2e52ab68c907793ad46b2f910920f062923c121358f78b9c06dbec37427",
-  "scripts/test_precise_reconstruction_authoring.py": "a1084a05218f2479240e86f3a44883e62be7daa03be72ec38997969d523cf70c",
-  "crates/mesh-model/examples/precise_reconstruction_probe.rs": "8d6dad8c2f6a63931037688f0dfe4ffe388d2fcf1cc5bd8c2f835f19d19f002b"
-}

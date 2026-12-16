@@ -1,1 +1,0 @@
-{"command": ["cargo", "test", "--locked", "--release", "-p", "mesh-model", "--lib", "rounded_detail", "--", "--nocapture"], "returncode": 0}

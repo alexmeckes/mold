@@ -1,9 +1,0 @@
-newmtl reference
-Kd 0.55 0.58 0.62
-d 0.4
-newmtl topology1
-Kd 0.95 0.25 0.12
-newmtl topology2
-Kd 0.12 0.6 0.95
-newmtl topology3
-Kd 0.8 0.15 0.45

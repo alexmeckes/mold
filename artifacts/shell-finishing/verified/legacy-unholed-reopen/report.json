@@ -1,7 +1,0 @@
-{
-  "status": "pass",
-  "scope": "legacy native document with unholed multi_sweep loads and inspects through final CLI",
-  "source": "artifacts/curved-surface-detailing/verified/shoulder-final/document.json",
-  "source_sha256": "a997983dc4970bf956eccd9ec28cb2b02965bc52de180c7cc3717c2950ae4d3f",
-  "cli_sha256": "8e75abc8285f1f794082fbd6edd2b1d20fabfe6ebf48f289446686668a4a5fd7"
-}

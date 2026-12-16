@@ -1,8 +1,0 @@
-{
-  "max_work": 128,
-  "wall_seconds": 600.0,
-  "poll_seconds": 1,
-  "native_load_and_conflict_response_seconds": 1800,
-  "quick_job_response_seconds": 60,
-  "cancellation": "cooperative; guards may complete after cancellation"
-}

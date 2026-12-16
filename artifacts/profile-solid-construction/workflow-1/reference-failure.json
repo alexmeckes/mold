@@ -1,4 +1,0 @@
-{
-  "mode": "reference",
-  "error": "({'counts': [80, 150, 72], 'components': 1, 'boundary_loops': 0, 'boundary_edges': 0, 'euler_characteristic': 0, 'projected_signed_area': 0.0, 'signed_volume': 171.6874958566494}, 171.6875)"
-}

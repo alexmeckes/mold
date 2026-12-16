@@ -1,5 +1,0 @@
-{
-  "status": "interrupted",
-  "reason": "Two unrelated long-running dimensional-junction/reconstruction tests remained. Precise profile tests completed; focused final acceptance run separately. No full model-suite pass claimed.",
-  "exit_code": -2
-}

@@ -1,7 +1,0 @@
-{
-  "status": "pass",
-  "part_buffers_identical": true,
-  "meshes_and_materials_identical": true,
-  "buffer_sha256": "3847e45be085726cd91ade0866b02561771cfe0d267cc577700f807b649f79c7",
-  "purpose": "Inspection only: explicit instance translation separates cover and fasteners."
-}

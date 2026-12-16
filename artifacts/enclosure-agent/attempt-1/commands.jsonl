@@ -1,8 +1,0 @@
-{"command":"capabilities"}
-{"command":"apply","request_id":"enclosure-1-box","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[4,3,2]}}}]}
-{"command":"apply","request_id":"enclosure-2-select-top","expected_revision":1,"commands":[{"command":"select_query","name":"top","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}}]}
-{"command":"resolve","name":"top"}
-{"command":"apply","request_id":"enclosure-3-inset","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"$top","operation":{"kind":"inset","distance":0.25},"output_prefix":"opening"}]}
-{"command":"inspect"}
-{"command":"apply","request_id":"enclosure-4-overdeep","expected_revision":3,"commands":[{"command":"apply_to_selection","name":"$opening.cap","operation":{"kind":"extrude","offset":[0,0,-3]},"output_prefix":"rejected"}]}
-{"command":"inspect"}

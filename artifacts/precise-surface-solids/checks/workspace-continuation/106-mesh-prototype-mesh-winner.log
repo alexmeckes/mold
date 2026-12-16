@@ -1,9 +1,0 @@
-    Finished `release` profile [optimized] target(s) in 0.05s
-     Running unittests src/bin/mesh-winner.rs (target/release/deps/mesh_winner-49a225bc868098e7)
-
-running 2 tests
-test tests::bounded ... ok
-test tests::distinct_and_interior ... ok
-
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
-

@@ -1,2 +1,0 @@
-enclosure {'vertices': 397, 'edges': 816, 'faces': 421, 'triangles': 790, 'components': 1, 'boundary_edges': 0, 'euler_characteristic': 2, 'signed_volume': 68.74703008242724}
-lid {'vertices': 227, 'edges': 397, 'faces': 168, 'triangles': 458, 'components': 1, 'boundary_edges': 0, 'euler_characteristic': -2, 'signed_volume': 31.78307215552585}

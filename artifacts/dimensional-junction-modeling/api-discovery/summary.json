@@ -1,9 +1,0 @@
-{
-  "binary_sha256": "54e90daaf3cc2aa0147cda9e354e6842921801ebdd6a8af0e5461a5eee577e01",
-  "requests": 4,
-  "all_ok": true,
-  "both_descriptions_match_final_source_contracts": true,
-  "all_three_api_schemas_present": true,
-  "full_schema_contracts_match_final_source": true,
-  "math_smoke": "row-example-comparison.json"
-}

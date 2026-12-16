@@ -1,4 +1,0 @@
-Executor: explicit CPU reference unit tests; pinned Rust 1.98.1.
-Initial cargo check -p mesh-cli --locked failed while export.rs was not yet written by parallel agent (E0583); after export file arrival it exposed E0004 missing main Request::PreciseExportGlb exhaustive arm, corrected.
-Initial cargo test -p mesh-document --locked precise::tests::rigid_placement -- --nocapture: placement recovery test passed (1 passed, 278 filtered) in 2.62s; command also builds integration binaries and should have used --lib. Final focused runs below use --lib.
-Original broad harness command terminated after unit passed and only zero-test integration harnesses remained, to release build lock. No integration coverage claimed.

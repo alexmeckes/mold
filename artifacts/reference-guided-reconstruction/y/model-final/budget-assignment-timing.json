@@ -1,8 +1,0 @@
-{
-  "policy_assignment": "during private probe run before any result",
-  "predeclared_before_private_start": false,
-  "first_budget_record_observed_elapsed_seconds": 756,
-  "wall_budget_seconds": 1800,
-  "matched_already_predeclared_cli_response_budget_seconds": 1800,
-  "no_geometry_or_control_change": true
-}

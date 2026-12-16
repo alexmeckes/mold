@@ -1,8 +1,0 @@
-    Finished `release` profile [optimized] target(s) in 0.05s
-     Running tests/winner_review.rs (target/release/deps/winner_review-dd28af63f4f6dfe6)
-
-running 1 test
-test cpu_gpu_share_selection_and_publication_policy ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
-

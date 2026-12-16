@@ -1,1 +1,0 @@
-{"command": ["cargo", "test", "--locked", "--release", "-p", "mesh-gpu", "--test", "precise_rounded_detailing", "--", "--nocapture"], "returncode": 0, "seconds": 5.837033033370972}

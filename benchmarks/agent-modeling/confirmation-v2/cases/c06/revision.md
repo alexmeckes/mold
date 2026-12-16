@@ -1,5 +1,0 @@
-# Withheld native revision — c06
-
-A larger service cart needs a wider and taller opening. Edit only the retained frame's interior doorway: move the vertical opening sides to X=±0.75, reaching Z=2.05, then use 0.10-by-0.10 top chamfers to the opening ceiling at Z=2.15 between X=±0.65. The opening remains open at the bottom and all the way through Y. Keep the full outside silhouette, Y depth, ground plane and frame placement unchanged. Thin the existing jambs/lintel by editing the original native model; do not replace the frame with a new mesh.
-
-Use the same world frame, geometric tolerance, triangle limit and physical quality policy as the initial stage. You have 6 minutes including native reopen, retained-model edit, native save, second reopen/export and autonomous checks. Deliver `revised-native.*` and triangulated `revised.obj`; the export produced after the second reopen must pass independently. The supervisor must retain evidence of the original model being meaningfully edited and reopened.

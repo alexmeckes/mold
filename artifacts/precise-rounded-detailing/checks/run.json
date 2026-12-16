@@ -1,8 +1,0 @@
-{
-  "base": "09947d072539ae28062d76c739334196a90a13ff",
-  "branch": "codex/precise-rounded-features",
-  "build_profile": "release",
-  "CARGO_PROFILE_RELEASE_LTO": "off",
-  "optimization": "paused",
-  "scope": "rounded precise modeling and independent acceptance"
-}

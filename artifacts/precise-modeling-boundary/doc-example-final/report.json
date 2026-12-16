@@ -1,7 +1,0 @@
-{
-  "status": "pass",
-  "executor": "explicit-reference",
-  "documented_requests": 4,
-  "faces": 6,
-  "binary_sha256": "b0df52176d04cd89ee7ad458334bb07e850d3de78945ebc309b1af473351ee80"
-}

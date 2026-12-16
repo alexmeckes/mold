@@ -1,9 +1,0 @@
-{
-  "actual": "ee5d949f15216e50aebba0cdfe98e6653a6a61ae7a986c639cb9c8103da4b40e",
-  "expected": "ee5d949f15216e50aebba0cdfe98e6653a6a61ae7a986c639cb9c8103da4b40e",
-  "exact_same_frozen_targets": true,
-  "samples": 2890,
-  "domains": 10,
-  "remeasured_motion": 0.005,
-  "removed_samples": 0
-}

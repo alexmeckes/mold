@@ -1,6 +1,0 @@
-{
-  "status": "passed",
-  "reviewer": "root",
-  "retained_files_verified": 41,
-  "method": "independent SHA256 and byte-count verification of retained and decompressed original bytes"
-}

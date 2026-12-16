@@ -1,9 +1,0 @@
-{"command":"capabilities"}
-{"command":"apply","request_id":"define","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"width":{"value":0.2,"min":0.05,"max":1}},"steps":[{"name":"block","action":{"kind":"box","size":[2,2,2]}},{"name":"skew","action":{"kind":"edit","target":{"source":{"kind":"output","step":"block","role":"vertices.created"},"entity_kind":"vertex","min_count":1,"max_count":4096},"operation":{"kind":"transform","matrix":[[1,0.3,0],[0,1,0],[0,0,1]],"offset":[0,0,0]}}},{"name":"finish","action":{"kind":"edit","target":{"source":{"kind":"face_edges","query":{"kind":"material","material":0}},"entity_kind":"edge","min_count":1,"max_count":4096},"operation":{"kind":"chamfer_network","width":{"parameter":"width","scale":1,"offset":0}}}}]}}]}
-{"command":"inspect"}
-{"command":"save","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/chamfer/document.json"}
-{"command":"load","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/chamfer/document.json","expected_revision":1}
-{"command":"inspect"}
-{"command":"save","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/chamfer/document.json"}
-{"command":"export_obj","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/chamfer/document.obj"}
-{"command":"view","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modeling-primitives/chamfer/document.html"}

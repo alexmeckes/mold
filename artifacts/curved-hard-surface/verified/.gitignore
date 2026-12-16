@@ -1,6 +1,0 @@
-# Isolated Godot import caches; assets and reports remain reviewable.
-**/.godot/
-**/*.uid
-
-# Intermediate preview; canonical accepted outputs live in helmet/.
-/preview/

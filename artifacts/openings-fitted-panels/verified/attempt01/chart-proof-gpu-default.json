@@ -1,7 +1,0 @@
-{
-  "retained_rail_faces": 6,
-  "generated_rail_faces": 12,
-  "retained_uv1_matches_independent_world_projection": true,
-  "generated_uv1_equals_explicit_uv0_chart": true,
-  "generated_colors_match_one_source_chart": true
-}
