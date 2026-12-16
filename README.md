@@ -78,11 +78,15 @@ coral cross-section `section_plane` cutaways, margin-routed semantic role callou
 sheets, and clay/normals/material shading), `explore_variants` (one-call parallel variant grids
 with flat `steps` and commit-ready tokens), `export_mesh` (including deduplicated `GEOMBIN1`
 binary checkpoints), and `kernel_raw` — plus 5 live session resources and optional
-`--live-preview PATH` auto-refreshing HTML viewport:
+`--live-preview PATH` auto-refreshing HTML viewport or `--live-port PORT` zero-dependency
+camera-preserving HTTP/SSE live WebGL server:
 
 ```sh
-target/release/mesh-cli mcp --reference --live-preview artifacts/local/live.html
+target/release/mesh-cli mcp --reference --live-port 8765
 ```
+
+See [docs/mcp-setup.md](docs/mcp-setup.md) or run `python scripts/install_mcp.py --live-port 8765`
+for Antigravity, Claude Desktop, Cursor, and VS Code configs.
 
 For Python workflows, install the packaged SDK (zero core third-party dependencies):
 
@@ -97,8 +101,8 @@ vocabulary and domain-pack index.
 
 `run` consumes one JSON request per line and returns one JSON response per line.
 `--reference` explicitly chooses CPU diagnostic execution. Without it, commands use
-GPU execution and require a compatible compute adapter. Retained GPU checks use
-**Apple M5 Pro / Metal**; other backends are not yet validated.
+GPU execution and require a compatible compute adapter. Retained GPU checks validate
+bit-exact CPU-reference parity on **Apple M5 Pro / Metal** and **Windows / NVIDIA GeForce RTX 3060 Ti / Vulkan**.
 
 For a demo with an editable checkpoint, OBJ, report and standalone HTML viewer,
 choose a fresh directory under ignored `artifacts/local/`:

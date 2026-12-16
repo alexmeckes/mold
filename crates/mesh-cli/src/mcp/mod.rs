@@ -1,4 +1,5 @@
-//! Native Rust MCP stdio JSON-RPC 2.0 server (`mesh-cli mcp [--reference] [--live-preview PATH]`).
+//! Native Rust MCP stdio JSON-RPC 2.0 server (`mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]`).
+pub(crate) mod live_server;
 pub(crate) mod modeling;
 pub(crate) mod render;
 pub(crate) mod resources;
@@ -242,24 +243,41 @@ fn temp_sibling_path(target: &Path, seq: u64) -> PathBuf {
 struct McpServer {
     session: Session,
     live_preview: Option<PathBuf>,
+    live_server: Option<live_server::LiveServer>,
     last_published_rev: Option<(String, u64)>,
     live_write_seq: u64,
 }
 
 impl McpServer {
-    fn new(reference: bool, live_preview: Option<PathBuf>) -> Result<Self> {
+    fn new(reference: bool, live_preview: Option<PathBuf>, live_port: Option<u16>) -> Result<Self> {
+        let session = Session::new(reference)?;
+        let live_server = match live_port {
+            Some(port) => {
+                let server = live_server::LiveServer::start(port)?;
+                let doc_id = session.active_document_id();
+                let rev = session.active_revision();
+                let backend = session.backend.backend_name();
+                let init_json = live_server::empty_snapshot_json(&doc_id, rev, backend);
+                server.set_initial(init_json, doc_id, rev, 0, 0);
+                eprintln!("mesh-cli mcp live viewport listening on {}", server.url());
+                Some(server)
+            }
+            None => None,
+        };
         Ok(Self {
-            session: Session::new(reference)?,
+            session,
             live_preview,
+            live_server,
             last_published_rev: None,
             live_write_seq: 0,
         })
     }
 
-    fn write_live_preview_atomic(&mut self, target: &Path) -> Result<bool> {
-        let Some(mesh) = live_preview_mesh(&self.session)? else {
-            return Ok(false);
-        };
+    fn live_url(&self) -> Option<String> {
+        self.live_server.as_ref().map(live_server::LiveServer::url)
+    }
+
+    fn write_live_preview_atomic(&mut self, mesh: &PolyMesh, target: &Path) -> Result<()> {
         if let Some(parent) = target.parent()
             && !parent.as_os_str().is_empty()
         {
@@ -274,7 +292,7 @@ impl McpServer {
 
         let write_result: Result<()> = (|| {
             inspect::write_mesh_view(
-                &mesh,
+                mesh,
                 &doc_id,
                 rev,
                 backend,
@@ -296,13 +314,13 @@ impl McpServer {
             let _ = std::fs::remove_file(&tmp_path);
             return Err(err);
         }
-        Ok(true)
+        Ok(())
     }
 
     fn maybe_publish_live_preview(&mut self) {
-        let Some(target) = self.live_preview.clone() else {
+        if self.live_preview.is_none() && self.live_server.is_none() {
             return;
-        };
+        }
         let rev_key = (
             self.session.active_document_id(),
             self.session.active_revision(),
@@ -310,17 +328,50 @@ impl McpServer {
         if self.last_published_rev.as_ref() == Some(&rev_key) {
             return;
         }
-        match self.write_live_preview_atomic(&target) {
-            Ok(true) => {
-                self.last_published_rev = Some(rev_key);
-            }
-            Ok(false) => {}
+        let mesh_opt = match live_preview_mesh(&self.session) {
+            Ok(mesh) => mesh,
             Err(err) => {
-                eprintln!(
-                    "mesh-cli live preview warning ({}): {err}",
-                    target.display()
-                );
+                eprintln!("mesh-cli live viewport warning: {err}");
+                return;
             }
+        };
+
+        let mut published = false;
+        if let Some(live_server) = &self.live_server {
+            let (doc_id, rev) = (&rev_key.0, rev_key.1);
+            let backend = self.session.backend.backend_name();
+            let snapshot_result = match mesh_opt.as_ref() {
+                Some(mesh) => live_server::build_snapshot_json(mesh, doc_id, rev, backend)
+                    .map(|json| (json, mesh.vertices.len(), mesh.faces.len())),
+                None => Ok((live_server::empty_snapshot_json(doc_id, rev, backend), 0, 0)),
+            };
+            match snapshot_result {
+                Ok((snapshot_json, vertices, faces)) => {
+                    live_server.publish(snapshot_json, doc_id.clone(), rev, vertices, faces);
+                    published = true;
+                }
+                Err(err) => {
+                    eprintln!("mesh-cli live viewport snapshot warning: {err}");
+                }
+            }
+        }
+
+        if let (Some(target), Some(mesh)) = (self.live_preview.clone(), mesh_opt.as_ref()) {
+            match self.write_live_preview_atomic(mesh, &target) {
+                Ok(()) => {
+                    published = true;
+                }
+                Err(err) => {
+                    eprintln!(
+                        "mesh-cli live preview warning ({}): {err}",
+                        target.display()
+                    );
+                }
+            }
+        }
+
+        if published {
+            self.last_published_rev = Some(rev_key);
         }
     }
 
@@ -339,6 +390,19 @@ impl McpServer {
         match req.method.as_str() {
             "initialize" => {
                 let version = negotiate_protocol_version(&req.params);
+                let mut server_info = json!({
+                    "name": "mesh-cli",
+                    "version": env!("CARGO_PKG_VERSION")
+                });
+                let mut instructions = String::from(
+                    "Stateful 3D geometry modeling kernel. Start with build_primitive or sketch_extrude, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit.",
+                );
+                if let Some(url) = self.live_url() {
+                    server_info["live_url"] = json!(url);
+                    instructions.push_str(&format!(
+                        " Live camera-preserving WebGL viewport active at {url}."
+                    ));
+                }
                 Some(rpc_result(
                     id,
                     json!({
@@ -347,11 +411,8 @@ impl McpServer {
                             "tools": { "listChanged": false },
                             "resources": { "subscribe": false, "listChanged": false }
                         },
-                        "serverInfo": {
-                            "name": "mesh-cli",
-                            "version": env!("CARGO_PKG_VERSION")
-                        },
-                        "instructions": "Stateful 3D geometry modeling kernel. Start with build_primitive or sketch_extrude, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit."
+                        "serverInfo": server_info,
+                        "instructions": instructions
                     }),
                 ))
             }
@@ -463,7 +524,8 @@ impl McpServer {
                         "Invalid params: resources/read requires string 'uri'",
                     ));
                 };
-                match resources::read(&mut self.session, uri) {
+                let live_url = self.live_url();
+                match resources::read(&mut self.session, uri, live_url.as_deref()) {
                     Ok(content) => Some(rpc_result(
                         id,
                         json!({
@@ -484,8 +546,12 @@ impl McpServer {
     }
 }
 
-pub(crate) fn run(reference: bool, live_preview: Option<PathBuf>) -> Result<()> {
-    let mut server = Box::new(McpServer::new(reference, live_preview)?);
+pub(crate) fn run(
+    reference: bool,
+    live_preview: Option<PathBuf>,
+    live_port: Option<u16>,
+) -> Result<()> {
+    let mut server = Box::new(McpServer::new(reference, live_preview, live_port)?);
     let stdin = io::stdin();
     let mut input = stdin.lock();
     let stdout = io::stdout();
@@ -534,7 +600,7 @@ mod tests {
         ));
         let _ = std::fs::remove_file(&path);
 
-        let mut server = McpServer::new(true, Some(path.clone())).expect("mcp server");
+        let mut server = McpServer::new(true, Some(path.clone()), None).expect("mcp server");
         let req = JsonRpcRequest {
             jsonrpc: Some("2.0".into()),
             id: Some(json!(1)),

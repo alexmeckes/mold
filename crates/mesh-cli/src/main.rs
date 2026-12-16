@@ -1468,7 +1468,7 @@ fn demo(out: &Path, reference: bool) -> Result<Value> {
     Ok(report)
 }
 fn usage() -> &'static str {
-    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH]\n       mesh-cli demo --out DIRECTORY [--reference]"
+    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli demo --out DIRECTORY [--reference]"
 }
 const HELP: &str = "\
 Mesh modeling kernel
@@ -1476,8 +1476,8 @@ Mesh modeling kernel
 Run an ordinary JSONL session or MCP server:
   mesh-cli verify-export              Read one bounded artifact-check JSON request (CPU)
   mesh-cli run [--reference]           Read one request per line on stdin
-  mesh-cli mcp [--reference] [--live-preview PATH]
-                                       Run MCP stdio JSON-RPC 2.0 server (optional live HTML viewport)
+  mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]
+                                       Run MCP stdio JSON-RPC 2.0 server (optional live HTML / HTTP+SSE viewport)
   mesh-cli demo --out DIR [--reference]
   GPU is the default. --reference selects the CPU reference executor.
 
@@ -1523,6 +1523,7 @@ fn entry() -> Result<()> {
     let mut reference = false;
     let mut out = None;
     let mut live_preview = None;
+    let mut live_port = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--reference" if !reference => reference = true,
@@ -1530,13 +1531,21 @@ fn entry() -> Result<()> {
             "--live-preview" if live_preview.is_none() => {
                 live_preview = Some(PathBuf::from(args.next().ok_or(usage())?))
             }
+            "--live-port" if live_port.is_none() => {
+                let raw = args.next().ok_or(usage())?;
+                live_port = Some(raw.parse::<u16>().map_err(|_| usage())?);
+            }
             _ => return Err(usage().into()),
         }
     }
     match command.as_str() {
-        "run" if out.is_none() && live_preview.is_none() => run_with_stack(move || run(reference)),
-        "mcp" if out.is_none() => run_with_stack(move || mcp::run(reference, live_preview)),
-        "demo" if live_preview.is_none() => {
+        "run" if out.is_none() && live_preview.is_none() && live_port.is_none() => {
+            run_with_stack(move || run(reference))
+        }
+        "mcp" if out.is_none() => {
+            run_with_stack(move || mcp::run(reference, live_preview, live_port))
+        }
+        "demo" if live_preview.is_none() && live_port.is_none() => {
             let out = out.ok_or(usage())?;
             println!("{}", serde_json::to_string_pretty(&demo(&out, reference)?)?);
             Ok(())

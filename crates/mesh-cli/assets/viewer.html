@@ -4,6 +4,10 @@
 <style>
 :root{color-scheme:dark;font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#dce2e8;background:#14181e;--panel:#1c2128;--border:#343b45;--muted:#a5aeb9;--accent:#a9c8e3}*{box-sizing:border-box}body{margin:0}header{height:64px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid var(--border);background:#1a1f26}header strong{font-size:16px;letter-spacing:-.02em;font-weight:650}header>span{color:var(--muted);font-size:12px}main{display:grid;grid-template-columns:minmax(0,1fr) 296px;height:calc(100dvh - 64px);min-height:420px}.workspace{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr)}.toolbar{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px 20px;background:#1a1f26;border-bottom:1px solid var(--border)}.control-group{display:flex;align-items:center;gap:7px}.control-label{font-size:11px;font-weight:600;color:var(--muted)}.camera-buttons{display:flex;gap:4px}.stage{position:relative;min-height:0;overflow:hidden;background:#14181e}canvas{width:100%;height:100%;display:block;touch-action:none}aside{padding:0 20px;border-left:1px solid var(--border);background:var(--panel);overflow:auto;scrollbar-width:thin}.panel-section{padding:22px 0;border-bottom:1px solid var(--border)}.panel-section:last-child{border-bottom:0}h2{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:0 0 16px}dl{display:grid;grid-template-columns:1fr auto;gap:9px 12px;margin:0}dt{color:var(--muted);font-size:12px}dd{margin:0;font-size:12px;font-variant-numeric:tabular-nums;color:#ecf0f4}button,select{font:inherit;font-size:12px;border:1px solid #414a57;border-radius:5px;background:#252c35;color:#e0e6ed;min-height:34px;padding:6px 10px}button{cursor:pointer}button:hover,select:hover{background:#323c48;border-color:#667689}button:active{background:#3b4a5b}button[aria-pressed="true"]{color:#eaf4ff;border-color:#7896b2;background:#34485c}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid #badbfa;outline-offset:3px}select{cursor:pointer;padding-right:24px}.toggle{display:flex;align-items:center;gap:7px;min-height:34px;font-size:12px;cursor:pointer;white-space:nowrap}.toggle input{accent-color:#a9c8e3;width:14px;height:14px;margin:0}.hint{position:absolute;bottom:18px;left:20px;right:20px;color:#a5aeb9;pointer-events:none;font-size:11px;text-shadow:0 1px 3px #000}.secondary{background:transparent;color:#c0c9d3;margin-top:12px}.badge{font:11px ui-monospace,SFMono-Regular,monospace;border:1px solid #465566;background:#252e39;color:#bed0e1;border-radius:4px;padding:4px 8px;margin-left:auto;white-space:nowrap}pre{font:11px/1.7 ui-monospace,SFMono-Regular,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#14181e;border:1px solid var(--border);border-radius:5px;margin:0}p{font-size:12px;line-height:1.7;color:var(--muted);margin:0 0 10px}p:last-child{margin-bottom:0}#error:empty{display:none}#error{color:#ffb5a5;white-space:pre-wrap;font-size:12px;padding-top:16px}#backend{color:#dce2e8;overflow-wrap:anywhere}@media(max-width:1000px){.toolbar{gap:10px 18px;padding:10px 14px}main{grid-template-columns:minmax(0,1fr) 260px}.control-group{gap:6px}}@media(max-width:700px){header{padding:0 16px;gap:12px}header>span:not(.badge){display:none}main{grid-template-columns:1fr;height:auto;min-height:0}.workspace{height:70dvh;min-height:400px}.toolbar{gap:8px 16px}.control-label{font-size:10px}.camera-buttons{gap:3px}button,select{min-height:36px}aside{border-left:0;border-top:1px solid var(--border);overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;padding:0 16px}.panel-section:last-child{grid-column:1/-1}.hint{left:16px;bottom:12px;font-size:10px}}@media(max-width:420px){aside{display:block}.toolbar{gap:8px 12px}.control-label{display:none}.hint{max-width:230px}}
 button:disabled{opacity:.45;cursor:default}
+.live-pill{position:absolute;top:14px;right:16px;z-index:20;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid #465566;background:rgba(20,24,30,.9);color:#e6edf5;font:600 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;box-shadow:0 4px 16px rgba(0,0,0,.4);backdrop-filter:blur(6px);pointer-events:none}
+.live-dot{width:8px;height:8px;border-radius:50%;background:#46d984;box-shadow:0 0 0 0 rgba(70,217,132,.65);animation:livePulse 2s ease-out infinite}
+.live-pill[data-state="reconnecting"] .live-dot{background:#f0a848;box-shadow:none;animation:none}
+@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(70,217,132,.65)}70%{box-shadow:0 0 0 7px rgba(70,217,132,0)}100%{box-shadow:0 0 0 0 rgba(70,217,132,0)}}
 </style>
 <header><strong>Mesh kernel</strong><span>Geometry inspection</span><span class="badge" id="revision"></span></header>
 <main>
@@ -18,35 +22,39 @@ button:disabled{opacity:.45;cursor:default}
 <aside aria-label="Mesh inspector">
 <div class="panel-section"><h2>Snapshot</h2><dl id="stats"></dl></div>
 <div class="panel-section"><h2>Selected face</h2><div id="selection" aria-live="polite"><p>Select a face in the viewport. References include the document and revision.</p></div><button type="button" class="secondary" id="focus" disabled>Frame selection</button> <button type="button" class="secondary" id="clear">Clear selection</button></div>
-<div class="panel-section"><h2>Execution</h2><p id="backend"></p><p>This is an immutable snapshot. Edits run through the headless command interface.</p><div id="error" role="alert"></div></div>
+<div class="panel-section"><h2>Execution</h2><p id="backend"></p><p id="execution-note">This is an immutable snapshot. Edits run through the headless command interface.</p><div id="error" role="alert"></div></div>
 </aside>
 </main>
 <script type="application/json" id="mesh-data">__MESH_SNAPSHOT__</script>
 <script>
 'use strict';
-const snapshot=JSON.parse(document.getElementById('mesh-data').textContent);
-// Compact exports index bit-identical authored normals. Reuse the index rows
-// as corner rows, giving each corner its own vector just as JSON.parse does.
-if (snapshot.corner_normals?.indices) {
-    const {values, indices} = snapshot.corner_normals;
-    for (const row of indices) {
-        for (let k = 0; k < row.length; k++) row[k] = values[row[k]].slice();
+function normalizeSnapshot(raw) {
+    // Compact exports index bit-identical authored normals. Reuse the index rows
+    // as corner rows, giving each corner its own vector just as JSON.parse does.
+    if (raw.corner_normals?.indices) {
+        const {values, indices} = raw.corner_normals;
+        for (const row of indices) {
+            for (let k = 0; k < row.length; k++) row[k] = values[row[k]].slice();
+        }
+        raw.corner_normals = indices;
     }
-    snapshot.corner_normals = indices;
+    return raw;
 }
+const initialSnapshot = normalizeSnapshot(JSON.parse(document.getElementById('mesh-data').textContent));
 const canvas=document.getElementById('viewport'),gl=canvas.getContext('webgl2',{antialias:true});
 function fail(message){document.getElementById('error').textContent=message;throw new Error(message)}
 if(!gl)fail('WebGL 2 is unavailable in this browser. The saved mesh data remains embedded in this file.');
-const worldPositions=snapshot.positions,triangles=snapshot.triangles,faceIds=snapshot.triangle_faces;
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>mul(a,1/(Math.hypot(...a)||1));
-let low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];for(const p of worldPositions)for(let k=0;k<3;k++){low[k]=Math.min(low[k],p[k]);high[k]=Math.max(high[k],p[k])}if(!worldPositions.length){low=[-1,-1,-1];high=[1,1,1]}
-const origin=mul(add(low,high),.5),worldRadius=Math.hypot(...sub(high,low))*.5||1,positions=worldPositions.map(p=>mul(sub(p,origin),1/worldRadius));
+let snapshot = initialSnapshot;
+let worldPositions = [], triangles = [], faceIds = [];
+let origin = [0, 0, 0], worldRadius = 1, positions = [];
 let center = [0, 0, 0];
 const radius = 1;
 let framingPoints = positions, framingRadius = radius;
 const halfFov = Math.PI / 8;
 let yaw = -.9, pitch = .55, distance = 3, selected = null;
 let fitted = true;
+let hasCamera = false;
 // Fit actual projected points once per preset/aspect, leaving 12% framing room.
 // Orbit keeps the fitted distance instead of scanning every vertex per frame.
 let fitCache = null;
@@ -196,37 +204,17 @@ function buffer(data, name, size = 3, usage = gl.STATIC_DRAW) {
     gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
     return handle;
 }
-const vertexCount = triangles.length * 3;
+const uvLocation = gl.getAttribLocation(program, 'uv');
+const wireColorLocation = gl.getAttribLocation(program, 'color');
 const triVAO = gl.createVertexArray();
-gl.bindVertexArray(triVAO);
-// UVs are optional on older snapshots. Never substitute a generated projection.
-const hasUVs = Array.isArray(snapshot.corner_uvs) && snapshot.corner_uvs.length === triangles.length
-    && triangles.length > 0 && snapshot.corner_uvs.every(t => Array.isArray(t) && t.length === 3
-        && t.every(uv => Array.isArray(uv) && uv.length === 2 && uv.every(Number.isFinite)));
-{
-    const coordinates = new Float32Array(vertexCount * 3);
-    const shadingNormals = new Float32Array(vertexCount * 3);
-    const uvs = hasUVs ? new Float32Array(vertexCount * 2) : null;
-    for (let i = 0; i < triangles.length; i++) {
-        for (let k = 0; k < 3; k++) {
-            const corner = i * 3 + k;
-            coordinates.set(positions[triangles[i][k]], corner * 3);
-            shadingNormals.set(snapshot.corner_normals[i][k], corner * 3);
-            if (uvs) uvs.set(snapshot.corner_uvs[i][k], corner * 2);
-        }
-    }
-    buffer(coordinates, 'position');
-    buffer(shadingNormals, 'normal');
-    if (uvs) buffer(uvs, 'uv', 2);
-}
-const colorData = new Float32Array(vertexCount * 3);
-const materialData = new Float32Array(vertexCount * 3);
-const colors = buffer(colorData.byteLength, 'color', 3, gl.DYNAMIC_DRAW);
-const materialBuffer = buffer(materialData.byteLength, 'materialResponse', 3, gl.DYNAMIC_DRAW);
-const materialByFace = new Map(snapshot.faces.map(face => [face.id, face.material]));
-const triangleTextureKeys = faceIds.map(id =>
-    snapshot.viewer?.material_properties?.[materialByFace.get(id)]?.base_color_texture);
-let textureRuns = [];
+const wireVAO = gl.createVertexArray();
+const pointVAO = gl.createVertexArray();
+let triBuffers = [], wireBuffers = [], pointBuffers = [];
+let vertexCount = 0, edgeVertexCount = 0, pointCount = 0;
+let hasUVs = false;
+let colorData = new Float32Array(0), materialData = new Float32Array(0);
+let colors = null, materialBuffer = null;
+let materialByFace = new Map(), triangleTextureKeys = [], textureRuns = [];
 function refreshTextureRuns() {
     textureRuns = [];
     for (let i = 0; i < triangles.length; i++) {
@@ -253,68 +241,9 @@ gl.bindTexture(gl.TEXTURE_2D, checkerTexture);
 gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, 64, 64, 0, gl.RGBA, gl.UNSIGNED_BYTE, checkerPixels);
 configureTexture(checkerTexture);
 const loadedTextures = new Map();
-// Only referenced embedded PNGs are decoded. External URLs never trigger requests.
-const textureKeys = new Set(triangleTextureKeys.filter(key => typeof key === 'string'));
-refreshTextureRuns();
-if (hasUVs) for (const key of textureKeys) {
-    const source = snapshot.viewer?.textures?.[key];
-    if (typeof source !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=\r\n]+$/.test(source)) continue;
-    const image = new Image();
-    image.onload = () => {
-        const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-        if (!image.width || !image.height || image.width > limit || image.height > limit) return;
-        const texture = gl.createTexture();
-        try {
-            gl.activeTexture(gl.TEXTURE1);
-            gl.bindTexture(gl.TEXTURE_2D, texture);
-            // glTF (0,0) addresses the source image's top-left texel.
-            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-            gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
-            configureTexture(texture);
-            loadedTextures.set(key, texture);
-            refreshTextureRuns();
-            colorize();
-            draw();
-        } catch (_) { gl.deleteTexture(texture); }
-    };
-    image.onerror = () => {}; // Malformed embedded images retain the factor-only material.
-    image.src = source;
-}
-const wireVAO = gl.createVertexArray();
-gl.bindVertexArray(wireVAO);
-const edgeVertexCount = snapshot.edges.length * 2;
-const wireColorLocation = gl.getAttribLocation(program, 'color');
-{
-    const endpoints = new Float32Array(edgeVertexCount * 3);
-    for (let i = 0; i < snapshot.edges.length; i++) {
-        const [a, b] = snapshot.edges[i];
-        endpoints.set(positions[a], i * 6);
-        endpoints.set(positions[b], i * 6 + 3);
-    }
-    buffer(endpoints, 'position');
-}
-const overlayGroups = snapshot.overlay?.groups || [], overlayFaces = new Map();
-const pointVAO = gl.createVertexArray();
-gl.bindVertexArray(pointVAO);
-const pointCount = overlayGroups.reduce((count, group) => count + group.points.length, 0);
-{
-    const coords = new Float32Array(pointCount * 3), pointColors = new Float32Array(pointCount * 3);
-    let offset = 0;
-    for (const group of overlayGroups) {
-        for (const id of group.faces) overlayFaces.set(id, group.color);
-        for (const point of group.points) {
-            coords.set(mul(sub(point, origin), 1 / worldRadius), offset);
-            pointColors.set(group.color, offset);
-            offset += 3;
-        }
-    }
-    if (pointCount) {
-        buffer(coords, 'position');
-        buffer(pointColors, 'color');
-    }
-}
-const facesById = new Map(snapshot.faces.map(face => [face.id, face]));
+let snapshotGen = 0;
+let overlayGroups = [], overlayFaces = new Map();
+let facesById = new Map();
 // glTF factors are linear; palette and annotation colors are display sRGB.
 const linearRGB = c => c.slice(0, 3).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
 function isSelectedFace(id) {
@@ -358,29 +287,18 @@ function focusSelection() {
 }
 // Keep triangle order unchanged: picking, texture runs and all vertex attributes
 // share this order. Selection edits visit only the old and new selection domains.
-const selectionTriangles = new Map();
+let selectionTriangles = new Map();
 function selectionKey(id) {
     const face = facesById.get(id);
     return snapshot.viewer?.selection_mode === 'assembly' && face?.instance != null
         ? face.instance : face;
-}
-for (let i = 0; i < triangles.length; i++) {
-    const id = faceIds[i];
-    const key = selectionKey(id);
-    if (!selectionTriangles.has(key)) selectionTriangles.set(key, []);
-    selectionTriangles.get(key).push(i);
 }
 let appearanceMode = null, appearanceSelection = null, appearanceTextures = -1;
 const palette = [[.55,.70,.72], [.71,.74,.79], [.79,.57,.35], [.58,.71,.49]];
 const selectionColor = linearRGB([1, .64, .22]);
 const clayColor = linearRGB([.68, .70, .72]);
 const selectedAppearance = new Float32Array([...selectionColor, 0, .7, 1]);
-const overlayAppearances = new Map();
-for (const color of overlayFaces.values()) {
-    if (!overlayAppearances.has(color)) {
-        overlayAppearances.set(color, new Float32Array([...linearRGB(color), 0, .7, 1]));
-    }
-}
+let overlayAppearances = new Map();
 // Each selection domain is already in triangle order. Merge its two sorted
 // lists directly rather than allocating and sorting a triangle-sized Set.
 function* changedSelectionTriangles(previous, chosen) {
@@ -393,7 +311,7 @@ function* changedSelectionTriangles(previous, chosen) {
     }
 }
 function uploadAppearance(buffer, data, ranges) {
-    if (!ranges.length) return;
+    if (!ranges.length || !buffer || vertexCount === 0) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     // Fragmented assembly selections must not turn into thousands of GL calls.
     if (ranges.length > 32) ranges = [[ranges[0][0], ranges[ranges.length - 1][1]]];
@@ -513,8 +431,10 @@ function updateShadow(eye, right, up) {
     gl.disable(gl.CULL_FACE); // Open sheets and thin details still cast.
     gl.useProgram(shadowProgram);
     gl.uniformMatrix4fv(lightMatrixUniform, false, lightMatrix);
-    gl.bindVertexArray(triVAO);
-    gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+    if (vertexCount > 0) {
+        gl.bindVertexArray(triVAO);
+        gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 let drawnWidth, drawnHeight, drawnScale;
@@ -564,28 +484,30 @@ function draw() {
     gl.uniform3fv(uniforms.cameraUp, u);
     gl.uniform1i(uniforms.normalMode, mode === 'normals' ? 1 : 0);
     gl.uniform1i(uniforms.lines, 0);
-    gl.bindVertexArray(triVAO);
-    gl.enable(gl.POLYGON_OFFSET_FILL);
-    gl.polygonOffset(1, 1);
-    gl.uniform1i(uniforms.baseTexture, 1);
-    gl.uniform1i(uniforms.uvMode, mode === 'uv' && hasUVs ? 1 : 0);
-    gl.activeTexture(gl.TEXTURE1);
-    if (mode === 'material' && hasUVs && loadedTextures.size) {
-        // Preserve source triangle order, including equal-depth coplanar faces.
-        // Scalar material factors remain vertex attributes, so adjacent triangles
-        // sharing a texture binding can use a single draw across materials.
-        for (const run of textureRuns) {
-            gl.bindTexture(gl.TEXTURE_2D, run.texture || checkerTexture);
-            gl.uniform1i(uniforms.textured, run.texture ? 1 : 0);
-            gl.drawArrays(gl.TRIANGLES, run.first, run.count);
+    if (vertexCount > 0) {
+        gl.bindVertexArray(triVAO);
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(1, 1);
+        gl.uniform1i(uniforms.baseTexture, 1);
+        gl.uniform1i(uniforms.uvMode, mode === 'uv' && hasUVs ? 1 : 0);
+        gl.activeTexture(gl.TEXTURE1);
+        if (mode === 'material' && hasUVs && loadedTextures.size) {
+            // Preserve source triangle order, including equal-depth coplanar faces.
+            // Scalar material factors remain vertex attributes, so adjacent triangles
+            // sharing a texture binding can use a single draw across materials.
+            for (const run of textureRuns) {
+                gl.bindTexture(gl.TEXTURE_2D, run.texture || checkerTexture);
+                gl.uniform1i(uniforms.textured, run.texture ? 1 : 0);
+                gl.drawArrays(gl.TRIANGLES, run.first, run.count);
+            }
+        } else {
+            gl.bindTexture(gl.TEXTURE_2D, checkerTexture);
+            gl.uniform1i(uniforms.textured, 0);
+            gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
         }
-    } else {
-        gl.bindTexture(gl.TEXTURE_2D, checkerTexture);
-        gl.uniform1i(uniforms.textured, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
     }
-    gl.disable(gl.POLYGON_OFFSET_FILL);
-    if (document.getElementById('wire').checked) {
+    if (edgeVertexCount > 0 && document.getElementById('wire').checked) {
         gl.uniform1i(uniforms.lines, 1);
         gl.bindVertexArray(wireVAO);
         // All logical edges use the same unlit color.
@@ -732,23 +654,305 @@ if (focusButton) {
 }
 document.getElementById('clear').onclick = () => select(null);
 document.getElementById('wire').onchange = draw;
-if (typeof snapshot.viewer?.wireframe === 'boolean') document.getElementById('wire').checked = snapshot.viewer.wireframe;
-if (snapshot.viewer?.selection_mode === 'assembly') {
-    const heading = [...document.querySelectorAll('h2')].find(h => h.textContent === 'Selected face');
-    if (heading) heading.textContent = 'Selected part';
-    const panel = document.getElementById('selection');
-    const hint = document.createElement('p');
-    hint.textContent = 'Select a part in the viewport. Labels identify assembly instances.';
-    panel.replaceChildren(hint);
-    canvas.setAttribute('aria-label', 'Interactive 3D assembly; drag to orbit, scroll to zoom, click to inspect a part');
-}
 const surfaceMode = document.getElementById('surface-mode');
 const uvOption = surfaceMode?.querySelector('option[value="uv"]');
-if (uvOption && !hasUVs) {
-    uvOption.disabled = true;
-    uvOption.title = 'This snapshot has no complete authored corner UVs.';
-    if (surfaceMode.value === 'uv') surfaceMode.value = 'material';
-}
 if (surfaceMode) surfaceMode.onchange = () => { colorize(); draw(); };
-document.getElementById('revision').textContent=` ${snapshot.overlay ? "Private candidate · base" : "Revision"} ${snapshot.revision}`;document.getElementById('backend').textContent=snapshot.backend||'Recorded snapshot';for(const [k,v] of Object.entries({Vertices:positions.length,'Logical faces':snapshot.faces.length,Triangles:triangles.length,Edges:snapshot.edge_count})){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;document.getElementById('stats').append(dt,dd)}for(const group of overlayGroups){const p=document.createElement('p');p.textContent=group.label;p.style.color=`rgb(${group.color.map(v=>Math.round(v*255)).join(',')})`;document.querySelector('aside').append(p)}colorize();new ResizeObserver(drawOnResize).observe(canvas);draw();window.meshViewer={snapshot,select,draw,focusSelection,frameScene};
+
+let livePill = null, livePillText = null, liveState = 'live';
+function updateLivePill(state = liveState) {
+    liveState = state;
+    if (!livePill || !livePillText) return;
+    livePill.dataset.state = state;
+    const prefix = state === 'reconnecting' ? 'RECONNECTING' : 'LIVE';
+    livePillText.textContent = `${prefix} · rev ${snapshot.revision} · ${positions.length}V/${snapshot.faces.length}F`;
+}
+
+function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
+    const gen = ++snapshotGen;
+    snapshot = normalizeSnapshot(nextSnapshot);
+    worldPositions = snapshot.positions || [];
+    triangles = snapshot.triangles || [];
+    faceIds = snapshot.triangle_faces || [];
+    let low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (const p of worldPositions) for (let k = 0; k < 3; k++) {
+        low[k] = Math.min(low[k], p[k]);
+        high[k] = Math.max(high[k], p[k]);
+    }
+    if (!worldPositions.length) { low = [-1, -1, -1]; high = [1, 1, 1]; }
+    origin = mul(add(low, high), .5);
+    worldRadius = Math.hypot(...sub(high, low)) * .5 || 1;
+    positions = worldPositions.map(p => mul(sub(p, origin), 1 / worldRadius));
+
+    for (const b of triBuffers) gl.deleteBuffer(b);
+    triBuffers = [];
+    vertexCount = triangles.length * 3;
+    gl.bindVertexArray(triVAO);
+    // UVs are optional on older snapshots. Never substitute a generated projection.
+    hasUVs = Array.isArray(snapshot.corner_uvs) && snapshot.corner_uvs.length === triangles.length
+        && triangles.length > 0 && snapshot.corner_uvs.every(t => Array.isArray(t) && t.length === 3
+            && t.every(uv => Array.isArray(uv) && uv.length === 2 && uv.every(Number.isFinite)));
+    {
+        const coordinates = new Float32Array(vertexCount * 3);
+        const shadingNormals = new Float32Array(vertexCount * 3);
+        const uvs = hasUVs ? new Float32Array(vertexCount * 2) : null;
+        for (let i = 0; i < triangles.length; i++) {
+            for (let k = 0; k < 3; k++) {
+                const corner = i * 3 + k;
+                coordinates.set(positions[triangles[i][k]], corner * 3);
+                shadingNormals.set(snapshot.corner_normals[i][k], corner * 3);
+                if (uvs) uvs.set(snapshot.corner_uvs[i][k], corner * 2);
+            }
+        }
+        triBuffers.push(buffer(coordinates, 'position'));
+        triBuffers.push(buffer(shadingNormals, 'normal'));
+        if (uvs) triBuffers.push(buffer(uvs, 'uv', 2));
+        else if (uvLocation >= 0) gl.disableVertexAttribArray(uvLocation);
+    }
+    colorData = new Float32Array(vertexCount * 3);
+    materialData = new Float32Array(vertexCount * 3);
+    colors = buffer(colorData.byteLength, 'color', 3, gl.DYNAMIC_DRAW);
+    materialBuffer = buffer(materialData.byteLength, 'materialResponse', 3, gl.DYNAMIC_DRAW);
+    triBuffers.push(colors, materialBuffer);
+
+    for (const texture of loadedTextures.values()) gl.deleteTexture(texture);
+    loadedTextures.clear();
+    materialByFace = new Map(snapshot.faces.map(face => [face.id, face.material]));
+    triangleTextureKeys = faceIds.map(id =>
+        snapshot.viewer?.material_properties?.[materialByFace.get(id)]?.base_color_texture);
+    const textureKeys = new Set(triangleTextureKeys.filter(key => typeof key === 'string'));
+    refreshTextureRuns();
+    // Only referenced embedded PNGs are decoded. External URLs never trigger requests.
+    if (hasUVs) for (const key of textureKeys) {
+        const source = snapshot.viewer?.textures?.[key];
+        if (typeof source !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=\r\n]+$/.test(source)) continue;
+        const image = new Image();
+        image.onload = () => {
+            if (gen !== snapshotGen) return;
+            const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+            if (!image.width || !image.height || image.width > limit || image.height > limit) return;
+            const texture = gl.createTexture();
+            try {
+                gl.activeTexture(gl.TEXTURE1);
+                gl.bindTexture(gl.TEXTURE_2D, texture);
+                // glTF (0,0) addresses the source image's top-left texel.
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+                gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+                configureTexture(texture);
+                loadedTextures.set(key, texture);
+                refreshTextureRuns();
+                colorize();
+                draw();
+            } catch (_) { gl.deleteTexture(texture); }
+        };
+        image.onerror = () => {}; // Malformed embedded images retain the factor-only material.
+        image.src = source;
+    }
+
+    for (const b of wireBuffers) gl.deleteBuffer(b);
+    wireBuffers = [];
+    gl.bindVertexArray(wireVAO);
+    edgeVertexCount = (snapshot.edges || []).length * 2;
+    {
+        const endpoints = new Float32Array(edgeVertexCount * 3);
+        for (let i = 0; i < (snapshot.edges || []).length; i++) {
+            const [a, b] = snapshot.edges[i];
+            endpoints.set(positions[a], i * 6);
+            endpoints.set(positions[b], i * 6 + 3);
+        }
+        wireBuffers.push(buffer(endpoints, 'position'));
+    }
+
+    for (const b of pointBuffers) gl.deleteBuffer(b);
+    pointBuffers = [];
+    overlayGroups = snapshot.overlay?.groups || [];
+    overlayFaces = new Map();
+    gl.bindVertexArray(pointVAO);
+    pointCount = overlayGroups.reduce((count, group) => count + group.points.length, 0);
+    {
+        const coords = new Float32Array(pointCount * 3), pointColors = new Float32Array(pointCount * 3);
+        let offset = 0;
+        for (const group of overlayGroups) {
+            for (const id of group.faces) overlayFaces.set(id, group.color);
+            for (const point of group.points) {
+                coords.set(mul(sub(point, origin), 1 / worldRadius), offset);
+                pointColors.set(group.color, offset);
+                offset += 3;
+            }
+        }
+        if (pointCount) {
+            pointBuffers.push(buffer(coords, 'position'));
+            pointBuffers.push(buffer(pointColors, 'color'));
+        }
+    }
+    gl.bindVertexArray(null);
+
+    facesById = new Map(snapshot.faces.map(face => [face.id, face]));
+    selectionTriangles = new Map();
+    for (let i = 0; i < triangles.length; i++) {
+        const id = faceIds[i];
+        const key = selectionKey(id);
+        if (!selectionTriangles.has(key)) selectionTriangles.set(key, []);
+        selectionTriangles.get(key).push(i);
+    }
+    overlayAppearances = new Map();
+    for (const color of overlayFaces.values()) {
+        if (!overlayAppearances.has(color)) {
+            overlayAppearances.set(color, new Float32Array([...linearRGB(color), 0, .7, 1]));
+        }
+    }
+    if (selected !== null && !facesById.has(selected)) {
+        selected = null;
+        if (focusButton) focusButton.disabled = true;
+    }
+
+    if (!preserveCamera && typeof snapshot.viewer?.wireframe === 'boolean') {
+        document.getElementById('wire').checked = snapshot.viewer.wireframe;
+    }
+    const selectionHeading = [...document.querySelectorAll('h2')].find(
+        h => h.textContent === 'Selected face' || h.textContent === 'Selected part'
+    );
+    if (snapshot.viewer?.selection_mode === 'assembly') {
+        if (selectionHeading) selectionHeading.textContent = 'Selected part';
+        canvas.setAttribute('aria-label', 'Interactive 3D assembly; drag to orbit, scroll to zoom, click to inspect a part');
+        if (selected === null) {
+            const panel = document.getElementById('selection');
+            const hint = document.createElement('p');
+            hint.textContent = 'Select a part in the viewport. Labels identify assembly instances.';
+            panel.replaceChildren(hint);
+        }
+    } else {
+        if (selectionHeading) selectionHeading.textContent = 'Selected face';
+        canvas.setAttribute('aria-label', 'Interactive 3D mesh; drag to orbit, scroll to zoom, click to inspect a face');
+        if (selected === null && preserveCamera) {
+            const panel = document.getElementById('selection');
+            const hint = document.createElement('p');
+            hint.textContent = 'Select a face in the viewport. References include the document and revision.';
+            panel.replaceChildren(hint);
+        }
+    }
+    if (uvOption) {
+        uvOption.disabled = !hasUVs;
+        uvOption.title = hasUVs ? '' : 'This snapshot has no complete authored corner UVs.';
+        if (!hasUVs && surfaceMode.value === 'uv') surfaceMode.value = 'material';
+    }
+
+    document.getElementById('revision').textContent = ` ${snapshot.overlay ? "Private candidate · base" : "Revision"} ${snapshot.revision}`;
+    document.getElementById('backend').textContent = snapshot.backend || 'Recorded snapshot';
+    const statsEl = document.getElementById('stats');
+    statsEl.replaceChildren();
+    for (const [k, v] of Object.entries({
+        Vertices: positions.length,
+        'Logical faces': snapshot.faces.length,
+        Triangles: triangles.length,
+        Edges: snapshot.edge_count,
+    })) {
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = k;
+        dd.textContent = v;
+        statsEl.append(dt, dd);
+    }
+    const aside = document.querySelector('aside');
+    for (const old of aside.querySelectorAll('.overlay-legend')) old.remove();
+    for (const group of overlayGroups) {
+        const p = document.createElement('p');
+        p.className = 'overlay-legend';
+        p.textContent = group.label;
+        p.style.color = `rgb(${group.color.map(v => Math.round(v * 255)).join(',')})`;
+        aside.append(p);
+    }
+
+    framingPoints = positions;
+    framingRadius = radius;
+    fitCache = null;
+    cachedLight = null;
+    appearanceMode = null;
+    appearanceSelection = null;
+    appearanceTextures = -1;
+
+    const nonEmpty = positions.length > 0 && triangles.length > 0;
+    if (!preserveCamera || (!hasCamera && nonEmpty)) {
+        center = [0, 0, 0];
+        fitted = true;
+        if (nonEmpty) hasCamera = true;
+    } else if (!nonEmpty) {
+        hasCamera = false;
+    }
+
+    updateLivePill();
+    colorize();
+    draw();
+}
+
+loadSnapshot(initialSnapshot, { preserveCamera: false });
+new ResizeObserver(drawOnResize).observe(canvas);
+window.meshViewer = {
+    get snapshot() { return snapshot; },
+    select,
+    draw,
+    focusSelection,
+    frameScene,
+    loadSnapshot,
+};
+
+if (window.__MESH_LIVE_MODE__) {
+    const stage = document.querySelector('.stage');
+    if (stage) {
+        livePill = document.createElement('div');
+        livePill.className = 'live-pill';
+        livePill.id = 'live-status';
+        livePill.dataset.state = 'live';
+        const dotEl = document.createElement('span');
+        dotEl.className = 'live-dot';
+        livePillText = document.createElement('span');
+        livePillText.id = 'live-status-text';
+        livePill.append(dotEl, livePillText);
+        stage.append(livePill);
+        updateLivePill('live');
+    }
+    const execNote = document.getElementById('execution-note');
+    if (execNote) {
+        execNote.textContent = 'Connected to live MCP viewport. Camera is preserved across modeling edits.';
+    }
+    let lastAppliedSeq = -1;
+    let fetchInFlight = false;
+    let pendingReload = false;
+    async function refreshLiveSnapshot() {
+        if (fetchInFlight) {
+            pendingReload = true;
+            return;
+        }
+        fetchInFlight = true;
+        try {
+            do {
+                pendingReload = false;
+                const resp = await fetch('/snapshot.json', { cache: 'no-store' });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                window.meshViewer.loadSnapshot(data, { preserveCamera: true });
+            } while (pendingReload);
+        } catch (_) {
+            updateLivePill('reconnecting');
+        } finally {
+            fetchInFlight = false;
+        }
+    }
+    const events = new EventSource('/events');
+    events.addEventListener('open', () => updateLivePill('live'));
+    events.addEventListener('error', () => updateLivePill('reconnecting'));
+    events.addEventListener('revision', event => {
+        updateLivePill('live');
+        try {
+            const payload = JSON.parse(event.data);
+            const alreadyMatched = lastAppliedSeq === -1
+                && String(payload.revision) === String(snapshot.revision)
+                && payload.vertices === positions.length
+                && payload.faces === snapshot.faces.length;
+            lastAppliedSeq = payload.seq;
+            if (!alreadyMatched) refreshLiveSnapshot();
+        } catch (_) {
+            refreshLiveSnapshot();
+        }
+    });
+}
 </script></html>
