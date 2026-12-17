@@ -17,6 +17,11 @@ const DEFAULT_SMOOTH_FACTOR: f64 = 0.4;
 const MIN_CHAIN_BONES: u32 = 2;
 const MAX_CHAIN_BONES: u32 = 32;
 const MAX_SMOOTH_ITERATIONS: u32 = 32;
+const DEFAULT_PROCEDURAL_DURATION: f64 = 2.0;
+const DEFAULT_PROCEDURAL_AMPLITUDE: f64 = 1.0;
+const MAX_PROCEDURAL_AMPLITUDE: f64 = 3.0;
+const DEFAULT_MORPH_STRENGTH: f64 = 0.25;
+const MAX_MORPH_WEIGHT_ABS: f32 = 16.0;
 
 pub(super) fn is_rig_tool(name: &str) -> bool {
     name == "rig_and_skin"
@@ -84,6 +89,28 @@ fn pose_bone_delta_schema() -> Value {
     })
 }
 
+fn morph_delta_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "vertex": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Zero-based vertex ordinal in ascending VertexId order."
+            },
+            "offset": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Bind-space displacement vector [dx, dy, dz]."
+            }
+        },
+        "required": ["vertex", "offset"],
+        "additionalProperties": false
+    })
+}
+
 fn clip_key_schema() -> Value {
     json!({
         "type": "object",
@@ -97,6 +124,11 @@ fn clip_key_schema() -> Value {
                 "type": "object",
                 "description": "Optional map of bone name -> { translation?, rotation_deg? } local pose deltas.",
                 "additionalProperties": pose_bone_delta_schema()
+            },
+            "morph_weights": {
+                "type": "object",
+                "description": "Optional map of morph target name -> scalar weight (finite, magnitude <= 16).",
+                "additionalProperties": { "type": "number" }
             }
         },
         "required": ["time"],
@@ -114,6 +146,8 @@ fn rig_and_skin_schema() -> Value {
                     "auto_rig",
                     "smooth_weights",
                     "add_clip",
+                    "add_procedural_clip",
+                    "add_morph_target",
                     "test_pose",
                     "export_skinned_glb",
                     "inspect",
@@ -206,9 +240,66 @@ fn rig_and_skin_schema() -> Value {
                 "items": clip_key_schema(),
                 "description": "Ordered STEP animation keyframes for action='add_clip'."
             },
+            "anim_preset": {
+                "type": "string",
+                "enum": [
+                    "idle_breathe",
+                    "walk_cycle",
+                    "wind_sway",
+                    "hinge_swing",
+                    "attack_swing"
+                ],
+                "description": "Procedural animation clip preset for action='add_procedural_clip'."
+            },
+            "duration": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "default": DEFAULT_PROCEDURAL_DURATION,
+                "description": "Clip duration in seconds for action='add_procedural_clip' (default 2.0)."
+            },
+            "amplitude": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": MAX_PROCEDURAL_AMPLITUDE,
+                "default": DEFAULT_PROCEDURAL_AMPLITUDE,
+                "description": "Motion amplitude scale in (0, 3] for action='add_procedural_clip' (default 1.0)."
+            },
+            "morph_name": {
+                "type": "string",
+                "description": "Unique morph target name for action='add_morph_target'."
+            },
+            "morph_preset": {
+                "type": "string",
+                "enum": [
+                    "inflate",
+                    "squash_stretch",
+                    "taper_top",
+                    "bend_x",
+                    "twist_z",
+                    "bulge_center",
+                    "damage_dent"
+                ],
+                "description": "Procedural morph target preset for action='add_morph_target' (mutually exclusive with 'morph_deltas')."
+            },
+            "strength": {
+                "type": "number",
+                "default": DEFAULT_MORPH_STRENGTH,
+                "description": "Morph deformation strength for action='add_morph_target' with 'morph_preset' (default 0.25)."
+            },
+            "morph_deltas": {
+                "type": "array",
+                "minItems": 1,
+                "items": morph_delta_schema(),
+                "description": "Explicit sparse vertex deltas [{ vertex, offset }] for action='add_morph_target' (mutually exclusive with 'morph_preset')."
+            },
+            "morph_weights": {
+                "type": "object",
+                "additionalProperties": { "type": "number" },
+                "description": "Optional map of morph target name -> scalar weight for action='test_pose'."
+            },
             "clip_name": {
                 "type": "string",
-                "description": "Named animation clip to sample for action='test_pose'."
+                "description": "Named animation clip to sample for action='test_pose', or optional custom clip name for action='add_procedural_clip'."
             },
             "time": {
                 "type": "number",
@@ -227,7 +318,7 @@ fn rig_and_skin_schema() -> Value {
 pub(super) fn definitions() -> Vec<Value> {
     vec![tool_def(
         "rig_and_skin",
-        "Auto-rig and linear-blend skin the active mesh with a skeleton preset ('biped', 'spine_chain', 'hinge') or custom world-space bones, smooth skin weights, author geometry-validated STEP animation clips, evaluate pose/clip deformation diagnostics, export verified skinned glTF 2.0 (.glb) files, inspect rig state, or clear the active rig.",
+        "Auto-rig and linear-blend skin the active mesh with a skeleton preset ('biped', 'spine_chain', 'hinge') or custom world-space bones, smooth skin weights, author geometry-validated STEP or procedural animation clips, author procedural or explicit sparse morph targets, evaluate pose/clip/morph deformation diagnostics, export verified skinned glTF 2.0 (.glb) files, inspect rig state, or clear the active rig.",
         rig_and_skin_schema(),
         false,
     )]
@@ -257,6 +348,124 @@ fn parse_preset(name: &str) -> Result<character_skin::RigPreset> {
         )
         .into()),
     }
+}
+
+fn parse_anim_preset(name: &str) -> Result<character_skin::AnimationPreset> {
+    match name {
+        "idle_breathe" => Ok(character_skin::AnimationPreset::IdleBreathe),
+        "walk_cycle" => Ok(character_skin::AnimationPreset::WalkCycle),
+        "wind_sway" => Ok(character_skin::AnimationPreset::WindSway),
+        "hinge_swing" => Ok(character_skin::AnimationPreset::HingeSwing),
+        "attack_swing" => Ok(character_skin::AnimationPreset::AttackSwing),
+        other => Err(format!(
+            "invalid rig_and_skin anim_preset {other:?}; expected \"idle_breathe\", \"walk_cycle\", \"wind_sway\", \"hinge_swing\", or \"attack_swing\""
+        )
+        .into()),
+    }
+}
+
+fn parse_morph_preset(name: &str) -> Result<character_skin::MorphPreset> {
+    match name {
+        "inflate" => Ok(character_skin::MorphPreset::Inflate),
+        "squash_stretch" => Ok(character_skin::MorphPreset::SquashStretch),
+        "taper_top" => Ok(character_skin::MorphPreset::TaperTop),
+        "bend_x" => Ok(character_skin::MorphPreset::BendX),
+        "twist_z" => Ok(character_skin::MorphPreset::TwistZ),
+        "bulge_center" => Ok(character_skin::MorphPreset::BulgeCenter),
+        "damage_dent" => Ok(character_skin::MorphPreset::DamageDent),
+        other => Err(format!(
+            "invalid rig_and_skin morph_preset {other:?}; expected \"inflate\", \"squash_stretch\", \"taper_top\", \"bend_x\", \"twist_z\", \"bulge_center\", or \"damage_dent\""
+        )
+        .into()),
+    }
+}
+
+fn parse_morph_weights(
+    def: &character_skin::Definition,
+    raw: Option<&Value>,
+    context: &str,
+) -> Result<BTreeMap<String, f32>> {
+    let Some(val) = raw.filter(|v| !v.is_null()) else {
+        return Ok(BTreeMap::new());
+    };
+    let obj = val.as_object().ok_or_else(|| {
+        format!("{context} 'morph_weights' must be an object mapping morph target names to numbers")
+    })?;
+    let mut weights = BTreeMap::new();
+    for (target_name, entry) in obj {
+        if !def.morph_targets.iter().any(|m| m.name == *target_name) {
+            let known: Vec<&str> = def.morph_targets.iter().map(|m| m.name.as_str()).collect();
+            return Err(format!(
+                "{context} morph_weights references unknown morph target {target_name:?} (known targets: {known:?})"
+            )
+            .into());
+        }
+        let w_f64 = entry.as_f64().ok_or_else(|| {
+            format!("{context} morph_weights[{target_name:?}] must be a finite number")
+        })?;
+        if !w_f64.is_finite() {
+            return Err(format!(
+                "{context} morph_weights[{target_name:?}] must be finite (got {w_f64})"
+            )
+            .into());
+        }
+        let w = w_f64 as f32;
+        if !w.is_finite() || w.abs() > MAX_MORPH_WEIGHT_ABS {
+            return Err(format!(
+                "{context} morph_weights[{target_name:?}] magnitude must be finite and <= {MAX_MORPH_WEIGHT_ABS} (got {w_f64})"
+            )
+            .into());
+        }
+        weights.insert(target_name.clone(), w);
+    }
+    Ok(weights)
+}
+
+fn parse_morph_deltas(raw: &Value, vertex_count: usize) -> Result<Vec<character_skin::MorphDelta>> {
+    let entries = raw.as_array().ok_or(
+        "rig_and_skin(action='add_morph_target') 'morph_deltas' must be a non-empty array of { vertex, offset } objects",
+    )?;
+    if entries.is_empty() {
+        return Err(
+            "rig_and_skin(action='add_morph_target') 'morph_deltas' must contain at least 1 delta"
+                .into(),
+        );
+    }
+    let mut deltas = Vec::with_capacity(entries.len());
+    let mut seen_vertices = BTreeSet::new();
+    for (idx, item) in entries.iter().enumerate() {
+        let obj = item
+            .as_object()
+            .ok_or_else(|| format!("morph_deltas[{idx}] must be an object {{ vertex, offset }}"))?;
+        for field in obj.keys() {
+            if !matches!(field.as_str(), "vertex" | "offset") {
+                return Err(format!("morph_deltas[{idx}] contains unknown field {field:?}").into());
+            }
+        }
+        let vertex_u64 = obj
+            .get("vertex")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| format!("morph_deltas[{idx}].vertex must be a non-negative integer"))?;
+        let vertex = u32::try_from(vertex_u64)
+            .map_err(|_| format!("morph_deltas[{idx}].vertex exceeds u32 range"))?;
+        if (vertex as usize) >= vertex_count {
+            return Err(format!(
+                "morph_deltas[{idx}].vertex ({vertex}) is out of range for mesh vertex count {vertex_count}"
+            )
+            .into());
+        }
+        if !seen_vertices.insert(vertex) {
+            return Err(format!(
+                "morph_deltas[{idx}] duplicates vertex index {vertex}; each vertex may appear at most once"
+            )
+            .into());
+        }
+        let offset_f64 = optional_vec3_f64(obj, "offset")?
+            .ok_or_else(|| format!("morph_deltas[{idx}] requires [dx, dy, dz] 'offset'"))?;
+        let offset = to_f32_vec3(offset_f64, "morph delta offset")?;
+        deltas.push(character_skin::MorphDelta { vertex, offset });
+    }
+    Ok(deltas)
 }
 
 fn parse_custom_bones(raw_bones: &Value) -> Result<Vec<character_skin::Bone>> {
@@ -612,7 +821,7 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
             .as_object()
             .ok_or_else(|| format!("add_clip keys[{idx}] must be an object"))?;
         for field in key_obj.keys() {
-            if !matches!(field.as_str(), "time" | "bones") {
+            if !matches!(field.as_str(), "time" | "bones" | "morph_weights") {
                 return Err(
                     format!("add_clip keys[{idx}] contains unknown field {field:?}").into(),
                 );
@@ -638,8 +847,10 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
         }
         prev_time = Some(time);
 
-        let deltas = parse_bone_deltas(key_obj.get("bones"), &format!("add_clip keys[{idx}]"))?;
-        let pose = character_skin::pose_from_bone_deltas(def, &deltas, BTreeMap::new())?;
+        let key_ctx = format!("add_clip keys[{idx}]");
+        let deltas = parse_bone_deltas(key_obj.get("bones"), &key_ctx)?;
+        let morph_weights = parse_morph_weights(def, key_obj.get("morph_weights"), &key_ctx)?;
+        let pose = character_skin::pose_from_bone_deltas(def, &deltas, morph_weights)?;
         let deformed = character_skin::deform(mesh, rev, def, &pose)?;
         let report = &deformed.report;
         if !report.geometry_valid {
@@ -694,6 +905,203 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
     })))
 }
 
+fn call_add_procedural_clip(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let def = active_skin(session)?;
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    character_skin::validate(mesh, rev, def)?;
+
+    let anim_preset_str = require_str(args, "anim_preset")?;
+    let preset = parse_anim_preset(anim_preset_str)?;
+    let requested_name = match optional_str(args, "clip_name")? {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(
+                    "rig_and_skin(action='add_procedural_clip') 'clip_name' must be non-empty"
+                        .into(),
+                );
+            }
+            Some(trimmed.to_owned())
+        }
+        None => None,
+    };
+
+    let duration_f64 = optional_f64(args, "duration")?.unwrap_or(DEFAULT_PROCEDURAL_DURATION);
+    if !duration_f64.is_finite() || duration_f64 <= 0.0 {
+        return Err(format!(
+            "rig_and_skin(action='add_procedural_clip') 'duration' must be > 0 (got {duration_f64})"
+        )
+        .into());
+    }
+    let duration = duration_f64 as f32;
+    if !duration.is_finite() || duration <= 0.0 {
+        return Err(
+            "rig_and_skin(action='add_procedural_clip') 'duration' exceeds finite positive f32 range"
+                .into(),
+        );
+    }
+
+    let amplitude_f64 = optional_f64(args, "amplitude")?.unwrap_or(DEFAULT_PROCEDURAL_AMPLITUDE);
+    if !amplitude_f64.is_finite()
+        || amplitude_f64 <= 0.0
+        || amplitude_f64 > MAX_PROCEDURAL_AMPLITUDE
+    {
+        return Err(format!(
+            "rig_and_skin(action='add_procedural_clip') 'amplitude' must be in (0, {MAX_PROCEDURAL_AMPLITUDE}] (got {amplitude_f64})"
+        )
+        .into());
+    }
+    let amplitude = amplitude_f64 as f32;
+    if !amplitude.is_finite() || amplitude <= 0.0 {
+        return Err(
+            "rig_and_skin(action='add_procedural_clip') 'amplitude' exceeds finite positive f32 range"
+                .into(),
+        );
+    }
+
+    let clip = character_skin::procedural_clip(
+        def,
+        preset,
+        duration,
+        amplitude,
+        requested_name.as_deref(),
+    )?;
+    for (idx, key) in clip.keys.iter().enumerate() {
+        let deformed = character_skin::deform(mesh, rev, def, &key.pose)?;
+        let report = &deformed.report;
+        if !report.geometry_valid {
+            return Err(format!(
+                "procedural clip {:?} key[{idx}] at time {} failed geometry validation: collapsed_triangles={}, reversed_triangles={}, undefined_orientation_triangles={}, intersections={}, intersection_check_error={:?}",
+                clip.name,
+                key.time,
+                report.collapsed_triangles.len(),
+                report.reversed_triangles.len(),
+                report.undefined_orientation_triangles.len(),
+                report.intersections.len(),
+                report.intersection_check_error,
+            )
+            .into());
+        }
+    }
+
+    let resolved_name = clip.name.clone();
+    let keyframe_count = clip.keys.len();
+    let actual_duration = clip.keys.last().map_or(duration, |k| k.time);
+
+    let mut updated = def.clone();
+    if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == resolved_name) {
+        *existing = clip;
+    } else {
+        updated.clips.push(clip);
+    }
+    character_skin::validate(mesh, rev, &updated)?;
+    let clip_count = updated.clips.len();
+    let clips: Vec<String> = updated.clips.iter().map(|c| c.name.clone()).collect();
+    session.character_skin = Some(updated);
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "add_procedural_clip",
+        "clip_name": resolved_name,
+        "anim_preset": anim_preset_str,
+        "keyframe_count": keyframe_count,
+        "duration": actual_duration,
+        "clip_count": clip_count,
+        "clips": clips,
+        "all_keys_valid": true,
+    })))
+}
+
+fn call_add_morph_target(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let def = active_skin(session)?;
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    character_skin::validate(mesh, rev, def)?;
+
+    let morph_name = require_str(args, "morph_name")?.trim().to_owned();
+    if morph_name.is_empty() {
+        return Err(
+            "rig_and_skin(action='add_morph_target') 'morph_name' must be non-empty".into(),
+        );
+    }
+
+    let preset_arg = optional_str(args, "morph_preset")?;
+    let deltas_arg = args.get("morph_deltas").filter(|v| !v.is_null());
+    let target = match (preset_arg, deltas_arg) {
+        (Some(_), Some(_)) => {
+            return Err(
+                "rig_and_skin(action='add_morph_target') accepts either 'morph_preset' or 'morph_deltas', not both"
+                    .into(),
+            );
+        }
+        (None, None) => {
+            return Err(
+                "rig_and_skin(action='add_morph_target') requires either 'morph_preset' or 'morph_deltas'"
+                    .into(),
+            );
+        }
+        (Some(preset_name), None) => {
+            let preset = parse_morph_preset(preset_name)?;
+            let strength_f64 = optional_f64(args, "strength")?.unwrap_or(DEFAULT_MORPH_STRENGTH);
+            if !strength_f64.is_finite() {
+                return Err(format!(
+                    "rig_and_skin(action='add_morph_target') 'strength' must be finite (got {strength_f64})"
+                )
+                .into());
+            }
+            let strength = strength_f64 as f32;
+            if !strength.is_finite() {
+                return Err(
+                    "rig_and_skin(action='add_morph_target') 'strength' exceeds finite f32 range"
+                        .into(),
+                );
+            }
+            character_skin::procedural_morph_target(mesh, preset, morph_name.clone(), strength)?
+        }
+        (None, Some(raw_deltas)) => {
+            if args.get("strength").is_some_and(|v| !v.is_null()) {
+                return Err(
+                    "rig_and_skin(action='add_morph_target') 'strength' is only valid with 'morph_preset', not 'morph_deltas'"
+                        .into(),
+                );
+            }
+            let deltas = parse_morph_deltas(raw_deltas, def.binding.vertex_count)?;
+            character_skin::MorphTarget {
+                name: morph_name.clone(),
+                deltas,
+            }
+        }
+    };
+
+    let delta_count = target.deltas.len();
+    let mut updated = def.clone();
+    let report = character_skin::add_or_replace_morph_target(mesh, rev, &mut updated, target)?;
+    let morph_target_count = updated.morph_targets.len();
+    let morph_targets: Vec<String> = updated
+        .morph_targets
+        .iter()
+        .map(|m| m.name.clone())
+        .collect();
+    session.character_skin = Some(updated);
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "add_morph_target",
+        "morph_name": morph_name,
+        "delta_count": delta_count,
+        "morph_target_count": morph_target_count,
+        "morph_targets": morph_targets,
+        "geometry_valid": report.geometry_valid,
+        "report": report,
+    })))
+}
+
 fn call_test_pose(session: &Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "rig_and_skin")?;
     let def = active_skin(session)?;
@@ -703,9 +1111,10 @@ fn call_test_pose(session: &Session, args: &Map<String, Value>) -> Result<ToolSu
 
     let clip_name = optional_str(args, "clip_name")?;
     let has_bones = args.get("bones").is_some_and(|v| !v.is_null());
-    if clip_name.is_some() && has_bones {
+    let has_morph_weights = args.get("morph_weights").is_some_and(|v| !v.is_null());
+    if clip_name.is_some() && (has_bones || has_morph_weights) {
         return Err(
-            "rig_and_skin(action='test_pose') accepts either 'bones' or 'clip_name', not both"
+            "rig_and_skin(action='test_pose') accepts either 'bones'/'morph_weights' or 'clip_name', not both"
                 .into(),
         );
     }
@@ -719,7 +1128,8 @@ fn call_test_pose(session: &Session, args: &Map<String, Value>) -> Result<ToolSu
         character_skin::sample_clip(mesh, rev, def, name, time)?
     } else {
         let deltas = parse_bone_deltas(args.get("bones"), "test_pose")?;
-        let pose = character_skin::pose_from_bone_deltas(def, &deltas, BTreeMap::new())?;
+        let morph_weights = parse_morph_weights(def, args.get("morph_weights"), "test_pose")?;
+        let pose = character_skin::pose_from_bone_deltas(def, &deltas, morph_weights)?;
         character_skin::deform(mesh, rev, def, &pose)?
     };
 
@@ -766,6 +1176,7 @@ fn call_export_skinned_glb(session: &Session, args: &Map<String, Value>) -> Resu
         "byte_length": bytes.len(),
         "bone_count": def.bones.len(),
         "clip_count": def.clips.len(),
+        "morph_target_count": def.morph_targets.len(),
         "vertex_count": def.binding.vertex_count,
     })))
 }
@@ -780,7 +1191,9 @@ fn call_inspect(session: &Session) -> Result<ToolSuccess> {
             "valid_for_current_revision": false,
             "bone_count": 0,
             "clip_count": 0,
+            "morph_target_count": 0,
             "clips": [],
+            "morph_targets": [],
             "bones": [],
         })));
     };
@@ -843,6 +1256,17 @@ fn call_inspect(session: &Session) -> Result<ToolSuccess> {
         })
         .collect();
 
+    let morph_targets: Vec<Value> = def
+        .morph_targets
+        .iter()
+        .map(|m| {
+            json!({
+                "name": m.name,
+                "delta_count": m.deltas.len(),
+            })
+        })
+        .collect();
+
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
         "action": "inspect",
@@ -850,9 +1274,11 @@ fn call_inspect(session: &Session) -> Result<ToolSuccess> {
         "valid_for_current_revision": valid_for_current_revision,
         "bone_count": def.bones.len(),
         "clip_count": def.clips.len(),
+        "morph_target_count": def.morph_targets.len(),
         "vertex_count": def.binding.vertex_count,
         "source_revision": def.binding.source_revision,
         "clips": clips,
+        "morph_targets": morph_targets,
         "bones": bones,
     })))
 }
@@ -879,12 +1305,14 @@ pub(super) fn call_rig_tool(
         "auto_rig" => call_auto_rig(session, args),
         "smooth_weights" => call_smooth_weights(session, args),
         "add_clip" => call_add_clip(session, args),
+        "add_procedural_clip" => call_add_procedural_clip(session, args),
+        "add_morph_target" => call_add_morph_target(session, args),
         "test_pose" => call_test_pose(session, args),
         "export_skinned_glb" => call_export_skinned_glb(session, args),
         "inspect" => call_inspect(session),
         "clear" => call_clear(session),
         other => Err(format!(
-            "invalid rig_and_skin action {other:?}; expected \"auto_rig\", \"smooth_weights\", \"add_clip\", \"test_pose\", \"export_skinned_glb\", \"inspect\", or \"clear\""
+            "invalid rig_and_skin action {other:?}; expected \"auto_rig\", \"smooth_weights\", \"add_clip\", \"add_procedural_clip\", \"add_morph_target\", \"test_pose\", \"export_skinned_glb\", \"inspect\", or \"clear\""
         )
         .into()),
     }

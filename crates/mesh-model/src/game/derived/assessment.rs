@@ -375,50 +375,53 @@ pub fn assess_lods(
         return Err(invalid("mesh quality options exceed finite budgets"));
     }
     check_mesh_bounds(source)?;
-    validate(source)?;
-    lods.iter()
-        .map(|lod| {
-            check_mesh_bounds(&lod.lod.mesh)?;
-            validate(&lod.lod.mesh)?;
-            let quality = crate::quality::inspect(&lod.lod.mesh, Some(source), &options.quality)?;
-            if lod.lod.actual_triangles != quality.represented_triangles
-                || lod.lod.target_reached
-                    != (quality.represented_triangles <= lod.lod.requested_triangles)
-            {
-                return Err(invalid(
-                    "LOD assessment triangle/target metadata disagrees with mesh",
-                ));
-            }
-            let reference = quality.reference.as_ref().ok_or_else(|| {
-                invalid("LOD assessment requires a sampled immutable reference comparison")
-            })?;
-            let distance_status = threshold_status(
-                reference.maximum_sampled_distance,
-                options.maximum_sampled_distance,
-            );
-            let normal_deviation_status = threshold_status(
-                reference.maximum_sampled_normal_deviation_degrees,
-                options.maximum_sampled_normal_deviation_degrees,
-            );
-            let statuses = [distance_status, normal_deviation_status];
-            let sampled_quality = if statuses.contains(&SampledQualityStatus::Fail) {
-                SampledQualityStatus::Fail
-            } else if statuses.contains(&SampledQualityStatus::Pass) {
-                SampledQualityStatus::Pass
-            } else {
-                SampledQualityStatus::NotEvaluated
-            };
-            Ok(LodAssessment {
-                method: lod.method,
-                requested_triangles: lod.lod.requested_triangles,
-                actual_triangles: quality.represented_triangles,
-                target_reached: quality.represented_triangles <= lod.lod.requested_triangles,
-                geometry_valid: true,
-                sampled_quality,
-                distance_status,
-                normal_deviation_status,
-                quality,
+    crate::spatial::with_intersection_audit_reuse(|| {
+        validate(source)?;
+        lods.iter()
+            .map(|lod| {
+                check_mesh_bounds(&lod.lod.mesh)?;
+                validate(&lod.lod.mesh)?;
+                let quality =
+                    crate::quality::inspect(&lod.lod.mesh, Some(source), &options.quality)?;
+                if lod.lod.actual_triangles != quality.represented_triangles
+                    || lod.lod.target_reached
+                        != (quality.represented_triangles <= lod.lod.requested_triangles)
+                {
+                    return Err(invalid(
+                        "LOD assessment triangle/target metadata disagrees with mesh",
+                    ));
+                }
+                let reference = quality.reference.as_ref().ok_or_else(|| {
+                    invalid("LOD assessment requires a sampled immutable reference comparison")
+                })?;
+                let distance_status = threshold_status(
+                    reference.maximum_sampled_distance,
+                    options.maximum_sampled_distance,
+                );
+                let normal_deviation_status = threshold_status(
+                    reference.maximum_sampled_normal_deviation_degrees,
+                    options.maximum_sampled_normal_deviation_degrees,
+                );
+                let statuses = [distance_status, normal_deviation_status];
+                let sampled_quality = if statuses.contains(&SampledQualityStatus::Fail) {
+                    SampledQualityStatus::Fail
+                } else if statuses.contains(&SampledQualityStatus::Pass) {
+                    SampledQualityStatus::Pass
+                } else {
+                    SampledQualityStatus::NotEvaluated
+                };
+                Ok(LodAssessment {
+                    method: lod.method,
+                    requested_triangles: lod.lod.requested_triangles,
+                    actual_triangles: quality.represented_triangles,
+                    target_reached: quality.represented_triangles <= lod.lod.requested_triangles,
+                    geometry_valid: true,
+                    sampled_quality,
+                    distance_status,
+                    normal_deviation_status,
+                    quality,
+                })
             })
-        })
-        .collect()
+            .collect()
+    })
 }

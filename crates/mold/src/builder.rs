@@ -17,7 +17,9 @@ use mesh_model::{
     branch_graph::BranchGraphParams,
     branch_network::BranchNetworkParams,
     building_roof::BuildingRoofParams,
-    character_skin::{self, AutoSkinOptions, Clip, PoseKey, RigPreset},
+    character_skin::{
+        self, AnimationPreset, AutoSkinOptions, Clip, MorphPreset, PoseKey, RigPreset,
+    },
     character_weights::{self, WeightNormalization, WeightSmooth},
     collision::{AutoCollisionMode, fit_collision},
     deform::Deformation,
@@ -1876,6 +1878,104 @@ impl Model {
         });
         character_skin::validate(self.mesh(), self.revision(), &next_def)?;
         self.skin = Some(next_def);
+        Ok(self)
+    }
+
+    /// Generate a deterministic looping procedural skeletal animation [`Clip`] from an
+    /// [`AnimationPreset`], validate every keyframe with [`character_skin::deform`], and append it
+    /// to this model's skin definition.
+    pub fn add_procedural_clip(
+        &mut self,
+        preset: AnimationPreset,
+        duration_secs: f32,
+        amplitude: f32,
+        name: Option<&str>,
+    ) -> Result<&mut Self> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "add_procedural_clip requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        let clip = character_skin::procedural_clip(def, preset, duration_secs, amplitude, name)?;
+        for key in &clip.keys {
+            let deformed = character_skin::deform(self.mesh(), self.revision(), def, &key.pose)?;
+            if !deformed.report.geometry_valid {
+                return Err(MoldError::InvalidArgument(format!(
+                    "procedural animation clip '{}' key at time {} produced invalid pose geometry",
+                    clip.name, key.time
+                )));
+            }
+        }
+        let mut next_def = def.clone();
+        next_def.clips.push(clip);
+        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+        self.skin = Some(next_def);
+        Ok(self)
+    }
+
+    /// Generate a validated procedural morph target from a [`MorphPreset`] and add or replace it
+    /// on this model's skin definition.
+    pub fn add_procedural_morph_target(
+        &mut self,
+        preset: MorphPreset,
+        name: impl Into<String>,
+        strength: f32,
+    ) -> Result<&mut Self> {
+        let mesh = self.document.mesh();
+        let rev = self.document.revision();
+        let def = self.skin.as_mut().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "add_procedural_morph_target requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        let target = character_skin::procedural_morph_target(mesh, preset, name, strength)?;
+        character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
+        Ok(self)
+    }
+
+    /// Build a sparse morph target from the vertex difference `deformed - self.mesh()` and add or
+    /// replace it on this model's skin definition after unit-weight geometric validation.
+    pub fn add_morph_target_from_mesh(
+        &mut self,
+        deformed: &PolyMesh,
+        name: impl Into<String>,
+        epsilon: f32,
+    ) -> Result<&mut Self> {
+        let mesh = self.document.mesh();
+        let rev = self.document.revision();
+        let def = self.skin.as_mut().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "add_morph_target_from_mesh requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        let target = character_skin::morph_target_from_meshes(mesh, deformed, name, epsilon)?;
+        character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
+        Ok(self)
+    }
+
+    /// Add or replace an authored sparse morph target on this model's skin definition after
+    /// unit-weight geometric validation.
+    pub fn add_morph_target_deltas(
+        &mut self,
+        name: impl Into<String>,
+        deltas: Vec<character_skin::MorphDelta>,
+    ) -> Result<&mut Self> {
+        let mesh = self.document.mesh();
+        let rev = self.document.revision();
+        let def = self.skin.as_mut().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "add_morph_target_deltas requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        let target = character_skin::MorphTarget {
+            name: name.into(),
+            deltas,
+        };
+        character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
         Ok(self)
     }
 

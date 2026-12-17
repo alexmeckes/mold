@@ -2,7 +2,7 @@
 use crate::Result;
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use mesh_document::{EntityRef, Selection};
-use mesh_model::{PolyMesh, assembly::Frame, character_skin};
+use mesh_model::{PolyMesh, VertexId, assembly::Frame, character_skin};
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -136,11 +136,12 @@ fn build_base_snapshot(
     document: &str,
     revision: u64,
     backend: &str,
-) -> Result<(Value, Value)> {
+) -> Result<(Value, Value, Vec<VertexId>)> {
     if mesh.vertices.is_empty() || mesh.faces.is_empty() {
         return Ok((
             empty_snapshot_value(document, revision, backend),
             compute_bounds(&[]),
+            Vec::new(),
         ));
     }
     let (tri, normals) = mesh_model::shading::triangulate_with_corner_normals(mesh)?;
@@ -186,7 +187,7 @@ fn build_base_snapshot(
         "edge_count": mesh.edges.len(),
         "corner_normals": normals,
     });
-    Ok((snapshot, bounds))
+    Ok((snapshot, bounds, tri.vertex_ids))
 }
 
 #[allow(dead_code)]
@@ -196,7 +197,7 @@ pub(crate) fn build_snapshot_json(
     revision: u64,
     backend: &str,
 ) -> Result<String> {
-    let (snapshot, _) = build_base_snapshot(mesh, document, revision, backend)?;
+    let (snapshot, _, _) = build_base_snapshot(mesh, document, revision, backend)?;
     Ok(serde_json::to_string(&snapshot)?)
 }
 
@@ -495,7 +496,41 @@ fn compute_bone_heads_tails(
     (heads, tails)
 }
 
-fn build_skeleton(character_skin: Option<&character_skin::Definition>) -> Option<Value> {
+fn pack_vertex_influences(
+    influences: Option<&[character_skin::Influence]>,
+) -> ([u16; 4], [f32; 4]) {
+    let mut joints = [0u16; 4];
+    let mut weights = [0.0f32; 4];
+    if let Some(infs) = influences {
+        let mut sum = 0.0f32;
+        for (slot, inf) in infs.iter().take(4).enumerate() {
+            joints[slot] = u16::try_from(inf.bone).unwrap_or(0);
+            let w = if inf.weight.is_finite() && inf.weight > 0.0 {
+                inf.weight
+            } else {
+                0.0
+            };
+            weights[slot] = w;
+            sum += w;
+        }
+        if sum > 0.0 {
+            for w in &mut weights {
+                *w /= sum;
+            }
+        } else {
+            weights[0] = 1.0;
+        }
+    } else {
+        weights[0] = 1.0;
+    }
+    (joints, weights)
+}
+
+fn build_skeleton(
+    character_skin: Option<&character_skin::Definition>,
+    mesh: Option<&PolyMesh>,
+    tri_vertex_ids: &[VertexId],
+) -> Option<Value> {
     let def = character_skin?;
     if def.bones.is_empty() {
         return None;
@@ -526,6 +561,75 @@ fn build_skeleton(character_skin: Option<&character_skin::Definition>) -> Option
         })
         .collect();
 
+    let (skin_joints, skin_weights, morph_targets_json) = if let Some(mesh) = mesh
+        && !tri_vertex_ids.is_empty()
+    {
+        let vid_to_ordinal: BTreeMap<VertexId, usize> = mesh
+            .vertices
+            .keys()
+            .enumerate()
+            .map(|(ord, &vid)| (vid, ord))
+            .collect();
+        let mut ordinal_to_pos_idx: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut joints = Vec::with_capacity(tri_vertex_ids.len());
+        let mut weights = Vec::with_capacity(tri_vertex_ids.len());
+        for (pos_idx, &vid) in tri_vertex_ids.iter().enumerate() {
+            let ordinal = vid_to_ordinal.get(&vid).copied();
+            if let Some(ord) = ordinal {
+                ordinal_to_pos_idx.insert(ord, pos_idx);
+            }
+            let infs = ordinal
+                .and_then(|ord| def.weights.get(ord))
+                .map(Vec::as_slice);
+            let (j, w) = pack_vertex_influences(infs);
+            joints.push(j);
+            weights.push(w);
+        }
+        let morphs: Vec<Value> = def
+            .morph_targets
+            .iter()
+            .map(|m| {
+                let deltas: Vec<Value> = m
+                    .deltas
+                    .iter()
+                    .filter_map(|d| {
+                        let &pos_idx = ordinal_to_pos_idx.get(&(d.vertex as usize))?;
+                        Some(json!([pos_idx, d.offset[0], d.offset[1], d.offset[2]]))
+                    })
+                    .collect();
+                json!({
+                    "name": m.name,
+                    "deltas": deltas,
+                })
+            })
+            .collect();
+        (joints, weights, morphs)
+    } else {
+        let mut joints = Vec::with_capacity(def.weights.len());
+        let mut weights = Vec::with_capacity(def.weights.len());
+        for infs in &def.weights {
+            let (j, w) = pack_vertex_influences(Some(infs.as_slice()));
+            joints.push(j);
+            weights.push(w);
+        }
+        let morphs: Vec<Value> = def
+            .morph_targets
+            .iter()
+            .map(|m| {
+                let deltas: Vec<Value> = m
+                    .deltas
+                    .iter()
+                    .map(|d| json!([d.vertex, d.offset[0], d.offset[1], d.offset[2]]))
+                    .collect();
+                json!({
+                    "name": m.name,
+                    "deltas": deltas,
+                })
+            })
+            .collect();
+        (joints, weights, morphs)
+    };
+
     let clips: Vec<&str> = def.clips.iter().map(|clip| clip.name.as_str()).collect();
     let clip_tracks: Vec<Value> = def
         .clips
@@ -538,34 +642,48 @@ fn build_skeleton(character_skin: Option<&character_skin::Definition>) -> Option
                 .collect();
             sorted_keys.sort_by(|a, b| a.time.total_cmp(&b.time));
             let duration = sorted_keys.last().map_or(0.0_f32, |key| key.time.max(0.0));
-            let keys_json: Vec<Value> = sorted_keys
-                .into_iter()
-                .map(|key| {
-                    let (heads, tails) = compute_bone_heads_tails(
-                        &def.bones,
-                        &children,
-                        Some(&key.pose.local_transforms),
-                    );
-                    json!({
-                        "time": key.time,
-                        "heads": heads,
-                        "tails": tails,
-                    })
-                })
-                .collect();
+            let mut keys_json: Vec<Value> = Vec::with_capacity(sorted_keys.len());
+            let mut skin_matrices: Vec<Vec<[f32; 16]>> = Vec::with_capacity(sorted_keys.len());
+            let mut morph_weights: Vec<Vec<f32>> = Vec::with_capacity(sorted_keys.len());
+            for key in sorted_keys {
+                let (heads, tails) = compute_bone_heads_tails(
+                    &def.bones,
+                    &children,
+                    Some(&key.pose.local_transforms),
+                );
+                keys_json.push(json!({
+                    "time": key.time,
+                    "heads": heads,
+                    "tails": tails,
+                }));
+                skin_matrices.push(character_skin::skin_matrices_for_pose(def, &key.pose));
+                let frame_morphs: Vec<f32> = def
+                    .morph_targets
+                    .iter()
+                    .map(|m| key.pose.morph_weights.get(&m.name).copied().unwrap_or(0.0))
+                    .collect();
+                morph_weights.push(frame_morphs);
+            }
             json!({
                 "name": clip.name,
                 "duration": duration,
                 "keys": keys_json,
+                "skin_matrices": skin_matrices,
+                "morph_weights": morph_weights,
             })
         })
         .collect();
 
     Some(json!({
         "bone_count": def.bones.len(),
+        "clip_count": def.clips.len(),
+        "morph_target_count": def.morph_targets.len(),
         "bones": bones_json,
         "clips": clips,
         "clip_tracks": clip_tracks,
+        "skin_joints": skin_joints,
+        "skin_weights": skin_weights,
+        "morph_targets": morph_targets_json,
     }))
 }
 
@@ -657,14 +775,15 @@ pub(crate) fn build_session_snapshot_json(
     revision: u64,
     backend: &str,
 ) -> Result<String> {
-    let (mut snapshot, bounds) = build_base_snapshot(mesh, document, revision, backend)?;
+    let (mut snapshot, bounds, tri_vertex_ids) =
+        build_base_snapshot(mesh, document, revision, backend)?;
     let viewer = build_viewer_materials(session);
     let (face_roles, roles) = build_roles(session, mesh);
     let lods = build_lods(session)?;
     let colliders = build_colliders(session);
     let is_ordinary = session.session_mode() == "ordinary";
     let skeleton = if is_ordinary {
-        build_skeleton(session.character_skin.as_ref())
+        build_skeleton(session.character_skin.as_ref(), Some(mesh), &tri_vertex_ids)
     } else {
         None
     };
@@ -1211,8 +1330,10 @@ mod tests {
             }],
         };
 
-        let skel = build_skeleton(Some(&def)).expect("expected skeleton JSON");
+        let skel = build_skeleton(Some(&def), None, &[]).expect("expected skeleton JSON");
         assert_eq!(skel["bone_count"], json!(3));
+        assert_eq!(skel["clip_count"], json!(1));
+        assert_eq!(skel["morph_target_count"], json!(0));
         assert_eq!(skel["clips"], json!(["sway"]));
         let bones = skel["bones"].as_array().expect("bones array");
         assert_eq!(bones.len(), 3);
@@ -1266,6 +1387,155 @@ mod tests {
         assert_vec3(&k1_tails[1], [0.0, -1.35, 2.35]);
         assert_vec3(&k1_heads[2], [0.0, 1.0, 2.0]);
         assert_vec3(&k1_tails[2], [0.0, 1.35, 2.35]);
+
+        let skin_mats = clip_tracks[0]["skin_matrices"]
+            .as_array()
+            .expect("skin_matrices array");
+        assert_eq!(skin_mats.len(), 2);
+        assert_eq!(skin_mats[0].as_array().expect("key 0 mats").len(), 3);
+        assert_eq!(skin_mats[1].as_array().expect("key 1 mats").len(), 3);
+        let morph_weights = clip_tracks[0]["morph_weights"]
+            .as_array()
+            .expect("morph_weights array");
+        assert_eq!(morph_weights.len(), 2);
+        assert!(
+            morph_weights[0]
+                .as_array()
+                .expect("key 0 morphs")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn build_skeleton_aligns_skin_weights_morphs_and_clip_matrices_with_tri_vertex_ids() {
+        let mut mesh = PolyMesh::default();
+        mesh.vertices.insert(VertexId(10), [0.0, 0.0, 0.0]);
+        mesh.vertices.insert(VertexId(20), [1.0, 0.0, 0.0]);
+        mesh.vertices.insert(VertexId(30), [0.0, 1.0, 0.0]);
+        // Permuted triangulation vertex_ids order: pos_idx 0 -> VertexId(30) (ord 2),
+        // pos_idx 1 -> VertexId(10) (ord 0), pos_idx 2 -> VertexId(20) (ord 1).
+        let tri_vertex_ids = [VertexId(30), VertexId(10), VertexId(20)];
+
+        let mut morph_key_weights = BTreeMap::new();
+        morph_key_weights.insert("inflate".to_owned(), 0.75);
+
+        let def = character_skin::Definition {
+            version: 1,
+            binding: character_skin::Binding {
+                source_revision: 1,
+                vertex_count: 3,
+                topology_fingerprint: "topo".to_owned(),
+                rest_fingerprint: "rest".to_owned(),
+            },
+            bones: vec![
+                character_skin::Bone {
+                    name: "root".to_owned(),
+                    parent: None,
+                    rest_local: Frame::default(),
+                },
+                character_skin::Bone {
+                    name: "tip".to_owned(),
+                    parent: Some(0),
+                    rest_local: Frame {
+                        translation: [0.0, 0.0, 1.0],
+                        ..Frame::default()
+                    },
+                },
+            ],
+            weights: vec![
+                // ord 0 (VertexId 10)
+                vec![character_skin::Influence {
+                    bone: 0,
+                    weight: 1.0,
+                }],
+                // ord 1 (VertexId 20)
+                vec![
+                    character_skin::Influence {
+                        bone: 0,
+                        weight: 0.25,
+                    },
+                    character_skin::Influence {
+                        bone: 1,
+                        weight: 0.75,
+                    },
+                ],
+                // ord 2 (VertexId 30)
+                vec![character_skin::Influence {
+                    bone: 1,
+                    weight: 1.0,
+                }],
+            ],
+            morph_targets: vec![character_skin::MorphTarget {
+                name: "inflate".to_owned(),
+                deltas: vec![
+                    character_skin::MorphDelta {
+                        vertex: 0, // VertexId(10) -> pos_idx 1
+                        offset: [0.1, 0.2, 0.3],
+                    },
+                    character_skin::MorphDelta {
+                        vertex: 2, // VertexId(30) -> pos_idx 0
+                        offset: [0.0, 0.5, 0.0],
+                    },
+                ],
+            }],
+            clips: vec![character_skin::Clip {
+                name: "pulse".to_owned(),
+                keys: vec![
+                    character_skin::PoseKey {
+                        time: 0.0,
+                        pose: character_skin::Pose::default(),
+                    },
+                    character_skin::PoseKey {
+                        time: 1.0,
+                        pose: character_skin::Pose {
+                            local_transforms: vec![
+                                Frame::default(),
+                                Frame {
+                                    translation: [0.0, 0.0, 1.5],
+                                    ..Frame::default()
+                                },
+                            ],
+                            morph_weights: morph_key_weights,
+                        },
+                    },
+                ],
+            }],
+        };
+
+        let skel =
+            build_skeleton(Some(&def), Some(&mesh), &tri_vertex_ids).expect("expected skeleton");
+        assert_eq!(skel["morph_target_count"], json!(1));
+        assert_eq!(
+            skel["skin_joints"],
+            json!([[1, 0, 0, 0], [0, 0, 0, 0], [0, 1, 0, 0]])
+        );
+        let sw = skel["skin_weights"].as_array().expect("skin_weights");
+        assert_eq!(sw.len(), 3);
+        assert!((sw[0][0].as_f64().unwrap() - 1.0).abs() < 1e-6);
+        assert!((sw[1][0].as_f64().unwrap() - 1.0).abs() < 1e-6);
+        assert!((sw[2][0].as_f64().unwrap() - 0.25).abs() < 1e-6);
+        assert!((sw[2][1].as_f64().unwrap() - 0.75).abs() < 1e-6);
+
+        let morphs = skel["morph_targets"].as_array().expect("morph_targets");
+        assert_eq!(morphs.len(), 1);
+        assert_eq!(morphs[0]["name"], json!("inflate"));
+        let deltas = morphs[0]["deltas"].as_array().expect("deltas");
+        assert_eq!(deltas.len(), 2);
+        assert_eq!(deltas[0][0], json!(1)); // ord 0 -> pos_idx 1
+        assert_eq!(deltas[1][0], json!(0)); // ord 2 -> pos_idx 0
+
+        let track = &skel["clip_tracks"][0];
+        let mats = track["skin_matrices"].as_array().expect("skin_matrices");
+        assert_eq!(mats.len(), 2);
+        assert_eq!(mats[0].as_array().unwrap().len(), 2);
+        assert_eq!(mats[1][1].as_array().unwrap().len(), 16);
+        // Bone 1 translated by +0.5 Z in key 1 -> column-major index 14 == 0.5
+        assert!((mats[1][1][14].as_f64().unwrap() - 0.5).abs() < 1e-5);
+
+        let mw = track["morph_weights"].as_array().expect("morph_weights");
+        assert_eq!(mw.len(), 2);
+        assert!((mw[0][0].as_f64().unwrap() - 0.0).abs() < 1e-6);
+        assert!((mw[1][0].as_f64().unwrap() - 0.75).abs() < 1e-6);
     }
 
     #[test]

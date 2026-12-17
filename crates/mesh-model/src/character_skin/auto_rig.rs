@@ -1,11 +1,13 @@
 //! Automatic skeleton presets, heat-like distance/Laplacian skinning, and pose helpers.
 use super::{
-    Bone, DFrame, Definition, Influence, MAX_BONES, MAX_INFLUENCES, Pose, bind, sub, valid_name,
+    Bone, Clip, DFrame, Definition, Influence, MAX_BONES, MAX_INFLUENCES, MAX_MORPHS, MorphDelta,
+    MorphTarget, Pose, PoseKey, PoseReport, bind, deform, skin_frames, sub, valid_name, validate,
     validate_frame, validate_pose, world64,
 };
-use crate::{ModelError, PolyMesh, assembly::Frame, dot, invalid};
+use crate::{ModelError, PolyMesh, assembly::Frame, cross, dot, invalid, triangulate};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::f64::consts::PI;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -13,6 +15,28 @@ pub enum RigPreset {
     Biped,
     SpineChain,
     Hinge,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AnimationPreset {
+    IdleBreathe,
+    WalkCycle,
+    WindSway,
+    HingeSwing,
+    AttackSwing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MorphPreset {
+    Inflate,
+    SquashStretch,
+    TaperTop,
+    BendX,
+    TwistZ,
+    BulgeCenter,
+    DamageDent,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -722,10 +746,597 @@ pub fn pose_from_bone_deltas(
     Ok(pose)
 }
 
+/// Computes column-major 4x4 linear-blend skinning matrices (`posed_world * inverse_bind`) for `pose`.
+///
+/// At rest pose (`Pose::default()`), every bone matrix equals the identity matrix.
+pub fn skin_matrices_for_pose(def: &Definition, pose: &Pose) -> Vec<[f32; 16]> {
+    skin_frames(def, pose)
+        .into_iter()
+        .map(|f| {
+            let r = f.rotation.map(|row| row.map(|x| x as f32));
+            let t = f.translation.map(|x| x as f32);
+            [
+                r[0][0], r[1][0], r[2][0], 0.0, r[0][1], r[1][1], r[2][1], 0.0, r[0][2], r[1][2],
+                r[2][2], 0.0, t[0], t[1], t[2], 1.0,
+            ]
+        })
+        .collect()
+}
+
+/// Generates a deterministic, geometry-safe looping skeletal animation [`Clip`] for `preset`.
+pub fn procedural_clip(
+    def: &Definition,
+    preset: AnimationPreset,
+    duration_secs: f32,
+    amplitude: f32,
+    name: Option<&str>,
+) -> Result<Clip, ModelError> {
+    if !duration_secs.is_finite() || duration_secs <= 0.0 {
+        return Err(invalid(
+            "procedural_clip duration_secs must be finite and positive",
+        ));
+    }
+    if !amplitude.is_finite() || amplitude <= 0.0 || amplitude > 3.0 {
+        return Err(invalid(
+            "procedural_clip amplitude must be finite in (0.0, 3.0]",
+        ));
+    }
+    if def.bones.is_empty() {
+        return Err(invalid("procedural_clip requires at least one bone"));
+    }
+
+    let clip_name = match name {
+        Some(n) => n,
+        None => match preset {
+            AnimationPreset::IdleBreathe => "idle_breathe",
+            AnimationPreset::WalkCycle => "walk_cycle",
+            AnimationPreset::WindSway => "wind_sway",
+            AnimationPreset::HingeSwing => "hinge_swing",
+            AnimationPreset::AttackSwing => "attack_swing",
+        },
+    };
+    valid_name(clip_name)?;
+
+    const KEY_COUNT: usize = 9;
+    const ATTACK_PROFILE: [f64; KEY_COUNT] = [0.0, -0.45, -0.80, 0.25, 1.00, 0.75, 0.35, 0.10, 0.0];
+
+    let bone_names: BTreeSet<&str> = def.bones.iter().map(|b| b.name.as_str()).collect();
+    let has = |n: &str| bone_names.contains(n);
+    let amp = f64::from(amplitude);
+    let n_bones = def.bones.len();
+
+    let mut keys: Vec<PoseKey> = Vec::with_capacity(KEY_COUNT);
+    for (i, &attack_s) in ATTACK_PROFILE.iter().enumerate() {
+        let u = i as f64 / (KEY_COUNT - 1) as f64;
+        let time = if i == 0 {
+            0.0
+        } else if i == KEY_COUNT - 1 {
+            duration_secs
+        } else {
+            (f64::from(duration_secs) * u) as f32
+        };
+        if let Some(prev) = keys.last()
+            && time <= prev.time
+        {
+            return Err(invalid(
+                "procedural_clip duration_secs is too small for strictly increasing f32 timestamps",
+            ));
+        }
+
+        if i == KEY_COUNT - 1 {
+            keys.push(PoseKey {
+                time,
+                pose: keys[0].pose.clone(),
+            });
+            continue;
+        }
+
+        let wave = (2.0 * PI * u).sin();
+        let pulse = 0.5 * (1.0 - (2.0 * PI * u).cos());
+        let mut deltas: BTreeMap<String, ([f32; 3], [f64; 3])> = BTreeMap::new();
+        let mut set_rot = |bone: &str, rot_deg: [f64; 3]| {
+            if has(bone) {
+                deltas.insert(bone.to_owned(), ([0.0; 3], rot_deg));
+            }
+        };
+
+        match preset {
+            AnimationPreset::IdleBreathe => {
+                if has("spine") || has("chest") || has("head") || has("arm_l") || has("arm_r") {
+                    set_rot("spine", [3.5 * amp * pulse, 0.0, 0.0]);
+                    set_rot("chest", [5.5 * amp * pulse, 0.0, 0.0]);
+                    set_rot("head", [-3.5 * amp * pulse, 0.0, 2.0 * amp * wave]);
+                    set_rot("arm_l", [0.0, -4.0 * amp * pulse, 2.0 * amp * wave]);
+                    set_rot("arm_r", [0.0, 4.0 * amp * pulse, -2.0 * amp * wave]);
+                } else if has("lid") {
+                    set_rot("lid", [8.0 * amp * pulse, 0.0, 0.0]);
+                } else if n_bones == 1 {
+                    set_rot(&def.bones[0].name, [5.0 * amp * pulse, 0.0, 0.0]);
+                } else {
+                    let denom = (n_bones - 1) as f64;
+                    for b in 1..n_bones {
+                        let frac = b as f64 / denom;
+                        set_rot(
+                            &def.bones[b].name,
+                            [4.5 * amp * frac * pulse, 1.8 * amp * frac * wave, 0.0],
+                        );
+                    }
+                }
+            }
+            AnimationPreset::WalkCycle => {
+                if has("leg_l") || has("leg_r") || has("arm_l") || has("arm_r") {
+                    set_rot("root", [0.0, 2.0 * amp * wave, 4.0 * amp * wave]);
+                    set_rot("spine", [0.0, -1.5 * amp * wave, -3.0 * amp * wave]);
+                    set_rot("chest", [0.0, -1.5 * amp * wave, -3.0 * amp * wave]);
+                    set_rot("leg_l", [11.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("shin_l", [-6.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("leg_r", [-11.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("shin_r", [6.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("arm_l", [-11.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("forearm_l", [-5.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("arm_r", [11.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("forearm_r", [5.0 * amp * wave, 0.0, 0.0]);
+                } else if has("lid") {
+                    set_rot("lid", [16.0 * amp * pulse, 0.0, 0.0]);
+                } else if n_bones == 1 {
+                    set_rot(&def.bones[0].name, [0.0, 10.0 * amp * wave, 0.0]);
+                } else {
+                    let per_bone = (9.0 / ((n_bones - 1) as f64).sqrt()).clamp(2.5, 9.0);
+                    for b in 1..n_bones {
+                        let phase = 2.0 * PI * (u - 0.18 * (b as f64));
+                        set_rot(
+                            &def.bones[b].name,
+                            [
+                                0.0,
+                                per_bone * amp * phase.sin(),
+                                0.45 * per_bone * amp * phase.cos(),
+                            ],
+                        );
+                    }
+                }
+            }
+            AnimationPreset::WindSway => {
+                let biped_chain: Vec<&str> = ["spine", "chest", "neck", "head"]
+                    .into_iter()
+                    .filter(|n| has(n))
+                    .collect();
+                if !biped_chain.is_empty() {
+                    let chain_len = biped_chain.len() as f64;
+                    for (idx, bone_name) in biped_chain.into_iter().enumerate() {
+                        let phase = 2.0 * PI * (u - 0.12 * (idx as f64));
+                        let scale = 3.5 + 2.5 * ((idx + 1) as f64 / chain_len);
+                        set_rot(
+                            bone_name,
+                            [
+                                0.65 * scale * amp * phase.sin(),
+                                scale * amp * (phase + 0.45).sin(),
+                                0.0,
+                            ],
+                        );
+                    }
+                    let arm_phase = 2.0 * PI * (u - 0.2);
+                    set_rot(
+                        "arm_l",
+                        [
+                            3.5 * amp * arm_phase.sin(),
+                            4.5 * amp * (arm_phase + 0.45).sin(),
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "arm_r",
+                        [
+                            3.5 * amp * arm_phase.sin(),
+                            4.5 * amp * (arm_phase + 0.45).sin(),
+                            0.0,
+                        ],
+                    );
+                } else if has("lid") {
+                    set_rot("lid", [12.0 * amp * pulse, 4.0 * amp * wave, 0.0]);
+                } else if n_bones == 1 {
+                    set_rot(
+                        &def.bones[0].name,
+                        [
+                            6.0 * amp * wave,
+                            8.0 * amp * (2.0 * PI * u + 0.45).sin(),
+                            0.0,
+                        ],
+                    );
+                } else {
+                    let denom = (n_bones - 1) as f64;
+                    let base_scale = (8.5 / denom.sqrt()).clamp(2.5, 8.5);
+                    for b in 1..n_bones {
+                        let frac = b as f64 / denom;
+                        let phase = 2.0 * PI * (u - 0.15 * (b as f64));
+                        let scale = (0.45 + 0.55 * frac) * base_scale;
+                        set_rot(
+                            &def.bones[b].name,
+                            [
+                                0.65 * scale * amp * phase.sin(),
+                                scale * amp * (phase + 0.45).sin(),
+                                0.0,
+                            ],
+                        );
+                    }
+                }
+            }
+            AnimationPreset::HingeSwing => {
+                if has("lid") {
+                    set_rot("lid", [35.0 * amp * pulse, 0.0, 0.0]);
+                } else if n_bones == 2 {
+                    set_rot(&def.bones[1].name, [35.0 * amp * pulse, 0.0, 0.0]);
+                } else if n_bones > 2 {
+                    set_rot(&def.bones[1].name, [20.0 * amp * pulse, 0.0, 0.0]);
+                } else {
+                    set_rot(&def.bones[0].name, [35.0 * amp * pulse, 0.0, 0.0]);
+                }
+            }
+            AnimationPreset::AttackSwing => {
+                let s = attack_s;
+                if has("arm_r") || has("forearm_r") || has("spine") || has("chest") {
+                    set_rot("spine", [3.5 * amp * s, 0.0, -4.5 * amp * s]);
+                    set_rot("chest", [4.5 * amp * s, 0.0, -5.5 * amp * s]);
+                    set_rot("arm_r", [15.0 * amp * s, 5.0 * amp * s, -7.0 * amp * s]);
+                    set_rot(
+                        "forearm_r",
+                        [9.0 * amp * s.max(0.0) - 7.0 * amp * (-s).max(0.0), 0.0, 0.0],
+                    );
+                    set_rot("arm_l", [-5.0 * amp * s, 0.0, 3.5 * amp * s]);
+                } else if has("lid") {
+                    set_rot(
+                        "lid",
+                        [
+                            22.0 * amp * s.max(0.0) - 8.0 * amp * (-s).max(0.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                } else if n_bones == 1 {
+                    set_rot(&def.bones[0].name, [14.0 * amp * s, 0.0, -6.0 * amp * s]);
+                } else {
+                    let denom = (n_bones - 1) as f64;
+                    let per_bone = (10.0 / denom.sqrt()).clamp(2.5, 10.0);
+                    for b in 1..n_bones {
+                        let frac = b as f64 / denom;
+                        set_rot(
+                            &def.bones[b].name,
+                            [
+                                per_bone * frac * amp * s,
+                                0.0,
+                                -0.45 * per_bone * frac * amp * s,
+                            ],
+                        );
+                    }
+                }
+            }
+        }
+
+        let pose = pose_from_bone_deltas(def, &deltas, BTreeMap::new())?;
+        keys.push(PoseKey { time, pose });
+    }
+
+    Ok(Clip {
+        name: clip_name.to_owned(),
+        keys,
+    })
+}
+
+/// Builds a sparse [`MorphTarget`] from the per-vertex difference `deformed - rest`.
+pub fn morph_target_from_meshes(
+    rest: &PolyMesh,
+    deformed: &PolyMesh,
+    name: impl Into<String>,
+    epsilon: f32,
+) -> Result<MorphTarget, ModelError> {
+    let name = name.into();
+    valid_name(&name)?;
+    if !epsilon.is_finite() || epsilon < 0.0 {
+        return Err(invalid(
+            "morph_target_from_meshes epsilon must be finite and nonnegative",
+        ));
+    }
+    if rest.vertices.is_empty() {
+        return Err(invalid(
+            "morph_target_from_meshes requires non-empty meshes",
+        ));
+    }
+    if rest.vertices.len() != deformed.vertices.len() {
+        return Err(invalid(
+            "morph_target_from_meshes requires matching vertex counts",
+        ));
+    }
+
+    let eps = f64::from(epsilon);
+    let mut deltas = Vec::new();
+    for (ordinal, ((&r_id, r_pos), (&d_id, d_pos))) in rest
+        .vertices
+        .iter()
+        .zip(deformed.vertices.iter())
+        .enumerate()
+    {
+        if r_id != d_id {
+            return Err(invalid(
+                "morph_target_from_meshes requires matching VertexId keys",
+            ));
+        }
+        if r_pos.iter().any(|x| !x.is_finite()) || d_pos.iter().any(|x| !x.is_finite()) {
+            return Err(invalid(
+                "morph_target_from_meshes requires finite vertex coordinates",
+            ));
+        }
+        let diff = [
+            f64::from(d_pos[0]) - f64::from(r_pos[0]),
+            f64::from(d_pos[1]) - f64::from(r_pos[1]),
+            f64::from(d_pos[2]) - f64::from(r_pos[2]),
+        ];
+        let mut offset = [diff[0] as f32, diff[1] as f32, diff[2] as f32];
+        for (off, &orig) in offset.iter_mut().zip(r_pos) {
+            if !off.is_finite() || off.abs() > 1e6 {
+                return Err(invalid(
+                    "morph_target_from_meshes offset must be finite and within 1e6",
+                ));
+            }
+            if (f64::from(orig) + f64::from(*off)) as f32 == orig {
+                *off = 0.0;
+            }
+        }
+        let len = (f64::from(offset[0]).powi(2)
+            + f64::from(offset[1]).powi(2)
+            + f64::from(offset[2]).powi(2))
+        .sqrt();
+        if len > eps {
+            let vertex = u32::try_from(ordinal)
+                .map_err(|_| invalid("vertex index exceeds u32 in morph_target_from_meshes"))?;
+            deltas.push(MorphDelta { vertex, offset });
+        }
+    }
+
+    if deltas.is_empty() {
+        return Err(invalid(
+            "morph_target_from_meshes found no vertex deltas exceeding epsilon",
+        ));
+    }
+    Ok(MorphTarget { name, deltas })
+}
+
+/// Generates a deterministic, geometry-safe procedural [`MorphTarget`] from a [`MorphPreset`].
+pub fn procedural_morph_target(
+    source: &PolyMesh,
+    preset: MorphPreset,
+    name: impl Into<String>,
+    strength: f32,
+) -> Result<MorphTarget, ModelError> {
+    let name = name.into();
+    valid_name(&name)?;
+    if !strength.is_finite() || strength.abs() <= 1e-6 || strength.abs() > 1.0 {
+        return Err(invalid(
+            "procedural_morph_target strength must be finite with 1e-6 < |strength| <= 1.0",
+        ));
+    }
+
+    let (min, max) = mesh_aabb(source)?;
+    let center = std::array::from_fn(|k| 0.5 * (min[k] + max[k]));
+    let size = sub(max, min);
+    let diag = dot(size, size).sqrt();
+    if !diag.is_finite() || diag <= 0.0 {
+        return Err(invalid(
+            "procedural_morph_target requires non-degenerate mesh bounds",
+        ));
+    }
+    let [sx, sy, sz] = size;
+    let min_extent = {
+        let mut positive_min = f64::INFINITY;
+        for extent in size {
+            if extent > 1e-9 {
+                positive_min = positive_min.min(extent);
+            }
+        }
+        if positive_min.is_finite() {
+            positive_min
+        } else {
+            diag
+        }
+    };
+
+    let tri = triangulate(source)?;
+    let v_count = tri.mesh.positions.len();
+    let mut normals = vec![[0.0_f64; 3]; v_count];
+    for t_idx in &tri.mesh.triangles {
+        let pa = tri.mesh.positions[t_idx[0] as usize].map(f64::from);
+        let pb = tri.mesh.positions[t_idx[1] as usize].map(f64::from);
+        let pc = tri.mesh.positions[t_idx[2] as usize].map(f64::from);
+        let fn_vec = cross(sub(pb, pa), sub(pc, pa));
+        for &vi in t_idx {
+            let dst = &mut normals[vi as usize];
+            dst[0] += fn_vec[0];
+            dst[1] += fn_vec[1];
+            dst[2] += fn_vec[2];
+        }
+    }
+    for (i, n) in normals.iter_mut().enumerate() {
+        let len = dot(*n, *n).sqrt();
+        if len > 1e-12 && len.is_finite() {
+            *n = [n[0] / len, n[1] / len, n[2] / len];
+        } else {
+            let p = tri.mesh.positions[i].map(f64::from);
+            let radial = sub(p, center);
+            let r_len = dot(radial, radial).sqrt();
+            if r_len > 1e-12 && r_len.is_finite() {
+                *n = [radial[0] / r_len, radial[1] / r_len, radial[2] / r_len];
+            } else {
+                *n = [0.0, 0.0, 1.0];
+            }
+        }
+    }
+
+    let s = f64::from(strength);
+    let noise_eps = 1e-7 * diag.max(1.0);
+    let mut deltas = Vec::new();
+
+    for (i, &orig) in tri.mesh.positions.iter().enumerate() {
+        let p = orig.map(f64::from);
+        let n = normals[i];
+        let t = if sz > 1e-12 {
+            ((p[2] - min[2]) / sz).clamp(0.0, 1.0)
+        } else {
+            0.5
+        };
+
+        let raw: [f64; 3] = match preset {
+            MorphPreset::Inflate => {
+                let mag = 0.08 * min_extent * s;
+                [n[0] * mag, n[1] * mag, n[2] * mag]
+            }
+            MorphPreset::SquashStretch => {
+                let scale_z = 1.0 + 0.18 * s;
+                let scale_xy = 1.0 / scale_z.sqrt();
+                [
+                    (p[0] - center[0]) * (scale_xy - 1.0),
+                    (p[1] - center[1]) * (scale_xy - 1.0),
+                    (p[2] - center[2]) * (scale_z - 1.0),
+                ]
+            }
+            MorphPreset::TaperTop => {
+                let scale_xy = 1.0 - 0.22 * s * t;
+                [
+                    (p[0] - center[0]) * (scale_xy - 1.0),
+                    (p[1] - center[1]) * (scale_xy - 1.0),
+                    0.0,
+                ]
+            }
+            MorphPreset::BendX => [0.15 * sz * s * t * t, 0.0, 0.0],
+            MorphPreset::TwistZ => {
+                let rx = p[0] - center[0];
+                let ry = p[1] - center[1];
+                let (sin_a, cos_a) = (0.35 * s * t).sin_cos();
+                let new_x = center[0] + rx * cos_a - ry * sin_a;
+                let new_y = center[1] + rx * sin_a + ry * cos_a;
+                [new_x - p[0], new_y - p[1], 0.0]
+            }
+            MorphPreset::BulgeCenter => {
+                let wave = (PI * t).sin();
+                let min_xy = sx.min(sy);
+                let max_xy = sx.max(sy);
+                if min_xy > 1e-9 && max_xy > 1e-9 {
+                    let factor = (0.28 * min_xy / max_xy) * s * wave;
+                    [
+                        (p[0] - center[0]) * factor,
+                        (p[1] - center[1]) * factor,
+                        0.0,
+                    ]
+                } else {
+                    let mag = 0.14 * min_extent * s * wave;
+                    [n[0] * mag, n[1] * mag, n[2] * mag]
+                }
+            }
+            MorphPreset::DamageDent => {
+                let impact = [center[0] + 0.35 * sx, center[1], center[2] + 0.25 * sz];
+                let radius = 0.45 * diag;
+                let d = sub(p, impact);
+                let dist_sq = dot(d, d);
+                let falloff = (-dist_sq / (radius * radius)).exp();
+                let mag = -0.10 * min_extent * s * falloff;
+                [n[0] * mag, n[1] * mag, n[2] * mag]
+            }
+        };
+
+        let mut offset = [raw[0] as f32, raw[1] as f32, raw[2] as f32];
+        for (off, orig_coord) in offset.iter_mut().zip(orig) {
+            if !off.is_finite() || off.abs() > 1e6 {
+                return Err(invalid(
+                    "procedural_morph_target produced invalid vertex offset",
+                ));
+            }
+            if f64::from(*off).abs() <= noise_eps
+                || (f64::from(orig_coord) + f64::from(*off)) as f32 == orig_coord
+            {
+                *off = 0.0;
+            }
+        }
+        let mag = (f64::from(offset[0]).powi(2)
+            + f64::from(offset[1]).powi(2)
+            + f64::from(offset[2]).powi(2))
+        .sqrt();
+        if mag > 1e-6 {
+            let vertex = u32::try_from(i)
+                .map_err(|_| invalid("vertex index exceeds u32 in procedural_morph_target"))?;
+            deltas.push(MorphDelta { vertex, offset });
+        }
+    }
+
+    if deltas.is_empty() {
+        return Err(invalid(
+            "procedural_morph_target produced no non-zero vertex deltas",
+        ));
+    }
+
+    Ok(MorphTarget { name, deltas })
+}
+
+/// Validates and atomically adds or replaces a [`MorphTarget`] on `def`.
+///
+/// Runs unit-weight deformation (`weight = 1.0`) and refuses to mutate `def` if the
+/// deformed geometry is invalid.
+pub fn add_or_replace_morph_target(
+    source: &PolyMesh,
+    revision: u64,
+    def: &mut Definition,
+    target: MorphTarget,
+) -> Result<PoseReport, ModelError> {
+    valid_name(&target.name)?;
+    if target.deltas.is_empty() {
+        return Err(invalid("morph target requires at least one delta"));
+    }
+    let v_count = source.vertices.len();
+    let mut seen_vertices = BTreeSet::new();
+    for delta in &target.deltas {
+        if delta.vertex as usize >= v_count
+            || !seen_vertices.insert(delta.vertex)
+            || delta.offset.iter().any(|x| !x.is_finite() || x.abs() > 1e6)
+        {
+            return Err(invalid(
+                "morph target deltas require unique in-bounds vertex indices and finite offsets",
+            ));
+        }
+    }
+
+    let target_name = target.name.clone();
+    let mut candidate = def.clone();
+    if let Some(existing) = candidate
+        .morph_targets
+        .iter_mut()
+        .find(|m| m.name == target_name)
+    {
+        *existing = target;
+    } else {
+        if candidate.morph_targets.len() >= MAX_MORPHS {
+            return Err(invalid(format!(
+                "morph target count exceeds MAX_MORPHS ({MAX_MORPHS})"
+            )));
+        }
+        candidate.morph_targets.push(target);
+    }
+
+    validate(source, revision, &candidate)?;
+    let unit_pose = Pose {
+        morph_weights: BTreeMap::from([(target_name, 1.0)]),
+        ..Pose::default()
+    };
+    let deformed = deform(source, revision, &candidate, &unit_pose)?;
+    if !deformed.report.geometry_valid {
+        return Err(invalid(
+            "morph target failed unit-weight geometry validation",
+        ));
+    }
+
+    def.morph_targets = candidate.morph_targets;
+    Ok(deformed.report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::character_skin::{Clip, PoseKey, deform, glb};
+    use crate::character_skin::glb;
     use crate::{Operation, Primitive, evaluate_reference, game, plan};
     use serde_json::Value;
 
@@ -848,5 +1459,323 @@ mod tests {
         let frame =
             frame_from_translation_euler_deg([1.0, -2.0, 3.0], [15.0, -30.0, 45.0]).unwrap();
         assert_eq!(frame.translation, [1.0, -2.0, 3.0]);
+    }
+
+    #[test]
+    fn procedural_clips_all_presets_across_all_rigs_deform_and_export_cleanly() {
+        let all_presets = [
+            (AnimationPreset::IdleBreathe, "idle_breathe"),
+            (AnimationPreset::WalkCycle, "walk_cycle"),
+            (AnimationPreset::WindSway, "wind_sway"),
+            (AnimationPreset::HingeSwing, "hinge_swing"),
+            (AnimationPreset::AttackSwing, "attack_swing"),
+        ];
+
+        let biped_mesh = subdivided_box([2.0, 1.0, 2.0], 4);
+        let spine_mesh = subdivided_box([1.0, 1.0, 4.0], 4);
+        let hinge_mesh = subdivided_box([2.0, 1.0, 2.0], 4);
+        let opts = AutoSkinOptions::default();
+
+        let rigs = [
+            (
+                "biped",
+                &biped_mesh,
+                auto_bind(
+                    &biped_mesh,
+                    1,
+                    preset_bones(&biped_mesh, RigPreset::Biped, None).unwrap(),
+                    &opts,
+                )
+                .unwrap()
+                .definition,
+            ),
+            (
+                "spine_chain",
+                &spine_mesh,
+                auto_bind(
+                    &spine_mesh,
+                    1,
+                    preset_bones(&spine_mesh, RigPreset::SpineChain, Some(4)).unwrap(),
+                    &opts,
+                )
+                .unwrap()
+                .definition,
+            ),
+            (
+                "hinge",
+                &hinge_mesh,
+                auto_bind(
+                    &hinge_mesh,
+                    1,
+                    preset_bones(&hinge_mesh, RigPreset::Hinge, None).unwrap(),
+                    &opts,
+                )
+                .unwrap()
+                .definition,
+            ),
+        ];
+
+        for (rig_label, mesh, base_def) in &rigs {
+            let rest = deform(mesh, 1, base_def, &Pose::default()).unwrap();
+            for &(preset, expected_name) in &all_presets {
+                let clip = procedural_clip(base_def, preset, 1.6, 1.0, None).unwrap();
+                assert_eq!(clip.name, expected_name, "rig={rig_label}");
+                assert!(
+                    (5..=9).contains(&clip.keys.len()),
+                    "rig={rig_label} preset={expected_name}"
+                );
+                assert_eq!(clip.keys.first().unwrap().time, 0.0);
+                assert_eq!(clip.keys.last().unwrap().time, 1.6);
+                assert!(
+                    clip.keys.windows(2).all(|w| w[0].time < w[1].time),
+                    "rig={rig_label} preset={expected_name} timestamps not strictly increasing"
+                );
+                assert_eq!(
+                    clip.keys.first().unwrap().pose,
+                    clip.keys.last().unwrap().pose,
+                    "rig={rig_label} preset={expected_name} must loop seamlessly"
+                );
+
+                let mut moved_any = false;
+                for key in &clip.keys {
+                    let deformed = deform(mesh, 1, base_def, &key.pose).unwrap();
+                    assert!(
+                        deformed.report.geometry_valid,
+                        "rig={rig_label} preset={expected_name} invalid at t={}: {:?}",
+                        key.time, deformed.report
+                    );
+                    if deformed.positions != rest.positions {
+                        moved_any = true;
+                    }
+                }
+                assert!(
+                    moved_any,
+                    "rig={rig_label} preset={expected_name} did not deform mesh"
+                );
+
+                let mut def = base_def.clone();
+                def.clips.push(clip);
+                let bytes = glb(mesh, 1, &def, &game::export::Options::default()).unwrap();
+                let summary = verify_skinned_glb(&bytes).unwrap();
+                assert_eq!(summary.joint_count, def.bones.len());
+                assert_eq!(summary.animation_count, 1);
+            }
+        }
+
+        // Custom name and error validations.
+        let def = &rigs[0].2;
+        let custom = procedural_clip(
+            def,
+            AnimationPreset::IdleBreathe,
+            2.0,
+            0.5,
+            Some("breath_v2"),
+        )
+        .unwrap();
+        assert_eq!(custom.name, "breath_v2");
+        assert!(procedural_clip(def, AnimationPreset::IdleBreathe, 0.0, 1.0, None).is_err());
+        assert!(procedural_clip(def, AnimationPreset::IdleBreathe, -1.0, 1.0, None).is_err());
+        assert!(procedural_clip(def, AnimationPreset::IdleBreathe, 1.0, 0.0, None).is_err());
+        assert!(procedural_clip(def, AnimationPreset::IdleBreathe, 1.0, 3.5, None).is_err());
+        assert!(procedural_clip(def, AnimationPreset::IdleBreathe, 1.0, f32::NAN, None).is_err());
+        assert!(procedural_clip(def, AnimationPreset::IdleBreathe, 1.0, 1.0, Some("")).is_err());
+    }
+
+    #[test]
+    fn procedural_morph_targets_from_meshes_replace_reject_and_export_glb() {
+        let mesh = subdivided_box([1.2, 1.0, 2.0], 4);
+        let bones = preset_bones(&mesh, RigPreset::SpineChain, Some(4)).unwrap();
+        let mut def = auto_bind(&mesh, 7, bones, &AutoSkinOptions::default())
+            .unwrap()
+            .definition;
+
+        let all_morphs = [
+            (MorphPreset::Inflate, "inflate"),
+            (MorphPreset::SquashStretch, "squash_stretch"),
+            (MorphPreset::TaperTop, "taper_top"),
+            (MorphPreset::BendX, "bend_x"),
+            (MorphPreset::TwistZ, "twist_z"),
+            (MorphPreset::BulgeCenter, "bulge_center"),
+            (MorphPreset::DamageDent, "damage_dent"),
+        ];
+
+        for &(preset, name) in &all_morphs {
+            let target = procedural_morph_target(&mesh, preset, name, 1.0).unwrap();
+            assert!(!target.deltas.is_empty(), "preset={name}");
+            let report = add_or_replace_morph_target(&mesh, 7, &mut def, target).unwrap();
+            assert!(
+                report.geometry_valid,
+                "preset={name} failed geometry validation: {report:?}"
+            );
+        }
+        assert_eq!(def.morph_targets.len(), all_morphs.len());
+
+        // Replace an existing target in place without increasing count.
+        let stronger_inflate =
+            procedural_morph_target(&mesh, MorphPreset::Inflate, "inflate", 0.5).unwrap();
+        let report =
+            add_or_replace_morph_target(&mesh, 7, &mut def, stronger_inflate.clone()).unwrap();
+        assert!(report.geometry_valid);
+        assert_eq!(def.morph_targets.len(), all_morphs.len());
+        assert_eq!(def.morph_targets[0], stronger_inflate);
+
+        // Build morph target from a deformed copy of `mesh`.
+        let all_verts = mesh.vertices.keys().copied().collect();
+        let stretched = evaluate_reference(
+            &plan(
+                &mesh,
+                &Operation::Transform {
+                    vertices: all_verts,
+                    matrix: [[1.05, 0.0, 0.0], [0.0, 1.05, 0.0], [0.0, 0.0, 1.1]],
+                    offset: [0.0, 0.0, 0.0],
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let from_meshes = morph_target_from_meshes(&mesh, &stretched, "stretched", 1e-5).unwrap();
+        assert_eq!(from_meshes.deltas.len(), mesh.vertices.len());
+        let from_report = add_or_replace_morph_target(&mesh, 7, &mut def, from_meshes).unwrap();
+        assert!(from_report.geometry_valid);
+        assert_eq!(def.morph_targets.len(), all_morphs.len() + 1);
+
+        // Identical mesh produces error (empty deltas).
+        assert!(morph_target_from_meshes(&mesh, &mesh, "noop", 1e-5).is_err());
+
+        // Invalid collapsing morph target must fail WITHOUT mutating `def`.
+        let before = def.morph_targets.clone();
+        let collapse_deltas = mesh
+            .vertices
+            .values()
+            .enumerate()
+            .map(|(i, p)| MorphDelta {
+                vertex: i as u32,
+                offset: [-p[0], -p[1], -p[2]],
+            })
+            .collect();
+        let bad_target = MorphTarget {
+            name: "collapse_all".into(),
+            deltas: collapse_deltas,
+        };
+        assert!(add_or_replace_morph_target(&mesh, 7, &mut def, bad_target).is_err());
+        assert_eq!(def.morph_targets, before);
+
+        // Invalid strength arguments rejected.
+        assert!(procedural_morph_target(&mesh, MorphPreset::Inflate, "zero", 0.0).is_err());
+        assert!(procedural_morph_target(&mesh, MorphPreset::Inflate, "too_big", 1.5).is_err());
+
+        // Add clip animating morph weights and verify exported GLB targets & weights channel.
+        let mut mid_weights = BTreeMap::new();
+        mid_weights.insert("inflate".into(), 1.0);
+        mid_weights.insert("damage_dent".into(), 0.75);
+        def.clips.push(Clip {
+            name: "morph_pulse".into(),
+            keys: vec![
+                PoseKey {
+                    time: 0.0,
+                    pose: Pose::default(),
+                },
+                PoseKey {
+                    time: 0.5,
+                    pose: Pose {
+                        local_transforms: vec![],
+                        morph_weights: mid_weights,
+                    },
+                },
+                PoseKey {
+                    time: 1.0,
+                    pose: Pose::default(),
+                },
+            ],
+        });
+
+        let bytes = glb(&mesh, 7, &def, &game::export::Options::default()).unwrap();
+        let summary = verify_skinned_glb(&bytes).unwrap();
+        assert_eq!(summary.animation_count, 1);
+
+        let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        let root: Value = serde_json::from_slice(&bytes[20..20 + json_len]).unwrap();
+        let targets = root["meshes"][0]["primitives"][0]["targets"]
+            .as_array()
+            .unwrap();
+        assert_eq!(targets.len(), def.morph_targets.len());
+        for t in targets {
+            assert!(t["POSITION"].as_u64().is_some());
+            assert!(t["NORMAL"].as_u64().is_some());
+        }
+        assert_eq!(
+            root["meshes"][0]["weights"].as_array().unwrap().len(),
+            def.morph_targets.len()
+        );
+        let channels = root["animations"][0]["channels"].as_array().unwrap();
+        assert!(
+            channels
+                .iter()
+                .any(|ch| ch["target"]["path"].as_str() == Some("weights")),
+            "expected glTF weights animation channel"
+        );
+    }
+
+    #[test]
+    fn skin_matrices_for_pose_identity_at_rest_and_matches_deform_when_posed() {
+        let mesh = subdivided_box([1.0, 1.0, 4.0], 4);
+        let bones = preset_bones(&mesh, RigPreset::SpineChain, Some(4)).unwrap();
+        let def = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .unwrap()
+            .definition;
+
+        let identity = [
+            1.0_f32, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+        ];
+        let rest_mats = skin_matrices_for_pose(&def, &Pose::default());
+        assert_eq!(rest_mats.len(), def.bones.len());
+        for mat in &rest_mats {
+            for (actual, expected) in mat.iter().zip(identity) {
+                assert!(
+                    (*actual - expected).abs() <= 1e-6,
+                    "expected identity at rest, got {mat:?}"
+                );
+            }
+        }
+
+        let mut deltas = BTreeMap::new();
+        deltas.insert("bone_1".into(), ([0.05, -0.02, 0.0], [10.0, -8.0, 5.0]));
+        deltas.insert("bone_2".into(), ([0.0, 0.0, 0.0], [0.0, 14.0, -6.0]));
+        let pose = pose_from_bone_deltas(&def, &deltas, BTreeMap::new()).unwrap();
+
+        let mats = skin_matrices_for_pose(&def, &pose);
+        let deformed = deform(&mesh, 1, &def, &pose).unwrap();
+        assert!(deformed.report.geometry_valid);
+
+        for (vi, (_, rest_pos)) in mesh.vertices.iter().enumerate() {
+            let mut blended = [0.0_f64; 3];
+            for inf in &def.weights[vi] {
+                let m = &mats[inf.bone as usize];
+                let p = rest_pos.map(f64::from);
+                let tx = f64::from(m[0]) * p[0]
+                    + f64::from(m[4]) * p[1]
+                    + f64::from(m[8]) * p[2]
+                    + f64::from(m[12]);
+                let ty = f64::from(m[1]) * p[0]
+                    + f64::from(m[5]) * p[1]
+                    + f64::from(m[9]) * p[2]
+                    + f64::from(m[13]);
+                let tz = f64::from(m[2]) * p[0]
+                    + f64::from(m[6]) * p[1]
+                    + f64::from(m[10]) * p[2]
+                    + f64::from(m[14]);
+                blended[0] += f64::from(inf.weight) * tx;
+                blended[1] += f64::from(inf.weight) * ty;
+                blended[2] += f64::from(inf.weight) * tz;
+            }
+            for k in 0..3 {
+                assert!(
+                    (blended[k] - f64::from(deformed.positions[vi][k])).abs() <= 1e-5,
+                    "vertex {vi} axis {k}: matrix={} vs deform={}",
+                    blended[k],
+                    deformed.positions[vi][k]
+                );
+            }
+        }
     }
 }

@@ -249,6 +249,7 @@ struct LiveFingerprint {
     collider_count: usize,
     skin_bone_count: usize,
     skin_clip_count: usize,
+    skin_morph_count: usize,
     embedded_texture_count: usize,
     asset_signature: u64,
 }
@@ -354,40 +355,81 @@ fn compute_live_fingerprint(session: &Session) -> LiveFingerprint {
     }
 
     fnv1a_update(&mut hash, b"|skin|");
-    let (skin_bone_count, skin_clip_count) = if let Some(skin) = &session.character_skin {
-        fnv1a_update(&mut hash, &[1]);
-        fnv1a_update(&mut hash, &skin.binding.source_revision.to_le_bytes());
-        fnv1a_update(&mut hash, &(skin.bones.len() as u64).to_le_bytes());
-        for bone in &skin.bones {
-            fnv1a_update(&mut hash, &(bone.name.len() as u64).to_le_bytes());
-            fnv1a_update(&mut hash, bone.name.as_bytes());
-            match bone.parent {
-                Some(p) => {
-                    fnv1a_update(&mut hash, &[1]);
-                    fnv1a_update(&mut hash, &p.to_le_bytes());
+    let (skin_bone_count, skin_clip_count, skin_morph_count) =
+        if let Some(skin) = &session.character_skin {
+            fnv1a_update(&mut hash, &[1]);
+            fnv1a_update(&mut hash, &skin.binding.source_revision.to_le_bytes());
+            fnv1a_update(&mut hash, &(skin.bones.len() as u64).to_le_bytes());
+            for bone in &skin.bones {
+                fnv1a_update(&mut hash, &(bone.name.len() as u64).to_le_bytes());
+                fnv1a_update(&mut hash, bone.name.as_bytes());
+                match bone.parent {
+                    Some(p) => {
+                        fnv1a_update(&mut hash, &[1]);
+                        fnv1a_update(&mut hash, &p.to_le_bytes());
+                    }
+                    None => fnv1a_update(&mut hash, &[0]),
                 }
-                None => fnv1a_update(&mut hash, &[0]),
-            }
-            for t in bone.rest_local.translation {
-                fnv1a_update(&mut hash, &t.to_bits().to_le_bytes());
-            }
-            for row in bone.rest_local.rotation {
-                for v in row {
-                    fnv1a_update(&mut hash, &v.to_bits().to_le_bytes());
+                for t in bone.rest_local.translation {
+                    fnv1a_update(&mut hash, &t.to_bits().to_le_bytes());
+                }
+                for row in bone.rest_local.rotation {
+                    for v in row {
+                        fnv1a_update(&mut hash, &v.to_bits().to_le_bytes());
+                    }
                 }
             }
-        }
-        fnv1a_update(&mut hash, &(skin.clips.len() as u64).to_le_bytes());
-        for clip in &skin.clips {
-            fnv1a_update(&mut hash, &(clip.name.len() as u64).to_le_bytes());
-            fnv1a_update(&mut hash, clip.name.as_bytes());
-            fnv1a_update(&mut hash, &(clip.keys.len() as u64).to_le_bytes());
-        }
-        (skin.bones.len(), skin.clips.len())
-    } else {
-        fnv1a_update(&mut hash, &[0]);
-        (0, 0)
-    };
+            fnv1a_update(&mut hash, b"|morphs|");
+            fnv1a_update(&mut hash, &(skin.morph_targets.len() as u64).to_le_bytes());
+            for target in &skin.morph_targets {
+                fnv1a_update(&mut hash, &(target.name.len() as u64).to_le_bytes());
+                fnv1a_update(&mut hash, target.name.as_bytes());
+                fnv1a_update(&mut hash, &(target.deltas.len() as u64).to_le_bytes());
+                for delta in &target.deltas {
+                    fnv1a_update(&mut hash, &delta.vertex.to_le_bytes());
+                    for bits in delta.offset.map(f32::to_bits) {
+                        fnv1a_update(&mut hash, &bits.to_le_bytes());
+                    }
+                }
+            }
+            fnv1a_update(&mut hash, b"|clips|");
+            fnv1a_update(&mut hash, &(skin.clips.len() as u64).to_le_bytes());
+            for clip in &skin.clips {
+                fnv1a_update(&mut hash, &(clip.name.len() as u64).to_le_bytes());
+                fnv1a_update(&mut hash, clip.name.as_bytes());
+                fnv1a_update(&mut hash, &(clip.keys.len() as u64).to_le_bytes());
+                for key in &clip.keys {
+                    fnv1a_update(&mut hash, &key.time.to_bits().to_le_bytes());
+                    fnv1a_update(
+                        &mut hash,
+                        &(key.pose.local_transforms.len() as u64).to_le_bytes(),
+                    );
+                    for frame in &key.pose.local_transforms {
+                        for t in frame.translation {
+                            fnv1a_update(&mut hash, &t.to_bits().to_le_bytes());
+                        }
+                        for row in frame.rotation {
+                            for v in row {
+                                fnv1a_update(&mut hash, &v.to_bits().to_le_bytes());
+                            }
+                        }
+                    }
+                    fnv1a_update(
+                        &mut hash,
+                        &(key.pose.morph_weights.len() as u64).to_le_bytes(),
+                    );
+                    for (name, weight) in &key.pose.morph_weights {
+                        fnv1a_update(&mut hash, &(name.len() as u64).to_le_bytes());
+                        fnv1a_update(&mut hash, name.as_bytes());
+                        fnv1a_update(&mut hash, &weight.to_bits().to_le_bytes());
+                    }
+                }
+            }
+            (skin.bones.len(), skin.clips.len(), skin.morph_targets.len())
+        } else {
+            fnv1a_update(&mut hash, &[0]);
+            (0, 0, 0)
+        };
 
     LiveFingerprint {
         document_id: session.active_document_id(),
@@ -397,6 +439,7 @@ fn compute_live_fingerprint(session: &Session) -> LiveFingerprint {
         collider_count: session.colliders.len(),
         skin_bone_count,
         skin_clip_count,
+        skin_morph_count,
         embedded_texture_count: session.embedded_textures.len(),
         asset_signature: hash,
     }
