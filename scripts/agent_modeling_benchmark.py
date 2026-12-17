@@ -1719,7 +1719,7 @@ def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dic
 
 
 def bench_rigged_skinned_animated_character_glb(sess: BenchSession) -> tuple[str, dict[str, Any]]:
-    """21. Subdivided character torso -> auto-rig & weight smoothing -> pose validation -> idle clip -> skinned GLB."""
+    """21. Subdivided character torso -> auto-rig & weight smoothing -> pose validation -> manual + procedural clips & morph target -> skinned GLB."""
     sess.call(
         "build_primitive",
         {
@@ -1805,6 +1805,42 @@ def bench_rigged_skinned_animated_character_glb(sess: BenchSession) -> tuple[str
     assert clip.get("key_count") == 3, f"expected key_count == 3: {clip}"
     assert clip.get("clip_count") == 1, f"expected clip_count == 1: {clip}"
 
+    proc_clip = sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_procedural_clip",
+            "anim_preset": "wind_sway",
+            "duration": 1.8,
+            "amplitude": 0.8,
+        },
+    )["data"]
+    assert proc_clip.get("status") == "ok", f"add_procedural_clip failed: {proc_clip}"
+    assert proc_clip.get("clip_name") == "wind_sway", (
+        f"expected clip_name='wind_sway': {proc_clip}"
+    )
+    assert proc_clip.get("all_keys_valid") is True, (
+        f"expected all_keys_valid == True: {proc_clip}"
+    )
+    assert proc_clip.get("clip_count") == 2, f"expected clip_count == 2: {proc_clip}"
+
+    morph = sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_morph_target",
+            "morph_name": "breathe_puff",
+            "morph_preset": "inflate",
+            "strength": 0.25,
+        },
+    )["data"]
+    assert morph.get("status") == "ok", f"add_morph_target failed: {morph}"
+    assert morph.get("morph_name") == "breathe_puff", (
+        f"expected morph_name='breathe_puff': {morph}"
+    )
+    assert morph.get("geometry_valid") is True, f"expected geometry_valid == True: {morph}"
+    assert morph.get("morph_target_count") == 1, (
+        f"expected morph_target_count == 1: {morph}"
+    )
+
     glb_path = sess.work_dir / "rigged_character.glb"
     exported = sess.call(
         "rig_and_skin",
@@ -1815,7 +1851,10 @@ def bench_rigged_skinned_animated_character_glb(sess: BenchSession) -> tuple[str
     )["data"]
     assert exported.get("skinned") is True, f"expected skinned == True: {exported}"
     assert exported.get("bone_count") == 4, f"expected bone_count == 4: {exported}"
-    assert exported.get("clip_count") == 1, f"expected clip_count == 1: {exported}"
+    assert exported.get("clip_count") == 2, f"expected clip_count == 2: {exported}"
+    assert exported.get("morph_target_count") == 1, (
+        f"expected morph_target_count == 1: {exported}"
+    )
 
     glb_data = glb_path.read_bytes()
     assert len(glb_data) >= 20 and glb_data[:4] == b"glTF", "invalid skinned GLB header"
@@ -1829,29 +1868,35 @@ def bench_rigged_skinned_animated_character_glb(sess: BenchSession) -> tuple[str
     assert len(joints) == 4, f"expected 4 joints in skins[0], got {len(joints)}: {skins[0]}"
 
     animations = gltf.get("animations") or []
-    assert len(animations) >= 1, f"expected >= 1 animation in GLB: {list(gltf.keys())}"
-    assert animations[0].get("name") == "idle_sway", (
-        f"expected animations[0]['name'] == 'idle_sway', got {animations[0]}"
+    assert len(animations) >= 2, f"expected >= 2 animations in GLB: {list(gltf.keys())}"
+    anim_names = [a.get("name") for a in animations if isinstance(a, dict)]
+    assert "idle_sway" in anim_names and "wind_sway" in anim_names, (
+        f"expected both 'idle_sway' and 'wind_sway' animations in GLB, got {anim_names}"
     )
 
     meshes = gltf.get("meshes") or []
     assert len(meshes) >= 1, "expected >= 1 mesh in skinned GLB"
+    weights = meshes[0].get("weights") or []
+    assert len(weights) >= 1, f"expected >= 1 morph weight on mesh 0, got {meshes[0]}"
     prims = meshes[0].get("primitives") or []
     assert len(prims) >= 1, "expected >= 1 primitive on mesh 0"
+    targets = prims[0].get("targets") or []
+    assert len(targets) >= 1, f"expected >= 1 morph target on primitive 0, got {prims[0]}"
     attrs = prims[0].get("attributes") or {}
     assert "JOINTS_0" in attrs and "WEIGHTS_0" in attrs, (
         f"expected JOINTS_0 and WEIGHTS_0 on primitive 0, got {list(attrs.keys())}"
     )
 
     metrics = (
-        f"bones=4 verts={rig['vertex_count']} clip=idle_sway(3keys) "
-        f"pose_valid=True ix=0 GLB={len(glb_data)}B"
+        f"bones=4 verts={rig['vertex_count']} clips={len(animations)} "
+        f"morphs={len(targets)} pose_valid=True ix=0 GLB={len(glb_data)}B"
     )
     return metrics, {
         "bone_count": 4,
         "vertex_count": rig["vertex_count"],
-        "clip_name": "idle_sway",
-        "key_count": 3,
+        "clip_names": anim_names,
+        "clip_count": len(animations),
+        "morph_target_count": len(targets),
         "joints": len(joints),
         "glb_bytes": len(glb_data),
     }

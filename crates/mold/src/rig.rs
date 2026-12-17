@@ -6,7 +6,7 @@ use crate::{
 };
 use mesh_model::{
     FaceId, PolyMesh, VertexId,
-    character_skin::{self, Clip, Definition},
+    character_skin::{self, Clip, Definition, Pose},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -22,8 +22,16 @@ pub struct EngineBone {
     pub inverse_bind_matrix: [f32; 16],
 }
 
+/// Direct GPU-ready dense morph target deltas aligned 1:1 with `SkinnedEngineAsset::asset.lod0.positions`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EngineMorphTarget {
+    pub name: String,
+    pub position_deltas: Vec<[f32; 3]>,
+    pub normal_deltas: Vec<[f32; 3]>,
+}
+
 /// Complete engine-ready skinned asset combining [`EngineAsset`] GPU buffers with 1:1 aligned
-/// `joints` and `weights` streams, skeleton hierarchy, and keyframed animation clips.
+/// `joints` and `weights` streams, skeleton hierarchy, morph targets, and keyframed animation clips.
 #[derive(Clone, Debug)]
 pub struct SkinnedEngineAsset {
     pub asset: EngineAsset,
@@ -32,6 +40,7 @@ pub struct SkinnedEngineAsset {
     pub joints: Vec<[u16; 4]>,
     /// One `[f32; 4]` normalized weight tuple per vertex in `asset.lod0.positions`, aligned 1:1.
     pub weights: Vec<[f32; 4]>,
+    pub morph_targets: Vec<EngineMorphTarget>,
     pub clips: Vec<Clip>,
 }
 
@@ -130,6 +139,48 @@ pub(crate) fn build_skinned_engine_asset(
     let mut joints = Vec::with_capacity(expected_len);
     let mut weights = Vec::with_capacity(expected_len);
 
+    // Prepare dense per-vertex position deltas and per-triangle corner normals only when
+    // morph targets are present so meshes without morph targets incur zero overhead.
+    type MorphSource = (Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>);
+    let mut morph_sources: Vec<MorphSource> = Vec::with_capacity(def.morph_targets.len());
+    let mut morph_targets: Vec<EngineMorphTarget> = Vec::with_capacity(def.morph_targets.len());
+    if !def.morph_targets.is_empty() {
+        let v_count = mesh.vertices.len();
+        for target in &def.morph_targets {
+            let mut dense_pos = vec![[0.0_f32; 3]; v_count];
+            for delta in &target.deltas {
+                let idx = delta.vertex as usize;
+                if idx >= v_count {
+                    return Err(MoldError::InvalidArgument(format!(
+                        "morph target '{}' vertex index {idx} out of bounds ({v_count})",
+                        target.name
+                    )));
+                }
+                dense_pos[idx] = delta.offset;
+            }
+            let unit_pose = Pose {
+                morph_weights: BTreeMap::from([(target.name.clone(), 1.0)]),
+                ..Pose::default()
+            };
+            let deformed =
+                character_skin::deform(mesh, def.binding.source_revision, def, &unit_pose)?;
+            if deformed.corner_normals.len() != normals.len() {
+                return Err(MoldError::InvalidArgument(format!(
+                    "morph target '{}' corner normal count ({}) does not match rest mesh ({})",
+                    target.name,
+                    deformed.corner_normals.len(),
+                    normals.len()
+                )));
+            }
+            morph_sources.push((dense_pos, deformed.corner_normals));
+            morph_targets.push(EngineMorphTarget {
+                name: target.name.clone(),
+                position_deltas: Vec::with_capacity(expected_len),
+                normal_deltas: Vec::with_capacity(expected_len),
+            });
+        }
+    }
+
     for tris in groups.into_values() {
         let mut seen: HashSet<VertexKey> = HashSet::with_capacity(tris.len() * 2);
         for (tri_idx, face_id, corners) in tris {
@@ -163,6 +214,14 @@ pub(crate) fn build_skinned_engine_asset(
                     let (j, w) = packed_skin[v_ord];
                     joints.push(j);
                     weights.push(w);
+                    for ((dense_pos, morph_normals), dst) in
+                        morph_sources.iter().zip(morph_targets.iter_mut())
+                    {
+                        dst.position_deltas.push(dense_pos[v_ord]);
+                        let mn = morph_normals[tri_idx][k];
+                        dst.normal_deltas
+                            .push([mn[0] - norm[0], mn[1] - norm[1], mn[2] - norm[2]]);
+                    }
                 }
             }
         }
@@ -175,12 +234,88 @@ pub(crate) fn build_skinned_engine_asset(
             weights.len()
         )));
     }
+    for mt in &morph_targets {
+        if mt.position_deltas.len() != expected_len || mt.normal_deltas.len() != expected_len {
+            return Err(MoldError::InvalidArgument(format!(
+                "morph target '{}' vertex buffer length mismatch: pos={}, norm={}, positions={expected_len}",
+                mt.name,
+                mt.position_deltas.len(),
+                mt.normal_deltas.len()
+            )));
+        }
+    }
 
     Ok(SkinnedEngineAsset {
         asset,
         bones,
         joints,
         weights,
+        morph_targets,
         clips: def.clips.clone(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{AnimationPreset, AutoSkinOptions, Model, MorphDelta, MorphPreset, RigPreset};
+
+    #[test]
+    fn skinned_engine_asset_builds_dense_aligned_morph_targets_and_procedural_clips() {
+        let mut model = Model::box_solid([1.0, 1.0, 2.0])
+            .unwrap()
+            .subdivide(2)
+            .unwrap()
+            .auto_rig_preset(RigPreset::SpineChain, Some(4), AutoSkinOptions::default())
+            .unwrap();
+
+        let no_morph_asset = model.to_skinned_engine_asset("no_morphs").unwrap();
+        assert!(no_morph_asset.morph_targets.is_empty());
+
+        let deformed_copy = Model::box_solid([1.0, 1.0, 2.0])
+            .unwrap()
+            .subdivide(2)
+            .unwrap()
+            .scale([1.05, 1.05, 1.08])
+            .unwrap();
+
+        let v0 = *model.mesh().vertices.values().next().unwrap();
+        let nudge = [v0[0] * 0.02, v0[1] * 0.02, v0[2] * 0.02];
+
+        model
+            .add_procedural_clip(AnimationPreset::WindSway, 2.0, 1.0, None)
+            .unwrap()
+            .add_procedural_morph_target(MorphPreset::Inflate, "inflate", 0.8)
+            .unwrap()
+            .add_procedural_morph_target(MorphPreset::DamageDent, "dent", 1.0)
+            .unwrap()
+            .add_morph_target_from_mesh(deformed_copy.mesh(), "scaled", 1e-5)
+            .unwrap()
+            .add_morph_target_deltas(
+                "nudge_v0",
+                vec![MorphDelta {
+                    vertex: 0,
+                    offset: nudge,
+                }],
+            )
+            .unwrap();
+
+        let skinned = model.to_skinned_engine_asset("hero_prop").unwrap();
+        let v_count = skinned.asset.lod0.positions.len();
+        assert_eq!(skinned.joints.len(), v_count);
+        assert_eq!(skinned.weights.len(), v_count);
+        assert_eq!(skinned.clips.len(), 1);
+        assert_eq!(skinned.clips[0].name, "wind_sway");
+        assert_eq!(skinned.morph_targets.len(), 4);
+        for mt in &skinned.morph_targets {
+            assert_eq!(mt.position_deltas.len(), v_count);
+            assert_eq!(mt.normal_deltas.len(), v_count);
+            assert!(
+                mt.position_deltas
+                    .iter()
+                    .any(|d| d[0] != 0.0 || d[1] != 0.0 || d[2] != 0.0),
+                "morph target {} should have non-zero dense position deltas",
+                mt.name
+            );
+        }
+    }
 }

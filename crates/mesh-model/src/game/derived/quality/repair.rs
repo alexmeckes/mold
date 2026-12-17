@@ -384,23 +384,23 @@ fn extend_batch(
         let direction = sub(pb, pa);
         let length2 = dot(direction, direction);
         let mut candidates = Vec::new();
-        for position in q.placements(pa, pb).into_iter().take(5) {
+        let placements = q.placements_inline(pa, pb);
+        for &position in placements.as_slice() {
             let t = (dot(sub(position, pa), direction) / length2).clamp(0., 1.);
             let value = blended(attrs[&a], attrs[&b], t);
+            let attr_term = if options.attribute_weight == 0. {
+                0.
+            } else {
+                let value_channels = AttrChannels::from_corner(value);
+                options.attribute_weight
+                    * attribute_cost_pair(&clusters[&a], &clusters[&b], value_channels.as_slice())
+            };
             let mut c = Candidate {
                 edge,
                 ends: [a, b],
                 position,
                 t,
-                cost: q.energy(position)
-                    + options.attribute_weight
-                        * attribute_cost(
-                            clusters[&a]
-                                .iter()
-                                .chain(&clusters[&b])
-                                .map(|s| s.attrs.clone()),
-                            &channels(value),
-                        ),
+                cost: q.energy(position) + attr_term,
             };
             if options.scores_fidelity() {
                 c.cost += local_fidelity
@@ -438,7 +438,7 @@ fn extend_batch(
                     continue;
                 }
             };
-            let triangles = triangulate(&mesh)?.mesh.triangles.len();
+            let triangles = next_contacts.triangle_count();
             if triangles >= intermediate_triangles || triangles < target {
                 diagnostics.reject(if triangles >= intermediate_triangles {
                     Rejection::NoProgress

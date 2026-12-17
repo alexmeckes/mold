@@ -1631,3 +1631,118 @@ fn synthesize_top_coat_snow_and_moss_directional_layering() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn phase22_procedural_clips_morph_targets_and_skinned_engine_asset() -> Result<()> {
+    let mut model = Model::box_solid([1.2, 0.8, 2.0])?
+        .subdivide(2)?
+        .auto_rig_preset(RigPreset::Biped, None, AutoSkinOptions::default())?;
+
+    model
+        .add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 1.0, None)?
+        .add_procedural_clip(AnimationPreset::WindSway, 1.5, 0.8, Some("breeze"))?;
+
+    model
+        .add_procedural_morph_target(MorphPreset::Inflate, "breathe_chest", 0.3)?
+        .add_procedural_morph_target(MorphPreset::DamageDent, "hit_dent", 0.25)?;
+
+    let deformed_variant = Model::box_solid([1.2, 0.8, 2.0])?
+        .subdivide(2)?
+        .scale([1.06, 1.04, 1.08])?;
+    model.add_morph_target_from_mesh(deformed_variant.mesh(), "hero_taper_scale", 1e-5)?;
+
+    let skinned = model.to_skinned_engine_asset("phase22_hero")?;
+    assert_valid_engine_mesh(&skinned.asset.lod0, skinned.asset.materials.len());
+    assert_eq!(skinned.bones.len(), 13);
+    assert_eq!(skinned.joints.len(), skinned.asset.lod0.positions.len());
+    assert_eq!(skinned.weights.len(), skinned.asset.lod0.positions.len());
+
+    assert_eq!(skinned.morph_targets.len(), 3);
+    let expected_morph_names = ["breathe_chest", "hit_dent", "hero_taper_scale"];
+    for (mt, expected_name) in skinned.morph_targets.iter().zip(expected_morph_names) {
+        assert_eq!(mt.name, expected_name);
+        assert_eq!(mt.position_deltas.len(), skinned.asset.lod0.positions.len());
+        assert_eq!(mt.normal_deltas.len(), skinned.asset.lod0.positions.len());
+        assert!(
+            mt.position_deltas
+                .iter()
+                .all(|d| d.iter().all(|v| v.is_finite())),
+            "morph target '{}' contains non-finite position deltas",
+            mt.name
+        );
+        assert!(
+            mt.normal_deltas
+                .iter()
+                .all(|d| d.iter().all(|v| v.is_finite())),
+            "morph target '{}' contains non-finite normal deltas",
+            mt.name
+        );
+        let has_nonzero = mt
+            .position_deltas
+            .iter()
+            .any(|d| d[0] != 0.0 || d[1] != 0.0 || d[2] != 0.0);
+        assert!(
+            has_nonzero,
+            "morph target '{}' must have at least one non-zero position delta",
+            mt.name
+        );
+    }
+
+    assert_eq!(skinned.clips.len(), 2);
+    assert_eq!(skinned.clips[0].name, "idle_breathe");
+    assert_eq!(skinned.clips[1].name, "breeze");
+    for clip in &skinned.clips {
+        assert!(
+            clip.keys.len() >= 5,
+            "expected clip '{}' to have >= 5 keyframes, got {}",
+            clip.name,
+            clip.keys.len()
+        );
+    }
+
+    let glb_bytes = model.to_skinned_glb_bytes()?;
+    assert_eq!(&glb_bytes[0..4], b"glTF");
+    let summary = mesh_model::character_skin::verify_skinned_glb(&glb_bytes)
+        .expect("verify_skinned_glb must parse Phase 22 skinned GLB");
+    assert_eq!(summary.joint_count, 13);
+    assert_eq!(summary.animation_count, 2);
+    assert!(summary.vertex_count > 0);
+
+    let json_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value =
+        serde_json::from_slice(&glb_bytes[20..20 + json_len]).expect("GLB JSON chunk must parse");
+
+    let weights = doc["meshes"][0]["weights"]
+        .as_array()
+        .expect("skinned GLB meshes[0].weights must be an array");
+    assert_eq!(weights.len(), 3, "expected 3 morph weights in GLB: {doc}");
+
+    let target_names = doc["meshes"][0]["extras"]["targetNames"]
+        .as_array()
+        .expect("skinned GLB meshes[0].extras.targetNames must be an array");
+    assert_eq!(
+        target_names,
+        &vec![
+            serde_json::json!("breathe_chest"),
+            serde_json::json!("hit_dent"),
+            serde_json::json!("hero_taper_scale"),
+        ],
+        "unexpected meshes[0].extras.targetNames in GLB: {doc}"
+    );
+
+    let targets = doc["meshes"][0]["primitives"][0]["targets"]
+        .as_array()
+        .expect("skinned GLB primitive 0 missing morph targets");
+    assert_eq!(
+        targets.len(),
+        3,
+        "expected 3 morph targets on primitive 0: {doc}"
+    );
+
+    let animations = doc["animations"]
+        .as_array()
+        .expect("skinned GLB missing animations");
+    assert_eq!(animations.len(), 2, "expected 2 animations in GLB: {doc}");
+
+    Ok(())
+}

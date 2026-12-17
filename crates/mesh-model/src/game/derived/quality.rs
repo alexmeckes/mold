@@ -1,7 +1,9 @@
 //! Owned, bounded QEM derivation. Source quadrics and source samples never move.
 use super::*;
+use std::collections::BinaryHeap;
 mod export;
 mod fidelity;
+mod local_contact;
 mod pipeline;
 mod quadrics;
 mod repair;
@@ -310,18 +312,57 @@ fn pinned(m: &PolyMesh) -> Result<(BTreeMap<VertexId, Corner>, BTreeSet<VertexId
 pub(super) fn protected_vertices(m: &PolyMesh) -> Result<BTreeSet<VertexId>, ModelError> {
     pinned(m).map(|(_, pins)| pins)
 }
-#[derive(Clone)]
+#[derive(Clone, Copy, Default)]
+struct AttrChannels {
+    values: [f64; 8],
+    len: usize,
+}
+impl AttrChannels {
+    fn from_corner(c: Corner) -> Self {
+        let mut values = [0.0; 8];
+        values[0] = f64::from(c.0[0]);
+        values[1] = f64::from(c.0[1]);
+        let mut len = 2;
+        if let Some(uv1) = c.1 {
+            values[len] = f64::from(uv1[0]);
+            values[len + 1] = f64::from(uv1[1]);
+            len += 2;
+        }
+        if let Some(rgba) = c.2 {
+            values[len] = f64::from(rgba[0]);
+            values[len + 1] = f64::from(rgba[1]);
+            values[len + 2] = f64::from(rgba[2]);
+            values[len + 3] = f64::from(rgba[3]);
+            len += 4;
+        }
+        Self { values, len }
+    }
+    #[inline]
+    fn as_slice(&self) -> &[f64] {
+        &self.values[..self.len]
+    }
+}
+#[derive(Clone, Copy)]
 struct Sample {
     p: [f32; 3],
-    attrs: Vec<f64>,
+    attrs: AttrChannels,
 }
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct Candidate {
     edge: EdgeId,
     ends: [VertexId; 2],
     position: [f32; 3],
     t: f64,
     cost: f64,
+}
+impl Candidate {
+    const ZERO: Self = Self {
+        edge: EdgeId(0),
+        ends: [VertexId(0), VertexId(0)],
+        position: [0.0; 3],
+        t: 0.0,
+        cost: 0.0,
+    };
 }
 fn blended(a: Corner, b: Corner, t: f64) -> Corner {
     let lerp = |x: f32, y: f32| (f64::from(x) * (1. - t) + f64::from(y) * t) as f32;
@@ -335,10 +376,29 @@ fn blended(a: Corner, b: Corner, t: f64) -> Corner {
         a.4,
     )
 }
-fn attribute_cost(samples: impl Iterator<Item = Vec<f64>>, value: &[f64]) -> f64 {
+#[inline]
+fn attribute_cost_slice(samples: &[Sample], value: &[f64]) -> f64 {
     samples
+        .iter()
         .map(|s| {
-            s.iter()
+            s.attrs
+                .as_slice()
+                .iter()
+                .zip(value)
+                .map(|(a, b)| (a - b).powi(2))
+                .sum::<f64>()
+        })
+        .sum()
+}
+#[inline]
+fn attribute_cost_pair(samples_a: &[Sample], samples_b: &[Sample], value: &[f64]) -> f64 {
+    samples_a
+        .iter()
+        .chain(samples_b)
+        .map(|s| {
+            s.attrs
+                .as_slice()
+                .iter()
                 .zip(value)
                 .map(|(a, b)| (a - b).powi(2))
                 .sum::<f64>()
@@ -430,6 +490,7 @@ pub fn simplify_with_options(
 struct PreparedReduction {
     mesh: PolyMesh,
     contacts: crate::spatial::ValidatedContactSurface,
+    local_surface: local_contact::LocalSurface,
     quadrics: BTreeMap<VertexId, quadrics::Quadric>,
     clusters: BTreeMap<VertexId, Vec<Sample>>,
     triangles: usize,
@@ -474,6 +535,7 @@ fn prepare_reduction(
         .as_ref()
         .map(|limits| surface_guard::Reference::new(source, &mesh, limits))
         .transpose()?;
+    let local_surface = local_contact::LocalSurface::from_mesh(&mesh)?;
     let quadrics = quadrics::source_quadrics(&mesh, options)?;
     let (source_attrs, _) = attributes(&mesh);
     let clusters = mesh
@@ -487,7 +549,7 @@ fn prepare_reduction(
                     attrs: source_attrs
                         .get(&v)
                         .copied()
-                        .map(channels)
+                        .map(AttrChannels::from_corner)
                         .unwrap_or_default(),
                 }],
             )
@@ -500,12 +562,959 @@ fn prepare_reduction(
     Ok(PreparedReduction {
         mesh,
         contacts,
+        local_surface,
         quadrics,
         clusters,
         triangles,
         fidelity,
         surface_guard,
     })
+}
+
+#[derive(Clone, Copy)]
+#[allow(clippy::large_enum_variant)]
+enum CachedEdge {
+    Protected,
+    Eligible { candidates: [Candidate; 5], len: u8 },
+}
+
+#[derive(Clone, Copy)]
+struct HeapEntry {
+    candidate: Candidate,
+    placement_idx: u8,
+    version: u32,
+}
+
+impl HeapEntry {
+    #[inline]
+    fn key_cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.candidate
+            .cost
+            .total_cmp(&other.candidate.cost)
+            .then_with(|| self.candidate.edge.cmp(&other.candidate.edge))
+            .then_with(|| self.candidate.t.total_cmp(&other.candidate.t))
+            .then_with(|| self.placement_idx.cmp(&other.placement_idx))
+            .then_with(|| self.version.cmp(&other.version))
+    }
+}
+
+impl PartialEq for HeapEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.key_cmp(other).is_eq()
+    }
+}
+
+impl Eq for HeapEntry {}
+
+impl Ord for HeapEntry {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        other.key_cmp(self)
+    }
+}
+
+impl PartialOrd for HeapEntry {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+enum AttemptOutcome {
+    Accepted,
+    Rejected,
+    BudgetExhausted,
+}
+
+struct ReducerState {
+    m: PolyMesh,
+    contacts: crate::spatial::ValidatedContactSurface,
+    local_surface: local_contact::LocalSurface,
+    quadrics: BTreeMap<VertexId, quadrics::Quadric>,
+    clusters: BTreeMap<VertexId, Vec<Sample>>,
+    tris: usize,
+    fidelity: Option<fidelity::Reference>,
+    surface_guard: Option<surface_guard::Reference>,
+    recency: BTreeMap<[VertexId; 2], usize>,
+    attempts: usize,
+    collapsed: usize,
+    diagnostics: LodDiagnostics,
+    incident: fidelity::IncidentFaces,
+    edge_counts: BTreeMap<[VertexId; 2], usize>,
+    edge_key_to_id: BTreeMap<[VertexId; 2], EdgeId>,
+    attrs: BTreeMap<VertexId, Corner>,
+    pins: BTreeSet<VertexId>,
+    edge_cache: BTreeMap<EdgeId, CachedEdge>,
+    protected_count: usize,
+    edge_version: BTreeMap<EdgeId, u32>,
+    heap: BinaryHeap<HeapEntry>,
+    scored: bool,
+    link_cache: BTreeMap<EdgeId, bool>,
+    removed_edge_scratch: Vec<EdgeId>,
+    created_edge_scratch: Vec<EdgeId>,
+}
+
+impl ReducerState {
+    fn new(prepared: PreparedReduction) -> Result<Self, ModelError> {
+        let PreparedReduction {
+            mesh: m,
+            contacts,
+            local_surface,
+            quadrics,
+            clusters,
+            triangles: tris,
+            fidelity,
+            surface_guard,
+        } = prepared;
+        let incident = fidelity::incident_faces(&m);
+        let edge_counts = counts(&m)?;
+        let edge_key_to_id = m
+            .edges
+            .iter()
+            .map(|(&id, e)| (key(e.vertices), id))
+            .collect::<BTreeMap<_, _>>();
+        let (attrs, mut pins) = attributes(&m);
+        for e in m.edges.values() {
+            if e.seam || e.crease > 0. || edge_counts[&key(e.vertices)] != 2 {
+                pins.extend(e.vertices);
+            }
+        }
+        Ok(Self {
+            m,
+            contacts,
+            local_surface,
+            quadrics,
+            clusters,
+            tris,
+            fidelity,
+            surface_guard,
+            recency: BTreeMap::new(),
+            attempts: 0,
+            collapsed: 0,
+            diagnostics: LodDiagnostics::default(),
+            incident,
+            edge_counts,
+            edge_key_to_id,
+            attrs,
+            pins,
+            edge_cache: BTreeMap::new(),
+            protected_count: 0,
+            edge_version: BTreeMap::new(),
+            heap: BinaryHeap::new(),
+            scored: false,
+            link_cache: BTreeMap::new(),
+            removed_edge_scratch: Vec::new(),
+            created_edge_scratch: Vec::new(),
+        })
+    }
+
+    fn ensure_scored(&mut self, options: &LodOptions, use_heap: bool) {
+        if self.scored {
+            return;
+        }
+        self.edge_cache.clear();
+        self.edge_version.clear();
+        self.heap.clear();
+        self.protected_count = 0;
+        let edge_ids: Vec<EdgeId> = self.m.edges.keys().copied().collect();
+        for eid in edge_ids {
+            self.refresh_edge(eid, options, use_heap);
+        }
+        self.scored = true;
+    }
+
+    fn score_edge(&self, edge: EdgeId, options: &LodOptions) -> CachedEdge {
+        let [a, b] = self.m.edges[&edge].vertices;
+        if self.pins.contains(&a)
+            || self.pins.contains(&b)
+            || self.attrs[&a].1.is_some() != self.attrs[&b].1.is_some()
+            || self.attrs[&a].2.is_some() != self.attrs[&b].2.is_some()
+        {
+            return CachedEdge::Protected;
+        }
+        let q = self.quadrics[&a].plus(self.quadrics[&b]);
+        let pa = self.m.vertices[&a];
+        let pb = self.m.vertices[&b];
+        let direction = sub(pb, pa);
+        let length2 = dot(direction, direction);
+        let mut out = [Candidate::ZERO; 5];
+        let mut len = 0u8;
+        let placements = q.placements_inline(pa, pb);
+        for &position in placements.as_slice() {
+            let t = (dot(sub(position, pa), direction) / length2).clamp(0., 1.);
+            let blended_value = blended(self.attrs[&a], self.attrs[&b], t);
+            let attr_term = if options.attribute_weight == 0. {
+                0.
+            } else {
+                let value_channels = AttrChannels::from_corner(blended_value);
+                options.attribute_weight
+                    * attribute_cost_pair(
+                        &self.clusters[&a],
+                        &self.clusters[&b],
+                        value_channels.as_slice(),
+                    )
+            };
+            let cost = q.energy(position) + attr_term;
+            if cost.is_finite() {
+                let mut candidate = Candidate {
+                    edge,
+                    ends: [a, b],
+                    position,
+                    t,
+                    cost,
+                };
+                if options.scores_fidelity() {
+                    candidate.cost += self
+                        .fidelity
+                        .as_ref()
+                        .unwrap()
+                        .measure(&self.m, &self.incident, &candidate, blended_value)
+                        .cost(options);
+                }
+                out[len as usize] = candidate;
+                len += 1;
+            }
+        }
+        CachedEdge::Eligible {
+            candidates: out,
+            len,
+        }
+    }
+
+    fn refresh_edge(&mut self, eid: EdgeId, options: &LodOptions, push_heap: bool) {
+        let new_cached = self.score_edge(eid, options);
+        let new_prot = matches!(new_cached, CachedEdge::Protected);
+        let old_prot = self
+            .edge_cache
+            .insert(eid, new_cached)
+            .is_some_and(|old| matches!(old, CachedEdge::Protected));
+        if new_prot && !old_prot {
+            self.protected_count += 1;
+        } else if !new_prot && old_prot {
+            self.protected_count -= 1;
+        }
+        let ver = self.edge_version.entry(eid).or_insert(0);
+        *ver = ver.wrapping_add(1);
+        let current_ver = *ver;
+        if push_heap && let CachedEdge::Eligible { candidates, len } = new_cached {
+            for (idx, &candidate) in candidates[..len as usize].iter().enumerate() {
+                self.heap.push(HeapEntry {
+                    candidate,
+                    placement_idx: idx as u8,
+                    version: current_ver,
+                });
+            }
+        }
+    }
+
+    fn remove_edge_from_cache(&mut self, eid: EdgeId) {
+        if let Some(CachedEdge::Protected) = self.edge_cache.remove(&eid) {
+            self.protected_count -= 1;
+        }
+        self.edge_version.remove(&eid);
+    }
+
+    fn recompute_vertex_attr_and_pin(&mut self, v: VertexId) {
+        let mut corner: Option<Corner> = None;
+        let mut is_pinned = false;
+        if let Some(faces) = self.incident.get(&v) {
+            for &fid in faces {
+                let f = &self.m.faces[&fid];
+                let i = f.vertices.iter().position(|&x| x == v).unwrap();
+                let value = (
+                    f.corner_uvs[i],
+                    self.m.game_attributes.uv1.get(&fid).map(|u| u[i]),
+                    self.m.game_attributes.colors.get(&fid).map(|c| c[i]),
+                    f.material,
+                    f.shading,
+                );
+                if corner.is_some_and(|old| old != value) {
+                    is_pinned = true;
+                }
+                corner = Some(value);
+                if !is_pinned {
+                    let flen = f.vertices.len();
+                    let prev_v = f.vertices[(i + flen - 1) % flen];
+                    let next_v = f.vertices[(i + 1) % flen];
+                    for nb in [prev_v, next_v] {
+                        let ek = key([v, nb]);
+                        if self.edge_counts.get(&ek).copied().unwrap_or(0) != 2 {
+                            is_pinned = true;
+                            break;
+                        }
+                        let eid = self.edge_key_to_id[&ek];
+                        let e = &self.m.edges[&eid];
+                        if e.seam || e.crease > 0. {
+                            is_pinned = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(c) = corner {
+            self.attrs.insert(v, c);
+        } else {
+            self.attrs.remove(&v);
+        }
+        if is_pinned {
+            self.pins.insert(v);
+        } else {
+            self.pins.remove(&v);
+        }
+    }
+
+    fn pop_valid(&mut self) -> Option<HeapEntry> {
+        while let Some(entry) = self.heap.pop() {
+            if self.edge_version.get(&entry.candidate.edge) == Some(&entry.version) {
+                return Some(entry);
+            }
+        }
+        None
+    }
+
+    fn peek_valid(&mut self) -> Option<&HeapEntry> {
+        loop {
+            let entry = self.heap.peek()?;
+            let valid = self.edge_version.get(&entry.candidate.edge) == Some(&entry.version);
+            if valid {
+                return self.heap.peek();
+            }
+            self.heap.pop();
+        }
+    }
+
+    fn commit_in_place(
+        &mut self,
+        plan: local_contact::CollapsePlan,
+        options: &LodOptions,
+        push_heap: bool,
+    ) -> Result<(), ModelError> {
+        let [a, b] = plan.ends;
+        let mut one_ring_verts = Vec::with_capacity(plan.affected_faces.len() * 3);
+        one_ring_verts.push(a);
+        for &fid in &plan.affected_faces {
+            for &v in &self.m.faces[&fid].vertices {
+                if v != b {
+                    one_ring_verts.push(v);
+                }
+            }
+        }
+        one_ring_verts.sort_unstable();
+        one_ring_verts.dedup();
+
+        if let Some(reference) = &mut self.fidelity {
+            reference.accept(&self.incident, plan.ends);
+        }
+        if options.method == LodMethod::QuadAware {
+            let next_recency = self.recency.get(&key(plan.ends)).copied().unwrap_or(0) + 1;
+            for &fid in &plan.affected_faces {
+                let f = &self.m.faces[&fid];
+                if f.vertices.len() == 4 {
+                    for i in 0..4 {
+                        if key([f.vertices[i], f.vertices[(i + 1) % 4]]) == key(plan.ends) {
+                            self.recency.insert(
+                                key([f.vertices[(i + 2) % 4], f.vertices[(i + 3) % 4]]),
+                                next_recency,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        // Remove collapsed faces from incident lists before removing them from `self.m`.
+        for &fid in &plan.removed_faces {
+            for &v in &self.m.faces[&fid].vertices {
+                if v != b
+                    && let Some(list) = self.incident.get_mut(&v)
+                    && let Ok(pos) = list.binary_search(&fid)
+                {
+                    list.remove(pos);
+                }
+            }
+        }
+        self.incident.remove(&b);
+        if let Some(list_a) = self.incident.get_mut(&a) {
+            for mf in &plan.modified_faces {
+                if let Err(pos) = list_a.binary_search(&mf.face) {
+                    list_a.insert(pos, mf.face);
+                }
+            }
+        }
+
+        local_contact::apply_plan_to_mesh(
+            &mut self.m,
+            &plan,
+            &mut self.edge_counts,
+            &mut self.edge_key_to_id,
+            &mut self.removed_edge_scratch,
+            &mut self.created_edge_scratch,
+        )?;
+        self.local_surface.apply_plan(&plan);
+
+        let q = self
+            .quadrics
+            .remove(&a)
+            .unwrap()
+            .plus(self.quadrics.remove(&b).unwrap());
+        self.quadrics.insert(a, q);
+        let mut samples = self.clusters.remove(&a).unwrap();
+        samples.extend(self.clusters.remove(&b).unwrap());
+        self.clusters.insert(a, samples);
+
+        self.tris = plan.new_triangle_count;
+        self.collapsed += 1;
+        self.diagnostics.last_pass_collapsed_edges += 1;
+
+        self.attrs.remove(&b);
+        self.pins.remove(&b);
+        for &v in &one_ring_verts {
+            self.recompute_vertex_attr_and_pin(v);
+        }
+
+        let removed_edges = std::mem::take(&mut self.removed_edge_scratch);
+        for eid in &removed_edges {
+            self.remove_edge_from_cache(*eid);
+        }
+        self.removed_edge_scratch = removed_edges;
+
+        let mut dirty_edges = BTreeSet::new();
+        for &eid in &self.created_edge_scratch {
+            dirty_edges.insert(eid);
+        }
+        for &v in &one_ring_verts {
+            if let Some(faces) = self.incident.get(&v) {
+                for &fid in faces {
+                    let f = &self.m.faces[&fid];
+                    let flen = f.vertices.len();
+                    let i = f.vertices.iter().position(|&x| x == v).unwrap();
+                    for nb in [
+                        f.vertices[(i + flen - 1) % flen],
+                        f.vertices[(i + 1) % flen],
+                    ] {
+                        if let Some(&eid) = self.edge_key_to_id.get(&key([v, nb])) {
+                            dirty_edges.insert(eid);
+                        }
+                    }
+                }
+            }
+        }
+        for eid in dirty_edges {
+            self.refresh_edge(eid, options, push_heap);
+        }
+        self.link_cache.clear();
+        Ok(())
+    }
+
+    fn rebuild_indices_after_batch(&mut self, options: &LodOptions) -> Result<(), ModelError> {
+        self.incident = fidelity::incident_faces(&self.m);
+        self.edge_counts = counts(&self.m)?;
+        self.edge_key_to_id = self
+            .m
+            .edges
+            .iter()
+            .map(|(&id, e)| (key(e.vertices), id))
+            .collect();
+        self.local_surface = local_contact::LocalSurface::from_mesh(&self.m)?;
+        let (attrs, mut pins) = attributes(&self.m);
+        for e in self.m.edges.values() {
+            if e.seam || e.crease > 0. || self.edge_counts[&key(e.vertices)] != 2 {
+                pins.extend(e.vertices);
+            }
+        }
+        self.attrs = attrs;
+        self.pins = pins;
+        self.scored = false;
+        self.link_cache.clear();
+        self.ensure_scored(options, false);
+        Ok(())
+    }
+
+    fn try_candidate(
+        &mut self,
+        c: Candidate,
+        target: usize,
+        max_error: f32,
+        options: &LodOptions,
+        repair: &mut Option<repair::Reference>,
+        use_heap: bool,
+    ) -> Result<AttemptOutcome, ModelError> {
+        if self.attempts >= 4096 {
+            return Ok(AttemptOutcome::BudgetExhausted);
+        }
+        if repair
+            .as_ref()
+            .is_some_and(|r| self.diagnostics.quality_evaluations >= r.limits.max_evaluations)
+            || self.surface_guard.as_ref().is_some_and(|guard| {
+                self.diagnostics.quality_evaluations >= guard.limits.max_evaluations
+            })
+        {
+            self.diagnostics.quality_budget_exhausted = true;
+            return Ok(AttemptOutcome::BudgetExhausted);
+        }
+        self.attempts += 1;
+        self.diagnostics.last_pass_attempts += 1;
+        let [a, b] = c.ends;
+        if self.clusters[&a].iter().chain(&self.clusters[&b]).any(|s| {
+            let d = sub(s.p, c.position);
+            dot(d, d) > f64::from(max_error).powi(2)
+        }) {
+            self.diagnostics.reject(Rejection::Displacement);
+            return Ok(AttemptOutcome::Rejected);
+        }
+        let value = blended(self.attrs[&a], self.attrs[&b], c.t);
+        let plan = match local_contact::evaluate_collapse(
+            &self.m,
+            &c,
+            value,
+            &self.incident,
+            &self.edge_counts,
+            &mut self.local_surface,
+            &mut self.link_cache,
+        ) {
+            Ok(plan) => plan,
+            Err(rejection) => {
+                self.diagnostics.reject(rejection);
+                return Ok(AttemptOutcome::Rejected);
+            }
+        };
+        let n = plan.new_triangle_count;
+        if n >= self.tris || n < target {
+            self.diagnostics.reject(if n >= self.tris {
+                Rejection::NoProgress
+            } else {
+                Rejection::TargetUndershoot
+            });
+            return Ok(AttemptOutcome::Rejected);
+        }
+        if options.limits_fidelity() {
+            let metrics =
+                self.fidelity
+                    .as_ref()
+                    .unwrap()
+                    .measure(&self.m, &self.incident, &c, value);
+            if let Err(rejection) = metrics.limit(options) {
+                self.diagnostics.reject(rejection);
+                return Ok(AttemptOutcome::Rejected);
+            }
+        }
+        if self.surface_guard.is_none() && repair.is_none() {
+            self.commit_in_place(plan, options, use_heap)?;
+            return Ok(AttemptOutcome::Accepted);
+        }
+
+        let next = local_contact::build_next_mesh(
+            &self.m,
+            &plan,
+            &self.edge_counts,
+            &self.edge_key_to_id,
+        )?;
+        if let Some(guard) = &mut self.surface_guard {
+            self.diagnostics.quality_evaluations += 1;
+            let report = guard.inspect(&next)?;
+            if let Err(rejection) = guard.limits.check(&report) {
+                self.diagnostics.reject(rejection);
+                return Ok(AttemptOutcome::Rejected);
+            }
+            guard.accept(report);
+        }
+        let mut paired = None;
+        let mut next_contacts_opt = None;
+        if let Some(reference) = repair.as_mut() {
+            self.diagnostics.quality_evaluations += 1;
+            let report = reference.inspect(&next)?;
+            if let Err(rejection) = reference.check_candidate(&report) {
+                if reference.check_hard(&report).is_ok() {
+                    let next_contacts = self.contacts.validate_candidate(&next)?;
+                    paired = repair::try_batch(
+                        reference,
+                        &self.m,
+                        &c,
+                        &next,
+                        &next_contacts,
+                        n,
+                        target,
+                        max_error,
+                        options,
+                        &self.quadrics,
+                        &self.clusters,
+                        self.fidelity.as_ref(),
+                        &mut self.attempts,
+                        &mut self.diagnostics,
+                    )?;
+                    next_contacts_opt = Some(next_contacts);
+                }
+                if let Some(pair) = &paired {
+                    reference.accept(pair.report.clone());
+                } else {
+                    self.diagnostics.reject(rejection);
+                    return Ok(AttemptOutcome::Rejected);
+                }
+            } else {
+                reference.accept(report);
+            }
+        }
+        if let Some(pair) = paired {
+            self.diagnostics.repair_batches += 1;
+            self.diagnostics.largest_repair_batch = self
+                .diagnostics
+                .largest_repair_batch
+                .max(1 + pair.steps.len());
+            let mut steps = vec![(c, next, next_contacts_opt.unwrap(), n)];
+            steps.extend(
+                pair.steps
+                    .into_iter()
+                    .map(|step| (step.candidate, step.mesh, step.contacts, step.triangles)),
+            );
+            for (step_c, step_next, step_contacts, step_n) in steps {
+                let [sa, sb] = step_c.ends;
+                if let Some(reference) = &mut self.fidelity {
+                    reference.accept(&fidelity::incident_faces(&self.m), step_c.ends);
+                }
+                if options.method == LodMethod::QuadAware {
+                    let next_recency =
+                        self.recency.get(&key(step_c.ends)).copied().unwrap_or(0) + 1;
+                    for f in self.m.faces.values().filter(|f| f.vertices.len() == 4) {
+                        for i in 0..4 {
+                            if key([f.vertices[i], f.vertices[(i + 1) % 4]]) == key(step_c.ends) {
+                                self.recency.insert(
+                                    key([f.vertices[(i + 2) % 4], f.vertices[(i + 3) % 4]]),
+                                    next_recency,
+                                );
+                            }
+                        }
+                    }
+                }
+                let q = self
+                    .quadrics
+                    .remove(&sa)
+                    .unwrap()
+                    .plus(self.quadrics.remove(&sb).unwrap());
+                self.quadrics.insert(sa, q);
+                let mut samples = self.clusters.remove(&sa).unwrap();
+                samples.extend(self.clusters.remove(&sb).unwrap());
+                self.clusters.insert(sa, samples);
+                self.m = step_next;
+                self.contacts = step_contacts;
+                self.tris = step_n;
+                self.collapsed += 1;
+                self.diagnostics.last_pass_collapsed_edges += 1;
+            }
+            self.rebuild_indices_after_batch(options)?;
+            return Ok(AttemptOutcome::Accepted);
+        }
+        if repair.is_some() {
+            self.contacts = match next_contacts_opt {
+                Some(nc) => nc,
+                None => self.contacts.validate_candidate(&next)?,
+            };
+        }
+        self.commit_in_place(plan, options, use_heap)?;
+        Ok(AttemptOutcome::Accepted)
+    }
+
+    fn run_until_target(
+        &mut self,
+        target: usize,
+        max_error: f32,
+        options: &LodOptions,
+        repair: &mut Option<repair::Reference>,
+    ) -> Result<(), ModelError> {
+        let use_heap = repair.is_none();
+        let mut rejected_this_pass = Vec::new();
+        let mut group = Vec::new();
+        while self.tris > target
+            && self.attempts < 4096
+            && !repair.as_ref().is_some_and(|r| r.success())
+        {
+            if repair
+                .as_ref()
+                .is_some_and(|r| self.diagnostics.quality_evaluations >= r.limits.max_evaluations)
+                || self.surface_guard.as_ref().is_some_and(|guard| {
+                    self.diagnostics.quality_evaluations >= guard.limits.max_evaluations
+                })
+            {
+                self.diagnostics.quality_budget_exhausted = true;
+                break;
+            }
+            self.ensure_scored(options, use_heap);
+            self.diagnostics.passes += 1;
+            self.diagnostics.last_pass_rejections = RejectionCounts::default();
+            self.diagnostics.last_pass_attempts = 0;
+            self.diagnostics.last_pass_collapsed_edges = 0;
+            self.diagnostics.last_pass_protected_edge_skips = self.protected_count;
+            self.diagnostics.protected_edge_skips += self.protected_count;
+
+            let mut accepted = false;
+            if use_heap {
+                rejected_this_pass.clear();
+                if options.method == LodMethod::QuadAware {
+                    'groups: while let Some(first) = self.pop_valid() {
+                        let anchor = first.candidate.cost;
+                        let limit = anchor + options.near_equal_relative * anchor.abs().max(1e-12);
+                        group.clear();
+                        group.push(first);
+                        while self.peek_valid().is_some_and(|e| e.candidate.cost <= limit) {
+                            group.push(self.heap.pop().unwrap());
+                        }
+                        if group.len() > 1 {
+                            let recency = &self.recency;
+                            group.sort_by(|a, b| {
+                                recency
+                                    .get(&key(b.candidate.ends))
+                                    .unwrap_or(&0)
+                                    .cmp(recency.get(&key(a.candidate.ends)).unwrap_or(&0))
+                                    .then(a.candidate.cost.total_cmp(&b.candidate.cost))
+                                    .then(a.candidate.edge.cmp(&b.candidate.edge))
+                                    .then(a.candidate.t.total_cmp(&b.candidate.t))
+                            });
+                        }
+                        for idx in 0..group.len() {
+                            let entry = group[idx];
+                            match self.try_candidate(
+                                entry.candidate,
+                                target,
+                                max_error,
+                                options,
+                                repair,
+                                true,
+                            )? {
+                                AttemptOutcome::Accepted => {
+                                    for &rem in &group[idx + 1..] {
+                                        self.heap.push(rem);
+                                    }
+                                    accepted = true;
+                                    break 'groups;
+                                }
+                                AttemptOutcome::Rejected => {
+                                    rejected_this_pass.push(entry);
+                                }
+                                AttemptOutcome::BudgetExhausted => {
+                                    for &rem in &group[idx..] {
+                                        self.heap.push(rem);
+                                    }
+                                    break 'groups;
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    while let Some(entry) = self.pop_valid() {
+                        match self.try_candidate(
+                            entry.candidate,
+                            target,
+                            max_error,
+                            options,
+                            repair,
+                            true,
+                        )? {
+                            AttemptOutcome::Accepted => {
+                                accepted = true;
+                                break;
+                            }
+                            AttemptOutcome::Rejected => {
+                                rejected_this_pass.push(entry);
+                            }
+                            AttemptOutcome::BudgetExhausted => {
+                                self.heap.push(entry);
+                                break;
+                            }
+                        }
+                    }
+                }
+                for entry in rejected_this_pass.drain(..) {
+                    if self.edge_version.get(&entry.candidate.edge) == Some(&entry.version) {
+                        self.heap.push(entry);
+                    }
+                }
+            } else {
+                let mut candidates = Vec::new();
+                for cached in self.edge_cache.values() {
+                    if let CachedEdge::Eligible {
+                        candidates: items,
+                        len,
+                    } = cached
+                    {
+                        candidates.extend_from_slice(&items[..*len as usize]);
+                    }
+                }
+                let priority_vertices = repair
+                    .as_ref()
+                    .map(|r| r.priority_vertices())
+                    .unwrap_or_default();
+                let priority = |candidate: &Candidate| {
+                    candidate
+                        .ends
+                        .iter()
+                        .filter(|v| priority_vertices.contains(*v))
+                        .count()
+                };
+                candidates.sort_by(|a, b| {
+                    priority(b)
+                        .cmp(&priority(a))
+                        .then(a.cost.total_cmp(&b.cost))
+                        .then(a.edge.cmp(&b.edge))
+                        .then(a.t.total_cmp(&b.t))
+                });
+                if options.method == LodMethod::QuadAware {
+                    let mut start = 0;
+                    while start < candidates.len() {
+                        let anchor = candidates[start].cost;
+                        let limit = anchor + options.near_equal_relative * anchor.abs().max(1e-12);
+                        let mut end = start + 1;
+                        while end < candidates.len()
+                            && priority(&candidates[end]) == priority(&candidates[start])
+                            && candidates[end].cost <= limit
+                        {
+                            end += 1;
+                        }
+                        candidates[start..end].sort_by(|a, b| {
+                            self.recency
+                                .get(&key(b.ends))
+                                .unwrap_or(&0)
+                                .cmp(self.recency.get(&key(a.ends)).unwrap_or(&0))
+                                .then(a.cost.total_cmp(&b.cost))
+                                .then(a.edge.cmp(&b.edge))
+                                .then(a.t.total_cmp(&b.t))
+                        });
+                        start = end;
+                    }
+                }
+                for c in candidates {
+                    match self.try_candidate(c, target, max_error, options, repair, false)? {
+                        AttemptOutcome::Accepted => {
+                            accepted = true;
+                            break;
+                        }
+                        AttemptOutcome::Rejected => {}
+                        AttemptOutcome::BudgetExhausted => break,
+                    }
+                }
+            }
+            if !accepted {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn build_lod(
+        &self,
+        mesh: PolyMesh,
+        surface_guard: Option<surface_guard::Reference>,
+        target: usize,
+        options: &LodOptions,
+        repair: Option<&repair::Reference>,
+    ) -> QualityLod {
+        let reduction_cost = mesh
+            .vertices
+            .iter()
+            .map(|(v, &p)| {
+                let attr_term = if options.attribute_weight == 0. {
+                    0.
+                } else {
+                    let ch = self
+                        .attrs
+                        .get(v)
+                        .copied()
+                        .map(AttrChannels::from_corner)
+                        .unwrap_or_default();
+                    options.attribute_weight
+                        * attribute_cost_slice(&self.clusters[v], ch.as_slice())
+                };
+                self.quadrics[v].energy(p) + attr_term
+            })
+            .sum::<f64>();
+        let max_cluster_error = self
+            .clusters
+            .iter()
+            .flat_map(|(v, samples)| {
+                samples.iter().map(|s| {
+                    let d = sub(s.p, mesh.vertices[v]);
+                    dot(d, d).sqrt()
+                })
+            })
+            .fold(0.0_f64, f64::max);
+        let logical_quads = mesh
+            .faces
+            .values()
+            .filter(|f| f.vertices.len() == 4)
+            .count();
+        let mut diagnostics = self.diagnostics.clone();
+        diagnostics.budget_exhausted =
+            self.tris > target && self.attempts >= 4096 && !repair.is_some_and(|r| r.success());
+        let fidelity = self
+            .fidelity
+            .as_ref()
+            .map(|reference| reference.report(&mesh));
+        let termination = if repair.is_some_and(|r| r.success()) {
+            "quality_repaired"
+        } else if repair.is_some() && self.tris <= target {
+            "minimum_triangles"
+        } else if self.tris <= target {
+            "target_reached"
+        } else if diagnostics.quality_budget_exhausted {
+            "quality_work_budget"
+        } else if self.attempts >= 4096 {
+            "work_budget"
+        } else if diagnostics.last_pass_rejections.normal_limit
+            + diagnostics.last_pass_rejections.uv_limit
+            + diagnostics.last_pass_rejections.triangle_shape_limit
+            + diagnostics.last_pass_rejections.triangle_angle_limit
+            + diagnostics.last_pass_rejections.triangle_edge_ratio_limit
+            + diagnostics.last_pass_rejections.sampled_distance_limit
+            + diagnostics.last_pass_rejections.sampled_normal_limit
+            > 0
+        {
+            "quality_constraints"
+        } else {
+            "protected_or_error_limit"
+        }
+        .into();
+        QualityLod {
+            lod: Lod {
+                mesh,
+                requested_triangles: target,
+                actual_triangles: self.tris,
+                target_reached: self.tris <= target,
+                collapsed_edges: self.collapsed,
+                termination,
+            },
+            method: options.method,
+            reduction_cost: Some(reduction_cost),
+            max_cluster_error,
+            logical_quads,
+            candidate_attempts: self.attempts,
+            diagnostics: Some(diagnostics),
+            fidelity,
+            quality_guard: surface_guard.map(|guard| guard.finish()),
+        }
+    }
+
+    fn snapshot(
+        &self,
+        target: usize,
+        options: &LodOptions,
+        repair: Option<&repair::Reference>,
+    ) -> QualityLod {
+        self.build_lod(
+            self.m.clone(),
+            self.surface_guard.clone(),
+            target,
+            options,
+            repair,
+        )
+    }
+
+    fn finish(
+        mut self,
+        target: usize,
+        options: &LodOptions,
+        repair: Option<&repair::Reference>,
+    ) -> QualityLod {
+        let mesh = std::mem::take(&mut self.m);
+        let guard = self.surface_guard.take();
+        self.build_lod(mesh, guard, target, options, repair)
+    }
 }
 
 fn reduce_prepared(
@@ -528,348 +1537,10 @@ fn reduce_prepared_core(
     if target == 0 {
         return Err(invalid("simplify needs target >0"));
     }
-    let PreparedReduction {
-        mesh: mut m,
-        mut contacts,
-        mut quadrics,
-        mut clusters,
-        triangles: mut tris,
-        mut fidelity,
-        mut surface_guard,
-    } = prepared;
-    let mut recency = BTreeMap::<[VertexId; 2], usize>::new();
-    let mut attempts = 0;
-    let mut collapsed = 0;
-    let mut diagnostics = LodDiagnostics::default();
-    while tris > target && attempts < 4096 && !repair.as_ref().is_some_and(|r| r.success()) {
-        if repair
-            .as_ref()
-            .is_some_and(|r| diagnostics.quality_evaluations >= r.limits.max_evaluations)
-            || surface_guard.as_ref().is_some_and(|guard| {
-                diagnostics.quality_evaluations >= guard.limits.max_evaluations
-            })
-        {
-            diagnostics.quality_budget_exhausted = true;
-            break;
-        }
-        diagnostics.passes += 1;
-        diagnostics.last_pass_rejections = RejectionCounts::default();
-        diagnostics.last_pass_attempts = 0;
-        diagnostics.last_pass_collapsed_edges = 0;
-        diagnostics.last_pass_protected_edge_skips = 0;
-        let (attrs, pins) = pinned(&m)?;
-        let incident = fidelity.as_ref().map(|_| fidelity::incident_faces(&m));
-        let mut candidates = vec![];
-        for (&edge, e) in &m.edges {
-            let [a, b] = e.vertices;
-            if pins.contains(&a)
-                || pins.contains(&b)
-                || attrs[&a].1.is_some() != attrs[&b].1.is_some()
-                || attrs[&a].2.is_some() != attrs[&b].2.is_some()
-            {
-                diagnostics.protected_edge_skips += 1;
-                diagnostics.last_pass_protected_edge_skips += 1;
-                continue;
-            }
-            let q = quadrics[&a].plus(quadrics[&b]);
-            let pa = m.vertices[&a];
-            let pb = m.vertices[&b];
-            let direction = sub(pb, pa);
-            let length2 = dot(direction, direction);
-            for position in q.placements(pa, pb) {
-                let t = (dot(sub(position, pa), direction) / length2).clamp(0., 1.);
-                let blended_value = blended(attrs[&a], attrs[&b], t);
-                let value = channels(blended_value);
-                let cost = q.energy(position)
-                    + options.attribute_weight
-                        * attribute_cost(
-                            clusters[&a]
-                                .iter()
-                                .chain(&clusters[&b])
-                                .map(|s| s.attrs.clone()),
-                            &value,
-                        );
-                if cost.is_finite() {
-                    let mut candidate = Candidate {
-                        edge,
-                        ends: [a, b],
-                        position,
-                        t,
-                        cost,
-                    };
-                    if options.scores_fidelity() {
-                        candidate.cost += fidelity
-                            .as_ref()
-                            .unwrap()
-                            .measure(&m, incident.as_ref().unwrap(), &candidate, blended_value)
-                            .cost(options);
-                    }
-                    candidates.push(candidate);
-                }
-            }
-        }
-        // Repair orders candidates by involvement in current violating hotspots.
-        // Ordinary LOD has an empty priority set and retains its exact ordering.
-        let priority_vertices = repair
-            .as_ref()
-            .map(|r| r.priority_vertices())
-            .unwrap_or_default();
-        let priority = |candidate: &Candidate| {
-            candidate
-                .ends
-                .iter()
-                .filter(|v| priority_vertices.contains(*v))
-                .count()
-        };
-        candidates.sort_by(|a, b| {
-            priority(b)
-                .cmp(&priority(a))
-                .then(a.cost.total_cmp(&b.cost))
-                .then(a.edge.cmp(&b.edge))
-                .then(a.t.total_cmp(&b.t))
-        });
-        if options.method == LodMethod::QuadAware {
-            // Anchor each finite group instead of using a non-transitive epsilon comparator.
-            let mut start = 0;
-            while start < candidates.len() {
-                let anchor = candidates[start].cost;
-                let limit = anchor + options.near_equal_relative * anchor.abs().max(1e-12);
-                let mut end = start + 1;
-                while end < candidates.len()
-                    && priority(&candidates[end]) == priority(&candidates[start])
-                    && candidates[end].cost <= limit
-                {
-                    end += 1;
-                }
-                candidates[start..end].sort_by(|a, b| {
-                    recency
-                        .get(&key(b.ends))
-                        .unwrap_or(&0)
-                        .cmp(recency.get(&key(a.ends)).unwrap_or(&0))
-                        .then(a.cost.total_cmp(&b.cost))
-                        .then(a.edge.cmp(&b.edge))
-                        .then(a.t.total_cmp(&b.t))
-                });
-                start = end;
-            }
-        }
-        let mut accepted = false;
-        for c in candidates {
-            if attempts >= 4096 {
-                break;
-            }
-            if repair
-                .as_ref()
-                .is_some_and(|r| diagnostics.quality_evaluations >= r.limits.max_evaluations)
-                || surface_guard.as_ref().is_some_and(|guard| {
-                    diagnostics.quality_evaluations >= guard.limits.max_evaluations
-                })
-            {
-                diagnostics.quality_budget_exhausted = true;
-                break;
-            }
-            attempts += 1;
-            diagnostics.last_pass_attempts += 1;
-            let [a, b] = c.ends;
-            if clusters[&a].iter().chain(&clusters[&b]).any(|s| {
-                let d = sub(s.p, c.position);
-                dot(d, d) > f64::from(max_error).powi(2)
-            }) {
-                diagnostics.reject(Rejection::Displacement);
-                continue;
-            }
-            let value = blended(attrs[&a], attrs[&b], c.t);
-            let (next, next_contacts) = match collapse(&m, &c, value, &contacts) {
-                Ok(result) => result,
-                Err(rejection) => {
-                    diagnostics.reject(rejection);
-                    continue;
-                }
-            };
-            // Collapse already certified this immutable candidate's complete
-            // physical triangulation; counting it does not need another copy.
-            let n = next_contacts.triangle_count();
-            if n >= tris || n < target {
-                diagnostics.reject(if n >= tris {
-                    Rejection::NoProgress
-                } else {
-                    Rejection::TargetUndershoot
-                });
-                continue;
-            }
-            if options.limits_fidelity() {
-                let metrics =
-                    fidelity
-                        .as_ref()
-                        .unwrap()
-                        .measure(&m, incident.as_ref().unwrap(), &c, value);
-                if let Err(rejection) = metrics.limit(options) {
-                    diagnostics.reject(rejection);
-                    continue;
-                }
-            }
-            if let Some(guard) = &mut surface_guard {
-                diagnostics.quality_evaluations += 1;
-                let report = guard.inspect(&next)?;
-                if let Err(rejection) = guard.limits.check(&report) {
-                    diagnostics.reject(rejection);
-                    continue;
-                }
-                guard.accept(report);
-            }
-            let mut paired = None;
-            if let Some(reference) = &mut repair {
-                diagnostics.quality_evaluations += 1;
-                let report = reference.inspect(&next)?;
-                if let Err(rejection) = reference.check_candidate(&report) {
-                    if reference.check_hard(&report).is_ok() {
-                        paired = repair::try_batch(
-                            reference,
-                            &m,
-                            &c,
-                            &next,
-                            &next_contacts,
-                            n,
-                            target,
-                            max_error,
-                            options,
-                            &quadrics,
-                            &clusters,
-                            fidelity.as_ref(),
-                            &mut attempts,
-                            &mut diagnostics,
-                        )?;
-                    }
-                    if let Some(pair) = &paired {
-                        reference.accept(pair.report.clone());
-                    } else {
-                        diagnostics.reject(rejection);
-                        continue;
-                    }
-                } else {
-                    reference.accept(report);
-                }
-            }
-            let mut steps = vec![(c, next, next_contacts, n)];
-            if let Some(pair) = paired {
-                diagnostics.repair_batches += 1;
-                diagnostics.largest_repair_batch =
-                    diagnostics.largest_repair_batch.max(1 + pair.steps.len());
-                steps.extend(
-                    pair.steps
-                        .into_iter()
-                        .map(|step| (step.candidate, step.mesh, step.contacts, step.triangles)),
-                );
-            }
-            for (c, next, next_contacts, n) in steps {
-                let [a, b] = c.ends;
-                if let Some(reference) = &mut fidelity {
-                    reference.accept(&fidelity::incident_faces(&m), c.ends);
-                }
-                if options.method == LodMethod::QuadAware {
-                    let next_recency = recency.get(&key(c.ends)).copied().unwrap_or(0) + 1;
-                    for f in m.faces.values().filter(|f| f.vertices.len() == 4) {
-                        for i in 0..4 {
-                            if key([f.vertices[i], f.vertices[(i + 1) % 4]]) == key(c.ends) {
-                                recency.insert(
-                                    key([f.vertices[(i + 2) % 4], f.vertices[(i + 3) % 4]]),
-                                    next_recency,
-                                );
-                            }
-                        }
-                    }
-                }
-                let q = quadrics
-                    .remove(&a)
-                    .unwrap()
-                    .plus(quadrics.remove(&b).unwrap());
-                quadrics.insert(a, q);
-                let mut samples = clusters.remove(&a).unwrap();
-                samples.extend(clusters.remove(&b).unwrap());
-                clusters.insert(a, samples);
-                m = next;
-                contacts = next_contacts;
-                tris = n;
-                collapsed += 1;
-                diagnostics.last_pass_collapsed_edges += 1;
-            }
-            accepted = true;
-            break;
-        }
-        if !accepted {
-            break;
-        }
-    }
-    let (attrs, _) = attributes(&m);
-    let reduction_cost = m
-        .vertices
-        .iter()
-        .map(|(v, &p)| {
-            quadrics[v].energy(p)
-                + options.attribute_weight
-                    * attribute_cost(
-                        clusters[v].iter().map(|s| s.attrs.clone()),
-                        &attrs.get(v).copied().map(channels).unwrap_or_default(),
-                    )
-        })
-        .sum::<f64>();
-    let max_cluster_error = clusters
-        .iter()
-        .flat_map(|(v, samples)| {
-            samples.iter().map(|s| {
-                let d = sub(s.p, m.vertices[v]);
-                dot(d, d).sqrt()
-            })
-        })
-        .fold(0.0_f64, f64::max);
-    let logical_quads = m.faces.values().filter(|f| f.vertices.len() == 4).count();
-    diagnostics.budget_exhausted =
-        tris > target && attempts >= 4096 && !repair.as_ref().is_some_and(|r| r.success());
-    let fidelity = fidelity.as_ref().map(|reference| reference.report(&m));
-    Ok((
-        QualityLod {
-            lod: Lod {
-                mesh: m,
-                requested_triangles: target,
-                actual_triangles: tris,
-                target_reached: tris <= target,
-                collapsed_edges: collapsed,
-                termination: if repair.as_ref().is_some_and(|r| r.success()) {
-                    "quality_repaired"
-                } else if repair.is_some() && tris <= target {
-                    "minimum_triangles"
-                } else if tris <= target {
-                    "target_reached"
-                } else if diagnostics.quality_budget_exhausted {
-                    "quality_work_budget"
-                } else if attempts >= 4096 {
-                    "work_budget"
-                } else if diagnostics.last_pass_rejections.normal_limit
-                    + diagnostics.last_pass_rejections.uv_limit
-                    + diagnostics.last_pass_rejections.triangle_shape_limit
-                    + diagnostics.last_pass_rejections.triangle_angle_limit
-                    + diagnostics.last_pass_rejections.triangle_edge_ratio_limit
-                    + diagnostics.last_pass_rejections.sampled_distance_limit
-                    + diagnostics.last_pass_rejections.sampled_normal_limit
-                    > 0
-                {
-                    "quality_constraints"
-                } else {
-                    "protected_or_error_limit"
-                }
-                .into(),
-            },
-            method: options.method,
-            reduction_cost: Some(reduction_cost),
-            max_cluster_error,
-            logical_quads,
-            candidate_attempts: attempts,
-            diagnostics: Some(diagnostics),
-            fidelity,
-            quality_guard: surface_guard.map(|guard| guard.finish()),
-        },
-        repair,
-    ))
+    let mut state = ReducerState::new(prepared)?;
+    state.run_until_target(target, max_error, options, &mut repair)?;
+    let lod = state.finish(target, options, repair.as_ref());
+    Ok((lod, repair))
 }
 
 pub fn lod_chain_with_options(
@@ -891,18 +1562,51 @@ pub fn lod_chain_with_options(
     }
     check_lod_options(options)?;
     let prepared = prepare_reduction(source, targets[0], max_error, options)?;
-    let (&last, preceding) = targets.split_last().unwrap();
-    let mut levels = Vec::with_capacity(targets.len());
-    for &target in preceding {
-        // Levels start from the immutable source, never the previous result.
-        levels.push(reduce_prepared(
-            prepared.clone(),
-            target,
-            max_error,
-            options,
-        )?);
+    if targets.len() == 1 {
+        return Ok(vec![reduce_prepared(
+            prepared, targets[0], max_error, options,
+        )?]);
     }
-    levels.push(reduce_prepared(prepared, last, max_error, options)?);
+    let mut levels: Vec<QualityLod> = Vec::with_capacity(targets.len());
+    let mut state: Option<ReducerState> = None;
+    let mut stalled_without_undershoot = false;
+    let mut prefix_diverged = false;
+    for (idx, &target) in targets.iter().enumerate() {
+        // A later zero target must not mask an earlier level's rejection.
+        if target == 0 {
+            return Err(invalid("simplify needs target >0"));
+        }
+        let is_last = idx + 1 == targets.len();
+        if stalled_without_undershoot {
+            let mut cloned = levels.last().unwrap().clone();
+            cloned.lod.requested_triangles = target;
+            levels.push(cloned);
+            continue;
+        }
+        let mut cur_state = if !prefix_diverged && let Some(s) = state.take() {
+            s
+        } else {
+            ReducerState::new(prepared.clone())?
+        };
+        cur_state.run_until_target(target, max_error, options, &mut None)?;
+        let undershoot = cur_state.diagnostics.rejections.target_undershoot > 0;
+        let lod = if is_last || undershoot {
+            cur_state.finish(target, options, None)
+        } else {
+            let snap = cur_state.snapshot(target, options, None);
+            if snap.lod.target_reached {
+                state = Some(cur_state);
+            }
+            snap
+        };
+        if !lod.lod.target_reached && !undershoot {
+            stalled_without_undershoot = true;
+        }
+        if undershoot {
+            prefix_diverged = true;
+        }
+        levels.push(lod);
+    }
     Ok(levels)
 }
 

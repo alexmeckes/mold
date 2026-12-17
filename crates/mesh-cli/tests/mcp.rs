@@ -5835,3 +5835,366 @@ fn mcp_phase21_top_coat_pbr_and_studio_clip_tracks_and_channels() {
         "expected clean exit code 0; stderr={stderr_text}"
     );
 }
+
+#[test]
+fn mcp_phase22_procedural_clips_morph_targets_and_live_gpu_skinning() {
+    use std::time::Duration;
+
+    let out_dir = temp_dir("phase22-morphs-gpu-skinning");
+    let glb_path = out_dir.join("phase22_hero_skinned.glb");
+
+    let mut client = McpClient::spawn_with_args(&["mcp", "--reference", "--live-port", "0"]);
+
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase22-morphs-gpu-skinning", "version": "0.1.0" }
+        }),
+    );
+    let live_url = init["result"]["serverInfo"]["live_url"]
+        .as_str()
+        .expect("serverInfo.live_url")
+        .to_owned();
+    assert!(
+        live_url.starts_with("http://127.0.0.1:") && live_url.ends_with('/'),
+        "unexpected live_url: {live_url}"
+    );
+    client.send_notification("notifications/initialized", json!({}));
+
+    let addr = live_url
+        .strip_prefix("http://")
+        .and_then(|s| s.strip_suffix('/'))
+        .expect("host:port in live_url")
+        .to_owned();
+
+    // 1. Build a subdivided hero torso and auto-rig with biped preset.
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [1.2, 0.8, 2.0],
+            "output_prefix": "hero"
+        }),
+    );
+    client.call_tool_json(
+        "subdivide_or_smooth",
+        json!({
+            "levels": 2,
+            "output_prefix": "hero_subdiv"
+        }),
+    );
+    let rigged = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "auto_rig",
+            "preset": "biped"
+        }),
+    );
+    assert_eq!(rigged["status"], "ok", "auto_rig failed: {rigged}");
+    assert_eq!(rigged["bone_count"].as_u64(), Some(13));
+
+    // 2. Synthesize two procedural looping clips (idle_breathe + walk_cycle).
+    let idle = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "idle_breathe",
+            "duration": 2.0,
+            "amplitude": 0.9
+        }),
+    );
+    assert_eq!(idle["status"], "ok", "idle_breathe failed: {idle}");
+    assert_eq!(idle["clip_name"], "idle_breathe");
+    assert_eq!(idle["all_keys_valid"], true);
+
+    let walk = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.8
+        }),
+    );
+    assert_eq!(walk["status"], "ok", "walk_cycle failed: {walk}");
+    assert_eq!(walk["clip_name"], "walk_cycle");
+    assert_eq!(walk["all_keys_valid"], true);
+
+    // 3. Author two procedural morph targets (inflate + damage_dent).
+    let morph_inflate = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "inflate_puff",
+            "morph_preset": "inflate",
+            "strength": 0.3
+        }),
+    );
+    assert_eq!(
+        morph_inflate["status"], "ok",
+        "add_morph_target inflate failed: {morph_inflate}"
+    );
+    assert_eq!(morph_inflate["geometry_valid"], true);
+    assert_eq!(morph_inflate["morph_target_count"].as_u64(), Some(1));
+
+    let morph_dent = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "dent_impact",
+            "morph_preset": "damage_dent",
+            "strength": 0.25
+        }),
+    );
+    assert_eq!(
+        morph_dent["status"], "ok",
+        "add_morph_target damage_dent failed: {morph_dent}"
+    );
+    assert_eq!(morph_dent["geometry_valid"], true);
+    assert_eq!(morph_dent["morph_target_count"].as_u64(), Some(2));
+
+    // 4. Add a morph-animated clip (`breathe_morph`) and test combined morph pose evaluation.
+    let breathe_morph = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_clip",
+            "name": "breathe_morph",
+            "keys": [
+                { "time": 0.0, "morph_weights": { "inflate_puff": 0.0 } },
+                { "time": 0.5, "morph_weights": { "inflate_puff": 1.0 } },
+                { "time": 1.0, "morph_weights": { "inflate_puff": 0.0 } }
+            ]
+        }),
+    );
+    assert_eq!(
+        breathe_morph["status"], "ok",
+        "add_clip breathe_morph failed: {breathe_morph}"
+    );
+    assert_eq!(breathe_morph["clip_count"].as_u64(), Some(3));
+
+    let pose = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "test_pose",
+            "morph_weights": {
+                "inflate_puff": 0.75,
+                "dent_impact": 0.5
+            }
+        }),
+    );
+    assert_eq!(pose["status"], "ok", "test_pose failed: {pose}");
+    assert_eq!(
+        pose["geometry_valid"], true,
+        "expected geometry_valid == true for combined morph pose: {pose}"
+    );
+
+    let inspected = client.call_tool_json("rig_and_skin", json!({ "action": "inspect" }));
+    assert_eq!(inspected["status"], "ok", "inspect failed: {inspected}");
+    assert_eq!(
+        inspected["morph_target_count"].as_u64(),
+        Some(2),
+        "expected morph_target_count == 2: {inspected}"
+    );
+    assert_eq!(
+        inspected["clip_count"].as_u64(),
+        Some(3),
+        "expected clip_count == 3: {inspected}"
+    );
+
+    // 5. Export skinned GLB and verify targets, weights, animations, and weights channel on node 1.
+    let exported = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": glb_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(
+        exported["status"], "ok",
+        "export_skinned_glb failed: {exported}"
+    );
+    assert_eq!(exported["morph_target_count"].as_u64(), Some(2));
+    assert_eq!(exported["clip_count"].as_u64(), Some(3));
+
+    let glb_bytes = std::fs::read(&glb_path).expect("read exported Phase 22 skinned GLB");
+    assert!(glb_bytes.len() >= 20 && &glb_bytes[0..4] == b"glTF");
+    let json_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    let gltf: Value =
+        serde_json::from_slice(&glb_bytes[20..20 + json_len]).expect("parse GLB JSON chunk");
+
+    let gltf_targets = gltf["meshes"][0]["primitives"][0]["targets"]
+        .as_array()
+        .expect("GLB primitive 0 missing targets");
+    assert_eq!(gltf_targets.len(), 2, "expected 2 targets in GLB: {gltf}");
+
+    let gltf_weights = gltf["meshes"][0]["weights"]
+        .as_array()
+        .expect("GLB meshes[0] missing weights");
+    assert_eq!(gltf_weights.len(), 2, "expected 2 weights in GLB: {gltf}");
+
+    let gltf_anims = gltf["animations"]
+        .as_array()
+        .expect("GLB missing animations");
+    assert_eq!(gltf_anims.len(), 3, "expected 3 animations in GLB: {gltf}");
+
+    let has_weights_channel = gltf_anims.iter().any(|anim| {
+        anim["channels"].as_array().is_some_and(|channels| {
+            channels.iter().any(|ch| {
+                ch["target"]["node"].as_u64() == Some(1)
+                    && ch["target"]["path"].as_str() == Some("weights")
+            })
+        })
+    });
+    assert!(
+        has_weights_channel,
+        "expected GLB animations to include a 'weights' channel targeting node 1: {gltf_anims:?}"
+    );
+
+    // 6. Fetch /snapshot.json and / HTML from the live Studio HTTP server.
+    let (snap_status, snap_headers, snap_body) = http_get(&addr, "/snapshot.json");
+    assert!(
+        snap_status.starts_with("HTTP/1.1 200 OK"),
+        "GET /snapshot.json status: {snap_status}"
+    );
+    assert!(
+        snap_headers
+            .to_ascii_lowercase()
+            .contains("application/json"),
+        "GET /snapshot.json headers: {snap_headers}"
+    );
+    let snapshot: Value = serde_json::from_str(&snap_body).expect("valid snapshot JSON");
+
+    let positions_len = snapshot["positions"]
+        .as_array()
+        .expect("snapshot.positions array")
+        .len();
+    assert!(positions_len > 0, "expected non-empty snapshot.positions");
+
+    let skin_joints = snapshot["skeleton"]["skin_joints"]
+        .as_array()
+        .expect("snapshot.skeleton.skin_joints array");
+    let skin_weights = snapshot["skeleton"]["skin_weights"]
+        .as_array()
+        .expect("snapshot.skeleton.skin_weights array");
+    assert_eq!(
+        skin_joints.len(),
+        positions_len,
+        "skin_joints length must match positions length"
+    );
+    assert_eq!(
+        skin_weights.len(),
+        positions_len,
+        "skin_weights length must match positions length"
+    );
+
+    let snap_morphs = snapshot["skeleton"]["morph_targets"]
+        .as_array()
+        .expect("snapshot.skeleton.morph_targets array");
+    assert_eq!(
+        snap_morphs.len(),
+        2,
+        "expected 2 morph_targets in live snapshot: {snap_morphs:?}"
+    );
+
+    let clip_tracks = snapshot["skeleton"]["clip_tracks"]
+        .as_array()
+        .expect("snapshot.skeleton.clip_tracks array");
+    assert_eq!(
+        clip_tracks.len(),
+        3,
+        "expected 3 clip_tracks in live snapshot: {clip_tracks:?}"
+    );
+
+    let mut found_breathe_morph = false;
+    for track in clip_tracks {
+        let track_name = track["name"].as_str().unwrap_or("<unnamed>");
+        let skin_matrices = track["skin_matrices"]
+            .as_array()
+            .unwrap_or_else(|| panic!("track '{track_name}' missing skin_matrices: {track}"));
+        assert!(
+            !skin_matrices.is_empty(),
+            "track '{track_name}' should have non-empty skin_matrices"
+        );
+        for (k_idx, frame_mats) in skin_matrices.iter().enumerate() {
+            let bones_mats = frame_mats.as_array().unwrap_or_else(|| {
+                panic!("track '{track_name}' skin_matrices[{k_idx}] must be an array")
+            });
+            assert_eq!(
+                bones_mats.len(),
+                13,
+                "track '{track_name}' skin_matrices[{k_idx}] should have 13 bone matrices"
+            );
+            for (b_idx, mat) in bones_mats.iter().enumerate() {
+                assert_eq!(
+                    mat.as_array().map(Vec::len),
+                    Some(16),
+                    "track '{track_name}' key[{k_idx}] bone[{b_idx}] matrix must have length 16"
+                );
+            }
+        }
+
+        let morph_weights = track["morph_weights"]
+            .as_array()
+            .unwrap_or_else(|| panic!("track '{track_name}' missing morph_weights: {track}"));
+        assert_eq!(
+            morph_weights.len(),
+            skin_matrices.len(),
+            "track '{track_name}' morph_weights frame count should match skin_matrices"
+        );
+        for (k_idx, frame_mw) in morph_weights.iter().enumerate() {
+            assert_eq!(
+                frame_mw.as_array().map(Vec::len),
+                Some(2),
+                "track '{track_name}' morph_weights[{k_idx}] must have length 2"
+            );
+        }
+
+        if track_name == "breathe_morph" {
+            found_breathe_morph = true;
+            let mid_w0 = morph_weights[1][0]
+                .as_f64()
+                .expect("breathe_morph middle keyframe morph_weights[0]");
+            assert!(
+                (mid_w0 - 1.0).abs() < 1e-6,
+                "expected breathe_morph middle keyframe morph_weights[0] == 1.0, got {mid_w0}"
+            );
+        }
+    }
+    assert!(
+        found_breathe_morph,
+        "expected 'breathe_morph' track in snapshot clip_tracks"
+    );
+
+    let (html_status, html_headers, html_body) = http_get(&addr, "/");
+    assert!(
+        html_status.starts_with("HTTP/1.1 200 OK"),
+        "GET / status: {html_status}"
+    );
+    assert!(
+        html_headers.to_ascii_lowercase().contains("text/html"),
+        "GET / headers: {html_headers}"
+    );
+    for token in [
+        "uBoneMats",
+        "uSkinEnabled",
+        r#"id="skin-deform""#,
+        r#"id="morph-panel""#,
+    ] {
+        assert!(
+            html_body.contains(token),
+            "live Studio HTML missing expected Phase 22 token {token:?}"
+        );
+    }
+
+    // 7. Close MCP stdin and verify clean exit.
+    let (exit_status, stderr_text) = client.close_and_wait(Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

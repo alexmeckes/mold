@@ -27,9 +27,12 @@ impl Quadric {
             .sum::<f64>()
             .max(0.)
     }
-    pub(super) fn placements(self, a: [f32; 3], b: [f32; 3]) -> Vec<[f32; 3]> {
+    pub(super) fn placements_inline(self, a: [f32; 3], b: [f32; 3]) -> Placements {
+        let mut out = Placements::default();
         let mid = std::array::from_fn(|i| a[i] * 0.5 + b[i] * 0.5);
-        let mut out = vec![mid, a, b];
+        out.push(mid);
+        out.push(a);
+        out.push(b);
         let direction = sub(b, a);
         let aa = a.map(f64::from);
         let denominator = (0..3)
@@ -86,9 +89,34 @@ impl Quadric {
         if nonsingular {
             out.push(std::array::from_fn(|i| matrix[i][3] as f32));
         }
-        out.retain(|p| p.iter().all(|x| x.is_finite()));
-        out.dedup();
         out
+    }
+    #[cfg(test)]
+    pub(super) fn placements(self, a: [f32; 3], b: [f32; 3]) -> Vec<[f32; 3]> {
+        self.placements_inline(a, b).as_slice().to_vec()
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Placements {
+    points: [[f32; 3]; 5],
+    len: usize,
+}
+impl Placements {
+    #[inline]
+    fn push(&mut self, p: [f32; 3]) {
+        if !p.iter().all(|x| x.is_finite()) {
+            return;
+        }
+        if self.len > 0 && self.points[self.len - 1] == p {
+            return;
+        }
+        self.points[self.len] = p;
+        self.len += 1;
+    }
+    #[inline]
+    pub(super) fn as_slice(&self) -> &[[f32; 3]] {
+        &self.points[..self.len]
     }
 }
 pub(super) fn source_quadrics(
@@ -120,21 +148,25 @@ pub(super) fn source_quadrics(
         normals.insert(id, sum.map(|x| x / length));
     }
     if options.method == LodMethod::QuadAware {
+        let mut edge_faces = BTreeMap::<[VertexId; 2], Vec<FaceId>>::new();
+        for (&id, f) in &m.faces {
+            for (i, j) in f.boundary_corner_pairs()? {
+                edge_faces
+                    .entry(key([f.vertices[i], f.vertices[j]]))
+                    .or_default()
+                    .push(id);
+            }
+        }
         for e in m.edges.values() {
             let [a, b] = e.vertices;
             let direction = sub(m.vertices[&b], m.vertices[&a]);
             let length = dot(direction, direction).sqrt();
-            let adjacent = m
-                .faces
-                .iter()
-                .filter(|(_, f)| {
-                    f.boundary_corner_pairs()
-                        .unwrap()
-                        .iter()
-                        .any(|&(i, j)| key([f.vertices[i], f.vertices[j]]) == key(e.vertices))
-                })
-                .map(|(&id, _)| normals[&id])
-                .collect::<Vec<_>>();
+            let adjacent: Vec<[f64; 3]> = edge_faces
+                .get(&key(e.vertices))
+                .into_iter()
+                .flatten()
+                .map(|id| normals[id])
+                .collect();
             let angle = if adjacent.len() == 2 {
                 dot(adjacent[0], adjacent[1]).clamp(-1., 1.).acos() / std::f64::consts::PI
             } else {

@@ -26,6 +26,18 @@ button:disabled{opacity:.45;cursor:default}
 #anim-play[aria-pressed="true"]{border-color:#ffd166;background:rgba(255,209,102,.18);color:#ffe7a8}
 #anim-scrubber{flex:1;min-width:60px;accent-color:#ffd166;cursor:pointer;margin:0}
 .anim-time{font:10px/1 ui-monospace,SFMono-Regular,monospace;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.skin-deform-toggle{min-height:28px;margin-bottom:8px;padding:4px 8px;border-radius:6px;border:1px solid #2b3440;background:#161b22;color:#dce2e8;font-size:11px;font-weight:600}
+.skin-deform-toggle[hidden]{display:none}
+.morph-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.morph-header h2{margin:0}
+.morph-reset-btn{min-height:24px;padding:2px 8px;font-size:11px;color:#c0c9d3;background:transparent}
+.morph-sliders{display:flex;flex-direction:column;gap:8px}
+.morph-row{display:flex;flex-direction:column;gap:5px;padding:7px 9px;border-radius:6px;border:1px solid #2b3440;background:#161b22}
+.morph-row-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font:11px/1.2 ui-monospace,SFMono-Regular,monospace}
+.morph-name{color:#dce2e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.morph-value{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.morph-row.is-active .morph-value{color:#a9c8e3;font-weight:600}
+.morph-slider{width:100%;accent-color:#a9c8e3;cursor:pointer;margin:0}
 .maps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .map-swatch{display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:6px;border:1px solid #303946;background:#161b22;color:#dce2e8;text-align:left;min-height:0;transition:border-color .12s,background .12s}
 .map-swatch:hover{border-color:#6e8fb0;background:#1f2732}
@@ -83,7 +95,8 @@ button:disabled{opacity:.45;cursor:default}
 <div class="panel-section"><h2>Snapshot</h2><dl id="stats"></dl></div>
 <div class="panel-section"><h2>Selected face</h2><div id="selection" aria-live="polite"><p>Select a face in the viewport. References include the document and revision.</p></div><button type="button" class="secondary" id="focus" disabled>Frame selection</button> <button type="button" class="secondary" id="clear">Clear selection</button></div>
 <div class="panel-section" id="roles-section" hidden><h2>Roles</h2><div id="roles-list" class="role-list"></div></div>
-<div class="panel-section" id="skeleton-section" hidden><h2>Skeleton</h2><div id="skeleton-info" class="skeleton-info"></div></div>
+<div class="panel-section" id="skeleton-section" hidden><h2>Skeleton</h2><label class="toggle skin-deform-toggle" id="skin-deform-wrap" hidden title="Deform mesh in real time using WebGL 2 linear-blend skinning"><input type="checkbox" id="skin-deform" checked> GPU Skinning</label><div id="skeleton-info" class="skeleton-info"></div></div>
+<div class="panel-section" id="morph-panel" hidden><div class="morph-header"><h2>Morph Targets</h2><button type="button" id="morph-reset" class="morph-reset-btn">Reset Morphs</button></div><div id="morph-sliders" class="morph-sliders"></div></div>
 <div class="panel-section" id="maps-section" hidden><h2>Maps</h2><div id="maps-grid" class="maps-grid"></div></div>
 <div class="panel-section" id="colliders-section" hidden><h2>Colliders</h2><div id="colliders-list" class="collider-list"></div></div>
 <div class="panel-section"><h2>Execution</h2><p id="backend"></p><p id="execution-note">This is an immutable snapshot. Edits run through the headless command interface.</p><div id="error" role="alert"></div></div>
@@ -196,7 +209,11 @@ in vec3 color;
 in vec3 materialResponse;
 in vec3 emissive;
 in vec2 uv;
+layout(location = 6) in vec4 aJoints;
+layout(location = 7) in vec4 aWeights;
 uniform mat4 mvp;
+uniform int uSkinEnabled;
+uniform mat4 uBoneMats[64];
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vColor;
@@ -204,9 +221,22 @@ out vec3 vMaterial;
 out vec3 vEmissive;
 out vec2 vUV;
 void main() {
-    gl_Position = mvp * vec4(position, 1.0);
-    vPosition = position;
-    vNormal = normal;
+    vec3 pos = position;
+    vec3 nrm = normal;
+    if (uSkinEnabled != 0) {
+        ivec4 j = clamp(ivec4(aJoints + 0.5), ivec4(0), ivec4(63));
+        mat4 skinM = aWeights.x * uBoneMats[j.x]
+                   + aWeights.y * uBoneMats[j.y]
+                   + aWeights.z * uBoneMats[j.z]
+                   + aWeights.w * uBoneMats[j.w];
+        pos = (skinM * vec4(position, 1.0)).xyz;
+        vec3 sn = mat3(skinM) * normal;
+        float snLen = length(sn);
+        nrm = snLen > 1e-6 ? sn / snLen : normal;
+    }
+    gl_Position = mvp * vec4(pos, 1.0);
+    vPosition = pos;
+    vNormal = nrm;
     vColor = color;
     vMaterial = materialResponse;
     vEmissive = emissive;
@@ -351,7 +381,9 @@ const uniforms = Object.fromEntries([
     'normalTexture', 'aoTexture', 'textured', 'hasMrTex', 'hasNormalTex',
     'hasAoTex', 'channelMode', 'uvMode',
     'clipEnabled', 'clipNormal', 'clipOffset',
+    'uSkinEnabled',
 ].map(name => [name, gl.getUniformLocation(program, name)]));
+uniforms.uBoneMats = gl.getUniformLocation(program, 'uBoneMats') || gl.getUniformLocation(program, 'uBoneMats[0]');
 
 function buffer(data, name, size = 3, usage = gl.STATIC_DRAW) {
     const handle = gl.createBuffer();
@@ -385,6 +417,33 @@ let lodVertexCount = 0, lodEdgeVertexCount = 0, colliderVertexCount = 0;
 let skeletonLineVertexCount = 0, skeletonJointCount = 0;
 let bonesVisible = false, hadBones = false;
 let animPlaying = false, animClipName = null, animTime = 0, animRafId = null, animLastTimestamp = null;
+const MAX_SKIN_BONES = 64;
+const boneMatsData = new Float32Array(MAX_SKIN_BONES * 16);
+const lerpedSkinMats = Array.from({ length: MAX_SKIN_BONES }, () => new Float32Array(16));
+function resetBoneMatsIdentity() {
+    boneMatsData.fill(0);
+    for (let i = 0; i < MAX_SKIN_BONES; i++) {
+        const o = i * 16;
+        boneMatsData[o] = 1;
+        boneMatsData[o + 5] = 1;
+        boneMatsData[o + 10] = 1;
+        boneMatsData[o + 15] = 1;
+    }
+}
+resetBoneMatsIdentity();
+let hasSkinData = false, hadSkinData = false;
+let skinDeformEnabled = true, skinDeformActive = false;
+let triPosBuf = null, triNormBuf = null, wirePosBuf = null;
+let basePosTriData = new Float32Array(0), triPosData = new Float32Array(0);
+let baseNormData = new Float32Array(0), triNormData = new Float32Array(0);
+let restFaceNormals = new Float32Array(0);
+let morphedPositions = new Float32Array(0);
+let wirePosData = new Float32Array(0);
+let morphTargets = [];
+let morphWeights = new Float32Array(0);
+let manualMorphWeights = new Float32Array(0);
+let clipDrivenMorphs = false;
+let morphSliderEls = [];
 const CHANNEL_MODES = { lit: 0, albedo: 1, roughness: 2, metallic: 3, normal: 4, ao: 5 };
 let soloChannel = 'lit';
 let texEnabled = false, hadTex = false;
@@ -689,11 +748,24 @@ gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 const shadowProgram = gl.createProgram();
 gl.attachShader(shadowProgram, shader(gl.VERTEX_SHADER, `#version 300 es
 layout(location = 0) in vec3 position;
+layout(location = 6) in vec4 aJoints;
+layout(location = 7) in vec4 aWeights;
 uniform mat4 lightMatrix;
+uniform int uSkinEnabled;
+uniform mat4 uBoneMats[64];
 out vec3 vPosition;
 void main() {
-    vPosition = position;
-    gl_Position = lightMatrix * vec4(position, 1.0);
+    vec3 pos = position;
+    if (uSkinEnabled != 0) {
+        ivec4 j = clamp(ivec4(aJoints + 0.5), ivec4(0), ivec4(63));
+        mat4 skinM = aWeights.x * uBoneMats[j.x]
+                   + aWeights.y * uBoneMats[j.y]
+                   + aWeights.z * uBoneMats[j.z]
+                   + aWeights.w * uBoneMats[j.w];
+        pos = (skinM * vec4(position, 1.0)).xyz;
+    }
+    vPosition = pos;
+    gl_Position = lightMatrix * vec4(pos, 1.0);
 }`));
 gl.attachShader(shadowProgram, shader(gl.FRAGMENT_SHADER, `#version 300 es
 precision highp float;
@@ -706,8 +778,9 @@ void main() {
 }`));
 gl.linkProgram(shadowProgram);
 const shadowsReady = shadowAvailable && gl.getProgramParameter(shadowProgram, gl.LINK_STATUS);
-const shadowUniforms = Object.fromEntries(['lightMatrix', 'clipEnabled', 'clipNormal', 'clipOffset']
+const shadowUniforms = Object.fromEntries(['lightMatrix', 'clipEnabled', 'clipNormal', 'clipOffset', 'uSkinEnabled']
     .map(name => [name, gl.getUniformLocation(shadowProgram, name)]));
+shadowUniforms.uBoneMats = gl.getUniformLocation(shadowProgram, 'uBoneMats') || gl.getUniformLocation(shadowProgram, 'uBoneMats[0]');
 let cachedLight = null, lightMatrix = new Float32Array(16);
 
 function updateShadow(eye, right, up) {
@@ -736,6 +809,11 @@ function updateShadow(eye, right, up) {
     gl.uniform1i(shadowUniforms.clipEnabled, clip.enabled ? 1 : 0);
     gl.uniform3fv(shadowUniforms.clipNormal, clip.normal);
     gl.uniform1f(shadowUniforms.clipOffset, clip.offset);
+    const useShadowSkin = activeLodLevel === 0 && skinDeformActive;
+    gl.uniform1i(shadowUniforms.uSkinEnabled, useShadowSkin ? 1 : 0);
+    if (useShadowSkin && shadowUniforms.uBoneMats) {
+        gl.uniformMatrix4fv(shadowUniforms.uBoneMats, false, boneMatsData);
+    }
     const drawVAO = activeLodLevel > 0 ? lodVAO : triVAO;
     const drawCount = activeLodLevel > 0 ? lodVertexCount : vertexCount;
     if (drawCount > 0) {
@@ -810,9 +888,13 @@ function draw() {
     gl.uniform1i(uniforms.clipEnabled, clip.enabled ? 1 : 0);
     gl.uniform3fv(uniforms.clipNormal, clip.normal);
     gl.uniform1f(uniforms.clipOffset, clip.offset);
+    if (uniforms.uBoneMats) {
+        gl.uniformMatrix4fv(uniforms.uBoneMats, false, boneMatsData);
+    }
 
     if (activeLodLevel > 0) {
         if (lodVertexCount > 0) {
+            gl.uniform1i(uniforms.uSkinEnabled, 0);
             gl.bindVertexArray(lodVAO);
             gl.enable(gl.POLYGON_OFFSET_FILL);
             gl.polygonOffset(1, 1);
@@ -825,6 +907,7 @@ function draw() {
             gl.disable(gl.POLYGON_OFFSET_FILL);
         }
     } else if (vertexCount > 0) {
+        gl.uniform1i(uniforms.uSkinEnabled, skinDeformActive ? 1 : 0);
         gl.bindVertexArray(triVAO);
         gl.enable(gl.POLYGON_OFFSET_FILL);
         gl.polygonOffset(1, 1);
@@ -877,6 +960,7 @@ function draw() {
         const wVAO = activeLodLevel > 0 ? lodWireVAO : wireVAO;
         const wCount = activeLodLevel > 0 ? lodEdgeVertexCount : edgeVertexCount;
         if (wCount > 0) {
+            gl.uniform1i(uniforms.uSkinEnabled, activeLodLevel === 0 && skinDeformActive ? 1 : 0);
             gl.uniform1i(uniforms.lines, 1);
             gl.bindVertexArray(wVAO);
             // All logical edges use the same unlit color.
@@ -884,6 +968,8 @@ function draw() {
             gl.drawArrays(gl.LINES, 0, wCount);
         }
     }
+
+    gl.uniform1i(uniforms.uSkinEnabled, 0);
 
     if (colliderVertexCount > 0 && document.getElementById('colliders-toggle')?.checked) {
         gl.uniform1i(uniforms.lines, 1);
@@ -1169,17 +1255,239 @@ function lerpVec3Array(aList, bList, alpha) {
     return out;
 }
 
+function lerpMatrixArray(aList, bList, alpha) {
+    if (!Array.isArray(aList) || !aList.length) return null;
+    if (!Array.isArray(bList) || bList.length !== aList.length || alpha <= 0) return aList;
+    if (alpha >= 1) return bList;
+    const count = Math.min(MAX_SKIN_BONES, aList.length);
+    const out = new Array(count);
+    for (let i = 0; i < count; i++) {
+        const a = aList[i], b = bList[i];
+        const dst = lerpedSkinMats[i];
+        if (a && b && a.length >= 16 && b.length >= 16) {
+            for (let k = 0; k < 16; k++) dst[k] = a[k] + (b[k] - a[k]) * alpha;
+            out[i] = dst;
+        } else {
+            out[i] = a || b;
+        }
+    }
+    return out;
+}
+
+function lerpNumberArray(aList, bList, alpha) {
+    if (!Array.isArray(aList) || !aList.length) return null;
+    if (!Array.isArray(bList) || bList.length !== aList.length || alpha <= 0) return aList;
+    if (alpha >= 1) return bList;
+    const out = new Array(aList.length);
+    for (let i = 0; i < aList.length; i++) {
+        const a = Number(aList[i]) || 0;
+        const b = Number(bList[i]) || 0;
+        out[i] = a + (b - a) * alpha;
+    }
+    return out;
+}
+
+function uploadSkinMatrices(worldMatrices) {
+    resetBoneMatsIdentity();
+    if (!Array.isArray(worldMatrices) || !worldMatrices.length) {
+        skinDeformActive = false;
+        return;
+    }
+    const ox = origin[0], oy = origin[1], oz = origin[2];
+    const invR = 1 / worldRadius;
+    const count = Math.min(MAX_SKIN_BONES, worldMatrices.length);
+    for (let b = 0; b < count; b++) {
+        const m = worldMatrices[b];
+        if (!m || m.length < 16) continue;
+        const o = b * 16;
+        for (let k = 0; k < 12; k++) boneMatsData[o + k] = m[k];
+        boneMatsData[o + 12] = (m[0] * ox + m[4] * oy + m[8] * oz + m[12] - ox) * invR;
+        boneMatsData[o + 13] = (m[1] * ox + m[5] * oy + m[9] * oz + m[13] - oy) * invR;
+        boneMatsData[o + 14] = (m[2] * ox + m[6] * oy + m[10] * oz + m[14] - oz) * invR;
+        boneMatsData[o + 15] = 1;
+    }
+    skinDeformActive = true;
+}
+
+function trackHasAnimatedMorphs(track) {
+    const mw = track?.morph_weights;
+    if (!Array.isArray(mw) || !mw.length) return false;
+    for (const frame of mw) {
+        if (!Array.isArray(frame)) continue;
+        for (const v of frame) {
+            if (Math.abs(Number(v) || 0) > 1e-6) return true;
+        }
+    }
+    return false;
+}
+
+function syncMorphSliderUI() {
+    for (let i = 0; i < morphSliderEls.length; i++) {
+        const item = morphSliderEls[i];
+        const w = morphWeights[i] || 0;
+        item.slider.value = String(Math.max(0, Math.min(1, w)));
+        item.valueEl.textContent = w.toFixed(2);
+        item.rowEl.classList.toggle('is-active', Math.abs(w) > 1e-4);
+    }
+}
+
+function applyMorphTargets() {
+    if (!triPosBuf || vertexCount === 0) return;
+    let anyActive = false;
+    for (let m = 0; m < morphWeights.length; m++) {
+        if (Math.abs(morphWeights[m]) > 1e-6) {
+            anyActive = true;
+            break;
+        }
+    }
+    if (!anyActive) {
+        triPosData.set(basePosTriData);
+        triNormData.set(baseNormData);
+        for (let i = 0; i < positions.length; i++) {
+            const p = positions[i];
+            morphedPositions[i * 3] = p[0];
+            morphedPositions[i * 3 + 1] = p[1];
+            morphedPositions[i * 3 + 2] = p[2];
+        }
+    } else {
+        for (let i = 0; i < positions.length; i++) {
+            const p = positions[i];
+            morphedPositions[i * 3] = p[0];
+            morphedPositions[i * 3 + 1] = p[1];
+            morphedPositions[i * 3 + 2] = p[2];
+        }
+        for (let m = 0; m < morphTargets.length; m++) {
+            const w = morphWeights[m];
+            if (Math.abs(w) <= 1e-6) continue;
+            const deltas = morphTargets[m].deltas;
+            for (let d = 0; d < deltas.length; d++) {
+                const entry = deltas[d];
+                const off = entry[0] * 3;
+                morphedPositions[off] += w * entry[1];
+                morphedPositions[off + 1] += w * entry[2];
+                morphedPositions[off + 2] += w * entry[3];
+            }
+        }
+        for (let i = 0; i < triangles.length; i++) {
+            const t = triangles[i];
+            const a = t[0] * 3, b = t[1] * 3, c = t[2] * 3;
+            const ax = morphedPositions[a], ay = morphedPositions[a + 1], az = morphedPositions[a + 2];
+            const bx = morphedPositions[b], by = morphedPositions[b + 1], bz = morphedPositions[b + 2];
+            const cx = morphedPositions[c], cy = morphedPositions[c + 1], cz = morphedPositions[c + 2];
+            const dst = i * 9;
+            triPosData[dst] = ax; triPosData[dst + 1] = ay; triPosData[dst + 2] = az;
+            triPosData[dst + 3] = bx; triPosData[dst + 4] = by; triPosData[dst + 5] = bz;
+            triPosData[dst + 6] = cx; triPosData[dst + 7] = cy; triPosData[dst + 8] = cz;
+
+            const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+            const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+            let fnx = e1y * e2z - e1z * e2y;
+            let fny = e1z * e2x - e1x * e2z;
+            let fnz = e1x * e2y - e1y * e2x;
+            const flen = Math.hypot(fnx, fny, fnz);
+            const rnx = restFaceNormals[i * 3], rny = restFaceNormals[i * 3 + 1], rnz = restFaceNormals[i * 3 + 2];
+            if (flen > 1e-9 && (rnx !== 0 || rny !== 0 || rnz !== 0)) {
+                fnx /= flen; fny /= flen; fnz /= flen;
+                const d = rnx * fnx + rny * fny + rnz * fnz;
+                if (d > 0.999999) {
+                    for (let k = 0; k < 9; k++) triNormData[dst + k] = baseNormData[dst + k];
+                } else if (d > -0.9999) {
+                    const rx = rny * fnz - rnz * fny;
+                    const ry = rnz * fnx - rnx * fnz;
+                    const rz = rnx * fny - rny * fnx;
+                    const inv1d = 1 / (1 + d);
+                    for (let k = 0; k < 3; k++) {
+                        const o = dst + k * 3;
+                        const nx = baseNormData[o], ny = baseNormData[o + 1], nz = baseNormData[o + 2];
+                        const rdn = (rx * nx + ry * ny + rz * nz) * inv1d;
+                        triNormData[o] = nx * d + (ry * nz - rz * ny) + rx * rdn;
+                        triNormData[o + 1] = ny * d + (rz * nx - rx * nz) + ry * rdn;
+                        triNormData[o + 2] = nz * d + (rx * ny - ry * nx) + rz * rdn;
+                    }
+                } else {
+                    for (let k = 0; k < 3; k++) {
+                        const o = dst + k * 3;
+                        triNormData[o] = fnx;
+                        triNormData[o + 1] = fny;
+                        triNormData[o + 2] = fnz;
+                    }
+                }
+            } else {
+                for (let k = 0; k < 9; k++) triNormData[dst + k] = baseNormData[dst + k];
+            }
+        }
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, triPosBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, triPosData);
+    if (triNormBuf) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, triNormBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, triNormData);
+    }
+    if (wirePosBuf && edgeVertexCount > 0) {
+        const edges = snapshot.edges || [];
+        for (let i = 0; i < edges.length; i++) {
+            const [a, b] = edges[i];
+            const ao = a * 3, bo = b * 3, dst = i * 6;
+            wirePosData[dst] = morphedPositions[ao];
+            wirePosData[dst + 1] = morphedPositions[ao + 1];
+            wirePosData[dst + 2] = morphedPositions[ao + 2];
+            wirePosData[dst + 3] = morphedPositions[bo];
+            wirePosData[dst + 4] = morphedPositions[bo + 1];
+            wirePosData[dst + 5] = morphedPositions[bo + 2];
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, wirePosBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, wirePosData);
+    }
+    cachedLight = null;
+}
+
+function setMorphWeight(indexOrName, weight) {
+    let idx = typeof indexOrName === 'number' ? indexOrName : morphTargets.findIndex(m => m.name === indexOrName);
+    if (idx < 0 || idx >= morphTargets.length) return;
+    const clamped = Math.max(-16, Math.min(16, Number(weight) || 0));
+    morphWeights[idx] = clamped;
+    manualMorphWeights[idx] = clamped;
+    clipDrivenMorphs = false;
+    syncMorphSliderUI();
+    applyMorphTargets();
+    draw();
+}
+
+function resetMorphs() {
+    if (!morphTargets.length) return;
+    morphWeights.fill(0);
+    manualMorphWeights.fill(0);
+    clipDrivenMorphs = false;
+    syncMorphSliderUI();
+    applyMorphTargets();
+    draw();
+}
+
 function sampleClipTrack(track, t) {
     const keys = Array.isArray(track?.keys) ? track.keys : [];
     if (!keys.length) return null;
+    const skinMats = Array.isArray(track?.skin_matrices) ? track.skin_matrices : null;
+    const morphW = Array.isArray(track?.morph_weights) ? track.morph_weights : null;
     if (keys.length === 1 || t <= Number(keys[0].time)) {
-        return { heads: keys[0].heads, tails: keys[0].tails };
+        return {
+            heads: keys[0].heads,
+            tails: keys[0].tails,
+            skinMatrices: skinMats?.[0] || null,
+            morphWeights: morphW?.[0] || null,
+        };
     }
-    const last = keys[keys.length - 1];
+    const lastIdx = keys.length - 1;
+    const last = keys[lastIdx];
     if (t >= Number(last.time)) {
-        return { heads: last.heads, tails: last.tails };
+        return {
+            heads: last.heads,
+            tails: last.tails,
+            skinMatrices: skinMats?.[lastIdx] || null,
+            morphWeights: morphW?.[lastIdx] || null,
+        };
     }
-    for (let i = 0; i < keys.length - 1; i++) {
+    for (let i = 0; i < lastIdx; i++) {
         const t0 = Number(keys[i].time);
         const t1 = Number(keys[i + 1].time);
         if (t <= t1) {
@@ -1188,10 +1496,17 @@ function sampleClipTrack(track, t) {
             return {
                 heads: lerpVec3Array(keys[i].heads, keys[i + 1].heads, alpha),
                 tails: lerpVec3Array(keys[i].tails, keys[i + 1].tails, alpha),
+                skinMatrices: skinMats ? lerpMatrixArray(skinMats[i], skinMats[i + 1], alpha) : null,
+                morphWeights: morphW ? lerpNumberArray(morphW[i], morphW[i + 1], alpha) : null,
             };
         }
     }
-    return { heads: last.heads, tails: last.tails };
+    return {
+        heads: last.heads,
+        tails: last.tails,
+        skinMatrices: skinMats?.[lastIdx] || null,
+        morphWeights: morphW?.[lastIdx] || null,
+    };
 }
 
 function stopAnimLoop() {
@@ -1204,11 +1519,42 @@ function stopAnimLoop() {
 
 function updateSkeletonPose() {
     const track = getActiveClipTrack();
-    if (!track || !Array.isArray(track.keys) || !track.keys.length || (!animPlaying && animTime <= 0)) {
+    const isBindPose = !track || !Array.isArray(track.keys) || !track.keys.length || (!animPlaying && animTime <= 0);
+    if (isBindPose) {
         buildSkeleton(null);
+        resetBoneMatsIdentity();
+        skinDeformActive = false;
+        if (clipDrivenMorphs) {
+            morphWeights.set(manualMorphWeights);
+            clipDrivenMorphs = false;
+            syncMorphSliderUI();
+            applyMorphTargets();
+        }
     } else {
-        buildSkeleton(sampleClipTrack(track, animTime));
+        const sampled = sampleClipTrack(track, animTime);
+        buildSkeleton(sampled);
+        if (skinDeformEnabled && hasSkinData && sampled?.skinMatrices?.length) {
+            uploadSkinMatrices(sampled.skinMatrices);
+        } else {
+            resetBoneMatsIdentity();
+            skinDeformActive = false;
+        }
+        if (morphTargets.length > 0 && Array.isArray(sampled?.morphWeights)
+            && sampled.morphWeights.length === morphTargets.length && trackHasAnimatedMorphs(track)) {
+            clipDrivenMorphs = true;
+            for (let i = 0; i < morphTargets.length; i++) {
+                morphWeights[i] = Number(sampled.morphWeights[i]) || 0;
+            }
+            syncMorphSliderUI();
+            applyMorphTargets();
+        } else if (clipDrivenMorphs) {
+            morphWeights.set(manualMorphWeights);
+            clipDrivenMorphs = false;
+            syncMorphSliderUI();
+            applyMorphTargets();
+        }
     }
+    cachedLight = null;
 }
 
 function syncAnimControls() {
@@ -1343,6 +1689,9 @@ function renderStats() {
     if (skelBones > 0) {
         const clipCount = Array.isArray(snapshot.skeleton?.clips) ? snapshot.skeleton.clips.length : 0;
         entries.push(['Bones', clipCount > 0 ? `${skelBones} (${clipCount} clip${clipCount === 1 ? '' : 's'})` : skelBones]);
+    }
+    if (morphTargets.length > 0) {
+        entries.push(['Morph targets', morphTargets.length]);
     }
     if (Array.isArray(snapshot.embedded_textures) && snapshot.embedded_textures.length > 0) {
         entries.push(['PBR maps', snapshot.embedded_textures.length]);
@@ -1563,6 +1912,57 @@ function renderSkeletonSidebar() {
             info.append(clipWrap);
         }
     }
+}
+
+function renderMorphSidebar() {
+    const panel = document.getElementById('morph-panel');
+    const container = document.getElementById('morph-sliders');
+    if (!panel || !container) return;
+    container.replaceChildren();
+    morphSliderEls = [];
+    if (!morphTargets.length) {
+        panel.hidden = true;
+        return;
+    }
+    panel.hidden = false;
+    for (let i = 0; i < morphTargets.length; i++) {
+        const target = morphTargets[i];
+        const row = document.createElement('div');
+        row.className = 'morph-row';
+
+        const head = document.createElement('div');
+        head.className = 'morph-row-head';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'morph-name';
+        nameEl.textContent = target.name;
+        nameEl.title = `${target.name} (${target.deltas.length} vertices)`;
+        const valEl = document.createElement('span');
+        valEl.className = 'morph-value';
+        head.append(nameEl, valEl);
+
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.className = 'morph-slider';
+        slider.min = '0';
+        slider.max = '1';
+        slider.step = '0.01';
+        slider.setAttribute('aria-label', `Morph target ${target.name}`);
+        slider.oninput = () => {
+            const w = Number(slider.value) || 0;
+            morphWeights[i] = w;
+            manualMorphWeights[i] = w;
+            clipDrivenMorphs = false;
+            valEl.textContent = w.toFixed(2);
+            row.classList.toggle('is-active', Math.abs(w) > 1e-4);
+            applyMorphTargets();
+            draw();
+        };
+
+        row.append(head, slider);
+        container.append(row);
+        morphSliderEls.push({ slider, valueEl: valEl, rowEl: row, name: target.name });
+    }
+    syncMorphSliderUI();
 }
 
 function soloChannelsForTextureKind(kind) {
@@ -1870,6 +2270,21 @@ if (bonesToggle) {
         if (!bonesToggle.disabled) setBonesVisible(!bonesVisible);
     };
 }
+const skinDeformWrap = document.getElementById('skin-deform-wrap');
+const skinDeformEl = document.getElementById('skin-deform');
+function setSkinDeform(enabled) {
+    skinDeformEnabled = Boolean(enabled);
+    if (skinDeformEl) skinDeformEl.checked = skinDeformEnabled;
+    updateSkeletonPose();
+    draw();
+}
+if (skinDeformEl) {
+    skinDeformEl.onchange = () => setSkinDeform(skinDeformEl.checked);
+}
+const morphResetBtn = document.getElementById('morph-reset');
+if (morphResetBtn) {
+    morphResetBtn.onclick = resetMorphs;
+}
 const texToggle = document.getElementById('tex-toggle');
 function setTexEnabled(enabled) {
     if (!texToggle || texToggle.disabled) return;
@@ -2038,28 +2453,74 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
 
     for (const b of triBuffers) gl.deleteBuffer(b);
     triBuffers = [];
+    triPosBuf = null;
+    triNormBuf = null;
     vertexCount = triangles.length * 3;
     gl.bindVertexArray(triVAO);
     // UVs are optional on older snapshots. Never substitute a generated projection.
     hasUVs = Array.isArray(snapshot.corner_uvs) && snapshot.corner_uvs.length === triangles.length
         && triangles.length > 0 && snapshot.corner_uvs.every(t => Array.isArray(t) && t.length === 3
             && t.every(uv => Array.isArray(uv) && uv.length === 2 && uv.every(Number.isFinite)));
+    const rawSkinJoints = Array.isArray(snapshot.skeleton?.skin_joints) ? snapshot.skeleton.skin_joints : null;
+    const rawSkinWeights = Array.isArray(snapshot.skeleton?.skin_weights) ? snapshot.skeleton.skin_weights : null;
+    hasSkinData = Boolean(
+        worldPositions.length > 0
+        && rawSkinJoints && rawSkinJoints.length === worldPositions.length
+        && rawSkinWeights && rawSkinWeights.length === worldPositions.length
+    );
+    if (hasSkinData && !hadSkinData) skinDeformEnabled = true;
+    hadSkinData = hasSkinData;
+    if (skinDeformWrap) skinDeformWrap.hidden = !hasSkinData;
+    if (skinDeformEl) skinDeformEl.checked = skinDeformEnabled;
     {
         const coordinates = new Float32Array(vertexCount * 3);
         const shadingNormals = new Float32Array(vertexCount * 3);
         const uvs = hasUVs ? new Float32Array(vertexCount * 2) : null;
+        const jointsArr = new Float32Array(vertexCount * 4);
+        const weightsArr = new Float32Array(vertexCount * 4);
+        restFaceNormals = new Float32Array(triangles.length * 3);
         for (let i = 0; i < triangles.length; i++) {
+            const t = triangles[i];
+            const pa = positions[t[0]], pb = positions[t[1]], pc = positions[t[2]];
+            const e1x = pb[0] - pa[0], e1y = pb[1] - pa[1], e1z = pb[2] - pa[2];
+            const e2x = pc[0] - pa[0], e2y = pc[1] - pa[1], e2z = pc[2] - pa[2];
+            const nx = e1y * e2z - e1z * e2y;
+            const ny = e1z * e2x - e1x * e2z;
+            const nz = e1x * e2y - e1y * e2x;
+            const nlen = Math.hypot(nx, ny, nz);
+            if (nlen > 1e-9) {
+                restFaceNormals[i * 3] = nx / nlen;
+                restFaceNormals[i * 3 + 1] = ny / nlen;
+                restFaceNormals[i * 3 + 2] = nz / nlen;
+            }
             for (let k = 0; k < 3; k++) {
+                const vi = t[k];
                 const corner = i * 3 + k;
-                coordinates.set(positions[triangles[i][k]], corner * 3);
+                coordinates.set(positions[vi], corner * 3);
                 shadingNormals.set(snapshot.corner_normals[i][k], corner * 3);
                 if (uvs) uvs.set(snapshot.corner_uvs[i][k], corner * 2);
+                if (hasSkinData && Array.isArray(rawSkinJoints[vi]) && Array.isArray(rawSkinWeights[vi])) {
+                    jointsArr.set(rawSkinJoints[vi], corner * 4);
+                    weightsArr.set(rawSkinWeights[vi], corner * 4);
+                } else {
+                    weightsArr[corner * 4] = 1;
+                }
             }
         }
-        triBuffers.push(buffer(coordinates, 'position'));
-        triBuffers.push(buffer(shadingNormals, 'normal'));
+        basePosTriData = new Float32Array(coordinates);
+        triPosData = coordinates;
+        baseNormData = new Float32Array(shadingNormals);
+        triNormData = shadingNormals;
+        morphedPositions = new Float32Array(positions.length * 3);
+        for (let i = 0; i < positions.length; i++) morphedPositions.set(positions[i], i * 3);
+
+        triPosBuf = buffer(triPosData, 'position', 3, gl.DYNAMIC_DRAW);
+        triNormBuf = buffer(triNormData, 'normal', 3, gl.DYNAMIC_DRAW);
+        triBuffers.push(triPosBuf, triNormBuf);
         if (uvs) triBuffers.push(buffer(uvs, 'uv', 2));
         else if (uvLocation >= 0) gl.disableVertexAttribArray(uvLocation);
+        triBuffers.push(buffer(jointsArr, 'aJoints', 4));
+        triBuffers.push(buffer(weightsArr, 'aWeights', 4));
     }
     colorData = new Float32Array(vertexCount * 3);
     materialData = new Float32Array(vertexCount * 3);
@@ -2183,16 +2644,35 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
 
     for (const b of wireBuffers) gl.deleteBuffer(b);
     wireBuffers = [];
+    wirePosBuf = null;
     gl.bindVertexArray(wireVAO);
     edgeVertexCount = (snapshot.edges || []).length * 2;
     {
         const endpoints = new Float32Array(edgeVertexCount * 3);
+        const wireJoints = new Float32Array(edgeVertexCount * 4);
+        const wireWeights = new Float32Array(edgeVertexCount * 4);
         for (let i = 0; i < (snapshot.edges || []).length; i++) {
             const [a, b] = snapshot.edges[i];
             endpoints.set(positions[a], i * 6);
             endpoints.set(positions[b], i * 6 + 3);
+            if (hasSkinData && Array.isArray(rawSkinJoints[a]) && Array.isArray(rawSkinWeights[a])) {
+                wireJoints.set(rawSkinJoints[a], i * 8);
+                wireWeights.set(rawSkinWeights[a], i * 8);
+            } else {
+                wireWeights[i * 8] = 1;
+            }
+            if (hasSkinData && Array.isArray(rawSkinJoints[b]) && Array.isArray(rawSkinWeights[b])) {
+                wireJoints.set(rawSkinJoints[b], i * 8 + 4);
+                wireWeights.set(rawSkinWeights[b], i * 8 + 4);
+            } else {
+                wireWeights[i * 8 + 4] = 1;
+            }
         }
-        wireBuffers.push(buffer(endpoints, 'position'));
+        wirePosData = endpoints;
+        wirePosBuf = buffer(wirePosData, 'position', 3, gl.DYNAMIC_DRAW);
+        wireBuffers.push(wirePosBuf);
+        wireBuffers.push(buffer(wireJoints, 'aJoints', 4));
+        wireBuffers.push(buffer(wireWeights, 'aWeights', 4));
     }
 
     for (const b of pointBuffers) gl.deleteBuffer(b);
@@ -2249,6 +2729,39 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         collidersToggle.closest('.toggle')?.classList.toggle('is-disabled', !hasColliders);
     }
 
+    // Reconcile morph targets & preserve manual weights by name across live updates
+    const prevMorphByName = new Map();
+    for (let i = 0; i < morphTargets.length; i++) {
+        prevMorphByName.set(morphTargets[i].name, manualMorphWeights[i] || 0);
+    }
+    const rawMorphs = Array.isArray(snapshot.skeleton?.morph_targets) ? snapshot.skeleton.morph_targets : [];
+    const invWorldRadius = 1 / worldRadius;
+    morphTargets = [];
+    for (const m of rawMorphs) {
+        if (!m || typeof m.name !== 'string') continue;
+        const deltas = [];
+        if (Array.isArray(m.deltas)) {
+            for (const d of m.deltas) {
+                if (!Array.isArray(d) || d.length < 4) continue;
+                const vi = Number(d[0]);
+                const dx = Number(d[1]), dy = Number(d[2]), dz = Number(d[3]);
+                if (Number.isInteger(vi) && vi >= 0 && vi < positions.length
+                    && Number.isFinite(dx) && Number.isFinite(dy) && Number.isFinite(dz)) {
+                    deltas.push([vi, dx * invWorldRadius, dy * invWorldRadius, dz * invWorldRadius]);
+                }
+            }
+        }
+        morphTargets.push({ name: m.name, deltas });
+    }
+    morphWeights = new Float32Array(morphTargets.length);
+    manualMorphWeights = new Float32Array(morphTargets.length);
+    clipDrivenMorphs = false;
+    for (let i = 0; i < morphTargets.length; i++) {
+        const preserved = prevMorphByName.get(morphTargets[i].name) || 0;
+        morphWeights[i] = preserved;
+        manualMorphWeights[i] = preserved;
+    }
+
     // Reconcile skeleton animation playback state & build live skeleton X-ray overlay
     const clipTracks = getClipTracks();
     if (!clipTracks.length) {
@@ -2274,6 +2787,9 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     }
     clearSkeletonBuffers();
     updateSkeletonPose();
+    if (!clipDrivenMorphs && morphTargets.length > 0 && morphWeights.some(w => Math.abs(w) > 1e-6)) {
+        applyMorphTargets();
+    }
     const boneCount = Array.isArray(snapshot.skeleton?.bones) ? snapshot.skeleton.bones.length : 0;
     const hasBones = boneCount > 0 && (skeletonLineVertexCount > 0 || skeletonJointCount > 0);
     if (hasBones && !hadBones) bonesVisible = true;
@@ -2340,6 +2856,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     renderStats();
     renderRolesSidebar();
     renderSkeletonSidebar();
+    renderMorphSidebar();
     renderMapsSidebar();
     renderCollidersSidebar();
 
@@ -2395,6 +2912,9 @@ window.meshViewer = {
     setAnimClip,
     setAnimPlaying,
     setAnimTime,
+    setSkinDeform,
+    setMorphWeight,
+    resetMorphs,
 };
 
 if (window.__MESH_LIVE_MODE__) {
@@ -2566,6 +3086,7 @@ if (window.__MESH_LIVE_MODE__) {
             const curMaterials = snapshot.viewer?.material_properties ? Object.keys(snapshot.viewer.material_properties).length : 0;
             const curBones = snapshot.skeleton?.bone_count ?? (Array.isArray(snapshot.skeleton?.bones) ? snapshot.skeleton.bones.length : 0);
             const curClips = Array.isArray(snapshot.skeleton?.clips) ? snapshot.skeleton.clips.length : 0;
+            const curMorphs = snapshot.skeleton?.morph_target_count ?? (Array.isArray(snapshot.skeleton?.morph_targets) ? snapshot.skeleton.morph_targets.length : 0);
             const curTextures = Array.isArray(snapshot.embedded_textures) ? snapshot.embedded_textures.length : 0;
             const alreadyMatched = lastAppliedSeq === -1
                 && String(payload.revision) === String(snapshot.revision)
@@ -2576,6 +3097,7 @@ if (window.__MESH_LIVE_MODE__) {
                 && (payload.material_count == null || payload.material_count === curMaterials)
                 && (payload.skin_bone_count == null || payload.skin_bone_count === curBones)
                 && (payload.skin_clip_count == null || payload.skin_clip_count === curClips)
+                && (payload.morph_target_count == null || payload.morph_target_count === curMorphs)
                 && (payload.embedded_texture_count == null || payload.embedded_texture_count === curTextures);
             lastAppliedSeq = payload.seq;
             if (liveLocked) {
