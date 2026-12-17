@@ -12,16 +12,31 @@ use mesh_model::{
     BooleanKind, FaceId, FaceShading, Operation, OperationPlan, PolyFace, PolyMesh, Primitive,
     Profile, ProfileHole as NamedHole, ProfileShape, RegionAttributePolicy, VertexId,
     boolean::CutSide,
+    branch_graph::BranchGraphParams,
+    branch_network::BranchNetworkParams,
+    building_roof::BuildingRoofParams,
     collision::{AutoCollisionMode, fit_collision},
     deform::Deformation,
+    frond::FrondParams,
     game::{
-        Edit as GameEdit, GameOperation, SmartUvOptions, SmartUvReport,
+        BakeOptions, BakedMaps, Edit as GameEdit, GameOperation, HeightfieldDiagonal,
+        SmartUvOptions, SmartUvReport, Surface, bake_procedural_maps,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
-        export::{Material, Options as ExportOptions},
+        export::{EmbeddedTextures, Material, Options as ExportOptions, TextureReference},
         uv::{inspect_smart_uv_report, smart_unwrap_and_pack},
     },
+    leaf_blade::LeafBladeParams,
+    plant_rosette::PlantRosetteParams,
+    root_flare::RootFlareParams,
+    shading::auto_smooth_edges,
+    stair_flights::StairFlightsParams,
+    stairs::StairsParams,
+    terrain_footprint::TerrainFootprintParams,
+    terrain_grade::TerrainGradeParams,
+    terrain_strip::TerrainStripParams,
+    wall_path::WallPathParams,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -93,6 +108,8 @@ pub struct Model {
     colliders: Vec<ModelCollider>,
     last_uv_report: Option<SmartUvReport>,
     last_containment: Option<f32>,
+    baked_maps: Option<BakedMaps>,
+    embedded_textures: EmbeddedTextures,
 }
 
 impl Default for Model {
@@ -115,6 +132,8 @@ impl Model {
             colliders: Vec::new(),
             last_uv_report: None,
             last_containment: None,
+            baked_maps: None,
+            embedded_textures: EmbeddedTextures::new(),
         }
     }
 
@@ -313,6 +332,101 @@ impl Model {
         Ok(model)
     }
 
+    /// Construct joined orthogonal architectural walls with optional door/window openings.
+    pub fn wall_path(params: WallPathParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("wall_path", Operation::WallPath { params })?;
+        Ok(model)
+    }
+
+    /// Construct a straight solid staircase with authored level landings.
+    pub fn stairs(params: StairsParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("stairs", Operation::Stairs { params })?;
+        Ok(model)
+    }
+
+    /// Construct a joined two-flight turning staircase solid with landings.
+    pub fn stair_flights(params: StairFlightsParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("stair_flights", Operation::StairFlights { params })?;
+        Ok(model)
+    }
+
+    /// Construct a footprint-driven shed, gable, or hip roof solid with eaves and overhang.
+    pub fn building_roof(params: BuildingRoofParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("building_roof", Operation::BuildingRoof { params })?;
+        Ok(model)
+    }
+
+    /// Construct a capped, shared-topology planar Y branch network solid.
+    pub fn branch_network(params: BranchNetworkParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("branch_network", Operation::BranchNetwork { params })?;
+        Ok(model)
+    }
+
+    /// Construct an acyclic 3D branch graph with shared local-planar forks and collars.
+    pub fn branch_graph(params: BranchGraphParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("branch_graph", Operation::BranchGraph { params })?;
+        Ok(model)
+    }
+
+    /// Construct a deterministic sampled leaf blade sheet.
+    pub fn leaf_blade(params: LeafBladeParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("leaf_blade", Operation::LeafBlade { params })?;
+        Ok(model)
+    }
+
+    /// Construct a joined open frond sheet with edge-attached leaflets.
+    pub fn frond(params: FrondParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("frond", Operation::Frond { params })?;
+        Ok(model)
+    }
+
+    /// Construct a plant rosette disk with blades welded along shared root edges.
+    pub fn plant_rosette(params: PlantRosetteParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("plant_rosette", Operation::PlantRosette { params })?;
+        Ok(model)
+    }
+
+    /// Construct a sampled star-shaped tree root flare buttress joined to a trunk collar.
+    pub fn root_flare(params: RootFlareParams) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("root_flare", Operation::RootFlare { params })?;
+        Ok(model)
+    }
+
+    /// Construct an explicitly sampled XY terrain heightfield mesh with optional solid base elevation.
+    pub fn heightfield(
+        size: [f32; 2],
+        divisions: [u32; 2],
+        heights: Vec<f32>,
+        base: Option<f32>,
+    ) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation(
+            "heightfield",
+            Operation::Game(GameOperation::Create {
+                surface: Surface::Heightfield {
+                    size,
+                    divisions,
+                    heights,
+                    diagonal: HeightfieldDiagonal::SouthwestNortheast,
+                    base,
+                },
+                origin: [0.0, 0.0, 0.0],
+                material: 0,
+            }),
+        )?;
+        Ok(model)
+    }
+
     /// Restore a validated [`Model`] from a `GEOMBIN1` binary checkpoint (v1 or v2).
     pub fn from_binary(bytes: &[u8]) -> Result<Self> {
         let document = Document::from_binary(bytes)?;
@@ -325,6 +439,8 @@ impl Model {
             colliders: Vec::new(),
             last_uv_report: None,
             last_containment: None,
+            baked_maps: None,
+            embedded_textures: EmbeddedTextures::new(),
         })
     }
 
@@ -845,6 +961,103 @@ impl Model {
         Ok(self)
     }
 
+    /// Generate a mitered strip (such as a road or path) clipped against upward-facing terrain
+    /// triangles (`nz > 0.1`).
+    pub fn terrain_strip(mut self, params: TerrainStripParams) -> Result<Self> {
+        let faces = self.upward_terrain_faces("terrain_strip")?;
+        self.commit_operation("terrain_strip", Operation::TerrainStrip { faces, params })?;
+        Ok(self)
+    }
+
+    /// Grade an exact-cut bounded pad with a smooth transition boundary into upward-facing
+    /// terrain triangles (`nz > 0.1`).
+    pub fn terrain_grade(mut self, params: TerrainGradeParams) -> Result<Self> {
+        let faces = self.upward_terrain_faces("terrain_grade")?;
+        self.commit_operation("terrain_grade", Operation::TerrainGrade { faces, params })?;
+        Ok(self)
+    }
+
+    /// Generate a closed footprint foundation solid over clipped upward-facing terrain
+    /// triangles (`nz > 0.1`).
+    pub fn terrain_footprint(mut self, params: TerrainFootprintParams) -> Result<Self> {
+        let faces = self.upward_terrain_faces("terrain_footprint")?;
+        self.commit_operation(
+            "terrain_footprint",
+            Operation::TerrainFootprint { faces, params },
+        )?;
+        Ok(self)
+    }
+
+    /// Apply angle-based auto-smoothing across all faces in one atomic transaction.
+    ///
+    /// Sets smooth shading on faces with smooth neighbors and marks edges whose dihedral angle
+    /// exceeds `angle_deg` as sharp (`crease = 1.0`) while softening edges within the threshold
+    /// (`crease = 0.0`), preserving each edge's existing UV `seam` flag.
+    pub fn auto_smooth(mut self, angle_deg: f32) -> Result<Self> {
+        let all_faces = self.all_faces("auto_smooth")?;
+        let plan = auto_smooth_edges(self.mesh(), &all_faces, angle_deg)?;
+
+        let mut commands = Vec::with_capacity(5);
+        if !plan.smooth_faces.is_empty() {
+            commands.push(Command::Operation {
+                operation: Operation::SetFaceShading {
+                    faces: plan.smooth_faces,
+                    shading: FaceShading::Smooth,
+                },
+                output_prefix: None,
+            });
+        }
+
+        let mesh = self.mesh();
+        let mut sharp_seamed = Vec::new();
+        let mut sharp_unseamed = Vec::new();
+        for eid in plan.sharp_edges {
+            if mesh.edges.get(&eid).is_some_and(|e| e.seam) {
+                sharp_seamed.push(eid);
+            } else {
+                sharp_unseamed.push(eid);
+            }
+        }
+
+        let mut soft_seamed = Vec::new();
+        let mut soft_unseamed = Vec::new();
+        for eid in plan.soft_edges {
+            if mesh.edges.get(&eid).is_some_and(|e| e.seam) {
+                soft_seamed.push(eid);
+            } else {
+                soft_unseamed.push(eid);
+            }
+        }
+
+        for (edges, seam, crease) in [
+            (sharp_seamed, true, 1.0_f32),
+            (sharp_unseamed, false, 1.0_f32),
+            (soft_seamed, true, 0.0_f32),
+            (soft_unseamed, false, 0.0_f32),
+        ] {
+            if !edges.is_empty() {
+                commands.push(Command::Operation {
+                    operation: Operation::SetEdgeAttributes {
+                        edges,
+                        seam,
+                        crease,
+                    },
+                    output_prefix: None,
+                });
+            }
+        }
+
+        if !commands.is_empty() {
+            let req_id = self.next_request_id("auto_smooth");
+            let mut exec = ReferenceExecutor;
+            self.document.apply_commands(req_id, commands, &mut exec)?;
+            self.lods.clear();
+            self.baked_maps = None;
+            self.embedded_textures.clear();
+        }
+        Ok(self)
+    }
+
     /// Atomically apply an arbitrary kernel [`Operation`] to this model in place.
     ///
     /// On error, the model remains completely unchanged at its previous revision.
@@ -927,6 +1140,78 @@ impl Model {
         let report = inspect_smart_uv_report(self.mesh(), &faces, options.texture_size);
         self.last_uv_report = Some(report);
         self.lods.clear();
+        self.baked_maps = None;
+        self.embedded_textures.clear();
+        Ok(self)
+    }
+
+    /// Bake procedural UV-space PBR textures (ambient occlusion, curvature, tangent-space normal)
+    /// into PNG bytes, attach the generated AO and normal maps to registered materials, and store
+    /// them for automatic GLB embedding.
+    pub fn bake_pbr_maps(mut self, options: BakeOptions) -> Result<Self> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "bake_pbr_maps requires a non-empty mesh".into(),
+            ));
+        }
+        let maps = bake_procedural_maps(self.mesh(), &options)?;
+
+        self.embedded_textures.remove("baked_ao.png");
+        self.embedded_textures.remove("baked_curvature.png");
+        self.embedded_textures.remove("baked_normal.png");
+
+        if let Some(ref ao_png) = maps.ao_png {
+            self.embedded_textures
+                .insert("baked_ao.png".into(), ao_png.clone());
+        }
+        if let Some(ref curvature_png) = maps.curvature_png {
+            self.embedded_textures
+                .insert("baked_curvature.png".into(), curvature_png.clone());
+        }
+        if let Some(ref normal_png) = maps.normal_png {
+            self.embedded_textures
+                .insert("baked_normal.png".into(), normal_png.clone());
+        }
+
+        if self.materials.is_empty() {
+            self.materials.insert(
+                0,
+                Material {
+                    name: Some("default".into()),
+                    ..Default::default()
+                },
+            );
+            self.material_names.insert("default".into(), 0);
+        }
+
+        for mat in self.materials.values_mut() {
+            if maps.ao_png.is_some() {
+                mat.occlusion_texture = Some(TextureReference {
+                    uri: "baked_ao.png".into(),
+                    tex_coord: 0,
+                });
+            } else if mat
+                .occlusion_texture
+                .as_ref()
+                .is_some_and(|t| t.uri == "baked_ao.png")
+            {
+                mat.occlusion_texture = None;
+            }
+            if maps.normal_png.is_some() {
+                mat.normal_texture = Some(TextureReference {
+                    uri: "baked_normal.png".into(),
+                    tex_coord: 0,
+                });
+            } else if mat
+                .normal_texture
+                .as_ref()
+                .is_some_and(|t| t.uri == "baked_normal.png")
+            {
+                mat.normal_texture = None;
+            }
+        }
+
+        self.baked_maps = Some(maps);
         Ok(self)
     }
 
@@ -1025,10 +1310,8 @@ impl Model {
         }
 
         for (qlod, &needs_uv) in quality_lods.iter_mut().zip(uv_reunwrapped.iter()) {
-            if needs_uv {
-                let faces: Vec<FaceId> = qlod.lod.mesh.faces.keys().copied().collect();
-                let _ =
-                    smart_unwrap_and_pack(&mut qlod.lod.mesh, &faces, &SmartUvOptions::default());
+            if needs_uv || has_degenerate_uv0(&qlod.lod.mesh) {
+                ensure_valid_lod_uvs(&mut qlod.lod.mesh);
             }
         }
 
@@ -1173,6 +1456,11 @@ impl Model {
         self.last_containment
     }
 
+    /// Return the procedural PBR maps baked by the most recent [`Model::bake_pbr_maps`] call.
+    pub fn baked_maps(&self) -> Option<&BakedMaps> {
+        self.baked_maps.as_ref()
+    }
+
     /// Undo the most recent committed mutation. Returns `Ok(false)` when at the start of history.
     pub fn undo(&mut self) -> Result<bool> {
         if !self.document.can_undo() {
@@ -1232,10 +1520,13 @@ impl Model {
             &self.materials,
             self.last_uv_report.clone(),
             self.last_containment,
+            self.baked_maps.clone(),
+            self.embedded_textures.clone(),
         )
     }
 
-    /// Export this complete asset (`LOD0`, `LOD1..LODn`, PBR materials, and colliders) as `.glb` bytes.
+    /// Export this complete asset (`LOD0`, `LOD1..LODn`, PBR materials, embedded baked textures,
+    /// and colliders) as `.glb` bytes.
     pub fn to_glb_bytes(&self, name: &str) -> Result<Vec<u8>> {
         let lod_tuples: Vec<(usize, PolyMesh)> = self
             .lods
@@ -1251,7 +1542,14 @@ impl Model {
             materials: self.materials.clone(),
             pivot: [0.0; 3],
         };
-        export_glb_bundle(name, self.mesh(), &lod_tuples, &collider_tuples, &options)
+        export_glb_bundle(
+            name,
+            self.mesh(),
+            &lod_tuples,
+            &collider_tuples,
+            &options,
+            &self.embedded_textures,
+        )
     }
 
     /// Write this complete asset as a `.glb` file and return the byte count written.
@@ -1268,6 +1566,8 @@ impl Model {
         self.colliders.clear();
         self.last_uv_report = None;
         self.last_containment = None;
+        self.baked_maps = None;
+        self.embedded_textures.clear();
     }
 
     fn next_request_id(&mut self, tag: &str) -> String {
@@ -1311,6 +1611,21 @@ impl Model {
             )));
         }
         Ok(self.mesh().faces.keys().copied().collect())
+    }
+
+    fn upward_terrain_faces(&self, op: &str) -> Result<Vec<FaceId>> {
+        if self.mesh().faces.is_empty() {
+            return Err(MoldError::InvalidArgument(format!(
+                "{op} requires a non-empty terrain mesh"
+            )));
+        }
+        let faces = self.select_faces_by_normal([0.0, 0.0, 1.0], 0.1)?;
+        if faces.is_empty() {
+            return Err(MoldError::InvalidArgument(format!(
+                "{op} found no upward-facing terrain faces (nz > 0.1)"
+            )));
+        }
+        Ok(faces)
     }
 
     fn z_deform_frame(&self, op: &str) -> Result<([f32; 3], f32)> {
@@ -1590,4 +1905,49 @@ fn seam_relaxed_lod_source(source: &PolyMesh) -> PolyMesh {
         face.shading = FaceShading::Flat;
     }
     relaxed
+}
+
+fn has_degenerate_uv0(mesh: &PolyMesh) -> bool {
+    for f in mesh.faces.values() {
+        let Ok(tris) = mesh_model::face_triangles(mesh, f) else {
+            return true;
+        };
+        for tri in tris {
+            let uv = tri.map(|i| f.corner_uvs[i]);
+            let det = (f64::from(uv[1][0]) - f64::from(uv[0][0]))
+                * (f64::from(uv[2][1]) - f64::from(uv[0][1]))
+                - (f64::from(uv[1][1]) - f64::from(uv[0][1]))
+                    * (f64::from(uv[2][0]) - f64::from(uv[0][0]));
+            if !det.is_finite() || det.abs() <= 1e-18 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn ensure_valid_lod_uvs(mesh: &mut PolyMesh) {
+    let faces: Vec<FaceId> = mesh.faces.keys().copied().collect();
+    for margin in [0.01_f32, 0.002, 0.0] {
+        let opts = SmartUvOptions {
+            margin,
+            ..SmartUvOptions::default()
+        };
+        if smart_unwrap_and_pack(mesh, &faces, &opts).is_ok() && !has_degenerate_uv0(mesh) {
+            return;
+        }
+    }
+    if let Ok(plan) = mesh_model::plan(
+        mesh,
+        &Operation::Game(GameOperation::Edit {
+            faces,
+            edit: GameEdit::ProjectUv {
+                projection: mesh_model::game::Projection::Box { scale: 1.0 },
+                channel: 0,
+            },
+        }),
+    ) && let Ok(projected) = mesh_model::evaluate_reference(&plan)
+    {
+        *mesh = projected;
+    }
 }

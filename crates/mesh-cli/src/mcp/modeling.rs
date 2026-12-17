@@ -23,6 +23,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 mod cad;
 #[path = "modeling_game.rs"]
 mod game;
+#[path = "modeling_world.rs"]
+mod world;
 
 const SHARP_EDGE_MAX_DOT: f64 = 0.999;
 const IDENTITY_F32: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
@@ -38,6 +40,7 @@ pub(crate) struct CompiledVerb {
 pub(crate) fn is_modeling_tool(name: &str) -> bool {
     cad::is_cad_tool(name)
         || game::is_game_tool(name)
+        || world::is_world_tool(name)
         || matches!(
             name,
             "select_geometry"
@@ -297,6 +300,7 @@ pub(crate) fn definitions() -> Vec<Value> {
     ];
     defs.extend(cad::definitions());
     defs.extend(game::definitions());
+    defs.extend(world::definitions());
     defs
 }
 
@@ -3109,7 +3113,7 @@ fn compile_subdivide_or_smooth(
     })
 }
 
-/// Shared flat-verb compiler used by both the 18 top-level MCP modeling tools and `explore_variants` `steps`.
+/// Shared flat-verb compiler used by both the 23 top-level MCP modeling tools and `explore_variants` `steps`.
 pub(crate) fn compile_verb(
     content: &Content,
     verb: &str,
@@ -3128,6 +3132,7 @@ pub(crate) fn compile_verb(
         other if game::is_compiled_game_verb(other) => {
             game::compile_game_verb(content, other, args)
         }
+        other if world::is_world_tool(other) => world::compile_world_verb(content, other, args),
         other => Err(format!("unknown modeling verb {other:?}").into()),
     }
 }
@@ -3263,6 +3268,7 @@ pub(crate) fn call(
         | "subdivide_or_smooth" => execute_compiled_verb(session, name, args),
         other if cad::is_cad_tool(other) => execute_compiled_verb(session, other, args),
         other if game::is_game_tool(other) => game::call_game_tool(session, other, args),
+        other if world::is_world_tool(other) => execute_compiled_verb(session, other, args),
         other => Err(format!("unknown modeling tool {other:?}").into()),
     }
 }

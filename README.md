@@ -75,12 +75,13 @@ target/release/mold run --reference < docs/examples/modeling.jsonl
 ### Native MCP server & Python SDK
 
 For direct LLM / agent integration, `mold mcp` starts a zero-dependency stdio JSON-RPC 2.0
-MCP server exposing **35 curated tools** — including 18 flat modeling & game-asset verbs
+MCP server exposing **40 curated tools** — including **23 flat modeling, game-asset & world-building verbs**
 (`select_geometry`, `extrude_faces`, `inset_faces` with optional chained `depth` pocket/boss,
 `bevel_edges` supporting holed/drilled solids, single-pass batched `boolean_op(tools=[...])`,
 `sketch_extrude` with holes, `revolve_profile`, `loft_sections`, `sweep_profile`, `shell_solid`,
-`plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`, `deform_mesh`, `assign_material`,
-`unwrap_and_pack_uvs`, `generate_lods`, `build_collision_hull`), plus `discover_operations`,
+`plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`, `deform_mesh`, `set_auto_smooth`,
+`assign_material`, `unwrap_and_pack_uvs`, `bake_pbr_maps`, `generate_lods`, `build_collision_hull`,
+`build_architecture`, `build_foliage`, `build_terrain`), plus `discover_operations`,
 `describe_tool_contract`, `inspect_scene`, `measure_geometry`, `check_quality`, `build_primitive`,
 `apply_operations`, `prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo`,
 `define_or_edit_program`, `manage_asset_or_precise` (with `auto_bake` and `quantize_to_standard`),

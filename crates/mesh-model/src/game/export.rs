@@ -42,6 +42,10 @@ pub struct Material {
     pub emissive_factor: [f32; 3],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normal_scale: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occlusion_texture: Option<TextureReference>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occlusion_strength: Option<f32>,
 }
 fn default_cutoff() -> f32 {
     0.5
@@ -61,6 +65,8 @@ impl Default for Material {
             name: None,
             emissive_factor: [0.; 3],
             normal_scale: None,
+            occlusion_texture: None,
+            occlusion_strength: None,
         }
     }
 }
@@ -286,6 +292,83 @@ pub(crate) fn material_tangent_frames(
         )),
     }
 }
+/// Per-material tangent frames for multi-LOD game-asset bundles: uses exact
+/// MikkTSpace frames on every valid corner and fills isolated narrow sliver
+/// corners where Mikk's `f32` angle weighting degenerates with deterministic
+/// unit orthogonal frames.
+#[allow(clippy::type_complexity)]
+fn bundle_tangent_frames(
+    m: &PolyMesh,
+    normals: &[[[f32; 3]; 3]],
+    triangles: &[ExportTriangle],
+) -> Result<(Vec<[[f32; 4]; 3]>, bool), ModelError> {
+    if let Ok(frames) = mikk_tangents_for(m, normals, triangles) {
+        return Ok((frames, true));
+    }
+    struct Geometry {
+        positions: Vec<[[f32; 3]; 3]>,
+        normals: Vec<[[f32; 3]; 3]>,
+        uvs: Vec<[[f32; 2]; 3]>,
+        output: Vec<[[f32; 4]; 3]>,
+    }
+    impl mikktspace::Geometry for Geometry {
+        fn num_faces(&self) -> usize {
+            self.positions.len()
+        }
+        fn num_vertices_of_face(&self, _: usize) -> usize {
+            3
+        }
+        fn position(&self, f: usize, v: usize) -> [f32; 3] {
+            self.positions[f][v]
+        }
+        fn normal(&self, f: usize, v: usize) -> [f32; 3] {
+            self.normals[f][v]
+        }
+        fn tex_coord(&self, f: usize, v: usize) -> [f32; 2] {
+            self.uvs[f][v]
+        }
+        fn set_tangent_encoded(&mut self, t: [f32; 4], f: usize, v: usize) {
+            self.output[f][v] = t;
+        }
+    }
+    let count = triangles.len();
+    let mut g = Geometry {
+        positions: Vec::with_capacity(count),
+        normals: Vec::with_capacity(count),
+        uvs: Vec::with_capacity(count),
+        output: Vec::with_capacity(count),
+    };
+    for &(id, t, ti) in triangles {
+        let f = &m.faces[&id];
+        g.normals.push(normals[ti]);
+        g.positions.push(t.map(|i| m.vertices[&f.vertices[i]]));
+        g.uvs.push(t.map(|i| f.corner_uvs[i]));
+        g.output.push([[f32::NAN; 4]; 3]);
+    }
+    let _ = mikktspace::generate_tangents(&mut g);
+    let mut all_mikk = true;
+    for (triangle, ns) in g.output.iter_mut().zip(&g.normals) {
+        for (frame, &normal) in triangle.iter_mut().zip(ns) {
+            let n = unit(normal.map(f64::from))?;
+            let raw = [frame[0] as f64, frame[1] as f64, frame[2] as f64];
+            let length = dot(raw, raw).sqrt();
+            let orthogonal = dot(raw, n);
+            if frame.iter().all(|v| v.is_finite())
+                && length.is_finite()
+                && (length - 1.).abs() <= 1e-3
+                && orthogonal.abs() <= 1e-3
+                && [-1., 1.].contains(&frame[3])
+                && let Ok(tangent) = unit(std::array::from_fn(|k| raw[k] - n[k] * orthogonal))
+            {
+                frame[..3].copy_from_slice(&tangent.map(|x| x as f32));
+            } else {
+                *frame = fallback_frame(normal)?;
+                all_mikk = false;
+            }
+        }
+    }
+    Ok((g.output, all_mikk))
+}
 pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
     glb_with_textures(m, options, &EmbeddedTextures::new())
 }
@@ -325,6 +408,7 @@ pub(crate) fn validate_options(m: &PolyMesh, options: &Options) -> Result<(), Mo
             &mat.base_color_texture,
             &mat.metallic_roughness_texture,
             &mat.normal_texture,
+            &mat.occlusion_texture,
         ]
         .into_iter()
         .flatten()
@@ -373,6 +457,12 @@ pub(crate) fn validate_options(m: &PolyMesh, options: &Options) -> Result<(), Mo
         }
         if mat.normal_scale.is_some_and(|s| !s.is_finite() || s < 0.0) {
             return Err(invalid("normal_scale must be finite and nonnegative"));
+        }
+        if mat
+            .occlusion_strength
+            .is_some_and(|s| !s.is_finite() || !(0.0..=1.0).contains(&s))
+        {
+            return Err(invalid("occlusion_strength must be finite in 0..1"));
         }
         if mat
             .name
@@ -452,6 +542,7 @@ fn build_material_json<'a>(
             true,
         ),
         (&mat.normal_texture, "normalTexture", false),
+        (&mat.occlusion_texture, "occlusionTexture", false),
     ] {
         if let Some(texture) = texture {
             let image_index = if let Some(bytes) = embedded.get(&texture.uri) {
@@ -490,6 +581,12 @@ fn build_material_json<'a>(
                 && let Some(scale) = mat.normal_scale
             {
                 info["scale"] = json!(scale);
+            }
+            if !pbr
+                && name == "occlusionTexture"
+                && let Some(strength) = mat.occlusion_strength
+            {
+                info["strength"] = json!(strength);
             }
             if pbr {
                 value["pbrMetallicRoughness"][name] = info;
@@ -923,9 +1020,7 @@ pub fn glb_bundle(
         }
         let mut primitives = Vec::with_capacity(groups.len());
         for (mat_id, tris) in groups {
-            let mat = options.materials.get(&mat_id).cloned().unwrap_or_default();
-            let (tangents, mikk_compatible) =
-                material_tangent_frames(mesh, &normals, &tris, mat.normal_texture.is_some())?;
+            let (tangents, mikk_compatible) = bundle_tangent_frames(mesh, &normals, &tris)?;
             let mat_index = material_indices[&mat_id];
             primitives.push(write_visual_primitive(
                 mesh,

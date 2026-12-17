@@ -247,6 +247,7 @@ struct LiveFingerprint {
     material_count: usize,
     lod_count: usize,
     collider_count: usize,
+    embedded_texture_count: usize,
     asset_signature: u64,
 }
 
@@ -279,6 +280,46 @@ fn compute_live_fingerprint(session: &Session) -> LiveFingerprint {
             fnv1a_update(&mut hash, &e.to_bits().to_le_bytes());
         }
         fnv1a_update(&mut hash, &[u8::from(mat.double_sided)]);
+        for tex in [
+            &mat.base_color_texture,
+            &mat.metallic_roughness_texture,
+            &mat.normal_texture,
+            &mat.occlusion_texture,
+        ] {
+            if let Some(t) = tex {
+                fnv1a_update(&mut hash, &[1]);
+                fnv1a_update(&mut hash, &(t.uri.len() as u64).to_le_bytes());
+                fnv1a_update(&mut hash, t.uri.as_bytes());
+                fnv1a_update(&mut hash, &t.tex_coord.to_le_bytes());
+            } else {
+                fnv1a_update(&mut hash, &[0]);
+            }
+        }
+        if let Some(s) = mat.normal_scale {
+            fnv1a_update(&mut hash, &[1]);
+            fnv1a_update(&mut hash, &s.to_bits().to_le_bytes());
+        } else {
+            fnv1a_update(&mut hash, &[0]);
+        }
+        if let Some(s) = mat.occlusion_strength {
+            fnv1a_update(&mut hash, &[1]);
+            fnv1a_update(&mut hash, &s.to_bits().to_le_bytes());
+        } else {
+            fnv1a_update(&mut hash, &[0]);
+        }
+    }
+
+    fnv1a_update(&mut hash, b"|tex|");
+    for (uri, bytes) in &session.embedded_textures {
+        fnv1a_update(&mut hash, &(uri.len() as u64).to_le_bytes());
+        fnv1a_update(&mut hash, uri.as_bytes());
+        fnv1a_update(&mut hash, &(bytes.len() as u64).to_le_bytes());
+        if let Some(head) = bytes.get(..32) {
+            fnv1a_update(&mut hash, head);
+        }
+        if bytes.len() > 32 {
+            fnv1a_update(&mut hash, &bytes[bytes.len() - 32..]);
+        }
     }
 
     fnv1a_update(&mut hash, b"|lods|");
@@ -316,6 +357,7 @@ fn compute_live_fingerprint(session: &Session) -> LiveFingerprint {
         material_count: session.materials.len(),
         lod_count: session.lods.len(),
         collider_count: session.colliders.len(),
+        embedded_texture_count: session.embedded_textures.len(),
         asset_signature: hash,
     }
 }
@@ -531,7 +573,7 @@ impl McpServer {
                     "version": env!("CARGO_PKG_VERSION")
                 });
                 let mut instructions = String::from(
-                    "Mold — stateful 3D exact geometry modeling kernel. Start with build_primitive or sketch_extrude, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth, revolve_profile, loft_sections, sweep_profile, shell_solid, plane_cut, deform_mesh), prepare game-ready assets (assign_material, unwrap_and_pack_uvs, generate_lods, build_collision_hull), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit.",
+                    "Mold — stateful 3D exact geometry modeling kernel. Start with build_primitive, sketch_extrude, build_architecture, build_foliage, or build_terrain, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth, revolve_profile, loft_sections, sweep_profile, shell_solid, plane_cut, deform_mesh), prepare game-ready assets (assign_material, set_auto_smooth, unwrap_and_pack_uvs, bake_pbr_maps, generate_lods, build_collision_hull), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit.",
                 );
                 if let Some(url) = self.live_url() {
                     server_info["live_url"] = json!(url);

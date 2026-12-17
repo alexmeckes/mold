@@ -1,5 +1,5 @@
-//! Phase 10 high-level game-asset & deformation MCP verbs
-//! (`assign_material`, `unwrap_and_pack_uvs`, `generate_lods`, `build_collision_hull`, `deform_mesh`).
+//! High-level game-asset, shading, baking & deformation MCP verbs
+//! (`assign_material`, `unwrap_and_pack_uvs`, `generate_lods`, `build_collision_hull`, `deform_mesh`, `set_auto_smooth`, `bake_pbr_maps`).
 use super::*;
 use mesh_model::FaceShading;
 use mesh_model::{
@@ -7,12 +7,14 @@ use mesh_model::{
     deform::{Deformation, LatticeOutside},
     game::{
         Edit as GameEdit, GameOperation, Projection as UvProjection,
+        bake::{BakeOptions, bake_procedural_maps},
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
         export::{AlphaMode, Material, TextureReference},
         uv::{SmartUvOptions, inspect_smart_uv_report, smart_unwrap_and_pack},
     },
+    shading::auto_smooth_edges,
     shrink_fatten::NormalMode,
 };
 
@@ -24,13 +26,15 @@ pub(super) fn is_game_tool(name: &str) -> bool {
             | "generate_lods"
             | "build_collision_hull"
             | "deform_mesh"
+            | "set_auto_smooth"
+            | "bake_pbr_maps"
     )
 }
 
 pub(super) fn is_compiled_game_verb(name: &str) -> bool {
     matches!(
         name,
-        "assign_material" | "unwrap_and_pack_uvs" | "deform_mesh"
+        "assign_material" | "unwrap_and_pack_uvs" | "deform_mesh" | "set_auto_smooth"
     )
 }
 
@@ -121,6 +125,16 @@ pub(super) fn definitions() -> Vec<Value> {
                         "type": "number",
                         "minimum": 0.0,
                         "description": "Optional normal map strength scale (>= 0)."
+                    },
+                    "occlusion_texture": {
+                        "type": "string",
+                        "description": "Optional URI for ambient occlusion map texture (tex_coord=0)."
+                    },
+                    "occlusion_strength": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "description": "Optional occlusion map strength in 0..=1."
                     },
                     "expected_revision": { "type": "integer", "minimum": 0 },
                     "request_id": { "type": "string" },
@@ -411,6 +425,114 @@ pub(super) fn definitions() -> Vec<Value> {
             }),
             false,
         ),
+        tool_def(
+            "set_auto_smooth",
+            "Set smooth shading on target faces and automatically mark edges with dihedral angle above angle_deg sharp (crease=1.0) and softer edges smooth (crease=0.0) while preserving existing UV seams.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "angle_deg": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 180.0,
+                        "default": 35.0,
+                        "description": "Dihedral angle threshold in degrees (0..=180, default 35.0); edges sharper than this threshold become hard creases."
+                    },
+                    "target": {
+                        "type": "string",
+                        "default": "all",
+                        "description": "Face target: 'all' (default), a '$role' output, or named face selection. Mutually exclusive with 'faces'."
+                    },
+                    "faces": {
+                        "type": "array",
+                        "items": { "type": "integer", "minimum": 1 },
+                        "minItems": 1,
+                        "description": "Explicit face IDs to auto-smooth. Mutually exclusive with 'target'."
+                    },
+                    "prepare_only": { "type": "boolean", "default": false },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" },
+                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+                },
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "bake_pbr_maps",
+            "Bake procedural ambient occlusion (baked_ao.png), curvature (baked_curvature.png), and tangent-space normal (baked_normal.png) PNG maps from UV0 geometry into the session's embedded texture cache, optionally attaching AO and normal maps to session materials and writing PNGs to output_dir.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "resolution": {
+                        "type": "integer",
+                        "minimum": 64,
+                        "maximum": 1024,
+                        "default": 256,
+                        "description": "Square texture map resolution in pixels (64..=1024, default 256)."
+                    },
+                    "ao_samples": {
+                        "type": "integer",
+                        "minimum": 4,
+                        "maximum": 64,
+                        "default": 16,
+                        "description": "Hemisphere ray sample count per texel for ambient occlusion (4..=64, default 16)."
+                    },
+                    "ao_radius": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional maximum AO occlusion ray distance in model units."
+                    },
+                    "bake_ao": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Bake ambient occlusion map ('baked_ao.png')."
+                    },
+                    "bake_curvature": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Bake signed mean curvature map ('baked_curvature.png')."
+                    },
+                    "bake_normal": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Bake tangent-space normal map ('baked_normal.png')."
+                    },
+                    "dilation_px": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 16,
+                        "default": 4,
+                        "description": "UV island gutter dilation radius in pixels (0..=16, default 4)."
+                    },
+                    "occlusion_strength": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "default": 1.0,
+                        "description": "Occlusion strength factor in 0..=1 when attaching baked_ao.png to materials."
+                    },
+                    "normal_scale": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "default": 1.0,
+                        "description": "Normal scale factor (>= 0) when attaching baked_normal.png to materials."
+                    },
+                    "attach_to_materials": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Automatically attach baked_ao.png and baked_normal.png to all session materials (creating a default_pbr material at slot 0 if none exist)."
+                    },
+                    "output_dir": {
+                        "type": "string",
+                        "description": "Optional directory path to also write baked_ao.png, baked_curvature.png, and baked_normal.png to disk."
+                    },
+                    "expected_revision": { "type": "integer", "minimum": 0 }
+                },
+                "additionalProperties": false
+            }),
+            false,
+        ),
     ]
 }
 
@@ -423,6 +545,7 @@ pub(super) fn compile_game_verb(
         "assign_material" => compile_assign_material(content, args),
         "unwrap_and_pack_uvs" => compile_unwrap_and_pack_uvs(content, args),
         "deform_mesh" => compile_deform_mesh(content, args),
+        "set_auto_smooth" => compile_set_auto_smooth(content, args),
         other => Err(format!("unknown compiled game modeling verb {other:?}").into()),
     }
 }
@@ -437,7 +560,8 @@ pub(super) fn call_game_tool(
         "unwrap_and_pack_uvs" => call_unwrap_and_pack_uvs(session, args),
         "generate_lods" => call_generate_lods(session, args),
         "build_collision_hull" => call_build_collision_hull(session, args),
-        "deform_mesh" => execute_compiled_verb(session, name, args),
+        "deform_mesh" | "set_auto_smooth" => execute_compiled_verb(session, name, args),
+        "bake_pbr_maps" => call_bake_pbr_maps(session, args),
         other => Err(format!("unknown game modeling tool {other:?}").into()),
     }
 }
@@ -693,6 +817,7 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
     let base_color_texture = parse_texture_ref(args, "base_color_texture")?;
     let metallic_roughness_texture = parse_texture_ref(args, "metallic_roughness_texture")?;
     let normal_texture = parse_texture_ref(args, "normal_texture")?;
+    let occlusion_texture = parse_texture_ref(args, "occlusion_texture")?;
 
     let normal_scale = match optional_f64(args, "normal_scale")? {
         Some(v) => {
@@ -704,6 +829,18 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
                 return Err("field \"normal_scale\" exceeds finite f32 range".into());
             }
             Some(s)
+        }
+        None => None,
+    };
+
+    let occlusion_strength = match optional_f64(args, "occlusion_strength")? {
+        Some(v) => {
+            if !(0.0..=1.0).contains(&v) {
+                return Err(
+                    format!("field \"occlusion_strength\" must be in 0..=1 (got {v})").into(),
+                );
+            }
+            Some(v as f32)
         }
         None => None,
     };
@@ -721,6 +858,8 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         "metallic_roughness_texture": metallic_roughness_texture.as_ref().map(|t| t.uri.as_str()),
         "normal_texture": normal_texture.as_ref().map(|t| t.uri.as_str()),
         "normal_scale": normal_scale,
+        "occlusion_texture": occlusion_texture.as_ref().map(|t| t.uri.as_str()),
+        "occlusion_strength": occlusion_strength,
     });
 
     let material = Material {
@@ -733,9 +872,11 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         base_color_texture,
         metallic_roughness_texture,
         normal_texture,
+        occlusion_texture,
         name: Some(name.clone()),
         emissive_factor: emissive,
         normal_scale,
+        occlusion_strength,
     };
 
     Ok(ParsedMaterialSpec {
@@ -1299,10 +1440,10 @@ fn call_generate_lods(session: &mut Session, args: &Map<String, Value>) -> Resul
         }
     }
 
-    for (qlod, &needs_uv) in quality_lods.iter_mut().zip(uv_reunwrapped.iter()) {
-        if needs_uv {
-            let faces: Vec<FaceId> = qlod.lod.mesh.faces.keys().copied().collect();
-            let _ = smart_unwrap_and_pack(&mut qlod.lod.mesh, &faces, &SmartUvOptions::default());
+    for (qlod, flag) in quality_lods.iter_mut().zip(uv_reunwrapped.iter_mut()) {
+        if *flag || has_degenerate_uv0(&qlod.lod.mesh) {
+            ensure_valid_lod_uvs(&mut qlod.lod.mesh);
+            *flag = true;
         }
     }
 
@@ -1396,6 +1537,51 @@ fn seam_relaxed_lod_source(source: &PolyMesh, preserve_material_boundaries: bool
         }
     }
     relaxed
+}
+
+fn has_degenerate_uv0(mesh: &PolyMesh) -> bool {
+    for f in mesh.faces.values() {
+        let Ok(tris) = mesh_model::face_triangles(mesh, f) else {
+            return true;
+        };
+        for tri in tris {
+            let uv = tri.map(|i| f.corner_uvs[i]);
+            let det = (f64::from(uv[1][0]) - f64::from(uv[0][0]))
+                * (f64::from(uv[2][1]) - f64::from(uv[0][1]))
+                - (f64::from(uv[1][1]) - f64::from(uv[0][1]))
+                    * (f64::from(uv[2][0]) - f64::from(uv[0][0]));
+            if !det.is_finite() || det.abs() <= 1e-18 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn ensure_valid_lod_uvs(mesh: &mut PolyMesh) {
+    let faces: Vec<FaceId> = mesh.faces.keys().copied().collect();
+    for margin in [0.01_f32, 0.002, 0.0] {
+        let opts = SmartUvOptions {
+            margin,
+            ..SmartUvOptions::default()
+        };
+        if smart_unwrap_and_pack(mesh, &faces, &opts).is_ok() && !has_degenerate_uv0(mesh) {
+            return;
+        }
+    }
+    if let Ok(plan) = mesh_model::plan(
+        mesh,
+        &Operation::Game(GameOperation::Edit {
+            faces,
+            edit: GameEdit::ProjectUv {
+                projection: UvProjection::Box { scale: 1.0 },
+                channel: 0,
+            },
+        }),
+    ) && let Ok(projected) = mesh_model::evaluate_reference(&plan)
+    {
+        *mesh = projected;
+    }
 }
 
 fn call_build_collision_hull(
@@ -1873,4 +2059,245 @@ fn compile_deform_mesh(content: &Content, args: &Map<String, Value>) -> Result<C
         commands,
         extra_metadata: extra,
     })
+}
+
+fn compile_set_auto_smooth(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    let angle_deg = optional_f64(args, "angle_deg")?.unwrap_or(35.0);
+    if !(0.0..=180.0).contains(&angle_deg) {
+        return Err(
+            format!("set_auto_smooth 'angle_deg' must be in 0..=180 (got {angle_deg})").into(),
+        );
+    }
+    let (faces, _targeting_all) = resolve_faces_for_game(content, args, "set_auto_smooth", true)?;
+    let plan = auto_smooth_edges(&content.mesh, &faces, angle_deg as f32)?;
+
+    let smooth_face_count = plan.smooth_faces.len();
+    let sharp_edge_count = plan.sharp_edges.len();
+    let soft_edge_count = plan.soft_edges.len();
+
+    let mut commands = Vec::new();
+    if !plan.smooth_faces.is_empty() {
+        commands.push(DocumentCommand::Operation {
+            operation: Operation::SetFaceShading {
+                faces: plan.smooth_faces,
+                shading: FaceShading::Smooth,
+            },
+            output_prefix: None,
+        });
+    }
+
+    let mut sharp_no_seam = Vec::new();
+    let mut sharp_with_seam = Vec::new();
+    for eid in plan.sharp_edges {
+        if content.mesh.edges.get(&eid).is_some_and(|e| e.seam) {
+            sharp_with_seam.push(eid);
+        } else {
+            sharp_no_seam.push(eid);
+        }
+    }
+
+    let mut soft_no_seam = Vec::new();
+    let mut soft_with_seam = Vec::new();
+    for eid in plan.soft_edges {
+        if content.mesh.edges.get(&eid).is_some_and(|e| e.seam) {
+            soft_with_seam.push(eid);
+        } else {
+            soft_no_seam.push(eid);
+        }
+    }
+
+    for (edges, seam, crease) in [
+        (sharp_no_seam, false, 1.0_f32),
+        (sharp_with_seam, true, 1.0_f32),
+        (soft_no_seam, false, 0.0_f32),
+        (soft_with_seam, true, 0.0_f32),
+    ] {
+        if !edges.is_empty() {
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::SetEdgeAttributes {
+                    edges,
+                    seam,
+                    crease,
+                },
+                output_prefix: None,
+            });
+        }
+    }
+
+    let mut extra = Map::new();
+    extra.insert("angle_deg".into(), json!(angle_deg));
+    extra.insert("smooth_faces".into(), json!(smooth_face_count));
+    extra.insert("sharp_edges".into(), json!(sharp_edge_count));
+    extra.insert("soft_edges".into(), json!(soft_edge_count));
+    Ok(CompiledVerb {
+        commands,
+        extra_metadata: extra,
+    })
+}
+
+fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "bake_pbr_maps")?;
+    if let Some(expected_revision) = optional_u64(args, "expected_revision")? {
+        session.guard(expected_revision)?;
+    }
+
+    if session.document.mesh().faces.is_empty() || session.document.mesh().vertices.is_empty() {
+        return Err(
+            "bake_pbr_maps requires a non-empty mesh; build geometry and unwrap UVs first".into(),
+        );
+    }
+
+    let resolution = optional_u32(args, "resolution")?.unwrap_or(256);
+    if !(64..=1024).contains(&resolution) {
+        return Err(
+            format!("bake_pbr_maps 'resolution' must be in 64..=1024 (got {resolution})").into(),
+        );
+    }
+
+    let ao_samples = optional_u32(args, "ao_samples")?.unwrap_or(16);
+    if !(4..=64).contains(&ao_samples) {
+        return Err(
+            format!("bake_pbr_maps 'ao_samples' must be in 4..=64 (got {ao_samples})").into(),
+        );
+    }
+
+    let ao_radius = match optional_f64(args, "ao_radius")? {
+        Some(r) => {
+            if r <= 0.0 {
+                return Err("bake_pbr_maps 'ao_radius' must be positive".into());
+            }
+            let r_f32 = r as f32;
+            if !r_f32.is_finite() || r_f32 <= 0.0 {
+                return Err("bake_pbr_maps 'ao_radius' exceeds finite positive f32".into());
+            }
+            Some(r_f32)
+        }
+        None => None,
+    };
+
+    let bake_ao = optional_bool(args, "bake_ao", true)?;
+    let bake_curvature = optional_bool(args, "bake_curvature", true)?;
+    let bake_normal = optional_bool(args, "bake_normal", true)?;
+    if !bake_ao && !bake_curvature && !bake_normal {
+        return Err(
+            "bake_pbr_maps requires at least one of bake_ao, bake_curvature, or bake_normal to be true"
+                .into(),
+        );
+    }
+
+    let dilation_px = optional_u32(args, "dilation_px")?.unwrap_or(4);
+    if dilation_px > 16 {
+        return Err(
+            format!("bake_pbr_maps 'dilation_px' must be in 0..=16 (got {dilation_px})").into(),
+        );
+    }
+
+    let occlusion_strength = parse_unit_f32(args, "occlusion_strength", 1.0)?;
+    let normal_scale_f64 = optional_f64(args, "normal_scale")?.unwrap_or(1.0);
+    if normal_scale_f64 < 0.0 {
+        return Err(
+            format!("bake_pbr_maps 'normal_scale' must be >= 0 (got {normal_scale_f64})").into(),
+        );
+    }
+    let normal_scale = normal_scale_f64 as f32;
+    if !normal_scale.is_finite() {
+        return Err("bake_pbr_maps 'normal_scale' exceeds finite f32 range".into());
+    }
+
+    let attach_to_materials = optional_bool(args, "attach_to_materials", true)?;
+    let output_dir = match optional_str(args, "output_dir")? {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err("bake_pbr_maps 'output_dir' must be non-empty when provided".into());
+            }
+            Some(std::path::PathBuf::from(trimmed))
+        }
+        None => None,
+    };
+
+    let opts = BakeOptions {
+        resolution,
+        ao_samples,
+        ao_radius,
+        bake_ao,
+        bake_curvature,
+        bake_normal,
+        dilation_px,
+    };
+    let maps = bake_procedural_maps(session.document.mesh(), &opts)?;
+
+    if let Some(dir) = &output_dir {
+        std::fs::create_dir_all(dir)?;
+    }
+
+    let ao_bytes = maps.ao_png.as_ref().map(Vec::len);
+    let curvature_bytes = maps.curvature_png.as_ref().map(Vec::len);
+    let normal_bytes = maps.normal_png.as_ref().map(Vec::len);
+    let has_ao = maps.ao_png.is_some();
+    let has_normal = maps.normal_png.is_some();
+
+    let mut written_files: Vec<String> = Vec::new();
+    for (filename, png_opt) in [
+        ("baked_ao.png", maps.ao_png),
+        ("baked_curvature.png", maps.curvature_png),
+        ("baked_normal.png", maps.normal_png),
+    ] {
+        if let Some(png_bytes) = png_opt {
+            if let Some(dir) = &output_dir {
+                let file_path = dir.join(filename);
+                std::fs::write(&file_path, &png_bytes)?;
+                written_files.push(file_path.to_string_lossy().into_owned());
+            }
+            session
+                .embedded_textures
+                .insert(filename.to_owned(), png_bytes);
+        }
+    }
+
+    let attached_materials = if attach_to_materials && (has_ao || has_normal) {
+        if session.materials.is_empty() {
+            let default_mat = Material {
+                name: Some("default_pbr".into()),
+                ..Material::default()
+            };
+            session.materials.insert(0, default_mat);
+            session.material_names.insert("default_pbr".into(), 0);
+        }
+        for mat in session.materials.values_mut() {
+            if has_ao {
+                mat.occlusion_texture = Some(TextureReference {
+                    uri: "baked_ao.png".into(),
+                    tex_coord: 0,
+                });
+                mat.occlusion_strength = Some(occlusion_strength);
+            }
+            if has_normal {
+                mat.normal_texture = Some(TextureReference {
+                    uri: "baked_normal.png".into(),
+                    tex_coord: 0,
+                });
+                mat.normal_scale = Some(normal_scale);
+            }
+        }
+        session.materials.len()
+    } else {
+        0
+    };
+
+    Ok(ToolSuccess::Json(json!({
+        "resolution": maps.resolution,
+        "coverage": maps.coverage,
+        "mean_ao": maps.mean_ao,
+        "rasterized_texels": maps.rasterized_texels,
+        "maps": {
+            "ao_bytes": ao_bytes,
+            "curvature_bytes": curvature_bytes,
+            "normal_bytes": normal_bytes,
+        },
+        "attached_materials": attached_materials,
+        "written_files": written_files,
+        "revision": session.document.revision(),
+        "document_id": session.document.id(),
+    })))
 }

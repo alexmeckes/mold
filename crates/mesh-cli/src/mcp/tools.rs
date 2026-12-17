@@ -1,4 +1,4 @@
-//! 35-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! 40-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
@@ -398,7 +398,11 @@ pub(crate) fn definitions() -> Value {
                                                     "plane_cut",
                                                     "deform_mesh",
                                                     "assign_material",
-                                                    "unwrap_and_pack_uvs"
+                                                    "unwrap_and_pack_uvs",
+                                                    "set_auto_smooth",
+                                                    "build_architecture",
+                                                    "build_foliage",
+                                                    "build_terrain"
                                                 ]
                                             }
                                         },
@@ -1036,6 +1040,7 @@ fn tool_inspect_scene(session: &mut Session, args: &Map<String, Value>) -> Resul
                             "materials": session.materials.len(),
                             "lods": session.lods.len(),
                             "colliders": session.colliders.len(),
+                            "embedded_textures": session.embedded_textures.len(),
                         }),
                     );
                 }
@@ -2196,15 +2201,12 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
             for (&slot, mat) in &session.materials {
                 options.materials.entry(slot).or_insert_with(|| mat.clone());
             }
-            let textures: mesh_model::game::export::EmbeddedTextures = match args
-                .get("texture_files")
-            {
-                None | Some(Value::Null) => BTreeMap::new(),
-                Some(v) => {
-                    let file_map: BTreeMap<String, PathBuf> = serde_json::from_value(v.clone())?;
-                    crate::export_textures::load(&file_map)?
-                }
-            };
+            let mut merged_textures: mesh_model::game::export::EmbeddedTextures =
+                session.embedded_textures.clone();
+            if let Some(v) = args.get("texture_files").filter(|v| !v.is_null()) {
+                let file_map: BTreeMap<String, PathBuf> = serde_json::from_value(v.clone())?;
+                merged_textures.extend(crate::export_textures::load(&file_map)?);
+            }
             let asset_name = optional_str(args, "asset_name")?.unwrap_or("asset");
             if asset_name.is_empty() || asset_name.chars().any(char::is_control) {
                 return Err(
@@ -2258,6 +2260,35 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
                         })
                         .collect(),
                 };
+            let mut used_materials = BTreeSet::<u32>::new();
+            for face in session.document.mesh().faces.values() {
+                used_materials.insert(face.material);
+            }
+            for lod in &selected_lods {
+                for face in lod.mesh.faces.values() {
+                    used_materials.insert(face.material);
+                }
+            }
+            let referenced_uris: BTreeSet<String> = options
+                .materials
+                .iter()
+                .filter(|(id, _)| used_materials.contains(id))
+                .flat_map(|(_, mat)| {
+                    [
+                        &mat.base_color_texture,
+                        &mat.metallic_roughness_texture,
+                        &mat.normal_texture,
+                        &mat.occlusion_texture,
+                    ]
+                })
+                .flatten()
+                .map(|t| t.uri.clone())
+                .collect();
+            let filtered_textures: mesh_model::game::export::EmbeddedTextures = merged_textures
+                .into_iter()
+                .filter(|(uri, _)| referenced_uris.contains(uri))
+                .collect();
+            let embedded_texture_count = filtered_textures.len();
             if !selected_lods.is_empty() || !selected_colliders.is_empty() {
                 let bundle = mesh_model::game::export::AssetBundle {
                     asset_name,
@@ -2267,7 +2298,9 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
                 };
                 let bytes = session.with_validated_mesh_reuse(|| {
                     Ok(mesh_model::game::export::glb_bundle(
-                        &bundle, &options, &textures,
+                        &bundle,
+                        &options,
+                        &filtered_textures,
                     )?)
                 })?;
                 let check = mesh_model::export_checks::check_glb_bytes(&bytes)
@@ -2290,15 +2323,16 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
                     "lod_count": 1 + selected_lods.len(),
                     "collider_count": selected_colliders.len(),
                     "material_count": material_count,
+                    "embedded_textures": embedded_texture_count,
                     "has_tangents": true,
                     "nodes": nodes,
                 })
-            } else if !textures.is_empty() {
+            } else if !filtered_textures.is_empty() {
                 let bytes = session.with_validated_mesh_reuse(|| {
                     Ok(mesh_model::game::export::glb_with_textures(
                         session.document.mesh(),
                         &options,
-                        &textures,
+                        &filtered_textures,
                     )?)
                 })?;
                 write_bytes_atomic(&path, &bytes)?;
@@ -2309,12 +2343,17 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
                     "byte_length": bytes.len(),
                     "bundled": false,
                     "material_count": material_count,
+                    "embedded_textures": embedded_texture_count,
                     "has_tangents": true,
                 })
             } else {
                 drop(selected_lods);
                 drop(selected_colliders);
-                exec_req(session, Request::ExportGlb { path, options })?
+                let mut res = exec_req(session, Request::ExportGlb { path, options })?;
+                if let Some(obj) = res.as_object_mut() {
+                    obj.insert("embedded_textures".into(), json!(0));
+                }
+                res
             }
         }
         ("ordinary", "save") => exec_req(session, Request::Save { path })?,
