@@ -1,4 +1,4 @@
-//! Multi-format mesh import (OBJ, binary/ASCII STL, GLB) and deterministic
+//! Multi-format mesh import (OBJ, binary/ASCII STL, GLB, 3MF) and deterministic
 //! manifold repair pipeline.
 
 use crate::game::export::{AlphaMode, Material};
@@ -2416,6 +2416,818 @@ pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
     })
 }
 
+const THREEMF_ZIP_LOCAL_HEADER_SIG: u32 = 0x0403_4B50;
+const THREEMF_ZIP_CENTRAL_DIR_SIG: u32 = 0x0201_4B50;
+const THREEMF_ZIP_EOCD_SIG: u32 = 0x0605_4B50;
+const THREEMF_ZIP_METHOD_STORED: u16 = 0;
+const THREEMF_ZIP_FLAG_DATA_DESCRIPTOR: u16 = 0x0008;
+const THREEMF_MAX_COMPONENT_DEPTH: usize = 64;
+
+const MAT4_IDENTITY: Mat4 = [
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 0.0],
+    [0.0, 0.0, 0.0, 1.0],
+];
+
+const CRC32_IEEE_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut i = 0u32;
+    while i < 256 {
+        let mut crc = i;
+        let mut bit = 0;
+        while bit < 8 {
+            if crc & 1 != 0 {
+                crc = (crc >> 1) ^ 0xEDB8_8320;
+            } else {
+                crc >>= 1;
+            }
+            bit += 1;
+        }
+        table[i as usize] = crc;
+        i += 1;
+    }
+    table
+};
+
+fn crc32_ieee(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &byte in data {
+        let idx = ((crc ^ u32::from(byte)) & 0xFF) as usize;
+        crc = (crc >> 8) ^ CRC32_IEEE_TABLE[idx];
+    }
+    !crc
+}
+
+fn read_zip_u16_le(bytes: &[u8], offset: usize) -> Result<u16, ModelError> {
+    let end = offset
+        .checked_add(2)
+        .ok_or_else(|| invalid("3MF ZIP offset overflow"))?;
+    let slice = bytes
+        .get(offset..end)
+        .ok_or_else(|| invalid("unexpected end of 3MF ZIP archive"))?;
+    Ok(u16::from_le_bytes([slice[0], slice[1]]))
+}
+
+fn read_zip_u32_le(bytes: &[u8], offset: usize) -> Result<u32, ModelError> {
+    let end = offset
+        .checked_add(4)
+        .ok_or_else(|| invalid("3MF ZIP offset overflow"))?;
+    let slice = bytes
+        .get(offset..end)
+        .ok_or_else(|| invalid("unexpected end of 3MF ZIP archive"))?;
+    Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
+}
+
+struct ZipCdEntry<'a> {
+    name_bytes: &'a [u8],
+    method: u16,
+    crc: u32,
+    comp_size: usize,
+    uncomp_size: usize,
+    local_offset: usize,
+}
+
+fn extract_3mf_model_xml(bytes: &[u8]) -> Result<&str, ModelError> {
+    if bytes.len() < 22 {
+        return Err(invalid("3MF ZIP archive shorter than EOCD record"));
+    }
+    let min_eocd = bytes.len().saturating_sub(22 + usize::from(u16::MAX));
+    let mut eocd_pos = None;
+    for pos in (min_eocd..=bytes.len() - 22).rev() {
+        if read_zip_u32_le(bytes, pos)? == THREEMF_ZIP_EOCD_SIG {
+            let comment_len = usize::from(read_zip_u16_le(bytes, pos + 20)?);
+            if pos + 22 + comment_len == bytes.len() {
+                eocd_pos = Some(pos);
+                break;
+            }
+        }
+    }
+    let eocd_pos = eocd_pos.ok_or_else(|| invalid("3MF missing ZIP End of Central Directory"))?;
+
+    let disk_num = read_zip_u16_le(bytes, eocd_pos + 4)?;
+    let cd_disk = read_zip_u16_le(bytes, eocd_pos + 6)?;
+    let entries_on_disk = read_zip_u16_le(bytes, eocd_pos + 8)?;
+    let total_entries = read_zip_u16_le(bytes, eocd_pos + 10)?;
+    let cd_size = read_zip_u32_le(bytes, eocd_pos + 12)? as usize;
+    let cd_offset = read_zip_u32_le(bytes, eocd_pos + 16)? as usize;
+
+    if disk_num != 0 || cd_disk != 0 || entries_on_disk != total_entries {
+        return Err(unsupported("multi-disk 3MF ZIP archives are not supported"));
+    }
+    let cd_end = cd_offset
+        .checked_add(cd_size)
+        .ok_or_else(|| invalid("3MF ZIP central directory range overflow"))?;
+    if cd_end > eocd_pos {
+        return Err(invalid("3MF ZIP central directory extends past EOCD"));
+    }
+
+    let mut canonical_entry: Option<ZipCdEntry<'_>> = None;
+    let mut fallback_entries: BTreeMap<String, ZipCdEntry<'_>> = BTreeMap::new();
+    let mut cursor = cd_offset;
+    for _ in 0..total_entries {
+        if cursor.checked_add(46).is_none_or(|end| end > cd_end) {
+            return Err(invalid("truncated 3MF ZIP central directory header"));
+        }
+        if read_zip_u32_le(bytes, cursor)? != THREEMF_ZIP_CENTRAL_DIR_SIG {
+            return Err(invalid("invalid 3MF ZIP central directory signature"));
+        }
+        let method = read_zip_u16_le(bytes, cursor + 10)?;
+        let crc = read_zip_u32_le(bytes, cursor + 16)?;
+        let comp_size = read_zip_u32_le(bytes, cursor + 20)? as usize;
+        let uncomp_size = read_zip_u32_le(bytes, cursor + 24)? as usize;
+        let name_len = usize::from(read_zip_u16_le(bytes, cursor + 28)?);
+        let extra_len = usize::from(read_zip_u16_le(bytes, cursor + 30)?);
+        let comment_len = usize::from(read_zip_u16_le(bytes, cursor + 32)?);
+        let local_offset = read_zip_u32_le(bytes, cursor + 42)? as usize;
+
+        let name_start = cursor + 46;
+        let name_end = name_start
+            .checked_add(name_len)
+            .ok_or_else(|| invalid("3MF ZIP central directory filename overflow"))?;
+        let next_cursor = name_end
+            .checked_add(extra_len)
+            .and_then(|v| v.checked_add(comment_len))
+            .ok_or_else(|| invalid("3MF ZIP central directory record overflow"))?;
+        if next_cursor > cd_end {
+            return Err(invalid("3MF ZIP central directory entry exceeds bounds"));
+        }
+        let name_bytes = &bytes[name_start..name_end];
+        let name = std::str::from_utf8(name_bytes)
+            .map_err(|_| invalid("3MF ZIP entry filename is not valid UTF-8"))?;
+        cursor = next_cursor;
+
+        let normalized = name.replace('\\', "/");
+        let lower = normalized.trim_start_matches('/').to_ascii_lowercase();
+        let entry = ZipCdEntry {
+            name_bytes,
+            method,
+            crc,
+            comp_size,
+            uncomp_size,
+            local_offset,
+        };
+        if lower == "3d/3dmodel.model" {
+            canonical_entry.get_or_insert(entry);
+        } else if lower.ends_with(".model") {
+            fallback_entries.entry(lower).or_insert(entry);
+        }
+    }
+    if cursor != cd_end {
+        return Err(invalid(
+            "3MF ZIP central directory trailing bytes do not match entry count",
+        ));
+    }
+
+    let target = canonical_entry
+        .or_else(|| fallback_entries.into_values().next())
+        .ok_or_else(|| invalid("3MF archive missing 3D/3dmodel.model entry"))?;
+
+    if target.method != THREEMF_ZIP_METHOD_STORED {
+        return Err(unsupported(
+            "compressed 3MF ZIP entries (method != 0) are not yet supported; export uncompressed/stored 3MF",
+        ));
+    }
+    if target.comp_size != target.uncomp_size {
+        return Err(invalid(
+            "stored 3MF ZIP entry compressed and uncompressed sizes differ",
+        ));
+    }
+
+    let local_offset = target.local_offset;
+    if local_offset
+        .checked_add(30)
+        .is_none_or(|end| end > bytes.len())
+    {
+        return Err(invalid("truncated 3MF ZIP local file header"));
+    }
+    if read_zip_u32_le(bytes, local_offset)? != THREEMF_ZIP_LOCAL_HEADER_SIG {
+        return Err(invalid("invalid 3MF ZIP local file header signature"));
+    }
+    let local_flags = read_zip_u16_le(bytes, local_offset + 6)?;
+    let local_method = read_zip_u16_le(bytes, local_offset + 8)?;
+    if local_method != THREEMF_ZIP_METHOD_STORED {
+        return Err(unsupported(
+            "compressed 3MF ZIP entries (method != 0) are not yet supported; export uncompressed/stored 3MF",
+        ));
+    }
+    let local_crc = read_zip_u32_le(bytes, local_offset + 14)?;
+    let local_comp = read_zip_u32_le(bytes, local_offset + 18)? as usize;
+    let local_uncomp = read_zip_u32_le(bytes, local_offset + 22)? as usize;
+    let local_name_len = usize::from(read_zip_u16_le(bytes, local_offset + 26)?);
+    let local_extra_len = usize::from(read_zip_u16_le(bytes, local_offset + 28)?);
+
+    if local_flags & THREEMF_ZIP_FLAG_DATA_DESCRIPTOR == 0
+        && (local_crc != target.crc
+            || local_comp != target.comp_size
+            || local_uncomp != target.uncomp_size)
+    {
+        return Err(invalid(
+            "3MF ZIP local header metadata disagrees with central directory",
+        ));
+    }
+
+    let local_name_start = local_offset + 30;
+    let local_name_end = local_name_start
+        .checked_add(local_name_len)
+        .ok_or_else(|| invalid("3MF ZIP local filename overflow"))?;
+    let data_start = local_name_end
+        .checked_add(local_extra_len)
+        .ok_or_else(|| invalid("3MF ZIP local extra field overflow"))?;
+    let data_end = data_start
+        .checked_add(target.comp_size)
+        .ok_or_else(|| invalid("3MF ZIP payload range overflow"))?;
+    if data_end > cd_offset {
+        return Err(invalid(
+            "3MF ZIP entry payload extends into central directory",
+        ));
+    }
+    if &bytes[local_name_start..local_name_end] != target.name_bytes {
+        return Err(invalid(
+            "3MF ZIP local filename disagrees with central directory",
+        ));
+    }
+
+    let payload = &bytes[data_start..data_end];
+    if crc32_ieee(payload) != target.crc {
+        return Err(invalid("3MF ZIP CRC-32 checksum mismatch"));
+    }
+
+    let xml =
+        std::str::from_utf8(payload).map_err(|_| invalid("3MF model entry is not valid UTF-8"))?;
+    Ok(xml.strip_prefix('\u{feff}').unwrap_or(xml))
+}
+
+fn xml_unescape(input: &str) -> String {
+    if !input.contains('&') {
+        return input.to_string();
+    }
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        rest = &rest[amp + 1..];
+        if let Some(semi) = rest.find(';') {
+            let entity = &rest[..semi];
+            let decoded = match entity {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                _ => entity.strip_prefix('#').and_then(|num| {
+                    let code = if let Some(hex) =
+                        num.strip_prefix('x').or_else(|| num.strip_prefix('X'))
+                    {
+                        u32::from_str_radix(hex, 16).ok()?
+                    } else {
+                        num.parse::<u32>().ok()?
+                    };
+                    char::from_u32(code)
+                }),
+            };
+            if let Some(ch) = decoded {
+                out.push(ch);
+                rest = &rest[semi + 1..];
+                continue;
+            }
+        }
+        out.push('&');
+    }
+    out.push_str(rest);
+    out
+}
+
+fn find_xml_tag_end(rest: &str) -> Option<usize> {
+    let bytes = rest.as_bytes();
+    let mut i = 0usize;
+    let mut quote: Option<u8> = None;
+    while i < bytes.len() {
+        let b = bytes[i];
+        match quote {
+            Some(q) if b == q => quote = None,
+            Some(_) => {}
+            None if b == b'"' || b == b'\'' => quote = Some(b),
+            None if b == b'>' => return Some(i),
+            None => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+fn extract_xml_attr_raw<'a>(attrs: &'a str, attr_name: &str) -> Option<&'a str> {
+    let bytes = attrs.as_bytes();
+    let name_bytes = attr_name.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let key_start = i;
+        while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'=' {
+            i += 1;
+        }
+        let key = &bytes[key_start..i];
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= bytes.len() || bytes[i] != b'=' {
+            break;
+        }
+        i += 1;
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= bytes.len() {
+            break;
+        }
+        let quote = bytes[i];
+        if quote != b'"' && quote != b'\'' {
+            break;
+        }
+        i += 1;
+        let val_start = i;
+        while i < bytes.len() && bytes[i] != quote {
+            i += 1;
+        }
+        if i >= bytes.len() {
+            break;
+        }
+        let val = &attrs[val_start..i];
+        i += 1;
+        if key == name_bytes {
+            return Some(val);
+        }
+    }
+    None
+}
+
+fn extract_xml_attr(attrs: &str, attr_name: &str) -> Option<String> {
+    extract_xml_attr_raw(attrs, attr_name).map(xml_unescape)
+}
+
+fn xml_local_name(raw: &str) -> &str {
+    raw.rsplit(':').next().unwrap_or(raw)
+}
+
+fn parse_3mf_f64_attr(attrs: &str, name: &str, ctx: &str) -> Result<f64, ModelError> {
+    let raw = extract_xml_attr_raw(attrs, name)
+        .ok_or_else(|| invalid(format!("{ctx}: missing {name} attribute")))?;
+    parse_finite_f64(raw.trim(), ctx)
+}
+
+fn parse_3mf_usize_attr(attrs: &str, name: &str, ctx: &str) -> Result<usize, ModelError> {
+    let raw = extract_xml_attr_raw(attrs, name)
+        .ok_or_else(|| invalid(format!("{ctx}: missing {name} attribute")))?;
+    raw.trim()
+        .parse::<usize>()
+        .map_err(|_| invalid(format!("{ctx}: invalid {name} value {raw:?}")))
+}
+
+fn parse_3mf_display_color(hex: &str) -> Result<([f32; 4], bool), ModelError> {
+    let trimmed = hex.trim();
+    let digits = trimmed
+        .strip_prefix('#')
+        .ok_or_else(|| invalid(format!("3MF displaycolor {hex:?} must start with '#'")))?;
+    if !digits.is_ascii() || (digits.len() != 6 && digits.len() != 8) {
+        return Err(invalid(format!(
+            "3MF displaycolor {hex:?} must be #RRGGBB or #RRGGBBAA"
+        )));
+    }
+    let parse_byte = |slice: &str| {
+        u8::from_str_radix(slice, 16)
+            .map_err(|_| invalid(format!("3MF displaycolor {hex:?} has invalid hex byte")))
+    };
+    let r = parse_byte(&digits[0..2])?;
+    let g = parse_byte(&digits[2..4])?;
+    let b = parse_byte(&digits[4..6])?;
+    let a = if digits.len() == 8 {
+        parse_byte(&digits[6..8])?
+    } else {
+        255
+    };
+    let rgba = [
+        f32::from(r) / 255.0,
+        f32::from(g) / 255.0,
+        f32::from(b) / 255.0,
+        f32::from(a) / 255.0,
+    ];
+    Ok((rgba, a < 255))
+}
+
+fn parse_3mf_transform(attr: &str) -> Result<Mat4, ModelError> {
+    let tokens: Vec<&str> = attr.split_ascii_whitespace().collect();
+    if tokens.len() != 12 {
+        return Err(invalid(format!(
+            "3MF transform must contain 12 numbers, found {}",
+            tokens.len()
+        )));
+    }
+    let mut vals = [0.0_f64; 12];
+    for (slot, tok) in vals.iter_mut().zip(tokens) {
+        *slot = parse_finite_f64(tok, "3MF transform")?;
+    }
+    // 3MF 3x4 row-vector transform:
+    //   x' = x*m00 + y*m10 + z*m20 + m30
+    //   y' = x*m01 + y*m11 + z*m21 + m31
+    //   z' = x*m02 + y*m12 + z*m22 + m32
+    Ok([
+        [vals[0], vals[1], vals[2], 0.0],
+        [vals[3], vals[4], vals[5], 0.0],
+        [vals[6], vals[7], vals[8], 0.0],
+        [vals[9], vals[10], vals[11], 1.0],
+    ])
+}
+
+struct ThreeMfTriangle {
+    v: [usize; 3],
+    pid: Option<String>,
+    p1: Option<usize>,
+}
+
+struct ThreeMfComponent {
+    object_id: String,
+    transform: Mat4,
+}
+
+struct ThreeMfObject {
+    pid: Option<String>,
+    pindex: Option<usize>,
+    vertices: Vec<[f64; 3]>,
+    triangles: Vec<ThreeMfTriangle>,
+    components: Vec<ThreeMfComponent>,
+}
+
+struct ThreeMfBuildItem {
+    object_id: String,
+    transform: Mat4,
+}
+
+struct ThreeMfEmitContext<'a> {
+    objects: &'a BTreeMap<String, ThreeMfObject>,
+    base_material_slots: &'a BTreeMap<(String, usize), u32>,
+    default_material_group: Option<&'a str>,
+    raw_positions: Vec<[f64; 3]>,
+    raw_faces: Vec<RawFace>,
+}
+
+impl ThreeMfEmitContext<'_> {
+    fn resolve_material(
+        &self,
+        obj_pid: Option<&str>,
+        obj_pindex: Option<usize>,
+        tri: &ThreeMfTriangle,
+    ) -> u32 {
+        let eff_pid = tri
+            .pid
+            .as_deref()
+            .or(obj_pid)
+            .or(self.default_material_group);
+        let eff_pindex = tri.p1.or(obj_pindex);
+        match (eff_pid, eff_pindex) {
+            (Some(pid), Some(idx)) => self
+                .base_material_slots
+                .get(&(pid.to_string(), idx))
+                .copied()
+                .unwrap_or_else(|| u32::try_from(idx).unwrap_or(0)),
+            (None, Some(idx)) => u32::try_from(idx).unwrap_or(0),
+            _ => 0,
+        }
+    }
+
+    fn emit_object(
+        &mut self,
+        object_id: &str,
+        world: Mat4,
+        depth: usize,
+    ) -> Result<(), ModelError> {
+        if depth > THREEMF_MAX_COMPONENT_DEPTH {
+            return Err(invalid("3MF component hierarchy exceeds maximum depth 64"));
+        }
+        let obj = self
+            .objects
+            .get(object_id)
+            .ok_or_else(|| invalid(format!("3MF references unknown object id {object_id:?}")))?;
+
+        if !obj.triangles.is_empty() {
+            let flip_winding = mat4_det3(world) < 0.0;
+            let base_vertex = self.raw_positions.len();
+            self.raw_positions.reserve(obj.vertices.len());
+            for &p in &obj.vertices {
+                let transformed = mat4_transform_point(world, p);
+                if transformed.iter().any(|c| !c.is_finite()) {
+                    return Err(invalid("3MF transformed vertex coordinate is nonfinite"));
+                }
+                self.raw_positions.push(transformed);
+            }
+            self.raw_faces.reserve(obj.triangles.len());
+            for tri in &obj.triangles {
+                let [v1, v2, v3] = tri.v;
+                if v1 >= obj.vertices.len() || v2 >= obj.vertices.len() || v3 >= obj.vertices.len()
+                {
+                    return Err(invalid("3MF triangle vertex index out of bounds"));
+                }
+                let verts = if flip_winding {
+                    [base_vertex + v2, base_vertex + v1, base_vertex + v3]
+                } else {
+                    [base_vertex + v1, base_vertex + v2, base_vertex + v3]
+                };
+                let material = self.resolve_material(obj.pid.as_deref(), obj.pindex, tri);
+                self.raw_faces.push(RawFace {
+                    vertices: verts.to_vec(),
+                    corner_uvs: vec![[0.0, 0.0]; 3],
+                    material,
+                });
+            }
+        }
+
+        for comp in &obj.components {
+            let child_world = mat4_mul(world, comp.transform);
+            self.emit_object(&comp.object_id, child_world, depth + 1)?;
+        }
+
+        Ok(())
+    }
+}
+
+pub fn import_3mf(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport, ModelError> {
+    validate_import_options(options)?;
+    let xml = extract_3mf_model_xml(bytes)?;
+
+    let mut materials: BTreeMap<u32, Material> = BTreeMap::new();
+    let mut material_names: BTreeMap<String, u32> = BTreeMap::new();
+    let mut base_material_slots: BTreeMap<(String, usize), u32> = BTreeMap::new();
+    let mut default_material_group: Option<String> = None;
+    let mut next_material_slot: u32 = 0;
+
+    let mut objects: BTreeMap<String, ThreeMfObject> = BTreeMap::new();
+    let mut object_order: Vec<String> = Vec::new();
+    let mut build_items: Vec<ThreeMfBuildItem> = Vec::new();
+
+    let mut in_basematerials: Option<(String, usize)> = None;
+    let mut current_object: Option<(String, ThreeMfObject)> = None;
+    let mut in_mesh = false;
+    let mut in_vertices = false;
+    let mut in_triangles = false;
+    let mut in_components = false;
+    let mut in_build = false;
+
+    let mut rest = xml;
+    while let Some(lt) = rest.find('<') {
+        rest = &rest[lt + 1..];
+        if let Some(after_comment) = rest.strip_prefix("!--") {
+            let end = after_comment
+                .find("-->")
+                .ok_or_else(|| invalid("unterminated XML comment in 3MF model"))?;
+            rest = &after_comment[end + 3..];
+            continue;
+        }
+        if let Some(after_cdata) = rest.strip_prefix("![CDATA[") {
+            let end = after_cdata
+                .find("]]>")
+                .ok_or_else(|| invalid("unterminated CDATA section in 3MF model"))?;
+            rest = &after_cdata[end + 3..];
+            continue;
+        }
+        let gt =
+            find_xml_tag_end(rest).ok_or_else(|| invalid("unterminated XML tag in 3MF model"))?;
+        let tag = rest[..gt].trim();
+        rest = &rest[gt + 1..];
+
+        if tag.starts_with('?') || tag.starts_with('!') {
+            continue;
+        }
+        if let Some(closing) = tag.strip_prefix('/') {
+            match xml_local_name(closing.trim()) {
+                "basematerials" => {
+                    in_basematerials = None;
+                }
+                "object" => {
+                    if let Some((id, obj)) = current_object.take() {
+                        for tri in &obj.triangles {
+                            if tri.v.iter().any(|&vi| vi >= obj.vertices.len()) {
+                                return Err(invalid("3MF triangle vertex index out of bounds"));
+                            }
+                        }
+                        if objects.insert(id.clone(), obj).is_some() {
+                            return Err(invalid(format!("duplicate 3MF <object> id {id:?}")));
+                        }
+                        object_order.push(id);
+                    }
+                    in_mesh = false;
+                    in_vertices = false;
+                    in_triangles = false;
+                    in_components = false;
+                }
+                "mesh" => {
+                    in_mesh = false;
+                    in_vertices = false;
+                    in_triangles = false;
+                }
+                "vertices" => {
+                    in_vertices = false;
+                }
+                "triangles" => {
+                    in_triangles = false;
+                }
+                "components" => {
+                    in_components = false;
+                }
+                "build" => {
+                    in_build = false;
+                }
+                _ => {}
+            }
+            continue;
+        }
+
+        let self_closing = tag.ends_with('/');
+        let body = tag.strip_suffix('/').unwrap_or(tag).trim();
+        let name_end = body
+            .find(|c: char| c.is_ascii_whitespace())
+            .unwrap_or(body.len());
+        let tag_name = xml_local_name(&body[..name_end]);
+        let attrs = &body[name_end..];
+
+        match tag_name {
+            "basematerials" if !self_closing => {
+                let id = extract_xml_attr(attrs, "id")
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| invalid("3MF <basematerials> missing id attribute"))?;
+                if default_material_group.is_none() {
+                    default_material_group = Some(id.clone());
+                }
+                in_basematerials = Some((id, 0));
+            }
+            "base" => {
+                if let Some((group_id, next_idx)) = &mut in_basematerials {
+                    let slot = next_material_slot;
+                    next_material_slot = next_material_slot
+                        .checked_add(1)
+                        .ok_or_else(|| unsupported("3MF material count exceeds u32"))?;
+                    let mut mat = Material::default();
+                    if let Some(name) = extract_xml_attr(attrs, "name")
+                        && !name.is_empty()
+                    {
+                        mat.name = Some(name.clone());
+                        material_names.entry(name).or_insert(slot);
+                    }
+                    if let Some(color_hex) = extract_xml_attr_raw(attrs, "displaycolor") {
+                        let (rgba, has_alpha) = parse_3mf_display_color(color_hex)?;
+                        mat.base_color = rgba;
+                        if has_alpha {
+                            mat.alpha_mode = Some(AlphaMode::Blend);
+                        }
+                    }
+                    materials.insert(slot, mat);
+                    base_material_slots.insert((group_id.clone(), *next_idx), slot);
+                    *next_idx += 1;
+                }
+            }
+            "object" => {
+                let id = extract_xml_attr(attrs, "id")
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| invalid("3MF <object> missing id attribute"))?;
+                let pid = extract_xml_attr(attrs, "pid").filter(|s| !s.is_empty());
+                let pindex =
+                    match extract_xml_attr_raw(attrs, "pindex") {
+                        Some(raw) => Some(raw.trim().parse::<usize>().map_err(|_| {
+                            invalid(format!("3MF <object> invalid pindex {raw:?}"))
+                        })?),
+                        None => None,
+                    };
+                let obj = ThreeMfObject {
+                    pid,
+                    pindex,
+                    vertices: Vec::new(),
+                    triangles: Vec::new(),
+                    components: Vec::new(),
+                };
+                if self_closing {
+                    if objects.insert(id.clone(), obj).is_some() {
+                        return Err(invalid(format!("duplicate 3MF <object> id {id:?}")));
+                    }
+                    object_order.push(id);
+                } else {
+                    current_object = Some((id, obj));
+                }
+            }
+            "mesh" if current_object.is_some() && !self_closing => {
+                in_mesh = true;
+            }
+            "vertices" if in_mesh && !self_closing => {
+                in_vertices = true;
+            }
+            "vertex" if in_vertices => {
+                if let Some((_, obj)) = &mut current_object {
+                    let x = parse_3mf_f64_attr(attrs, "x", "3MF <vertex>")?;
+                    let y = parse_3mf_f64_attr(attrs, "y", "3MF <vertex>")?;
+                    let z = parse_3mf_f64_attr(attrs, "z", "3MF <vertex>")?;
+                    obj.vertices.push([x, y, z]);
+                }
+            }
+            "triangles" if in_mesh && !self_closing => {
+                in_triangles = true;
+            }
+            "triangle" if in_triangles => {
+                if let Some((_, obj)) = &mut current_object {
+                    let v1 = parse_3mf_usize_attr(attrs, "v1", "3MF <triangle>")?;
+                    let v2 = parse_3mf_usize_attr(attrs, "v2", "3MF <triangle>")?;
+                    let v3 = parse_3mf_usize_attr(attrs, "v3", "3MF <triangle>")?;
+                    let pid = extract_xml_attr(attrs, "pid").filter(|s| !s.is_empty());
+                    let p1 = match extract_xml_attr_raw(attrs, "p1") {
+                        Some(raw) => Some(raw.trim().parse::<usize>().map_err(|_| {
+                            invalid(format!("3MF <triangle> invalid p1 value {raw:?}"))
+                        })?),
+                        None => None,
+                    };
+                    obj.triangles.push(ThreeMfTriangle {
+                        v: [v1, v2, v3],
+                        pid,
+                        p1,
+                    });
+                }
+            }
+            "components" if current_object.is_some() && !self_closing => {
+                in_components = true;
+            }
+            "component" if in_components => {
+                if let Some((_, obj)) = &mut current_object {
+                    let object_id = extract_xml_attr(attrs, "objectid")
+                        .filter(|s| !s.is_empty())
+                        .ok_or_else(|| invalid("3MF <component> missing objectid attribute"))?;
+                    let transform = match extract_xml_attr_raw(attrs, "transform") {
+                        Some(raw) => parse_3mf_transform(raw)?,
+                        None => MAT4_IDENTITY,
+                    };
+                    obj.components.push(ThreeMfComponent {
+                        object_id,
+                        transform,
+                    });
+                }
+            }
+            "build" if !self_closing => {
+                in_build = true;
+            }
+            "item" if in_build => {
+                let object_id = extract_xml_attr(attrs, "objectid")
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| invalid("3MF <item> missing objectid attribute"))?;
+                let transform = match extract_xml_attr_raw(attrs, "transform") {
+                    Some(raw) => parse_3mf_transform(raw)?,
+                    None => MAT4_IDENTITY,
+                };
+                build_items.push(ThreeMfBuildItem {
+                    object_id,
+                    transform,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    if current_object.is_some() {
+        return Err(invalid("unclosed <object> element in 3MF model"));
+    }
+
+    let mut ctx = ThreeMfEmitContext {
+        objects: &objects,
+        base_material_slots: &base_material_slots,
+        default_material_group: default_material_group.as_deref(),
+        raw_positions: Vec::new(),
+        raw_faces: Vec::new(),
+    };
+
+    if build_items.is_empty() {
+        for id in &object_order {
+            ctx.emit_object(id, MAT4_IDENTITY, 0)?;
+        }
+    } else {
+        for item in &build_items {
+            ctx.emit_object(&item.object_id, item.transform, 0)?;
+        }
+    }
+
+    if ctx.raw_faces.is_empty() {
+        return Err(invalid("3MF model contains no triangles"));
+    }
+
+    let source_vertices = ctx.raw_positions.len();
+    let source_faces = ctx.raw_faces.len();
+    let report = build_and_repair_raw_mesh(ctx.raw_positions, ctx.raw_faces, options)?;
+
+    Ok(ImportReport {
+        format: "3mf".into(),
+        mesh: report.mesh,
+        materials,
+        material_names,
+        source_vertices,
+        source_faces,
+        stats: report.stats,
+    })
+}
+
 pub fn import_bytes(
     bytes: &[u8],
     format_hint: Option<&str>,
@@ -2431,12 +3243,16 @@ pub fn import_bytes(
             }
             "stl" | "stl_binary" | "stl_ascii" => import_stl(bytes, options),
             "glb" => import_glb(bytes, options),
+            "3mf" => import_3mf(bytes, options),
             _ => Err(unsupported(format!("unsupported import format {hint:?}"))),
         };
     }
 
     if bytes.starts_with(b"glTF") {
         return import_glb(bytes, options);
+    }
+    if bytes.starts_with(b"PK\x03\x04") {
+        return import_3mf(bytes, options);
     }
     if let Some(count) = is_binary_stl(bytes)
         && count > 0
@@ -2466,7 +3282,7 @@ pub fn import_bytes(
     }
 
     Err(invalid(
-        "could not auto-detect mesh format (expected OBJ, STL, or GLB)",
+        "could not auto-detect mesh format (expected OBJ, STL, GLB, or 3MF)",
     ))
 }
 
@@ -2800,5 +3616,131 @@ f -5/-4 -8/-3 -4/-2 -1/-1
         assert_eq!(repaired.faces.len(), 6);
         assert_eq!(repair_plan.output_roles["repaired"].len(), 6);
         assert_eq!(repair_plan.output_roles["filled"].len(), 1);
+    }
+
+    fn mesh_bounds(mesh: &PolyMesh) -> ([f32; 3], [f32; 3]) {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for p in mesh.vertices.values() {
+            for ((lo_c, hi_c), &val) in lo.iter_mut().zip(&mut hi).zip(p) {
+                *lo_c = lo_c.min(val);
+                *hi_c = hi_c.max(val);
+            }
+        }
+        (lo, hi)
+    }
+
+    #[test]
+    fn threemf_import_roundtrips_single_and_transformed_assembly() {
+        use crate::assembly::Frame;
+        use crate::threemf::{ThreeMfPart, ThreeMfUnit, to_3mf, to_3mf_parts};
+
+        let base = make_box([2.0, 2.0, 2.0]);
+        let edge = *base.edges.keys().next().unwrap();
+        let bevel_plan = plan(&base, &Operation::Bevel { edge, width: 0.25 }).unwrap();
+        let beveled = evaluate_reference(&bevel_plan).unwrap();
+        let (expected_lo, expected_hi) = mesh_bounds(&beveled);
+
+        let single_3mf = to_3mf(&beveled, "beveled_box", ThreeMfUnit::Millimeter).unwrap();
+        let auto_report = import_bytes(&single_3mf, None, &ImportOptions::default()).unwrap();
+        assert_eq!(auto_report.format, "3mf");
+        assert!(auto_report.stats.is_closed_solid);
+        assert_eq!(auto_report.stats.euler_characteristic, 2);
+        assert_eq!(auto_report.stats.self_intersections, 0);
+        assert_eq!(auto_report.stats.boundary_edges, 0);
+        let (lo, hi) = mesh_bounds(&auto_report.mesh);
+        for axis in 0..3 {
+            assert!(
+                (lo[axis] - expected_lo[axis]).abs() < 1e-4,
+                "single min[{axis}] = {}, expected {}",
+                lo[axis],
+                expected_lo[axis]
+            );
+            assert!(
+                (hi[axis] - expected_hi[axis]).abs() < 1e-4,
+                "single max[{axis}] = {}, expected {}",
+                hi[axis],
+                expected_hi[axis]
+            );
+        }
+
+        // Tampering with stored XML payload must fail CRC-32 validation.
+        let mut tampered = single_3mf.clone();
+        let needle = b"beveled_box";
+        let pos = tampered
+            .windows(needle.len())
+            .position(|w| w == needle)
+            .unwrap();
+        tampered[pos] ^= 0x01;
+        assert!(import_3mf(&tampered, &ImportOptions::default()).is_err());
+
+        // Two colored parts with a 90-degree Z rotation + translation on the second part.
+        let housing = make_box([1.0, 1.0, 1.0]);
+        let cap = make_box([2.0, 1.0, 1.0]);
+        let cap_frame = Frame {
+            translation: [10.0, 20.0, 30.0],
+            rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+        };
+        let parts_3mf = to_3mf_parts(
+            &[
+                ThreeMfPart {
+                    name: "housing",
+                    mesh: &housing,
+                    transform: None,
+                    color: Some([1.0, 0.5, 0.0, 1.0]),
+                },
+                ThreeMfPart {
+                    name: "cap",
+                    mesh: &cap,
+                    transform: Some(cap_frame),
+                    color: Some([0.0, 0.25, 1.0, 0.5]),
+                },
+            ],
+            ThreeMfUnit::Millimeter,
+        )
+        .unwrap();
+
+        let multi_report = import_3mf(&parts_3mf, &ImportOptions::default()).unwrap();
+        assert_eq!(multi_report.format, "3mf");
+        assert!(multi_report.stats.is_closed_solid);
+        assert_eq!(multi_report.stats.euler_characteristic, 4);
+        assert_eq!(multi_report.stats.self_intersections, 0);
+        assert_eq!(multi_report.materials.len(), 2);
+        assert_eq!(multi_report.material_names.get("housing"), Some(&0));
+        assert_eq!(multi_report.material_names.get("cap"), Some(&1));
+
+        let housing_color = multi_report.materials[&0].base_color;
+        assert!((housing_color[0] - 1.0).abs() < 1e-2);
+        assert!((housing_color[1] - 0.5).abs() < 1e-2);
+        assert!(housing_color[2].abs() < 1e-2);
+        assert!((housing_color[3] - 1.0).abs() < 1e-2);
+
+        let cap_color = multi_report.materials[&1].base_color;
+        assert!(cap_color[0].abs() < 1e-2);
+        assert!((cap_color[1] - 0.25).abs() < 1e-2);
+        assert!((cap_color[2] - 1.0).abs() < 1e-2);
+        assert!((cap_color[3] - 0.5).abs() < 1e-2);
+
+        assert!(multi_report.mesh.faces.values().any(|f| f.material == 0));
+        assert!(multi_report.mesh.faces.values().any(|f| f.material == 1));
+
+        // housing: [-0.5, 0.5]^3; rotated cap: [9.5, 10.5] x [19.0, 21.0] x [29.5, 30.5]
+        let (multi_lo, multi_hi) = mesh_bounds(&multi_report.mesh);
+        let exp_lo = [-0.5_f32, -0.5, -0.5];
+        let exp_hi = [10.5_f32, 21.0, 30.5];
+        for axis in 0..3 {
+            assert!(
+                (multi_lo[axis] - exp_lo[axis]).abs() < 1e-4,
+                "min[{axis}] = {}, expected {}",
+                multi_lo[axis],
+                exp_lo[axis]
+            );
+            assert!(
+                (multi_hi[axis] - exp_hi[axis]).abs() < 1e-4,
+                "max[{axis}] = {}, expected {}",
+                multi_hi[axis],
+                exp_hi[axis]
+            );
+        }
     }
 }

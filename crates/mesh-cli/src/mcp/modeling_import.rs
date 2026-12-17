@@ -21,13 +21,13 @@ pub(super) fn definitions() -> Vec<Value> {
     vec![
         tool_def(
             "import_mesh",
-            "Import an external .obj, .stl (binary or ASCII), or .glb mesh from disk (path) or inline UTF-8 text (for OBJ / ASCII STL), with optional deterministic welding, winding orientation, hole filling, scaling, and origin centering. Imports glTF PBR materials into the session and commits through the document transaction log (full undo/redo + live viewport sync).",
+            "Import an external .obj, .stl (binary or ASCII), .3mf, or .glb mesh from disk (path) or inline UTF-8 text (for OBJ / ASCII STL), with optional deterministic welding, winding orientation, hole filling, scaling, and origin centering. Imports glTF/3MF PBR materials into the session and commits through the document transaction log (full undo/redo + live viewport sync).",
             json!({
                 "type": "object",
                 "properties": {
                     "path": {
                         "type": "string",
-                        "description": "Filesystem path to an .obj, .stl, or .glb mesh file (mutually exclusive with 'text'; max 32 MiB)."
+                        "description": "Filesystem path to an .obj, .stl, .3mf, or .glb mesh file (mutually exclusive with 'text'; max 32 MiB)."
                     },
                     "text": {
                         "type": "string",
@@ -35,7 +35,7 @@ pub(super) fn definitions() -> Vec<Value> {
                     },
                     "format": {
                         "type": "string",
-                        "enum": ["auto", "obj", "stl", "glb"],
+                        "enum": ["auto", "obj", "stl", "3mf", "glb"],
                         "default": "auto",
                         "description": "Input format override; 'auto' infers from file extension or content."
                     },
@@ -237,6 +237,7 @@ fn infer_format_from_path(path: &str) -> Option<&'static str> {
     match ext.to_ascii_lowercase().as_str() {
         "obj" => Some("obj"),
         "stl" => Some("stl"),
+        "3mf" => Some("3mf"),
         "glb" => Some("glb"),
         _ => None,
     }
@@ -300,10 +301,11 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         "auto" => inferred_hint,
         "obj" => Some("obj"),
         "stl" => Some("stl"),
+        "3mf" => Some("3mf"),
         "glb" => Some("glb"),
         other => {
             return Err(format!(
-                "invalid import_mesh format {other:?}; expected \"auto\", \"obj\", \"stl\", or \"glb\""
+                "invalid import_mesh format {other:?}; expected \"auto\", \"obj\", \"stl\", \"3mf\", or \"glb\""
             )
             .into());
         }

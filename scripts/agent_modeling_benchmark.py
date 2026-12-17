@@ -5,7 +5,7 @@ Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-ass
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), procedural PBR material texture synthesis
 (albedo/metallic-roughness/normal/AO embedded in GLB), world-building
 (architecture/foliage/terrain), parallel variant trade-study, multi-part assembly & clearance
-auditing, binary/ASCII STL & 3MF export, OBJ/STL/GLB mesh import & watertight repair, automatic
+auditing, binary/ASCII STL & 3MF export, OBJ/STL/3MF/GLB mesh import & watertight repair, automatic
 rigging/skinning/animation & skinned GLB export, instanced multi-asset biome scene composition &
 Poisson-disk scatter with deduplicated GLB export, f64 precision bridge, high-density spatial
 query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
@@ -1539,7 +1539,7 @@ def bench_multiparts_assembly_clearance_stl_3mf(sess: BenchSession) -> tuple[str
 
 
 def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dict[str, Any]]:
-    """20. Export PBR beveled box (.stl/.glb) -> import_mesh(.glb) -> import broken 5-face OBJ -> repair_mesh -> bevel & export .stl."""
+    """20. Export PBR beveled box (.stl/.glb/.3mf) -> import_mesh(.glb & .3mf) -> import broken 5-face OBJ -> repair_mesh -> bevel & export .stl."""
     sess.call("build_primitive", {"kind": "box", "size": [4.0, 4.0, 2.0], "output_prefix": "stock"})
     sess.call(
         "bevel_edges",
@@ -1578,6 +1578,7 @@ def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dic
 
     source_stl_path = sess.work_dir / "source_crate.stl"
     source_glb_path = sess.work_dir / "source_crate.glb"
+    source_3mf_path = sess.work_dir / "source_crate.3mf"
     sess.call("export_mesh", {"action": "export_stl", "path": str(source_stl_path)})
     sess.call(
         "export_mesh",
@@ -1587,8 +1588,17 @@ def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dic
             "asset_name": "source_crate",
         },
     )
+    sess.call(
+        "export_mesh",
+        {
+            "action": "export_3mf",
+            "path": str(source_3mf_path),
+            "unit": "millimeter",
+        },
+    )
     assert source_stl_path.stat().st_size > 84, "exported source binary STL is too short"
     assert source_glb_path.stat().st_size > 20, "exported source GLB is too short"
+    assert source_3mf_path.stat().st_size > 30, "exported source 3MF is too short"
 
     glb_imp = sess.call(
         "import_mesh",
@@ -1600,6 +1610,16 @@ def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dic
     imported_mats = glb_imp.get("imported_materials", 0)
     imported_mat_count = len(imported_mats) if isinstance(imported_mats, list) else int(imported_mats)
     assert imported_mat_count >= 2, f"expected >= 2 imported materials from GLB: {glb_imp}"
+
+    threemf_imp = sess.call(
+        "import_mesh",
+        {"path": str(source_3mf_path), "output_prefix": "imported_3mf"},
+    )["data"]
+    assert threemf_imp.get("format") == "3mf", f"expected format='3mf', got {threemf_imp}"
+    threemf_repair = threemf_imp.get("repair") or {}
+    assert threemf_repair.get("is_closed_solid") is True, (
+        f"expected closed 3MF import: {threemf_imp}"
+    )
 
     broken_cube_obj = (
         "v -1 -1 -1\n"
@@ -1662,11 +1682,12 @@ def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dic
     )
 
     metrics = (
-        f"GLB_mats={imported_mat_count} filled_holes={rep['filled_holes']} "
+        f"GLB_mats={imported_mat_count} 3MF=ok filled_holes={rep['filled_holes']} "
         f"chi={rep['euler_characteristic']} ix=0 STL={stl_tris}tris({len(stl_data)}B)"
     )
     return metrics, {
         "glb_imported_materials": imported_mat_count,
+        "threemf_import_ok": True,
         "filled_holes": rep["filled_holes"],
         "euler_characteristic": rep["euler_characteristic"],
         "intersections": 0,

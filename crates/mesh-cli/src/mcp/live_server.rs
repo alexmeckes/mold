@@ -1,7 +1,8 @@
 //! Zero-dependency embedded HTTP/1.1 + Server-Sent Events (SSE) live viewport server.
 use crate::Result;
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use mesh_document::{EntityRef, Selection};
-use mesh_model::PolyMesh;
+use mesh_model::{PolyMesh, assembly::Frame, character_skin};
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -32,6 +33,9 @@ struct RevisionRecord {
     lod_count: usize,
     collider_count: usize,
     material_count: usize,
+    skin_bone_count: usize,
+    skin_clip_count: usize,
+    embedded_texture_count: usize,
     snapshot_json: String,
 }
 
@@ -43,6 +47,18 @@ pub(crate) struct SnapshotMeta {
     pub(crate) lod_count: usize,
     pub(crate) collider_count: usize,
     pub(crate) material_count: usize,
+    pub(crate) skin_bone_count: usize,
+    pub(crate) skin_clip_count: usize,
+    pub(crate) embedded_texture_count: usize,
+}
+
+pub(crate) struct SessionAssetCounts {
+    pub(crate) lod_count: usize,
+    pub(crate) collider_count: usize,
+    pub(crate) material_count: usize,
+    pub(crate) skin_bone_count: usize,
+    pub(crate) skin_clip_count: usize,
+    pub(crate) embedded_texture_count: usize,
 }
 
 struct LiveState {
@@ -54,6 +70,9 @@ struct LiveState {
     lod_count: usize,
     collider_count: usize,
     material_count: usize,
+    skin_bone_count: usize,
+    skin_clip_count: usize,
+    embedded_texture_count: usize,
     snapshot_json: String,
     history: VecDeque<RevisionRecord>,
 }
@@ -186,16 +205,19 @@ fn build_viewer_materials(session: &crate::Session) -> Value {
     for (&slot, mat) in &session.materials {
         let fallback = format!("material_{slot}");
         let name = mat.name.as_deref().unwrap_or(&fallback);
-        material_properties.insert(
-            slot.to_string(),
-            json!({
-                "name": name,
-                "base_color": mat.base_color,
-                "metallic": mat.metallic,
-                "roughness": mat.roughness,
-                "emissive_factor": mat.emissive_factor,
-            }),
-        );
+        let mut props = Map::new();
+        props.insert("name".to_owned(), json!(name));
+        props.insert("base_color".to_owned(), json!(mat.base_color));
+        props.insert("metallic".to_owned(), json!(mat.metallic));
+        props.insert("roughness".to_owned(), json!(mat.roughness));
+        props.insert("emissive_factor".to_owned(), json!(mat.emissive_factor));
+        if let Some(tex) = &mat.base_color_texture {
+            props.insert("base_color_texture".to_owned(), json!(tex.uri));
+        }
+        if let Some(tex) = &mat.metallic_roughness_texture {
+            props.insert("metallic_roughness_texture".to_owned(), json!(tex.uri));
+        }
+        material_properties.insert(slot.to_string(), Value::Object(props));
     }
     json!({
         "material_properties": material_properties,
@@ -401,7 +423,126 @@ fn build_colliders(session: &crate::Session) -> Vec<Value> {
     colliders
 }
 
-pub(crate) fn session_asset_counts(session: &crate::Session) -> (usize, usize, usize) {
+fn compose_frame_f64(
+    parent_rot: [[f64; 3]; 3],
+    parent_trans: [f64; 3],
+    local: &Frame,
+) -> ([[f64; 3]; 3], [f64; 3]) {
+    let lr = local.rotation.map(|row| row.map(f64::from));
+    let lt = local.translation.map(f64::from);
+    let trans = std::array::from_fn(|i| {
+        parent_trans[i] + (0..3).map(|j| parent_rot[i][j] * lt[j]).sum::<f64>()
+    });
+    let rot = std::array::from_fn(|i| {
+        std::array::from_fn(|j| (0..3).map(|k| parent_rot[i][k] * lr[k][j]).sum::<f64>())
+    });
+    (rot, trans)
+}
+
+fn build_skeleton(character_skin: Option<&character_skin::Definition>) -> Option<Value> {
+    let def = character_skin?;
+    if def.bones.is_empty() {
+        return None;
+    }
+
+    let mut world_frames: Vec<([[f64; 3]; 3], [f64; 3])> = Vec::with_capacity(def.bones.len());
+    for bone in &def.bones {
+        let frame = match bone.parent.and_then(|p| world_frames.get(p as usize)) {
+            Some(&(parent_rot, parent_trans)) => {
+                compose_frame_f64(parent_rot, parent_trans, &bone.rest_local)
+            }
+            None => (
+                bone.rest_local.rotation.map(|row| row.map(f64::from)),
+                bone.rest_local.translation.map(f64::from),
+            ),
+        };
+        world_frames.push(frame);
+    }
+
+    let heads: Vec<[f64; 3]> = world_frames.iter().map(|&(_, trans)| trans).collect();
+    let mut children: Vec<Vec<usize>> = vec![Vec::new(); def.bones.len()];
+    for (i, bone) in def.bones.iter().enumerate() {
+        if let Some(parent) = bone.parent
+            && (parent as usize) < def.bones.len()
+        {
+            children[parent as usize].push(i);
+        }
+    }
+
+    let bones_json: Vec<Value> = def
+        .bones
+        .iter()
+        .enumerate()
+        .map(|(i, bone)| {
+            let head = heads[i];
+            let tail = if !children[i].is_empty() {
+                let count = children[i].len() as f64;
+                let mut sum = [0.0f64; 3];
+                for &child_idx in &children[i] {
+                    for (dst, &src) in sum.iter_mut().zip(&heads[child_idx]) {
+                        *dst += src;
+                    }
+                }
+                sum.map(|v| v / count)
+            } else if let Some(parent) = bone.parent
+                && (parent as usize) < heads.len()
+            {
+                let parent_head = heads[parent as usize];
+                std::array::from_fn(|k| head[k] + 0.35 * (head[k] - parent_head[k]))
+            } else {
+                head
+            };
+            json!({
+                "index": i,
+                "name": bone.name,
+                "parent": bone.parent,
+                "head": head.map(|v| v as f32),
+                "tail": tail.map(|v| v as f32),
+            })
+        })
+        .collect();
+
+    let clips: Vec<&str> = def.clips.iter().map(|clip| clip.name.as_str()).collect();
+    Some(json!({
+        "bone_count": def.bones.len(),
+        "bones": bones_json,
+        "clips": clips,
+    }))
+}
+
+fn infer_texture_kind(uri: &str) -> &'static str {
+    let lower = uri.to_ascii_lowercase();
+    if lower.ends_with("_albedo.png") {
+        "albedo"
+    } else if lower.ends_with("_mr.png") {
+        "metallic_roughness"
+    } else if lower.ends_with("_normal.png") {
+        "normal"
+    } else if lower.ends_with("_ao.png") {
+        "ao"
+    } else if lower.ends_with("_curvature.png") {
+        "curvature"
+    } else {
+        "texture"
+    }
+}
+
+fn build_embedded_textures(embedded_textures: &BTreeMap<String, Vec<u8>>) -> Vec<Value> {
+    embedded_textures
+        .iter()
+        .map(|(uri, png_bytes)| {
+            let encoded = BASE64_STANDARD.encode(png_bytes);
+            json!({
+                "uri": uri,
+                "kind": infer_texture_kind(uri),
+                "byte_length": png_bytes.len(),
+                "data_url": format!("data:image/png;base64,{encoded}"),
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn session_asset_counts(session: &crate::Session) -> SessionAssetCounts {
     let is_ordinary = session.session_mode() == "ordinary";
     let cur_rev = session.document.revision();
     let lod_count = if is_ordinary {
@@ -427,7 +568,27 @@ pub(crate) fn session_asset_counts(session: &crate::Session) -> (usize, usize, u
         0
     };
     let material_count = session.materials.len();
-    (lod_count, collider_count, material_count)
+    let (skin_bone_count, skin_clip_count) = if is_ordinary {
+        session
+            .character_skin
+            .as_ref()
+            .map_or((0, 0), |def| (def.bones.len(), def.clips.len()))
+    } else {
+        (0, 0)
+    };
+    let embedded_texture_count = if is_ordinary {
+        session.embedded_textures.len()
+    } else {
+        0
+    };
+    SessionAssetCounts {
+        lod_count,
+        collider_count,
+        material_count,
+        skin_bone_count,
+        skin_clip_count,
+        embedded_texture_count,
+    }
 }
 
 pub(crate) fn build_session_snapshot_json(
@@ -442,6 +603,17 @@ pub(crate) fn build_session_snapshot_json(
     let (face_roles, roles) = build_roles(session, mesh);
     let lods = build_lods(session)?;
     let colliders = build_colliders(session);
+    let is_ordinary = session.session_mode() == "ordinary";
+    let skeleton = if is_ordinary {
+        build_skeleton(session.character_skin.as_ref())
+    } else {
+        None
+    };
+    let embedded_textures = if is_ordinary && !session.embedded_textures.is_empty() {
+        build_embedded_textures(&session.embedded_textures)
+    } else {
+        Vec::new()
+    };
 
     if let Some(obj) = snapshot.as_object_mut() {
         obj.insert("bounds".to_owned(), bounds);
@@ -450,6 +622,15 @@ pub(crate) fn build_session_snapshot_json(
         obj.insert("roles".to_owned(), Value::Array(roles));
         obj.insert("lods".to_owned(), Value::Array(lods));
         obj.insert("colliders".to_owned(), Value::Array(colliders));
+        if let Some(skel) = skeleton {
+            obj.insert("skeleton".to_owned(), skel);
+        }
+        if !embedded_textures.is_empty() {
+            obj.insert(
+                "embedded_textures".to_owned(),
+                Value::Array(embedded_textures),
+            );
+        }
     }
     Ok(serde_json::to_string(&snapshot)?)
 }
@@ -470,6 +651,9 @@ impl LiveServer {
             lod_count: 0,
             collider_count: 0,
             material_count: 0,
+            skin_bone_count: 0,
+            skin_clip_count: 0,
+            embedded_texture_count: 0,
             snapshot_json: init_snapshot.clone(),
         });
         let state = Arc::new((
@@ -482,6 +666,9 @@ impl LiveServer {
                 lod_count: 0,
                 collider_count: 0,
                 material_count: 0,
+                skin_bone_count: 0,
+                skin_clip_count: 0,
+                embedded_texture_count: 0,
                 snapshot_json: init_snapshot,
                 history,
             }),
@@ -518,6 +705,9 @@ impl LiveServer {
         guard.lod_count = meta.lod_count;
         guard.collider_count = meta.collider_count;
         guard.material_count = meta.material_count;
+        guard.skin_bone_count = meta.skin_bone_count;
+        guard.skin_clip_count = meta.skin_clip_count;
+        guard.embedded_texture_count = meta.embedded_texture_count;
         guard.snapshot_json = snapshot_json.clone();
         guard.history.clear();
         guard.history.push_back(RevisionRecord {
@@ -528,6 +718,9 @@ impl LiveServer {
             lod_count: meta.lod_count,
             collider_count: meta.collider_count,
             material_count: meta.material_count,
+            skin_bone_count: meta.skin_bone_count,
+            skin_clip_count: meta.skin_clip_count,
+            embedded_texture_count: meta.embedded_texture_count,
             snapshot_json,
         });
     }
@@ -545,6 +738,9 @@ impl LiveServer {
             guard.lod_count = meta.lod_count;
             guard.collider_count = meta.collider_count;
             guard.material_count = meta.material_count;
+            guard.skin_bone_count = meta.skin_bone_count;
+            guard.skin_clip_count = meta.skin_clip_count;
+            guard.embedded_texture_count = meta.embedded_texture_count;
             guard.snapshot_json = snapshot_json.clone();
             guard.history.push_back(RevisionRecord {
                 seq,
@@ -554,6 +750,9 @@ impl LiveServer {
                 lod_count: meta.lod_count,
                 collider_count: meta.collider_count,
                 material_count: meta.material_count,
+                skin_bone_count: meta.skin_bone_count,
+                skin_clip_count: meta.skin_clip_count,
+                embedded_texture_count: meta.embedded_texture_count,
                 snapshot_json,
             });
             while guard.history.len() > MAX_HISTORY_ENTRIES {
@@ -654,6 +853,9 @@ fn format_revision_event(state: &LiveState) -> String {
         "lod_count": state.lod_count,
         "collider_count": state.collider_count,
         "material_count": state.material_count,
+        "skin_bone_count": state.skin_bone_count,
+        "skin_clip_count": state.skin_clip_count,
+        "embedded_texture_count": state.embedded_texture_count,
     });
     let data = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_owned());
     format!("event: revision\ndata: {data}\n\n")
@@ -672,6 +874,9 @@ fn format_revisions_json(state: &LiveState) -> String {
                 "lod_count": rec.lod_count,
                 "collider_count": rec.collider_count,
                 "material_count": rec.material_count,
+                "skin_bone_count": rec.skin_bone_count,
+                "skin_clip_count": rec.skin_clip_count,
+                "embedded_texture_count": rec.embedded_texture_count,
             })
         })
         .collect::<Vec<_>>();
@@ -881,5 +1086,107 @@ fn handle_connection(
                 b"Not Found",
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_skeleton_computes_world_heads_tails_and_clips() {
+        let def = character_skin::Definition {
+            version: 1,
+            binding: character_skin::Binding {
+                source_revision: 1,
+                vertex_count: 1,
+                topology_fingerprint: "topo".to_owned(),
+                rest_fingerprint: "rest".to_owned(),
+            },
+            bones: vec![
+                character_skin::Bone {
+                    name: "root".to_owned(),
+                    parent: None,
+                    rest_local: Frame {
+                        translation: [0.0, 0.0, 1.0],
+                        ..Frame::default()
+                    },
+                },
+                character_skin::Bone {
+                    name: "child_l".to_owned(),
+                    parent: Some(0),
+                    rest_local: Frame {
+                        translation: [-1.0, 0.0, 1.0],
+                        ..Frame::default()
+                    },
+                },
+                character_skin::Bone {
+                    name: "child_r".to_owned(),
+                    parent: Some(0),
+                    rest_local: Frame {
+                        translation: [1.0, 0.0, 1.0],
+                        ..Frame::default()
+                    },
+                },
+            ],
+            weights: Vec::new(),
+            morph_targets: Vec::new(),
+            clips: vec![character_skin::Clip {
+                name: "sway".to_owned(),
+                keys: Vec::new(),
+            }],
+        };
+
+        let skel = build_skeleton(Some(&def)).expect("expected skeleton JSON");
+        assert_eq!(skel["bone_count"], json!(3));
+        assert_eq!(skel["clips"], json!(["sway"]));
+        let bones = skel["bones"].as_array().expect("bones array");
+        assert_eq!(bones.len(), 3);
+        assert_eq!(bones[0]["index"], json!(0));
+        assert_eq!(bones[0]["name"], json!("root"));
+        assert_eq!(bones[0]["parent"], Value::Null);
+        let assert_vec3 = |val: &Value, expected: [f64; 3]| {
+            let arr = val.as_array().expect("expected 3-element array");
+            assert_eq!(arr.len(), 3);
+            for (actual, exp) in arr.iter().zip(expected) {
+                let v = actual.as_f64().expect("numeric coordinate");
+                assert!((v - exp).abs() < 1e-5, "expected {exp}, got {v}");
+            }
+        };
+        assert_vec3(&bones[0]["head"], [0.0, 0.0, 1.0]);
+        assert_vec3(&bones[0]["tail"], [0.0, 0.0, 2.0]);
+        assert_vec3(&bones[1]["head"], [-1.0, 0.0, 2.0]);
+        assert_vec3(&bones[1]["tail"], [-1.35, 0.0, 2.35]);
+        assert_vec3(&bones[2]["head"], [1.0, 0.0, 2.0]);
+        assert_vec3(&bones[2]["tail"], [1.35, 0.0, 2.35]);
+    }
+
+    #[test]
+    fn build_embedded_textures_infers_kinds_and_encodes_base64() {
+        let mut textures = BTreeMap::new();
+        textures.insert("hull_albedo.png".to_owned(), vec![137, 80, 78, 71]);
+        textures.insert("hull_mr.png".to_owned(), vec![1, 2, 3]);
+        textures.insert("hull_normal.png".to_owned(), vec![4, 5]);
+        textures.insert("baked_ao.png".to_owned(), vec![6]);
+        textures.insert("baked_curvature.png".to_owned(), vec![7, 8]);
+        textures.insert("custom.png".to_owned(), vec![9]);
+
+        let list = build_embedded_textures(&textures);
+        assert_eq!(list.len(), 6);
+        let by_uri: BTreeMap<&str, &Value> = list
+            .iter()
+            .map(|entry| (entry["uri"].as_str().unwrap(), entry))
+            .collect();
+        assert_eq!(by_uri["hull_albedo.png"]["kind"], json!("albedo"));
+        assert_eq!(by_uri["hull_albedo.png"]["byte_length"], json!(4));
+        assert_eq!(
+            by_uri["hull_albedo.png"]["data_url"],
+            json!("data:image/png;base64,iVBORw==")
+        );
+        assert_eq!(by_uri["hull_mr.png"]["kind"], json!("metallic_roughness"));
+        assert_eq!(by_uri["hull_normal.png"]["kind"], json!("normal"));
+        assert_eq!(by_uri["baked_ao.png"]["kind"], json!("ao"));
+        assert_eq!(by_uri["baked_curvature.png"]["kind"], json!("curvature"));
+        assert_eq!(by_uri["custom.png"]["kind"], json!("texture"));
     }
 }

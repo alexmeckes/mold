@@ -1444,3 +1444,75 @@ fn synthesize_procedural_pbr_materials_and_embed_in_glb() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn import_3mf_roundtrip_single_and_assembly() -> Result<()> {
+    let bracket = Model::box_solid([3.0, 2.0, 1.5])?.chamfer_outer_caps(0.15)?;
+    let (expected_lo, expected_hi) = bracket.bounds().expect("bracket must have bounds");
+
+    let bytes = bracket.to_3mf_bytes("bracket", ThreeMfUnit::Millimeter)?;
+    let imported = Model::from_3mf_bytes(&bytes, ImportOptions::default())?;
+
+    assert_eq!(imported.self_intersections()?, 0);
+    let (lo, hi) = imported
+        .bounds()
+        .expect("imported 3MF bracket must have bounds");
+    for axis in 0..3 {
+        assert!(
+            (lo[axis] - expected_lo[axis]).abs() < 1e-3,
+            "bracket min[{axis}] = {}, expected {}",
+            lo[axis],
+            expected_lo[axis]
+        );
+        assert!(
+            (hi[axis] - expected_hi[axis]).abs() < 1e-3,
+            "bracket max[{axis}] = {}, expected {}",
+            hi[axis],
+            expected_hi[axis]
+        );
+    }
+
+    let faces_before = imported.mesh().faces.len();
+    let subdivided = imported.subdivide(1)?;
+    assert!(subdivided.mesh().faces.len() > faces_before);
+    assert_eq!(subdivided.self_intersections()?, 0);
+    assert!(subdivided.signed_volume()? > 0.0);
+
+    // Multi-part Assembly: base + lid placed above with gap = 0.2.
+    let base = Model::box_solid([4.0, 3.0, 1.0])?;
+    let lid = Model::box_solid([3.0, 2.0, 0.6])?;
+    let mut assembly = Assembly::new();
+    assembly
+        .add_part("base", &base)?
+        .add_part("lid", &lid)?
+        .place("base", "base", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0])?
+        .place_above("lid", "lid", "base", 0.2)?;
+
+    let asm_3mf = assembly.to_3mf_bytes(ThreeMfUnit::Millimeter)?;
+    let asm_imported = Model::from_3mf_bytes(&asm_3mf, ImportOptions::default())?;
+    assert_eq!(asm_imported.self_intersections()?, 0);
+
+    // base spans [-2, 2] x [-1.5, 1.5] x [-0.5, 0.5];
+    // lid sits at z in [0.7, 1.3] -> combined z in [-0.5, 1.3].
+    let (asm_lo, asm_hi) = asm_imported
+        .bounds()
+        .expect("imported 3MF assembly must have bounds");
+    let expected_asm_lo = [-2.0_f32, -1.5, -0.5];
+    let expected_asm_hi = [2.0_f32, 1.5, 1.3];
+    for axis in 0..3 {
+        assert!(
+            (asm_lo[axis] - expected_asm_lo[axis]).abs() < 1e-3,
+            "assembly min[{axis}] = {}, expected {}",
+            asm_lo[axis],
+            expected_asm_lo[axis]
+        );
+        assert!(
+            (asm_hi[axis] - expected_asm_hi[axis]).abs() < 1e-3,
+            "assembly max[{axis}] = {}, expected {}",
+            asm_hi[axis],
+            expected_asm_hi[axis]
+        );
+    }
+
+    Ok(())
+}

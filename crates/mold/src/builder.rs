@@ -37,8 +37,8 @@ use mesh_model::{
         uv::{inspect_smart_uv_report, smart_unwrap_and_pack},
     },
     import::{
-        ImportOptions, ImportReport, RepairOptions, RepairStats, import_glb, import_obj,
-        import_stl, repair_mesh,
+        ImportOptions, ImportReport, RepairOptions, RepairStats, import_3mf, import_glb,
+        import_obj, import_stl, repair_mesh,
     },
     leaf_blade::LeafBladeParams,
     plant_rosette::PlantRosetteParams,
@@ -497,6 +497,19 @@ impl Model {
     pub fn from_glb_file(path: impl AsRef<Path>, options: ImportOptions) -> Result<Self> {
         let bytes = std::fs::read(path.as_ref())?;
         Self::from_glb_bytes(&bytes, options)
+    }
+
+    /// Import a 3MF (`.3mf`) OPC/PKZIP archive into a validated [`Model`], preserving base
+    /// materials and applying `<build>` item transforms.
+    pub fn from_3mf_bytes(bytes: &[u8], options: ImportOptions) -> Result<Self> {
+        let report = import_3mf(bytes, &options)?;
+        Self::from_import_report(report)
+    }
+
+    /// Read and import a 3MF (`.3mf`) file from disk into a validated [`Model`].
+    pub fn from_3mf_file(path: impl AsRef<Path>, options: ImportOptions) -> Result<Self> {
+        let bytes = std::fs::read(path.as_ref())?;
+        Self::from_3mf_bytes(&bytes, options)
     }
 
     /// Repair mesh defects (vertex welding, degenerate/duplicate face cleanup, consistent outward

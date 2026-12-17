@@ -247,6 +247,8 @@ struct LiveFingerprint {
     material_count: usize,
     lod_count: usize,
     collider_count: usize,
+    skin_bone_count: usize,
+    skin_clip_count: usize,
     embedded_texture_count: usize,
     asset_signature: u64,
 }
@@ -351,12 +353,50 @@ fn compute_live_fingerprint(session: &Session) -> LiveFingerprint {
         }
     }
 
+    fnv1a_update(&mut hash, b"|skin|");
+    let (skin_bone_count, skin_clip_count) = if let Some(skin) = &session.character_skin {
+        fnv1a_update(&mut hash, &[1]);
+        fnv1a_update(&mut hash, &skin.binding.source_revision.to_le_bytes());
+        fnv1a_update(&mut hash, &(skin.bones.len() as u64).to_le_bytes());
+        for bone in &skin.bones {
+            fnv1a_update(&mut hash, &(bone.name.len() as u64).to_le_bytes());
+            fnv1a_update(&mut hash, bone.name.as_bytes());
+            match bone.parent {
+                Some(p) => {
+                    fnv1a_update(&mut hash, &[1]);
+                    fnv1a_update(&mut hash, &p.to_le_bytes());
+                }
+                None => fnv1a_update(&mut hash, &[0]),
+            }
+            for t in bone.rest_local.translation {
+                fnv1a_update(&mut hash, &t.to_bits().to_le_bytes());
+            }
+            for row in bone.rest_local.rotation {
+                for v in row {
+                    fnv1a_update(&mut hash, &v.to_bits().to_le_bytes());
+                }
+            }
+        }
+        fnv1a_update(&mut hash, &(skin.clips.len() as u64).to_le_bytes());
+        for clip in &skin.clips {
+            fnv1a_update(&mut hash, &(clip.name.len() as u64).to_le_bytes());
+            fnv1a_update(&mut hash, clip.name.as_bytes());
+            fnv1a_update(&mut hash, &(clip.keys.len() as u64).to_le_bytes());
+        }
+        (skin.bones.len(), skin.clips.len())
+    } else {
+        fnv1a_update(&mut hash, &[0]);
+        (0, 0)
+    };
+
     LiveFingerprint {
         document_id: session.active_document_id(),
         revision: session.active_revision(),
         material_count: session.materials.len(),
         lod_count: session.lods.len(),
         collider_count: session.colliders.len(),
+        skin_bone_count,
+        skin_clip_count,
         embedded_texture_count: session.embedded_textures.len(),
         asset_signature: hash,
     }
@@ -391,6 +431,9 @@ impl McpServer {
                         lod_count: 0,
                         collider_count: 0,
                         material_count: 0,
+                        skin_bone_count: 0,
+                        skin_clip_count: 0,
+                        embedded_texture_count: 0,
                     },
                 );
                 eprintln!("mold mcp live viewport listening on {}", server.url());
@@ -473,8 +516,7 @@ impl McpServer {
         if let Some(live_server) = &self.live_server {
             let (doc_id, rev) = (&rev_key.0, rev_key.1);
             let backend = self.session.backend.backend_name();
-            let (lod_count, collider_count, material_count) =
-                live_server::session_asset_counts(&self.session);
+            let counts = live_server::session_asset_counts(&self.session);
             let snapshot_result = match mesh_opt.as_ref() {
                 Some(mesh) => live_server::build_session_snapshot_json(
                     &self.session,
@@ -491,9 +533,12 @@ impl McpServer {
                             revision: rev,
                             vertices: mesh.vertices.len(),
                             faces: mesh.faces.len(),
-                            lod_count,
-                            collider_count,
-                            material_count,
+                            lod_count: counts.lod_count,
+                            collider_count: counts.collider_count,
+                            material_count: counts.material_count,
+                            skin_bone_count: counts.skin_bone_count,
+                            skin_clip_count: counts.skin_clip_count,
+                            embedded_texture_count: counts.embedded_texture_count,
                         },
                     )
                 }),
@@ -514,9 +559,12 @@ impl McpServer {
                                 revision: rev,
                                 vertices: 0,
                                 faces: 0,
-                                lod_count,
-                                collider_count,
-                                material_count,
+                                lod_count: counts.lod_count,
+                                collider_count: counts.collider_count,
+                                material_count: counts.material_count,
+                                skin_bone_count: counts.skin_bone_count,
+                                skin_clip_count: counts.skin_clip_count,
+                                embedded_texture_count: counts.embedded_texture_count,
                             },
                         )
                     })
@@ -573,7 +621,7 @@ impl McpServer {
                     "version": env!("CARGO_PKG_VERSION")
                 });
                 let mut instructions = String::from(
-                    "Mold — stateful 3D exact geometry modeling kernel. Start with build_primitive, sketch_extrude, build_architecture, build_foliage, build_terrain, or import_mesh (OBJ/STL/GLB), repair imported or open meshes with repair_mesh, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth, revolve_profile, loft_sections, sweep_profile, shell_solid, plane_cut, deform_mesh, sculpt_stroke, sculpt_noise, reshape_arap), prepare game-ready assets (assign_material, synthesize_material, set_auto_smooth, unwrap_and_pack_uvs, bake_pbr_maps, generate_lods, build_collision_hull), auto-rig, weight-smooth, animate, pose-verify, and export skinned GLBs with rig_and_skin, combine and verify multi-part builds with assemble_parts, compose instanced multi-asset scenes with terrain grounding, exclusion zones, procedural Poisson-disk scattering, and instanced GLB export via build_scene, visually verify with render_preview or explore_variants, publish staged edits with commit_edit, and export OBJ, GLB, STL (binary/ASCII), or 3MF via export_mesh.",
+                    "Mold — stateful 3D exact geometry modeling kernel. Start with build_primitive, sketch_extrude, build_architecture, build_foliage, build_terrain, or import_mesh (OBJ/STL/3MF/GLB), repair imported or open meshes with repair_mesh, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth, revolve_profile, loft_sections, sweep_profile, shell_solid, plane_cut, deform_mesh, sculpt_stroke, sculpt_noise, reshape_arap), prepare game-ready assets (assign_material, synthesize_material, set_auto_smooth, unwrap_and_pack_uvs, bake_pbr_maps, generate_lods, build_collision_hull), auto-rig, weight-smooth, animate, pose-verify, and export skinned GLBs with rig_and_skin, combine and verify multi-part builds with assemble_parts, compose instanced multi-asset scenes with terrain grounding, exclusion zones, procedural Poisson-disk scattering, and instanced GLB export via build_scene, visually verify with render_preview or explore_variants, publish staged edits with commit_edit, and export OBJ, GLB, STL (binary/ASCII), or 3MF via export_mesh.",
                 );
                 if let Some(url) = self.live_url() {
                     server_info["live_url"] = json!(url);
