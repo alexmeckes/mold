@@ -36,6 +36,12 @@ pub struct Material {
     pub metallic_roughness_texture: Option<TextureReference>,
     #[serde(default)]
     pub normal_texture: Option<TextureReference>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub emissive_factor: [f32; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_scale: Option<f32>,
 }
 fn default_cutoff() -> f32 {
     0.5
@@ -52,8 +58,29 @@ impl Default for Material {
             base_color_texture: None,
             metallic_roughness_texture: None,
             normal_texture: None,
+            name: None,
+            emissive_factor: [0.; 3],
+            normal_scale: None,
         }
     }
+}
+
+pub struct BundleLod<'a> {
+    pub level: usize,
+    pub mesh: &'a PolyMesh,
+}
+
+pub struct BundleCollider<'a> {
+    pub name: &'a str,
+    pub kind: &'a str,
+    pub mesh: &'a PolyMesh,
+}
+
+pub struct AssetBundle<'a> {
+    pub asset_name: &'a str,
+    pub lod0: &'a PolyMesh,
+    pub lods: &'a [BundleLod<'a>],
+    pub colliders: &'a [BundleCollider<'a>],
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -337,8 +364,338 @@ pub(crate) fn validate_options(m: &PolyMesh, options: &Options) -> Result<(), Mo
         {
             return Err(invalid("PBR factors must be in 0..1"));
         }
+        if mat
+            .emissive_factor
+            .iter()
+            .any(|x| !x.is_finite() || !(0.0..=1.).contains(x))
+        {
+            return Err(invalid("emissive_factor must be finite in 0..1"));
+        }
+        if mat.normal_scale.is_some_and(|s| !s.is_finite() || s < 0.0) {
+            return Err(invalid("normal_scale must be finite and nonnegative"));
+        }
+        if mat
+            .name
+            .as_deref()
+            .is_some_and(|n| n.is_empty() || n.len() > 256 || n.chars().any(char::is_control))
+        {
+            return Err(invalid("material name must be nonempty and bounded"));
+        }
     }
     Ok(())
+}
+fn push_index_accessor(
+    views: &mut Vec<Value>,
+    accessors: &mut Vec<Value>,
+    byte_offset: usize,
+    byte_length: usize,
+    count: usize,
+) -> usize {
+    let view = views.len();
+    views.push(json!({
+        "buffer": 0,
+        "byteOffset": byte_offset,
+        "byteLength": byte_length,
+        "target": 34963
+    }));
+    let id = accessors.len();
+    accessors.push(json!({
+        "bufferView": view,
+        "componentType": 5125,
+        "count": count,
+        "type": "SCALAR"
+    }));
+    id
+}
+#[allow(clippy::too_many_arguments)]
+fn build_material_json<'a>(
+    material_id: u32,
+    mat: &Material,
+    has_transparent_vertex_color: bool,
+    embedded: &'a EmbeddedTextures,
+    data: &mut Vec<u8>,
+    views: &mut Vec<Value>,
+    images: &mut Vec<Value>,
+    textures: &mut Vec<Value>,
+    embedded_images: &mut Vec<(&'a [u8], usize)>,
+) -> Value {
+    let fallback_name = format!("material_{material_id}");
+    let mat_name = mat.name.as_deref().unwrap_or(&fallback_name);
+    let alpha_mode = mat.alpha_mode.clone().unwrap_or_else(|| {
+        if mat.base_color[3] < 1. || has_transparent_vertex_color {
+            AlphaMode::Blend
+        } else {
+            AlphaMode::Opaque
+        }
+    });
+    let mut value = json!({
+        "name": mat_name,
+        "pbrMetallicRoughness": {
+            "baseColorFactor": mat.base_color,
+            "metallicFactor": mat.metallic,
+            "roughnessFactor": mat.roughness
+        },
+        "doubleSided": mat.double_sided,
+        "alphaMode": alpha_mode
+    });
+    if mat.alpha_mode == Some(AlphaMode::Mask) {
+        value["alphaCutoff"] = json!(mat.alpha_cutoff);
+    }
+    if mat.emissive_factor.iter().any(|&c| c > 0.0) {
+        value["emissiveFactor"] = json!(mat.emissive_factor);
+    }
+    for (texture, name, pbr) in [
+        (&mat.base_color_texture, "baseColorTexture", true),
+        (
+            &mat.metallic_roughness_texture,
+            "metallicRoughnessTexture",
+            true,
+        ),
+        (&mat.normal_texture, "normalTexture", false),
+    ] {
+        if let Some(texture) = texture {
+            let image_index = if let Some(bytes) = embedded.get(&texture.uri) {
+                if let Some((_, index)) = embedded_images
+                    .iter()
+                    .find(|(prior, _)| *prior == bytes.as_slice())
+                {
+                    *index
+                } else {
+                    while !data.len().is_multiple_of(4) {
+                        data.push(0);
+                    }
+                    let view = views.len();
+                    views.push(
+                        json!({"buffer": 0, "byteOffset": data.len(), "byteLength": bytes.len()}),
+                    );
+                    data.extend_from_slice(bytes);
+                    while !data.len().is_multiple_of(4) {
+                        data.push(0);
+                    }
+                    let index = images.len();
+                    images.push(json!({"bufferView": view, "mimeType": "image/png"}));
+                    embedded_images.push((bytes, index));
+                    index
+                }
+            } else {
+                let index = images.len();
+                images.push(json!({"uri": texture.uri}));
+                index
+            };
+            let index = textures.len();
+            textures.push(json!({"source": image_index}));
+            let mut info = json!({"index": index, "texCoord": texture.tex_coord});
+            if !pbr
+                && name == "normalTexture"
+                && let Some(scale) = mat.normal_scale
+            {
+                info["scale"] = json!(scale);
+            }
+            if pbr {
+                value["pbrMetallicRoughness"][name] = info;
+            } else {
+                value[name] = info;
+            }
+        }
+    }
+    value
+}
+fn pack_glb_container(root: &Value, mut data: Vec<u8>) -> Result<Vec<u8>, ModelError> {
+    let mut json = serde_json::to_vec(root).map_err(|e| invalid(e.to_string()))?;
+    while !json.len().is_multiple_of(4) {
+        json.push(b' ');
+    }
+    while !data.len().is_multiple_of(4) {
+        data.push(0);
+    }
+    let size = 12 + 8 + json.len() + 8 + data.len();
+    let size = u32::try_from(size).map_err(|_| unsupported("GLB exceeds u32 length"))?;
+    let mut out = Vec::with_capacity(size as usize);
+    out.extend(b"glTF");
+    out.extend(2u32.to_le_bytes());
+    out.extend(size.to_le_bytes());
+    out.extend((json.len() as u32).to_le_bytes());
+    out.extend(0x4e4f534au32.to_le_bytes());
+    out.extend(json);
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend(0x004e4942u32.to_le_bytes());
+    out.extend(data);
+    Ok(out)
+}
+#[allow(clippy::too_many_arguments)]
+fn write_visual_primitive(
+    m: &PolyMesh,
+    options: &Options,
+    normals: &[[[f32; 3]; 3]],
+    tris: Vec<ExportTriangle>,
+    tangents: &[[[f32; 4]; 3]],
+    mikk_compatible: bool,
+    mat_index: usize,
+    has_uv1: bool,
+    has_colors: bool,
+    data: &mut Vec<u8>,
+    views: &mut Vec<Value>,
+    accessors: &mut Vec<Value>,
+) -> Result<Value, ModelError> {
+    while !data.len().is_multiple_of(4) {
+        data.push(0);
+    }
+    let corner_count = tris.len() * 3;
+    let pos_len = corner_count * 12;
+    let norm_len = corner_count * 12;
+    let uv0_len = corner_count * 8;
+    let tan_len = corner_count * 16;
+    let uv1_len = if has_uv1 { corner_count * 8 } else { 0 };
+    let col_len = if has_colors { corner_count * 16 } else { 0 };
+    let base_offset = data.len();
+    data.resize(
+        base_offset + pos_len + norm_len + uv0_len + tan_len + uv1_len + col_len,
+        0,
+    );
+    let (pos_bytes, rest) = data[base_offset..].split_at_mut(pos_len);
+    let (norm_bytes, rest) = rest.split_at_mut(norm_len);
+    let (uv0_bytes, rest) = rest.split_at_mut(uv0_len);
+    let (tan_bytes, rest) = rest.split_at_mut(tan_len);
+    let (uv1_bytes, col_bytes) = rest.split_at_mut(uv1_len);
+    let mut pos_min = [f32::INFINITY; 3];
+    let mut pos_max = [f32::NEG_INFINITY; 3];
+    let mut c_idx = 0usize;
+    for (local_ti, (id, tri, ti)) in tris.into_iter().enumerate() {
+        let f = &m.faces[&id];
+        let face_uv1 = if has_uv1 {
+            m.game_attributes.uv1.get(&id)
+        } else {
+            None
+        };
+        let face_colors = if has_colors {
+            m.game_attributes.colors.get(&id)
+        } else {
+            None
+        };
+        for (k, corner) in tri.into_iter().enumerate() {
+            let raw_p = m.vertices[&f.vertices[corner]];
+            let p = [
+                raw_p[0] - options.pivot[0],
+                raw_p[1] - options.pivot[1],
+                raw_p[2] - options.pivot[2],
+            ];
+            if !p[0].is_finite() || !p[1].is_finite() || !p[2].is_finite() {
+                return Err(invalid("pivot-relative position overflow"));
+            }
+            for j in 0..3 {
+                pos_min[j] = pos_min[j].min(p[j]);
+                pos_max[j] = pos_max[j].max(p[j]);
+            }
+            let o12 = c_idx * 12;
+            pos_bytes[o12..o12 + 4].copy_from_slice(&p[0].to_le_bytes());
+            pos_bytes[o12 + 4..o12 + 8].copy_from_slice(&p[1].to_le_bytes());
+            pos_bytes[o12 + 8..o12 + 12].copy_from_slice(&p[2].to_le_bytes());
+
+            let n = normals[ti][k];
+            norm_bytes[o12..o12 + 4].copy_from_slice(&n[0].to_le_bytes());
+            norm_bytes[o12 + 4..o12 + 8].copy_from_slice(&n[1].to_le_bytes());
+            norm_bytes[o12 + 8..o12 + 12].copy_from_slice(&n[2].to_le_bytes());
+
+            let uv = f.corner_uvs[corner];
+            let o8 = c_idx * 8;
+            uv0_bytes[o8..o8 + 4].copy_from_slice(&uv[0].to_le_bytes());
+            uv0_bytes[o8 + 4..o8 + 8].copy_from_slice(&uv[1].to_le_bytes());
+
+            let t = tangents[local_ti][k];
+            let o16 = c_idx * 16;
+            tan_bytes[o16..o16 + 4].copy_from_slice(&t[0].to_le_bytes());
+            tan_bytes[o16 + 4..o16 + 8].copy_from_slice(&t[1].to_le_bytes());
+            tan_bytes[o16 + 8..o16 + 12].copy_from_slice(&t[2].to_le_bytes());
+            tan_bytes[o16 + 12..o16 + 16].copy_from_slice(&t[3].to_le_bytes());
+
+            if has_uv1 {
+                let u1 = face_uv1.map_or([0.; 2], |v| v[corner]);
+                uv1_bytes[o8..o8 + 4].copy_from_slice(&u1[0].to_le_bytes());
+                uv1_bytes[o8 + 4..o8 + 8].copy_from_slice(&u1[1].to_le_bytes());
+            }
+            if has_colors {
+                let col = face_colors.map_or([1.; 4], |v| v[corner]);
+                col_bytes[o16..o16 + 4].copy_from_slice(&col[0].to_le_bytes());
+                col_bytes[o16 + 4..o16 + 8].copy_from_slice(&col[1].to_le_bytes());
+                col_bytes[o16 + 8..o16 + 12].copy_from_slice(&col[2].to_le_bytes());
+                col_bytes[o16 + 12..o16 + 16].copy_from_slice(&col[3].to_le_bytes());
+            }
+            c_idx += 1;
+        }
+    }
+    let mut attributes = json!({});
+    let mut cursor = base_offset;
+    attributes["POSITION"] = json!(push_accessor(
+        views,
+        accessors,
+        cursor,
+        pos_len,
+        corner_count,
+        "VEC3",
+        Some((pos_min, pos_max)),
+    ));
+    cursor += pos_len;
+    attributes["NORMAL"] = json!(push_accessor(
+        views,
+        accessors,
+        cursor,
+        norm_len,
+        corner_count,
+        "VEC3",
+        None,
+    ));
+    cursor += norm_len;
+    attributes["TEXCOORD_0"] = json!(push_accessor(
+        views,
+        accessors,
+        cursor,
+        uv0_len,
+        corner_count,
+        "VEC2",
+        None,
+    ));
+    cursor += uv0_len;
+    attributes["TANGENT"] = json!(push_accessor(
+        views,
+        accessors,
+        cursor,
+        tan_len,
+        corner_count,
+        "VEC4",
+        None,
+    ));
+    cursor += tan_len;
+    if has_uv1 {
+        attributes["TEXCOORD_1"] = json!(push_accessor(
+            views,
+            accessors,
+            cursor,
+            uv1_len,
+            corner_count,
+            "VEC2",
+            None,
+        ));
+        cursor += uv1_len;
+    }
+    if has_colors {
+        attributes["COLOR_0"] = json!(push_accessor(
+            views,
+            accessors,
+            cursor,
+            col_len,
+            corner_count,
+            "VEC4",
+            None,
+        ));
+    }
+    Ok(json!({
+        "attributes": attributes,
+        "material": mat_index,
+        "mode": 4,
+        "extras": {
+            "geometryTangentSpace": if mikk_compatible { "MIKKTSPACE" } else { "ORTHOGONAL_FALLBACK" }
+        }
+    }))
 }
 fn glb_encoded(
     m: &PolyMesh,
@@ -376,100 +733,266 @@ fn glb_encoded(
         let (tangents, mikk_compatible) =
             material_tangent_frames(m, &normals, &tris, mat.normal_texture.is_some())?;
         let mat_index = materials.len();
-        let mut value = json!({"name":format!("material_{material}"),"pbrMetallicRoughness":{"baseColorFactor":mat.base_color,"metallicFactor":mat.metallic,"roughnessFactor":mat.roughness},"doubleSided":mat.double_sided,"alphaMode":mat.alpha_mode.clone().unwrap_or_else(|| if mat.base_color[3]<1. || (has_colors && m.faces.iter().any(|(id,f)| f.material==material && m.game_attributes.colors.get(id).is_some_and(|c|c.iter().any(|v|v[3]<1.)))) { AlphaMode::Blend } else { AlphaMode::Opaque })});
-        if mat.alpha_mode == Some(AlphaMode::Mask) {
-            value["alphaCutoff"] = json!(mat.alpha_cutoff);
-        }
-        for (texture, name, pbr) in [
-            (&mat.base_color_texture, "baseColorTexture", true),
-            (
-                &mat.metallic_roughness_texture,
-                "metallicRoughnessTexture",
-                true,
-            ),
-            (&mat.normal_texture, "normalTexture", false),
-        ] {
-            if let Some(texture) = texture {
-                let image_index = if let Some(bytes) = embedded.get(&texture.uri) {
-                    if let Some((_, index)) = embedded_images
-                        .iter()
-                        .find(|(prior, _)| *prior == bytes.as_slice())
-                    {
-                        *index
-                    } else {
-                        while data.len() % 4 != 0 {
-                            data.push(0);
-                        }
-                        let view = views.len();
-                        views.push(
-                            json!({"buffer":0,"byteOffset":data.len(),"byteLength":bytes.len()}),
-                        );
-                        data.extend_from_slice(bytes);
-                        while data.len() % 4 != 0 {
-                            data.push(0);
-                        }
-                        let index = images.len();
-                        images.push(json!({"bufferView":view,"mimeType":"image/png"}));
-                        embedded_images.push((bytes, index));
-                        index
-                    }
-                } else {
-                    let index = images.len();
-                    images.push(json!({"uri":texture.uri}));
-                    index
-                };
-                let index = textures.len();
-                textures.push(json!({"source":image_index}));
-                let info = json!({"index":index,"texCoord":texture.tex_coord});
-                if pbr {
-                    value["pbrMetallicRoughness"][name] = info;
-                } else {
-                    value[name] = info;
-                }
-            }
-        }
+        let has_transparent_vertex_color = has_colors
+            && m.faces.iter().any(|(id, f)| {
+                f.material == material
+                    && m.game_attributes
+                        .colors
+                        .get(id)
+                        .is_some_and(|c| c.iter().any(|v| v[3] < 1.))
+            });
+        let value = build_material_json(
+            material,
+            &mat,
+            has_transparent_vertex_color,
+            embedded,
+            &mut data,
+            &mut views,
+            &mut images,
+            &mut textures,
+            &mut embedded_images,
+        );
         materials.push(value);
-        let corner_count = tris.len() * 3;
+        primitives.push(write_visual_primitive(
+            m,
+            options,
+            &normals,
+            tris,
+            &tangents,
+            mikk_compatible,
+            mat_index,
+            has_uv1,
+            has_colors,
+            &mut data,
+            &mut views,
+            &mut accessors,
+        )?);
+    }
+    let mut root = json!({
+        "asset": {"version": "2.0", "generator": "geometry owned mesh kernel"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{
+            "mesh": 0,
+            "name": "asset",
+            "rotation": [-std::f64::consts::FRAC_1_SQRT_2, 0., 0., std::f64::consts::FRAC_1_SQRT_2]
+        }],
+        "meshes": [{"primitives": primitives}],
+        "materials": materials,
+        "buffers": [{"byteLength": data.len()}],
+        "bufferViews": views,
+        "accessors": accessors
+    });
+    if !images.is_empty() {
+        root["images"] = json!(images);
+        root["textures"] = json!(textures);
+    }
+    pack_glb_container(&root, data)
+}
+
+/// Export an engine-ready GLB bundle containing LOD0, optional additional LODs,
+/// and named collision proxy meshes under a single Z-up->Y-up root node, with
+/// one deduplicated PBR material/texture table shared across all visual LODs.
+pub fn glb_bundle(
+    bundle: &AssetBundle<'_>,
+    options: &Options,
+    textures: &EmbeddedTextures,
+) -> Result<Vec<u8>, ModelError> {
+    if bundle.asset_name.is_empty()
+        || bundle.asset_name.chars().count() > 128
+        || bundle.asset_name.chars().any(char::is_control)
+    {
+        return Err(invalid("bundle asset_name must be nonempty and bounded"));
+    }
+    validate(bundle.lod0)?;
+    validate_options(bundle.lod0, options)?;
+    let mut seen_lod_levels = BTreeSet::new();
+    for lod in bundle.lods {
+        if lod.level == 0 || !seen_lod_levels.insert(lod.level) {
+            return Err(invalid("bundle LOD levels must be unique and > 0"));
+        }
+        validate(lod.mesh)?;
+        validate_options(lod.mesh, options)?;
+    }
+    for collider in bundle.colliders {
+        if collider.name.is_empty()
+            || collider.name.chars().count() > 256
+            || collider.name.chars().any(char::is_control)
+            || collider.kind.is_empty()
+            || collider.kind.chars().any(char::is_control)
+        {
+            return Err(invalid(
+                "bundle collider needs nonempty bounded name and kind",
+            ));
+        }
+        validate(collider.mesh)?;
+        if collider.mesh.faces.is_empty() || collider.mesh.faces.len() > 65536 {
+            return Err(invalid(
+                "bundle collider mesh must be nonempty and <=65536 faces",
+            ));
+        }
+    }
+
+    let mut used_materials = BTreeSet::<u32>::new();
+    for f in bundle.lod0.faces.values() {
+        used_materials.insert(f.material);
+    }
+    for lod in bundle.lods {
+        for f in lod.mesh.faces.values() {
+            used_materials.insert(f.material);
+        }
+    }
+
+    if !textures.is_empty() {
+        let mut material_holder = PolyMesh::default();
+        for (idx, &mat_id) in used_materials.iter().enumerate() {
+            material_holder.faces.insert(
+                FaceId(idx as u64 + 1),
+                PolyFace {
+                    vertices: vec![],
+                    corner_uvs: vec![],
+                    material: mat_id,
+                    shading: FaceShading::Flat,
+                    quad_diagonal: None,
+                    hole_starts: vec![],
+                    hole_names: vec![],
+                },
+            );
+        }
+        validate_embedded_textures(&material_holder, options, textures)?;
+    }
+
+    let mut data = Vec::<u8>::new();
+    let mut views = Vec::<Value>::new();
+    let mut accessors = Vec::<Value>::new();
+    let mut materials = Vec::<Value>::new();
+    let mut images = Vec::<Value>::new();
+    let mut texture_entries = Vec::<Value>::new();
+    let mut embedded_images: Vec<(&[u8], usize)> = Vec::new();
+    let mut material_indices = BTreeMap::<u32, usize>::new();
+
+    let all_visual_meshes: Vec<(usize, &PolyMesh)> = std::iter::once((0usize, bundle.lod0))
+        .chain(bundle.lods.iter().map(|lod| (lod.level, lod.mesh)))
+        .collect();
+
+    for &mat_id in &used_materials {
+        let mat = options.materials.get(&mat_id).cloned().unwrap_or_default();
+        let has_transparent_vertex_color = all_visual_meshes.iter().any(|&(_, mesh)| {
+            !mesh.game_attributes.colors.is_empty()
+                && mesh.faces.iter().any(|(id, f)| {
+                    f.material == mat_id
+                        && mesh
+                            .game_attributes
+                            .colors
+                            .get(id)
+                            .is_some_and(|c| c.iter().any(|v| v[3] < 1.))
+                })
+        });
+        let mat_index = materials.len();
+        let value = build_material_json(
+            mat_id,
+            &mat,
+            has_transparent_vertex_color,
+            textures,
+            &mut data,
+            &mut views,
+            &mut images,
+            &mut texture_entries,
+            &mut embedded_images,
+        );
+        materials.push(value);
+        material_indices.insert(mat_id, mat_index);
+    }
+
+    let mut meshes = Vec::<Value>::new();
+    let mut nodes = vec![Value::Null]; // slot 0 reserved for root node
+    let mut child_nodes = Vec::<usize>::new();
+
+    for (lod_level, mesh) in all_visual_meshes {
+        let mesh_name = format!("{}_LOD{lod_level}", bundle.asset_name);
+        let (normals, face_tris) = shading::corner_normals_with_face_triangles(mesh)?;
+        let tri_count = face_tris.len();
+        let has_uv1 = !mesh.game_attributes.uv1.is_empty();
+        let has_colors = !mesh.game_attributes.colors.is_empty();
+        let mut groups = BTreeMap::<u32, Vec<ExportTriangle>>::new();
+        for (index, (id, tri)) in face_tris.into_iter().enumerate() {
+            groups
+                .entry(mesh.faces[&id].material)
+                .or_default()
+                .push((id, tri, index));
+        }
+        let mut primitives = Vec::with_capacity(groups.len());
+        for (mat_id, tris) in groups {
+            let mat = options.materials.get(&mat_id).cloned().unwrap_or_default();
+            let (tangents, mikk_compatible) =
+                material_tangent_frames(mesh, &normals, &tris, mat.normal_texture.is_some())?;
+            let mat_index = material_indices[&mat_id];
+            primitives.push(write_visual_primitive(
+                mesh,
+                options,
+                &normals,
+                tris,
+                &tangents,
+                mikk_compatible,
+                mat_index,
+                has_uv1,
+                has_colors,
+                &mut data,
+                &mut views,
+                &mut accessors,
+            )?);
+        }
+        let mesh_index = meshes.len();
+        meshes.push(json!({
+            "name": mesh_name,
+            "primitives": primitives,
+            "extras": {
+                "mold_role": "lod",
+                "lod_level": lod_level,
+                "triangle_count": tri_count
+            }
+        }));
+        let node_index = nodes.len();
+        nodes.push(json!({
+            "name": mesh_name,
+            "mesh": mesh_index,
+            "extras": {
+                "mold_role": "lod",
+                "lod_level": lod_level,
+                "triangle_count": tri_count
+            }
+        }));
+        child_nodes.push(node_index);
+    }
+
+    for collider in bundle.colliders {
+        let (normals, face_tris) = shading::corner_normals_with_face_triangles(collider.mesh)?;
+        let tri_count = face_tris.len();
+        let corner_count = tri_count * 3;
+        while !data.len().is_multiple_of(4) {
+            data.push(0);
+        }
         let pos_len = corner_count * 12;
         let norm_len = corner_count * 12;
-        let uv0_len = corner_count * 8;
-        let tan_len = corner_count * 16;
-        let uv1_len = if has_uv1 { corner_count * 8 } else { 0 };
-        let col_len = if has_colors { corner_count * 16 } else { 0 };
+        let idx_len = corner_count * 4;
         let base_offset = data.len();
-        data.resize(
-            base_offset + pos_len + norm_len + uv0_len + tan_len + uv1_len + col_len,
-            0,
-        );
+        data.resize(base_offset + pos_len + norm_len + idx_len, 0);
         let (pos_bytes, rest) = data[base_offset..].split_at_mut(pos_len);
-        let (norm_bytes, rest) = rest.split_at_mut(norm_len);
-        let (uv0_bytes, rest) = rest.split_at_mut(uv0_len);
-        let (tan_bytes, rest) = rest.split_at_mut(tan_len);
-        let (uv1_bytes, col_bytes) = rest.split_at_mut(uv1_len);
+        let (norm_bytes, idx_bytes) = rest.split_at_mut(norm_len);
         let mut pos_min = [f32::INFINITY; 3];
         let mut pos_max = [f32::NEG_INFINITY; 3];
         let mut c_idx = 0usize;
-        for (local_ti, (id, tri, ti)) in tris.into_iter().enumerate() {
-            let f = &m.faces[&id];
-            let face_uv1 = if has_uv1 {
-                m.game_attributes.uv1.get(&id)
-            } else {
-                None
-            };
-            let face_colors = if has_colors {
-                m.game_attributes.colors.get(&id)
-            } else {
-                None
-            };
+        for (ti, (id, tri)) in face_tris.into_iter().enumerate() {
+            let f = &collider.mesh.faces[&id];
             for (k, corner) in tri.into_iter().enumerate() {
-                let raw_p = m.vertices[&f.vertices[corner]];
+                let raw_p = collider.mesh.vertices[&f.vertices[corner]];
                 let p = [
                     raw_p[0] - options.pivot[0],
                     raw_p[1] - options.pivot[1],
                     raw_p[2] - options.pivot[2],
                 ];
                 if !p[0].is_finite() || !p[1].is_finite() || !p[2].is_finite() {
-                    return Err(invalid("pivot-relative position overflow"));
+                    return Err(invalid("collider pivot-relative position overflow"));
                 }
                 for j in 0..3 {
                     pos_min[j] = pos_min[j].min(p[j]);
@@ -485,36 +1008,15 @@ fn glb_encoded(
                 norm_bytes[o12 + 4..o12 + 8].copy_from_slice(&n[1].to_le_bytes());
                 norm_bytes[o12 + 8..o12 + 12].copy_from_slice(&n[2].to_le_bytes());
 
-                let uv = f.corner_uvs[corner];
-                let o8 = c_idx * 8;
-                uv0_bytes[o8..o8 + 4].copy_from_slice(&uv[0].to_le_bytes());
-                uv0_bytes[o8 + 4..o8 + 8].copy_from_slice(&uv[1].to_le_bytes());
-
-                let t = tangents[local_ti][k];
-                let o16 = c_idx * 16;
-                tan_bytes[o16..o16 + 4].copy_from_slice(&t[0].to_le_bytes());
-                tan_bytes[o16 + 4..o16 + 8].copy_from_slice(&t[1].to_le_bytes());
-                tan_bytes[o16 + 8..o16 + 12].copy_from_slice(&t[2].to_le_bytes());
-                tan_bytes[o16 + 12..o16 + 16].copy_from_slice(&t[3].to_le_bytes());
-
-                if has_uv1 {
-                    let u1 = face_uv1.map_or([0.; 2], |v| v[corner]);
-                    uv1_bytes[o8..o8 + 4].copy_from_slice(&u1[0].to_le_bytes());
-                    uv1_bytes[o8 + 4..o8 + 8].copy_from_slice(&u1[1].to_le_bytes());
-                }
-                if has_colors {
-                    let col = face_colors.map_or([1.; 4], |v| v[corner]);
-                    col_bytes[o16..o16 + 4].copy_from_slice(&col[0].to_le_bytes());
-                    col_bytes[o16 + 4..o16 + 8].copy_from_slice(&col[1].to_le_bytes());
-                    col_bytes[o16 + 8..o16 + 12].copy_from_slice(&col[2].to_le_bytes());
-                    col_bytes[o16 + 12..o16 + 16].copy_from_slice(&col[3].to_le_bytes());
-                }
+                let o4 = c_idx * 4;
+                let idx = u32::try_from(c_idx)
+                    .map_err(|_| unsupported("collider index count exceeds u32"))?;
+                idx_bytes[o4..o4 + 4].copy_from_slice(&idx.to_le_bytes());
                 c_idx += 1;
             }
         }
-        let mut attributes = json!({});
         let mut cursor = base_offset;
-        attributes["POSITION"] = json!(push_accessor(
+        let pos_acc = push_accessor(
             &mut views,
             &mut accessors,
             cursor,
@@ -522,9 +1024,9 @@ fn glb_encoded(
             corner_count,
             "VEC3",
             Some((pos_min, pos_max)),
-        ));
+        );
         cursor += pos_len;
-        attributes["NORMAL"] = json!(push_accessor(
+        let norm_acc = push_accessor(
             &mut views,
             &mut accessors,
             cursor,
@@ -532,76 +1034,235 @@ fn glb_encoded(
             corner_count,
             "VEC3",
             None,
-        ));
+        );
         cursor += norm_len;
-        attributes["TEXCOORD_0"] = json!(push_accessor(
-            &mut views,
-            &mut accessors,
-            cursor,
-            uv0_len,
-            corner_count,
-            "VEC2",
-            None,
-        ));
-        cursor += uv0_len;
-        attributes["TANGENT"] = json!(push_accessor(
-            &mut views,
-            &mut accessors,
-            cursor,
-            tan_len,
-            corner_count,
-            "VEC4",
-            None,
-        ));
-        cursor += tan_len;
-        if has_uv1 {
-            attributes["TEXCOORD_1"] = json!(push_accessor(
-                &mut views,
-                &mut accessors,
-                cursor,
-                uv1_len,
-                corner_count,
-                "VEC2",
-                None,
-            ));
-            cursor += uv1_len;
+        let idx_acc =
+            push_index_accessor(&mut views, &mut accessors, cursor, idx_len, corner_count);
+
+        let mesh_index = meshes.len();
+        meshes.push(json!({
+            "name": collider.name,
+            "primitives": [{
+                "attributes": {
+                    "POSITION": pos_acc,
+                    "NORMAL": norm_acc
+                },
+                "indices": idx_acc,
+                "mode": 4
+            }],
+            "extras": {
+                "mold_role": "collider",
+                "collider_kind": collider.kind,
+                "triangle_count": tri_count
+            }
+        }));
+        let node_index = nodes.len();
+        nodes.push(json!({
+            "name": collider.name,
+            "mesh": mesh_index,
+            "extras": {
+                "mold_role": "collider",
+                "collider_kind": collider.kind,
+                "triangle_count": tri_count
+            }
+        }));
+        child_nodes.push(node_index);
+    }
+
+    nodes[0] = json!({
+        "name": bundle.asset_name,
+        "rotation": [-std::f64::consts::FRAC_1_SQRT_2, 0., 0., std::f64::consts::FRAC_1_SQRT_2],
+        "children": child_nodes,
+        "extras": {
+            "mold_asset_bundle": {
+                "asset_name": bundle.asset_name,
+                "lod_count": 1 + bundle.lods.len(),
+                "collider_count": bundle.colliders.len(),
+                "material_count": materials.len()
+            }
         }
-        if has_colors {
-            attributes["COLOR_0"] = json!(push_accessor(
-                &mut views,
-                &mut accessors,
-                cursor,
-                col_len,
-                corner_count,
-                "VEC4",
-                None,
-            ));
-        }
-        primitives.push(json!({"attributes":attributes,"material":mat_index,"mode":4,"extras":{"geometryTangentSpace":if mikk_compatible {"MIKKTSPACE"}else{"ORTHOGONAL_FALLBACK"}}}));
-    }
-    let mut root = json!({"asset":{"version":"2.0","generator":"geometry owned mesh kernel"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0,"name":"asset","rotation":[-std::f64::consts::FRAC_1_SQRT_2,0.,0.,std::f64::consts::FRAC_1_SQRT_2]}],"meshes":[{"primitives":primitives}],"materials":materials,"buffers":[{"byteLength":data.len()}],"bufferViews":views,"accessors":accessors});
-    if !images.is_empty() {
-        root["images"] = json!(images);
-        root["textures"] = json!(textures);
-    }
-    let mut json = serde_json::to_vec(&root).map_err(|e| invalid(e.to_string()))?;
-    while json.len() % 4 != 0 {
-        json.push(b' ');
-    }
-    while data.len() % 4 != 0 {
+    });
+
+    while !data.len().is_multiple_of(4) {
         data.push(0);
     }
-    let size = 12 + 8 + json.len() + 8 + data.len();
-    let size = u32::try_from(size).map_err(|_| unsupported("GLB exceeds u32 length"))?;
-    let mut out = Vec::with_capacity(size as usize);
-    out.extend(b"glTF");
-    out.extend(2u32.to_le_bytes());
-    out.extend(size.to_le_bytes());
-    out.extend((json.len() as u32).to_le_bytes());
-    out.extend(0x4e4f534au32.to_le_bytes());
-    out.extend(json);
-    out.extend((data.len() as u32).to_le_bytes());
-    out.extend(0x004e4942u32.to_le_bytes());
-    out.extend(data);
-    Ok(out)
+    let mut root = json!({
+        "asset": {"version": "2.0", "generator": "geometry owned mesh kernel"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": nodes,
+        "meshes": meshes,
+        "materials": materials,
+        "buffers": [{"byteLength": data.len()}],
+        "bufferViews": views,
+        "accessors": accessors
+    });
+    if !images.is_empty() {
+        root["images"] = json!(images);
+        root["textures"] = json!(texture_entries);
+    }
+    pack_glb_container(&root, data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn two_material_box(size: [f32; 3]) -> PolyMesh {
+        let mut mesh = evaluate_reference(
+            &crate::plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box { size }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let top_face = *mesh.faces.keys().next().unwrap();
+        mesh.faces.get_mut(&top_face).unwrap().material = 1;
+        mesh
+    }
+
+    #[test]
+    fn glb_bundle_deduplicates_materials_and_passes_glb_check() {
+        let lod0 = two_material_box([2.0, 2.0, 2.0]);
+        let lod1 = two_material_box([1.95, 1.95, 1.95]);
+        let col0 = evaluate_reference(
+            &crate::plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box {
+                    size: [2.0, 2.0, 2.0],
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let col1 = evaluate_reference(
+            &crate::plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box {
+                    size: [1.0, 1.0, 1.0],
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+
+        let mut options = Options::default();
+        options.materials.insert(
+            0,
+            Material {
+                name: Some("steel".into()),
+                base_color: [0.6, 0.62, 0.65, 1.0],
+                metallic: 0.9,
+                roughness: 0.25,
+                normal_scale: Some(0.75),
+                ..Default::default()
+            },
+        );
+        options.materials.insert(
+            1,
+            Material {
+                name: Some("emissive_trim".into()),
+                base_color: [0.1, 0.4, 0.8, 1.0],
+                emissive_factor: [0.2, 0.6, 1.0],
+                metallic: 0.0,
+                roughness: 0.4,
+                ..Default::default()
+            },
+        );
+
+        let lods = [BundleLod {
+            level: 1,
+            mesh: &lod1,
+        }];
+        let colliders = [
+            BundleCollider {
+                name: "UCX_crate_0",
+                kind: "convex_hull",
+                mesh: &col0,
+            },
+            BundleCollider {
+                name: "UBX_crate_1",
+                kind: "box",
+                mesh: &col1,
+            },
+        ];
+        let bundle = AssetBundle {
+            asset_name: "crate",
+            lod0: &lod0,
+            lods: &lods,
+            colliders: &colliders,
+        };
+
+        let bytes = glb_bundle(&bundle, &options, &EmbeddedTextures::new()).unwrap();
+        let check = crate::export_checks::check_glb_bytes(&bytes).unwrap();
+        assert_eq!(check["ok"], json!(true), "{check}");
+
+        let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        let doc: Value = serde_json::from_slice(&bytes[20..20 + json_len]).unwrap();
+
+        let materials = doc["materials"].as_array().unwrap();
+        assert_eq!(
+            materials.len(),
+            2,
+            "materials must be deduplicated across LODs"
+        );
+        assert_eq!(materials[0]["name"], json!("steel"));
+        assert_eq!(materials[1]["name"], json!("emissive_trim"));
+        assert_eq!(
+            materials[1]["emissiveFactor"],
+            json!([0.2_f32, 0.6_f32, 1.0_f32])
+        );
+
+        let meshes = doc["meshes"].as_array().unwrap();
+        assert_eq!(meshes.len(), 4);
+        for lod_mesh in &meshes[..2] {
+            for prim in lod_mesh["primitives"].as_array().unwrap() {
+                assert!(prim["attributes"]["TANGENT"].is_number());
+                assert!(prim["material"].as_u64().unwrap() < 2);
+            }
+        }
+        for col_mesh in &meshes[2..] {
+            let prim = &col_mesh["primitives"][0];
+            assert!(prim.get("material").is_none());
+            assert!(prim["indices"].is_number());
+            assert!(prim["attributes"]["POSITION"].is_number());
+            assert!(prim["attributes"]["NORMAL"].is_number());
+        }
+
+        let node_names: Vec<&str> = doc["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            node_names,
+            vec![
+                "crate",
+                "crate_LOD0",
+                "crate_LOD1",
+                "UCX_crate_0",
+                "UBX_crate_1",
+            ]
+        );
+        assert_eq!(
+            doc["nodes"][0]["extras"]["mold_asset_bundle"]["lod_count"],
+            json!(2)
+        );
+        assert_eq!(
+            doc["nodes"][0]["extras"]["mold_asset_bundle"]["collider_count"],
+            json!(2)
+        );
+        assert_eq!(
+            doc["nodes"][0]["extras"]["mold_asset_bundle"]["material_count"],
+            json!(2)
+        );
+
+        // Single-mesh fidelity check with new material fields
+        let single_bytes = glb(&lod0, &options).unwrap();
+        let fidelity =
+            crate::export_checks::check_owned_glb_fidelity(&single_bytes, &lod0, &options).unwrap();
+        assert!(fidelity.passed, "{fidelity:?}");
+    }
 }

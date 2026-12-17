@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""10-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""16-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
-Exercises CAD, mechanical, organic, parallel variant trade-study, multi-part
-assembly, f64 precision bridge, high-density spatial query, and deduplicated
-binary checkpoint workflows through ``geometry_kernel.McpClient``.
+Exercises CAD, mechanical, organic, game-asset (PBR/UV/LOD/collision/GLB), parallel
+variant trade-study, multi-part assembly, f64 precision bridge, high-density spatial
+query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -121,7 +121,7 @@ def _supports_variant_steps(sess: BenchSession) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 10 End-to-End Agent Modeling Workflows
+# 16 End-to-End Agent Modeling Workflows
 # ---------------------------------------------------------------------------
 
 
@@ -926,6 +926,158 @@ def bench_angled_plane_cut_section(sess: BenchSession) -> tuple[str, dict[str, A
     return metrics, {"vertices": v, "edges": e, "faces": f, "intersections": 0}
 
 
+def bench_game_prop_pbr_uv_lod_collision_glb(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """16. Beveled tapered game prop -> 2 PBR materials -> smart UVs -> QEM LODs -> convex hull -> bundled GLB."""
+    sess.call(
+        "sketch_extrude",
+        {
+            "outer": {
+                "kind": "rounded_rectangle",
+                "size": [2.0, 2.0],
+                "radius": 0.25,
+                "segments": 4,
+            },
+            "height": 1.6,
+            "output_prefix": "crate",
+        },
+    )
+    sess.call(
+        "bevel_edges",
+        {
+            "target": "$crate.edges.top_outer",
+            "width": 0.1,
+            "segments": 1,
+            "output_prefix": "top_bevel",
+        },
+    )
+    sess.call(
+        "deform_mesh",
+        {
+            "mode": "taper",
+            "axis": "z",
+            "factor": 0.88,
+            "auto_triangulate": True,
+        },
+    )
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix.get("intersections", [])) == 0, f"deform_mesh intersections: {ix}"
+
+    sess.call(
+        "assign_material",
+        {
+            "name": "painted_steel",
+            "target": "all",
+            "base_color": [0.22, 0.28, 0.34, 1.0],
+            "metallic": 0.85,
+            "roughness": 0.35,
+        },
+    )
+    sel = sess.call(
+        "select_geometry",
+        {"name": "top_faces", "normal": [0.0, 0.0, 1.0], "min_dot": 0.9},
+    )["data"]
+    assert int(sel.get("matched_count", 0)) >= 1, f"expected top face match, got {sel}"
+
+    mat2 = sess.call(
+        "assign_material",
+        {
+            "name": "emissive_core",
+            "target": "$top_faces",
+            "base_color": [0.1, 0.8, 1.0, 1.0],
+            "metallic": 0.0,
+            "roughness": 0.2,
+            "emissive": [0.2, 0.8, 1.0],
+        },
+    )["data"]
+    assert int(mat2.get("total_materials", 0)) == 2, f"expected 2 materials, got {mat2}"
+
+    uv = sess.call(
+        "unwrap_and_pack_uvs",
+        {
+            "mode": "smart",
+            "angle_limit_deg": 45.0,
+            "margin": 0.02,
+            "texture_size": 1024,
+        },
+    )["data"]
+    uv_report = uv.get("uv_report") or {}
+    assert int(uv_report.get("overlap_count", -1)) == 0, f"expected 0 UV overlaps: {uv}"
+    assert int(uv_report.get("out_of_tile_count", -1)) == 0, f"expected 0 out-of-tile UVs: {uv}"
+
+    lod_resp = sess.call(
+        "generate_lods",
+        {
+            "ratios": [0.6, 0.35],
+            "method": "qem",
+        },
+    )["data"]
+    lods = lod_resp.get("lods") or []
+    assert len(lods) == 2, f"expected 2 generated LODs, got {lod_resp}"
+
+    def _lod_tris(entry: dict[str, Any]) -> int:
+        for key in ("triangles", "actual_triangles", "triangle_count"):
+            if key in entry and entry[key] is not None:
+                return int(entry[key])
+        raise AssertionError(f"missing triangle count in LOD entry: {entry}")
+
+    source_tris = int(
+        lod_resp.get("source_triangles") or lod_resp.get("source_triangle_count") or 0
+    )
+    if source_tris == 0:
+        full_status = sess.call("inspect_scene", {"view": "full"})["data"]
+        source_tris = int((full_status.get("mesh") or {}).get("triangles", 0))
+    lod1_tris = _lod_tris(lods[0])
+    lod2_tris = _lod_tris(lods[1])
+    assert 0 < lod2_tris < lod1_tris < source_tris, (
+        f"expected strictly decreasing LOD triangles (source={source_tris}, lod1={lod1_tris}, lod2={lod2_tris})"
+    )
+
+    hull = sess.call(
+        "build_collision_hull",
+        {
+            "mode": "convex_hull",
+            "name_prefix": "kiln_crate",
+        },
+    )["data"]
+    assert int(hull.get("collider_count", 0)) == 1, f"expected 1 convex collider: {hull}"
+    containment = float(hull.get("containment_ratio", 0.0))
+    assert containment >= 0.999, f"expected containment_ratio >= 0.999, got {containment} ({hull})"
+
+    glb_path = sess.work_dir / "kiln_crate.glb"
+    exported = sess.call(
+        "export_mesh",
+        {
+            "action": "export_glb",
+            "path": str(glb_path),
+            "asset_name": "kiln_crate",
+            "include_lods": True,
+            "include_colliders": True,
+        },
+    )["data"]
+    glb_bytes = glb_path.stat().st_size
+    assert glb_bytes > 0, "exported GLB is empty"
+    assert glb_path.read_bytes()[:4] == b"glTF", "exported GLB missing glTF header"
+    assert exported.get("bundled") is True, f"expected bundled=True: {exported}"
+    assert int(exported.get("lod_count", 0)) == 3, f"expected lod_count=3: {exported}"
+    assert int(exported.get("collider_count", 0)) >= 1, f"expected collider_count>=1: {exported}"
+    assert int(exported.get("material_count", 0)) == 2, f"expected material_count=2: {exported}"
+    assert exported.get("has_tangents") is True, f"expected has_tangents=True: {exported}"
+
+    metrics = (
+        f"LODs={source_tris}->{lod1_tris}->{lod2_tris} tris, "
+        f"UV_ov=0, contain={containment:.3f}, GLB={glb_bytes}B ix=0"
+    )
+    return metrics, {
+        "source_triangles": source_tris,
+        "lod_triangles": [lod1_tris, lod2_tris],
+        "uv_overlaps": 0,
+        "uv_charts": int(uv_report.get("chart_count", 0)),
+        "containment_ratio": containment,
+        "glb_bytes": glb_bytes,
+        "intersections": 0,
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -942,6 +1094,7 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("swept_3d_pipe", bench_swept_3d_pipe),
     ("shelled_enclosure_cutaway", bench_shelled_enclosure_cutaway),
     ("angled_plane_cut_section", bench_angled_plane_cut_section),
+    ("game_prop_pbr_uv_lod_collision_glb", bench_game_prop_pbr_uv_lod_collision_glb),
 ]
 
 
@@ -1029,7 +1182,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 10-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 16-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

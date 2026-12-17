@@ -202,9 +202,13 @@ pub fn check_owned_glb_fidelity_with_textures(
             "unsupported owned primitive layout",
         )?;
         let mi = index(materials, &primitive["material"], "primitive material")?;
-        if mi != pi
-            || materials[mi]["name"].as_str() != Some(format!("material_{material}").as_str())
-        {
+        let fallback_name = format!("material_{material}");
+        let expected_name = options
+            .materials
+            .get(material)
+            .and_then(|m| m.name.as_deref())
+            .unwrap_or(&fallback_name);
+        if mi != pi || materials[mi]["name"].as_str() != Some(expected_name) {
             report.mismatch("material", "material_assignment", pi, 0, 0);
         }
         for reason in materials::check_material(

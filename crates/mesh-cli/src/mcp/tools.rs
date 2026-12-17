@@ -1,11 +1,11 @@
-//! 30-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! 35-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
         modeling,
         render::{
             CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RoleLabel, ShadingMode,
-            render_png,
+            render_png, view_materials_from_session,
         },
         variants::{DEFAULT_TILE_SIZE, MAX_TILE_SIZE, MIN_TILE_SIZE, tool_explore_variants},
     },
@@ -351,9 +351,10 @@ pub(crate) fn definitions() -> Value {
                         "additionalProperties": false
                     },
                     "token": { "type": "string", "description": "Optional prepared preview token to render an unpublished candidate." },
+                    "lod_level": { "type": "integer", "minimum": 0, "maximum": 8, "description": "Optional LOD level to render (0 = base mesh, 1..=8 = generated LOD from generate_lods)." },
                     "path": { "type": "string", "description": "Output file path (required for format='html'; optional to also write PNG to disk)." },
                     "overlays": { "type": "array", "items": { "type": "object" }, "description": "Optional overlays for HTML view_preview." },
-                    "materials": { "type": "object", "description": "Optional material ID -> ViewMaterial visual overrides." }
+                    "materials": { "type": "object", "description": "Optional material ID -> ViewMaterial visual overrides (merged on top of session PBR materials)." }
                 },
                 "additionalProperties": false
             }),
@@ -394,7 +395,10 @@ pub(crate) fn definitions() -> Value {
                                                     "loft_sections",
                                                     "sweep_profile",
                                                     "shell_solid",
-                                                    "plane_cut"
+                                                    "plane_cut",
+                                                    "deform_mesh",
+                                                    "assign_material",
+                                                    "unwrap_and_pack_uvs"
                                                 ]
                                             }
                                         },
@@ -437,6 +441,10 @@ pub(crate) fn definitions() -> Value {
                     "units": { "type": "string", "enum": ["model", "metres"], "default": "model" },
                     "metres_per_model_unit": { "type": "number", "default": 1.0 },
                     "options": { "type": "object", "description": "Format-specific export/import options." },
+                    "asset_name": { "type": "string", "default": "asset", "description": "Root node and LOD/collider prefix name for bundled GLB export (e.g. 'sci_fi_crate' -> 'sci_fi_crate_LOD0', 'UCX_sci_fi_crate_0')." },
+                    "include_lods": { "type": "boolean", "description": "Include generated session LODs in bundled GLB export (defaults to true when fresh LODs exist for the current revision)." },
+                    "include_colliders": { "type": "boolean", "description": "Include generated session collision hulls in bundled GLB export (defaults to true when fresh colliders exist for the current revision)." },
+                    "texture_files": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Optional mapping of logical texture URI -> local PNG file path to embed in GLB." },
                     "target": { "type": "object", "description": "Face target required for precise export_glb." },
                     "placement": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "Placement required for precise export_glb." },
                     "max_world_error": { "type": "number", "description": "Max world error required for precise export_glb." },
@@ -488,6 +496,16 @@ pub(crate) fn optional_bool(obj: &Map<String, Value>, key: &str, default: bool) 
         None | Some(Value::Null) => Ok(default),
         Some(v) => v
             .as_bool()
+            .ok_or_else(|| format!("field {key:?} must be a boolean").into()),
+    }
+}
+
+fn optional_bool_opt(obj: &Map<String, Value>, key: &str) -> Result<Option<bool>> {
+    match obj.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_bool()
+            .map(Some)
             .ok_or_else(|| format!("field {key:?} must be a boolean").into()),
     }
 }
@@ -1004,12 +1022,25 @@ fn tool_inspect_scene(session: &mut Session, args: &Map<String, Value>) -> Resul
                 },
             )?,
             "precise" => exec_req(session, Request::PreciseInspect {})?,
-            _ => exec_req(
-                session,
-                Request::Inspect {
-                    detail: ResponseDetail::Compact,
-                },
-            )?,
+            _ => {
+                let mut status = exec_req(
+                    session,
+                    Request::Inspect {
+                        detail: ResponseDetail::Compact,
+                    },
+                )?;
+                if let Some(obj) = status.as_object_mut() {
+                    obj.insert(
+                        "game_assets".into(),
+                        json!({
+                            "materials": session.materials.len(),
+                            "lods": session.lods.len(),
+                            "colliders": session.colliders.len(),
+                        }),
+                    );
+                }
+                status
+            }
         },
         "full" => match mode {
             "asset" => exec_req(
@@ -1703,6 +1734,7 @@ fn tool_manage_asset_or_precise(
         session.precise = None;
         session.precise_pending.clear();
         session.pending.clear();
+        session.reset_game_asset_state();
         session.document = new_doc;
         return Ok(ToolSuccess::Json(json!({
             "session_mode": "ordinary",
@@ -1809,15 +1841,130 @@ fn tool_manage_asset_or_precise(
     Ok(ToolSuccess::Json(res))
 }
 
+static NEXT_EXPORT_TMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn write_bytes_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let seq = NEXT_EXPORT_TMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp_path = parent.join(format!(".mold-export-{}-{seq}.tmp", std::process::id()));
+    if let Err(err) = std::fs::write(&tmp_path, bytes) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err.into());
+    }
+    if let Err(err) = std::fs::rename(&tmp_path, path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err.into());
+    }
+    Ok(())
+}
+
+fn glb_chunk_summary(bytes: &[u8]) -> (Vec<String>, usize) {
+    if bytes.len() < 20 {
+        return (Vec::new(), 0);
+    }
+    let json_len = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
+    let Some(json_slice) = 20usize
+        .checked_add(json_len)
+        .and_then(|end| bytes.get(20..end))
+    else {
+        return (Vec::new(), 0);
+    };
+    let Ok(doc) = serde_json::from_slice::<Value>(json_slice) else {
+        return (Vec::new(), 0);
+    };
+    let nodes = doc
+        .get("nodes")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|n| n.get("name").and_then(Value::as_str).map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    let material_count = doc
+        .get("materials")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    (nodes, material_count)
+}
+
+fn lookup_session_lod(session: &Session, level: u32) -> Result<&crate::SessionLod> {
+    if session.session_mode() != "ordinary" {
+        return Err(
+            "render_preview with lod_level >= 1 is only supported in ordinary session mode".into(),
+        );
+    }
+    session
+        .lods
+        .iter()
+        .find(|lod| lod.level == level as usize)
+        .ok_or_else(|| {
+            if session.lods.is_empty() {
+                format!("LOD level {level} has not been generated yet; call generate_lods first")
+                    .into()
+            } else {
+                let available: Vec<usize> = session.lods.iter().map(|l| l.level).collect();
+                format!(
+                    "LOD level {level} has not been generated (available levels: {available:?}); call generate_lods first"
+                )
+                .into()
+            }
+        })
+}
+
 #[inline(never)]
 fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
     let format = optional_str(args, "format")?.unwrap_or("png");
     let token = optional_str(args, "token")?.map(str::to_owned);
-    let materials = parse_materials(args)?;
+    let lod_level = optional_u32(args, "lod_level")?;
+    if let Some(lvl) = lod_level
+        && lvl > 8
+    {
+        return Err("field \"lod_level\" must be in 0..=8".into());
+    }
+    let mut materials = if !session.materials.is_empty() {
+        view_materials_from_session(session)
+    } else {
+        BTreeMap::new()
+    };
+    materials.extend(parse_materials(args)?);
     match format {
         "html" => {
             let path = PathBuf::from(require_str(args, "path")?);
-            let res = if let Some(tok) = token {
+            let res = if let Some(lvl) = lod_level
+                && lvl >= 1
+            {
+                if token.is_some() {
+                    return Err(
+                        "render_preview with lod_level >= 1 cannot be combined with token".into(),
+                    );
+                }
+                let lod = lookup_session_lod(session, lvl)?;
+                crate::inspect::write_mesh_view(
+                    &lod.mesh,
+                    session.document.id(),
+                    session.document.revision(),
+                    mesh_document::Executor::backend_name(&session.backend),
+                    &path,
+                    None,
+                    crate::inspect::ViewOptions {
+                        materials: &materials,
+                        compact_normals: false,
+                    },
+                )?;
+                json!({
+                    "viewer": path,
+                    "revision": session.document.revision(),
+                    "lod_level": lvl,
+                    "triangle_count": lod.actual_triangles,
+                })
+            } else if let Some(tok) = token {
                 let overlays: Vec<crate::agent_api::Overlay> = match args.get("overlays") {
                     None | Some(Value::Null) => Vec::new(),
                     Some(v) => serde_json::from_value(v.clone())?,
@@ -1880,8 +2027,19 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 }
             };
 
-            let (mesh, entity_scope, role_labels) =
-                preview_polymesh(session, token.as_deref(), labels, label_roles.as_deref())?;
+            let (mesh, entity_scope, role_labels) = if let Some(lvl) = lod_level
+                && lvl >= 1
+            {
+                if token.is_some() {
+                    return Err(
+                        "render_preview with lod_level >= 1 cannot be combined with token".into(),
+                    );
+                }
+                let lod = lookup_session_lod(session, lvl)?;
+                (Cow::Borrowed(&lod.mesh), "lod", Vec::new())
+            } else {
+                preview_polymesh(session, token.as_deref(), labels, label_roles.as_deref())?
+            };
             let opts = RenderOptions {
                 view,
                 size,
@@ -1921,6 +2079,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 "section_plane": section_plane.map(|(o, n)| json!({"origin": o, "normal": n})),
                 "entity_scope": entity_scope,
                 "token": token,
+                "lod_level": lod_level,
                 "session_mode": session.session_mode(),
                 "document_id": session.active_document_id(),
                 "revision": session.active_revision(),
@@ -2030,11 +2189,133 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
             )?
         }
         ("ordinary", "export_glb") => {
-            let options = match args.get("options") {
+            let mut options: mesh_model::game::export::Options = match args.get("options") {
                 None | Some(Value::Null) => Default::default(),
                 Some(v) => serde_json::from_value(v.clone())?,
             };
-            exec_req(session, Request::ExportGlb { path, options })?
+            for (&slot, mat) in &session.materials {
+                options.materials.entry(slot).or_insert_with(|| mat.clone());
+            }
+            let textures: mesh_model::game::export::EmbeddedTextures = match args
+                .get("texture_files")
+            {
+                None | Some(Value::Null) => BTreeMap::new(),
+                Some(v) => {
+                    let file_map: BTreeMap<String, PathBuf> = serde_json::from_value(v.clone())?;
+                    crate::export_textures::load(&file_map)?
+                }
+            };
+            let asset_name = optional_str(args, "asset_name")?.unwrap_or("asset");
+            if asset_name.is_empty() || asset_name.chars().any(char::is_control) {
+                return Err(
+                    "field \"asset_name\" must be a non-empty string without control characters"
+                        .into(),
+                );
+            }
+            let include_lods = optional_bool_opt(args, "include_lods")?;
+            let include_colliders = optional_bool_opt(args, "include_colliders")?;
+            let cur_rev = session.document.revision();
+            let selected_lods: Vec<mesh_model::game::export::BundleLod<'_>> = match include_lods {
+                Some(false) => Vec::new(),
+                Some(true) => session
+                    .lods
+                    .iter()
+                    .map(|lod| mesh_model::game::export::BundleLod {
+                        level: lod.level,
+                        mesh: &lod.mesh,
+                    })
+                    .collect(),
+                None => session
+                    .lods
+                    .iter()
+                    .filter(|lod| lod.source_revision == cur_rev)
+                    .map(|lod| mesh_model::game::export::BundleLod {
+                        level: lod.level,
+                        mesh: &lod.mesh,
+                    })
+                    .collect(),
+            };
+            let selected_colliders: Vec<mesh_model::game::export::BundleCollider<'_>> =
+                match include_colliders {
+                    Some(false) => Vec::new(),
+                    Some(true) => session
+                        .colliders
+                        .iter()
+                        .map(|col| mesh_model::game::export::BundleCollider {
+                            name: &col.name,
+                            kind: &col.kind,
+                            mesh: &col.mesh,
+                        })
+                        .collect(),
+                    None => session
+                        .colliders
+                        .iter()
+                        .filter(|col| col.source_revision == cur_rev)
+                        .map(|col| mesh_model::game::export::BundleCollider {
+                            name: &col.name,
+                            kind: &col.kind,
+                            mesh: &col.mesh,
+                        })
+                        .collect(),
+                };
+            if !selected_lods.is_empty() || !selected_colliders.is_empty() {
+                let bundle = mesh_model::game::export::AssetBundle {
+                    asset_name,
+                    lod0: session.document.mesh(),
+                    lods: &selected_lods,
+                    colliders: &selected_colliders,
+                };
+                let bytes = session.with_validated_mesh_reuse(|| {
+                    Ok(mesh_model::game::export::glb_bundle(
+                        &bundle, &options, &textures,
+                    )?)
+                })?;
+                let check = mesh_model::export_checks::check_glb_bytes(&bytes)
+                    .map_err(|err| format!("bundled GLB verification failed: {err}"))?;
+                if check.get("ok").and_then(Value::as_bool) != Some(true) {
+                    return Err(format!(
+                        "bundled GLB verification reported issues: {}",
+                        check.get("issues").unwrap_or(&Value::Null)
+                    )
+                    .into());
+                }
+                write_bytes_atomic(&path, &bytes)?;
+                let (nodes, material_count) = glb_chunk_summary(&bytes);
+                json!({
+                    "path": path,
+                    "format": "glb",
+                    "byte_length": bytes.len(),
+                    "asset_name": asset_name,
+                    "bundled": true,
+                    "lod_count": 1 + selected_lods.len(),
+                    "collider_count": selected_colliders.len(),
+                    "material_count": material_count,
+                    "has_tangents": true,
+                    "nodes": nodes,
+                })
+            } else if !textures.is_empty() {
+                let bytes = session.with_validated_mesh_reuse(|| {
+                    Ok(mesh_model::game::export::glb_with_textures(
+                        session.document.mesh(),
+                        &options,
+                        &textures,
+                    )?)
+                })?;
+                write_bytes_atomic(&path, &bytes)?;
+                let (_nodes, material_count) = glb_chunk_summary(&bytes);
+                json!({
+                    "path": path,
+                    "format": "glb",
+                    "byte_length": bytes.len(),
+                    "bundled": false,
+                    "material_count": material_count,
+                    "has_tangents": true,
+                })
+            } else {
+                drop(selected_lods);
+                drop(selected_colliders);
+                exec_req(session, Request::ExportGlb { path, options })?
+            }
         }
         ("ordinary", "save") => exec_req(session, Request::Save { path })?,
         ("ordinary", "save_compact") => exec_req(session, Request::SaveCompact { path })?,

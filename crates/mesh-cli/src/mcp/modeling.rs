@@ -21,6 +21,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 #[path = "modeling_cad.rs"]
 mod cad;
+#[path = "modeling_game.rs"]
+mod game;
 
 const SHARP_EDGE_MAX_DOT: f64 = 0.999;
 const IDENTITY_F32: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
@@ -35,6 +37,7 @@ pub(crate) struct CompiledVerb {
 
 pub(crate) fn is_modeling_tool(name: &str) -> bool {
     cad::is_cad_tool(name)
+        || game::is_game_tool(name)
         || matches!(
             name,
             "select_geometry"
@@ -293,6 +296,7 @@ pub(crate) fn definitions() -> Vec<Value> {
         ),
     ];
     defs.extend(cad::definitions());
+    defs.extend(game::definitions());
     defs
 }
 
@@ -3105,7 +3109,7 @@ fn compile_subdivide_or_smooth(
     })
 }
 
-/// Shared flat-verb compiler used by both the 13 top-level MCP modeling tools and `explore_variants` `steps`.
+/// Shared flat-verb compiler used by both the 18 top-level MCP modeling tools and `explore_variants` `steps`.
 pub(crate) fn compile_verb(
     content: &Content,
     verb: &str,
@@ -3121,6 +3125,9 @@ pub(crate) fn compile_verb(
         "transform_or_pattern" => compile_transform_or_pattern(content, args),
         "subdivide_or_smooth" => compile_subdivide_or_smooth(content, args),
         other if cad::is_cad_tool(other) => cad::compile_cad_verb(content, other, args),
+        other if game::is_compiled_game_verb(other) => {
+            game::compile_game_verb(content, other, args)
+        }
         other => Err(format!("unknown modeling verb {other:?}").into()),
     }
 }
@@ -3194,6 +3201,15 @@ fn execute_compiled_verb(
 ) -> Result<ToolSuccess> {
     require_ordinary_mode(session, tool)?;
     let prepare_only = optional_bool(args, "prepare_only", false)?;
+    let detail = match optional_str(args, "detail")? {
+        None | Some("compact") => ResponseDetail::Compact,
+        Some("full") => ResponseDetail::Full,
+        Some(other) => {
+            return Err(
+                format!("invalid detail {other:?}; expected \"compact\" or \"full\"").into(),
+            );
+        }
+    };
     let expected_revision =
         optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
     session.guard(expected_revision)?;
@@ -3206,14 +3222,14 @@ fn execute_compiled_verb(
         let compiled = compile_verb(session.document.content(), tool, args)?;
         let req = if prepare_only {
             Request::Prepare {
-                detail: ResponseDetail::Compact,
+                detail,
                 request_id,
                 expected_revision,
                 commands: compiled.commands,
             }
         } else {
             Request::Apply {
-                detail: ResponseDetail::Compact,
+                detail,
                 request_id,
                 expected_revision,
                 commands: compiled.commands,
@@ -3246,6 +3262,7 @@ pub(crate) fn call(
         | "transform_or_pattern"
         | "subdivide_or_smooth" => execute_compiled_verb(session, name, args),
         other if cad::is_cad_tool(other) => execute_compiled_verb(session, other, args),
+        other if game::is_game_tool(other) => game::call_game_tool(session, other, args),
         other => Err(format!("unknown modeling tool {other:?}").into()),
     }
 }

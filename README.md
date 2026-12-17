@@ -75,21 +75,23 @@ target/release/mold run --reference < docs/examples/modeling.jsonl
 ### Native MCP server & Python SDK
 
 For direct LLM / agent integration, `mold mcp` starts a zero-dependency stdio JSON-RPC 2.0
-MCP server exposing **30 curated tools** — including 13 flat high-level modeling verbs
+MCP server exposing **35 curated tools** — including 18 flat modeling & game-asset verbs
 (`select_geometry`, `extrude_faces`, `inset_faces` with optional chained `depth` pocket/boss,
 `bevel_edges` supporting holed/drilled solids, single-pass batched `boolean_op(tools=[...])`,
 `sketch_extrude` with holes, `revolve_profile`, `loft_sections`, `sweep_profile`, `shell_solid`,
-`plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`), plus `discover_operations`,
+`plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`, `deform_mesh`, `assign_material`,
+`unwrap_and_pack_uvs`, `generate_lods`, `build_collision_hull`), plus `discover_operations`,
 `describe_tool_contract`, `inspect_scene`, `measure_geometry`, `check_quality`, `build_primitive`,
 `apply_operations`, `prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo`,
 `define_or_edit_program`, `manage_asset_or_precise` (with `auto_bake` and `quantize_to_standard`),
 `render_preview` (CAD-grade 2× SSAA + SSAO cavity shading, perspective/orthographic cameras,
 coral cross-section `section_plane` cutaways, margin-routed semantic role callout pins, 2×2 quad
-sheets, and clay/normals/material shading), `explore_variants` (one-call parallel variant grids
-with flat `steps` and commit-ready tokens), `export_mesh` (including deduplicated `GEOMBIN1`
-binary checkpoints), and `kernel_raw` — plus 5 live session resources and optional
-`--live-preview PATH` auto-refreshing HTML viewport or `--live-port PORT` zero-dependency
-camera-preserving HTTP/SSE live WebGL server:
+sheets, `lod_level` inspection, and clay/normals/PBR material shading), `explore_variants`
+(one-call parallel variant grids with flat `steps` and commit-ready tokens), `export_mesh`
+(engine-ready bundled `.glb` with deduplicated PBR materials, MikkTSpace tangents, named LODs,
+and `UCX_` collision hulls, plus deduplicated `GEOMBIN1` binary checkpoints), and `kernel_raw` —
+plus 5 live session resources and optional `--live-preview PATH` auto-refreshing HTML viewport or
+`--live-port PORT` zero-dependency camera-preserving HTTP/SSE live WebGL server:
 
 ```sh
 target/release/mold mcp --reference --live-port 8765

@@ -23,22 +23,27 @@ Use these zero-friction, LLM-native verbs for everyday CAD & polygon modeling (a
 5. **`boolean_op`**: Exact solid `union`, `difference`, or `intersection` with a single primitive `tool` OR a batched `tools` array (1..=32 primitives). Automatically converts declared quad surfaces from `loft_sections`/`revolve_profile`/`sweep_profile` to planar triangles in the same atomic transaction; disjoint tools merge automatically into one single-pass (or bounded chunked) `BooleanSolid`, while overlapping tools fall back to sequential atomic passes.
 6. **`sketch_extrude`**: Extrude a 2D `outer` profile (`rectangle`, `circle`, `rounded_rectangle`, `polygon`) with optional named `holes` along any `(plane_origin, plane_normal)` into a watertight solid.
 7. **`transform_or_pattern`**: `translate`, `rotate`, `scale`, `mirror`, `linear_array`, or `radial_array` across the entire mesh or a named `target`.
-8. **`subdivide_or_smooth`**: Run `1..=3` chained Catmull-Clark subdivision passes in one atomic transaction.
+8. **`subdivide_or_smooth`**: Run `1..=4` chained Catmull-Clark subdivision passes in one atomic transaction.
 9. **`revolve_profile`**: Revolve an ordered 2D `(radius, z)` contour around the +Z axis through `axis_origin` by `angle_deg` (default 360) with `segments` (3..=64).
 10. **`loft_sections`**: Loft across 2..=32 ordered 2D cross-sections positioned by `(origin, normal, rotation_deg)` with optional `capped` (default true) and automatic vertex-count resampling.
 11. **`sweep_profile`**: Sweep a 2D `profile` along an open or `closed` 3D polyline `path` with twist-free frame transport and optional `capped` ends.
 12. **`shell_solid`**: Hollow out a solid or thicken an open sheet to wall `thickness` (`inward`, `outward`, or `centered`), optionally removing `open_faces` (e.g. `'$top'`) first in one atomic transaction.
 13. **`plane_cut`**: Slice the active solid with a plane `(origin, normal)`, keeping `'negative'` or `'positive'` and optionally capping (`cap: true`, `cap_material`).
+14. **`assign_material`**: Register a named PBR material (`base_color`, `metallic`, `roughness`, `emissive`, `alpha_mode`, textures) on the session and atomically assign its slot to `'all'`, a `'$role'`/selection, or explicit `faces`.
+15. **`unwrap_and_pack_uvs`**: Generate and pack clean UV0 layouts via `'smart'` (angle-based unwrap + pack with `angle_limit_deg`, `margin`, `texel_density`, `texture_size`), `'box'`, `'planar'`, `'cylindrical'`, `'conformal'`, or `'pack_only'`, returning a `uv_report` on commit.
+16. **`generate_lods`**: Derive a decreasing chain of simplified LOD meshes (`ratios` or `targets`, via `'qem'`, `'quad_aware'`, or `'midpoint'`), assess distance and normal error against the source, and cache them on the session.
+17. **`build_collision_hull`**: Fit physics collision proxies (`'convex_hull'`, `'box'`, `'obb'`, `'capsule'`, or `'compound_convex'`) to the active mesh and cache them on the session (with optional `append: true`).
+18. **`deform_mesh`**: Apply atomic 3D deformations (`'bend'`, `'twist'`, `'taper'` along `'x'`|`'y'`|`'z'`, `'spherize'`, `'shrink_fatten'`, or `'lattice'`) with automatic bounding-box defaults and optional `auto_triangulate: true`.
 
 ## Standard Agent Modeling Loop
 1. **Build, Sketch, or Sweep** (`build_primitive`, `sketch_extrude`, `revolve_profile`, `loft_sections`, `sweep_profile`): Create a starting solid, revolved lathe part, lofted duct, or swept rail.
-2. **Edit with Flat Verbs** (`select_geometry`, `extrude_faces`, `inset_faces`, `bevel_edges`, `boolean_op`, `shell_solid`, `plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`): Pass `prepare_only: true` to stage into a preview token before publishing.
+2. **Edit with Flat Verbs** (`select_geometry`, `extrude_faces`, `inset_faces`, `bevel_edges`, `boolean_op`, `shell_solid`, `plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`, `deform_mesh`, `assign_material`, `unwrap_and_pack_uvs`): Pass `prepare_only: true` on compiled verbs to stage into a preview token before publishing.
 3. **Visual Verify** (`render_preview`): Render a PNG (`three_quarter`, `front`, `back`, `left`, `right`, `top`, `bottom`, or 2x2 `quad_sheet`, with `aa`, `ao`, `perspective`, `section_plane`, `wireframe`, `annotate`, `labels`, `shading: clay|normals|material`) of either the published scene or a prepared `token`.
 4. **Explore Variants in Parallel** (`explore_variants`): Evaluate 2..=8 variants using flat `steps`, `set_parameters`, or raw `commands` in one call, get a labeled PASS/FAIL comparison grid PNG, and commit the winning `token` atomically.
 5. **Commit, Discard, or Undo** (`commit_edit`, `discard_edit`, `undo_redo`): Publish verified candidates, discard rejected trials, or step history.
 6. **Inspect & Discover Advanced Ops** (`inspect_scene`, `discover_operations`, `describe_tool_contract`, `apply_operations`, `prepare_edit`, `define_or_edit_program`): Drop down to full parametric programs or specialized domain operations whenever needed.
 7. **Measure & Quality Check** (`measure_geometry`, `check_quality`): Run exact intersections, ray casts, nearest queries, lossless measurement specs, preflight, mesh/UV quality, LOD feasibility, or export verification.
-8. **Export / Checkpoint** (`export_mesh`): Save/load native JSON or deduplicated binary checkpoints (`save_binary`/`load_binary`) or export OBJ / GLB.
+8. **Export / Checkpoint** (`export_mesh`): Save/load native JSON or deduplicated binary checkpoints (`save_binary`/`load_binary`), or export OBJ / engine-ready bundled GLB (`export_mesh(action='export_glb', include_lods=true, include_colliders=true)` using cached session materials, LODs, and colliders).
 9. **Precision Bridge** (`manage_asset_or_precise`): Enter `precise` f64 mode (with optional `auto_bake: true`) and return to ordinary f32 mode via `action: 'quantize_to_standard'`.
 
 ## Revision Safety & Error Recovery
