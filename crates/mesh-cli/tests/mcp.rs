@@ -168,10 +168,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 44 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 46 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 44, "expected 44 MCP tools");
+    assert_eq!(tools.len(), 46, "expected 46 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -4306,6 +4306,322 @@ fn mcp_phase14_stl_3mf_fast_subdiv4_and_assemble_parts() {
             "expected penetrating base/lid pair to fail clearance: {base_lid_pair}"
         );
     }
+
+    let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn mcp_phase15_import_obj_stl_glb_and_repair_mesh() {
+    let mut client = McpClient::spawn();
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase15-import-repair", "version": "0.1.0" }
+        }),
+    );
+    assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+    client.send_notification("notifications/initialized", json!({}));
+
+    let out_dir = temp_dir("phase15-import-repair");
+
+    // 1. Build a beveled box with 2 named PBR materials (steel, accent) and export .obj, binary .stl, and .glb.
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [4.0, 4.0, 2.0],
+            "output_prefix": "box_base"
+        }),
+    );
+    client.call_tool_json(
+        "bevel_edges",
+        json!({
+            "target": "all",
+            "width": 0.2,
+            "segments": 1,
+            "output_prefix": "beveled"
+        }),
+    );
+    client.call_tool_json(
+        "assign_material",
+        json!({
+            "name": "steel",
+            "target": "all",
+            "base_color": [0.22, 0.28, 0.34, 1.0],
+            "metallic": 0.85,
+            "roughness": 0.35
+        }),
+    );
+    let top_sel = client.call_tool_json(
+        "select_geometry",
+        json!({
+            "name": "top_faces",
+            "normal": [0.0, 0.0, 1.0],
+            "min_dot": 0.9
+        }),
+    );
+    assert!(
+        top_sel["matched_count"].as_u64().unwrap_or(0) >= 1,
+        "expected at least 1 top face match: {top_sel}"
+    );
+    let mat2 = client.call_tool_json(
+        "assign_material",
+        json!({
+            "name": "accent",
+            "target": "$top_faces",
+            "base_color": [0.95, 0.35, 0.12, 1.0],
+            "metallic": 0.1,
+            "roughness": 0.25
+        }),
+    );
+    assert_eq!(
+        mat2["total_materials"].as_u64(),
+        Some(2),
+        "expected 2 assigned materials: {mat2}"
+    );
+
+    let obj_path = out_dir.join("beveled_box.obj");
+    let stl_path = out_dir.join("beveled_box.stl");
+    let glb_path = out_dir.join("beveled_box.glb");
+
+    client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_obj",
+            "path": obj_path.to_str().unwrap()
+        }),
+    );
+    client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_stl",
+            "path": stl_path.to_str().unwrap()
+        }),
+    );
+    client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": glb_path.to_str().unwrap(),
+            "asset_name": "beveled_box"
+        }),
+    );
+
+    assert!(std::fs::metadata(&obj_path).unwrap().len() > 0);
+    assert!(std::fs::metadata(&stl_path).unwrap().len() > 84);
+    assert!(std::fs::metadata(&glb_path).unwrap().len() > 20);
+
+    // 2a. Import the exported .obj to verify OBJ path ingestion.
+    let obj_import = client.call_tool_json(
+        "import_mesh",
+        json!({
+            "path": obj_path.to_str().unwrap(),
+            "output_prefix": "imported_obj"
+        }),
+    );
+    assert_eq!(obj_import["status"], "ok");
+    assert_eq!(obj_import["format"], "obj");
+    assert_eq!(
+        obj_import["repair"]["is_closed_solid"], true,
+        "expected closed solid from OBJ import: {obj_import}"
+    );
+    assert_eq!(
+        obj_import["repair"]["self_intersections"].as_u64(),
+        Some(0),
+        "expected 0 self-intersections from OBJ import: {obj_import}"
+    );
+
+    // 2b. Import binary .stl -> assert format, watertight welding, 0 self-intersections,
+    //     and prove immediate editability with subdivide_or_smooth(levels=1).
+    let stl_import = client.call_tool_json(
+        "import_mesh",
+        json!({
+            "path": stl_path.to_str().unwrap(),
+            "output_prefix": "imported_stl"
+        }),
+    );
+    assert_eq!(stl_import["status"], "ok");
+    assert_eq!(
+        stl_import["format"], "stl_binary",
+        "expected stl_binary format: {stl_import}"
+    );
+    assert_eq!(
+        stl_import["repair"]["is_closed_solid"], true,
+        "expected closed solid from binary STL import: {stl_import}"
+    );
+    assert!(
+        stl_import["repair"]["welded_vertices"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0,
+        "expected welded_vertices > 0 for STL soup: {stl_import}"
+    );
+    assert_eq!(
+        stl_import["repair"]["self_intersections"].as_u64(),
+        Some(0),
+        "expected 0 self-intersections from STL import: {stl_import}"
+    );
+    let stl_faces = stl_import["counts"]["faces"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("missing counts.faces in STL import: {stl_import}"));
+    assert!(stl_faces > 0);
+
+    client.call_tool_json(
+        "subdivide_or_smooth",
+        json!({
+            "levels": 1,
+            "output_prefix": "stl_subdiv"
+        }),
+    );
+    let after_subdiv = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+    assert!(
+        after_subdiv["mesh"]["faces"].as_u64().unwrap_or(0) > stl_faces,
+        "expected subdivide_or_smooth(levels=1) to increase faces past {stl_faces}: {after_subdiv}"
+    );
+    let subdiv_ix = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+    assert_eq!(
+        subdiv_ix["intersections"].as_array().unwrap().len(),
+        0,
+        "expected 0 self-intersections after subdividing imported STL: {subdiv_ix}"
+    );
+
+    // 3. Import .glb -> assert format == "glb", closed solid, and >= 2 imported materials.
+    let glb_import = client.call_tool_json(
+        "import_mesh",
+        json!({
+            "path": glb_path.to_str().unwrap(),
+            "output_prefix": "imported_glb"
+        }),
+    );
+    assert_eq!(glb_import["status"], "ok");
+    assert_eq!(
+        glb_import["format"], "glb",
+        "expected glb format: {glb_import}"
+    );
+    assert_eq!(
+        glb_import["repair"]["is_closed_solid"], true,
+        "expected closed solid from GLB import: {glb_import}"
+    );
+    let imported_mat_count = glb_import["imported_materials"]
+        .as_u64()
+        .or_else(|| {
+            glb_import["imported_materials"]
+                .as_array()
+                .map(|arr| arr.len() as u64)
+        })
+        .unwrap_or(0);
+    assert!(
+        imported_mat_count >= 2,
+        "expected imported_materials count >= 2 from GLB import: {glb_import}"
+    );
+
+    // 4. Import inline OBJ of an inside-out 2x2x2 box with ONE missing top face (5 quad faces)
+    //    using auto_repair=false (consistent inward winding passes mesh validation while open).
+    let broken_cube_obj = "\
+v -1 -1 -1
+v  1 -1 -1
+v  1  1 -1
+v -1  1 -1
+v -1 -1  1
+v  1 -1  1
+v  1  1  1
+v -1  1  1
+f 1 2 3 4
+f 1 5 6 2
+f 2 6 7 3
+f 3 7 8 4
+f 4 8 5 1
+";
+    let broken_import = client.call_tool_json(
+        "import_mesh",
+        json!({
+            "text": broken_cube_obj,
+            "format": "obj",
+            "auto_repair": false,
+            "output_prefix": "broken_cube"
+        }),
+    );
+    assert_eq!(broken_import["status"], "ok");
+    assert_eq!(broken_import["format"], "obj");
+    assert_eq!(
+        broken_import["counts"]["faces"].as_u64(),
+        Some(5),
+        "expected 5 faces on open cube import: {broken_import}"
+    );
+    assert_eq!(
+        broken_import["repair"]["is_closed_solid"], false,
+        "expected is_closed_solid == false before repair: {broken_import}"
+    );
+    assert_eq!(
+        broken_import["repair"]["boundary_edges"].as_u64(),
+        Some(4),
+        "expected 4 boundary edges around missing top face: {broken_import}"
+    );
+
+    // 5. Dry-run repair_mesh -> reports 1 filled hole & closed solid, without mutating the 5-face mesh.
+    let dry_run = client.call_tool_json("repair_mesh", json!({ "dry_run": true }));
+    assert_eq!(dry_run["status"], "ok");
+    assert_eq!(dry_run["dry_run"], true);
+    assert_eq!(
+        dry_run["repair"]["filled_holes"].as_u64(),
+        Some(1),
+        "expected dry_run filled_holes == 1: {dry_run}"
+    );
+    assert_eq!(
+        dry_run["repair"]["is_closed_solid"], true,
+        "expected dry_run is_closed_solid == true: {dry_run}"
+    );
+    let status_after_dry = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+    assert_eq!(
+        status_after_dry["mesh"]["faces"].as_u64(),
+        Some(5),
+        "expected dry_run repair_mesh to leave 5 faces in session: {status_after_dry}"
+    );
+
+    // 6. Commit repair_mesh(dry_run=false) -> closes hole, flips inverted face, Euler == 2, 6 faces.
+    let repaired = client.call_tool_json(
+        "repair_mesh",
+        json!({
+            "dry_run": false,
+            "output_prefix": "repaired_cube"
+        }),
+    );
+    assert_eq!(repaired["status"], "ok");
+    assert_eq!(repaired["dry_run"], false);
+    assert_eq!(
+        repaired["repair"]["filled_holes"].as_u64(),
+        Some(1),
+        "expected filled_holes == 1: {repaired}"
+    );
+    assert_eq!(
+        repaired["repair"]["is_closed_solid"], true,
+        "expected is_closed_solid == true after repair: {repaired}"
+    );
+    assert_eq!(
+        repaired["repair"]["euler_characteristic"].as_i64(),
+        Some(2),
+        "expected Euler characteristic == 2 after repair: {repaired}"
+    );
+    assert_eq!(
+        repaired["repair"]["self_intersections"].as_u64(),
+        Some(0),
+        "expected 0 self-intersections after repair: {repaired}"
+    );
+    assert_eq!(
+        repaired["counts"]["faces"].as_u64(),
+        Some(6),
+        "expected 6 faces after repairing open cube: {repaired}"
+    );
+
+    // 7. Undo repair_mesh -> proves full transaction undo back to 5 faces.
+    let undone = client.call_tool_json("undo_redo", json!({ "action": "undo" }));
+    assert_eq!(
+        undone["mesh"]["faces"].as_u64(),
+        Some(5),
+        "expected undo_redo(undo) to restore 5 faces before repair_mesh: {undone}"
+    );
 
     let _ = std::fs::remove_dir_all(&out_dir);
 }

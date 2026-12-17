@@ -1,0 +1,2804 @@
+//! Multi-format mesh import (OBJ, binary/ASCII STL, GLB) and deterministic
+//! manifold repair pipeline.
+
+use crate::game::export::{AlphaMode, Material};
+use crate::{
+    EdgeId, FaceId, FaceShading, ModelError, PolyEdge, PolyFace, PolyMesh, QuadDiagonal, VertexId,
+    add_vertex, alloc, cross, dot, invalid, key, rebuild_edges_with_boundary, sub, unsupported,
+    validate,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct ImportOptions {
+    pub scale: f64,
+    pub center_origin: bool,
+    pub weld_epsilon: f64,
+    pub remove_degenerates: bool,
+    pub fix_winding: bool,
+    pub fill_holes: bool,
+    pub max_hole_edges: usize,
+    pub include_auxiliary_nodes: bool,
+}
+
+impl Default for ImportOptions {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            center_origin: false,
+            weld_epsilon: 1e-5,
+            remove_degenerates: true,
+            fix_winding: true,
+            fill_holes: true,
+            max_hole_edges: 64,
+            include_auxiliary_nodes: false,
+        }
+    }
+}
+
+impl ImportOptions {
+    fn repair_options(&self) -> RepairOptions {
+        RepairOptions {
+            weld_epsilon: self.weld_epsilon,
+            remove_degenerates: self.remove_degenerates,
+            fix_winding: self.fix_winding,
+            fill_holes: self.fill_holes,
+            max_hole_edges: self.max_hole_edges,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct RepairOptions {
+    pub weld_epsilon: f64,
+    pub remove_degenerates: bool,
+    pub fix_winding: bool,
+    pub fill_holes: bool,
+    pub max_hole_edges: usize,
+}
+
+impl Default for RepairOptions {
+    fn default() -> Self {
+        Self {
+            weld_epsilon: 1e-5,
+            remove_degenerates: true,
+            fix_winding: true,
+            fill_holes: true,
+            max_hole_edges: 64,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct RepairStats {
+    pub welded_vertices: usize,
+    pub removed_degenerate_faces: usize,
+    pub removed_duplicate_faces: usize,
+    pub flipped_faces: usize,
+    pub filled_holes: usize,
+    pub filled_faces: usize,
+    pub boundary_edges: usize,
+    pub is_closed_solid: bool,
+    pub euler_characteristic: i64,
+    pub self_intersections: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct RepairReport {
+    pub mesh: PolyMesh,
+    pub filled_face_ids: Vec<FaceId>,
+    pub stats: RepairStats,
+}
+
+#[derive(Clone, Debug)]
+pub struct ImportReport {
+    pub format: String,
+    pub mesh: PolyMesh,
+    pub materials: BTreeMap<u32, Material>,
+    pub material_names: BTreeMap<String, u32>,
+    pub source_vertices: usize,
+    pub source_faces: usize,
+    pub stats: RepairStats,
+}
+
+type EdgeIncidenceMap = BTreeMap<(usize, usize), Vec<(usize, usize, usize)>>;
+type EdgePolicyMap = BTreeMap<(usize, usize), (bool, f32)>;
+type Mat4 = [[f64; 4]; 4];
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum WeldKey {
+    Quantized([i128; 3]),
+    Exact([u32; 3]),
+}
+
+struct WorkingFace {
+    vertices: Vec<usize>,
+    corner_uvs: Vec<[f32; 2]>,
+    colors: Option<Vec<[f32; 4]>>,
+    uv1: Option<Vec<[f32; 2]>>,
+    material: u32,
+    shading: FaceShading,
+    quad_diagonal: Option<QuadDiagonal>,
+    hole_starts: Vec<u32>,
+    hole_names: Vec<String>,
+    is_filled: bool,
+}
+
+struct RawFace {
+    vertices: Vec<usize>,
+    corner_uvs: Vec<[f32; 2]>,
+    material: u32,
+}
+
+fn validate_import_options(options: &ImportOptions) -> Result<(), ModelError> {
+    if !options.scale.is_finite() || options.scale <= 0.0 {
+        return Err(invalid("import scale must be finite and positive"));
+    }
+    if !options.weld_epsilon.is_finite() || options.weld_epsilon < 0.0 {
+        return Err(invalid("weld_epsilon must be finite and nonnegative"));
+    }
+    Ok(())
+}
+
+fn normalize_zero_bits(value: f32) -> u32 {
+    if value == 0.0 {
+        0.0_f32.to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+
+fn quantize_coord(value: f32, eps: f64) -> Result<i128, ModelError> {
+    let scaled = (f64::from(value) / eps).round();
+    if !scaled.is_finite() || scaled < (i128::MIN as f64) || scaled > (i128::MAX as f64) {
+        return Err(invalid(
+            "vertex coordinate overflows weld quantization grid",
+        ));
+    }
+    Ok(scaled as i128)
+}
+
+fn weld_key(pos: [f32; 3], eps: f64) -> Result<WeldKey, ModelError> {
+    if eps > 0.0 {
+        Ok(WeldKey::Quantized([
+            quantize_coord(pos[0], eps)?,
+            quantize_coord(pos[1], eps)?,
+            quantize_coord(pos[2], eps)?,
+        ]))
+    } else {
+        Ok(WeldKey::Exact(pos.map(normalize_zero_bits)))
+    }
+}
+
+fn working_face_ring_ranges(face: &WorkingFace) -> Vec<std::ops::Range<usize>> {
+    let n = face.vertices.len();
+    if face.hole_starts.is_empty() {
+        return std::iter::once(0..n).collect();
+    }
+    let mut starts = Vec::with_capacity(face.hole_starts.len() + 2);
+    starts.push(0);
+    starts.extend(face.hole_starts.iter().map(|&s| s as usize));
+    starts.push(n);
+    let mut ranges = Vec::with_capacity(starts.len() - 1);
+    for pair in starts.windows(2) {
+        if pair[0] < pair[1] && pair[1] <= n {
+            ranges.push(pair[0]..pair[1]);
+        }
+    }
+    ranges
+}
+
+fn for_each_working_edge(face: &WorkingFace, mut f: impl FnMut(usize, usize)) {
+    for r in working_face_ring_ranges(face) {
+        if r.len() < 2 {
+            continue;
+        }
+        for i in r.clone() {
+            let j = if i + 1 == r.end { r.start } else { i + 1 };
+            f(face.vertices[i], face.vertices[j]);
+        }
+    }
+}
+
+fn flip_working_face(face: &mut WorkingFace) {
+    let ranges = working_face_ring_ranges(face);
+    for r in ranges {
+        if r.len() >= 3 {
+            let tail = (r.start + 1)..r.end;
+            face.vertices[tail.clone()].reverse();
+            face.corner_uvs[tail.clone()].reverse();
+            if let Some(colors) = &mut face.colors {
+                colors[tail.clone()].reverse();
+            }
+            if let Some(uv1) = &mut face.uv1 {
+                uv1[tail].reverse();
+            }
+        }
+    }
+}
+
+fn normalize3(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = dot(v, v).sqrt();
+    if len.is_finite() && len > 1e-18 {
+        Some([v[0] / len, v[1] / len, v[2] / len])
+    } else {
+        None
+    }
+}
+
+fn newell_normal(pts: &[[f64; 3]]) -> Option<[f64; 3]> {
+    if pts.len() < 3 {
+        return None;
+    }
+    let mut n = [0.0_f64; 3];
+    for (i, &a) in pts.iter().enumerate() {
+        let b = pts[(i + 1) % pts.len()];
+        n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    normalize3(n)
+}
+
+fn polygon_area_sq(positions: &[[f32; 3]], verts: &[usize]) -> f64 {
+    if verts.len() < 3 {
+        return 0.0;
+    }
+    let p0 = positions[verts[0]];
+    let mut sum = [0.0_f64; 3];
+    for pair in verts[1..].windows(2) {
+        let c = cross(sub(positions[pair[0]], p0), sub(positions[pair[1]], p0));
+        sum[0] += c[0];
+        sum[1] += c[1];
+        sum[2] += c[2];
+    }
+    0.25 * dot(sum, sum)
+}
+
+fn quad_is_strictly_planar(p: [[f32; 3]; 4]) -> bool {
+    let origin = p[0];
+    let d1 = sub(p[1], origin);
+    let d2 = sub(p[2], origin);
+    let d3 = sub(p[3], origin);
+    let n1 = cross(d1, d2);
+    let n2 = cross(d2, d3);
+    let normal = [n1[0] + n2[0], n1[1] + n2[1], n1[2] + n2[2]];
+    let Some(unit_n) = normalize3(normal) else {
+        return false;
+    };
+    let extent = dot(d1, d1)
+        .sqrt()
+        .max(dot(d2, d2).sqrt())
+        .max(dot(d3, d3).sqrt());
+    let limit = extent.max(1e-20) * 1e-5;
+    if dot(d1, unit_n).abs() > limit
+        || dot(d2, unit_n).abs() > limit
+        || dot(d3, unit_n).abs() > limit
+    {
+        return false;
+    }
+    // Also verify projected 2D quad is non-self-crossing and non-degenerate.
+    let drop = (0..3)
+        .max_by(|&a, &b| unit_n[a].abs().total_cmp(&unit_n[b].abs()))
+        .unwrap_or(2);
+    let axes = match drop {
+        0 => [1, 2],
+        1 => [2, 0],
+        _ => [0, 1],
+    };
+    let q = p.map(|pt| [pt[axes[0]], pt[axes[1]]]);
+    if q[0] == q[1] || q[1] == q[2] || q[2] == q[3] || q[3] == q[0] {
+        return false;
+    }
+    if (0..4).any(|i| crate::orient(q[(i + 3) % 4], q[i], q[(i + 1) % 4]) == 0) {
+        return false;
+    }
+    !crate::intersect(q[0], q[1], q[2], q[3]) && !crate::intersect(q[1], q[2], q[3], q[0])
+}
+
+fn plane_basis(n: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let ref_axis = if n[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let u = normalize3(cross(n, ref_axis)).unwrap_or([1.0, 0.0, 0.0]);
+    let v = cross(n, u);
+    (u, v)
+}
+
+fn cross2(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+}
+
+fn dist2_2d(a: [f64; 2], b: [f64; 2]) -> f64 {
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    dx * dx + dy * dy
+}
+
+fn point_in_or_on_triangle_2d(
+    p: [f64; 2],
+    a: [f64; 2],
+    b: [f64; 2],
+    c: [f64; 2],
+    eps: f64,
+) -> bool {
+    let c0 = cross2(a, b, p);
+    let c1 = cross2(b, c, p);
+    let c2 = cross2(c, a, p);
+    c0 >= -eps && c1 >= -eps && c2 >= -eps
+}
+
+fn ear_clip_polygon(
+    positions: &[[f32; 3]],
+    ring: &[usize],
+    normal: [f64; 3],
+    existing_edges: Option<&BTreeSet<(usize, usize)>>,
+) -> Option<Vec<[usize; 3]>> {
+    let k = ring.len();
+    if k < 3 {
+        return None;
+    }
+    let pts3: Vec<[f64; 3]> = ring
+        .iter()
+        .map(|&vi| positions[vi].map(f64::from))
+        .collect();
+    let mut centroid = [0.0_f64; 3];
+    for p in &pts3 {
+        centroid[0] += p[0];
+        centroid[1] += p[1];
+        centroid[2] += p[2];
+    }
+    let inv_k = 1.0 / (k as f64);
+    centroid = centroid.map(|c| c * inv_k);
+    let (u, v) = plane_basis(normal);
+    let pts2: Vec<[f64; 2]> = pts3
+        .iter()
+        .map(|p| {
+            let d = [p[0] - centroid[0], p[1] - centroid[1], p[2] - centroid[2]];
+            [dot(d, u), dot(d, v)]
+        })
+        .collect();
+
+    let mut remaining: Vec<usize> = (0..k).collect();
+    let mut tris = Vec::with_capacity(k - 2);
+    let mut used_chords = BTreeSet::new();
+
+    while remaining.len() > 3 {
+        let m = remaining.len();
+        let mut best: Option<(usize, f64)> = None;
+        for idx in 0..m {
+            let prev = remaining[(idx + m - 1) % m];
+            let curr = remaining[idx];
+            let next = remaining[(idx + 1) % m];
+            let a = pts2[prev];
+            let b = pts2[curr];
+            let c = pts2[next];
+            let area2 = cross2(a, b, c);
+            if area2 <= 1e-18 {
+                continue;
+            }
+            let tri_v = [ring[prev], ring[curr], ring[next]];
+            if mesh_core::triangle_degenerate(tri_v.map(|vi| positions[vi])) {
+                continue;
+            }
+            let chord = (tri_v[0].min(tri_v[2]), tri_v[0].max(tri_v[2]));
+            if existing_edges.is_some_and(|edges| edges.contains(&chord))
+                || used_chords.contains(&chord)
+            {
+                continue;
+            }
+            let eps = 1e-12 * area2;
+            let contains_other = remaining.iter().copied().any(|other| {
+                other != prev
+                    && other != curr
+                    && other != next
+                    && point_in_or_on_triangle_2d(pts2[other], a, b, c, eps)
+            });
+            if contains_other {
+                continue;
+            }
+            let denom = (dist2_2d(a, b) + dist2_2d(b, c) + dist2_2d(c, a)).max(1e-30);
+            let quality = area2 / denom;
+            if best.is_none_or(|(_, best_q)| quality > best_q) {
+                best = Some((idx, quality));
+            }
+        }
+        let (ear_idx, _) = best?;
+        let prev = remaining[(ear_idx + m - 1) % m];
+        let curr = remaining[ear_idx];
+        let next = remaining[(ear_idx + 1) % m];
+        let chord = (ring[prev].min(ring[next]), ring[prev].max(ring[next]));
+        used_chords.insert(chord);
+        tris.push([prev, curr, next]);
+        remaining.remove(ear_idx);
+    }
+
+    let [i0, i1, i2] = [remaining[0], remaining[1], remaining[2]];
+    let area2 = cross2(pts2[i0], pts2[i1], pts2[i2]);
+    if area2 <= 1e-18 {
+        return None;
+    }
+    let tri_v = [ring[i0], ring[i1], ring[i2]];
+    if mesh_core::triangle_degenerate(tri_v.map(|vi| positions[vi])) {
+        return None;
+    }
+    tris.push([i0, i1, i2]);
+    Some(tris)
+}
+
+fn component_signed_volume(
+    positions: &[[f32; 3]],
+    faces: &[WorkingFace],
+    component: &[usize],
+    flip_flag: &[bool],
+) -> f64 {
+    let Some(&first_fi) = component.first() else {
+        return 0.0;
+    };
+    let Some(&anchor_vi) = faces[first_fi].vertices.first() else {
+        return 0.0;
+    };
+    let anchor = positions[anchor_vi].map(f64::from);
+    let mut sum6 = 0.0_f64;
+    for &fi in component {
+        let f = &faces[fi];
+        let sign = if flip_flag[fi] { -1.0 } else { 1.0 };
+        for r in working_face_ring_ranges(f) {
+            if r.len() < 3 {
+                continue;
+            }
+            let p0 = positions[f.vertices[r.start]].map(f64::from);
+            let a = [p0[0] - anchor[0], p0[1] - anchor[1], p0[2] - anchor[2]];
+            for pair in f.vertices[r.start + 1..r.end].windows(2) {
+                let p1 = positions[pair[0]].map(f64::from);
+                let p2 = positions[pair[1]].map(f64::from);
+                let b = [p1[0] - anchor[0], p1[1] - anchor[1], p1[2] - anchor[2]];
+                let c = [p2[0] - anchor[0], p2[1] - anchor[1], p2[2] - anchor[2]];
+                sum6 += sign * dot(a, cross(b, c));
+            }
+        }
+    }
+    sum6 / 6.0
+}
+
+fn build_edge_incidence(faces: &[WorkingFace]) -> EdgeIncidenceMap {
+    let mut incidence: EdgeIncidenceMap = BTreeMap::new();
+    for (fi, face) in faces.iter().enumerate() {
+        for_each_working_edge(face, |u, v| {
+            let ek = (u.min(v), u.max(v));
+            incidence.entry(ek).or_default().push((fi, u, v));
+        });
+    }
+    incidence
+}
+
+fn fix_winding_pass(
+    positions: &[[f32; 3]],
+    faces: &mut [WorkingFace],
+    closed_shells_only: bool,
+) -> usize {
+    if faces.is_empty() {
+        return 0;
+    }
+    let incidence = build_edge_incidence(faces);
+    let mut adj: Vec<Vec<(usize, bool)>> = vec![Vec::new(); faces.len()];
+    let mut face_not_closed = vec![false; faces.len()];
+
+    for incidents in incidence.values() {
+        if incidents.len() == 2 {
+            let (f0, u0, v0) = incidents[0];
+            let (f1, u1, v1) = incidents[1];
+            if f0 != f1 {
+                let same_dir = u0 == u1 && v0 == v1;
+                adj[f0].push((f1, same_dir));
+                adj[f1].push((f0, same_dir));
+            }
+        } else {
+            for &(fi, _, _) in incidents {
+                face_not_closed[fi] = true;
+            }
+        }
+    }
+    for neighbors in &mut adj {
+        neighbors.sort_unstable();
+        neighbors.dedup();
+    }
+
+    let mut visited = vec![false; faces.len()];
+    let mut flip_flag = vec![false; faces.len()];
+    let mut queue = VecDeque::new();
+
+    for seed in 0..faces.len() {
+        if visited[seed] {
+            continue;
+        }
+        visited[seed] = true;
+        flip_flag[seed] = false;
+        queue.push_back(seed);
+        let mut component = Vec::new();
+        let mut is_closed = true;
+        let mut flipped_in_comp = 0usize;
+
+        while let Some(cur) = queue.pop_front() {
+            component.push(cur);
+            if face_not_closed[cur] {
+                is_closed = false;
+            }
+            if flip_flag[cur] {
+                flipped_in_comp += 1;
+            }
+            for &(nbr, same_dir) in &adj[cur] {
+                if !visited[nbr] {
+                    visited[nbr] = true;
+                    flip_flag[nbr] = if closed_shells_only {
+                        false
+                    } else {
+                        flip_flag[cur] ^ same_dir
+                    };
+                    queue.push_back(nbr);
+                }
+            }
+        }
+
+        if is_closed {
+            let vol = component_signed_volume(positions, faces, &component, &flip_flag);
+            if vol < 0.0 {
+                for &fi in &component {
+                    flip_flag[fi] = !flip_flag[fi];
+                }
+            }
+        } else if !closed_shells_only && flipped_in_comp * 2 > component.len() {
+            for &fi in &component {
+                flip_flag[fi] = !flip_flag[fi];
+            }
+        }
+    }
+
+    let mut flipped_count = 0usize;
+    for (face, &should_flip) in faces.iter_mut().zip(&flip_flag) {
+        if should_flip {
+            flip_working_face(face);
+            flipped_count += 1;
+        }
+    }
+    flipped_count
+}
+
+fn fill_boundary_holes(
+    positions: &mut Vec<[f32; 3]>,
+    faces: &mut Vec<WorkingFace>,
+    max_hole_edges: usize,
+) -> (usize, usize) {
+    if max_hole_edges < 3 || faces.is_empty() {
+        return (0, 0);
+    }
+
+    let incidence = build_edge_incidence(faces);
+    let mut existing_edges: BTreeSet<(usize, usize)> = incidence.keys().copied().collect();
+    let mut seen_face_sets: BTreeSet<Vec<usize>> = faces
+        .iter()
+        .map(|f| {
+            let mut v = f.vertices.clone();
+            v.sort_unstable();
+            v
+        })
+        .collect();
+
+    let mut remaining: BTreeSet<(usize, usize)> = BTreeSet::new();
+    let mut edge_material: BTreeMap<(usize, usize), u32> = BTreeMap::new();
+    let mut outgoing: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+
+    for incidents in incidence.values() {
+        if incidents.len() == 1 {
+            let (fi, u, v) = incidents[0];
+            if u != v && remaining.insert((u, v)) {
+                edge_material.insert((u, v), faces[fi].material);
+                outgoing.entry(u).or_default().push(v);
+            }
+        }
+    }
+    for targets in outgoing.values_mut() {
+        targets.sort_unstable();
+        targets.dedup();
+    }
+
+    let mut loops: Vec<(Vec<usize>, u32)> = Vec::new();
+    while let Some(&(start_u, start_v)) = remaining.first() {
+        remaining.remove(&(start_u, start_v));
+        let mat = edge_material.get(&(start_u, start_v)).copied().unwrap_or(0);
+        let mut chain = vec![start_u, start_v];
+        let mut pos_in_chain: BTreeMap<usize, usize> = BTreeMap::new();
+        pos_in_chain.insert(start_u, 0);
+        pos_in_chain.insert(start_v, 1);
+
+        loop {
+            let cur = *chain.last().unwrap();
+            let next_v = outgoing.get(&cur).and_then(|targets| {
+                targets
+                    .iter()
+                    .copied()
+                    .find(|&v| remaining.contains(&(cur, v)))
+            });
+            let Some(next_v) = next_v else {
+                break;
+            };
+            remaining.remove(&(cur, next_v));
+            if next_v == start_u {
+                loops.push((chain, mat));
+                break;
+            }
+            if let Some(&pinch_pos) = pos_in_chain.get(&next_v) {
+                let sub_loop = chain[pinch_pos..].to_vec();
+                let sub_mat = edge_material
+                    .get(&(sub_loop[0], sub_loop[1]))
+                    .copied()
+                    .unwrap_or(mat);
+                loops.push((sub_loop, sub_mat));
+                for &removed_v in &chain[pinch_pos + 1..] {
+                    pos_in_chain.remove(&removed_v);
+                }
+                chain.truncate(pinch_pos + 1);
+            } else {
+                pos_in_chain.insert(next_v, chain.len());
+                chain.push(next_v);
+            }
+        }
+    }
+
+    let mut filled_holes = 0usize;
+    let mut filled_faces = 0usize;
+
+    for (ring, material) in loops {
+        let len = ring.len();
+        if !(3..=max_hole_edges).contains(&len) {
+            continue;
+        }
+        let cap: Vec<usize> = ring.into_iter().rev().collect();
+        let pts3: Vec<[f64; 3]> = cap.iter().map(|&vi| positions[vi].map(f64::from)).collect();
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        let mut centroid = [0.0_f64; 3];
+        for p in &pts3 {
+            for ((lo_c, hi_c), (cen_c, &val)) in
+                lo.iter_mut().zip(&mut hi).zip(centroid.iter_mut().zip(p))
+            {
+                *lo_c = lo_c.min(val);
+                *hi_c = hi_c.max(val);
+                *cen_c += val;
+            }
+        }
+        let inv_len = 1.0 / (len as f64);
+        centroid = centroid.map(|c| c * inv_len);
+        let diag = {
+            let d = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+            dot(d, d).sqrt()
+        };
+        let normal = newell_normal(&pts3);
+        let max_plane_dist = normal.map_or(f64::INFINITY, |n| {
+            pts3.iter()
+                .map(|p| {
+                    let d = [p[0] - centroid[0], p[1] - centroid[1], p[2] - centroid[2]];
+                    dot(d, n).abs()
+                })
+                .fold(0.0_f64, f64::max)
+        });
+        let planar_tol = 1e-4 * diag.max(1.0);
+        let is_planar = normal.is_some() && max_plane_dist <= planar_tol;
+
+        let mut emitted: Vec<(Vec<usize>, Option<QuadDiagonal>)> = Vec::new();
+        let mut added_centroid = false;
+
+        if len == 3 {
+            let tri = [cap[0], cap[1], cap[2]];
+            if !mesh_core::triangle_degenerate(tri.map(|vi| positions[vi])) {
+                let mut key_v = tri.to_vec();
+                key_v.sort_unstable();
+                if !seen_face_sets.contains(&key_v) {
+                    emitted.push((tri.to_vec(), None));
+                }
+            }
+        } else if len == 4 {
+            let p4 = [
+                positions[cap[0]],
+                positions[cap[1]],
+                positions[cap[2]],
+                positions[cap[3]],
+            ];
+            let mut key_quad = cap.clone();
+            key_quad.sort_unstable();
+            if is_planar && !seen_face_sets.contains(&key_quad) && quad_is_strictly_planar(p4) {
+                emitted.push((cap.clone(), None));
+            } else {
+                let d02 = {
+                    let d = sub(p4[2], p4[0]);
+                    dot(d, d)
+                };
+                let d13 = {
+                    let d = sub(p4[3], p4[1]);
+                    dot(d, d)
+                };
+                let order = if d02 <= d13 {
+                    [QuadDiagonal::ZeroTwo, QuadDiagonal::OneThree]
+                } else {
+                    [QuadDiagonal::OneThree, QuadDiagonal::ZeroTwo]
+                };
+                if is_planar
+                    && !seen_face_sets.contains(&key_quad)
+                    && let Some(valid_diag) = order
+                        .into_iter()
+                        .find(|&diag| crate::quad::triangles_from_positions_array(p4, diag).is_ok())
+                {
+                    emitted.push((cap.clone(), Some(valid_diag)));
+                }
+                if emitted.is_empty() {
+                    for diag in order {
+                        let (t0, t1, chord) = match diag {
+                            QuadDiagonal::ZeroTwo => (
+                                [cap[0], cap[1], cap[2]],
+                                [cap[0], cap[2], cap[3]],
+                                (cap[0].min(cap[2]), cap[0].max(cap[2])),
+                            ),
+                            QuadDiagonal::OneThree => (
+                                [cap[0], cap[1], cap[3]],
+                                [cap[1], cap[2], cap[3]],
+                                (cap[1].min(cap[3]), cap[1].max(cap[3])),
+                            ),
+                        };
+                        let mut k0 = t0.to_vec();
+                        k0.sort_unstable();
+                        let mut k1 = t1.to_vec();
+                        k1.sort_unstable();
+                        if !existing_edges.contains(&chord)
+                            && !seen_face_sets.contains(&k0)
+                            && !seen_face_sets.contains(&k1)
+                            && !mesh_core::triangle_degenerate(t0.map(|vi| positions[vi]))
+                            && !mesh_core::triangle_degenerate(t1.map(|vi| positions[vi]))
+                        {
+                            emitted.push((t0.to_vec(), None));
+                            emitted.push((t1.to_vec(), None));
+                            break;
+                        }
+                    }
+                }
+            }
+        } else {
+            if is_planar
+                && let Some(n) = normal
+                && let Some(tris) = ear_clip_polygon(positions, &cap, n, Some(&existing_edges))
+            {
+                let mut all_valid = true;
+                let mut candidate = Vec::with_capacity(tris.len());
+                for [a, b, c] in tris {
+                    let tri = vec![cap[a], cap[b], cap[c]];
+                    let mut kt = tri.clone();
+                    kt.sort_unstable();
+                    if seen_face_sets.contains(&kt) {
+                        all_valid = false;
+                        break;
+                    }
+                    candidate.push((tri, None));
+                }
+                if all_valid {
+                    emitted = candidate;
+                }
+            }
+            if emitted.is_empty() {
+                let c_pos = centroid.map(|x| x as f32);
+                if c_pos.iter().all(|x| x.is_finite()) {
+                    let c_idx = positions.len();
+                    let fan_valid = (0..len).all(|i| {
+                        let a = positions[cap[i]];
+                        let b = positions[cap[(i + 1) % len]];
+                        !mesh_core::triangle_degenerate([c_pos, a, b])
+                    });
+                    if fan_valid {
+                        positions.push(c_pos);
+                        added_centroid = true;
+                        for i in 0..len {
+                            emitted.push((vec![c_idx, cap[i], cap[(i + 1) % len]], None));
+                        }
+                    }
+                }
+            }
+        }
+
+        if emitted.is_empty() {
+            if added_centroid {
+                positions.pop();
+            }
+            continue;
+        }
+
+        filled_holes += 1;
+        filled_faces += emitted.len();
+        for (verts, quad_diagonal) in emitted {
+            let mut key_v = verts.clone();
+            key_v.sort_unstable();
+            seen_face_sets.insert(key_v);
+            for i in 0..verts.len() {
+                let u = verts[i];
+                let v = verts[(i + 1) % verts.len()];
+                existing_edges.insert((u.min(v), u.max(v)));
+            }
+            let corner_uvs = vec![[0.0, 0.0]; verts.len()];
+            faces.push(WorkingFace {
+                vertices: verts,
+                corner_uvs,
+                colors: None,
+                uv1: None,
+                material,
+                shading: FaceShading::Flat,
+                quad_diagonal,
+                hole_starts: Vec::new(),
+                hole_names: Vec::new(),
+                is_filled: true,
+            });
+        }
+    }
+
+    (filled_holes, filled_faces)
+}
+
+fn collapse_consecutive_vertices(face: &mut WorkingFace) {
+    let n = face.vertices.len();
+    if n < 2 || !face.hole_starts.is_empty() {
+        return;
+    }
+    let mut keep_indices = Vec::with_capacity(n);
+    for (i, &v) in face.vertices.iter().enumerate() {
+        if keep_indices
+            .last()
+            .is_none_or(|&prev_i: &usize| face.vertices[prev_i] != v)
+        {
+            keep_indices.push(i);
+        }
+    }
+    while keep_indices.len() > 1
+        && face.vertices[*keep_indices.first().unwrap()]
+            == face.vertices[*keep_indices.last().unwrap()]
+    {
+        keep_indices.pop();
+    }
+    if keep_indices.len() == n {
+        return;
+    }
+    face.vertices = keep_indices.iter().map(|&i| face.vertices[i]).collect();
+    face.corner_uvs = keep_indices.iter().map(|&i| face.corner_uvs[i]).collect();
+    if let Some(colors) = &mut face.colors {
+        *colors = keep_indices.iter().map(|&i| colors[i]).collect();
+    }
+    if let Some(uv1) = &mut face.uv1 {
+        *uv1 = keep_indices.iter().map(|&i| uv1[i]).collect();
+    }
+    if face.vertices.len() != 4 {
+        face.quad_diagonal = None;
+    }
+}
+
+fn split_nonplanar_or_oversized_face(
+    positions: &mut Vec<[f32; 3]>,
+    face: WorkingFace,
+) -> Vec<WorkingFace> {
+    if !face.hole_starts.is_empty() {
+        return vec![face];
+    }
+    let n = face.vertices.len();
+    if n == 3 {
+        return vec![face];
+    }
+    if n == 4 {
+        let p4 = [
+            positions[face.vertices[0]],
+            positions[face.vertices[1]],
+            positions[face.vertices[2]],
+            positions[face.vertices[3]],
+        ];
+        if face.quad_diagonal.is_none() && quad_is_strictly_planar(p4) {
+            return vec![face];
+        }
+        if let Some(diag) = face.quad_diagonal
+            && crate::quad::triangles_from_positions_array(p4, diag).is_ok()
+        {
+            return vec![face];
+        }
+        let d02 = {
+            let d = sub(p4[2], p4[0]);
+            dot(d, d)
+        };
+        let d13 = {
+            let d = sub(p4[3], p4[1]);
+            dot(d, d)
+        };
+        let order = if d02 <= d13 {
+            [QuadDiagonal::ZeroTwo, QuadDiagonal::OneThree]
+        } else {
+            [QuadDiagonal::OneThree, QuadDiagonal::ZeroTwo]
+        };
+        for diag in order {
+            if crate::quad::triangles_from_positions_array(p4, diag).is_ok() {
+                let mut f = face;
+                f.quad_diagonal = Some(diag);
+                return vec![f];
+            }
+        }
+        // Quad is folded past 90 deg; split into 2 triangles along shorter diagonal.
+        let tris = match order[0] {
+            QuadDiagonal::ZeroTwo => [[0usize, 1, 2], [0, 2, 3]],
+            QuadDiagonal::OneThree => [[0, 1, 3], [1, 2, 3]],
+        };
+        return tris
+            .into_iter()
+            .filter_map(|t| {
+                let verts: Vec<usize> = t.into_iter().map(|k| face.vertices[k]).collect();
+                if mesh_core::triangle_degenerate([
+                    positions[verts[0]],
+                    positions[verts[1]],
+                    positions[verts[2]],
+                ]) {
+                    return None;
+                }
+                Some(WorkingFace {
+                    vertices: verts,
+                    corner_uvs: t.into_iter().map(|k| face.corner_uvs[k]).collect(),
+                    colors: face
+                        .colors
+                        .as_ref()
+                        .map(|c| t.into_iter().map(|k| c[k]).collect()),
+                    uv1: face
+                        .uv1
+                        .as_ref()
+                        .map(|u| t.into_iter().map(|k| u[k]).collect()),
+                    material: face.material,
+                    shading: face.shading,
+                    quad_diagonal: None,
+                    hole_starts: Vec::new(),
+                    hole_names: Vec::new(),
+                    is_filled: face.is_filled,
+                })
+            })
+            .collect();
+    }
+
+    // For N > 4, check if it fits the 64-vertex planar polygon contract.
+    let pts3: Vec<[f64; 3]> = face
+        .vertices
+        .iter()
+        .map(|&vi| positions[vi].map(f64::from))
+        .collect();
+    let normal = newell_normal(&pts3);
+    let is_strictly_planar = n <= 64
+        && normal.is_some_and(|unit_n| {
+            let origin = positions[face.vertices[0]];
+            let extent = face
+                .vertices
+                .iter()
+                .map(|&vi| {
+                    let d = sub(positions[vi], origin);
+                    dot(d, d).sqrt()
+                })
+                .fold(0.0_f64, f64::max);
+            let limit = extent.max(1e-20) * 1e-5;
+            face.vertices
+                .iter()
+                .all(|&vi| dot(sub(positions[vi], origin), unit_n).abs() <= limit)
+        });
+    if is_strictly_planar {
+        return vec![face];
+    }
+
+    if let Some(unit_n) = normal
+        && let Some(tris) = ear_clip_polygon(positions, &face.vertices, unit_n, None)
+    {
+        return tris
+            .into_iter()
+            .map(|t| WorkingFace {
+                vertices: t.into_iter().map(|k| face.vertices[k]).collect(),
+                corner_uvs: t.into_iter().map(|k| face.corner_uvs[k]).collect(),
+                colors: face
+                    .colors
+                    .as_ref()
+                    .map(|c| t.into_iter().map(|k| c[k]).collect()),
+                uv1: face
+                    .uv1
+                    .as_ref()
+                    .map(|u| t.into_iter().map(|k| u[k]).collect()),
+                material: face.material,
+                shading: face.shading,
+                quad_diagonal: None,
+                hole_starts: Vec::new(),
+                hole_names: Vec::new(),
+                is_filled: face.is_filled,
+            })
+            .collect();
+    }
+
+    // Centroid fan fallback for non-planar N-gons.
+    let mut centroid = [0.0_f64; 3];
+    let mut uv_avg = [0.0_f64; 2];
+    for (p, uv) in pts3.iter().zip(&face.corner_uvs) {
+        centroid[0] += p[0];
+        centroid[1] += p[1];
+        centroid[2] += p[2];
+        uv_avg[0] += f64::from(uv[0]);
+        uv_avg[1] += f64::from(uv[1]);
+    }
+    let inv_n = 1.0 / (n as f64);
+    let c_pos = centroid.map(|x| (x * inv_n) as f32);
+    let c_uv = uv_avg.map(|x| (x * inv_n) as f32);
+    let c_idx = positions.len();
+    positions.push(c_pos);
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let tri = [c_idx, face.vertices[i], face.vertices[j]];
+        if mesh_core::triangle_degenerate(tri.map(|vi| positions[vi])) {
+            continue;
+        }
+        out.push(WorkingFace {
+            vertices: tri.to_vec(),
+            corner_uvs: vec![c_uv, face.corner_uvs[i], face.corner_uvs[j]],
+            colors: None,
+            uv1: None,
+            material: face.material,
+            shading: face.shading,
+            quad_diagonal: None,
+            hole_starts: Vec::new(),
+            hole_names: Vec::new(),
+            is_filled: face.is_filled,
+        });
+    }
+    out
+}
+
+pub fn repair_mesh(mesh: &PolyMesh, options: &RepairOptions) -> Result<RepairReport, ModelError> {
+    if !options.weld_epsilon.is_finite() || options.weld_epsilon < 0.0 {
+        return Err(invalid("weld_epsilon must be finite and nonnegative"));
+    }
+    for &p in mesh.vertices.values() {
+        if p.iter().any(|x| !x.is_finite()) {
+            return Err(invalid("mesh contains nonfinite vertex coordinate"));
+        }
+    }
+    if mesh.faces.is_empty() {
+        return Ok(RepairReport {
+            mesh: PolyMesh::default(),
+            filled_face_ids: Vec::new(),
+            stats: RepairStats {
+                welded_vertices: 0,
+                removed_degenerate_faces: 0,
+                removed_duplicate_faces: 0,
+                flipped_faces: 0,
+                filled_holes: 0,
+                filled_faces: 0,
+                boundary_edges: 0,
+                is_closed_solid: false,
+                euler_characteristic: 0,
+                self_intersections: 0,
+            },
+        });
+    }
+
+    // Step 1: Deterministic vertex welding in ascending VertexId order.
+    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(mesh.vertices.len());
+    let mut weld_table: BTreeMap<WeldKey, usize> = BTreeMap::new();
+    let mut vertex_remap: BTreeMap<VertexId, usize> = BTreeMap::new();
+    let mut welded_vertices = 0usize;
+
+    for (&vid, &pos) in &mesh.vertices {
+        let wk = weld_key(pos, options.weld_epsilon)?;
+        if let Some(&existing_idx) = weld_table.get(&wk) {
+            vertex_remap.insert(vid, existing_idx);
+            welded_vertices += 1;
+        } else {
+            let new_idx = positions.len();
+            positions.push(pos);
+            weld_table.insert(wk, new_idx);
+            vertex_remap.insert(vid, new_idx);
+        }
+    }
+
+    // Preserve edge seam/crease policies across vertex remapping.
+    let mut edge_policies: EdgePolicyMap = BTreeMap::new();
+    for edge in mesh.edges.values() {
+        if let (Some(&a), Some(&b)) = (
+            vertex_remap.get(&edge.vertices[0]),
+            vertex_remap.get(&edge.vertices[1]),
+        ) && a != b
+        {
+            let entry = edge_policies.entry((a.min(b), a.max(b))).or_default();
+            entry.0 |= edge.seam;
+            if edge.crease.is_finite() {
+                entry.1 = entry.1.max(edge.crease.clamp(0.0, 1.0));
+            }
+        }
+    }
+
+    // Step 2: Build working faces, remove degenerates & duplicates.
+    let mut working_faces: Vec<WorkingFace> = Vec::with_capacity(mesh.faces.len());
+    let mut seen_face_sets: BTreeSet<Vec<usize>> = BTreeSet::new();
+    let mut removed_degenerate_faces = 0usize;
+    let mut removed_duplicate_faces = 0usize;
+
+    for (&fid, face) in &mesh.faces {
+        let mut verts = Vec::with_capacity(face.vertices.len());
+        for v in &face.vertices {
+            let idx = *vertex_remap
+                .get(v)
+                .ok_or_else(|| invalid("face references missing vertex"))?;
+            verts.push(idx);
+        }
+        let corner_uvs = if face.corner_uvs.is_empty() {
+            vec![[0.0, 0.0]; verts.len()]
+        } else if face.corner_uvs.len() == verts.len() {
+            if face.corner_uvs.iter().flatten().any(|x| !x.is_finite()) {
+                return Err(invalid("face contains nonfinite UV coordinate"));
+            }
+            face.corner_uvs.clone()
+        } else {
+            return Err(invalid("face corner_uvs length does not match vertices"));
+        };
+        let colors = mesh
+            .game_attributes
+            .colors
+            .get(&fid)
+            .filter(|c| c.len() == verts.len())
+            .cloned();
+        let uv1 = mesh
+            .game_attributes
+            .uv1
+            .get(&fid)
+            .filter(|u| u.len() == verts.len())
+            .cloned();
+
+        let mut wf = WorkingFace {
+            vertices: verts,
+            corner_uvs,
+            colors,
+            uv1,
+            material: face.material,
+            shading: face.shading,
+            quad_diagonal: face.quad_diagonal,
+            hole_starts: face.hole_starts.clone(),
+            hole_names: face.hole_names.clone(),
+            is_filled: false,
+        };
+
+        if options.remove_degenerates {
+            collapse_consecutive_vertices(&mut wf);
+            let unique_count = wf.vertices.iter().collect::<BTreeSet<_>>().len();
+            if wf.vertices.len() < 3 || unique_count != wf.vertices.len() {
+                removed_degenerate_faces += 1;
+                continue;
+            }
+            let area_sq = polygon_area_sq(&positions, &wf.vertices);
+            let tri_deg = wf.vertices.len() == 3
+                && mesh_core::triangle_degenerate([
+                    positions[wf.vertices[0]],
+                    positions[wf.vertices[1]],
+                    positions[wf.vertices[2]],
+                ]);
+            if !area_sq.is_finite() || area_sq <= 1e-18 || tri_deg {
+                removed_degenerate_faces += 1;
+                continue;
+            }
+            let mut canonical = wf.vertices.clone();
+            canonical.sort_unstable();
+            if !seen_face_sets.insert(canonical) {
+                removed_duplicate_faces += 1;
+                continue;
+            }
+        }
+
+        let normalized = split_nonplanar_or_oversized_face(&mut positions, wf);
+        if normalized.is_empty() && options.remove_degenerates {
+            removed_degenerate_faces += 1;
+            continue;
+        }
+        working_faces.extend(normalized);
+    }
+
+    // Prune unreferenced vertices deterministically while preserving order.
+    let mut used_vertices = vec![false; positions.len()];
+    for face in &working_faces {
+        for &vi in &face.vertices {
+            used_vertices[vi] = true;
+        }
+    }
+    let mut compact_remap = vec![usize::MAX; positions.len()];
+    let mut compact_positions = Vec::with_capacity(positions.len());
+    for (old_i, (&pos, &used)) in positions.iter().zip(&used_vertices).enumerate() {
+        if used {
+            compact_remap[old_i] = compact_positions.len();
+            compact_positions.push(pos);
+        }
+    }
+    positions = compact_positions;
+    for face in &mut working_faces {
+        for vi in &mut face.vertices {
+            *vi = compact_remap[*vi];
+        }
+    }
+    let mut compact_policies: EdgePolicyMap = BTreeMap::new();
+    for ((a, b), policy) in edge_policies {
+        if a < compact_remap.len() && b < compact_remap.len() {
+            let na = compact_remap[a];
+            let nb = compact_remap[b];
+            if na != usize::MAX && nb != usize::MAX && na != nb {
+                let entry = compact_policies
+                    .entry((na.min(nb), na.max(nb)))
+                    .or_default();
+                entry.0 |= policy.0;
+                entry.1 = entry.1.max(policy.1);
+            }
+        }
+    }
+    edge_policies = compact_policies;
+
+    // Step 3: Consistent winding & outward orientation.
+    let mut flipped_faces = 0usize;
+    if options.fix_winding {
+        flipped_faces += fix_winding_pass(&positions, &mut working_faces, false);
+    }
+
+    // Step 4: Boundary hole filling.
+    let (filled_holes, filled_faces) = if options.fill_holes && options.max_hole_edges >= 3 {
+        fill_boundary_holes(&mut positions, &mut working_faces, options.max_hole_edges)
+    } else {
+        (0, 0)
+    };
+
+    // Re-run closed-shell signed-volume check if holes closed any shell.
+    if filled_holes > 0 && options.fix_winding {
+        flipped_faces += fix_winding_pass(&positions, &mut working_faces, true);
+    }
+
+    // Guard against non-manifold edges before validation.
+    let final_incidence = build_edge_incidence(&working_faces);
+    for (&(u, v), incidents) in &final_incidence {
+        if incidents.len() > 2 {
+            return Err(invalid(format!(
+                "non-manifold edge ({u}, {v}) has {} incident faces after repair",
+                incidents.len()
+            )));
+        }
+    }
+
+    // Step 5: Assemble final PolyMesh, rebuild edges, and validate.
+    let mut out = PolyMesh::default();
+    let mut vid_map = Vec::with_capacity(positions.len());
+    for pos in positions {
+        vid_map.push(add_vertex(&mut out, pos)?);
+    }
+
+    let mut filled_face_ids = Vec::with_capacity(filled_faces);
+    for wf in working_faces {
+        let fid = FaceId(alloc(&mut out)?);
+        let verts: Vec<VertexId> = wf.vertices.into_iter().map(|i| vid_map[i]).collect();
+        if let Some(colors) = wf.colors {
+            out.game_attributes.colors.insert(fid, colors);
+        }
+        if let Some(uv1) = wf.uv1 {
+            out.game_attributes.uv1.insert(fid, uv1);
+        }
+        out.faces.insert(
+            fid,
+            PolyFace {
+                quad_diagonal: wf.quad_diagonal,
+                shading: wf.shading,
+                vertices: verts,
+                corner_uvs: wf.corner_uvs,
+                material: wf.material,
+                hole_starts: wf.hole_starts,
+                hole_names: wf.hole_names,
+            },
+        );
+        if wf.is_filled {
+            filled_face_ids.push(fid);
+        }
+    }
+
+    for ((a, b), (seam, crease)) in edge_policies {
+        if (seam || crease > 0.0) && final_incidence.contains_key(&(a, b)) {
+            let eid = EdgeId(alloc(&mut out)?);
+            out.edges.insert(
+                eid,
+                PolyEdge {
+                    vertices: key([vid_map[a], vid_map[b]]),
+                    seam,
+                    crease,
+                },
+            );
+        }
+    }
+
+    let boundary_edge_ids = rebuild_edges_with_boundary(&mut out)?;
+    let boundary_edges = boundary_edge_ids.len();
+    validate(&out)?;
+    let self_intersections = crate::spatial::check_intersections(&out)?.len();
+    let is_closed_solid = !out.faces.is_empty()
+        && boundary_edges == 0
+        && crate::solid_orientation::certify(&out).is_ok();
+    let euler_characteristic =
+        out.vertices.len() as i64 - out.edges.len() as i64 + out.faces.len() as i64;
+
+    Ok(RepairReport {
+        mesh: out,
+        filled_face_ids,
+        stats: RepairStats {
+            welded_vertices,
+            removed_degenerate_faces,
+            removed_duplicate_faces,
+            flipped_faces,
+            filled_holes,
+            filled_faces,
+            boundary_edges,
+            is_closed_solid,
+            euler_characteristic,
+            self_intersections,
+        },
+    })
+}
+
+fn build_and_repair_raw_mesh(
+    mut raw_positions: Vec<[f64; 3]>,
+    raw_faces: Vec<RawFace>,
+    options: &ImportOptions,
+) -> Result<RepairReport, ModelError> {
+    if raw_faces.is_empty() {
+        return Err(invalid("imported mesh contains no faces"));
+    }
+
+    for pos in &mut raw_positions {
+        for c in pos.iter_mut() {
+            *c *= options.scale;
+            if !c.is_finite() {
+                return Err(invalid("scaled vertex coordinate is nonfinite"));
+            }
+        }
+    }
+
+    if options.center_origin {
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        let mut any = false;
+        for f in &raw_faces {
+            for &vi in &f.vertices {
+                let p = raw_positions[vi];
+                for ((lo_c, hi_c), val) in lo.iter_mut().zip(&mut hi).zip(p) {
+                    *lo_c = lo_c.min(val);
+                    *hi_c = hi_c.max(val);
+                }
+                any = true;
+            }
+        }
+        if any {
+            let center = [
+                0.5 * (lo[0] + hi[0]),
+                0.5 * (lo[1] + hi[1]),
+                0.5 * (lo[2] + hi[2]),
+            ];
+            for pos in &mut raw_positions {
+                for (coord, center_c) in pos.iter_mut().zip(center) {
+                    *coord -= center_c;
+                }
+            }
+        }
+    }
+
+    let mut raw = PolyMesh::default();
+    let mut vids = Vec::with_capacity(raw_positions.len());
+    for pos in raw_positions {
+        let p32 = pos.map(|x| x as f32);
+        if p32.iter().any(|x| !x.is_finite()) {
+            return Err(invalid("vertex coordinate overflows f32"));
+        }
+        vids.push(add_vertex(&mut raw, p32)?);
+    }
+
+    for rf in raw_faces {
+        let fid = FaceId(alloc(&mut raw)?);
+        let vertices = rf.vertices.into_iter().map(|i| vids[i]).collect();
+        raw.faces.insert(
+            fid,
+            PolyFace {
+                quad_diagonal: None,
+                shading: FaceShading::Flat,
+                vertices,
+                corner_uvs: rf.corner_uvs,
+                material: rf.material,
+                hole_starts: Vec::new(),
+                hole_names: Vec::new(),
+            },
+        );
+    }
+
+    repair_mesh(&raw, &options.repair_options())
+}
+
+fn resolve_obj_index(
+    token: &str,
+    count: usize,
+    line: usize,
+    domain: &str,
+) -> Result<usize, ModelError> {
+    let idx = token
+        .parse::<i64>()
+        .map_err(|_| invalid(format!("OBJ line {line}: invalid {domain} index {token:?}")))?;
+    let resolved = if idx > 0 {
+        idx - 1
+    } else if idx < 0 {
+        (count as i64) + idx
+    } else {
+        -1
+    };
+    if resolved < 0 || (resolved as usize) >= count {
+        return Err(invalid(format!(
+            "OBJ line {line}: {domain} index {idx} out of range (0..{count})"
+        )));
+    }
+    Ok(resolved as usize)
+}
+
+fn parse_finite_f64(token: &str, ctx: &str) -> Result<f64, ModelError> {
+    let val = token
+        .parse::<f64>()
+        .map_err(|_| invalid(format!("{ctx}: invalid number {token:?}")))?;
+    if !val.is_finite() {
+        return Err(invalid(format!("{ctx}: nonfinite number {token:?}")));
+    }
+    Ok(val)
+}
+
+pub fn import_obj(text: &str, options: &ImportOptions) -> Result<ImportReport, ModelError> {
+    validate_import_options(options)?;
+
+    let mut raw_positions: Vec<[f64; 3]> = Vec::new();
+    let mut raw_uvs: Vec<[f32; 2]> = Vec::new();
+    let mut raw_faces: Vec<RawFace> = Vec::new();
+
+    let mut materials: BTreeMap<u32, Material> = BTreeMap::new();
+    let mut material_names: BTreeMap<String, u32> = BTreeMap::new();
+    let mut next_material_id: u32 = 0;
+    let mut current_material: Option<u32> = None;
+    let mut used_default_material = false;
+
+    for (line_idx, raw_line) in text.lines().enumerate() {
+        let line_no = line_idx + 1;
+        let line = raw_line
+            .trim_start_matches('\u{feff}')
+            .split('#')
+            .next()
+            .unwrap_or("")
+            .trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let Some(keyword) = parts.next() else {
+            continue;
+        };
+        match keyword {
+            "v" => {
+                let coords: Vec<&str> = parts.collect();
+                if coords.len() < 3 {
+                    return Err(invalid(format!(
+                        "OBJ line {line_no}: vertex requires at least 3 coordinates"
+                    )));
+                }
+                let ctx = format!("OBJ line {line_no}");
+                let x = parse_finite_f64(coords[0], &ctx)?;
+                let y = parse_finite_f64(coords[1], &ctx)?;
+                let z = parse_finite_f64(coords[2], &ctx)?;
+                raw_positions.push([x, y, z]);
+            }
+            "vt" => {
+                let coords: Vec<&str> = parts.collect();
+                if coords.is_empty() {
+                    return Err(invalid(format!(
+                        "OBJ line {line_no}: texture coordinate requires at least 1 component"
+                    )));
+                }
+                let ctx = format!("OBJ line {line_no}");
+                let u = parse_finite_f64(coords[0], &ctx)? as f32;
+                let v = if coords.len() >= 2 {
+                    parse_finite_f64(coords[1], &ctx)? as f32
+                } else {
+                    0.0
+                };
+                if !u.is_finite() || !v.is_finite() {
+                    return Err(invalid(format!("OBJ line {line_no}: UV overflows f32")));
+                }
+                raw_uvs.push([u, v]);
+            }
+            "usemtl" => {
+                let name = line.strip_prefix("usemtl").unwrap_or("").trim();
+                if !name.is_empty() {
+                    if let Some(&existing_id) = material_names.get(name) {
+                        current_material = Some(existing_id);
+                    } else {
+                        let slot = next_material_id;
+                        next_material_id = next_material_id
+                            .checked_add(1)
+                            .ok_or_else(|| unsupported("OBJ material count exceeds u32"))?;
+                        material_names.insert(name.to_string(), slot);
+                        materials.insert(
+                            slot,
+                            Material {
+                                name: Some(name.to_string()),
+                                ..Default::default()
+                            },
+                        );
+                        current_material = Some(slot);
+                    }
+                }
+            }
+            "f" => {
+                let tokens: Vec<&str> = parts.collect();
+                if tokens.len() < 3 {
+                    return Err(invalid(format!(
+                        "OBJ line {line_no}: face requires at least 3 vertices"
+                    )));
+                }
+                let mat_id = match current_material {
+                    Some(id) => id,
+                    None => {
+                        if !used_default_material {
+                            used_default_material = true;
+                            if next_material_id == 0 {
+                                next_material_id = 1;
+                            }
+                            materials.entry(0).or_default();
+                        }
+                        0
+                    }
+                };
+                let mut verts = Vec::with_capacity(tokens.len());
+                let mut uvs = Vec::with_capacity(tokens.len());
+                for token in tokens {
+                    let mut segs = token.split('/');
+                    let v_tok = segs.next().unwrap_or("");
+                    let vt_tok = segs.next().unwrap_or("");
+                    let vi = resolve_obj_index(v_tok, raw_positions.len(), line_no, "vertex")?;
+                    let uv = if vt_tok.is_empty() {
+                        [0.0, 0.0]
+                    } else {
+                        let ti = resolve_obj_index(vt_tok, raw_uvs.len(), line_no, "texcoord")?;
+                        raw_uvs[ti]
+                    };
+                    verts.push(vi);
+                    uvs.push(uv);
+                }
+                raw_faces.push(RawFace {
+                    vertices: verts,
+                    corner_uvs: uvs,
+                    material: mat_id,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    let source_vertices = raw_positions.len();
+    let source_faces = raw_faces.len();
+    let report = build_and_repair_raw_mesh(raw_positions, raw_faces, options)?;
+
+    Ok(ImportReport {
+        format: "obj".into(),
+        mesh: report.mesh,
+        materials,
+        material_names,
+        source_vertices,
+        source_faces,
+        stats: report.stats,
+    })
+}
+
+fn is_binary_stl(bytes: &[u8]) -> Option<usize> {
+    if bytes.len() < 84 {
+        return None;
+    }
+    let count = u32::from_le_bytes([bytes[80], bytes[81], bytes[82], bytes[83]]) as usize;
+    let expected = count.checked_mul(50)?.checked_add(84)?;
+    if bytes.len() == expected {
+        Some(count)
+    } else {
+        None
+    }
+}
+
+pub fn import_stl(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport, ModelError> {
+    validate_import_options(options)?;
+
+    let mut raw_positions: Vec<[f64; 3]> = Vec::new();
+    let mut raw_faces: Vec<RawFace> = Vec::new();
+    let format: String;
+
+    if let Some(tri_count) = is_binary_stl(bytes) {
+        if tri_count == 0 {
+            return Err(invalid("binary STL contains zero triangles"));
+        }
+        format = "stl_binary".into();
+        raw_positions.reserve(tri_count * 3);
+        raw_faces.reserve(tri_count);
+        for (ti, record) in bytes[84..].as_chunks::<50>().0.iter().enumerate() {
+            let words = record[..48].as_chunks::<4>().0;
+            let base = raw_positions.len();
+            for vertex_words in words[3..12].as_chunks::<3>().0 {
+                let x = f32::from_le_bytes(vertex_words[0]);
+                let y = f32::from_le_bytes(vertex_words[1]);
+                let z = f32::from_le_bytes(vertex_words[2]);
+                if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+                    return Err(invalid(format!(
+                        "binary STL triangle {ti} contains nonfinite vertex coordinate"
+                    )));
+                }
+                raw_positions.push([f64::from(x), f64::from(y), f64::from(z)]);
+            }
+            raw_faces.push(RawFace {
+                vertices: vec![base, base + 1, base + 2],
+                corner_uvs: vec![[0.0, 0.0]; 3],
+                material: 0,
+            });
+        }
+    } else {
+        let text = std::str::from_utf8(bytes).map_err(|_| {
+            invalid("STL input is neither valid binary STL nor valid UTF-8 ASCII STL")
+        })?;
+        format = "stl_ascii".into();
+        let mut loop_verts: Vec<usize> = Vec::new();
+        let mut in_loop = false;
+        for (line_idx, raw_line) in text.lines().enumerate() {
+            let line_no = line_idx + 1;
+            let trimmed = raw_line.trim_start_matches('\u{feff}').trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let mut parts = trimmed.split_whitespace();
+            let Some(first) = parts.next() else {
+                continue;
+            };
+            if first.eq_ignore_ascii_case("outer")
+                && parts
+                    .next()
+                    .is_some_and(|second| second.eq_ignore_ascii_case("loop"))
+            {
+                loop_verts.clear();
+                in_loop = true;
+            } else if first.eq_ignore_ascii_case("vertex") {
+                let coords: Vec<&str> = parts.collect();
+                if coords.len() < 3 {
+                    return Err(invalid(format!(
+                        "ASCII STL line {line_no}: vertex requires 3 coordinates"
+                    )));
+                }
+                let ctx = format!("ASCII STL line {line_no}");
+                let x = parse_finite_f64(coords[0], &ctx)?;
+                let y = parse_finite_f64(coords[1], &ctx)?;
+                let z = parse_finite_f64(coords[2], &ctx)?;
+                let idx = raw_positions.len();
+                raw_positions.push([x, y, z]);
+                loop_verts.push(idx);
+                if !in_loop && loop_verts.len() == 3 {
+                    raw_faces.push(RawFace {
+                        vertices: std::mem::take(&mut loop_verts),
+                        corner_uvs: vec![[0.0, 0.0]; 3],
+                        material: 0,
+                    });
+                }
+            } else if first.eq_ignore_ascii_case("endloop") {
+                if loop_verts.len() != 3 {
+                    return Err(invalid(format!(
+                        "ASCII STL line {line_no}: expected 3 vertices in facet loop, found {}",
+                        loop_verts.len()
+                    )));
+                }
+                raw_faces.push(RawFace {
+                    vertices: std::mem::take(&mut loop_verts),
+                    corner_uvs: vec![[0.0, 0.0]; 3],
+                    material: 0,
+                });
+                in_loop = false;
+            }
+        }
+        if raw_faces.is_empty() {
+            return Err(invalid("ASCII STL contains no facets"));
+        }
+    }
+
+    let source_vertices = raw_positions.len();
+    let source_faces = raw_faces.len();
+    let report = build_and_repair_raw_mesh(raw_positions, raw_faces, options)?;
+
+    Ok(ImportReport {
+        format,
+        mesh: report.mesh,
+        materials: BTreeMap::new(),
+        material_names: BTreeMap::new(),
+        source_vertices,
+        source_faces,
+        stats: report.stats,
+    })
+}
+
+/// Converts glTF 2.0 Y-up coordinates `[x, y, z]` into Mold Z-up `[x, -z, y]`
+/// (`Rx(+90 deg)`), the exact inverse of the `-90 deg` X-axis root rotation
+/// written by `game::export::glb` and `game::export::glb_bundle`.
+fn mat4_gltf_y_up_to_mold_z_up() -> Mat4 {
+    [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, -1.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+}
+
+fn mat4_mul(a: Mat4, b: Mat4) -> Mat4 {
+    std::array::from_fn(|col| {
+        std::array::from_fn(|row| {
+            a[0][row] * b[col][0]
+                + a[1][row] * b[col][1]
+                + a[2][row] * b[col][2]
+                + a[3][row] * b[col][3]
+        })
+    })
+}
+
+fn mat4_transform_point(m: Mat4, p: [f64; 3]) -> [f64; 3] {
+    [
+        m[0][0] * p[0] + m[1][0] * p[1] + m[2][0] * p[2] + m[3][0],
+        m[0][1] * p[0] + m[1][1] * p[1] + m[2][1] * p[2] + m[3][1],
+        m[0][2] * p[0] + m[1][2] * p[1] + m[2][2] * p[2] + m[3][2],
+    ]
+}
+
+fn mat4_det3(m: Mat4) -> f64 {
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+        - m[1][0] * (m[0][1] * m[2][2] - m[0][2] * m[2][1])
+        + m[2][0] * (m[0][1] * m[1][2] - m[0][2] * m[1][1])
+}
+
+fn json_f64_array<const N: usize>(value: &Value) -> Result<[f64; N], ModelError> {
+    let arr = value
+        .as_array()
+        .ok_or_else(|| invalid("expected JSON array in glTF"))?;
+    if arr.len() != N {
+        return Err(invalid(format!(
+            "expected glTF array of length {N}, found {}",
+            arr.len()
+        )));
+    }
+    let mut out = [0.0_f64; N];
+    for (slot, item) in out.iter_mut().zip(arr) {
+        let v = item
+            .as_f64()
+            .ok_or_else(|| invalid("expected finite number in glTF array"))?;
+        if !v.is_finite() {
+            return Err(invalid("nonfinite number in glTF array"));
+        }
+        *slot = v;
+    }
+    Ok(out)
+}
+
+fn parse_gltf_node_matrix(node: &Value) -> Result<Mat4, ModelError> {
+    if let Some(mat_val) = node.get("matrix") {
+        let vals = json_f64_array::<16>(mat_val)?;
+        let mut m = [[0.0_f64; 4]; 4];
+        for (col, chunk) in vals.as_chunks::<4>().0.iter().enumerate() {
+            m[col] = *chunk;
+        }
+        return Ok(m);
+    }
+
+    let t = match node.get("translation") {
+        Some(v) => json_f64_array::<3>(v)?,
+        None => [0.0, 0.0, 0.0],
+    };
+    let s = match node.get("scale") {
+        Some(v) => json_f64_array::<3>(v)?,
+        None => [1.0, 1.0, 1.0],
+    };
+    let mut q = match node.get("rotation") {
+        Some(v) => json_f64_array::<4>(v)?,
+        None => [0.0, 0.0, 0.0, 1.0],
+    };
+    let q_len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    if q_len.is_finite() && q_len > 1e-18 {
+        q = q.map(|c| c / q_len);
+    } else {
+        q = [0.0, 0.0, 0.0, 1.0];
+    }
+    let [x, y, z, w] = q;
+    let r00 = 1.0 - 2.0 * (y * y + z * z);
+    let r10 = 2.0 * (x * y + z * w);
+    let r20 = 2.0 * (x * z - y * w);
+
+    let r01 = 2.0 * (x * y - z * w);
+    let r11 = 1.0 - 2.0 * (x * x + z * z);
+    let r21 = 2.0 * (y * z + x * w);
+
+    let r02 = 2.0 * (x * z + y * w);
+    let r12 = 2.0 * (y * z - x * w);
+    let r22 = 1.0 - 2.0 * (x * x + y * y);
+
+    Ok([
+        [r00 * s[0], r10 * s[0], r20 * s[0], 0.0],
+        [r01 * s[1], r11 * s[1], r21 * s[1], 0.0],
+        [r02 * s[2], r12 * s[2], r22 * s[2], 0.0],
+        [t[0], t[1], t[2], 1.0],
+    ])
+}
+
+fn lod_level_from_name(name: &str) -> Option<u32> {
+    let suffix = name
+        .strip_prefix("LOD")
+        .or_else(|| name.rsplit_once("_LOD").map(|(_, rest)| rest))?;
+    if !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_digit()) {
+        suffix.parse::<u32>().ok()
+    } else {
+        None
+    }
+}
+
+fn is_auxiliary_node(node: &Value, has_lod0: bool) -> bool {
+    let name = node.get("name").and_then(Value::as_str).unwrap_or("");
+    if name.starts_with("UCX_") || name.starts_with("UBX_") || name.starts_with("UCP_") {
+        return true;
+    }
+    if node
+        .get("extras")
+        .and_then(|e| e.get("mold_role"))
+        .and_then(Value::as_str)
+        == Some("collider")
+    {
+        return true;
+    }
+    if has_lod0 && lod_level_from_name(name).is_some_and(|level| level > 0) {
+        return true;
+    }
+    false
+}
+
+type ParsedMaterialSet = (BTreeMap<u32, Material>, BTreeMap<String, u32>);
+
+fn parse_gltf_materials(doc: &Value) -> Result<ParsedMaterialSet, ModelError> {
+    let mut materials = BTreeMap::new();
+    let mut material_names = BTreeMap::new();
+    let Some(mat_array) = doc.get("materials").and_then(Value::as_array) else {
+        return Ok((materials, material_names));
+    };
+
+    for (idx, item) in mat_array.iter().enumerate() {
+        let slot = u32::try_from(idx).map_err(|_| unsupported("GLB material count exceeds u32"))?;
+        let mut mat = Material::default();
+        if let Some(name) = item.get("name").and_then(Value::as_str)
+            && !name.is_empty()
+        {
+            mat.name = Some(name.to_string());
+            material_names.entry(name.to_string()).or_insert(slot);
+        }
+        if let Some(pbr) = item.get("pbrMetallicRoughness") {
+            if let Some(bc) = pbr.get("baseColorFactor") {
+                let v = json_f64_array::<4>(bc)?;
+                mat.base_color = v.map(|c| c as f32);
+            }
+            if let Some(m) = pbr.get("metallicFactor").and_then(Value::as_f64)
+                && m.is_finite()
+            {
+                mat.metallic = m as f32;
+            }
+            if let Some(r) = pbr.get("roughnessFactor").and_then(Value::as_f64)
+                && r.is_finite()
+            {
+                mat.roughness = r as f32;
+            }
+        }
+        if let Some(ef) = item.get("emissiveFactor") {
+            let v = json_f64_array::<3>(ef)?;
+            mat.emissive_factor = v.map(|c| c as f32);
+        }
+        if let Some(ds) = item.get("doubleSided").and_then(Value::as_bool) {
+            mat.double_sided = ds;
+        }
+        if let Some(mode) = item.get("alphaMode").and_then(Value::as_str) {
+            mat.alpha_mode = match mode {
+                "OPAQUE" => Some(AlphaMode::Opaque),
+                "MASK" => Some(AlphaMode::Mask),
+                "BLEND" => Some(AlphaMode::Blend),
+                _ => None,
+            };
+        }
+        if let Some(cutoff) = item.get("alphaCutoff").and_then(Value::as_f64)
+            && cutoff.is_finite()
+        {
+            mat.alpha_cutoff = cutoff as f32;
+        }
+        if let Some(scale) = item
+            .get("normalTexture")
+            .and_then(|nt| nt.get("scale"))
+            .and_then(Value::as_f64)
+            && scale.is_finite()
+        {
+            mat.normal_scale = Some(scale as f32);
+        }
+        if let Some(strength) = item
+            .get("occlusionTexture")
+            .and_then(|ot| ot.get("strength"))
+            .and_then(Value::as_f64)
+            && strength.is_finite()
+        {
+            mat.occlusion_strength = Some(strength as f32);
+        }
+        materials.insert(slot, mat);
+    }
+
+    Ok((materials, material_names))
+}
+
+struct GlbAccessorSlice<'a> {
+    bytes: &'a [u8],
+    count: usize,
+    stride: usize,
+    component_type: u64,
+    kind: &'a str,
+}
+
+fn glb_accessor_slice<'a>(
+    doc: &'a Value,
+    bin: &'a [u8],
+    accessor_index: usize,
+    element_size: usize,
+) -> Result<GlbAccessorSlice<'a>, ModelError> {
+    let accessors = doc
+        .get("accessors")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("GLB missing accessors array"))?;
+    let acc = accessors
+        .get(accessor_index)
+        .ok_or_else(|| invalid(format!("GLB accessor index {accessor_index} out of range")))?;
+    let view_index = acc
+        .get("bufferView")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| unsupported("GLB accessor without bufferView is unsupported"))?
+        as usize;
+    let count = acc
+        .get("count")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| invalid("GLB accessor missing count"))? as usize;
+    let component_type = acc
+        .get("componentType")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| invalid("GLB accessor missing componentType"))?;
+    let kind = acc
+        .get("type")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("GLB accessor missing type"))?;
+    let acc_offset = acc.get("byteOffset").and_then(Value::as_u64).unwrap_or(0) as usize;
+
+    let views = doc
+        .get("bufferViews")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("GLB missing bufferViews array"))?;
+    let view = views
+        .get(view_index)
+        .ok_or_else(|| invalid(format!("GLB bufferView index {view_index} out of range")))?;
+    let view_offset = view.get("byteOffset").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let view_length =
+        view.get("byteLength")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| invalid("GLB bufferView missing byteLength"))? as usize;
+    let stride = view
+        .get("byteStride")
+        .and_then(Value::as_u64)
+        .map(|s| s as usize)
+        .unwrap_or(element_size);
+    if stride < element_size {
+        return Err(invalid(
+            "GLB bufferView byteStride smaller than element size",
+        ));
+    }
+
+    let view_end = view_offset
+        .checked_add(view_length)
+        .ok_or_else(|| invalid("GLB bufferView range overflow"))?;
+    if view_end > bin.len() {
+        return Err(invalid("GLB bufferView exceeds BIN chunk length"));
+    }
+    let start = view_offset
+        .checked_add(acc_offset)
+        .ok_or_else(|| invalid("GLB accessor byteOffset overflow"))?;
+    let required = if count == 0 {
+        0
+    } else {
+        (count - 1)
+            .checked_mul(stride)
+            .and_then(|n| n.checked_add(element_size))
+            .ok_or_else(|| invalid("GLB accessor byte span overflow"))?
+    };
+    let end = start
+        .checked_add(required)
+        .ok_or_else(|| invalid("GLB accessor end offset overflow"))?;
+    if end > view_end {
+        return Err(invalid("GLB accessor exceeds bufferView bounds"));
+    }
+
+    Ok(GlbAccessorSlice {
+        bytes: &bin[start..end],
+        count,
+        stride,
+        component_type,
+        kind,
+    })
+}
+
+fn read_glb_vec3_f32(
+    doc: &Value,
+    bin: &[u8],
+    accessor_index: usize,
+) -> Result<Vec<[f32; 3]>, ModelError> {
+    let slice = glb_accessor_slice(doc, bin, accessor_index, 12)?;
+    if slice.component_type != 5126 || slice.kind != "VEC3" {
+        return Err(unsupported(
+            "GLB POSITION accessor must be VEC3 with f32 componentType 5126",
+        ));
+    }
+    let mut out = Vec::with_capacity(slice.count);
+    for i in 0..slice.count {
+        let base = i * slice.stride;
+        let words = slice.bytes[base..base + 12].as_chunks::<4>().0;
+        let p = [
+            f32::from_le_bytes(words[0]),
+            f32::from_le_bytes(words[1]),
+            f32::from_le_bytes(words[2]),
+        ];
+        if p.iter().any(|c| !c.is_finite()) {
+            return Err(invalid("GLB POSITION contains nonfinite coordinate"));
+        }
+        out.push(p);
+    }
+    Ok(out)
+}
+
+fn read_glb_vec2_f32(
+    doc: &Value,
+    bin: &[u8],
+    accessor_index: usize,
+) -> Result<Vec<[f32; 2]>, ModelError> {
+    let slice = glb_accessor_slice(doc, bin, accessor_index, 8)?;
+    if slice.component_type != 5126 || slice.kind != "VEC2" {
+        return Err(unsupported(
+            "GLB TEXCOORD_0 accessor must be VEC2 with f32 componentType 5126",
+        ));
+    }
+    let mut out = Vec::with_capacity(slice.count);
+    for i in 0..slice.count {
+        let base = i * slice.stride;
+        let words = slice.bytes[base..base + 8].as_chunks::<4>().0;
+        let uv = [f32::from_le_bytes(words[0]), f32::from_le_bytes(words[1])];
+        if uv.iter().any(|c| !c.is_finite()) {
+            return Err(invalid("GLB TEXCOORD_0 contains nonfinite coordinate"));
+        }
+        out.push(uv);
+    }
+    Ok(out)
+}
+
+fn read_glb_indices(
+    doc: &Value,
+    bin: &[u8],
+    accessor_index: usize,
+) -> Result<Vec<usize>, ModelError> {
+    let accessors = doc
+        .get("accessors")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("GLB missing accessors array"))?;
+    let acc = accessors
+        .get(accessor_index)
+        .ok_or_else(|| invalid("GLB index accessor out of range"))?;
+    let comp = acc
+        .get("componentType")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| invalid("GLB index accessor missing componentType"))?;
+    let elem_size = match comp {
+        5121 => 1usize,
+        5123 => 2usize,
+        5125 => 4usize,
+        _ => {
+            return Err(unsupported(format!(
+                "GLB index componentType {comp} is unsupported"
+            )));
+        }
+    };
+    let slice = glb_accessor_slice(doc, bin, accessor_index, elem_size)?;
+    if slice.kind != "SCALAR" {
+        return Err(unsupported("GLB index accessor must have type SCALAR"));
+    }
+    let mut out = Vec::with_capacity(slice.count);
+    for i in 0..slice.count {
+        let base = i * slice.stride;
+        let idx = match comp {
+            5121 => usize::from(slice.bytes[base]),
+            5123 => usize::from(u16::from_le_bytes([
+                slice.bytes[base],
+                slice.bytes[base + 1],
+            ])),
+            5125 => u32::from_le_bytes([
+                slice.bytes[base],
+                slice.bytes[base + 1],
+                slice.bytes[base + 2],
+                slice.bytes[base + 3],
+            ]) as usize,
+            _ => unreachable!(),
+        };
+        out.push(idx);
+    }
+    Ok(out)
+}
+
+struct GlbExtractContext<'a> {
+    doc: &'a Value,
+    bin: &'a [u8],
+    nodes: &'a [Value],
+    meshes: &'a [Value],
+    include_auxiliary_nodes: bool,
+    has_lod0: bool,
+    raw_positions: Vec<[f64; 3]>,
+    raw_faces: Vec<RawFace>,
+}
+
+impl GlbExtractContext<'_> {
+    fn visit_node(
+        &mut self,
+        node_index: usize,
+        parent_matrix: Mat4,
+        depth: usize,
+    ) -> Result<(), ModelError> {
+        if depth > 64 {
+            return Err(invalid("GLB node hierarchy exceeds maximum depth 64"));
+        }
+        let node = self
+            .nodes
+            .get(node_index)
+            .ok_or_else(|| invalid(format!("GLB node index {node_index} out of range")))?;
+        if !self.include_auxiliary_nodes && is_auxiliary_node(node, self.has_lod0) {
+            return Ok(());
+        }
+        let local = parse_gltf_node_matrix(node)?;
+        let world = mat4_mul(parent_matrix, local);
+        if let Some(mesh_idx) = node.get("mesh").and_then(Value::as_u64) {
+            self.extract_mesh(mesh_idx as usize, world)?;
+        }
+        if let Some(children) = node.get("children").and_then(Value::as_array) {
+            for child in children {
+                let child_idx = child
+                    .as_u64()
+                    .ok_or_else(|| invalid("GLB node child index must be unsigned integer"))?
+                    as usize;
+                self.visit_node(child_idx, world, depth + 1)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn extract_mesh(&mut self, mesh_index: usize, world: Mat4) -> Result<(), ModelError> {
+        let mesh = self
+            .meshes
+            .get(mesh_index)
+            .ok_or_else(|| invalid(format!("GLB mesh index {mesh_index} out of range")))?;
+        let Some(primitives) = mesh.get("primitives").and_then(Value::as_array) else {
+            return Ok(());
+        };
+        let det = mat4_det3(world);
+        let flip_winding = det < 0.0;
+
+        for prim in primitives {
+            let mode = prim.get("mode").and_then(Value::as_u64).unwrap_or(4);
+            if mode != 4 {
+                continue;
+            }
+            let attrs = prim
+                .get("attributes")
+                .ok_or_else(|| invalid("GLB primitive missing attributes"))?;
+            let pos_acc = attrs
+                .get("POSITION")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| invalid("GLB primitive missing POSITION attribute"))?
+                as usize;
+            let positions = read_glb_vec3_f32(self.doc, self.bin, pos_acc)?;
+            let uvs = match attrs.get("TEXCOORD_0").and_then(Value::as_u64) {
+                Some(uv_acc) => {
+                    let parsed = read_glb_vec2_f32(self.doc, self.bin, uv_acc as usize)?;
+                    if parsed.len() == positions.len() {
+                        Some(parsed)
+                    } else {
+                        None
+                    }
+                }
+                None => None,
+            };
+            let indices = match prim.get("indices").and_then(Value::as_u64) {
+                Some(idx_acc) => read_glb_indices(self.doc, self.bin, idx_acc as usize)?,
+                None => (0..positions.len()).collect(),
+            };
+            let material = prim
+                .get("material")
+                .and_then(Value::as_u64)
+                .map(|m| u32::try_from(m).unwrap_or(0))
+                .unwrap_or(0);
+
+            let base_vertex = self.raw_positions.len();
+            self.raw_positions.reserve(positions.len());
+            for p in &positions {
+                let transformed = mat4_transform_point(world, p.map(f64::from));
+                if transformed.iter().any(|c| !c.is_finite()) {
+                    return Err(invalid("GLB transformed vertex coordinate is nonfinite"));
+                }
+                self.raw_positions.push(transformed);
+            }
+
+            for tri in indices.as_chunks::<3>().0 {
+                let [i0, i1, i2] = *tri;
+                if i0 >= positions.len() || i1 >= positions.len() || i2 >= positions.len() {
+                    return Err(invalid("GLB triangle index out of range"));
+                }
+                let ordered = if flip_winding {
+                    [i0, i2, i1]
+                } else {
+                    [i0, i1, i2]
+                };
+                let corner_uvs = match &uvs {
+                    Some(uv_buf) => {
+                        vec![uv_buf[ordered[0]], uv_buf[ordered[1]], uv_buf[ordered[2]]]
+                    }
+                    None => vec![[0.0, 0.0]; 3],
+                };
+                self.raw_faces.push(RawFace {
+                    vertices: vec![
+                        base_vertex + ordered[0],
+                        base_vertex + ordered[1],
+                        base_vertex + ordered[2],
+                    ],
+                    corner_uvs,
+                    material,
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport, ModelError> {
+    validate_import_options(options)?;
+
+    if bytes.len() < 12 {
+        return Err(invalid("GLB file shorter than 12-byte header"));
+    }
+    if &bytes[0..4] != b"glTF" {
+        return Err(invalid("GLB magic header mismatch (expected \"glTF\")"));
+    }
+    let version = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+    if version != 2 {
+        return Err(unsupported(format!(
+            "unsupported glTF version {version} (expected 2)"
+        )));
+    }
+    let total_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
+    if total_len < 12 || total_len > bytes.len() {
+        return Err(invalid("GLB header length out of bounds"));
+    }
+
+    let mut json_chunk: Option<&[u8]> = None;
+    let mut bin_chunk: Option<&[u8]> = None;
+    let mut offset = 12usize;
+    while offset + 8 <= total_len {
+        let chunk_len = u32::from_le_bytes([
+            bytes[offset],
+            bytes[offset + 1],
+            bytes[offset + 2],
+            bytes[offset + 3],
+        ]) as usize;
+        let chunk_type = u32::from_le_bytes([
+            bytes[offset + 4],
+            bytes[offset + 5],
+            bytes[offset + 6],
+            bytes[offset + 7],
+        ]);
+        let data_start = offset + 8;
+        let data_end = data_start
+            .checked_add(chunk_len)
+            .ok_or_else(|| invalid("GLB chunk length overflow"))?;
+        if data_end > total_len {
+            return Err(invalid("GLB chunk exceeds container total length"));
+        }
+        let chunk_data = &bytes[data_start..data_end];
+        match chunk_type {
+            0x4E4F_534A => {
+                json_chunk.get_or_insert(chunk_data);
+            }
+            0x004E_4942 => {
+                bin_chunk.get_or_insert(chunk_data);
+            }
+            _ => {}
+        }
+        offset = data_end;
+    }
+
+    let json_bytes = json_chunk.ok_or_else(|| invalid("GLB missing JSON chunk"))?;
+    let bin_bytes = bin_chunk.unwrap_or(&[]);
+    let doc: Value = serde_json::from_slice(json_bytes)
+        .map_err(|e| invalid(format!("GLB JSON chunk parse error: {e}")))?;
+
+    let (materials, material_names) = parse_gltf_materials(&doc)?;
+    let nodes = doc
+        .get("nodes")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let meshes = doc
+        .get("meshes")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+
+    let has_lod0 = nodes.iter().any(|n| {
+        n.get("name")
+            .and_then(Value::as_str)
+            .and_then(lod_level_from_name)
+            == Some(0)
+    });
+
+    let root_nodes: Vec<usize> = if let Some(scenes) = doc.get("scenes").and_then(Value::as_array)
+        && !scenes.is_empty()
+    {
+        let scene_idx = doc.get("scene").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let scene = scenes
+            .get(scene_idx)
+            .ok_or_else(|| invalid(format!("GLB scene index {scene_idx} out of range")))?;
+        scene
+            .get("nodes")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(Value::as_u64)
+                    .map(|idx| idx as usize)
+                    .collect()
+            })
+            .unwrap_or_default()
+    } else {
+        let mut child_set = BTreeSet::new();
+        for node in nodes {
+            if let Some(children) = node.get("children").and_then(Value::as_array) {
+                child_set.extend(
+                    children
+                        .iter()
+                        .filter_map(Value::as_u64)
+                        .map(|ci| ci as usize),
+                );
+            }
+        }
+        (0..nodes.len())
+            .filter(|i| !child_set.contains(i))
+            .collect()
+    };
+
+    let mut ctx = GlbExtractContext {
+        doc: &doc,
+        bin: bin_bytes,
+        nodes,
+        meshes,
+        include_auxiliary_nodes: options.include_auxiliary_nodes,
+        has_lod0,
+        raw_positions: Vec::new(),
+        raw_faces: Vec::new(),
+    };
+    for root in root_nodes {
+        ctx.visit_node(root, mat4_gltf_y_up_to_mold_z_up(), 0)?;
+    }
+
+    let source_vertices = ctx.raw_positions.len();
+    let source_faces = ctx.raw_faces.len();
+    let report = build_and_repair_raw_mesh(ctx.raw_positions, ctx.raw_faces, options)?;
+
+    Ok(ImportReport {
+        format: "glb".into(),
+        mesh: report.mesh,
+        materials,
+        material_names,
+        source_vertices,
+        source_faces,
+        stats: report.stats,
+    })
+}
+
+pub fn import_bytes(
+    bytes: &[u8],
+    format_hint: Option<&str>,
+    options: &ImportOptions,
+) -> Result<ImportReport, ModelError> {
+    if let Some(hint) = format_hint {
+        let normalized = hint.trim().trim_start_matches('.').to_ascii_lowercase();
+        return match normalized.as_str() {
+            "obj" => {
+                let text = std::str::from_utf8(bytes)
+                    .map_err(|_| invalid("OBJ input is not valid UTF-8"))?;
+                import_obj(text, options)
+            }
+            "stl" | "stl_binary" | "stl_ascii" => import_stl(bytes, options),
+            "glb" => import_glb(bytes, options),
+            _ => Err(unsupported(format!("unsupported import format {hint:?}"))),
+        };
+    }
+
+    if bytes.starts_with(b"glTF") {
+        return import_glb(bytes, options);
+    }
+    if let Some(count) = is_binary_stl(bytes)
+        && count > 0
+    {
+        return import_stl(bytes, options);
+    }
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+        if (trimmed.starts_with("solid ")
+            || trimmed.starts_with("solid\n")
+            || trimmed.starts_with("solid\r"))
+            && (trimmed.contains("facet ") || trimmed.contains("endsolid"))
+        {
+            return import_stl(bytes, options);
+        }
+        if trimmed.starts_with("v ")
+            || trimmed.starts_with('#')
+            || trimmed.starts_with("o ")
+            || trimmed.starts_with("g ")
+            || trimmed.starts_with("mtllib ")
+            || trimmed.starts_with("usemtl ")
+            || text.contains("\nv ")
+            || text.contains("\r\nv ")
+        {
+            return import_obj(text, options);
+        }
+    }
+
+    Err(invalid(
+        "could not auto-detect mesh format (expected OBJ, STL, or GLB)",
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::export::{
+        AssetBundle, BundleCollider, BundleLod, EmbeddedTextures, Options as ExportOptions, glb,
+        glb_bundle,
+    };
+    use crate::{Operation, Primitive, evaluate_reference, plan, primitive_mesh, rebuild_edges};
+
+    fn make_box(size: [f32; 3]) -> PolyMesh {
+        let mut mesh = PolyMesh::default();
+        primitive_mesh(&mut mesh, &Primitive::Box { size }).unwrap();
+        rebuild_edges(&mut mesh).unwrap();
+        mesh
+    }
+
+    #[test]
+    fn obj_import_parses_quads_uvs_materials_and_negative_indices() {
+        let obj = "\
+# Unit cube with two materials, UVs, and negative indices
+v 0 0 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+v 0 0 1
+v 1 0 1
+v 1 1 1
+v 0 1 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+usemtl hull_metal
+f 1/1 4/4 3/3 2/2
+f 5/1 6/2 7/3 8/4
+f 1/1 2/2 6/3 5/4
+f 2/1 3/2 7/3 6/4
+usemtl trim_rubber
+f 3/1 4/2 8/3 7/4
+f -5/-4 -8/-3 -4/-2 -1/-1
+";
+        // Verify direct import_obj and auto-detected import_bytes match.
+        let report = import_obj(obj, &ImportOptions::default()).unwrap();
+        assert_eq!(report.format, "obj");
+        assert_eq!(report.source_vertices, 8);
+        assert_eq!(report.source_faces, 6);
+        assert_eq!(report.mesh.vertices.len(), 8);
+        assert_eq!(report.mesh.faces.len(), 6);
+        assert!(report.mesh.faces.values().all(|f| f.vertices.len() == 4));
+        assert!(
+            report
+                .mesh
+                .faces
+                .values()
+                .any(|f| f.corner_uvs.iter().any(|uv| uv[0] > 0.5 || uv[1] > 0.5))
+        );
+        assert_eq!(report.material_names.get("hull_metal"), Some(&0));
+        assert_eq!(report.material_names.get("trim_rubber"), Some(&1));
+        assert_eq!(report.materials[&0].name.as_deref(), Some("hull_metal"));
+        assert_eq!(report.materials[&1].name.as_deref(), Some("trim_rubber"));
+        assert!(report.stats.is_closed_solid);
+        assert_eq!(report.stats.euler_characteristic, 2);
+        assert_eq!(report.stats.self_intersections, 0);
+        assert_eq!(report.stats.boundary_edges, 0);
+
+        let auto = import_bytes(obj.as_bytes(), None, &ImportOptions::default()).unwrap();
+        assert_eq!(auto.format, "obj");
+        assert_eq!(auto.mesh, report.mesh);
+    }
+
+    #[test]
+    fn stl_binary_and_ascii_roundtrip_welds_soup_into_closed_solid() {
+        let base = make_box([2.0, 2.0, 2.0]);
+        let edge = *base.edges.keys().next().unwrap();
+        let bevel_plan = plan(&base, &Operation::Bevel { edge, width: 0.25 }).unwrap();
+        let beveled = evaluate_reference(&bevel_plan).unwrap();
+
+        let bin = crate::stl::to_binary_stl(&beveled, "beveled_box").unwrap();
+        let ascii = crate::stl::to_ascii_stl(&beveled, "beveled_box").unwrap();
+
+        // Also test a binary STL whose header illegally begins with "solid ".
+        let mut fake_solid_bin = bin.clone();
+        fake_solid_bin[..6].copy_from_slice(b"solid ");
+
+        let opts = ImportOptions::default();
+        let bin_report = import_bytes(&bin, None, &opts).unwrap();
+        assert_eq!(bin_report.format, "stl_binary");
+        assert!(bin_report.stats.welded_vertices > 0);
+        assert!(bin_report.stats.is_closed_solid);
+        assert_eq!(bin_report.stats.euler_characteristic, 2);
+        assert_eq!(bin_report.stats.self_intersections, 0);
+        assert_eq!(bin_report.stats.boundary_edges, 0);
+
+        let fake_report = import_stl(&fake_solid_bin, &opts).unwrap();
+        assert_eq!(fake_report.format, "stl_binary");
+        assert!(fake_report.stats.is_closed_solid);
+        assert_eq!(fake_report.mesh.faces.len(), bin_report.mesh.faces.len());
+
+        let ascii_report = import_bytes(ascii.as_bytes(), None, &opts).unwrap();
+        assert_eq!(ascii_report.format, "stl_ascii");
+        assert!(ascii_report.stats.welded_vertices > 0);
+        assert!(ascii_report.stats.is_closed_solid);
+        assert_eq!(ascii_report.stats.euler_characteristic, 2);
+        assert_eq!(ascii_report.stats.self_intersections, 0);
+        assert_eq!(
+            ascii_report.mesh.vertices.len(),
+            bin_report.mesh.vertices.len()
+        );
+        assert_eq!(ascii_report.mesh.faces.len(), bin_report.mesh.faces.len());
+    }
+
+    #[test]
+    fn glb_import_roundtrips_multi_material_transformed_asset_and_skips_colliders() {
+        let mut lod0 = make_box([2.0, 2.0, 2.0]);
+        let first_face = *lod0.faces.keys().next().unwrap();
+        lod0.faces.get_mut(&first_face).unwrap().material = 1;
+
+        let mut lod1 = make_box([1.8, 1.8, 1.8]);
+        let first_face_1 = *lod1.faces.keys().next().unwrap();
+        lod1.faces.get_mut(&first_face_1).unwrap().material = 1;
+
+        let collider_mesh = make_box([2.2, 2.2, 2.2]);
+
+        let mut export_opts = ExportOptions::default();
+        export_opts.materials.insert(
+            0,
+            Material {
+                name: Some("steel".into()),
+                base_color: [0.6, 0.62, 0.65, 1.0],
+                metallic: 0.9,
+                roughness: 0.25,
+                ..Default::default()
+            },
+        );
+        export_opts.materials.insert(
+            1,
+            Material {
+                name: Some("emissive_trim".into()),
+                base_color: [0.1, 0.4, 0.8, 1.0],
+                emissive_factor: [0.2, 0.6, 1.0],
+                metallic: 0.0,
+                roughness: 0.4,
+                double_sided: true,
+                ..Default::default()
+            },
+        );
+
+        let single_glb = glb(&lod0, &export_opts).unwrap();
+        let single_report = import_bytes(&single_glb, None, &ImportOptions::default()).unwrap();
+        assert_eq!(single_report.format, "glb");
+        assert!(single_report.stats.is_closed_solid);
+        assert_eq!(single_report.stats.euler_characteristic, 2);
+        assert_eq!(single_report.stats.self_intersections, 0);
+        assert_eq!(single_report.mesh.vertices.len(), 8);
+        assert_eq!(single_report.mesh.faces.len(), 12);
+        assert_eq!(single_report.materials.len(), 2);
+        assert_eq!(single_report.material_names.get("steel"), Some(&0));
+        assert_eq!(single_report.material_names.get("emissive_trim"), Some(&1));
+        assert!((single_report.materials[&0].metallic - 0.9).abs() < 1e-5);
+        assert!(single_report.materials[&1].double_sided);
+
+        let lods = [BundleLod {
+            level: 1,
+            mesh: &lod1,
+        }];
+        let colliders = [
+            BundleCollider {
+                name: "UCX_crate_0",
+                kind: "convex_hull",
+                mesh: &collider_mesh,
+            },
+            BundleCollider {
+                name: "UBX_crate_1",
+                kind: "box",
+                mesh: &collider_mesh,
+            },
+        ];
+        let bundle = AssetBundle {
+            asset_name: "crate",
+            lod0: &lod0,
+            lods: &lods,
+            colliders: &colliders,
+        };
+        let bundle_glb = glb_bundle(&bundle, &export_opts, &EmbeddedTextures::new()).unwrap();
+        let bundle_report = import_glb(&bundle_glb, &ImportOptions::default()).unwrap();
+        assert_eq!(bundle_report.format, "glb");
+        assert_eq!(
+            bundle_report.mesh.faces.len(),
+            12,
+            "LOD1 and UCX/UBX collider nodes must be skipped"
+        );
+        assert_eq!(bundle_report.mesh.vertices.len(), 8);
+        assert!(bundle_report.stats.is_closed_solid);
+        assert_eq!(bundle_report.stats.euler_characteristic, 2);
+        assert_eq!(bundle_report.stats.self_intersections, 0);
+        assert_eq!(bundle_report.materials.len(), 2);
+    }
+
+    #[test]
+    fn repair_mesh_welds_fixes_inverted_winding_drops_degenerates_and_fills_open_hole() {
+        // Build an intentionally broken cube:
+        // - Unwelded per-face duplicate vertices (with tiny jitter inside weld_epsilon)
+        // - Missing top (+Z) face -> 1 open 4-edge hole
+        // - 1 flipped face (bottom face inverted)
+        // - 1 degenerate zero-area face
+        let mut broken = PolyMesh::default();
+        let corners = [
+            [0.0_f32, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 1.0, 1.0],
+        ];
+        // 5 faces of a unit cube (omitting top face [4, 5, 6, 7]),
+        // with the bottom face intentionally inverted ([0, 1, 2, 3] instead of [0, 3, 2, 1]).
+        let quads = [
+            ([0usize, 1, 2, 3], 0.0_f32), // bottom (FLIPPED!)
+            ([0, 1, 5, 4], 1e-7_f32),     // -Y side (outward)
+            ([1, 2, 6, 5], -1e-7_f32),    // +X side (outward)
+            ([2, 3, 7, 6], 2e-7_f32),     // +Y side (outward)
+            ([3, 0, 4, 7], -2e-7_f32),    // -X side (outward)
+        ];
+        for (quad, jitter) in quads {
+            let mut verts = Vec::with_capacity(4);
+            for idx in quad {
+                let p = corners[idx].map(|c| c + jitter);
+                verts.push(add_vertex(&mut broken, p).unwrap());
+            }
+            let fid = FaceId(alloc(&mut broken).unwrap());
+            broken.faces.insert(
+                fid,
+                PolyFace {
+                    quad_diagonal: None,
+                    shading: FaceShading::Flat,
+                    vertices: verts,
+                    corner_uvs: vec![[0.0, 0.0]; 4],
+                    material: 0,
+                    hole_starts: Vec::new(),
+                    hole_names: Vec::new(),
+                },
+            );
+        }
+        // Add 1 degenerate collinear triangle.
+        let d0 = add_vertex(&mut broken, [0.0, 0.0, 0.0]).unwrap();
+        let d1 = add_vertex(&mut broken, [0.5, 0.0, 0.0]).unwrap();
+        let d2 = add_vertex(&mut broken, [1.0, 0.0, 0.0]).unwrap();
+        let deg_fid = FaceId(alloc(&mut broken).unwrap());
+        broken.faces.insert(
+            deg_fid,
+            PolyFace {
+                quad_diagonal: None,
+                shading: FaceShading::Flat,
+                vertices: vec![d0, d1, d2],
+                corner_uvs: vec![[0.0, 0.0]; 3],
+                material: 0,
+                hole_starts: Vec::new(),
+                hole_names: Vec::new(),
+            },
+        );
+
+        let report = repair_mesh(&broken, &RepairOptions::default()).unwrap();
+        assert!(report.stats.welded_vertices > 0);
+        assert_eq!(report.stats.removed_degenerate_faces, 1);
+        assert!(report.stats.flipped_faces >= 1);
+        assert_eq!(report.stats.filled_holes, 1);
+        assert_eq!(report.stats.filled_faces, report.filled_face_ids.len());
+        assert!(report.stats.filled_faces >= 1);
+        assert!(report.stats.is_closed_solid);
+        assert_eq!(report.stats.boundary_edges, 0);
+        assert_eq!(report.stats.euler_characteristic, 2);
+        assert_eq!(report.stats.self_intersections, 0);
+        assert_eq!(report.mesh.vertices.len(), 8);
+        assert_eq!(report.mesh.faces.len(), 6);
+    }
+
+    #[test]
+    fn game_operations_load_mesh_and_repair_mesh_plan_and_evaluate() {
+        let base = make_box([1.0, 1.0, 1.0]);
+        let mut shifted = make_box([1.0, 1.0, 1.0]);
+        for p in shifted.vertices.values_mut() {
+            p[0] += 3.0;
+        }
+
+        // Replace mode on empty mesh.
+        let load_plan = crate::game::plan(
+            &PolyMesh::default(),
+            &crate::game::GameOperation::LoadMesh {
+                mesh: Box::new(base),
+                replace: true,
+            },
+        )
+        .unwrap();
+        let loaded = evaluate_reference(&load_plan).unwrap();
+        assert_eq!(loaded.faces.len(), 6);
+        assert_eq!(load_plan.output_roles["imported"].len(), 6);
+
+        // Append mode combines both boxes without ID collisions.
+        let append_plan = crate::game::plan(
+            &loaded,
+            &crate::game::GameOperation::LoadMesh {
+                mesh: Box::new(shifted),
+                replace: false,
+            },
+        )
+        .unwrap();
+        let combined = evaluate_reference(&append_plan).unwrap();
+        assert_eq!(combined.faces.len(), 12);
+        assert_eq!(combined.vertices.len(), 16);
+        assert_eq!(append_plan.output_roles["imported"].len(), 6);
+
+        // RepairMesh fills an open box missing its top face.
+        let mut open_box = make_box([1.0, 1.0, 1.0]);
+        let remove_face = *open_box.faces.keys().next().unwrap();
+        open_box.faces.remove(&remove_face);
+        rebuild_edges(&mut open_box).unwrap();
+
+        let repair_plan = crate::game::plan(
+            &open_box,
+            &crate::game::GameOperation::RepairMesh {
+                options: RepairOptions::default(),
+            },
+        )
+        .unwrap();
+        let repaired = evaluate_reference(&repair_plan).unwrap();
+        assert_eq!(repaired.faces.len(), 6);
+        assert_eq!(repair_plan.output_roles["repaired"].len(), 6);
+        assert_eq!(repair_plan.output_roles["filled"].len(), 1);
+    }
+}

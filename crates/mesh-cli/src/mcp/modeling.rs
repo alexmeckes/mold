@@ -25,6 +25,8 @@ mod assembly_verb;
 mod cad;
 #[path = "modeling_game.rs"]
 mod game;
+#[path = "modeling_import.rs"]
+mod import_verbs;
 #[path = "modeling_sculpt.rs"]
 mod sculpt;
 #[path = "modeling_world.rs"]
@@ -45,6 +47,7 @@ pub(crate) fn is_modeling_tool(name: &str) -> bool {
     assembly_verb::is_assembly_tool(name)
         || cad::is_cad_tool(name)
         || game::is_game_tool(name)
+        || import_verbs::is_import_tool(name)
         || sculpt::is_sculpt_tool(name)
         || world::is_world_tool(name)
         || matches!(
@@ -307,6 +310,7 @@ pub(crate) fn definitions() -> Vec<Value> {
     defs.extend(assembly_verb::definitions());
     defs.extend(cad::definitions());
     defs.extend(game::definitions());
+    defs.extend(import_verbs::definitions());
     defs.extend(sculpt::definitions());
     defs.extend(world::definitions());
     defs
@@ -3142,7 +3146,7 @@ fn compile_subdivide_or_smooth(
     })
 }
 
-/// Shared flat-verb compiler used by the 27 top-level MCP modeling verbs and `explore_variants` `steps`.
+/// Shared flat-verb compiler used by the 29 top-level MCP modeling verbs and `explore_variants` `steps`.
 pub(crate) fn compile_verb(
     content: &Content,
     verb: &str,
@@ -3301,6 +3305,9 @@ pub(crate) fn call(
         }
         other if cad::is_cad_tool(other) => execute_compiled_verb(session, other, args),
         other if game::is_game_tool(other) => game::call_game_tool(session, other, args),
+        other if import_verbs::is_import_tool(other) => {
+            import_verbs::call_import_tool(session, other, args)
+        }
         other if sculpt::is_sculpt_tool(other) => execute_compiled_verb(session, other, args),
         other if world::is_world_tool(other) => execute_compiled_verb(session, other, args),
         other => Err(format!("unknown modeling tool {other:?}").into()),

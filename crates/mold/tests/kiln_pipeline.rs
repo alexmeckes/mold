@@ -918,3 +918,176 @@ fn multi_part_assembly_clearance_glb_and_3mf() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn import_obj_stl_glb_roundtrip_and_materials() -> Result<()> {
+    let source = Model::box_solid([2.0, 1.6, 1.2])?
+        .chamfer_outer_caps(0.15)?
+        .assign_material_all(
+            "steel",
+            PbrMaterial::new("steel", [0.65, 0.68, 0.72, 1.0])
+                .metallic(0.85)
+                .roughness(0.30),
+        )?
+        .assign_material_by_normal(
+            "trim",
+            [0.0, 0.0, 1.0],
+            0.99,
+            PbrMaterial::new("trim", [0.95, 0.55, 0.12, 1.0])
+                .metallic(0.20)
+                .roughness(0.25),
+        )?
+        .smart_uv_unwrap(SmartUvOptions::default())?;
+
+    let (expected_lo, expected_hi) = source.bounds().expect("source model must have bounds");
+
+    let obj_text = source.to_obj_string()?;
+    let stl_bytes = source.to_stl_bytes("beveled_box")?;
+    let glb_bytes = source.to_glb_bytes("beveled_box")?;
+
+    let obj_model = Model::from_obj_str(&obj_text, ImportOptions::default())?;
+    let stl_model = Model::from_stl_bytes(&stl_bytes, ImportOptions::default())?;
+    let glb_model = Model::from_glb_bytes(&glb_bytes, ImportOptions::default())?;
+
+    for (label, imported) in [
+        ("obj", &obj_model),
+        ("stl", &stl_model),
+        ("glb", &glb_model),
+    ] {
+        assert!(
+            !imported.mesh().faces.is_empty(),
+            "{label}: expected non-empty faces"
+        );
+        assert_eq!(
+            imported.self_intersections()?,
+            0,
+            "{label}: expected zero self-intersections"
+        );
+        let (lo, hi) = imported
+            .bounds()
+            .unwrap_or_else(|| panic!("{label}: expected finite bounds"));
+        for axis in 0..3 {
+            assert!(
+                (lo[axis] - expected_lo[axis]).abs() < 1e-3,
+                "{label}: min[{axis}] = {}, expected {}",
+                lo[axis],
+                expected_lo[axis]
+            );
+            assert!(
+                (hi[axis] - expected_hi[axis]).abs() < 1e-3,
+                "{label}: max[{axis}] = {}, expected {}",
+                hi[axis],
+                expected_hi[axis]
+            );
+        }
+    }
+
+    let glb_asset = glb_model.to_engine_asset("beveled_box_roundtrip")?;
+    assert_valid_engine_mesh(&glb_asset.lod0, glb_asset.materials.len());
+    let material_names: std::collections::BTreeSet<&str> = glb_asset
+        .materials
+        .iter()
+        .filter_map(|m| m.name.as_deref())
+        .collect();
+    assert!(
+        material_names.contains("steel"),
+        "expected GLB roundtrip to preserve 'steel', got {material_names:?}"
+    );
+    assert!(
+        material_names.contains("trim"),
+        "expected GLB roundtrip to preserve 'trim', got {material_names:?}"
+    );
+
+    // Imported STL meshes are first-class editable solids.
+    let stl_faces_before = stl_model.mesh().faces.len();
+    let edited_stl = stl_model.subdivide(1)?;
+    assert!(edited_stl.mesh().faces.len() > stl_faces_before);
+    assert_eq!(edited_stl.self_intersections()?, 0);
+    assert!(edited_stl.signed_volume()? > 0.0);
+
+    Ok(())
+}
+
+#[test]
+fn repair_mesh_welds_fixes_winding_and_fills_missing_face() -> Result<()> {
+    use std::fmt::Write as _;
+
+    // 2x2x2 cube spanning [-1, 1]^3 with the top (+Z) face omitted (10 triangles total)
+    // and the final left-face triangle intentionally inverted.
+    let b0 = [-1.0_f32, -1.0, -1.0];
+    let b1 = [1.0, -1.0, -1.0];
+    let b2 = [1.0, 1.0, -1.0];
+    let b3 = [-1.0, 1.0, -1.0];
+    let t0 = [-1.0, -1.0, 1.0];
+    let t1 = [1.0, -1.0, 1.0];
+    let t2 = [1.0, 1.0, 1.0];
+    let t3 = [-1.0, 1.0, 1.0];
+
+    let facets: [([f32; 3], [[f32; 3]; 3]); 10] = [
+        // Bottom (-Z)
+        ([0.0, 0.0, -1.0], [b0, b3, b2]),
+        ([0.0, 0.0, -1.0], [b0, b2, b1]),
+        // Front (-Y)
+        ([0.0, -1.0, 0.0], [b0, b1, t1]),
+        ([0.0, -1.0, 0.0], [b0, t1, t0]),
+        // Right (+X)
+        ([1.0, 0.0, 0.0], [b1, b2, t2]),
+        ([1.0, 0.0, 0.0], [b1, t2, t1]),
+        // Back (+Y)
+        ([0.0, 1.0, 0.0], [b2, b3, t3]),
+        ([0.0, 1.0, 0.0], [b2, t3, t2]),
+        // Left (-X): second triangle intentionally inverted!
+        ([-1.0, 0.0, 0.0], [b3, b0, t0]),
+        ([1.0, 0.0, 0.0], [b3, t3, t0]),
+    ];
+
+    let mut ascii_stl = String::from("solid open_cube\n");
+    for (n, verts) in facets {
+        let _ = writeln!(ascii_stl, "  facet normal {} {} {}", n[0], n[1], n[2]);
+        ascii_stl.push_str("    outer loop\n");
+        for v in verts {
+            let _ = writeln!(ascii_stl, "      vertex {} {} {}", v[0], v[1], v[2]);
+        }
+        ascii_stl.push_str("    endloop\n  endfacet\n");
+    }
+    ascii_stl.push_str("endsolid open_cube\n");
+
+    // Import with welding and winding repair enabled, but leave the missing top face open.
+    let open_model = Model::from_stl_bytes(
+        ascii_stl.as_bytes(),
+        ImportOptions {
+            fill_holes: false,
+            fix_winding: true,
+            ..Default::default()
+        },
+    )?;
+    assert_eq!(open_model.mesh().faces.len(), 10);
+
+    // Non-mutating repair preview detects the 1 missing face and confirms closure.
+    let preview = open_model.inspect_repair(&RepairOptions::default())?;
+    assert_eq!(preview.filled_holes, 1, "{preview:?}");
+    assert!(preview.is_closed_solid, "{preview:?}");
+    assert_eq!(preview.boundary_edges, 0, "{preview:?}");
+    assert_eq!(open_model.mesh().faces.len(), 10);
+
+    // Commit atomic repair, verify watertight volume ~= 8.0, and confirm undo restores 10 faces.
+    let mut repaired = open_model.repair_default()?;
+    assert!(repaired.mesh().faces.len() > 10);
+    assert_eq!(repaired.self_intersections()?, 0);
+    let vol = repaired.signed_volume()?;
+    assert!((vol - 8.0).abs() < 1e-3, "expected volume ~8.0, got {vol}");
+
+    assert!(repaired.undo()?);
+    assert_eq!(repaired.mesh().faces.len(), 10);
+
+    // Also verify one-shot default import welds, fixes the inverted triangle, and caps the hole.
+    let one_shot = Model::from_stl_bytes(ascii_stl.as_bytes(), ImportOptions::default())?;
+    assert_eq!(one_shot.self_intersections()?, 0);
+    let one_shot_vol = one_shot.signed_volume()?;
+    assert!(
+        (one_shot_vol - 8.0).abs() < 1e-3,
+        "expected one-shot volume ~8.0, got {one_shot_vol}"
+    );
+
+    Ok(())
+}

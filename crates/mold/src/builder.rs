@@ -29,6 +29,10 @@ use mesh_model::{
         export::{EmbeddedTextures, Material, Options as ExportOptions, TextureReference},
         uv::{inspect_smart_uv_report, smart_unwrap_and_pack},
     },
+    import::{
+        ImportOptions, ImportReport, RepairOptions, RepairStats, import_glb, import_obj,
+        import_stl, repair_mesh,
+    },
     leaf_blade::LeafBladeParams,
     plant_rosette::PlantRosetteParams,
     queries::{BoundsMode, Query},
@@ -446,6 +450,60 @@ impl Model {
             baked_maps: None,
             embedded_textures: EmbeddedTextures::new(),
         })
+    }
+
+    /// Import a Wavefront `.obj` string into a validated [`Model`].
+    pub fn from_obj_str(text: &str, options: ImportOptions) -> Result<Self> {
+        let report = import_obj(text, &options)?;
+        Self::from_import_report(report)
+    }
+
+    /// Read and import a Wavefront `.obj` file from disk into a validated [`Model`].
+    pub fn from_obj_file(path: impl AsRef<Path>, options: ImportOptions) -> Result<Self> {
+        let text = std::fs::read_to_string(path.as_ref())?;
+        Self::from_obj_str(&text, options)
+    }
+
+    /// Import binary or ASCII STL bytes into a validated [`Model`].
+    pub fn from_stl_bytes(bytes: &[u8], options: ImportOptions) -> Result<Self> {
+        let report = import_stl(bytes, &options)?;
+        Self::from_import_report(report)
+    }
+
+    /// Read and import a binary or ASCII `.stl` file from disk into a validated [`Model`].
+    pub fn from_stl_file(path: impl AsRef<Path>, options: ImportOptions) -> Result<Self> {
+        let bytes = std::fs::read(path.as_ref())?;
+        Self::from_stl_bytes(&bytes, options)
+    }
+
+    /// Import a glTF 2.0 binary (`.glb`) buffer into a validated [`Model`], preserving named PBR
+    /// material definitions and UV0 coordinates.
+    pub fn from_glb_bytes(bytes: &[u8], options: ImportOptions) -> Result<Self> {
+        let report = import_glb(bytes, &options)?;
+        Self::from_import_report(report)
+    }
+
+    /// Read and import a glTF 2.0 binary (`.glb`) file from disk into a validated [`Model`].
+    pub fn from_glb_file(path: impl AsRef<Path>, options: ImportOptions) -> Result<Self> {
+        let bytes = std::fs::read(path.as_ref())?;
+        Self::from_glb_bytes(&bytes, options)
+    }
+
+    /// Repair mesh defects (vertex welding, degenerate/duplicate face cleanup, consistent outward
+    /// winding, and boundary hole filling) in one atomic undoable transaction.
+    pub fn repair(mut self, options: RepairOptions) -> Result<Self> {
+        self.apply_operation(Operation::Game(GameOperation::RepairMesh { options }))?;
+        Ok(self)
+    }
+
+    /// Repair mesh defects using [`RepairOptions::default`].
+    pub fn repair_default(self) -> Result<Self> {
+        self.repair(RepairOptions::default())
+    }
+
+    /// Preview mesh repair statistics without mutating this model.
+    pub fn inspect_repair(&self, options: &RepairOptions) -> Result<RepairStats> {
+        Ok(repair_mesh(self.mesh(), options)?.stats)
     }
 
     /// Translate all vertices of the model by `offset`.
@@ -1803,6 +1861,22 @@ impl Model {
     }
 
     // --- Internal helpers ---
+
+    fn from_import_report(report: ImportReport) -> Result<Self> {
+        let document = Document::new(report.mesh)?;
+        Ok(Self {
+            document,
+            next_request: 0,
+            materials: report.materials,
+            material_names: report.material_names,
+            lods: Vec::new(),
+            colliders: Vec::new(),
+            last_uv_report: None,
+            last_containment: None,
+            baked_maps: None,
+            embedded_textures: EmbeddedTextures::new(),
+        })
+    }
 
     pub(crate) fn export_materials(&self) -> &BTreeMap<u32, Material> {
         &self.materials

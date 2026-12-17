@@ -1,4 +1,4 @@
-//! 44-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! 46-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
