@@ -168,10 +168,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 40 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 43 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 40, "expected 40 MCP tools");
+    assert_eq!(tools.len(), 43, "expected 43 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -3667,6 +3667,362 @@ fn mcp_phase12_auto_smooth_baked_pbr_maps_and_world_building() {
             status_strip["mesh"]["vertices"].as_u64().unwrap_or(0) > 0
                 && status_strip["mesh"]["faces"].as_u64().unwrap_or(0) > 0,
             "expected non-empty geometry for build_terrain(strip): {status_strip}"
+        );
+    }
+}
+
+#[test]
+fn mcp_phase13_agent_sculpting_arap_and_high_to_low_normal_bake() {
+    let png_magic: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+
+    let spawn_initialized = |client_name: &str| -> McpClient {
+        let mut client = McpClient::spawn();
+        let init = client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": client_name, "version": "0.1.0" }
+            }),
+        );
+        assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+        client.send_notification("notifications/initialized", json!({}));
+        client
+    };
+
+    // -----------------------------------------------------------------------
+    // Part 1: Sculpted High-Poly -> Undo -> Low-Poly High-to-Low Bake -> GLB
+    // -----------------------------------------------------------------------
+    {
+        let mut client = spawn_initialized("phase13-sculpt-bake");
+        let out_dir = temp_dir("phase13-sculpt-bake");
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({
+                "kind": "box",
+                "size": [1.0, 1.0, 1.0]
+            }),
+        );
+
+        // Low-poly base mesh.
+        client.call_tool_json("subdivide_or_smooth", json!({ "levels": 2 }));
+        let low_status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        let low_rev = low_status["revision"].as_u64().expect("low-poly revision");
+        let low_verts = low_status["mesh"]["vertices"]
+            .as_u64()
+            .expect("low-poly vertex count");
+        let low_faces = low_status["mesh"]["faces"]
+            .as_u64()
+            .expect("low-poly face count");
+
+        // High-poly sculpt mesh + rock facets + crease + smooth + auto-smooth (5 mutations).
+        client.call_tool_json("subdivide_or_smooth", json!({ "levels": 1 }));
+
+        client.call_tool_json(
+            "sculpt_noise",
+            json!({
+                "kind": "rock_facet",
+                "amplitude": 0.07,
+                "frequency": 2.4,
+                "octaves": 4,
+                "seed": 42,
+                "symmetry": "x"
+            }),
+        );
+
+        client.call_tool_json(
+            "sculpt_stroke",
+            json!({
+                "brush": "crease",
+                "stroke": [[0.25, -0.2, 0.52], [0.25, 0.2, 0.52]],
+                "radius": 0.32,
+                "strength": 0.35,
+                "symmetry": "x"
+            }),
+        );
+
+        client.call_tool_json(
+            "sculpt_stroke",
+            json!({
+                "brush": "smooth",
+                "stroke": [[0.0, 0.0, 0.5]],
+                "radius": 0.25,
+                "strength": 0.3
+            }),
+        );
+
+        client.call_tool_json("set_auto_smooth", json!({ "angle_deg": 45.0 }));
+
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(
+            inter["intersections"].as_array().unwrap().len(),
+            0,
+            "expected 0 self-intersections on sculpted high-poly mesh: {inter}"
+        );
+
+        let captured =
+            client.call_tool_json("bake_pbr_maps", json!({ "action": "capture_high_poly" }));
+        assert!(
+            captured["captured_revision"]
+                .as_u64()
+                .is_some_and(|r| r > low_rev),
+            "expected captured_revision > {low_rev}: {captured}"
+        );
+        assert!(
+            captured["vertices"].as_u64().unwrap_or(0) > 200,
+            "expected captured high-poly vertices > 200: {captured}"
+        );
+
+        // Undo 5 times to step back to the low-poly base mesh while retaining high-poly cache.
+        // Note: Document::undo restores the history cursor mesh while monotonically advancing revision.
+        for _ in 0..5 {
+            client.call_tool_json("undo_redo", json!({ "action": "undo" }));
+        }
+        let status_after_undo = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert_eq!(
+            status_after_undo["mesh"]["vertices"].as_u64(),
+            Some(low_verts),
+            "expected undo to restore low-poly vertex count ({low_verts}): {status_after_undo}"
+        );
+        assert_eq!(
+            status_after_undo["mesh"]["faces"].as_u64(),
+            Some(low_faces),
+            "expected undo to restore low-poly face count ({low_faces}): {status_after_undo}"
+        );
+        assert_eq!(
+            status_after_undo["can_redo"], true,
+            "expected can_redo == true after undo: {status_after_undo}"
+        );
+        assert_eq!(
+            status_after_undo["game_assets"]["has_high_poly"], true,
+            "expected game_assets.has_high_poly == true after undo: {status_after_undo}"
+        );
+
+        // Prepare low-poly mesh: auto-smooth -> material -> UVs -> high-to-low PBR bake.
+        client.call_tool_json("set_auto_smooth", json!({ "angle_deg": 45.0 }));
+
+        client.call_tool_json(
+            "assign_material",
+            json!({
+                "name": "boulder_rock",
+                "target": "all",
+                "base_color": [0.42, 0.40, 0.37, 1.0],
+                "metallic": 0.05,
+                "roughness": 0.85
+            }),
+        );
+
+        let uv = client.call_tool_json(
+            "unwrap_and_pack_uvs",
+            json!({
+                "mode": "smart",
+                "angle_limit_deg": 45.0,
+                "margin": 0.02
+            }),
+        );
+        assert_eq!(
+            uv["uv_report"]["overlap_count"].as_u64(),
+            Some(0),
+            "expected 0 UV overlaps on low-poly boulder: {uv}"
+        );
+
+        let bake_dir = out_dir.join("high_to_low_maps");
+        std::fs::create_dir_all(&bake_dir).unwrap();
+        let baked = client.call_tool_json(
+            "bake_pbr_maps",
+            json!({
+                "use_high_poly": true,
+                "resolution": 128,
+                "ao_samples": 8,
+                "output_dir": bake_dir.to_str().unwrap()
+            }),
+        );
+        assert_eq!(
+            baked["high_to_low"], true,
+            "expected high_to_low == true: {baked}"
+        );
+        let coverage = baked["coverage"].as_f64().unwrap_or(0.0);
+        assert!(
+            coverage > 0.2,
+            "expected coverage > 0.2, got {coverage}: {baked}"
+        );
+        let maps = &baked["maps"];
+        assert!(
+            maps["ao_bytes"].as_u64().unwrap_or(0) > 100,
+            "expected maps.ao_bytes > 100: {baked}"
+        );
+        assert!(
+            maps["normal_bytes"].as_u64().unwrap_or(0) > 100,
+            "expected maps.normal_bytes > 100: {baked}"
+        );
+
+        let mut baked_pngs: Vec<std::path::PathBuf> = std::fs::read_dir(&bake_dir)
+            .expect("read bake_dir")
+            .filter_map(|entry| entry.ok().map(|e| e.path()))
+            .filter(|path| {
+                path.extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+            })
+            .collect();
+        baked_pngs.sort();
+        assert!(
+            baked_pngs.len() >= 2,
+            "expected >= 2 baked PNG files on disk in {bake_dir:?}, got {baked_pngs:?}: {baked}"
+        );
+        for png_path in &baked_pngs {
+            let bytes = std::fs::read(png_path)
+                .unwrap_or_else(|e| panic!("read baked PNG {png_path:?}: {e}"));
+            assert!(
+                bytes.len() > 100 && bytes.starts_with(&png_magic),
+                "baked PNG {png_path:?} missing PNG header or too small ({} bytes)",
+                bytes.len()
+            );
+        }
+
+        let collider = client.call_tool_json(
+            "build_collision_hull",
+            json!({
+                "mode": "convex_hull",
+                "name_prefix": "boulder"
+            }),
+        );
+        assert_eq!(
+            collider["collider_count"].as_u64(),
+            Some(1),
+            "expected 1 convex_hull collider: {collider}"
+        );
+        assert!(
+            collider["containment_ratio"].as_f64().unwrap_or(0.0) >= 0.999,
+            "expected containment_ratio >= 0.999: {collider}"
+        );
+
+        let glb_path = out_dir.join("boulder.glb");
+        let exported = client.call_tool_json(
+            "export_mesh",
+            json!({
+                "action": "export_glb",
+                "path": glb_path.to_str().unwrap(),
+                "asset_name": "boulder",
+                "include_colliders": true
+            }),
+        );
+        assert_eq!(
+            exported["bundled"], true,
+            "expected bundled == true: {exported}"
+        );
+
+        let glb_bytes = std::fs::read(&glb_path).expect("read exported boulder.glb");
+        let check_res = mesh_model::export_checks::check_glb_bytes(&glb_bytes);
+        assert!(
+            check_res.is_ok(),
+            "check_glb_bytes failed on boulder.glb: {check_res:?}"
+        );
+
+        assert!(glb_bytes.len() >= 20, "GLB too short");
+        assert_eq!(&glb_bytes[0..4], b"glTF", "GLB magic header");
+        let glb_version = u32::from_le_bytes(glb_bytes[4..8].try_into().unwrap());
+        assert_eq!(glb_version, 2, "expected glTF 2.0");
+        let json_chunk_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+        assert_eq!(&glb_bytes[16..20], b"JSON", "expected JSON chunk first");
+        let gltf: Value = serde_json::from_slice(&glb_bytes[20..20 + json_chunk_len])
+            .expect("valid glTF JSON chunk");
+
+        let images = gltf["images"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected glTF images array: {gltf}"));
+        assert_eq!(
+            images.len(),
+            2,
+            "expected images.len() == 2 (AO + normal), got {}: {images:?}",
+            images.len()
+        );
+        let materials = gltf["materials"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected glTF materials array: {gltf}"));
+        assert!(!materials.is_empty(), "expected >= 1 glTF material");
+        assert!(
+            materials[0]["occlusionTexture"]["index"].is_number(),
+            "expected materials[0].occlusionTexture.index to be a number: {}",
+            materials[0]
+        );
+        assert!(
+            materials[0]["normalTexture"]["index"].is_number(),
+            "expected materials[0].normalTexture.index to be a number: {}",
+            materials[0]
+        );
+
+        let nodes = gltf["nodes"].as_array().expect("glTF nodes array");
+        let node_names: Vec<&str> = nodes.iter().filter_map(|n| n["name"].as_str()).collect();
+        assert!(
+            node_names.contains(&"UCX_boulder_0"),
+            "missing expected glTF node 'UCX_boulder_0'; got {node_names:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(&out_dir);
+    }
+
+    // -----------------------------------------------------------------------
+    // Part 2: Elastic ARAP Reshaping (reshape_arap)
+    // -----------------------------------------------------------------------
+    {
+        let mut client = spawn_initialized("phase13-reshape-arap");
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({
+                "kind": "box",
+                "size": [1.0, 1.0, 2.0]
+            }),
+        );
+        client.call_tool_json("subdivide_or_smooth", json!({ "levels": 2 }));
+
+        let arap = client.call_tool_json(
+            "reshape_arap",
+            json!({
+                "pin_region": {
+                    "kind": "half_space",
+                    "origin": [0.0, 0.0, -0.65],
+                    "normal": [0.0, 0.0, -1.0]
+                },
+                "handle_region": {
+                    "kind": "half_space",
+                    "origin": [0.0, 0.0, 0.65],
+                    "normal": [0.0, 0.0, 1.0]
+                },
+                "offset": [0.25, 0.0, 0.0],
+                "rotation_deg": [0.0, 12.0, 0.0]
+            }),
+        );
+        assert!(
+            arap["pin_vertices"].as_u64().unwrap_or(0) > 0,
+            "expected pin_vertices > 0: {arap}"
+        );
+        assert!(
+            arap["handle_vertices"].as_u64().unwrap_or(0) > 0,
+            "expected handle_vertices > 0: {arap}"
+        );
+
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(
+            inter["intersections"].as_array().unwrap().len(),
+            0,
+            "expected 0 self-intersections after reshape_arap: {inter}"
+        );
+
+        let full = client.call_tool_json("inspect_scene", json!({ "view": "full" }));
+        let max_x = full["mesh"]["bounds"]["max"][0]
+            .as_f64()
+            .unwrap_or_else(|| panic!("expected mesh.bounds.max[0] in inspect_scene: {full}"));
+        let max_y = full["mesh"]["bounds"]["max"][1]
+            .as_f64()
+            .unwrap_or_else(|| panic!("expected mesh.bounds.max[1] in inspect_scene: {full}"));
+        assert!(
+            max_x > max_y + 0.10,
+            "expected max_x ({max_x}) > max_y + 0.10 ({}) after +X ARAP shift (bounds={})",
+            max_y + 0.10,
+            full["mesh"]["bounds"]
         );
     }
 }

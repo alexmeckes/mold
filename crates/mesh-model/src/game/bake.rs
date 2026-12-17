@@ -35,6 +35,19 @@ impl Default for BakeOptions {
     }
 }
 
+/// Parameters controlling high-poly to low-poly PBR map baking into the low-poly UV0 space.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HighToLowBakeOptions {
+    pub bake: BakeOptions,
+    /// Outward offset along the low-poly smooth normal before casting inward rays into the high-poly mesh.
+    /// `None` uses `0.08 * bbox_diag`.
+    pub cage_distance: Option<f32>,
+    /// Maximum inward ray search distance past the low-poly surface.
+    /// `None` uses `0.25 * bbox_diag`.
+    pub max_ray_distance: Option<f32>,
+}
+
 /// Baked RGB PNG maps and rasterization statistics.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedMaps {
@@ -96,6 +109,14 @@ fn texel_angle(x: u32, y: u32) -> f64 {
     h = h.wrapping_mul(0xC2B2_AE35);
     h ^= h >> 16;
     (f64::from(h) / f64::from(u32::MAX)) * std::f64::consts::TAU
+}
+
+#[derive(Clone, Copy)]
+struct BvhHit {
+    t: f64,
+    u: f64,
+    v: f64,
+    orig_idx: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -192,11 +213,22 @@ impl Bvh {
     }
 
     fn closest_hit(&self, origin: [f64; 3], dir: [f64; 3], t_min: f64, t_max: f64) -> Option<f64> {
+        self.closest_hit_info(origin, dir, t_min, t_max)
+            .map(|hit| hit.t)
+    }
+
+    fn closest_hit_info(
+        &self,
+        origin: [f64; 3],
+        dir: [f64; 3],
+        t_min: f64,
+        t_max: f64,
+    ) -> Option<BvhHit> {
         if self.nodes.is_empty() {
             return None;
         }
         let mut best_t = t_max;
-        let mut hit = false;
+        let mut best_hit: Option<BvhHit> = None;
         let mut stack = [0u32; 64];
         let mut sp = 1usize;
         stack[0] = 0;
@@ -210,9 +242,16 @@ impl Bvh {
                 let start = node.left_or_first as usize;
                 let end = start + node.right_or_count as usize;
                 for tri in &self.tris[start..end] {
-                    if let Some(t) = intersect_tri(tri, origin, dir, t_min, best_t) {
+                    if let Some((t, u, v)) = intersect_tri(tri, origin, dir, t_min, best_t)
+                        && (best_hit.is_none() || t < best_t)
+                    {
                         best_t = t;
-                        hit = true;
+                        best_hit = Some(BvhHit {
+                            t,
+                            u,
+                            v,
+                            orig_idx: tri.orig_idx,
+                        });
                     }
                 }
             } else if sp + 2 <= stack.len() {
@@ -221,7 +260,7 @@ impl Bvh {
                 sp += 2;
             }
         }
-        hit.then_some(best_t)
+        best_hit
     }
 }
 
@@ -265,7 +304,7 @@ fn intersect_tri(
     dir: [f64; 3],
     t_min: f64,
     t_max: f64,
-) -> Option<f64> {
+) -> Option<(f64, f64, f64)> {
     let pvec = cross(dir, tri.e2);
     let det = dot(tri.e1, pvec);
     if det.abs() <= 1e-12 {
@@ -284,7 +323,7 @@ fn intersect_tri(
     }
     let t = dot(tri.e2, qvec) * inv_det;
     if (t_min..=t_max).contains(&t) {
-        Some(t)
+        Some((t, u, v))
     } else {
         None
     }
@@ -500,12 +539,7 @@ fn encode_rgb_png(resolution: u32, rgb: &[u8]) -> Result<Vec<u8>, ModelError> {
     Ok(bytes)
 }
 
-/// Bake deterministic procedural ambient occlusion, curvature, and tangent-space
-/// normal maps in UV0 space as RGB 8-bit PNG byte buffers.
-pub fn bake_procedural_maps(
-    mesh: &PolyMesh,
-    options: &BakeOptions,
-) -> Result<BakedMaps, ModelError> {
+fn validate_bake_options(options: &BakeOptions) -> Result<(), ModelError> {
     if !(64..=1024).contains(&options.resolution) {
         return Err(invalid("bake resolution must be in 64..=1024"));
     }
@@ -520,6 +554,71 @@ pub fn bake_procedural_maps(
     {
         return Err(invalid("bake ao_radius must be finite and positive"));
     }
+    Ok(())
+}
+
+fn mesh_bbox_diag(positions: &[[f32; 3]]) -> f64 {
+    let mut bbox_min = [f64::INFINITY; 3];
+    let mut bbox_max = [f64::NEG_INFINITY; 3];
+    for p in positions {
+        for k in 0..3 {
+            let v = f64::from(p[k]);
+            bbox_min[k] = bbox_min[k].min(v);
+            bbox_max[k] = bbox_max[k].max(v);
+        }
+    }
+    let diag_vec = sub64(bbox_max, bbox_min);
+    dot(diag_vec, diag_vec).sqrt()
+}
+
+fn build_mesh_bvh(triangulation: &Triangulation) -> Bvh {
+    let tri_count = triangulation.mesh.triangles.len();
+    let mut bvh_tris = Vec::with_capacity(tri_count);
+    for (ti, tri) in triangulation.mesh.triangles.iter().enumerate() {
+        let p0 = triangulation.mesh.positions[tri[0] as usize].map(f64::from);
+        let p1 = triangulation.mesh.positions[tri[1] as usize].map(f64::from);
+        let p2 = triangulation.mesh.positions[tri[2] as usize].map(f64::from);
+        let e1 = sub64(p1, p0);
+        let e2 = sub64(p2, p0);
+        let cr = cross(e1, e2);
+        if dot(cr, cr) <= 1e-24 {
+            continue;
+        }
+        let min = [
+            p0[0].min(p1[0]).min(p2[0]),
+            p0[1].min(p1[1]).min(p2[1]),
+            p0[2].min(p1[2]).min(p2[2]),
+        ];
+        let max = [
+            p0[0].max(p1[0]).max(p2[0]),
+            p0[1].max(p1[1]).max(p2[1]),
+            p0[2].max(p1[2]).max(p2[2]),
+        ];
+        let centroid = [
+            (p0[0] + p1[0] + p2[0]) / 3.0,
+            (p0[1] + p1[1] + p2[1]) / 3.0,
+            (p0[2] + p1[2] + p2[2]) / 3.0,
+        ];
+        bvh_tris.push(BvhTri {
+            p0,
+            e1,
+            e2,
+            min,
+            max,
+            centroid,
+            orig_idx: ti as u32,
+        });
+    }
+    Bvh::build(bvh_tris)
+}
+
+/// Bake deterministic procedural ambient occlusion, curvature, and tangent-space
+/// normal maps in UV0 space as RGB 8-bit PNG byte buffers.
+pub fn bake_procedural_maps(
+    mesh: &PolyMesh,
+    options: &BakeOptions,
+) -> Result<BakedMaps, ModelError> {
+    validate_bake_options(options)?;
     if mesh.faces.is_empty() || mesh.vertices.is_empty() {
         return Err(invalid("bake requires a nonempty mesh"));
     }
@@ -532,64 +631,14 @@ pub fn bake_procedural_maps(
         return Err(invalid("bake triangulation/attribute count mismatch"));
     }
 
-    let mut bbox_min = [f64::INFINITY; 3];
-    let mut bbox_max = [f64::NEG_INFINITY; 3];
-    for p in &triangulation.mesh.positions {
-        for k in 0..3 {
-            let v = f64::from(p[k]);
-            bbox_min[k] = bbox_min[k].min(v);
-            bbox_max[k] = bbox_max[k].max(v);
-        }
-    }
-    let diag_vec = sub64(bbox_max, bbox_min);
-    let bbox_diag = dot(diag_vec, diag_vec).sqrt();
+    let bbox_diag = mesh_bbox_diag(&triangulation.mesh.positions);
     let ao_radius = options
         .ao_radius
         .map(f64::from)
         .unwrap_or_else(|| (0.35 * bbox_diag).max(1e-4));
     let ray_eps = 1e-4 * bbox_diag.max(1e-3);
 
-    let bvh = if options.bake_ao {
-        let mut bvh_tris = Vec::with_capacity(tri_count);
-        for (ti, tri) in triangulation.mesh.triangles.iter().enumerate() {
-            let p0 = triangulation.mesh.positions[tri[0] as usize].map(f64::from);
-            let p1 = triangulation.mesh.positions[tri[1] as usize].map(f64::from);
-            let p2 = triangulation.mesh.positions[tri[2] as usize].map(f64::from);
-            let e1 = sub64(p1, p0);
-            let e2 = sub64(p2, p0);
-            let cr = cross(e1, e2);
-            if dot(cr, cr) <= 1e-24 {
-                continue;
-            }
-            let min = [
-                p0[0].min(p1[0]).min(p2[0]),
-                p0[1].min(p1[1]).min(p2[1]),
-                p0[2].min(p1[2]).min(p2[2]),
-            ];
-            let max = [
-                p0[0].max(p1[0]).max(p2[0]),
-                p0[1].max(p1[1]).max(p2[1]),
-                p0[2].max(p1[2]).max(p2[2]),
-            ];
-            let centroid = [
-                (p0[0] + p1[0] + p2[0]) / 3.0,
-                (p0[1] + p1[1] + p2[1]) / 3.0,
-                (p0[2] + p1[2] + p2[2]) / 3.0,
-            ];
-            bvh_tris.push(BvhTri {
-                p0,
-                e1,
-                e2,
-                min,
-                max,
-                centroid,
-                orig_idx: ti as u32,
-            });
-        }
-        Some(Bvh::build(bvh_tris))
-    } else {
-        None
-    };
+    let bvh = options.bake_ao.then(|| build_mesh_bvh(&triangulation));
 
     let vertex_curvatures = if options.bake_curvature {
         compute_vertex_curvatures(mesh, &triangulation)?
@@ -833,6 +882,376 @@ pub fn bake_procedural_maps(
     })
 }
 
+/// Bake deterministic high-poly to low-poly ambient occlusion, curvature, and tangent-space
+/// normal maps into the low-poly mesh's UV0 space as RGB 8-bit PNG byte buffers.
+pub fn bake_high_to_low(
+    low_poly: &PolyMesh,
+    high_poly: &PolyMesh,
+    options: &HighToLowBakeOptions,
+) -> Result<BakedMaps, ModelError> {
+    validate_bake_options(&options.bake)?;
+    if let Some(cage) = options.cage_distance
+        && (!cage.is_finite() || cage <= 0.0)
+    {
+        return Err(invalid("bake cage_distance must be finite and positive"));
+    }
+    if let Some(max_ray) = options.max_ray_distance
+        && (!max_ray.is_finite() || max_ray <= 0.0)
+    {
+        return Err(invalid("bake max_ray_distance must be finite and positive"));
+    }
+    if low_poly.faces.is_empty() || low_poly.vertices.is_empty() {
+        return Err(invalid(
+            "bake_high_to_low requires a nonempty low-poly mesh",
+        ));
+    }
+    if high_poly.faces.is_empty() || high_poly.vertices.is_empty() {
+        return Err(invalid(
+            "bake_high_to_low requires a nonempty high-poly mesh",
+        ));
+    }
+    validate(low_poly)?;
+    validate(high_poly)?;
+
+    let (low_tri, low_corner_normals) = crate::shading::triangulate_with_corner_normals(low_poly)?;
+    let low_tangents = crate::game::export::tangents(low_poly)?;
+    let low_tri_count = low_tri.mesh.triangles.len();
+    if low_tri_count == 0
+        || low_corner_normals.len() != low_tri_count
+        || low_tangents.len() != low_tri_count
+    {
+        return Err(invalid(
+            "bake_high_to_low low-poly triangulation/attribute count mismatch",
+        ));
+    }
+
+    let (high_tri, high_corner_normals) =
+        crate::shading::triangulate_with_corner_normals(high_poly)?;
+    let high_tri_count = high_tri.mesh.triangles.len();
+    if high_tri_count == 0 || high_corner_normals.len() != high_tri_count {
+        return Err(invalid(
+            "bake_high_to_low high-poly triangulation/attribute count mismatch",
+        ));
+    }
+
+    let bbox_diag = mesh_bbox_diag(&low_tri.mesh.positions);
+    let cage_dist = options
+        .cage_distance
+        .map(f64::from)
+        .unwrap_or_else(|| (0.08 * bbox_diag).max(1e-4));
+    let max_ray_dist = options
+        .max_ray_distance
+        .map(f64::from)
+        .unwrap_or_else(|| (0.25 * bbox_diag).max(1e-4));
+    let ao_radius = options
+        .bake
+        .ao_radius
+        .map(f64::from)
+        .unwrap_or_else(|| (0.35 * bbox_diag).max(1e-4));
+    let ray_eps = 1e-4 * bbox_diag.max(1e-3);
+    let ray_max = cage_dist + max_ray_dist;
+
+    let high_bvh = build_mesh_bvh(&high_tri);
+    let high_curvatures = if options.bake.bake_curvature {
+        compute_vertex_curvatures(high_poly, &high_tri)?
+    } else {
+        Vec::new()
+    };
+    let hemi_dirs = if options.bake.bake_ao {
+        cosine_hemisphere_samples(options.bake.ao_samples)
+    } else {
+        Vec::new()
+    };
+
+    let res = options.bake.resolution as usize;
+    let res_f = f64::from(options.bake.resolution);
+    let total_texels = res * res;
+    let mut filled = vec![false; total_texels];
+    let mut ao_buf = options.bake.bake_ao.then(|| vec![255u8; total_texels * 3]);
+    let mut curv_buf = options
+        .bake
+        .bake_curvature
+        .then(|| vec![128u8; total_texels * 3]);
+    let mut norm_buf = options.bake.bake_normal.then(|| {
+        let mut buf = vec![0u8; total_texels * 3];
+        for px in buf.as_chunks_mut::<3>().0 {
+            px[0] = 128;
+            px[1] = 128;
+            px[2] = 255;
+        }
+        buf
+    });
+
+    let mut rasterized_texels = 0usize;
+    let mut ao_sum = 0.0_f64;
+
+    for (ti, tri) in low_tri.mesh.triangles.iter().enumerate() {
+        let idx0 = tri[0] as usize;
+        let idx1 = tri[1] as usize;
+        let idx2 = tri[2] as usize;
+        let p0 = low_tri.mesh.positions[idx0].map(f64::from);
+        let p1 = low_tri.mesh.positions[idx1].map(f64::from);
+        let p2 = low_tri.mesh.positions[idx2].map(f64::from);
+        let Some(n_g_low) = normalize64(cross(sub64(p1, p0), sub64(p2, p0))) else {
+            continue;
+        };
+
+        let uv = low_tri.mesh.corner_uvs[ti];
+        let uv0 = [f64::from(uv[0][0]), f64::from(uv[0][1])];
+        let uv1 = [f64::from(uv[1][0]), f64::from(uv[1][1])];
+        let uv2 = [f64::from(uv[2][0]), f64::from(uv[2][1])];
+
+        let du1 = uv1[0] - uv0[0];
+        let dv1 = uv1[1] - uv0[1];
+        let du2 = uv2[0] - uv0[0];
+        let dv2 = uv2[1] - uv0[1];
+        let denom = du1 * dv2 - dv1 * du2;
+        if denom.abs() <= 1e-14 {
+            continue;
+        }
+        let inv_denom = 1.0 / denom;
+
+        let min_u = uv0[0].min(uv1[0]).min(uv2[0]);
+        let max_u = uv0[0].max(uv1[0]).max(uv2[0]);
+        let min_v = uv0[1].min(uv1[1]).min(uv2[1]);
+        let max_v = uv0[1].max(uv1[1]).max(uv2[1]);
+        if max_u < 0.0 || min_u > 1.0 || max_v < 0.0 || min_v > 1.0 {
+            continue;
+        }
+
+        let res_i = res as i64;
+        let x_min = ((min_u * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
+        let x_max = ((max_u * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
+        let y_min = ((min_v * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
+        let y_max = ((max_v * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
+
+        let ns0 = low_corner_normals[ti][0].map(f64::from);
+        let ns1 = low_corner_normals[ti][1].map(f64::from);
+        let ns2 = low_corner_normals[ti][2].map(f64::from);
+        let tan0 = low_tangents[ti][0].map(f64::from);
+        let tan1 = low_tangents[ti][1].map(f64::from);
+        let tan2 = low_tangents[ti][2].map(f64::from);
+
+        for y in y_min..=y_max {
+            let pv = (y as f64 + 0.5) / res_f;
+            let dv = pv - uv0[1];
+            let row = y * res;
+            for x in x_min..=x_max {
+                let texel_idx = row + x;
+                if filled[texel_idx] {
+                    continue;
+                }
+                let pu = (x as f64 + 0.5) / res_f;
+                let du = pu - uv0[0];
+                let w1 = (du * dv2 - dv * du2) * inv_denom;
+                let w2 = (du1 * dv - dv1 * du) * inv_denom;
+                let w0 = 1.0 - w1 - w2;
+                if w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4 {
+                    continue;
+                }
+                let c0 = w0.max(0.0);
+                let c1 = w1.max(0.0);
+                let c2 = w2.max(0.0);
+                let w_sum = c0 + c1 + c2;
+                let (b0, b1, b2) = if w_sum > 0.0 {
+                    (c0 / w_sum, c1 / w_sum, c2 / w_sum)
+                } else {
+                    (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+                };
+
+                filled[texel_idx] = true;
+                rasterized_texels += 1;
+                let off = texel_idx * 3;
+
+                let p_low = [
+                    b0 * p0[0] + b1 * p1[0] + b2 * p2[0],
+                    b0 * p0[1] + b1 * p1[1] + b2 * p2[1],
+                    b0 * p0[2] + b1 * p1[2] + b2 * p2[2],
+                ];
+                let n_s_low = normalize64([
+                    b0 * ns0[0] + b1 * ns1[0] + b2 * ns2[0],
+                    b0 * ns0[1] + b1 * ns1[1] + b2 * ns2[1],
+                    b0 * ns0[2] + b1 * ns1[2] + b2 * ns2[2],
+                ])
+                .unwrap_or(n_g_low);
+
+                let t_raw = [
+                    b0 * tan0[0] + b1 * tan1[0] + b2 * tan2[0],
+                    b0 * tan0[1] + b1 * tan1[1] + b2 * tan2[1],
+                    b0 * tan0[2] + b1 * tan1[2] + b2 * tan2[2],
+                ];
+                let sign_raw = b0 * tan0[3] + b1 * tan1[3] + b2 * tan2[3];
+                let sign = if sign_raw < 0.0 { -1.0 } else { 1.0 };
+                let proj = dot(t_raw, n_s_low);
+                let t_orth = sub64(t_raw, scale64(n_s_low, proj));
+                let t_low = normalize64(t_orth).unwrap_or_else(|| orthonormal_basis(n_s_low).0);
+                let b_low = scale64(cross(n_s_low, t_low), sign);
+
+                let inward_origin = add64(p_low, scale64(n_s_low, cage_dist));
+                let inward_dir = scale64(n_s_low, -1.0);
+                let hit = high_bvh
+                    .closest_hit_info(inward_origin, inward_dir, 1e-9, ray_max)
+                    .or_else(|| {
+                        let outward_origin = add64(p_low, scale64(n_s_low, -0.25 * cage_dist));
+                        high_bvh.closest_hit_info(outward_origin, n_s_low, 1e-9, ray_max)
+                    });
+
+                let Some(hit) = hit else {
+                    if let Some(buf) = ao_buf.as_mut() {
+                        ao_sum += 1.0;
+                        buf[off] = 255;
+                        buf[off + 1] = 255;
+                        buf[off + 2] = 255;
+                    }
+                    if let Some(buf) = curv_buf.as_mut() {
+                        buf[off] = 128;
+                        buf[off + 1] = 128;
+                        buf[off + 2] = 128;
+                    }
+                    if let Some(buf) = norm_buf.as_mut() {
+                        buf[off] = 128;
+                        buf[off + 1] = 128;
+                        buf[off + 2] = 255;
+                    }
+                    continue;
+                };
+
+                let hi = hit.orig_idx as usize;
+                let h_tri = high_tri.mesh.triangles[hi];
+                let h0 = h_tri[0] as usize;
+                let h1 = h_tri[1] as usize;
+                let h2 = h_tri[2] as usize;
+                let hu = hit.u.clamp(0.0, 1.0);
+                let hv = hit.v.clamp(0.0, 1.0);
+                let hw = (1.0 - hu - hv).max(0.0);
+                let h_sum = hw + hu + hv;
+                let (hb0, hb1, hb2) = if h_sum > 0.0 {
+                    (hw / h_sum, hu / h_sum, hv / h_sum)
+                } else {
+                    (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+                };
+
+                let hp0 = high_tri.mesh.positions[h0].map(f64::from);
+                let hp1 = high_tri.mesh.positions[h1].map(f64::from);
+                let hp2 = high_tri.mesh.positions[h2].map(f64::from);
+                let p_high = [
+                    hb0 * hp0[0] + hb1 * hp1[0] + hb2 * hp2[0],
+                    hb0 * hp0[1] + hb1 * hp1[1] + hb2 * hp2[1],
+                    hb0 * hp0[2] + hb1 * hp1[2] + hb2 * hp2[2],
+                ];
+
+                let hns0 = high_corner_normals[hi][0].map(f64::from);
+                let hns1 = high_corner_normals[hi][1].map(f64::from);
+                let hns2 = high_corner_normals[hi][2].map(f64::from);
+                let h_geom =
+                    normalize64(cross(sub64(hp1, hp0), sub64(hp2, hp0))).unwrap_or(n_s_low);
+                let n_high = normalize64([
+                    hb0 * hns0[0] + hb1 * hns1[0] + hb2 * hns2[0],
+                    hb0 * hns0[1] + hb1 * hns1[1] + hb2 * hns2[1],
+                    hb0 * hns0[2] + hb1 * hns1[2] + hb2 * hns2[2],
+                ])
+                .unwrap_or(h_geom);
+
+                if let Some(buf) = ao_buf.as_mut() {
+                    let origin = add64(p_high, scale64(n_high, ray_eps));
+                    let (basis_u, basis_v) = orthonormal_basis(n_high);
+                    let (sin_a, cos_a) = texel_angle(x as u32, y as u32).sin_cos();
+                    let u_rot = [
+                        basis_u[0] * cos_a + basis_v[0] * sin_a,
+                        basis_u[1] * cos_a + basis_v[1] * sin_a,
+                        basis_u[2] * cos_a + basis_v[2] * sin_a,
+                    ];
+                    let v_rot = [
+                        -basis_u[0] * sin_a + basis_v[0] * cos_a,
+                        -basis_u[1] * sin_a + basis_v[1] * cos_a,
+                        -basis_u[2] * sin_a + basis_v[2] * cos_a,
+                    ];
+                    let mut vis_sum = 0.0_f64;
+                    for &[lx, ly, lz] in &hemi_dirs {
+                        let dir = [
+                            u_rot[0] * lx + v_rot[0] * ly + n_high[0] * lz,
+                            u_rot[1] * lx + v_rot[1] * ly + n_high[1] * lz,
+                            u_rot[2] * lx + v_rot[2] * ly + n_high[2] * lz,
+                        ];
+                        if let Some(hit_t) = high_bvh.closest_hit(origin, dir, 1e-9, ao_radius) {
+                            let atten = (1.0 - hit_t / ao_radius).clamp(0.0, 1.0);
+                            vis_sum += 1.0 - atten;
+                        } else {
+                            vis_sum += 1.0;
+                        }
+                    }
+                    let ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
+                    ao_sum += ao;
+                    let v = float_to_u8(ao);
+                    buf[off] = v;
+                    buf[off + 1] = v;
+                    buf[off + 2] = v;
+                }
+
+                if let Some(buf) = curv_buf.as_mut() {
+                    let k_high = (hb0 * high_curvatures[h0]
+                        + hb1 * high_curvatures[h1]
+                        + hb2 * high_curvatures[h2])
+                        .clamp(-1.0, 1.0);
+                    let v = float_to_u8(0.5 + 0.5 * k_high);
+                    buf[off] = v;
+                    buf[off + 1] = v;
+                    buf[off + 2] = v;
+                }
+
+                if let Some(buf) = norm_buf.as_mut() {
+                    let tx = dot(n_high, t_low);
+                    let ty = dot(n_high, b_low);
+                    let tz = dot(n_high, n_s_low).max(0.0);
+                    let ts_n = normalize64([tx, ty, tz]).unwrap_or([0.0, 0.0, 1.0]);
+                    buf[off] = float_to_u8(ts_n[0] * 0.5 + 0.5);
+                    buf[off + 1] = float_to_u8(ts_n[1] * 0.5 + 0.5);
+                    buf[off + 2] = float_to_u8(ts_n[2] * 0.5 + 0.5);
+                }
+            }
+        }
+    }
+
+    dilate_maps(
+        res,
+        options.bake.dilation_px,
+        &mut filled,
+        ao_buf.as_deref_mut(),
+        curv_buf.as_deref_mut(),
+        norm_buf.as_deref_mut(),
+    );
+
+    let ao_png = match ao_buf {
+        Some(buf) => Some(encode_rgb_png(options.bake.resolution, &buf)?),
+        None => None,
+    };
+    let curvature_png = match curv_buf {
+        Some(buf) => Some(encode_rgb_png(options.bake.resolution, &buf)?),
+        None => None,
+    };
+    let normal_png = match norm_buf {
+        Some(buf) => Some(encode_rgb_png(options.bake.resolution, &buf)?),
+        None => None,
+    };
+
+    let coverage = (rasterized_texels as f64 / total_texels as f64) as f32;
+    let mean_ao = if options.bake.bake_ao && rasterized_texels > 0 {
+        (ao_sum / rasterized_texels as f64) as f32
+    } else {
+        1.0
+    };
+
+    Ok(BakedMaps {
+        resolution: options.bake.resolution,
+        ao_png,
+        curvature_png,
+        normal_png,
+        coverage,
+        mean_ao,
+        rasterized_texels,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1060,6 +1479,195 @@ mod tests {
                 &BakeOptions {
                     ao_radius: Some(f32::NAN),
                     ..BakeOptions::default()
+                },
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn bake_high_to_low_transfers_sculpted_detail_to_low_poly_normal_map() {
+        let mut low_poly = evaluate_reference(
+            &game::plan(
+                &PolyMesh::default(),
+                &GameOperation::Create {
+                    surface: Surface::QuadSphere {
+                        radii: [1.0, 1.0, 1.0],
+                        divisions: 4,
+                    },
+                    origin: [0.0, 0.0, 0.0],
+                    material: 0,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        for face in low_poly.faces.values_mut() {
+            face.shading = FaceShading::Smooth;
+        }
+        let low_faces: Vec<FaceId> = low_poly.faces.keys().copied().collect();
+        smart_unwrap_and_pack(&mut low_poly, &low_faces, &SmartUvOptions::default()).unwrap();
+
+        let mut high_base = evaluate_reference(
+            &game::plan(
+                &PolyMesh::default(),
+                &GameOperation::Create {
+                    surface: Surface::QuadSphere {
+                        radii: [1.0, 1.0, 1.0],
+                        divisions: 8,
+                    },
+                    origin: [0.0, 0.0, 0.0],
+                    material: 0,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        for face in high_base.faces.values_mut() {
+            face.shading = FaceShading::Smooth;
+        }
+        let high_faces: Vec<FaceId> = high_base.faces.keys().copied().collect();
+        let high_poly = evaluate_reference(
+            &game::plan(
+                &high_base,
+                &GameOperation::Edit {
+                    faces: high_faces,
+                    edit: Edit::SculptNoise {
+                        noise_kind: SculptNoiseKind::RockFacet,
+                        amplitude: 0.12,
+                        frequency: 2.6,
+                        octaves: 3,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        seed: 19,
+                        symmetry: None,
+                        center: None,
+                        radius: None,
+                    },
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+
+        let h2l_opts = HighToLowBakeOptions {
+            bake: BakeOptions {
+                resolution: 128,
+                ao_samples: 16,
+                ..BakeOptions::default()
+            },
+            cage_distance: None,
+            max_ray_distance: None,
+        };
+        let baked = bake_high_to_low(&low_poly, &high_poly, &h2l_opts).unwrap();
+        let baked_again = bake_high_to_low(&low_poly, &high_poly, &h2l_opts).unwrap();
+        assert_eq!(
+            baked, baked_again,
+            "high-to-low baking must be deterministic"
+        );
+        assert_eq!(baked.resolution, 128);
+        assert!(baked.rasterized_texels > 0);
+        assert!(baked.coverage > 0.2 && baked.coverage <= 1.0);
+
+        let ao_png = baked.ao_png.expect("expected AO PNG");
+        let curvature_png = baked.curvature_png.expect("expected curvature PNG");
+        let normal_png = baked.normal_png.expect("expected normal PNG");
+
+        let decoder = png::Decoder::new(std::io::Cursor::new(&normal_png));
+        let mut reader = decoder.read_info().unwrap();
+        let mut rgb = vec![0u8; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut rgb).unwrap();
+        let pixels = &rgb[..info.buffer_size()];
+        let chunks = pixels.as_chunks::<3>().0;
+        let mut non_neutral = 0usize;
+        let mut nx_sum = 0.0_f64;
+        let mut ny_sum = 0.0_f64;
+        for px in chunks {
+            let nx = (f64::from(px[0]) / 255.0) * 2.0 - 1.0;
+            let ny = (f64::from(px[1]) / 255.0) * 2.0 - 1.0;
+            nx_sum += nx;
+            ny_sum += ny;
+            if px[0].abs_diff(128) > 4 || px[1].abs_diff(128) > 4 {
+                non_neutral += 1;
+            }
+        }
+        let n_px = chunks.len() as f64;
+        let mean_x = nx_sum / n_px;
+        let mean_y = ny_sum / n_px;
+        let var = chunks
+            .iter()
+            .map(|px| {
+                let dx = ((f64::from(px[0]) / 255.0) * 2.0 - 1.0) - mean_x;
+                let dy = ((f64::from(px[1]) / 255.0) * 2.0 - 1.0) - mean_y;
+                dx * dx + dy * dy
+            })
+            .sum::<f64>()
+            / n_px;
+        let std_dev = var.sqrt();
+        assert!(
+            std_dev > 0.01 && non_neutral > 100,
+            "expected sculpted normal deviation (std_dev={std_dev}, non_neutral={non_neutral})"
+        );
+
+        let mut options = Options::default();
+        options.materials.insert(
+            0,
+            Material {
+                name: Some("sculpted_rock".into()),
+                base_color: [0.75, 0.72, 0.68, 1.0],
+                metallic: 0.0,
+                roughness: 0.75,
+                base_color_texture: Some(TextureReference {
+                    uri: "curvature.png".into(),
+                    tex_coord: 0,
+                }),
+                normal_texture: Some(TextureReference {
+                    uri: "normal.png".into(),
+                    tex_coord: 0,
+                }),
+                normal_scale: Some(1.0),
+                occlusion_texture: Some(TextureReference {
+                    uri: "ao.png".into(),
+                    tex_coord: 0,
+                }),
+                occlusion_strength: Some(0.9),
+                ..Default::default()
+            },
+        );
+        let mut embedded = EmbeddedTextures::new();
+        embedded.insert("ao.png".into(), ao_png);
+        embedded.insert("curvature.png".into(), curvature_png);
+        embedded.insert("normal.png".into(), normal_png);
+        validate_embedded_textures(&low_poly, &options, &embedded).unwrap();
+
+        let bundle = AssetBundle {
+            asset_name: "sculpted_rock",
+            lod0: &low_poly,
+            lods: &[],
+            colliders: &[],
+        };
+        let bundle_bytes = glb_bundle(&bundle, &options, &embedded).unwrap();
+        let bundle_check = crate::export_checks::check_glb_bytes(&bundle_bytes).unwrap();
+        assert_eq!(bundle_check["ok"], json!(true), "{bundle_check}");
+
+        assert!(
+            bake_high_to_low(
+                &low_poly,
+                &high_poly,
+                &HighToLowBakeOptions {
+                    cage_distance: Some(0.0),
+                    ..HighToLowBakeOptions::default()
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            bake_high_to_low(
+                &low_poly,
+                &high_poly,
+                &HighToLowBakeOptions {
+                    max_ray_distance: Some(-1.0),
+                    ..HighToLowBakeOptions::default()
                 },
             )
             .is_err()

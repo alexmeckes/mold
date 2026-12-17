@@ -56,7 +56,7 @@ pub(super) fn boundary_loops(
     }
     Ok(loops)
 }
-fn move_vertices(
+pub(super) fn move_vertices(
     m: &mut PolyMesh,
     vs: &BTreeSet<VertexId>,
     mut f: impl FnMut(VertexId, [f32; 3]) -> Result<[f32; 3], ModelError>,
@@ -629,6 +629,58 @@ pub(super) fn apply(
                     .colors
                     .insert(f, vec![*rgba; m.faces[&f].vertices.len()]);
             }
+        }
+        Edit::SculptStroke {
+            brush,
+            stroke,
+            radius,
+            strength,
+            delta,
+            falloff,
+            symmetry,
+        } => {
+            sculpt::sculpt_stroke(
+                m,
+                &vs,
+                &sculpt::SculptStrokeParams {
+                    brush: *brush,
+                    stroke,
+                    radius: *radius,
+                    strength: *strength,
+                    delta: *delta,
+                    falloff: *falloff,
+                    symmetry: *symmetry,
+                },
+            )?;
+        }
+        Edit::SculptNoise {
+            noise_kind: kind,
+            amplitude,
+            frequency,
+            octaves,
+            lacunarity,
+            gain,
+            seed,
+            symmetry,
+            center,
+            radius,
+        } => {
+            sculpt::sculpt_noise(
+                m,
+                &vs,
+                &sculpt::SculptNoiseParams {
+                    kind: *kind,
+                    amplitude: *amplitude,
+                    frequency: *frequency,
+                    octaves: *octaves,
+                    lacunarity: *lacunarity,
+                    gain: *gain,
+                    seed: *seed,
+                    symmetry: *symmetry,
+                    center: *center,
+                    radius: *radius,
+                },
+            )?;
         }
     }
     Ok(roles)

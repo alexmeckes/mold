@@ -6,8 +6,9 @@ use mesh_model::{
     collision::{AutoCollisionMode, fit_collision},
     deform::{Deformation, LatticeOutside},
     game::{
-        Edit as GameEdit, GameOperation, Projection as UvProjection,
+        Edit as GameEdit, GameOperation, HighToLowBakeOptions, Projection as UvProjection,
         bake::{BakeOptions, bake_procedural_maps},
+        bake_high_to_low,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
@@ -460,10 +461,35 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "bake_pbr_maps",
-            "Bake procedural ambient occlusion (baked_ao.png), curvature (baked_curvature.png), and tangent-space normal (baked_normal.png) PNG maps from UV0 geometry into the session's embedded texture cache, optionally attaching AO and normal maps to session materials and writing PNGs to output_dir.",
+            "Bake procedural or high-to-low ambient occlusion (baked_ao.png), curvature (baked_curvature.png), and tangent-space normal (baked_normal.png) PNG maps from UV0 geometry into the session's embedded texture cache, optionally attaching AO and normal maps to session materials and writing PNGs to output_dir. Also supports action='capture_high_poly' / 'clear_high_poly' and high-to-low baking via use_high_poly=true or high_poly_checkpoint.",
             json!({
                 "type": "object",
                 "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["bake", "capture_high_poly", "clear_high_poly"],
+                        "default": "bake",
+                        "description": "Action to perform: 'bake' PBR maps (default), 'capture_high_poly' to snapshot the current mesh as the session high-poly source (preserved across undo_redo), or 'clear_high_poly' to release it."
+                    },
+                    "use_high_poly": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "When true (with action='bake'), bake high-to-low normal, AO, and curvature maps from the captured session high-poly mesh onto the active low-poly mesh."
+                    },
+                    "high_poly_checkpoint": {
+                        "type": "string",
+                        "description": "Optional path to a GEOMBIN1 (.gbin) binary checkpoint on disk to use as the high-poly source for high-to-low baking."
+                    },
+                    "cage_distance": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional outward cage offset distance along low-poly normals for high-to-low ray baking."
+                    },
+                    "max_ray_distance": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional maximum ray projection distance for high-to-low baking."
+                    },
                     "resolution": {
                         "type": "integer",
                         "minimum": 64,
@@ -2141,6 +2167,45 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         session.guard(expected_revision)?;
     }
 
+    let action = optional_str(args, "action")?.unwrap_or("bake");
+    match action {
+        "capture_high_poly" => {
+            let mesh = session.document.mesh();
+            if mesh.faces.is_empty() || mesh.vertices.is_empty() {
+                return Err(
+                    "bake_pbr_maps(action='capture_high_poly') requires a non-empty mesh; build or sculpt geometry first"
+                        .into(),
+                );
+            }
+            let vertices = mesh.vertices.len();
+            let faces = mesh.faces.len();
+            let triangles = mesh_model::triangulate(mesh)?.mesh.triangles.len();
+            let captured_revision = session.document.revision();
+            session.high_poly_source = Some(mesh.clone());
+            return Ok(ToolSuccess::Json(json!({
+                "action": "capture_high_poly",
+                "vertices": vertices,
+                "faces": faces,
+                "triangles": triangles,
+                "captured_revision": captured_revision,
+            })));
+        }
+        "clear_high_poly" => {
+            session.high_poly_source = None;
+            return Ok(ToolSuccess::Json(json!({
+                "action": "clear_high_poly",
+                "cleared": true,
+            })));
+        }
+        "bake" => {}
+        other => {
+            return Err(format!(
+                "invalid bake_pbr_maps action {other:?}; expected \"bake\", \"capture_high_poly\", or \"clear_high_poly\""
+            )
+            .into());
+        }
+    }
+
     if session.document.mesh().faces.is_empty() || session.document.mesh().vertices.is_empty() {
         return Err(
             "bake_pbr_maps requires a non-empty mesh; build geometry and unwrap UVs first".into(),
@@ -2216,6 +2281,46 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         None => None,
     };
 
+    let use_high_poly = optional_bool(args, "use_high_poly", false)?;
+    let high_poly_checkpoint = match optional_str(args, "high_poly_checkpoint")? {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(
+                    "bake_pbr_maps 'high_poly_checkpoint' must be non-empty when provided".into(),
+                );
+            }
+            Some(std::path::PathBuf::from(trimmed))
+        }
+        None => None,
+    };
+    let cage_distance = match optional_f64(args, "cage_distance")? {
+        Some(d) => {
+            if d <= 0.0 {
+                return Err("bake_pbr_maps 'cage_distance' must be positive".into());
+            }
+            let f = d as f32;
+            if !f.is_finite() || f <= 0.0 {
+                return Err("bake_pbr_maps 'cage_distance' exceeds finite positive f32".into());
+            }
+            Some(f)
+        }
+        None => None,
+    };
+    let max_ray_distance = match optional_f64(args, "max_ray_distance")? {
+        Some(d) => {
+            if d <= 0.0 {
+                return Err("bake_pbr_maps 'max_ray_distance' must be positive".into());
+            }
+            let f = d as f32;
+            if !f.is_finite() || f <= 0.0 {
+                return Err("bake_pbr_maps 'max_ray_distance' exceeds finite positive f32".into());
+            }
+            Some(f)
+        }
+        None => None,
+    };
+
     let opts = BakeOptions {
         resolution,
         ao_samples,
@@ -2225,7 +2330,52 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         bake_normal,
         dilation_px,
     };
-    let maps = bake_procedural_maps(session.document.mesh(), &opts)?;
+    let (maps, high_to_low) = if let Some(checkpoint_path) = &high_poly_checkpoint {
+        let bytes = std::fs::read(checkpoint_path).map_err(|e| {
+            format!(
+                "bake_pbr_maps failed to read high_poly_checkpoint {:?}: {e}",
+                checkpoint_path
+            )
+        })?;
+        let doc = mesh_document::Document::from_binary(&bytes).map_err(|e| {
+            format!(
+                "bake_pbr_maps failed to decode GEOMBIN1 checkpoint {:?}: {e}",
+                checkpoint_path
+            )
+        })?;
+        let high_poly = doc.mesh();
+        if high_poly.faces.is_empty() || high_poly.vertices.is_empty() {
+            return Err(format!(
+                "bake_pbr_maps high_poly_checkpoint {:?} contains an empty mesh",
+                checkpoint_path
+            )
+            .into());
+        }
+        let h2l_opts = HighToLowBakeOptions {
+            bake: opts,
+            cage_distance,
+            max_ray_distance,
+        };
+        (
+            bake_high_to_low(session.document.mesh(), high_poly, &h2l_opts)?,
+            true,
+        )
+    } else if use_high_poly {
+        let high_poly = session.high_poly_source.as_ref().ok_or(
+            "bake_pbr_maps(use_high_poly=true) requires a captured high-poly mesh; call bake_pbr_maps(action='capture_high_poly') while on the high-poly mesh first (or pass 'high_poly_checkpoint')",
+        )?;
+        let h2l_opts = HighToLowBakeOptions {
+            bake: opts,
+            cage_distance,
+            max_ray_distance,
+        };
+        (
+            bake_high_to_low(session.document.mesh(), high_poly, &h2l_opts)?,
+            true,
+        )
+    } else {
+        (bake_procedural_maps(session.document.mesh(), &opts)?, false)
+    };
 
     if let Some(dir) = &output_dir {
         std::fs::create_dir_all(dir)?;
@@ -2286,6 +2436,7 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
     };
 
     Ok(ToolSuccess::Json(json!({
+        "high_to_low": high_to_low,
         "resolution": maps.resolution,
         "coverage": maps.coverage,
         "mean_ao": maps.mean_ao,

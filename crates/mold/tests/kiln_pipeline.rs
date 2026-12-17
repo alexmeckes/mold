@@ -625,3 +625,181 @@ fn world_building_architecture_foliage_and_terrain() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn sculpted_boulder_and_high_to_low_normal_bake_pipeline() -> Result<()> {
+    const PNG_MAGIC: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+
+    let low_poly_base = Model::box_solid([1.0, 1.0, 1.0])?.subdivide(2)?;
+
+    let high_poly = Model::box_solid([1.0, 1.0, 1.0])?
+        .subdivide(3)?
+        .sculpt_noise(
+            SculptNoiseKind::RockFacet,
+            0.08,
+            2.5,
+            4,
+            42,
+            Some(SculptSymmetry::X),
+        )?
+        .sculpt_stroke(
+            SculptBrushKind::Crease,
+            &[[0.25, -0.2, 0.55], [0.25, 0.2, 0.55]],
+            0.3,
+            0.35,
+            None,
+            SculptFalloff::Smooth,
+            Some(SculptSymmetry::X),
+        )?
+        .auto_smooth(45.0)?;
+
+    assert_eq!(high_poly.self_intersections()?, 0);
+    assert!(high_poly.signed_volume()? > 0.0);
+
+    let low_poly = low_poly_base
+        .auto_smooth(45.0)?
+        .assign_material_all(
+            "boulder_rock",
+            PbrMaterial::new("boulder_rock", [0.42, 0.40, 0.38, 1.0])
+                .metallic(0.0)
+                .roughness(0.85)
+                .occlusion_strength(0.9),
+        )?
+        .smart_uv_unwrap(SmartUvOptions::default())?
+        .bake_from_high_poly(
+            &high_poly,
+            HighToLowBakeOptions {
+                bake: BakeOptions {
+                    resolution: 128,
+                    ao_samples: 8,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )?
+        .fit_collision(AutoCollisionMode::ConvexHull, 1, 32, "boulder")?;
+
+    assert_eq!(low_poly.self_intersections()?, 0);
+
+    let baked = low_poly
+        .baked_maps()
+        .expect("bake_from_high_poly should store baked maps on Model");
+    assert_eq!(baked.resolution, 128);
+    assert!(baked.rasterized_texels > 0);
+    assert!(baked.coverage > 0.0 && baked.coverage <= 1.0);
+    assert!(baked.mean_ao > 0.0 && baked.mean_ao <= 1.0);
+
+    let ao_png = baked.ao_png.as_ref().expect("baked AO PNG must be present");
+    let normal_png = baked
+        .normal_png
+        .as_ref()
+        .expect("baked normal PNG must be present");
+    assert!(ao_png.starts_with(PNG_MAGIC), "AO output must be valid PNG");
+    assert!(
+        normal_png.starts_with(PNG_MAGIC),
+        "normal output must be valid PNG"
+    );
+
+    let asset = low_poly.to_engine_asset("boulder")?;
+    assert!(asset.baked_maps.is_some());
+    assert!(asset.embedded_textures.contains_key("baked_ao.png"));
+    assert!(asset.embedded_textures.contains_key("baked_normal.png"));
+    assert_valid_engine_mesh(&asset.lod0, asset.materials.len());
+
+    let glb_bytes = low_poly.to_glb_bytes("boulder")?;
+    assert_eq!(&glb_bytes[0..4], b"glTF");
+    let check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
+        .expect("check_glb_bytes must succeed on high-to-low baked GLB bundle");
+    assert_eq!(check["ok"], serde_json::json!(true), "{check}");
+
+    let json_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value =
+        serde_json::from_slice(&glb_bytes[20..20 + json_len]).expect("GLB JSON chunk must parse");
+    let images = doc["images"]
+        .as_array()
+        .expect("GLB must embed baked images");
+    let textures = doc["textures"]
+        .as_array()
+        .expect("GLB must define baked textures");
+    assert_eq!(images.len(), 2, "expected AO + normal images: {doc}");
+    assert_eq!(textures.len(), 2, "expected AO + normal textures: {doc}");
+
+    let mat0 = &doc["materials"][0];
+    assert!(
+        mat0.get("occlusionTexture").is_some(),
+        "materials[0] missing occlusionTexture: {mat0}"
+    );
+    assert!(
+        mat0.get("normalTexture").is_some(),
+        "materials[0] missing normalTexture: {mat0}"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn reshape_arap_elastically_deforms_mesh() -> Result<()> {
+    let base = Model::box_solid([1.0, 1.0, 1.0])?.subdivide(2)?;
+
+    let pin_vertices: Vec<VertexId> = base
+        .mesh()
+        .vertices
+        .iter()
+        .filter_map(|(&vid, p)| (p[2] <= -0.35).then_some(vid))
+        .collect();
+    let handle_vertices: Vec<VertexId> = base
+        .mesh()
+        .vertices
+        .iter()
+        .filter_map(|(&vid, p)| (p[2] >= 0.35).then_some(vid))
+        .collect();
+    assert!(!pin_vertices.is_empty());
+    assert!(!handle_vertices.is_empty());
+
+    let pin_positions_before: Vec<(VertexId, [f32; 3])> = pin_vertices
+        .iter()
+        .map(|&vid| (vid, base.mesh().vertices[&vid]))
+        .collect();
+    let top_x_before: f64 = handle_vertices
+        .iter()
+        .map(|vid| f64::from(base.mesh().vertices[vid][0]))
+        .sum::<f64>()
+        / handle_vertices.len() as f64;
+
+    let deformed = base.reshape_arap(
+        &pin_vertices,
+        &handle_vertices,
+        [0.15, 0.0, 0.0],
+        [0.0, 12.0, 0.0],
+        false,
+    )?;
+
+    assert_eq!(deformed.self_intersections()?, 0);
+    assert!(deformed.signed_volume()? > 0.0);
+
+    let top_x_after: f64 = handle_vertices
+        .iter()
+        .map(|vid| f64::from(deformed.mesh().vertices[vid][0]))
+        .sum::<f64>()
+        / handle_vertices.len() as f64;
+    let delta_x = top_x_after - top_x_before;
+    assert!(
+        (delta_x - 0.15).abs() < 1e-3,
+        "expected top centroid to shift by +0.15 along X, got delta_x={delta_x} (before={top_x_before}, after={top_x_after})"
+    );
+
+    for (vid, before) in pin_positions_before {
+        let after = deformed.mesh().vertices[&vid];
+        let drift = ((after[0] - before[0]).powi(2)
+            + (after[1] - before[1]).powi(2)
+            + (after[2] - before[2]).powi(2))
+        .sqrt();
+        assert!(
+            drift < 1e-5,
+            "pinned vertex {} drifted by {drift} ({before:?} -> {after:?})",
+            vid.0
+        );
+    }
+
+    Ok(())
+}
