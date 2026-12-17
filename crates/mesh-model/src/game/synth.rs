@@ -319,6 +319,56 @@ fn texel_angle(x: u32, y: u32, seed: u32) -> f64 {
     (f64::from(h) / f64::from(u32::MAX)) * std::f64::consts::TAU
 }
 
+#[inline]
+fn worker_count() -> usize {
+    std::thread::available_parallelism()
+        .map(usize::from)
+        .unwrap_or(1)
+        .clamp(1, 16)
+}
+
+#[inline]
+fn to_norm_pos(pos: [f64; 3], bbox_center: [f64; 3], inv_diag: f64) -> [f64; 3] {
+    [
+        (pos[0] - bbox_center[0]) * inv_diag,
+        (pos[1] - bbox_center[1]) * inv_diag,
+        (pos[2] - bbox_center[2]) * inv_diag,
+    ]
+}
+
+#[derive(Clone, Copy)]
+struct TexelHit {
+    tri: u32,
+    b0: f64,
+    b1: f64,
+    b2: f64,
+}
+
+impl TexelHit {
+    const EMPTY: Self = Self {
+        tri: u32::MAX,
+        b0: 0.0,
+        b1: 0.0,
+        b2: 0.0,
+    };
+}
+
+#[derive(Clone, Copy)]
+struct SynthTriData {
+    p0: [f64; 3],
+    p1: [f64; 3],
+    p2: [f64; 3],
+    n_g: [f64; 3],
+    basis_u: [f64; 3],
+    basis_v: [f64; 3],
+    ns0: [f64; 3],
+    ns1: [f64; 3],
+    ns2: [f64; 3],
+    k: [f64; 3],
+    tri_t: [f64; 3],
+    tri_sign: f64,
+}
+
 #[derive(Clone, Copy)]
 struct BvhTri {
     p0: [f64; 3],
@@ -1051,6 +1101,14 @@ pub fn synthesize_pbr_material(
     mesh: &PolyMesh,
     options: &MaterialSynthOptions,
 ) -> Result<SynthesizedMaterialMaps, ModelError> {
+    synthesize_pbr_material_with_workers(mesh, options, worker_count())
+}
+
+fn synthesize_pbr_material_with_workers(
+    mesh: &PolyMesh,
+    options: &MaterialSynthOptions,
+    workers: usize,
+) -> Result<SynthesizedMaterialMaps, ModelError> {
     validate_synth_options(options)?;
     if mesh.faces.is_empty() || mesh.vertices.is_empty() {
         return Err(invalid("material synthesis requires a nonempty mesh"));
@@ -1093,6 +1151,8 @@ pub fn synthesize_pbr_material(
     let res_f = f64::from(options.resolution);
     let total_texels = res * res;
     let mut filled = vec![false; total_texels];
+    let mut texel_hits = vec![TexelHit::EMPTY; total_texels];
+    let mut tri_data = Vec::with_capacity(tri_count);
     let mut albedo_buf = vec![128u8; total_texels * 3];
     let mut mr_buf = vec![0u8; total_texels * 3];
     for px in mr_buf.as_chunks_mut::<3>().0 {
@@ -1108,19 +1168,9 @@ pub fn synthesize_pbr_material(
     }
     let mut ao_buf = vec![255u8; total_texels * 3];
 
+    // Pass 1 (single-threaded): deterministic UV triangle rasterization with exact f64 barycentrics.
     let mut rasterized_texels = 0usize;
-    let mut ao_sum = 0.0_f64;
-    let mut roughness_sum = 0.0_f64;
-    let mut metallic_sum = 0.0_f64;
-
-    let to_norm = |pos: [f64; 3]| -> [f64; 3] {
-        [
-            (pos[0] - bbox_center[0]) * inv_diag,
-            (pos[1] - bbox_center[1]) * inv_diag,
-            (pos[2] - bbox_center[2]) * inv_diag,
-        ]
-    };
-
+    let res_i = res as i64;
     for (ti, tri) in triangulation.mesh.triangles.iter().enumerate() {
         let idx0 = tri[0] as usize;
         let idx1 = tri[1] as usize;
@@ -1157,43 +1207,12 @@ pub fn synthesize_pbr_material(
             continue;
         }
 
-        let res_i = res as i64;
         let x_min = ((min_u * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
         let x_max = ((max_u * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
         let y_min = ((min_v * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
         let y_max = ((max_v * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
 
-        let ns0 = corner_normals[ti][0].map(f64::from);
-        let ns1 = corner_normals[ti][1].map(f64::from);
-        let ns2 = corner_normals[ti][2].map(f64::from);
-        let k0 = vertex_curvatures[idx0];
-        let k1 = vertex_curvatures[idx1];
-        let k2 = vertex_curvatures[idx2];
-
-        let (basis_u, basis_v) = orthonormal_basis(n_g);
-        let dp_du = [
-            (e1[0] * dv2 - e2[0] * dv1) * inv_denom,
-            (e1[1] * dv2 - e2[1] * dv1) * inv_denom,
-            (e1[2] * dv2 - e2[2] * dv1) * inv_denom,
-        ];
-        let dp_dv = [
-            (e2[0] * du1 - e1[0] * du2) * inv_denom,
-            (e2[1] * du1 - e1[1] * du2) * inv_denom,
-            (e2[2] * du1 - e1[2] * du2) * inv_denom,
-        ];
-        let proj_g = dot(dp_du, n_g);
-        let tri_t_orth = [
-            dp_du[0] - n_g[0] * proj_g,
-            dp_du[1] - n_g[1] * proj_g,
-            dp_du[2] - n_g[2] * proj_g,
-        ];
-        let tri_t = normalize64(tri_t_orth).unwrap_or(basis_u);
-        let tri_sign = if dot(cross(n_g, tri_t), dp_dv) < 0.0 {
-            -1.0
-        } else {
-            1.0
-        };
-
+        let mut data_idx: Option<u32> = None;
         for y in y_min..=y_max {
             let pv = (y as f64 + 0.5) / res_f;
             let dv = pv - uv0[1];
@@ -1221,132 +1240,60 @@ pub fn synthesize_pbr_material(
                     (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
                 };
 
+                let tri_idx = *data_idx.get_or_insert_with(|| {
+                    let idx = tri_data.len() as u32;
+                    let (basis_u, basis_v) = orthonormal_basis(n_g);
+                    let dp_du = [
+                        (e1[0] * dv2 - e2[0] * dv1) * inv_denom,
+                        (e1[1] * dv2 - e2[1] * dv1) * inv_denom,
+                        (e1[2] * dv2 - e2[2] * dv1) * inv_denom,
+                    ];
+                    let dp_dv = [
+                        (e2[0] * du1 - e1[0] * du2) * inv_denom,
+                        (e2[1] * du1 - e1[1] * du2) * inv_denom,
+                        (e2[2] * du1 - e1[2] * du2) * inv_denom,
+                    ];
+                    let proj_g = dot(dp_du, n_g);
+                    let tri_t_orth = [
+                        dp_du[0] - n_g[0] * proj_g,
+                        dp_du[1] - n_g[1] * proj_g,
+                        dp_du[2] - n_g[2] * proj_g,
+                    ];
+                    let tri_t = normalize64(tri_t_orth).unwrap_or(basis_u);
+                    let tri_sign = if dot(cross(n_g, tri_t), dp_dv) < 0.0 {
+                        -1.0
+                    } else {
+                        1.0
+                    };
+                    tri_data.push(SynthTriData {
+                        p0,
+                        p1,
+                        p2,
+                        n_g,
+                        basis_u,
+                        basis_v,
+                        ns0: corner_normals[ti][0].map(f64::from),
+                        ns1: corner_normals[ti][1].map(f64::from),
+                        ns2: corner_normals[ti][2].map(f64::from),
+                        k: [
+                            vertex_curvatures[idx0],
+                            vertex_curvatures[idx1],
+                            vertex_curvatures[idx2],
+                        ],
+                        tri_t,
+                        tri_sign,
+                    });
+                    idx
+                });
+
                 filled[texel_idx] = true;
                 rasterized_texels += 1;
-                let off = texel_idx * 3;
-
-                let pos = [
-                    b0 * p0[0] + b1 * p1[0] + b2 * p2[0],
-                    b0 * p0[1] + b1 * p1[1] + b2 * p2[1],
-                    b0 * p0[2] + b1 * p1[2] + b2 * p2[2],
-                ];
-                let n_s = normalize64([
-                    b0 * ns0[0] + b1 * ns1[0] + b2 * ns2[0],
-                    b0 * ns0[1] + b1 * ns1[1] + b2 * ns2[1],
-                    b0 * ns0[2] + b1 * ns1[2] + b2 * ns2[2],
-                ])
-                .unwrap_or(n_g);
-                let curv = (b0 * k0 + b1 * k1 + b2 * k2).clamp(-1.0, 1.0);
-
-                // Exact cosine-weighted hemisphere AO via BVH.
-                let origin = add64(pos, scale64(n_g, ray_eps));
-                let (sin_a, cos_a) = texel_angle(x as u32, y as u32, options.seed).sin_cos();
-                let u_rot = [
-                    basis_u[0] * cos_a + basis_v[0] * sin_a,
-                    basis_u[1] * cos_a + basis_v[1] * sin_a,
-                    basis_u[2] * cos_a + basis_v[2] * sin_a,
-                ];
-                let v_rot = [
-                    -basis_u[0] * sin_a + basis_v[0] * cos_a,
-                    -basis_u[1] * sin_a + basis_v[1] * cos_a,
-                    -basis_u[2] * sin_a + basis_v[2] * cos_a,
-                ];
-                let mut vis_sum = 0.0_f64;
-                for &[lx, ly, lz] in &hemi_dirs {
-                    let dir = [
-                        u_rot[0] * lx + v_rot[0] * ly + n_g[0] * lz,
-                        u_rot[1] * lx + v_rot[1] * ly + n_g[1] * lz,
-                        u_rot[2] * lx + v_rot[2] * ly + n_g[2] * lz,
-                    ];
-                    if let Some(hit_t) = bvh.closest_hit(origin, dir, 1e-9, ao_radius) {
-                        let atten = (1.0 - hit_t / ao_radius).clamp(0.0, 1.0);
-                        vis_sum += 1.0 - atten;
-                    } else {
-                        vis_sum += 1.0;
-                    }
-                }
-                let ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
-
-                // Orthonormal tangent basis (t, b, n_s) with degenerate fallback.
-                let proj_s = dot(tri_t, n_s);
-                let t_orth = [
-                    tri_t[0] - n_s[0] * proj_s,
-                    tri_t[1] - n_s[1] * proj_s,
-                    tri_t[2] - n_s[2] * proj_s,
-                ];
-                let t_vec = normalize64(t_orth).unwrap_or_else(|| orthonormal_basis(n_s).0);
-                let b_vec = scale64(cross(n_s, t_vec), tri_sign);
-
-                let pos_norm = to_norm(pos);
-                let sample = evaluate_preset(pos_norm, n_s, ao, curv, &ctx);
-
-                // Central finite differences of procedural height along t and b.
-                let ts_n = if bump_strength > 0.0 {
-                    let h_tp = evaluate_preset(
-                        to_norm(add64(pos, scale64(t_vec, eps_world))),
-                        n_s,
-                        ao,
-                        curv,
-                        &ctx,
-                    )
-                    .height;
-                    let h_tm = evaluate_preset(
-                        to_norm(sub64(pos, scale64(t_vec, eps_world))),
-                        n_s,
-                        ao,
-                        curv,
-                        &ctx,
-                    )
-                    .height;
-                    let h_bp = evaluate_preset(
-                        to_norm(add64(pos, scale64(b_vec, eps_world))),
-                        n_s,
-                        ao,
-                        curv,
-                        &ctx,
-                    )
-                    .height;
-                    let h_bm = evaluate_preset(
-                        to_norm(sub64(pos, scale64(b_vec, eps_world))),
-                        n_s,
-                        ao,
-                        curv,
-                        &ctx,
-                    )
-                    .height;
-                    let inv_two_eps = 1.0 / (2.0 * eps_norm);
-                    let dh_dt = (h_tp - h_tm) * inv_two_eps;
-                    let dh_db = (h_bp - h_bm) * inv_two_eps;
-                    normalize64([-dh_dt * bump_strength, -dh_db * bump_strength, 1.0])
-                        .unwrap_or([0.0, 0.0, 1.0])
-                } else {
-                    [0.0, 0.0, 1.0]
+                texel_hits[texel_idx] = TexelHit {
+                    tri: tri_idx,
+                    b0,
+                    b1,
+                    b2,
                 };
-
-                let ao_u8 = float_to_u8(ao);
-                let rough_u8 = float_to_u8(sample.roughness);
-                let metal_u8 = float_to_u8(sample.metallic);
-
-                albedo_buf[off] = float_to_u8(sample.albedo[0]);
-                albedo_buf[off + 1] = float_to_u8(sample.albedo[1]);
-                albedo_buf[off + 2] = float_to_u8(sample.albedo[2]);
-
-                // glTF 2.0 metallicRoughnessTexture: R = occlusion, G = roughness, B = metallic.
-                mr_buf[off] = ao_u8;
-                mr_buf[off + 1] = rough_u8;
-                mr_buf[off + 2] = metal_u8;
-
-                norm_buf[off] = float_to_u8(ts_n[0] * 0.5 + 0.5);
-                norm_buf[off + 1] = float_to_u8(ts_n[1] * 0.5 + 0.5);
-                norm_buf[off + 2] = float_to_u8(ts_n[2] * 0.5 + 0.5);
-
-                ao_buf[off] = ao_u8;
-                ao_buf[off + 1] = ao_u8;
-                ao_buf[off + 2] = ao_u8;
-
-                ao_sum += ao;
-                roughness_sum += sample.roughness;
-                metallic_sum += sample.metallic;
             }
         }
     }
@@ -1355,6 +1302,210 @@ pub fn synthesize_pbr_material(
         return Err(invalid(
             "material synthesis requires non-degenerate UV0 coverage",
         ));
+    }
+
+    // Pass 2 (multi-core): evaluate AO, 3D procedural PBR, and finite-difference normals in parallel.
+    let workers = workers.clamp(1, 16);
+    let rows_per_worker = res.div_ceil(workers);
+    let row_bytes = rows_per_worker * res * 3;
+    let mut row_sums = vec![[0.0_f64; 3]; res];
+
+    let bvh_ref = &bvh;
+    let hemi_dirs = hemi_dirs.as_slice();
+    let tri_data = tri_data.as_slice();
+
+    let mut albedo_chunks = albedo_buf.chunks_mut(row_bytes);
+    let mut mr_chunks = mr_buf.chunks_mut(row_bytes);
+    let mut norm_chunks = norm_buf.chunks_mut(row_bytes);
+    let mut ao_chunks = ao_buf.chunks_mut(row_bytes);
+
+    std::thread::scope(|scope| {
+        for (chunk_idx, (hits_chunk, sums_chunk)) in texel_hits
+            .chunks(rows_per_worker * res)
+            .zip(row_sums.chunks_mut(rows_per_worker))
+            .enumerate()
+        {
+            let y_start = chunk_idx * rows_per_worker;
+            let (Some(albedo_slice), Some(mr_slice), Some(norm_slice), Some(ao_slice)) = (
+                albedo_chunks.next(),
+                mr_chunks.next(),
+                norm_chunks.next(),
+                ao_chunks.next(),
+            ) else {
+                continue;
+            };
+
+            scope.spawn(move || {
+                for (local_y, row_sum_slot) in sums_chunk.iter_mut().enumerate() {
+                    let y = y_start + local_y;
+                    let local_row = local_y * res;
+                    let mut row_ao = 0.0_f64;
+                    let mut row_rough = 0.0_f64;
+                    let mut row_metal = 0.0_f64;
+
+                    for x in 0..res {
+                        let local_idx = local_row + x;
+                        let hit = hits_chunk[local_idx];
+                        if hit.tri == u32::MAX {
+                            continue;
+                        }
+                        let td = &tri_data[hit.tri as usize];
+                        let (b0, b1, b2) = (hit.b0, hit.b1, hit.b2);
+                        let local_off = local_idx * 3;
+
+                        let pos = [
+                            b0 * td.p0[0] + b1 * td.p1[0] + b2 * td.p2[0],
+                            b0 * td.p0[1] + b1 * td.p1[1] + b2 * td.p2[1],
+                            b0 * td.p0[2] + b1 * td.p1[2] + b2 * td.p2[2],
+                        ];
+                        let n_s = normalize64([
+                            b0 * td.ns0[0] + b1 * td.ns1[0] + b2 * td.ns2[0],
+                            b0 * td.ns0[1] + b1 * td.ns1[1] + b2 * td.ns2[1],
+                            b0 * td.ns0[2] + b1 * td.ns1[2] + b2 * td.ns2[2],
+                        ])
+                        .unwrap_or(td.n_g);
+                        let curv = (b0 * td.k[0] + b1 * td.k[1] + b2 * td.k[2]).clamp(-1.0, 1.0);
+
+                        // Exact cosine-weighted hemisphere AO via BVH.
+                        let origin = add64(pos, scale64(td.n_g, ray_eps));
+                        let (sin_a, cos_a) = texel_angle(x as u32, y as u32, ctx.seed).sin_cos();
+                        let u_rot = [
+                            td.basis_u[0] * cos_a + td.basis_v[0] * sin_a,
+                            td.basis_u[1] * cos_a + td.basis_v[1] * sin_a,
+                            td.basis_u[2] * cos_a + td.basis_v[2] * sin_a,
+                        ];
+                        let v_rot = [
+                            -td.basis_u[0] * sin_a + td.basis_v[0] * cos_a,
+                            -td.basis_u[1] * sin_a + td.basis_v[1] * cos_a,
+                            -td.basis_u[2] * sin_a + td.basis_v[2] * cos_a,
+                        ];
+                        let mut vis_sum = 0.0_f64;
+                        for &[lx, ly, lz] in hemi_dirs {
+                            let dir = [
+                                u_rot[0] * lx + v_rot[0] * ly + td.n_g[0] * lz,
+                                u_rot[1] * lx + v_rot[1] * ly + td.n_g[1] * lz,
+                                u_rot[2] * lx + v_rot[2] * ly + td.n_g[2] * lz,
+                            ];
+                            if let Some(hit_t) = bvh_ref.closest_hit(origin, dir, 1e-9, ao_radius) {
+                                let atten = (1.0 - hit_t / ao_radius).clamp(0.0, 1.0);
+                                vis_sum += 1.0 - atten;
+                            } else {
+                                vis_sum += 1.0;
+                            }
+                        }
+                        let ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
+
+                        // Orthonormal tangent basis (t, b, n_s) with degenerate fallback.
+                        let proj_s = dot(td.tri_t, n_s);
+                        let t_orth = [
+                            td.tri_t[0] - n_s[0] * proj_s,
+                            td.tri_t[1] - n_s[1] * proj_s,
+                            td.tri_t[2] - n_s[2] * proj_s,
+                        ];
+                        let t_vec = normalize64(t_orth).unwrap_or_else(|| orthonormal_basis(n_s).0);
+                        let b_vec = scale64(cross(n_s, t_vec), td.tri_sign);
+
+                        let pos_norm = to_norm_pos(pos, bbox_center, inv_diag);
+                        let sample = evaluate_preset(pos_norm, n_s, ao, curv, &ctx);
+
+                        // Central finite differences of procedural height along t and b.
+                        let ts_n = if bump_strength > 0.0 {
+                            let h_tp = evaluate_preset(
+                                to_norm_pos(
+                                    add64(pos, scale64(t_vec, eps_world)),
+                                    bbox_center,
+                                    inv_diag,
+                                ),
+                                n_s,
+                                ao,
+                                curv,
+                                &ctx,
+                            )
+                            .height;
+                            let h_tm = evaluate_preset(
+                                to_norm_pos(
+                                    sub64(pos, scale64(t_vec, eps_world)),
+                                    bbox_center,
+                                    inv_diag,
+                                ),
+                                n_s,
+                                ao,
+                                curv,
+                                &ctx,
+                            )
+                            .height;
+                            let h_bp = evaluate_preset(
+                                to_norm_pos(
+                                    add64(pos, scale64(b_vec, eps_world)),
+                                    bbox_center,
+                                    inv_diag,
+                                ),
+                                n_s,
+                                ao,
+                                curv,
+                                &ctx,
+                            )
+                            .height;
+                            let h_bm = evaluate_preset(
+                                to_norm_pos(
+                                    sub64(pos, scale64(b_vec, eps_world)),
+                                    bbox_center,
+                                    inv_diag,
+                                ),
+                                n_s,
+                                ao,
+                                curv,
+                                &ctx,
+                            )
+                            .height;
+                            let inv_two_eps = 1.0 / (2.0 * eps_norm);
+                            let dh_dt = (h_tp - h_tm) * inv_two_eps;
+                            let dh_db = (h_bp - h_bm) * inv_two_eps;
+                            normalize64([-dh_dt * bump_strength, -dh_db * bump_strength, 1.0])
+                                .unwrap_or([0.0, 0.0, 1.0])
+                        } else {
+                            [0.0, 0.0, 1.0]
+                        };
+
+                        let ao_u8 = float_to_u8(ao);
+                        let rough_u8 = float_to_u8(sample.roughness);
+                        let metal_u8 = float_to_u8(sample.metallic);
+
+                        albedo_slice[local_off] = float_to_u8(sample.albedo[0]);
+                        albedo_slice[local_off + 1] = float_to_u8(sample.albedo[1]);
+                        albedo_slice[local_off + 2] = float_to_u8(sample.albedo[2]);
+
+                        // glTF 2.0 metallicRoughnessTexture: R = occlusion, G = roughness, B = metallic.
+                        mr_slice[local_off] = ao_u8;
+                        mr_slice[local_off + 1] = rough_u8;
+                        mr_slice[local_off + 2] = metal_u8;
+
+                        norm_slice[local_off] = float_to_u8(ts_n[0] * 0.5 + 0.5);
+                        norm_slice[local_off + 1] = float_to_u8(ts_n[1] * 0.5 + 0.5);
+                        norm_slice[local_off + 2] = float_to_u8(ts_n[2] * 0.5 + 0.5);
+
+                        ao_slice[local_off] = ao_u8;
+                        ao_slice[local_off + 1] = ao_u8;
+                        ao_slice[local_off + 2] = ao_u8;
+
+                        row_ao += ao;
+                        row_rough += sample.roughness;
+                        row_metal += sample.metallic;
+                    }
+
+                    *row_sum_slot = [row_ao, row_rough, row_metal];
+                }
+            });
+        }
+    });
+
+    let mut ao_sum = 0.0_f64;
+    let mut roughness_sum = 0.0_f64;
+    let mut metallic_sum = 0.0_f64;
+    for [r_ao, r_rough, r_metal] in row_sums {
+        ao_sum += r_ao;
+        roughness_sum += r_rough;
+        metallic_sum += r_metal;
     }
 
     dilate_four_maps(
@@ -1596,5 +1747,22 @@ mod tests {
         assert!(mat0["pbrMetallicRoughness"]["metallicRoughnessTexture"]["index"].is_number());
         assert!(mat0["normalTexture"]["index"].is_number());
         assert!(mat0["occlusionTexture"]["index"].is_number());
+    }
+
+    #[test]
+    fn synthesize_multicore_matches_single_threaded_bit_exact() {
+        let mesh = beveled_unwrapped_box();
+        let opts = MaterialSynthOptions {
+            preset: MaterialPreset::ScifiPanel,
+            resolution: 64,
+            ao_samples: 8,
+            ..MaterialSynthOptions::default()
+        };
+        let single = synthesize_pbr_material_with_workers(&mesh, &opts, 1).unwrap();
+        let multi = synthesize_pbr_material_with_workers(&mesh, &opts, 4).unwrap();
+        assert_eq!(
+            single, multi,
+            "material synthesis must be bit-exact independent of worker count"
+        );
     }
 }

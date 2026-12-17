@@ -16,6 +16,25 @@ button:disabled{opacity:.45;cursor:default}
 .collider-name{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .collider-dot{width:7px;height:7px;border-radius:50%;background:#4ce0a0;flex:none}
 .collider-meta{color:var(--muted);font-size:10px;white-space:nowrap}
+.skeleton-info{display:flex;flex-direction:column;gap:8px;font-size:12px;color:#dce2e8}
+.skeleton-clips{display:flex;flex-wrap:wrap;gap:6px}
+.clip-pill{font:11px/1.2 ui-monospace,SFMono-Regular,monospace;padding:3px 8px;border-radius:999px;border:1px solid #485468;background:#1e2631;color:#ffd166}
+.maps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.map-swatch{display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:6px;border:1px solid #303946;background:#161b22;color:#dce2e8;text-align:left;min-height:0;cursor:pointer;transition:border-color .12s,background .12s}
+.map-swatch:hover{border-color:#6e8fb0;background:#1f2732}
+.map-thumb{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:4px;background:#0e1217;display:block;border:1px solid #262e39}
+.map-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;font:600 10px/1.2 ui-monospace,SFMono-Regular,monospace}
+.map-kind{color:#bed8f2;letter-spacing:.04em}
+.map-size{color:var(--muted);font-weight:500}
+.map-uri{font:10px/1.2 ui-monospace,SFMono-Regular,monospace;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-lightbox{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(10,13,18,.84);backdrop-filter:blur(4px);padding:24px}
+.map-lightbox[hidden]{display:none}
+.map-lightbox-card{max-width:min(90vw,560px);background:#1a1f26;border:1px solid #455264;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 48px rgba(0,0,0,.6)}
+.map-lightbox-card img{width:100%;max-height:70dvh;object-fit:contain;border-radius:6px;background:#0d1117;border:1px solid #2c3542}
+.map-lightbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px;font:600 12px/1.2 ui-monospace,SFMono-Regular,monospace;color:#e6edf5}
+.map-lightbox-head button{min-height:28px;padding:4px 10px}
+#bones-toggle[aria-pressed="true"]{border-color:#ffd166;background:rgba(255,209,102,.18);color:#ffe7a8}
+#tex-toggle[aria-pressed="true"]{border-color:#38bdf8;background:rgba(56,189,248,.18);color:#c8eeff}
 .live-pill{position:absolute;top:14px;right:16px;z-index:20;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid #465566;background:rgba(20,24,30,.9);color:#e6edf5;font:600 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;box-shadow:0 4px 16px rgba(0,0,0,.4);backdrop-filter:blur(6px);pointer-events:none}
 .live-dot{width:8px;height:8px;border-radius:50%;background:#46d984;box-shadow:0 0 0 0 rgba(70,217,132,.65);animation:livePulse 2s ease-out infinite}
 .live-pill[data-state="reconnecting"] .live-dot{background:#f0a848;box-shadow:none;animation:none}
@@ -40,17 +59,22 @@ button:disabled{opacity:.45;cursor:default}
 <div class="control-group"><label class="control-label" for="clip-axis">Section</label><select id="clip-axis" aria-label="Section plane axis"><option value="off">Off</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select><input type="range" id="clip-slider" min="-1" max="1" step="0.01" value="0" aria-label="Section plane position" disabled><button type="button" id="clip-flip" title="Flip section side" aria-pressed="false" disabled>±</button></div>
 <label class="toggle" title="Toggle topology wireframe (W)"><input type="checkbox" id="wire"> Topology</label>
 <label class="toggle is-disabled" title="Toggle collider wireframe (C)"><input type="checkbox" id="colliders-toggle" disabled> Colliders</label>
+<button type="button" id="bones-toggle" aria-pressed="false" title="Toggle skeleton overlay (B)" disabled>Bones</button>
+<button type="button" id="tex-toggle" aria-pressed="false" title="Toggle PBR albedo texture (T)" disabled>Tex</button>
 </div>
-<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, X/Y/Z section</div></div>
+<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, B bones, T tex, X/Y/Z section</div></div>
 </section>
 <aside aria-label="Mesh inspector">
 <div class="panel-section"><h2>Snapshot</h2><dl id="stats"></dl></div>
 <div class="panel-section"><h2>Selected face</h2><div id="selection" aria-live="polite"><p>Select a face in the viewport. References include the document and revision.</p></div><button type="button" class="secondary" id="focus" disabled>Frame selection</button> <button type="button" class="secondary" id="clear">Clear selection</button></div>
 <div class="panel-section" id="roles-section" hidden><h2>Roles</h2><div id="roles-list" class="role-list"></div></div>
+<div class="panel-section" id="skeleton-section" hidden><h2>Skeleton</h2><div id="skeleton-info" class="skeleton-info"></div></div>
+<div class="panel-section" id="maps-section" hidden><h2>Maps</h2><div id="maps-grid" class="maps-grid"></div></div>
 <div class="panel-section" id="colliders-section" hidden><h2>Colliders</h2><div id="colliders-list" class="collider-list"></div></div>
 <div class="panel-section"><h2>Execution</h2><p id="backend"></p><p id="execution-note">This is an immutable snapshot. Edits run through the headless command interface.</p><div id="error" role="alert"></div></div>
 </aside>
 </main>
+<div class="map-lightbox" id="map-lightbox" hidden role="dialog" aria-modal="true" aria-label="Texture map preview"><div class="map-lightbox-card"><div class="map-lightbox-head"><span id="map-lightbox-title"></span><button type="button" id="map-lightbox-close">Close</button></div><img id="map-lightbox-img" alt="Texture map preview"></div></div>
 <script type="application/json" id="mesh-data">__MESH_SNAPSHOT__</script>
 <script>
 'use strict';
@@ -297,11 +321,18 @@ const pointVAO = gl.createVertexArray();
 const lodVAO = gl.createVertexArray();
 const lodWireVAO = gl.createVertexArray();
 const colliderVAO = gl.createVertexArray();
+const skeletonLineVAO = gl.createVertexArray();
+const skeletonJointVAO = gl.createVertexArray();
 
 let triBuffers = [], wireBuffers = [], pointBuffers = [];
 let lodBuffers = [], lodWireBuffers = [], colliderBuffers = [];
+let skeletonLineBuffers = [], skeletonJointBuffers = [];
 let vertexCount = 0, edgeVertexCount = 0, pointCount = 0;
 let lodVertexCount = 0, lodEdgeVertexCount = 0, colliderVertexCount = 0;
+let skeletonLineVertexCount = 0, skeletonJointCount = 0;
+let bonesVisible = false, hadBones = false;
+let texEnabled = false, hadTex = false;
+let defaultAlbedoKey = null, anyMaterialHasBaseColorTex = false;
 let activeLodLevel = 0;
 let activeLodData = null;
 let lodAppearanceMode = null;
@@ -418,7 +449,7 @@ function selectionKey(id) {
     return snapshot.viewer?.selection_mode === 'assembly' && face?.instance != null
         ? face.instance : face;
 }
-let appearanceMode = null, appearanceSelection = null, appearanceTextures = -1, appearanceRole = null;
+let appearanceMode = null, appearanceSelection = null, appearanceTextures = -1, appearanceRole = null, appearanceTexEnabled = null;
 const palette = [[.55,.70,.72], [.71,.74,.79], [.79,.57,.35], [.58,.71,.49]];
 const selectionColor = linearRGB([1, .64, .22]);
 const roleHighlightColor = linearRGB([.28, .78, 1]);
@@ -431,15 +462,19 @@ function resolveMaterialAppearance(material, mode, useTextures) {
     const clay = mode === 'clay', uvMode = mode === 'uv' && hasUVs;
     const authored = snapshot.viewer?.material_properties?.[material];
     const legacy = snapshot.viewer?.materials?.[material] || palette[(material || 0) % palette.length];
+    const activeTexKey = anyMaterialHasBaseColorTex ? authored?.base_color_texture : defaultAlbedoKey;
+    const hasLoadedTex = useTextures && texEnabled && mode === 'material' && hasUVs
+        && typeof activeTexKey === 'string' && loadedTextures.has(activeTexKey);
     const base = clay ? clayColor : (authored?.base_color?.slice(0, 3)
-        || (useTextures && mode === 'material' && hasUVs && loadedTextures.has(authored?.base_color_texture)
-            ? [1, 1, 1] : linearRGB(legacy)));
+        || (hasLoadedTex ? [1, 1, 1] : linearRGB(legacy)));
     const emissive = (mode === 'material' && Array.isArray(authored?.emissive_factor) && authored.emissive_factor.length >= 3)
         ? authored.emissive_factor.slice(0, 3) : [0, 0, 0];
+    const hasMrTex = Boolean(authored?.metallic_roughness_texture);
+    const usesUnitMrMultipliers = hasMrTex && (authored?.metallic ?? 0) >= 0.99 && (authored?.roughness ?? 0) >= 0.99;
     return new Float32Array([
         ...base,
-        clay || uvMode ? 0 : (authored?.metallic ?? 0),
-        clay || uvMode ? .7 : (authored?.roughness ?? .8),
+        clay || uvMode ? 0 : (usesUnitMrMultipliers ? 0.12 : (authored?.metallic ?? 0)),
+        clay || uvMode ? .7 : (usesUnitMrMultipliers ? 0.55 : (authored?.roughness ?? .8)),
         0,
         ...emissive,
     ]);
@@ -501,7 +536,8 @@ function colorize() {
     if (mode === 'normals') return;
     const full = appearanceMode !== mode
         || appearanceTextures !== loadedTextures.size
-        || appearanceRole !== highlightedRole;
+        || appearanceRole !== highlightedRole
+        || appearanceTexEnabled !== texEnabled;
     const chosen = selectionKey(selected);
     const previous = selectionKey(appearanceSelection);
     if (!full && chosen === previous) return;
@@ -547,6 +583,7 @@ function colorize() {
     appearanceSelection = selected;
     appearanceTextures = loadedTextures.size;
     appearanceRole = highlightedRole;
+    appearanceTexEnabled = texEnabled;
 }
 
 function camera() {
@@ -706,7 +743,7 @@ function draw() {
         gl.uniform1i(uniforms.baseTexture, 1);
         gl.uniform1i(uniforms.uvMode, mode === 'uv' && hasUVs ? 1 : 0);
         gl.activeTexture(gl.TEXTURE1);
-        if (mode === 'material' && hasUVs && loadedTextures.size) {
+        if (mode === 'material' && hasUVs && texEnabled && loadedTextures.size) {
             // Preserve source triangle order, including equal-depth coplanar faces.
             // Scalar material factors remain vertex attributes, so adjacent triangles
             // sharing a texture binding can use a single draw across materials.
@@ -741,6 +778,21 @@ function draw() {
         // Crisp bright emerald wireframe (#4ce0a0)
         gl.vertexAttrib3f(wireColorLocation, 76 / 255, 224 / 255, 160 / 255);
         gl.drawArrays(gl.LINES, 0, colliderVertexCount);
+    }
+
+    if (bonesVisible && (skeletonLineVertexCount > 0 || skeletonJointCount > 0)) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.uniform1i(uniforms.clipEnabled, 0);
+        gl.uniform1i(uniforms.lines, 1);
+        if (skeletonLineVertexCount > 0) {
+            gl.bindVertexArray(skeletonLineVAO);
+            gl.drawArrays(gl.LINES, 0, skeletonLineVertexCount);
+        }
+        if (skeletonJointCount > 0) {
+            gl.bindVertexArray(skeletonJointVAO);
+            gl.drawArrays(gl.POINTS, 0, skeletonJointCount);
+        }
+        gl.enable(gl.DEPTH_TEST);
     }
 
     if (pointCount) {
@@ -854,6 +906,89 @@ function buildColliders() {
     gl.bindVertexArray(null);
 }
 
+function buildSkeleton() {
+    for (const b of skeletonLineBuffers) gl.deleteBuffer(b);
+    skeletonLineBuffers = [];
+    for (const b of skeletonJointBuffers) gl.deleteBuffer(b);
+    skeletonJointBuffers = [];
+    skeletonLineVertexCount = 0;
+    skeletonJointCount = 0;
+
+    const bones = Array.isArray(snapshot.skeleton?.bones) ? snapshot.skeleton.bones : [];
+    if (!bones.length) return;
+
+    const gold = [255 / 255, 209 / 255, 102 / 255]; // #ffd166
+    const cyan = [56 / 255, 189 / 255, 248 / 255];  // #38bdf8
+    const normPoint = p => mul(sub(p, origin), 1 / worldRadius);
+
+    const byIndex = new Map();
+    for (let i = 0; i < bones.length; i++) {
+        const b = bones[i];
+        const idx = b?.index != null ? Number(b.index) : i;
+        if (Array.isArray(b?.head) && b.head.length === 3) {
+            const head = normPoint(b.head);
+            const tail = (Array.isArray(b.tail) && b.tail.length === 3) ? normPoint(b.tail) : head;
+            byIndex.set(idx, { bone: b, head, tail });
+        }
+    }
+
+    const linePositions = [];
+    const lineColors = [];
+    const jointPositions = [];
+    const jointColors = [];
+
+    for (const entry of byIndex.values()) {
+        const pIdx = entry.bone.parent;
+        if (pIdx != null && byIndex.has(Number(pIdx))) {
+            const parent = byIndex.get(Number(pIdx));
+            linePositions.push(parent.head, entry.head);
+            lineColors.push(cyan, cyan);
+        }
+    }
+    for (const entry of byIndex.values()) {
+        const diff = sub(entry.tail, entry.head);
+        const len = Math.hypot(...diff);
+        if (len > 1e-6) {
+            linePositions.push(entry.head, entry.tail);
+            lineColors.push(gold, gold);
+        }
+        const isRoot = entry.bone.parent == null;
+        jointPositions.push(entry.head);
+        jointColors.push(isRoot ? gold : cyan);
+        if (len > 1e-6) {
+            jointPositions.push(entry.tail);
+            jointColors.push(gold);
+        }
+    }
+
+    skeletonLineVertexCount = linePositions.length;
+    gl.bindVertexArray(skeletonLineVAO);
+    if (skeletonLineVertexCount > 0) {
+        const posArr = new Float32Array(skeletonLineVertexCount * 3);
+        const colArr = new Float32Array(skeletonLineVertexCount * 3);
+        for (let i = 0; i < skeletonLineVertexCount; i++) {
+            posArr.set(linePositions[i], i * 3);
+            colArr.set(lineColors[i], i * 3);
+        }
+        skeletonLineBuffers.push(buffer(posArr, 'position'));
+        skeletonLineBuffers.push(buffer(colArr, 'color'));
+    }
+
+    skeletonJointCount = jointPositions.length;
+    gl.bindVertexArray(skeletonJointVAO);
+    if (skeletonJointCount > 0) {
+        const posArr = new Float32Array(skeletonJointCount * 3);
+        const colArr = new Float32Array(skeletonJointCount * 3);
+        for (let i = 0; i < skeletonJointCount; i++) {
+            posArr.set(jointPositions[i], i * 3);
+            colArr.set(jointColors[i], i * 3);
+        }
+        skeletonJointBuffers.push(buffer(posArr, 'position'));
+        skeletonJointBuffers.push(buffer(colArr, 'color'));
+    }
+    gl.bindVertexArray(null);
+}
+
 function renderStats() {
     const statsEl = document.getElementById('stats');
     statsEl.replaceChildren();
@@ -881,6 +1016,14 @@ function renderStats() {
     }
     if (Array.isArray(snapshot.colliders) && snapshot.colliders.length > 0) {
         entries.push(['Colliders', snapshot.colliders.length]);
+    }
+    const skelBones = Array.isArray(snapshot.skeleton?.bones) ? snapshot.skeleton.bones.length : 0;
+    if (skelBones > 0) {
+        const clipCount = Array.isArray(snapshot.skeleton?.clips) ? snapshot.skeleton.clips.length : 0;
+        entries.push(['Bones', clipCount > 0 ? `${skelBones} (${clipCount} clip${clipCount === 1 ? '' : 's'})` : skelBones]);
+    }
+    if (Array.isArray(snapshot.embedded_textures) && snapshot.embedded_textures.length > 0) {
+        entries.push(['PBR maps', snapshot.embedded_textures.length]);
     }
     for (const [k, v] of entries) {
         const dt = document.createElement('dt'), dd = document.createElement('dd');
@@ -974,6 +1117,115 @@ function renderCollidersSidebar() {
         meta.textContent = parts.join(' · ');
         row.append(left, meta);
         list.append(row);
+    }
+}
+
+function formatTextureKind(kind) {
+    if (kind === 'albedo') return 'ALBEDO';
+    if (kind === 'metallic_roughness') return 'MR';
+    if (kind === 'normal') return 'NORMAL';
+    if (kind === 'ao') return 'AO';
+    if (kind === 'curvature') return 'CURV';
+    return String(kind || 'TEX').toUpperCase();
+}
+
+function formatBytes(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+const mapLightbox = document.getElementById('map-lightbox');
+const mapLightboxTitle = document.getElementById('map-lightbox-title');
+const mapLightboxImg = document.getElementById('map-lightbox-img');
+const mapLightboxClose = document.getElementById('map-lightbox-close');
+function openMapLightbox(tex) {
+    if (!mapLightbox || !mapLightboxImg || !mapLightboxTitle) return;
+    if (typeof tex?.data_url !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=\r\n]+$/.test(tex.data_url)) return;
+    mapLightboxTitle.textContent = `${formatTextureKind(tex.kind)} · ${tex.uri || 'texture'} (${formatBytes(tex.byte_length)})`;
+    mapLightboxImg.src = tex.data_url;
+    mapLightboxImg.alt = tex.uri || 'Texture map preview';
+    mapLightbox.hidden = false;
+}
+function closeMapLightbox() {
+    if (!mapLightbox) return;
+    mapLightbox.hidden = true;
+}
+if (mapLightboxClose) mapLightboxClose.onclick = closeMapLightbox;
+if (mapLightbox) {
+    mapLightbox.addEventListener('click', event => {
+        if (event.target === mapLightbox) closeMapLightbox();
+    });
+}
+
+function renderSkeletonSidebar() {
+    const section = document.getElementById('skeleton-section');
+    const info = document.getElementById('skeleton-info');
+    if (!section || !info) return;
+    info.replaceChildren();
+    const bones = Array.isArray(snapshot.skeleton?.bones) ? snapshot.skeleton.bones : [];
+    if (!bones.length) {
+        section.hidden = true;
+        return;
+    }
+    section.hidden = false;
+    const summary = document.createElement('p');
+    const boneNames = bones.slice(0, 6).map(b => b.name).filter(Boolean).join(', ');
+    summary.textContent = `${bones.length} bone${bones.length === 1 ? '' : 's'}${boneNames ? ` · ${boneNames}${bones.length > 6 ? ', …' : ''}` : ''}`;
+    info.append(summary);
+    const clips = Array.isArray(snapshot.skeleton?.clips) ? snapshot.skeleton.clips : [];
+    if (clips.length) {
+        const clipWrap = document.createElement('div');
+        clipWrap.className = 'skeleton-clips';
+        for (const clip of clips) {
+            const pill = document.createElement('span');
+            pill.className = 'clip-pill';
+            pill.textContent = String(clip);
+            clipWrap.append(pill);
+        }
+        info.append(clipWrap);
+    }
+}
+
+function renderMapsSidebar() {
+    const section = document.getElementById('maps-section');
+    const grid = document.getElementById('maps-grid');
+    if (!section || !grid) return;
+    grid.replaceChildren();
+    const textures = Array.isArray(snapshot.embedded_textures) ? snapshot.embedded_textures : [];
+    if (!textures.length) {
+        section.hidden = true;
+        return;
+    }
+    section.hidden = false;
+    for (const tex of textures) {
+        if (typeof tex?.data_url !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=\r\n]+$/.test(tex.data_url)) continue;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'map-swatch';
+        const kindLabel = formatTextureKind(tex.kind);
+        const sizeLabel = formatBytes(tex.byte_length);
+        btn.title = `${tex.uri || kindLabel} (${sizeLabel}) — click to inspect`;
+        const img = document.createElement('img');
+        img.className = 'map-thumb';
+        img.src = tex.data_url;
+        img.alt = `${kindLabel} map ${tex.uri || ''}`.trim();
+        const meta = document.createElement('div');
+        meta.className = 'map-meta';
+        const kindEl = document.createElement('span');
+        kindEl.className = 'map-kind';
+        kindEl.textContent = kindLabel;
+        const sizeEl = document.createElement('span');
+        sizeEl.className = 'map-size';
+        sizeEl.textContent = sizeLabel;
+        meta.append(kindEl, sizeEl);
+        const uriEl = document.createElement('div');
+        uriEl.className = 'map-uri';
+        uriEl.textContent = tex.uri || kindLabel;
+        btn.append(img, meta, uriEl);
+        btn.onclick = () => openMapLightbox(tex);
+        grid.append(btn);
     }
 }
 
@@ -1179,6 +1431,31 @@ document.getElementById('clear').onclick = () => {
 document.getElementById('wire').onchange = draw;
 const collidersToggle = document.getElementById('colliders-toggle');
 if (collidersToggle) collidersToggle.onchange = draw;
+const bonesToggle = document.getElementById('bones-toggle');
+function setBonesVisible(visible) {
+    const hasBones = skeletonLineVertexCount > 0 || skeletonJointCount > 0;
+    bonesVisible = hasBones && Boolean(visible);
+    if (bonesToggle) bonesToggle.setAttribute('aria-pressed', String(bonesVisible));
+    draw();
+}
+if (bonesToggle) {
+    bonesToggle.onclick = () => {
+        if (!bonesToggle.disabled) setBonesVisible(!bonesVisible);
+    };
+}
+const texToggle = document.getElementById('tex-toggle');
+function setTexEnabled(enabled) {
+    if (!texToggle || texToggle.disabled) return;
+    texEnabled = Boolean(enabled);
+    texToggle.setAttribute('aria-pressed', String(texEnabled));
+    colorize();
+    draw();
+}
+if (texToggle) {
+    texToggle.onclick = () => {
+        if (!texToggle.disabled) setTexEnabled(!texEnabled);
+    };
+}
 const surfaceMode = document.getElementById('surface-mode');
 const uvOption = surfaceMode?.querySelector('option[value="uv"]');
 if (surfaceMode) surfaceMode.onchange = () => { colorize(); draw(); };
@@ -1244,6 +1521,21 @@ document.addEventListener('keydown', event => {
             collidersToggle.checked = !collidersToggle.checked;
             draw();
         }
+    } else if (key === 'b') {
+        if (bonesToggle && !bonesToggle.disabled) {
+            event.preventDefault();
+            setBonesVisible(!bonesVisible);
+        }
+    } else if (key === 't') {
+        if (texToggle && !texToggle.disabled) {
+            event.preventDefault();
+            setTexEnabled(!texEnabled);
+        }
+    } else if (key === 'escape') {
+        if (mapLightbox && !mapLightbox.hidden) {
+            event.preventDefault();
+            closeMapLightbox();
+        }
     } else if (key === 'x' || key === 'y' || key === 'z') {
         event.preventDefault();
         setClip(clipAxis === key ? 'off' : key);
@@ -1274,7 +1566,22 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         low[k] = Math.min(low[k], p[k]);
         high[k] = Math.max(high[k], p[k]);
     }
-    if (!worldPositions.length) { low = [-1, -1, -1]; high = [1, 1, 1]; }
+    if (!worldPositions.length) {
+        const skelBones = Array.isArray(snapshot.skeleton?.bones) ? snapshot.skeleton.bones : [];
+        if (skelBones.length) {
+            for (const b of skelBones) {
+                for (const pt of [b?.head, b?.tail]) {
+                    if (Array.isArray(pt) && pt.length === 3) {
+                        for (let k = 0; k < 3; k++) {
+                            low[k] = Math.min(low[k], pt[k]);
+                            high[k] = Math.max(high[k], pt[k]);
+                        }
+                    }
+                }
+            }
+        }
+        if (!Number.isFinite(low[0])) { low = [-1, -1, -1]; high = [1, 1, 1]; }
+    }
     origin = mul(add(low, high), .5);
     worldRadius = Math.hypot(...sub(high, low)) * .5 || 1;
     positions = worldPositions.map(p => mul(sub(p, origin), 1 / worldRadius));
@@ -1314,14 +1621,50 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
 
     for (const texture of loadedTextures.values()) gl.deleteTexture(texture);
     loadedTextures.clear();
+    const textureSources = new Map();
+    if (snapshot.viewer?.textures && typeof snapshot.viewer.textures === 'object') {
+        for (const [k, v] of Object.entries(snapshot.viewer.textures)) {
+            if (typeof v === 'string') textureSources.set(k, v);
+        }
+    }
+    const embeddedTextures = Array.isArray(snapshot.embedded_textures) ? snapshot.embedded_textures : [];
+    defaultAlbedoKey = null;
+    for (const tex of embeddedTextures) {
+        if (typeof tex?.uri === 'string' && typeof tex?.data_url === 'string') {
+            textureSources.set(tex.uri, tex.data_url);
+            if (defaultAlbedoKey === null && tex.kind === 'albedo') {
+                defaultAlbedoKey = tex.uri;
+            }
+        }
+    }
     materialByFace = new Map((snapshot.faces || []).map(face => [face.id, face.material]));
-    triangleTextureKeys = faceIds.map(id =>
-        snapshot.viewer?.material_properties?.[materialByFace.get(id)]?.base_color_texture);
+    const matPropsObj = snapshot.viewer?.material_properties || {};
+    anyMaterialHasBaseColorTex = Object.values(matPropsObj).some(
+        m => typeof m?.base_color_texture === 'string' && textureSources.has(m.base_color_texture)
+    );
+    triangleTextureKeys = faceIds.map(id => {
+        const matKey = matPropsObj[materialByFace.get(id)]?.base_color_texture;
+        if (anyMaterialHasBaseColorTex) {
+            return (typeof matKey === 'string' && textureSources.has(matKey)) ? matKey : undefined;
+        }
+        return defaultAlbedoKey || undefined;
+    });
     const textureKeys = new Set(triangleTextureKeys.filter(key => typeof key === 'string'));
+    const hasTex = hasUVs && textureKeys.size > 0;
+    if (hasTex && !hadTex) texEnabled = true;
+    else if (!hasTex) texEnabled = false;
+    hadTex = hasTex;
+    if (texToggle) {
+        texToggle.disabled = !hasTex;
+        texToggle.setAttribute('aria-pressed', String(hasTex && texEnabled));
+        texToggle.title = hasTex
+            ? 'Toggle PBR albedo texture (T)'
+            : (defaultAlbedoKey ? 'Mesh has no corner UVs to sample albedo texture' : 'No albedo texture available');
+    }
     refreshTextureRuns();
     // Only referenced embedded PNGs are decoded. External URLs never trigger requests.
     if (hasUVs) for (const key of textureKeys) {
-        const source = snapshot.viewer?.textures?.[key];
+        const source = textureSources.get(key);
         if (typeof source !== 'string' || !/^data:image\/png;base64,[A-Za-z0-9+/=\r\n]+$/.test(source)) continue;
         const image = new Image();
         image.onload = () => {
@@ -1415,6 +1758,19 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         collidersToggle.closest('.toggle')?.classList.toggle('is-disabled', !hasColliders);
     }
 
+    // Build live skeleton X-ray overlay
+    buildSkeleton();
+    const boneCount = Array.isArray(snapshot.skeleton?.bones) ? snapshot.skeleton.bones.length : 0;
+    const hasBones = boneCount > 0 && (skeletonLineVertexCount > 0 || skeletonJointCount > 0);
+    if (hasBones && !hadBones) bonesVisible = true;
+    else if (!hasBones) bonesVisible = false;
+    hadBones = hasBones;
+    if (bonesToggle) {
+        bonesToggle.disabled = !hasBones;
+        bonesToggle.setAttribute('aria-pressed', String(bonesVisible));
+        bonesToggle.textContent = hasBones ? `Bones (${boneCount})` : 'Bones';
+    }
+
     facesById = new Map((snapshot.faces || []).map(face => [face.id, face]));
     selectionTriangles = new Map();
     for (let i = 0; i < triangles.length; i++) {
@@ -1469,6 +1825,8 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     document.getElementById('backend').textContent = snapshot.backend || 'Recorded snapshot';
     renderStats();
     renderRolesSidebar();
+    renderSkeletonSidebar();
+    renderMapsSidebar();
     renderCollidersSidebar();
 
     const aside = document.querySelector('aside');
@@ -1489,6 +1847,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     appearanceSelection = null;
     appearanceTextures = -1;
     appearanceRole = null;
+    appearanceTexEnabled = null;
 
     const nonEmpty = positions.length > 0 && triangles.length > 0;
     if (!preserveCamera || (!hasCamera && nonEmpty)) {
@@ -1516,6 +1875,8 @@ window.meshViewer = {
     setLod,
     setClip,
     highlightRole,
+    setBonesVisible,
+    setTexEnabled,
 };
 
 if (window.__MESH_LIVE_MODE__) {
@@ -1685,13 +2046,19 @@ if (window.__MESH_LIVE_MODE__) {
             const curLods = Array.isArray(snapshot.lods) ? snapshot.lods.length : 0;
             const curColliders = Array.isArray(snapshot.colliders) ? snapshot.colliders.length : 0;
             const curMaterials = snapshot.viewer?.material_properties ? Object.keys(snapshot.viewer.material_properties).length : 0;
+            const curBones = snapshot.skeleton?.bone_count ?? (Array.isArray(snapshot.skeleton?.bones) ? snapshot.skeleton.bones.length : 0);
+            const curClips = Array.isArray(snapshot.skeleton?.clips) ? snapshot.skeleton.clips.length : 0;
+            const curTextures = Array.isArray(snapshot.embedded_textures) ? snapshot.embedded_textures.length : 0;
             const alreadyMatched = lastAppliedSeq === -1
                 && String(payload.revision) === String(snapshot.revision)
                 && payload.vertices === positions.length
                 && payload.faces === (snapshot.faces || []).length
                 && (payload.lod_count == null || payload.lod_count === curLods)
                 && (payload.collider_count == null || payload.collider_count === curColliders)
-                && (payload.material_count == null || payload.material_count === curMaterials);
+                && (payload.material_count == null || payload.material_count === curMaterials)
+                && (payload.skin_bone_count == null || payload.skin_bone_count === curBones)
+                && (payload.skin_clip_count == null || payload.skin_clip_count === curClips)
+                && (payload.embedded_texture_count == null || payload.embedded_texture_count === curTextures);
             lastAppliedSeq = payload.seq;
             if (liveLocked) {
                 viewedSeq = payload.seq;

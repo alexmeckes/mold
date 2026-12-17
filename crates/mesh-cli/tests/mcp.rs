@@ -5329,3 +5329,276 @@ fn mcp_phase18_synthesize_procedural_pbr_material_and_glb() {
 
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase19_3mf_import_and_live_studio_skeleton_pbr_snapshot() {
+    use std::time::Duration;
+
+    // -----------------------------------------------------------------------
+    // Part A: .3mf export -> import_mesh (auto format detection) roundtrip
+    // -----------------------------------------------------------------------
+    {
+        let out_dir = temp_dir("phase19-3mf-roundtrip");
+        let threemf_path = out_dir.join("beveled_box.3mf");
+
+        let mut client = McpClient::spawn();
+        let init = client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase19-3mf-roundtrip", "version": "0.1.0" }
+            }),
+        );
+        assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+        client.send_notification("notifications/initialized", json!({}));
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({
+                "kind": "box",
+                "size": [3.0, 2.0, 1.5],
+                "output_prefix": "stock"
+            }),
+        );
+        client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "all",
+                "width": 0.15,
+                "segments": 1
+            }),
+        );
+        client.call_tool_json(
+            "export_mesh",
+            json!({
+                "action": "export_3mf",
+                "path": threemf_path.to_str().unwrap(),
+                "unit": "millimeter"
+            }),
+        );
+        assert!(
+            std::fs::metadata(&threemf_path).unwrap().len() > 30,
+            "exported 3MF file is unexpectedly small"
+        );
+
+        let imported = client.call_tool_json(
+            "import_mesh",
+            json!({
+                "path": threemf_path.to_str().unwrap(),
+                "output_prefix": "imported_3mf"
+            }),
+        );
+        assert_eq!(
+            imported["status"], "ok",
+            "import_mesh(3mf) failed: {imported}"
+        );
+        assert_eq!(
+            imported["format"], "3mf",
+            "expected auto-detected format == '3mf': {imported}"
+        );
+        assert_eq!(
+            imported["repair"]["is_closed_solid"], true,
+            "expected closed solid from 3MF import: {imported}"
+        );
+        assert_eq!(
+            imported["repair"]["euler_characteristic"].as_i64(),
+            Some(2),
+            "expected Euler characteristic == 2 from 3MF import: {imported}"
+        );
+        assert_eq!(
+            imported["repair"]["self_intersections"].as_u64(),
+            Some(0),
+            "expected 0 self-intersections from 3MF import: {imported}"
+        );
+
+        let _ = std::fs::remove_dir_all(&out_dir);
+    }
+
+    // -----------------------------------------------------------------------
+    // Part B: Live Viewport Studio 2.0 HTTP /snapshot.json (skeleton + PBR textures)
+    // -----------------------------------------------------------------------
+    {
+        let mut client = McpClient::spawn_with_args(&["mcp", "--reference", "--live-port", "0"]);
+
+        let init = client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "phase19-live-studio-v2", "version": "0.1.0" }
+            }),
+        );
+        let live_url = init["result"]["serverInfo"]["live_url"]
+            .as_str()
+            .expect("serverInfo.live_url")
+            .to_owned();
+        assert!(
+            live_url.starts_with("http://127.0.0.1:") && live_url.ends_with('/'),
+            "unexpected live_url: {live_url}"
+        );
+        client.send_notification("notifications/initialized", json!({}));
+
+        let addr = live_url
+            .strip_prefix("http://")
+            .and_then(|s| s.strip_suffix('/'))
+            .expect("host:port in live_url")
+            .to_owned();
+
+        // 1. Fetch / HTML and verify Studio 2.0 skeleton & embedded_textures markers.
+        let (status_line, headers, body) = http_get(&addr, "/");
+        assert!(
+            status_line.starts_with("HTTP/1.1 200 OK"),
+            "GET / status: {status_line}"
+        );
+        assert!(
+            headers.to_ascii_lowercase().contains("text/html"),
+            "GET / headers: {headers}"
+        );
+        assert!(
+            body.contains("Bones") || body.contains("skeleton"),
+            "live studio 2.0 HTML missing skeleton overlay marker ('Bones' / 'skeleton')"
+        );
+        assert!(
+            body.contains("embedded_textures"),
+            "live studio 2.0 HTML missing expected token 'embedded_textures'"
+        );
+
+        // 2. Build a subdivided column, synthesize embedded PBR textures, and auto-rig + clip.
+        client.call_tool_json(
+            "build_primitive",
+            json!({
+                "kind": "box",
+                "size": [1.0, 1.0, 3.2],
+                "output_prefix": "column"
+            }),
+        );
+        client.call_tool_json(
+            "subdivide_or_smooth",
+            json!({
+                "levels": 2,
+                "output_prefix": "column_subdiv"
+            }),
+        );
+        let synth = client.call_tool_json(
+            "synthesize_material",
+            json!({
+                "preset": "painted_metal",
+                "resolution": 64,
+                "auto_unwrap": true,
+                "embed_in_session": true
+            }),
+        );
+        assert_eq!(synth["status"], "ok", "synthesize_material failed: {synth}");
+
+        let rigged = client.call_tool_json(
+            "rig_and_skin",
+            json!({
+                "action": "auto_rig",
+                "preset": "spine_chain",
+                "chain_bones": 4
+            }),
+        );
+        assert_eq!(rigged["status"], "ok", "auto_rig failed: {rigged}");
+
+        let clip = client.call_tool_json(
+            "rig_and_skin",
+            json!({
+                "action": "add_clip",
+                "name": "sway",
+                "keys": [
+                    { "time": 0.0, "bones": {} },
+                    {
+                        "time": 0.5,
+                        "bones": {
+                            "bone_2": { "rotation_deg": [0.0, 10.0, 0.0] }
+                        }
+                    }
+                ]
+            }),
+        );
+        assert_eq!(clip["status"], "ok", "add_clip failed: {clip}");
+
+        // 3. Fetch /snapshot.json and assert skeleton & embedded_textures payloads.
+        let (snap_status, snap_headers, snap_body) = http_get(&addr, "/snapshot.json");
+        assert!(
+            snap_status.starts_with("HTTP/1.1 200 OK"),
+            "GET /snapshot.json status: {snap_status}"
+        );
+        assert!(
+            snap_headers
+                .to_ascii_lowercase()
+                .contains("application/json"),
+            "GET /snapshot.json headers: {snap_headers}"
+        );
+        let snapshot: Value = serde_json::from_str(&snap_body).expect("valid snapshot JSON");
+
+        assert_eq!(
+            snapshot["skeleton"]["bone_count"].as_u64(),
+            Some(4),
+            "expected skeleton.bone_count == 4: {}",
+            snapshot["skeleton"]
+        );
+        let bones = snapshot["skeleton"]["bones"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected skeleton.bones array: {}", snapshot["skeleton"]));
+        assert_eq!(
+            bones.len(),
+            4,
+            "expected 4 bones in snapshot.skeleton.bones: {bones:?}"
+        );
+        for (idx, bone) in bones.iter().enumerate() {
+            assert!(
+                bone["name"].as_str().is_some_and(|n| !n.is_empty()),
+                "expected non-empty name on skeleton.bones[{idx}]: {bone}"
+            );
+            assert_eq!(
+                bone["head"].as_array().map(Vec::len),
+                Some(3),
+                "expected 3D head coords on skeleton.bones[{idx}]: {bone}"
+            );
+            assert_eq!(
+                bone["tail"].as_array().map(Vec::len),
+                Some(3),
+                "expected 3D tail coords on skeleton.bones[{idx}]: {bone}"
+            );
+        }
+        assert_eq!(
+            snapshot["skeleton"]["clips"],
+            json!(["sway"]),
+            "expected skeleton.clips == [\"sway\"]: {}",
+            snapshot["skeleton"]
+        );
+
+        let embedded_textures = snapshot["embedded_textures"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected embedded_textures array in snapshot: {snapshot}"));
+        assert_eq!(
+            embedded_textures.len(),
+            4,
+            "expected 4 embedded_textures entries in snapshot: {embedded_textures:?}"
+        );
+        for (idx, entry) in embedded_textures.iter().enumerate() {
+            let data_url = entry["data_url"]
+                .as_str()
+                .unwrap_or_else(|| panic!("missing data_url on embedded_textures[{idx}]: {entry}"));
+            assert!(
+                data_url.starts_with("data:image/png;base64,"),
+                "expected data_url PNG base64 prefix on embedded_textures[{idx}], got: {}",
+                &data_url[..data_url.len().min(48)]
+            );
+            assert!(
+                entry["byte_length"].as_u64().unwrap_or(0) > 0,
+                "expected positive byte_length on embedded_textures[{idx}]: {entry}"
+            );
+        }
+
+        // 4. Close MCP stdin and verify clean exit.
+        let (exit_status, stderr_text) = client.close_and_wait(Duration::from_secs(5));
+        assert_eq!(
+            exit_status.code(),
+            Some(0),
+            "expected clean exit code 0; stderr={stderr_text}"
+        );
+    }
+}
