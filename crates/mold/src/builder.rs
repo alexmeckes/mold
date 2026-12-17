@@ -3,6 +3,7 @@
 use crate::{
     engine::{EngineAsset, PbrMaterial, build_engine_asset, export_glb_bundle, mesh_to_obj_string},
     error::{MoldError, Result},
+    rig::{SkinnedEngineAsset, build_skinned_engine_asset},
 };
 use mesh_document::{
     Command, Document, EntityKind, ExecutionFailure, Executor, SelectionOperation,
@@ -16,6 +17,8 @@ use mesh_model::{
     branch_graph::BranchGraphParams,
     branch_network::BranchNetworkParams,
     building_roof::BuildingRoofParams,
+    character_skin::{self, AutoSkinOptions, Clip, PoseKey, RigPreset},
+    character_weights::{self, WeightNormalization, WeightSmooth},
     collision::{AutoCollisionMode, fit_collision},
     deform::Deformation,
     frond::FrondParams,
@@ -118,6 +121,7 @@ pub struct Model {
     last_containment: Option<f32>,
     baked_maps: Option<BakedMaps>,
     embedded_textures: EmbeddedTextures,
+    skin: Option<character_skin::Definition>,
 }
 
 impl Default for Model {
@@ -142,6 +146,7 @@ impl Model {
             last_containment: None,
             baked_maps: None,
             embedded_textures: EmbeddedTextures::new(),
+            skin: None,
         }
     }
 
@@ -449,6 +454,7 @@ impl Model {
             last_containment: None,
             baked_maps: None,
             embedded_textures: EmbeddedTextures::new(),
+            skin: None,
         })
     }
 
@@ -1353,6 +1359,7 @@ impl Model {
             self.lods.clear();
             self.baked_maps = None;
             self.embedded_textures.clear();
+            self.rebind_skin_if_present();
         }
         Ok(self)
     }
@@ -1441,6 +1448,7 @@ impl Model {
         self.lods.clear();
         self.baked_maps = None;
         self.embedded_textures.clear();
+        self.rebind_skin_if_present();
         Ok(self)
     }
 
@@ -1640,6 +1648,132 @@ impl Model {
         Ok(self)
     }
 
+    /// Automatically compute normalized linear-blend skinning weights for `bones` and attach the
+    /// resulting [`character_skin::Definition`] to this model.
+    pub fn auto_rig(
+        mut self,
+        bones: Vec<character_skin::Bone>,
+        options: AutoSkinOptions,
+    ) -> Result<Self> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "auto_rig requires a non-empty mesh".into(),
+            ));
+        }
+        let report = character_skin::auto_bind(self.mesh(), self.revision(), bones, &options)?;
+        self.skin = Some(report.definition);
+        Ok(self)
+    }
+
+    /// Generate a skeleton from a built-in [`RigPreset`] (`Biped`, `SpineChain`, or `Hinge`) and
+    /// automatically bind normalized skinning weights to this model.
+    pub fn auto_rig_preset(
+        self,
+        preset: RigPreset,
+        chain_bones: Option<usize>,
+        options: AutoSkinOptions,
+    ) -> Result<Self> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "auto_rig_preset requires a non-empty mesh".into(),
+            ));
+        }
+        let bones = character_skin::preset_bones(self.mesh(), preset, chain_bones)?;
+        self.auto_rig(bones, options)
+    }
+
+    /// Smooth existing skinning weights across all mesh vertices using Laplacian weight diffusion
+    /// with [`WeightNormalization::NormalizeUnlocked`].
+    pub fn smooth_skin_weights(mut self, iterations: u32, factor: f32) -> Result<Self> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "smooth_skin_weights requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        let v_count = u32::try_from(self.mesh().vertices.len())
+            .map_err(|_| MoldError::InvalidArgument("mesh vertex count exceeds u32".into()))?;
+        let updated = character_weights::smooth_weights(
+            self.mesh(),
+            self.revision(),
+            def,
+            &WeightSmooth {
+                vertices: (0..v_count).collect(),
+                factor,
+                iterations,
+                locked_bones: Vec::new(),
+                normalization: WeightNormalization::NormalizeUnlocked,
+            },
+        )?;
+        self.skin = Some(updated);
+        Ok(self)
+    }
+
+    /// Build and validate a keyframed skeletal animation [`Clip`] from `(time_sec, bone_deltas)`
+    /// tuples and append it to this model's skin definition.
+    ///
+    /// Each `bone_deltas` entry maps a bone name to `(translation_delta, euler_rotation_deg)`
+    /// relative to its rest local frame. Every key pose is validated with [`character_skin::deform`].
+    #[allow(clippy::type_complexity)]
+    pub fn add_animation_clip(
+        mut self,
+        name: impl Into<String>,
+        keys: Vec<(f32, BTreeMap<String, ([f32; 3], [f64; 3])>)>,
+    ) -> Result<Self> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "add_animation_clip requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        let name = name.into();
+        if keys.is_empty() {
+            return Err(MoldError::InvalidArgument(format!(
+                "animation clip '{name}' requires at least one keyframe"
+            )));
+        }
+        let mut pose_keys = Vec::with_capacity(keys.len());
+        for (time, bone_deltas) in keys {
+            let pose = character_skin::pose_from_bone_deltas(def, &bone_deltas, BTreeMap::new())?;
+            let deformed = character_skin::deform(self.mesh(), self.revision(), def, &pose)?;
+            if !deformed.report.geometry_valid {
+                return Err(MoldError::InvalidArgument(format!(
+                    "animation clip '{name}' key at time {time} produced invalid pose geometry"
+                )));
+            }
+            pose_keys.push(PoseKey { time, pose });
+        }
+        let mut next_def = def.clone();
+        next_def.clips.push(Clip {
+            name,
+            keys: pose_keys,
+        });
+        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+        self.skin = Some(next_def);
+        Ok(self)
+    }
+
+    /// Evaluate a test pose from per-bone `(translation_delta, euler_rotation_deg)` deltas without
+    /// mutating the model, returning the exact geometric [`character_skin::PoseReport`].
+    pub fn test_pose(
+        &self,
+        bone_deltas: &BTreeMap<String, ([f32; 3], [f64; 3])>,
+    ) -> Result<character_skin::PoseReport> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "test_pose requires a rigged model; call auto_rig or auto_rig_preset first".into(),
+            )
+        })?;
+        let pose = character_skin::pose_from_bone_deltas(def, bone_deltas, BTreeMap::new())?;
+        let deformed = character_skin::deform(self.mesh(), self.revision(), def, &pose)?;
+        Ok(deformed.report)
+    }
+
+    /// Borrow the attached skinning and animation [`character_skin::Definition`], if rigged.
+    pub fn skin_definition(&self) -> Option<&character_skin::Definition> {
+        self.skin.as_ref()
+    }
+
     /// Borrow the current validated logical [`PolyMesh`].
     pub fn mesh(&self) -> &PolyMesh {
         self.document.mesh()
@@ -1826,6 +1960,49 @@ impl Model {
         Ok(bytes.len())
     }
 
+    /// Export this rigged model (mesh, materials, skeleton skin, inverse bind matrices, and
+    /// animation clips) as a glTF 2.0 binary (`.glb`) buffer.
+    pub fn to_skinned_glb_bytes(&self) -> Result<Vec<u8>> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "to_skinned_glb_bytes requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        let options = ExportOptions {
+            materials: self.materials.clone(),
+            pivot: [0.0; 3],
+        };
+        Ok(character_skin::glb(
+            self.mesh(),
+            self.revision(),
+            def,
+            &options,
+        )?)
+    }
+
+    /// Export and write this rigged model as a skinned `.glb` file.
+    pub fn write_skinned_glb(&self, path: impl AsRef<Path>) -> Result<()> {
+        let bytes = self.to_skinned_glb_bytes()?;
+        std::fs::write(path.as_ref(), bytes)?;
+        Ok(())
+    }
+
+    /// Materialize direct GPU-ready vertex/index/tangent buffers plus 1:1 aligned `joints`,
+    /// `weights`, skeleton `bones`, and animation `clips` into a [`SkinnedEngineAsset`].
+    pub fn to_skinned_engine_asset(&self, name: impl Into<String>) -> Result<SkinnedEngineAsset> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "to_skinned_engine_asset requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        character_skin::validate(self.mesh(), self.revision(), def)?;
+        let name = name.into();
+        let asset = self.to_engine_asset(&name)?;
+        build_skinned_engine_asset(self.mesh(), asset, def)
+    }
+
     /// Export the current mesh as a binary STL (`.stl`) byte buffer with an ASCII `header`.
     pub fn to_stl_bytes(&self, header: &str) -> Result<Vec<u8>> {
         Ok(mesh_model::stl::to_binary_stl(self.mesh(), header)?)
@@ -1875,6 +2052,7 @@ impl Model {
             last_containment: None,
             baked_maps: None,
             embedded_textures: EmbeddedTextures::new(),
+            skin: None,
         })
     }
 
@@ -1889,6 +2067,13 @@ impl Model {
         self.last_containment = None;
         self.baked_maps = None;
         self.embedded_textures.clear();
+        self.skin = None;
+    }
+
+    fn rebind_skin_if_present(&mut self) {
+        if let Some(ref def) = self.skin {
+            self.skin = character_skin::rebind(self.mesh(), self.revision(), def).ok();
+        }
     }
 
     fn next_request_id(&mut self, tag: &str) -> String {
@@ -2143,6 +2328,7 @@ impl Model {
         self.materials.insert(slot, export_mat);
         self.material_names.insert(clean_name.to_owned(), slot);
         self.lods.clear();
+        self.rebind_skin_if_present();
         Ok(self)
     }
 }

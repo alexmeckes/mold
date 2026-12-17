@@ -923,5 +923,7 @@ pub fn transfer_weights(
     }
     bind(target, target_revision, d.bones.clone(), weights)
 }
+mod auto_rig;
+pub use auto_rig::*;
 mod export;
 pub use export::glb;

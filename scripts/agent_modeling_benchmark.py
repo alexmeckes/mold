@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""20-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""21-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), world-building (architecture/foliage/terrain),
 parallel variant trade-study, multi-part assembly & clearance auditing, binary/ASCII STL & 3MF
-export, OBJ/STL/GLB mesh import & watertight repair, f64 precision bridge, high-density spatial
-query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
+export, OBJ/STL/GLB mesh import & watertight repair, automatic rigging/skinning/animation &
+skinned GLB export, f64 precision bridge, high-density spatial query, and deduplicated binary
+checkpoint workflows through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -133,7 +134,7 @@ def _supports_variant_steps(sess: BenchSession) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 20 End-to-End Agent Modeling Workflows
+# 21 End-to-End Agent Modeling Workflows
 # ---------------------------------------------------------------------------
 
 
@@ -1672,6 +1673,145 @@ def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dic
     }
 
 
+def bench_rigged_skinned_animated_character_glb(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """21. Subdivided character torso -> auto-rig & weight smoothing -> pose validation -> idle clip -> skinned GLB."""
+    sess.call(
+        "build_primitive",
+        {
+            "kind": "box",
+            "size": [1.0, 0.8, 3.6],
+            "output_prefix": "torso",
+        },
+    )
+    sess.call(
+        "subdivide_or_smooth",
+        {
+            "levels": 2,
+            "output_prefix": "torso_subdiv",
+        },
+    )
+    sess.call(
+        "assign_material",
+        {
+            "name": "suit",
+            "target": "all",
+            "base_color": [0.16, 0.24, 0.36, 1.0],
+            "metallic": 0.15,
+            "roughness": 0.55,
+        },
+    )
+
+    rig = sess.call(
+        "rig_and_skin",
+        {
+            "action": "auto_rig",
+            "preset": "spine_chain",
+            "chain_bones": 4,
+        },
+    )["data"]
+    assert rig.get("bone_count") == 4, f"expected bone_count == 4: {rig}"
+    assert int(rig.get("vertex_count", 0)) > 0, f"expected vertex_count > 0: {rig}"
+    assert len(rig.get("bones") or []) == 4, f"expected 4 bones in rig: {rig}"
+
+    smooth = sess.call(
+        "rig_and_skin",
+        {
+            "action": "smooth_weights",
+            "iterations": 2,
+            "factor": 0.4,
+        },
+    )["data"]
+    assert smooth.get("status") == "ok", f"smooth_weights failed: {smooth}"
+
+    pose = sess.call(
+        "rig_and_skin",
+        {
+            "action": "test_pose",
+            "bones": {
+                "bone_2": {"rotation_deg": [0.0, 12.0, 0.0]},
+            },
+        },
+    )["data"]
+    assert pose.get("geometry_valid") is True, f"expected geometry_valid == True: {pose}"
+    assert int(pose.get("intersections", -1)) == 0, f"expected intersections == 0: {pose}"
+    assert int(pose.get("collapsed_triangles", -1)) == 0, (
+        f"expected collapsed_triangles == 0: {pose}"
+    )
+
+    clip = sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_clip",
+            "name": "idle_sway",
+            "keys": [
+                {"time": 0.0, "bones": {}},
+                {
+                    "time": 0.5,
+                    "bones": {
+                        "bone_2": {"rotation_deg": [0.0, 10.0, 0.0]},
+                        "bone_3": {"rotation_deg": [0.0, 8.0, 0.0]},
+                    },
+                },
+                {"time": 1.0, "bones": {}},
+            ],
+        },
+    )["data"]
+    assert clip.get("clip_name") == "idle_sway", f"expected clip_name='idle_sway': {clip}"
+    assert clip.get("key_count") == 3, f"expected key_count == 3: {clip}"
+    assert clip.get("clip_count") == 1, f"expected clip_count == 1: {clip}"
+
+    glb_path = sess.work_dir / "rigged_character.glb"
+    exported = sess.call(
+        "rig_and_skin",
+        {
+            "action": "export_skinned_glb",
+            "path": str(glb_path),
+        },
+    )["data"]
+    assert exported.get("skinned") is True, f"expected skinned == True: {exported}"
+    assert exported.get("bone_count") == 4, f"expected bone_count == 4: {exported}"
+    assert exported.get("clip_count") == 1, f"expected clip_count == 1: {exported}"
+
+    glb_data = glb_path.read_bytes()
+    assert len(glb_data) >= 20 and glb_data[:4] == b"glTF", "invalid skinned GLB header"
+    json_len = struct.unpack_from("<I", glb_data, 12)[0]
+    assert glb_data[16:20] == b"JSON", "expected JSON chunk in skinned GLB"
+    gltf = json.loads(glb_data[20 : 20 + json_len].decode("utf-8"))
+
+    skins = gltf.get("skins") or []
+    assert len(skins) >= 1, f"expected >= 1 skin in GLB: {list(gltf.keys())}"
+    joints = skins[0].get("joints") or []
+    assert len(joints) == 4, f"expected 4 joints in skins[0], got {len(joints)}: {skins[0]}"
+
+    animations = gltf.get("animations") or []
+    assert len(animations) >= 1, f"expected >= 1 animation in GLB: {list(gltf.keys())}"
+    assert animations[0].get("name") == "idle_sway", (
+        f"expected animations[0]['name'] == 'idle_sway', got {animations[0]}"
+    )
+
+    meshes = gltf.get("meshes") or []
+    assert len(meshes) >= 1, "expected >= 1 mesh in skinned GLB"
+    prims = meshes[0].get("primitives") or []
+    assert len(prims) >= 1, "expected >= 1 primitive on mesh 0"
+    attrs = prims[0].get("attributes") or {}
+    assert "JOINTS_0" in attrs and "WEIGHTS_0" in attrs, (
+        f"expected JOINTS_0 and WEIGHTS_0 on primitive 0, got {list(attrs.keys())}"
+    )
+
+    metrics = (
+        f"bones=4 verts={rig['vertex_count']} clip=idle_sway(3keys) "
+        f"pose_valid=True ix=0 GLB={len(glb_data)}B"
+    )
+    return metrics, {
+        "bone_count": 4,
+        "vertex_count": rig["vertex_count"],
+        "clip_name": "idle_sway",
+        "key_count": 3,
+        "joints": len(joints),
+        "glb_bytes": len(glb_data),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -1693,6 +1833,7 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("sculpted_rock_and_high_to_low_bake", bench_sculpted_rock_and_high_to_low_bake),
     ("multiparts_assembly_clearance_stl_3mf", bench_multiparts_assembly_clearance_stl_3mf),
     ("import_repair_and_reauthor_asset", bench_import_repair_and_reauthor_asset),
+    ("rigged_skinned_animated_character_glb", bench_rigged_skinned_animated_character_glb),
 ]
 
 
@@ -1785,7 +1926,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 20-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 21-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",
