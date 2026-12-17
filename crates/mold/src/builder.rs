@@ -30,6 +30,10 @@ use mesh_model::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
         export::{EmbeddedTextures, Material, Options as ExportOptions, TextureReference},
+        synth::{
+            MaterialSynthOptions, SynthesizedMaterialMaps, apply_synthesized_maps_to_material,
+            synthesize_pbr_material,
+        },
         uv::{inspect_smart_uv_report, smart_unwrap_and_pack},
     },
     import::{
@@ -1489,6 +1493,115 @@ impl Model {
         Ok(self)
     }
 
+    /// Synthesize a complete procedural PBR texture set (albedo, metallic-roughness, tangent-space
+    /// normal, and ambient occlusion) from a [`crate::MaterialPreset`], attach the generated maps
+    /// to the named material slot, and embed the PNGs for automatic GLB export.
+    ///
+    /// If all UV0 coordinates on the mesh are `[0.0, 0.0]`, automatically runs
+    /// [`Model::smart_uv_unwrap`] (`angle_limit_deg = 45.0`, `margin = 0.02`) before synthesis.
+    pub fn synthesize_material(
+        mut self,
+        material_name: impl Into<String>,
+        options: MaterialSynthOptions,
+    ) -> Result<Self> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "synthesize_material requires a non-empty mesh".into(),
+            ));
+        }
+        let raw_name = material_name.into();
+        let clean_name = raw_name.trim();
+        if clean_name.is_empty()
+            || clean_name.len() > 256
+            || clean_name.chars().any(char::is_control)
+        {
+            return Err(MoldError::InvalidArgument(
+                "material name must be non-empty, <= 256 bytes, and contain no control characters"
+                    .into(),
+            ));
+        }
+
+        let has_uvs = self
+            .mesh()
+            .faces
+            .values()
+            .flat_map(|f| f.corner_uvs.iter())
+            .any(|uv| uv[0].abs() > 0.0 || uv[1].abs() > 0.0);
+        if !has_uvs {
+            self = self.smart_uv_unwrap(SmartUvOptions {
+                angle_limit_deg: 45.0,
+                margin: 0.02,
+                ..SmartUvOptions::default()
+            })?;
+        }
+
+        let maps = synthesize_pbr_material(self.mesh(), &options)?;
+
+        let slot = if let Some(&existing) = self.material_names.get(clean_name) {
+            existing
+        } else if self.materials.is_empty() {
+            if self.mesh().faces.values().any(|f| f.material != 0) {
+                let all_faces = self.all_faces("synthesize_material")?;
+                let req_id = self.next_request_id("synthesize_material");
+                let mut exec = ReferenceExecutor;
+                self.document.apply(
+                    req_id,
+                    vec![Operation::SetMaterial {
+                        faces: all_faces,
+                        material: 0,
+                    }],
+                    &mut exec,
+                )?;
+                self.lods.clear();
+                self.rebind_skin_if_present();
+            }
+            0
+        } else if self.mesh().faces.values().any(|f| f.material == 0) {
+            0
+        } else {
+            self.mesh()
+                .faces
+                .values()
+                .map(|f| f.material)
+                .min()
+                .unwrap_or(0)
+        };
+
+        self.material_names
+            .retain(|k, v| *v != slot || k == clean_name);
+        self.material_names.insert(clean_name.to_owned(), slot);
+        let mat = self.materials.entry(slot).or_insert_with(|| Material {
+            name: Some(clean_name.to_owned()),
+            ..Default::default()
+        });
+        mat.name = Some(clean_name.to_owned());
+
+        let sanitized_prefix = sanitize_texture_prefix(clean_name);
+        apply_synthesized_maps_to_material(
+            mat,
+            &sanitized_prefix,
+            &maps,
+            &mut self.embedded_textures,
+        );
+        self.prune_unused_embedded_textures();
+        Ok(self)
+    }
+
+    /// Synthesize procedural UV-space PBR texture maps (albedo, metallic-roughness, tangent-space
+    /// normal, and ambient occlusion) without mutating this model, returning the raw PNG buffers
+    /// and summary statistics.
+    pub fn synthesize_material_maps(
+        &self,
+        options: &MaterialSynthOptions,
+    ) -> Result<SynthesizedMaterialMaps> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "synthesize_material_maps requires a non-empty mesh".into(),
+            ));
+        }
+        Ok(synthesize_pbr_material(self.mesh(), options)?)
+    }
+
     /// Generate a decreasing chain of simplified LOD meshes (`LOD1..LODn`) using `method`.
     ///
     /// Automatically falls back to seam-relaxed simplification + `smart_unwrap_and_pack` on
@@ -2219,6 +2332,36 @@ impl Model {
         self.baked_maps = Some(maps);
     }
 
+    fn prune_unused_embedded_textures(&mut self) {
+        if self.embedded_textures.is_empty() {
+            return;
+        }
+        let used_slots: BTreeSet<u32> = self
+            .document
+            .mesh()
+            .faces
+            .values()
+            .map(|f| f.material)
+            .collect();
+        let referenced_uris: BTreeSet<&str> = self
+            .materials
+            .iter()
+            .filter(|(slot, _)| used_slots.contains(slot))
+            .flat_map(|(_, mat)| {
+                [
+                    mat.base_color_texture.as_ref(),
+                    mat.metallic_roughness_texture.as_ref(),
+                    mat.normal_texture.as_ref(),
+                    mat.occlusion_texture.as_ref(),
+                ]
+            })
+            .flatten()
+            .map(|t| t.uri.as_str())
+            .collect();
+        self.embedded_textures
+            .retain(|uri, _| referenced_uris.contains(uri.as_str()));
+    }
+
     fn all_vertices(&self, op: &str) -> Result<Vec<VertexId>> {
         if self.mesh().vertices.is_empty() {
             return Err(MoldError::InvalidArgument(format!(
@@ -2574,5 +2717,24 @@ fn ensure_valid_lod_uvs(mesh: &mut PolyMesh) {
     ) && let Ok(projected) = mesh_model::evaluate_reference(&plan)
     {
         *mesh = projected;
+    }
+}
+
+fn sanitize_texture_prefix(name: &str) -> String {
+    let sanitized: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let trimmed = sanitized.trim_matches('_');
+    if trimmed.is_empty() {
+        "material".to_owned()
+    } else {
+        trimmed.to_owned()
     }
 }

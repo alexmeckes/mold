@@ -168,10 +168,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 48 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 49 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 48, "expected 48 MCP tools");
+    assert_eq!(tools.len(), 49, "expected 49 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -5124,6 +5124,207 @@ fn mcp_phase17_build_scene_terrain_scatter_and_instanced_glb() {
         glb_check["ok"],
         json!(true),
         "check_glb_bytes reported issues on biome_scene.glb: {glb_check}"
+    );
+
+    let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn mcp_phase18_synthesize_procedural_pbr_material_and_glb() {
+    let png_magic: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+    let mut client = McpClient::spawn();
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase18-procedural-pbr", "version": "0.1.0" }
+        }),
+    );
+    assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+    client.send_notification("notifications/initialized", json!({}));
+
+    let out_dir = temp_dir("phase18-procedural-pbr");
+    let tex_dir = out_dir.join("textures");
+    std::fs::create_dir_all(&tex_dir).unwrap();
+
+    // 1. Build a beveled, auto-smoothed crate (without manual UV unwrap).
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [2.0, 1.6, 1.4],
+            "output_prefix": "crate"
+        }),
+    );
+    client.call_tool_json(
+        "bevel_edges",
+        json!({
+            "target": "all",
+            "width": 0.12,
+            "segments": 1
+        }),
+    );
+    client.call_tool_json(
+        "set_auto_smooth",
+        json!({
+            "angle_deg": 35.0
+        }),
+    );
+
+    // 2. Synthesize procedural painted_metal PBR textures (letting auto_unwrap=true unwrap UVs).
+    let synth = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "painted_metal",
+            "material_name": "hull_paint",
+            "resolution": 128,
+            "wear_amount": 0.6,
+            "grime_amount": 0.4,
+            "output_dir": tex_dir.to_str().unwrap()
+        }),
+    );
+
+    // 3. Verify synthesis metrics and all 4 PNG files on disk.
+    assert_eq!(synth["status"], "ok", "synthesize_material failed: {synth}");
+    assert_eq!(
+        synth["preset"], "painted_metal",
+        "expected preset == 'painted_metal': {synth}"
+    );
+    assert_eq!(
+        synth["material_name"], "hull_paint",
+        "expected material_name == 'hull_paint': {synth}"
+    );
+    assert_eq!(
+        synth["resolution"].as_u64(),
+        Some(128),
+        "expected resolution == 128: {synth}"
+    );
+    let coverage = synth["coverage"].as_f64().unwrap_or(0.0);
+    assert!(
+        coverage > 0.2,
+        "expected coverage > 0.2, got {coverage}: {synth}"
+    );
+    assert_eq!(
+        synth["embedded_in_session"], true,
+        "expected embedded_in_session == true: {synth}"
+    );
+    let textures = &synth["textures"];
+    for channel in ["albedo", "metallic_roughness", "normal", "ao"] {
+        let entry = &textures[channel];
+        let byte_len = entry["byte_length"].as_u64().unwrap_or(0);
+        assert!(
+            byte_len > 100,
+            "expected textures.{channel}.byte_length > 100: {synth}"
+        );
+        let file_path = entry["path"]
+            .as_str()
+            .unwrap_or_else(|| panic!("missing textures.{channel}.path in response: {synth}"));
+        let bytes = std::fs::read(file_path)
+            .unwrap_or_else(|e| panic!("failed to read {channel} PNG at {file_path}: {e}"));
+        assert!(
+            bytes.len() > 8 && bytes.starts_with(&png_magic),
+            "{channel} PNG at {file_path} missing PNG header or too small ({} bytes)",
+            bytes.len()
+        );
+    }
+
+    // 4. Export GLB with embedded procedural PBR textures.
+    let glb_path = out_dir.join("painted_crate.glb");
+    let exported = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": glb_path.to_str().unwrap(),
+            "asset_name": "painted_crate"
+        }),
+    );
+    assert_eq!(
+        exported["format"], "glb",
+        "expected format == 'glb': {exported}"
+    );
+    assert_eq!(
+        exported["embedded_textures"].as_u64(),
+        Some(4),
+        "expected 4 embedded_textures in export_glb: {exported}"
+    );
+
+    // 5. Verify GLB compliance and glTF 2.0 JSON chunk PBR texture bindings.
+    let glb_bytes = std::fs::read(&glb_path).expect("read exported painted_crate.glb");
+    let glb_check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
+        .expect("check_glb_bytes failed on painted_crate.glb");
+    assert_eq!(
+        glb_check["ok"],
+        json!(true),
+        "check_glb_bytes reported issues on painted_crate.glb: {glb_check}"
+    );
+
+    assert!(glb_bytes.len() >= 20, "GLB too short");
+    assert_eq!(&glb_bytes[0..4], b"glTF", "GLB magic header");
+    let glb_version = u32::from_le_bytes(glb_bytes[4..8].try_into().unwrap());
+    assert_eq!(glb_version, 2, "expected glTF 2.0");
+    let json_chunk_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    assert_eq!(&glb_bytes[16..20], b"JSON", "expected JSON chunk first");
+    let gltf: Value =
+        serde_json::from_slice(&glb_bytes[20..20 + json_chunk_len]).expect("valid glTF JSON chunk");
+
+    let images = gltf["images"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected glTF images array: {gltf}"));
+    assert_eq!(
+        images.len(),
+        4,
+        "expected 4 embedded glTF images, got {}: {images:?}",
+        images.len()
+    );
+    let materials = gltf["materials"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected glTF materials array: {gltf}"));
+    assert!(!materials.is_empty(), "expected >= 1 glTF material");
+    let mat0 = &materials[0];
+    assert!(
+        mat0["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+            .as_u64()
+            .is_some(),
+        "expected materials[0].pbrMetallicRoughness.baseColorTexture.index to be an int: {mat0}"
+    );
+    assert!(
+        mat0["pbrMetallicRoughness"]["metallicRoughnessTexture"]["index"]
+            .as_u64()
+            .is_some(),
+        "expected materials[0].pbrMetallicRoughness.metallicRoughnessTexture.index to be an int: {mat0}"
+    );
+    assert!(
+        mat0["normalTexture"]["index"].as_u64().is_some(),
+        "expected materials[0].normalTexture.index to be an int: {mat0}"
+    );
+    assert!(
+        mat0["occlusionTexture"]["index"].as_u64().is_some(),
+        "expected materials[0].occlusionTexture.index to be an int: {mat0}"
+    );
+
+    // 6. Synthesize a non-metallic dielectric preset without embedding in session.
+    let stone = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "weathered_stone",
+            "resolution": 64,
+            "embed_in_session": false
+        }),
+    );
+    assert_eq!(
+        stone["status"], "ok",
+        "synthesize_material(weathered_stone) failed: {stone}"
+    );
+    assert_eq!(stone["preset"], "weathered_stone");
+    assert_eq!(stone["resolution"].as_u64(), Some(64));
+    assert_eq!(stone["embedded_in_session"], false);
+    let mean_metallic = stone["mean_metallic"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("missing mean_metallic in response: {stone}"));
+    assert!(
+        mean_metallic < 0.05,
+        "expected weathered_stone mean_metallic < 0.05, got {mean_metallic}: {stone}"
     );
 
     let _ = std::fs::remove_dir_all(&out_dir);

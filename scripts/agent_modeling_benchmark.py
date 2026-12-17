@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""22-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""23-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
-(PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), world-building (architecture/foliage/terrain),
-parallel variant trade-study, multi-part assembly & clearance auditing, binary/ASCII STL & 3MF
-export, OBJ/STL/GLB mesh import & watertight repair, automatic rigging/skinning/animation &
-skinned GLB export, instanced multi-asset biome scene composition & Poisson-disk scatter with
-deduplicated GLB export, f64 precision bridge, high-density spatial query, and deduplicated
-binary checkpoint workflows through ``geometry_kernel.McpClient``.
+(PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), procedural PBR material texture synthesis
+(albedo/metallic-roughness/normal/AO embedded in GLB), world-building
+(architecture/foliage/terrain), parallel variant trade-study, multi-part assembly & clearance
+auditing, binary/ASCII STL & 3MF export, OBJ/STL/GLB mesh import & watertight repair, automatic
+rigging/skinning/animation & skinned GLB export, instanced multi-asset biome scene composition &
+Poisson-disk scatter with deduplicated GLB export, f64 precision bridge, high-density spatial
+query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -135,7 +136,7 @@ def _supports_variant_steps(sess: BenchSession) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 22 End-to-End Agent Modeling Workflows
+# 23 End-to-End Agent Modeling Workflows
 # ---------------------------------------------------------------------------
 
 
@@ -2003,6 +2004,141 @@ def bench_instanced_biome_scene_scatter_glb(sess: BenchSession) -> tuple[str, di
     }
 
 
+def bench_procedural_pbr_material_synthesis_glb(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """23. Beveled sci-fi crate -> procedural PBR synthesis (scifi_panel) + convex hull -> bundled GLB."""
+    sess.call(
+        "build_primitive",
+        {
+            "kind": "box",
+            "size": [2.4, 1.8, 1.5],
+            "output_prefix": "crate",
+        },
+    )
+    sess.call(
+        "bevel_edges",
+        {
+            "target": "all",
+            "width": 0.12,
+            "segments": 1,
+        },
+    )
+    sess.call("set_auto_smooth", {"angle_deg": 35.0})
+
+    tex_dir = sess.work_dir / "scifi_textures"
+    tex_dir.mkdir(parents=True, exist_ok=True)
+    synth = sess.call(
+        "synthesize_material",
+        {
+            "preset": "scifi_panel",
+            "material_name": "scifi_hull",
+            "resolution": 128,
+            "auto_unwrap": True,
+            "embed_in_session": True,
+            "output_dir": str(tex_dir),
+        },
+    )["data"]
+    assert synth.get("status") == "ok", f"synthesize_material failed: {synth}"
+    assert synth.get("preset") == "scifi_panel", f"expected preset='scifi_panel': {synth}"
+    assert int(synth.get("resolution", 0)) == 128, f"expected resolution=128: {synth}"
+    assert synth.get("embedded_in_session") is True, f"expected embedded_in_session=True: {synth}"
+
+    coverage = float(synth.get("coverage", 0.0))
+    mean_ao = float(synth.get("mean_ao", 0.0))
+    mean_roughness = float(synth.get("mean_roughness", 0.0))
+    mean_metallic = float(synth.get("mean_metallic", 0.0))
+    assert coverage > 0.2, f"expected coverage > 0.2, got {coverage}: {synth}"
+
+    textures_meta = synth.get("textures") or {}
+    for channel in ("albedo", "metallic_roughness", "normal", "ao"):
+        entry = textures_meta.get(channel) or {}
+        assert int(entry.get("byte_length", 0)) > 100, (
+            f"expected textures.{channel}.byte_length > 100: {synth}"
+        )
+        file_path = entry.get("path")
+        assert isinstance(file_path, str) and file_path, (
+            f"missing textures.{channel}.path: {synth}"
+        )
+        png_bytes = Path(file_path).read_bytes()
+        assert png_bytes.startswith(PNG_MAGIC), (
+            f"{channel} PNG at {file_path} missing PNG magic header"
+        )
+
+    hull = sess.call(
+        "build_collision_hull",
+        {
+            "mode": "convex_hull",
+            "name_prefix": "scifi_panel_crate",
+        },
+    )["data"]
+    assert int(hull.get("collider_count", 0)) == 1, f"expected 1 convex collider: {hull}"
+
+    glb_path = sess.work_dir / "scifi_panel_crate.glb"
+    exported = sess.call(
+        "export_mesh",
+        {
+            "action": "export_glb",
+            "path": str(glb_path),
+            "asset_name": "scifi_panel_crate",
+            "include_colliders": True,
+        },
+    )["data"]
+    assert exported.get("bundled") is True, f"expected bundled=True: {exported}"
+    assert int(exported.get("embedded_textures", 0)) == 4, (
+        f"expected 4 embedded_textures: {exported}"
+    )
+
+    glb_data = glb_path.read_bytes()
+    assert len(glb_data) >= 20 and glb_data[:4] == b"glTF", "invalid bundled GLB header"
+    json_len = struct.unpack_from("<I", glb_data, 12)[0]
+    assert glb_data[16:20] == b"JSON", "expected JSON chunk in bundled GLB"
+    gltf = json.loads(glb_data[20 : 20 + json_len].decode("utf-8"))
+
+    images = gltf.get("images") or []
+    textures = gltf.get("textures") or []
+    materials = gltf.get("materials") or []
+    nodes = gltf.get("nodes") or []
+    assert len(images) == 4, f"expected 4 embedded glTF images, got {len(images)}"
+    assert len(textures) == 4, f"expected 4 embedded glTF textures, got {len(textures)}"
+    assert materials, f"expected at least 1 glTF material: {gltf}"
+    mat0 = materials[0]
+    pbr = mat0.get("pbrMetallicRoughness") or {}
+    assert isinstance((pbr.get("baseColorTexture") or {}).get("index"), int), (
+        f"expected baseColorTexture.index on materials[0]: {mat0}"
+    )
+    assert isinstance((pbr.get("metallicRoughnessTexture") or {}).get("index"), int), (
+        f"expected metallicRoughnessTexture.index on materials[0]: {mat0}"
+    )
+    assert isinstance((mat0.get("normalTexture") or {}).get("index"), int), (
+        f"expected normalTexture.index on materials[0]: {mat0}"
+    )
+    assert isinstance((mat0.get("occlusionTexture") or {}).get("index"), int), (
+        f"expected occlusionTexture.index on materials[0]: {mat0}"
+    )
+
+    node_names = [n.get("name") for n in nodes if isinstance(n, dict)]
+    assert "UCX_scifi_panel_crate_0" in node_names, (
+        f"expected UCX_scifi_panel_crate_0 collider node in glTF nodes: {node_names}"
+    )
+
+    metrics = (
+        f"preset=scifi_panel 128px cov={coverage:.2f} AO={mean_ao:.2f} "
+        f"R={mean_roughness:.2f} M={mean_metallic:.2f} imgs={len(images)} "
+        f"UCX=1 GLB={len(glb_data)}B"
+    )
+    return metrics, {
+        "preset": "scifi_panel",
+        "resolution": 128,
+        "coverage": round(coverage, 4),
+        "mean_ao": round(mean_ao, 4),
+        "mean_roughness": round(mean_roughness, 4),
+        "mean_metallic": round(mean_metallic, 4),
+        "embedded_images": len(images),
+        "embedded_textures": len(textures),
+        "collider_node": "UCX_scifi_panel_crate_0",
+        "glb_bytes": len(glb_data),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -2026,6 +2162,7 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("import_repair_and_reauthor_asset", bench_import_repair_and_reauthor_asset),
     ("rigged_skinned_animated_character_glb", bench_rigged_skinned_animated_character_glb),
     ("instanced_biome_scene_scatter_glb", bench_instanced_biome_scene_scatter_glb),
+    ("procedural_pbr_material_synthesis_glb", bench_procedural_pbr_material_synthesis_glb),
 ]
 
 
@@ -2118,7 +2255,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 22-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 23-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

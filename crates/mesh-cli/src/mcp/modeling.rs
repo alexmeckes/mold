@@ -33,6 +33,8 @@ mod rig_verb;
 mod scene_verb;
 #[path = "modeling_sculpt.rs"]
 mod sculpt;
+#[path = "modeling_synth.rs"]
+mod synth_verb;
 #[path = "modeling_world.rs"]
 mod world;
 
@@ -55,6 +57,7 @@ pub(crate) fn is_modeling_tool(name: &str) -> bool {
         || rig_verb::is_rig_tool(name)
         || scene_verb::is_scene_tool(name)
         || sculpt::is_sculpt_tool(name)
+        || synth_verb::is_synth_tool(name)
         || world::is_world_tool(name)
         || matches!(
             name,
@@ -320,6 +323,7 @@ pub(crate) fn definitions() -> Vec<Value> {
     defs.extend(rig_verb::definitions());
     defs.extend(scene_verb::definitions());
     defs.extend(sculpt::definitions());
+    defs.extend(synth_verb::definitions());
     defs.extend(world::definitions());
     defs
 }
@@ -3154,7 +3158,7 @@ fn compile_subdivide_or_smooth(
     })
 }
 
-/// Shared flat-verb compiler used by the 31 top-level MCP modeling verbs and `explore_variants` `steps`.
+/// Shared flat-verb compiler used by the 32 top-level MCP modeling verbs and `explore_variants` `steps`.
 pub(crate) fn compile_verb(
     content: &Content,
     verb: &str,
@@ -3321,6 +3325,9 @@ pub(crate) fn call(
             scene_verb::call_scene_tool(session, other, args)
         }
         other if sculpt::is_sculpt_tool(other) => execute_compiled_verb(session, other, args),
+        other if synth_verb::is_synth_tool(other) => {
+            synth_verb::call_synth_tool(session, other, args)
+        }
         other if world::is_world_tool(other) => execute_compiled_verb(session, other, args),
         other => Err(format!("unknown modeling tool {other:?}").into()),
     }
