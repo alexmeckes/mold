@@ -168,10 +168,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 35 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 40 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 35, "expected 35 MCP tools");
+    assert_eq!(tools.len(), 40, "expected 40 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -3196,4 +3196,477 @@ fn mcp_phase11_live_studio_pbr_lods_colliders_roles_and_revision_scrubber() {
         stderr_text.contains(&format!("mold mcp live viewport listening on {live_url}")),
         "expected startup message on stderr, got: {stderr_text}"
     );
+}
+
+#[test]
+fn mcp_phase12_auto_smooth_baked_pbr_maps_and_world_building() {
+    let png_magic: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+
+    let spawn_initialized = |client_name: &str| -> McpClient {
+        let mut client = McpClient::spawn();
+        let init = client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": client_name, "version": "0.1.0" }
+            }),
+        );
+        assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+        client.send_notification("notifications/initialized", json!({}));
+        client
+    };
+
+    // -----------------------------------------------------------------------
+    // 1. Auto-Smooth + Baked Procedural PBR Maps + Embedded GLB Bundle
+    // -----------------------------------------------------------------------
+    {
+        let mut client = spawn_initialized("phase12-baked-pbr");
+        let out_dir = temp_dir("phase12-baked-pbr");
+
+        client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": {
+                    "kind": "rounded_rectangle",
+                    "size": [1.6, 1.2],
+                    "radius": 0.2,
+                    "segments": 6
+                },
+                "height": 1.0,
+                "output_prefix": "prop"
+            }),
+        );
+
+        client.call_tool_json(
+            "bevel_edges",
+            json!({
+                "target": "$prop.edges.top_outer",
+                "width": 0.06,
+                "segments": 1
+            }),
+        );
+
+        let pocket = client.call_tool_json(
+            "boolean_op",
+            json!({
+                "operation": "difference",
+                "tool": {
+                    "kind": "box",
+                    "size": [0.8, 0.5, 0.2],
+                    "center": [0.0, 0.0, 1.0]
+                },
+                "output_prefix": "top_pocket"
+            }),
+        );
+        assert_eq!(pocket["operation"], "difference");
+
+        let smooth = client.call_tool_json(
+            "set_auto_smooth",
+            json!({
+                "angle_deg": 35.0
+            }),
+        );
+        assert!(
+            smooth["smooth_faces"].as_u64().unwrap_or(0) > 0,
+            "expected smooth_faces > 0: {smooth}"
+        );
+        assert!(
+            smooth["sharp_edges"].as_u64().unwrap_or(0) > 0,
+            "expected sharp_edges > 0: {smooth}"
+        );
+        assert!(
+            smooth["soft_edges"].as_u64().unwrap_or(0) > 0,
+            "expected soft_edges > 0: {smooth}"
+        );
+
+        client.call_tool_json(
+            "assign_material",
+            json!({
+                "name": "painted_metal",
+                "target": "all",
+                "base_color": [0.3, 0.35, 0.4, 1.0],
+                "metallic": 0.8,
+                "roughness": 0.35
+            }),
+        );
+
+        let uv = client.call_tool_json(
+            "unwrap_and_pack_uvs",
+            json!({
+                "mode": "smart",
+                "angle_limit_deg": 45.0,
+                "margin": 0.02
+            }),
+        );
+        assert_eq!(
+            uv["uv_report"]["overlap_count"].as_u64(),
+            Some(0),
+            "expected 0 UV overlaps: {uv}"
+        );
+
+        let bake_dir = out_dir.join("baked_maps");
+        std::fs::create_dir_all(&bake_dir).unwrap();
+        let baked = client.call_tool_json(
+            "bake_pbr_maps",
+            json!({
+                "resolution": 128,
+                "ao_samples": 8,
+                "output_dir": bake_dir.to_str().unwrap()
+            }),
+        );
+        let coverage = baked["coverage"].as_f64().unwrap_or(0.0);
+        assert!(
+            coverage > 0.2,
+            "expected coverage > 0.2, got {coverage}: {baked}"
+        );
+        let mean_ao = baked["mean_ao"].as_f64().unwrap_or(0.0);
+        assert!(
+            mean_ao > 0.1,
+            "expected mean_ao > 0.1, got {mean_ao}: {baked}"
+        );
+        assert!(
+            mean_ao < 1.0,
+            "expected mean_ao < 1.0, got {mean_ao}: {baked}"
+        );
+        let maps = &baked["maps"];
+        assert!(
+            maps["ao_bytes"].as_u64().unwrap_or(0) > 100,
+            "expected maps.ao_bytes > 100: {baked}"
+        );
+        assert!(
+            maps["curvature_bytes"].as_u64().unwrap_or(0) > 100,
+            "expected maps.curvature_bytes > 100: {baked}"
+        );
+        assert!(
+            maps["normal_bytes"].as_u64().unwrap_or(0) > 100,
+            "expected maps.normal_bytes > 100: {baked}"
+        );
+
+        let mut baked_pngs: Vec<std::path::PathBuf> = std::fs::read_dir(&bake_dir)
+            .expect("read bake_dir")
+            .filter_map(|entry| entry.ok().map(|e| e.path()))
+            .filter(|path| {
+                path.extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+            })
+            .collect();
+        baked_pngs.sort();
+        assert_eq!(
+            baked_pngs.len(),
+            3,
+            "expected 3 baked PNG files on disk in {bake_dir:?}, got {baked_pngs:?}: {baked}"
+        );
+        for png_path in &baked_pngs {
+            let bytes = std::fs::read(png_path)
+                .unwrap_or_else(|e| panic!("read baked PNG {png_path:?}: {e}"));
+            assert!(
+                bytes.len() > 100 && bytes.starts_with(&png_magic),
+                "baked PNG {png_path:?} missing PNG header or too small ({} bytes)",
+                bytes.len()
+            );
+        }
+
+        let lods_resp = client.call_tool_json(
+            "generate_lods",
+            json!({
+                "ratios": [0.6, 0.35]
+            }),
+        );
+        assert_eq!(
+            lods_resp["lods"].as_array().map(Vec::len),
+            Some(2),
+            "expected 2 generated LODs: {lods_resp}"
+        );
+
+        let collider = client.call_tool_json(
+            "build_collision_hull",
+            json!({
+                "mode": "convex_hull",
+                "name_prefix": "baked_prop"
+            }),
+        );
+        assert_eq!(
+            collider["collider_count"].as_u64(),
+            Some(1),
+            "expected 1 convex_hull collider: {collider}"
+        );
+
+        let glb_path = out_dir.join("baked_prop.glb");
+        let exported = client.call_tool_json(
+            "export_mesh",
+            json!({
+                "action": "export_glb",
+                "path": glb_path.to_str().unwrap(),
+                "asset_name": "baked_prop",
+                "include_lods": true,
+                "include_colliders": true
+            }),
+        );
+        assert_eq!(
+            exported["bundled"], true,
+            "expected bundled == true: {exported}"
+        );
+
+        let glb_bytes = std::fs::read(&glb_path).expect("read exported baked_prop.glb");
+        let check_res = mesh_model::export_checks::check_glb_bytes(&glb_bytes);
+        assert!(
+            check_res.is_ok(),
+            "check_glb_bytes failed on baked_prop.glb: {check_res:?}"
+        );
+
+        assert!(glb_bytes.len() >= 20, "GLB too short");
+        assert_eq!(&glb_bytes[0..4], b"glTF", "GLB magic header");
+        let glb_version = u32::from_le_bytes(glb_bytes[4..8].try_into().unwrap());
+        assert_eq!(glb_version, 2, "expected glTF 2.0");
+        let json_chunk_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+        assert_eq!(&glb_bytes[16..20], b"JSON", "expected JSON chunk first");
+        let gltf: Value = serde_json::from_slice(&glb_bytes[20..20 + json_chunk_len])
+            .expect("valid glTF JSON chunk");
+
+        let images = gltf["images"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected glTF images array: {gltf}"));
+        assert!(
+            images.len() >= 2,
+            "expected images.len() >= 2, got {}: {images:?}",
+            images.len()
+        );
+        let textures = gltf["textures"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected glTF textures array: {gltf}"));
+        assert!(
+            textures.len() >= 2,
+            "expected textures.len() >= 2, got {}: {textures:?}",
+            textures.len()
+        );
+        let materials = gltf["materials"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected glTF materials array: {gltf}"));
+        assert!(!materials.is_empty(), "expected >= 1 glTF material");
+        assert!(
+            materials[0]["occlusionTexture"]["index"].is_number(),
+            "expected materials[0].occlusionTexture.index to be a number: {}",
+            materials[0]
+        );
+        assert!(
+            materials[0]["normalTexture"]["index"].is_number(),
+            "expected materials[0].normalTexture.index to be a number: {}",
+            materials[0]
+        );
+
+        let nodes = gltf["nodes"].as_array().expect("glTF nodes array");
+        let node_names: Vec<&str> = nodes.iter().filter_map(|n| n["name"].as_str()).collect();
+        for expected_node in [
+            "baked_prop_LOD0",
+            "baked_prop_LOD1",
+            "baked_prop_LOD2",
+            "UCX_baked_prop_0",
+        ] {
+            assert!(
+                node_names.contains(&expected_node),
+                "missing expected glTF node '{expected_node}'; got {node_names:?}"
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&out_dir);
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. World-Building MCP Verbs: build_architecture, build_foliage, build_terrain
+    // -----------------------------------------------------------------------
+
+    // 2a. build_architecture: wall (2-node wall with 1 door opening), stairs, and gable roof.
+    {
+        let mut client = spawn_initialized("phase12-arch-wall");
+        let tools_resp = client.request("tools/list", json!({}));
+        let arch_props = tools_resp["result"]["tools"]
+            .as_array()
+            .and_then(|arr| arr.iter().find(|t| t["name"] == "build_architecture"))
+            .and_then(|t| t["inputSchema"]["properties"].as_object())
+            .expect("build_architecture tool schema");
+        let opening_props = arch_props
+            .get("openings")
+            .and_then(|o| o["items"]["properties"].as_object());
+        let door_opening = if opening_props.is_some_and(|p| p.contains_key("fraction")) {
+            json!({
+                "segment": 0,
+                "fraction": 0.5,
+                "width": 1.0,
+                "sill": 0.0,
+                "height": 2.0
+            })
+        } else if opening_props
+            .and_then(|p| p.get("position"))
+            .and_then(|pos| pos["type"].as_str())
+            == Some("object")
+        {
+            json!({
+                "segment": 0,
+                "position": { "kind": "fraction", "value": 0.5 },
+                "width": 1.0,
+                "sill": 0.0,
+                "height": 2.0
+            })
+        } else {
+            json!({
+                "segment": 0,
+                "position": 0.5,
+                "width": 1.0,
+                "sill": 0.0,
+                "height": 2.0
+            })
+        };
+        let mut wall_args = serde_json::Map::new();
+        wall_args.insert("kind".into(), json!("wall"));
+        wall_args.insert("nodes".into(), json!([[0.0, 0.0], [4.0, 0.0]]));
+        if arch_props.contains_key("segments") {
+            wall_args.insert("segments".into(), json!([[0, 1]]));
+        }
+        wall_args.insert("openings".into(), json!([door_opening]));
+        wall_args.insert("output_prefix".into(), json!("wall"));
+        client.call_tool_json("build_architecture", Value::Object(wall_args));
+
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(
+            status["mesh"]["vertices"].as_u64().unwrap_or(0) > 0
+                && status["mesh"]["faces"].as_u64().unwrap_or(0) > 0,
+            "expected non-empty geometry for build_architecture(wall): {status}"
+        );
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(
+            inter["intersections"].as_array().unwrap().len(),
+            0,
+            "expected 0 self-intersections for build_architecture(wall): {inter}"
+        );
+    }
+
+    {
+        let mut client = spawn_initialized("phase12-arch-stairs");
+        client.call_tool_json(
+            "build_architecture",
+            json!({
+                "kind": "stairs",
+                "output_prefix": "stairs"
+            }),
+        );
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(
+            status["mesh"]["vertices"].as_u64().unwrap_or(0) > 0
+                && status["mesh"]["faces"].as_u64().unwrap_or(0) > 0,
+            "expected non-empty geometry for build_architecture(stairs): {status}"
+        );
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(
+            inter["intersections"].as_array().unwrap().len(),
+            0,
+            "expected 0 self-intersections for build_architecture(stairs): {inter}"
+        );
+    }
+
+    {
+        let mut client = spawn_initialized("phase12-arch-roof");
+        client.call_tool_json(
+            "build_architecture",
+            json!({
+                "kind": "roof",
+                "style": "gable",
+                "output_prefix": "roof"
+            }),
+        );
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(
+            status["mesh"]["vertices"].as_u64().unwrap_or(0) > 0
+                && status["mesh"]["faces"].as_u64().unwrap_or(0) > 0,
+            "expected non-empty geometry for build_architecture(roof): {status}"
+        );
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(
+            inter["intersections"].as_array().unwrap().len(),
+            0,
+            "expected 0 self-intersections for build_architecture(roof): {inter}"
+        );
+    }
+
+    // 2b. build_foliage: tree_fork, frond, rosette, and root_flare.
+    for kind in ["tree_fork", "frond", "rosette", "root_flare"] {
+        let mut client = spawn_initialized(&format!("phase12-foliage-{kind}"));
+        client.call_tool_json(
+            "build_foliage",
+            json!({
+                "kind": kind,
+                "output_prefix": kind
+            }),
+        );
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(
+            status["mesh"]["vertices"].as_u64().unwrap_or(0) > 0
+                && status["mesh"]["faces"].as_u64().unwrap_or(0) > 0,
+            "expected non-empty geometry for build_foliage({kind}): {status}"
+        );
+    }
+
+    // 2c. build_terrain: heightfield -> grade -> strip in one session.
+    {
+        let mut client = spawn_initialized("phase12-terrain");
+        client.call_tool_json(
+            "build_terrain",
+            json!({
+                "kind": "heightfield",
+                "preset": "rolling_hills",
+                "size": [12.0, 12.0],
+                "divisions": [8, 8],
+                "output_prefix": "terrain"
+            }),
+        );
+        let status_hf = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(
+            status_hf["mesh"]["vertices"].as_u64().unwrap_or(0) > 0
+                && status_hf["mesh"]["faces"].as_u64().unwrap_or(0) > 0,
+            "expected non-empty geometry for build_terrain(heightfield): {status_hf}"
+        );
+
+        client.call_tool_json(
+            "build_terrain",
+            json!({
+                "kind": "grade",
+                "elevation": 0.3,
+                "footprint": [
+                    [-1.5, -1.5],
+                    [1.5, -1.5],
+                    [1.5, 1.5],
+                    [-1.5, 1.5]
+                ],
+                "output_prefix": "pad"
+            }),
+        );
+        let status_grade = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(
+            status_grade["mesh"]["vertices"].as_u64().unwrap_or(0) > 0
+                && status_grade["mesh"]["faces"].as_u64().unwrap_or(0) > 0,
+            "expected non-empty geometry for build_terrain(grade): {status_grade}"
+        );
+
+        client.call_tool_json(
+            "build_terrain",
+            json!({
+                "kind": "strip",
+                "path": [
+                    [-4.0, 0.0],
+                    [0.0, 0.0],
+                    [4.0, 1.0]
+                ],
+                "width": 0.8,
+                "thickness": 0.15,
+                "output_prefix": "road"
+            }),
+        );
+        let status_strip = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert!(
+            status_strip["mesh"]["vertices"].as_u64().unwrap_or(0) > 0
+                && status_strip["mesh"]["faces"].as_u64().unwrap_or(0) > 0,
+            "expected non-empty geometry for build_terrain(strip): {status_strip}"
+        );
+    }
 }

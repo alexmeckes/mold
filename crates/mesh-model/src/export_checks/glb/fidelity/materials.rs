@@ -89,6 +89,7 @@ pub(super) fn check_material(
                     | "alphaMode"
                     | "alphaCutoff"
                     | "normalTexture"
+                    | "occlusionTexture"
                     | "emissiveFactor"
             )
         })
@@ -107,7 +108,7 @@ pub(super) fn check_material(
     }) {
         reasons.push("unsupported_material_property");
     }
-    for (actual, expected, expected_scale) in [
+    for (actual, expected, expected_extra) in [
         (
             pbr.get("baseColorTexture"),
             &material.base_color_texture,
@@ -121,19 +122,24 @@ pub(super) fn check_material(
         (
             value.get("normalTexture"),
             &material.normal_texture,
-            material.normal_scale,
+            material.normal_scale.map(|s| ("scale", s)),
+        ),
+        (
+            value.get("occlusionTexture"),
+            &material.occlusion_texture,
+            material.occlusion_strength.map(|s| ("strength", s)),
         ),
     ] {
         let valid = match (actual, expected) {
             (None, None) => true,
             (Some(info), Some(texture)) => info.as_object().is_some_and(|object| {
-                let expected_len = if expected_scale.is_some() { 3 } else { 2 };
-                let scale_ok = match expected_scale {
-                    Some(scale) => info.get("scale") == Some(&json!(scale)),
-                    None => info.get("scale").is_none(),
+                let expected_len = if expected_extra.is_some() { 3 } else { 2 };
+                let extra_ok = match expected_extra {
+                    Some((key, val)) => info.get(key) == Some(&json!(val)),
+                    None => info.get("scale").is_none() && info.get("strength").is_none(),
                 };
                 object.len() == expected_len
-                    && scale_ok
+                    && extra_ok
                     && info
                         .get("index")
                         .and_then(Value::as_u64)
@@ -203,6 +209,7 @@ pub(super) fn check_images(
             &material.metallic_roughness_texture,
         ),
         (&value["normalTexture"], &material.normal_texture),
+        (&value["occlusionTexture"], &material.occlusion_texture),
     ] {
         let Some(expected) = expected else { continue };
         let Some(payload) = textures.get(&expected.uri) else {

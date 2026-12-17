@@ -4,10 +4,10 @@ use crate::error::{MoldError, Result};
 use mesh_model::{
     FaceId, PolyMesh, VertexId,
     game::{
-        SmartUvReport,
+        BakedMaps, SmartUvReport,
         export::{
             AlphaMode, AssetBundle, BundleCollider, BundleLod, EmbeddedTextures, Material,
-            Options as ExportOptions,
+            Options as ExportOptions, TextureReference,
         },
     },
 };
@@ -30,6 +30,11 @@ pub struct PbrMaterial {
     alpha_mode: Option<AlphaMode>,
     alpha_cutoff: f32,
     normal_scale: Option<f32>,
+    base_color_texture: Option<TextureReference>,
+    metallic_roughness_texture: Option<TextureReference>,
+    normal_texture: Option<TextureReference>,
+    occlusion_texture: Option<TextureReference>,
+    occlusion_strength: Option<f32>,
 }
 
 impl PbrMaterial {
@@ -47,6 +52,11 @@ impl PbrMaterial {
             alpha_mode: None,
             alpha_cutoff: 0.5,
             normal_scale: None,
+            base_color_texture: None,
+            metallic_roughness_texture: None,
+            normal_texture: None,
+            occlusion_texture: None,
+            occlusion_strength: None,
         }
     }
 
@@ -92,6 +102,48 @@ impl PbrMaterial {
         self
     }
 
+    /// Attach a base-color (albedo) texture URI on UV channel 0.
+    pub fn base_color_texture(mut self, uri: impl Into<String>) -> Self {
+        self.base_color_texture = Some(TextureReference {
+            uri: uri.into(),
+            tex_coord: 0,
+        });
+        self
+    }
+
+    /// Attach a metallic-roughness texture URI on UV channel 0.
+    pub fn metallic_roughness_texture(mut self, uri: impl Into<String>) -> Self {
+        self.metallic_roughness_texture = Some(TextureReference {
+            uri: uri.into(),
+            tex_coord: 0,
+        });
+        self
+    }
+
+    /// Attach a tangent-space normal map texture URI on UV channel 0.
+    pub fn normal_texture(mut self, uri: impl Into<String>) -> Self {
+        self.normal_texture = Some(TextureReference {
+            uri: uri.into(),
+            tex_coord: 0,
+        });
+        self
+    }
+
+    /// Attach an ambient-occlusion texture URI on UV channel 0.
+    pub fn occlusion_texture(mut self, uri: impl Into<String>) -> Self {
+        self.occlusion_texture = Some(TextureReference {
+            uri: uri.into(),
+            tex_coord: 0,
+        });
+        self
+    }
+
+    /// Set the ambient-occlusion strength factor (`0.0..=1.0`).
+    pub fn occlusion_strength(mut self, strength: f32) -> Self {
+        self.occlusion_strength = Some(strength);
+        self
+    }
+
     /// Validate material fields against Mold's finite glTF 2.0 PBR contract.
     pub(crate) fn validate(&self) -> Result<()> {
         let trimmed = self.name.trim();
@@ -126,6 +178,34 @@ impl PbrMaterial {
                 "material normal_scale must be finite and non-negative".into(),
             ));
         }
+        if self
+            .occlusion_strength
+            .is_some_and(|s| !s.is_finite() || !(0.0..=1.0).contains(&s))
+        {
+            return Err(MoldError::InvalidArgument(
+                "material occlusion_strength must be finite in 0.0..=1.0".into(),
+            ));
+        }
+        for texture in [
+            &self.base_color_texture,
+            &self.metallic_roughness_texture,
+            &self.normal_texture,
+            &self.occlusion_texture,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if texture.uri.is_empty()
+                || texture.uri.len() > 4096
+                || texture.uri.chars().any(char::is_control)
+                || texture.tex_coord > 1
+            {
+                return Err(MoldError::InvalidArgument(
+                    "material texture URI must be non-empty, <= 4096 bytes, contain no control characters, and use UV channel 0 or 1"
+                        .into(),
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -138,9 +218,11 @@ impl PbrMaterial {
             double_sided: self.double_sided,
             alpha_mode: self.alpha_mode,
             alpha_cutoff: self.alpha_cutoff,
-            base_color_texture: None,
-            metallic_roughness_texture: None,
-            normal_texture: None,
+            base_color_texture: self.base_color_texture,
+            metallic_roughness_texture: self.metallic_roughness_texture,
+            normal_texture: self.normal_texture,
+            occlusion_texture: self.occlusion_texture,
+            occlusion_strength: self.occlusion_strength,
             name: Some(self.name),
             emissive_factor: self.emissive,
             normal_scale: self.normal_scale,
@@ -209,6 +291,8 @@ pub struct EngineAsset {
     pub colliders: Vec<ColliderMesh>,
     pub uv_report: Option<SmartUvReport>,
     pub collider_containment: Option<f32>,
+    pub baked_maps: Option<BakedMaps>,
+    pub embedded_textures: EmbeddedTextures,
     pub(crate) source_lod0: PolyMesh,
     pub(crate) source_lods: Vec<(usize, PolyMesh)>,
     pub(crate) source_colliders: Vec<(String, String, PolyMesh)>,
@@ -216,8 +300,8 @@ pub struct EngineAsset {
 }
 
 impl EngineAsset {
-    /// Encode this complete asset (`LOD0`, all `LOD1..LODn`, deduplicated PBR materials, and
-    /// collision proxies) as a glTF 2.0 binary (`.glb`) buffer.
+    /// Encode this complete asset (`LOD0`, all `LOD1..LODn`, deduplicated PBR materials, embedded
+    /// baked textures, and collision proxies) as a glTF 2.0 binary (`.glb`) buffer.
     pub fn to_glb_bytes(&self) -> Result<Vec<u8>> {
         export_glb_bundle(
             &self.name,
@@ -225,6 +309,7 @@ impl EngineAsset {
             &self.source_lods,
             &self.source_colliders,
             &self.export_options,
+            &self.embedded_textures,
         )
     }
 
@@ -251,12 +336,53 @@ pub(crate) fn validate_asset_name(name: &str) -> Result<()> {
     Ok(())
 }
 
+fn filter_embedded_textures(
+    lod0: &PolyMesh,
+    lods: &[(usize, PolyMesh)],
+    options: &ExportOptions,
+    embedded_textures: &EmbeddedTextures,
+) -> EmbeddedTextures {
+    if embedded_textures.is_empty() {
+        return EmbeddedTextures::new();
+    }
+    let mut used_slots = BTreeSet::<u32>::new();
+    for face in lod0.faces.values() {
+        used_slots.insert(face.material);
+    }
+    for (_, lod_mesh) in lods {
+        for face in lod_mesh.faces.values() {
+            used_slots.insert(face.material);
+        }
+    }
+    let referenced_uris: BTreeSet<&str> = options
+        .materials
+        .iter()
+        .filter(|(id, _)| used_slots.contains(id))
+        .flat_map(|(_, mat)| {
+            [
+                mat.base_color_texture.as_ref(),
+                mat.metallic_roughness_texture.as_ref(),
+                mat.normal_texture.as_ref(),
+                mat.occlusion_texture.as_ref(),
+            ]
+        })
+        .flatten()
+        .map(|t| t.uri.as_str())
+        .collect();
+    embedded_textures
+        .iter()
+        .filter(|(uri, _)| referenced_uris.contains(uri.as_str()))
+        .map(|(uri, bytes)| (uri.clone(), bytes.clone()))
+        .collect()
+}
+
 pub(crate) fn export_glb_bundle(
     name: &str,
     lod0: &PolyMesh,
     lods: &[(usize, PolyMesh)],
     colliders: &[(String, String, PolyMesh)],
     options: &ExportOptions,
+    embedded_textures: &EmbeddedTextures,
 ) -> Result<Vec<u8>> {
     validate_asset_name(name)?;
     let bundle_lods: Vec<BundleLod<'_>> = lods
@@ -280,10 +406,11 @@ pub(crate) fn export_glb_bundle(
         lods: &bundle_lods,
         colliders: &bundle_colliders,
     };
+    let filtered_textures = filter_embedded_textures(lod0, lods, options, embedded_textures);
     Ok(mesh_model::game::export::glb_bundle(
         &bundle,
         options,
-        &EmbeddedTextures::new(),
+        &filtered_textures,
     )?)
 }
 
@@ -461,6 +588,8 @@ pub(crate) fn build_engine_asset(
     registered_materials: &BTreeMap<u32, Material>,
     uv_report: Option<SmartUvReport>,
     collider_containment: Option<f32>,
+    baked_maps: Option<BakedMaps>,
+    embedded_textures: EmbeddedTextures,
 ) -> Result<EngineAsset> {
     validate_asset_name(name)?;
     if lod0_mesh.faces.is_empty() || lod0_mesh.vertices.is_empty() {
@@ -541,6 +670,8 @@ pub(crate) fn build_engine_asset(
         colliders: engine_colliders,
         uv_report,
         collider_containment,
+        baked_maps,
+        embedded_textures,
         source_lod0: lod0_mesh.clone(),
         source_lods,
         source_colliders,

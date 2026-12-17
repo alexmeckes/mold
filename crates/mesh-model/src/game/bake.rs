@@ -1,0 +1,1068 @@
+//! Zero-dependency procedural PBR texture baker (AO, curvature, tangent-space normal).
+use super::*;
+
+/// Parameters controlling procedural PBR map baking into UV0 space.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BakeOptions {
+    /// Output square texture resolution in pixels (`64..=1024`, default `256`).
+    pub resolution: u32,
+    /// Number of deterministic cosine-weighted hemisphere rays per texel (`4..=64`, default `16`).
+    pub ao_samples: u32,
+    /// Maximum ambient-occlusion ray distance. `None` uses `0.35 * bbox_diag`.
+    pub ao_radius: Option<f32>,
+    /// Whether to bake the ambient-occlusion RGB PNG.
+    pub bake_ao: bool,
+    /// Whether to bake the vertex-curvature RGB PNG.
+    pub bake_curvature: bool,
+    /// Whether to bake the tangent-space normal RGB PNG.
+    pub bake_normal: bool,
+    /// Number of 8-neighbor gutter dilation passes (`0..=16`, default `4`).
+    pub dilation_px: u32,
+}
+
+impl Default for BakeOptions {
+    fn default() -> Self {
+        Self {
+            resolution: 256,
+            ao_samples: 16,
+            ao_radius: None,
+            bake_ao: true,
+            bake_curvature: true,
+            bake_normal: true,
+            dilation_px: 4,
+        }
+    }
+}
+
+/// Baked RGB PNG maps and rasterization statistics.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BakedMaps {
+    pub resolution: u32,
+    pub ao_png: Option<Vec<u8>>,
+    pub curvature_png: Option<Vec<u8>>,
+    pub normal_png: Option<Vec<u8>>,
+    pub coverage: f32,
+    pub mean_ao: f32,
+    pub rasterized_texels: usize,
+}
+
+#[inline]
+fn sub64(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+#[inline]
+fn add64(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+#[inline]
+fn scale64(a: [f64; 3], s: f64) -> [f64; 3] {
+    [a[0] * s, a[1] * s, a[2] * s]
+}
+
+#[inline]
+fn normalize64(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = dot(v, v).sqrt();
+    if len.is_finite() && len > 1e-12 {
+        Some([v[0] / len, v[1] / len, v[2] / len])
+    } else {
+        None
+    }
+}
+
+#[inline]
+fn orthonormal_basis(n: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let axis = if n[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let u = normalize64(cross(axis, n)).unwrap_or([1.0, 0.0, 0.0]);
+    let v = cross(n, u);
+    (u, v)
+}
+
+#[inline]
+fn float_to_u8(v: f64) -> u8 {
+    (v.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+#[inline]
+fn texel_angle(x: u32, y: u32) -> f64 {
+    let mut h = x.wrapping_mul(0x9E37_79B9) ^ y.wrapping_mul(0x85EB_CA6B);
+    h ^= h >> 13;
+    h = h.wrapping_mul(0xC2B2_AE35);
+    h ^= h >> 16;
+    (f64::from(h) / f64::from(u32::MAX)) * std::f64::consts::TAU
+}
+
+#[derive(Clone, Copy)]
+struct BvhTri {
+    p0: [f64; 3],
+    e1: [f64; 3],
+    e2: [f64; 3],
+    min: [f64; 3],
+    max: [f64; 3],
+    centroid: [f64; 3],
+    orig_idx: u32,
+}
+
+struct BvhNode {
+    min: [f64; 3],
+    max: [f64; 3],
+    left_or_first: u32,
+    right_or_count: u32,
+    is_leaf: bool,
+}
+
+struct Bvh {
+    nodes: Vec<BvhNode>,
+    tris: Vec<BvhTri>,
+}
+
+impl Bvh {
+    fn build(mut tris: Vec<BvhTri>) -> Self {
+        let mut nodes = Vec::with_capacity(tris.len().saturating_mul(2).max(1));
+        if !tris.is_empty() {
+            let len = tris.len();
+            Self::build_node(&mut nodes, &mut tris, 0, len, 0);
+        }
+        Self { nodes, tris }
+    }
+
+    fn build_node(
+        nodes: &mut Vec<BvhNode>,
+        tris: &mut [BvhTri],
+        start: usize,
+        len: usize,
+        depth: u32,
+    ) -> u32 {
+        let mut min = [f64::INFINITY; 3];
+        let mut max = [f64::NEG_INFINITY; 3];
+        let mut cmin = [f64::INFINITY; 3];
+        let mut cmax = [f64::NEG_INFINITY; 3];
+        for t in &tris[start..start + len] {
+            for k in 0..3 {
+                min[k] = min[k].min(t.min[k]);
+                max[k] = max[k].max(t.max[k]);
+                cmin[k] = cmin[k].min(t.centroid[k]);
+                cmax[k] = cmax[k].max(t.centroid[k]);
+            }
+        }
+        if len <= 4 || depth >= 48 {
+            let idx = nodes.len() as u32;
+            nodes.push(BvhNode {
+                min,
+                max,
+                left_or_first: start as u32,
+                right_or_count: len as u32,
+                is_leaf: true,
+            });
+            return idx;
+        }
+        let ext = [cmax[0] - cmin[0], cmax[1] - cmin[1], cmax[2] - cmin[2]];
+        let axis = if ext[0] >= ext[1] && ext[0] >= ext[2] {
+            0
+        } else if ext[1] >= ext[2] {
+            1
+        } else {
+            2
+        };
+        let mid = len / 2;
+        tris[start..start + len].select_nth_unstable_by(mid, |a, b| {
+            a.centroid[axis]
+                .total_cmp(&b.centroid[axis])
+                .then_with(|| a.orig_idx.cmp(&b.orig_idx))
+        });
+        let idx = nodes.len() as u32;
+        nodes.push(BvhNode {
+            min,
+            max,
+            left_or_first: 0,
+            right_or_count: 0,
+            is_leaf: false,
+        });
+        let left = Self::build_node(nodes, tris, start, mid, depth + 1);
+        let right = Self::build_node(nodes, tris, start + mid, len - mid, depth + 1);
+        nodes[idx as usize].left_or_first = left;
+        nodes[idx as usize].right_or_count = right;
+        idx
+    }
+
+    fn closest_hit(&self, origin: [f64; 3], dir: [f64; 3], t_min: f64, t_max: f64) -> Option<f64> {
+        if self.nodes.is_empty() {
+            return None;
+        }
+        let mut best_t = t_max;
+        let mut hit = false;
+        let mut stack = [0u32; 64];
+        let mut sp = 1usize;
+        stack[0] = 0;
+        while sp > 0 {
+            sp -= 1;
+            let node = &self.nodes[stack[sp] as usize];
+            if !aabb_hit(node.min, node.max, origin, dir, t_min, best_t) {
+                continue;
+            }
+            if node.is_leaf {
+                let start = node.left_or_first as usize;
+                let end = start + node.right_or_count as usize;
+                for tri in &self.tris[start..end] {
+                    if let Some(t) = intersect_tri(tri, origin, dir, t_min, best_t) {
+                        best_t = t;
+                        hit = true;
+                    }
+                }
+            } else if sp + 2 <= stack.len() {
+                stack[sp] = node.right_or_count;
+                stack[sp + 1] = node.left_or_first;
+                sp += 2;
+            }
+        }
+        hit.then_some(best_t)
+    }
+}
+
+#[inline]
+fn aabb_hit(
+    min: [f64; 3],
+    max: [f64; 3],
+    origin: [f64; 3],
+    dir: [f64; 3],
+    t_min: f64,
+    t_max: f64,
+) -> bool {
+    let mut lo = t_min;
+    let mut hi = t_max;
+    for k in 0..3 {
+        if dir[k].abs() <= 1e-15 {
+            if origin[k] < min[k] || origin[k] > max[k] {
+                return false;
+            }
+        } else {
+            let inv = 1.0 / dir[k];
+            let mut t0 = (min[k] - origin[k]) * inv;
+            let mut t1 = (max[k] - origin[k]) * inv;
+            if t0 > t1 {
+                std::mem::swap(&mut t0, &mut t1);
+            }
+            lo = lo.max(t0);
+            hi = hi.min(t1);
+            if lo > hi {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+#[inline]
+fn intersect_tri(
+    tri: &BvhTri,
+    origin: [f64; 3],
+    dir: [f64; 3],
+    t_min: f64,
+    t_max: f64,
+) -> Option<f64> {
+    let pvec = cross(dir, tri.e2);
+    let det = dot(tri.e1, pvec);
+    if det.abs() <= 1e-12 {
+        return None;
+    }
+    let inv_det = 1.0 / det;
+    let tvec = sub64(origin, tri.p0);
+    let u = dot(tvec, pvec) * inv_det;
+    if !(-1e-7..=1.0 + 1e-7).contains(&u) {
+        return None;
+    }
+    let qvec = cross(tvec, tri.e1);
+    let v = dot(dir, qvec) * inv_det;
+    if v < -1e-7 || u + v > 1.0 + 1e-7 {
+        return None;
+    }
+    let t = dot(tri.e2, qvec) * inv_det;
+    if (t_min..=t_max).contains(&t) {
+        Some(t)
+    } else {
+        None
+    }
+}
+
+fn cosine_hemisphere_samples(count: u32) -> Vec<[f64; 3]> {
+    let golden_angle = std::f64::consts::PI * (3.0 - 5.0_f64.sqrt());
+    let lz_min_sq = 0.08_f64 * 0.08_f64;
+    let mut dirs = Vec::with_capacity(count as usize);
+    for i in 0..count {
+        let u = (f64::from(i) + 0.5) / f64::from(count);
+        let z_sq = lz_min_sq + (1.0 - lz_min_sq) * (1.0 - u);
+        let lz = z_sq.sqrt();
+        let r = (1.0 - z_sq).max(0.0).sqrt();
+        let phi = golden_angle * (f64::from(i) + 0.5);
+        let (s, c) = phi.sin_cos();
+        dirs.push([r * c, r * s, lz]);
+    }
+    dirs
+}
+
+fn compute_vertex_curvatures(
+    mesh: &PolyMesh,
+    triangulation: &Triangulation,
+) -> Result<Vec<f64>, ModelError> {
+    let num_verts = triangulation.mesh.positions.len();
+    let mut v_normals = vec![[0.0_f64; 3]; num_verts];
+    for tri in &triangulation.mesh.triangles {
+        let idx = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+        let p0 = triangulation.mesh.positions[idx[0]].map(f64::from);
+        let p1 = triangulation.mesh.positions[idx[1]].map(f64::from);
+        let p2 = triangulation.mesh.positions[idx[2]].map(f64::from);
+        let n = cross(sub64(p1, p0), sub64(p2, p0));
+        for vi in idx {
+            v_normals[vi][0] += n[0];
+            v_normals[vi][1] += n[1];
+            v_normals[vi][2] += n[2];
+        }
+    }
+
+    let vid_to_idx: BTreeMap<VertexId, usize> = triangulation
+        .vertex_ids
+        .iter()
+        .enumerate()
+        .map(|(i, &vid)| (vid, i))
+        .collect();
+    let mut neighbors = vec![BTreeSet::<usize>::new(); num_verts];
+    for face in mesh.faces.values() {
+        face.for_each_boundary_edge(|[va, vb]| {
+            if let (Some(&ia), Some(&ib)) = (vid_to_idx.get(&va), vid_to_idx.get(&vb))
+                && ia != ib
+            {
+                neighbors[ia].insert(ib);
+                neighbors[ib].insert(ia);
+            }
+        })?;
+    }
+
+    let mut curvatures = vec![0.0_f64; num_verts];
+    for vi in 0..num_verts {
+        let Some(n_v) = normalize64(v_normals[vi]) else {
+            continue;
+        };
+        if neighbors[vi].is_empty() {
+            continue;
+        }
+        let v_pos = triangulation.mesh.positions[vi].map(f64::from);
+        let mut offset_sum = [0.0_f64; 3];
+        let mut edge_len_sum = 0.0_f64;
+        for &ni in &neighbors[vi] {
+            let diff = sub64(triangulation.mesh.positions[ni].map(f64::from), v_pos);
+            offset_sum[0] += diff[0];
+            offset_sum[1] += diff[1];
+            offset_sum[2] += diff[2];
+            edge_len_sum += dot(diff, diff).sqrt();
+        }
+        if edge_len_sum > 1e-12 {
+            // Convex corners have dot(avg_nbr - v, n_v) < 0 => positive curvature (+k).
+            // Concave cavities have dot(avg_nbr - v, n_v) > 0 => negative curvature (-k).
+            curvatures[vi] = (-dot(offset_sum, n_v) / edge_len_sum).clamp(-1.0, 1.0);
+        }
+    }
+    Ok(curvatures)
+}
+
+fn dilate_maps(
+    res: usize,
+    passes: u32,
+    filled: &mut [bool],
+    mut ao_buf: Option<&mut [u8]>,
+    mut curv_buf: Option<&mut [u8]>,
+    mut norm_buf: Option<&mut [u8]>,
+) {
+    if passes == 0 {
+        return;
+    }
+    let total = res * res;
+    let mut next_filled = vec![false; total];
+    let mut next_ao = ao_buf.as_deref().map(<[u8]>::to_vec);
+    let mut next_curv = curv_buf.as_deref().map(<[u8]>::to_vec);
+    let mut next_norm = norm_buf.as_deref().map(<[u8]>::to_vec);
+
+    for _ in 0..passes {
+        next_filled.copy_from_slice(filled);
+        if let (Some(src), Some(dst)) = (ao_buf.as_deref(), next_ao.as_deref_mut()) {
+            dst.copy_from_slice(src);
+        }
+        if let (Some(src), Some(dst)) = (curv_buf.as_deref(), next_curv.as_deref_mut()) {
+            dst.copy_from_slice(src);
+        }
+        if let (Some(src), Some(dst)) = (norm_buf.as_deref(), next_norm.as_deref_mut()) {
+            dst.copy_from_slice(src);
+        }
+
+        let mut any_changed = false;
+        for y in 0..res {
+            let y_lo = y.saturating_sub(1);
+            let y_hi = (y + 1).min(res - 1);
+            for x in 0..res {
+                let idx = y * res + x;
+                if filled[idx] {
+                    continue;
+                }
+                let x_lo = x.saturating_sub(1);
+                let x_hi = (x + 1).min(res - 1);
+                let mut count = 0u32;
+                let mut ao_acc = [0u32; 3];
+                let mut curv_acc = [0u32; 3];
+                let mut norm_acc = [0u32; 3];
+                for ny in y_lo..=y_hi {
+                    let row = ny * res;
+                    for nx in x_lo..=x_hi {
+                        if nx == x && ny == y {
+                            continue;
+                        }
+                        let nidx = row + nx;
+                        if !filled[nidx] {
+                            continue;
+                        }
+                        count += 1;
+                        let off = nidx * 3;
+                        if let Some(buf) = ao_buf.as_deref() {
+                            ao_acc[0] += u32::from(buf[off]);
+                            ao_acc[1] += u32::from(buf[off + 1]);
+                            ao_acc[2] += u32::from(buf[off + 2]);
+                        }
+                        if let Some(buf) = curv_buf.as_deref() {
+                            curv_acc[0] += u32::from(buf[off]);
+                            curv_acc[1] += u32::from(buf[off + 1]);
+                            curv_acc[2] += u32::from(buf[off + 2]);
+                        }
+                        if let Some(buf) = norm_buf.as_deref() {
+                            norm_acc[0] += u32::from(buf[off]);
+                            norm_acc[1] += u32::from(buf[off + 1]);
+                            norm_acc[2] += u32::from(buf[off + 2]);
+                        }
+                    }
+                }
+                if count == 0 {
+                    continue;
+                }
+                any_changed = true;
+                next_filled[idx] = true;
+                let off = idx * 3;
+                let half = count / 2;
+                if let Some(dst) = next_ao.as_deref_mut() {
+                    dst[off] = ((ao_acc[0] + half) / count) as u8;
+                    dst[off + 1] = ((ao_acc[1] + half) / count) as u8;
+                    dst[off + 2] = ((ao_acc[2] + half) / count) as u8;
+                }
+                if let Some(dst) = next_curv.as_deref_mut() {
+                    dst[off] = ((curv_acc[0] + half) / count) as u8;
+                    dst[off + 1] = ((curv_acc[1] + half) / count) as u8;
+                    dst[off + 2] = ((curv_acc[2] + half) / count) as u8;
+                }
+                if let Some(dst) = next_norm.as_deref_mut() {
+                    dst[off] = ((norm_acc[0] + half) / count) as u8;
+                    dst[off + 1] = ((norm_acc[1] + half) / count) as u8;
+                    dst[off + 2] = ((norm_acc[2] + half) / count) as u8;
+                }
+            }
+        }
+
+        filled.copy_from_slice(&next_filled);
+        if let (Some(cur), Some(nxt)) = (ao_buf.as_deref_mut(), next_ao.as_deref()) {
+            cur.copy_from_slice(nxt);
+        }
+        if let (Some(cur), Some(nxt)) = (curv_buf.as_deref_mut(), next_curv.as_deref()) {
+            cur.copy_from_slice(nxt);
+        }
+        if let (Some(cur), Some(nxt)) = (norm_buf.as_deref_mut(), next_norm.as_deref()) {
+            cur.copy_from_slice(nxt);
+        }
+        if !any_changed {
+            break;
+        }
+    }
+}
+
+fn encode_rgb_png(resolution: u32, rgb: &[u8]) -> Result<Vec<u8>, ModelError> {
+    let mut bytes = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut bytes, resolution, resolution);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|e| invalid(format!("failed to write PNG header: {e}")))?;
+        writer
+            .write_image_data(rgb)
+            .map_err(|e| invalid(format!("failed to encode PNG image: {e}")))?;
+    }
+    Ok(bytes)
+}
+
+/// Bake deterministic procedural ambient occlusion, curvature, and tangent-space
+/// normal maps in UV0 space as RGB 8-bit PNG byte buffers.
+pub fn bake_procedural_maps(
+    mesh: &PolyMesh,
+    options: &BakeOptions,
+) -> Result<BakedMaps, ModelError> {
+    if !(64..=1024).contains(&options.resolution) {
+        return Err(invalid("bake resolution must be in 64..=1024"));
+    }
+    if !(4..=64).contains(&options.ao_samples) {
+        return Err(invalid("bake ao_samples must be in 4..=64"));
+    }
+    if options.dilation_px > 16 {
+        return Err(invalid("bake dilation_px must be <= 16"));
+    }
+    if let Some(radius) = options.ao_radius
+        && (!radius.is_finite() || radius <= 0.0)
+    {
+        return Err(invalid("bake ao_radius must be finite and positive"));
+    }
+    if mesh.faces.is_empty() || mesh.vertices.is_empty() {
+        return Err(invalid("bake requires a nonempty mesh"));
+    }
+    validate(mesh)?;
+
+    let (triangulation, corner_normals) = crate::shading::triangulate_with_corner_normals(mesh)?;
+    let tangents = crate::game::export::tangents(mesh)?;
+    let tri_count = triangulation.mesh.triangles.len();
+    if tri_count == 0 || corner_normals.len() != tri_count || tangents.len() != tri_count {
+        return Err(invalid("bake triangulation/attribute count mismatch"));
+    }
+
+    let mut bbox_min = [f64::INFINITY; 3];
+    let mut bbox_max = [f64::NEG_INFINITY; 3];
+    for p in &triangulation.mesh.positions {
+        for k in 0..3 {
+            let v = f64::from(p[k]);
+            bbox_min[k] = bbox_min[k].min(v);
+            bbox_max[k] = bbox_max[k].max(v);
+        }
+    }
+    let diag_vec = sub64(bbox_max, bbox_min);
+    let bbox_diag = dot(diag_vec, diag_vec).sqrt();
+    let ao_radius = options
+        .ao_radius
+        .map(f64::from)
+        .unwrap_or_else(|| (0.35 * bbox_diag).max(1e-4));
+    let ray_eps = 1e-4 * bbox_diag.max(1e-3);
+
+    let bvh = if options.bake_ao {
+        let mut bvh_tris = Vec::with_capacity(tri_count);
+        for (ti, tri) in triangulation.mesh.triangles.iter().enumerate() {
+            let p0 = triangulation.mesh.positions[tri[0] as usize].map(f64::from);
+            let p1 = triangulation.mesh.positions[tri[1] as usize].map(f64::from);
+            let p2 = triangulation.mesh.positions[tri[2] as usize].map(f64::from);
+            let e1 = sub64(p1, p0);
+            let e2 = sub64(p2, p0);
+            let cr = cross(e1, e2);
+            if dot(cr, cr) <= 1e-24 {
+                continue;
+            }
+            let min = [
+                p0[0].min(p1[0]).min(p2[0]),
+                p0[1].min(p1[1]).min(p2[1]),
+                p0[2].min(p1[2]).min(p2[2]),
+            ];
+            let max = [
+                p0[0].max(p1[0]).max(p2[0]),
+                p0[1].max(p1[1]).max(p2[1]),
+                p0[2].max(p1[2]).max(p2[2]),
+            ];
+            let centroid = [
+                (p0[0] + p1[0] + p2[0]) / 3.0,
+                (p0[1] + p1[1] + p2[1]) / 3.0,
+                (p0[2] + p1[2] + p2[2]) / 3.0,
+            ];
+            bvh_tris.push(BvhTri {
+                p0,
+                e1,
+                e2,
+                min,
+                max,
+                centroid,
+                orig_idx: ti as u32,
+            });
+        }
+        Some(Bvh::build(bvh_tris))
+    } else {
+        None
+    };
+
+    let vertex_curvatures = if options.bake_curvature {
+        compute_vertex_curvatures(mesh, &triangulation)?
+    } else {
+        Vec::new()
+    };
+    let hemi_dirs = if options.bake_ao {
+        cosine_hemisphere_samples(options.ao_samples)
+    } else {
+        Vec::new()
+    };
+
+    let res = options.resolution as usize;
+    let res_f = f64::from(options.resolution);
+    let total_texels = res * res;
+    let mut filled = vec![false; total_texels];
+    let mut ao_buf = options.bake_ao.then(|| vec![255u8; total_texels * 3]);
+    let mut curv_buf = options
+        .bake_curvature
+        .then(|| vec![128u8; total_texels * 3]);
+    let mut norm_buf = options.bake_normal.then(|| {
+        let mut buf = vec![0u8; total_texels * 3];
+        for px in buf.as_chunks_mut::<3>().0 {
+            px[0] = 128;
+            px[1] = 128;
+            px[2] = 255;
+        }
+        buf
+    });
+
+    let mut rasterized_texels = 0usize;
+    let mut ao_sum = 0.0_f64;
+
+    for (ti, tri) in triangulation.mesh.triangles.iter().enumerate() {
+        let idx0 = tri[0] as usize;
+        let idx1 = tri[1] as usize;
+        let idx2 = tri[2] as usize;
+        let p0 = triangulation.mesh.positions[idx0].map(f64::from);
+        let p1 = triangulation.mesh.positions[idx1].map(f64::from);
+        let p2 = triangulation.mesh.positions[idx2].map(f64::from);
+        let Some(n_g) = normalize64(cross(sub64(p1, p0), sub64(p2, p0))) else {
+            continue;
+        };
+
+        let uv = triangulation.mesh.corner_uvs[ti];
+        let uv0 = [f64::from(uv[0][0]), f64::from(uv[0][1])];
+        let uv1 = [f64::from(uv[1][0]), f64::from(uv[1][1])];
+        let uv2 = [f64::from(uv[2][0]), f64::from(uv[2][1])];
+
+        let du1 = uv1[0] - uv0[0];
+        let dv1 = uv1[1] - uv0[1];
+        let du2 = uv2[0] - uv0[0];
+        let dv2 = uv2[1] - uv0[1];
+        let denom = du1 * dv2 - dv1 * du2;
+        if denom.abs() <= 1e-14 {
+            continue;
+        }
+        let inv_denom = 1.0 / denom;
+
+        let min_u = uv0[0].min(uv1[0]).min(uv2[0]);
+        let max_u = uv0[0].max(uv1[0]).max(uv2[0]);
+        let min_v = uv0[1].min(uv1[1]).min(uv2[1]);
+        let max_v = uv0[1].max(uv1[1]).max(uv2[1]);
+        if max_u < 0.0 || min_u > 1.0 || max_v < 0.0 || min_v > 1.0 {
+            continue;
+        }
+
+        let res_i = res as i64;
+        let x_min = ((min_u * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
+        let x_max = ((max_u * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
+        let y_min = ((min_v * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
+        let y_max = ((max_v * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
+
+        let ns0 = corner_normals[ti][0].map(f64::from);
+        let ns1 = corner_normals[ti][1].map(f64::from);
+        let ns2 = corner_normals[ti][2].map(f64::from);
+        let tan0 = tangents[ti][0].map(f64::from);
+        let tan1 = tangents[ti][1].map(f64::from);
+        let tan2 = tangents[ti][2].map(f64::from);
+        let (k0, k1, k2) = if options.bake_curvature {
+            (
+                vertex_curvatures[idx0],
+                vertex_curvatures[idx1],
+                vertex_curvatures[idx2],
+            )
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        let (basis_u, basis_v) = orthonormal_basis(n_g);
+
+        for y in y_min..=y_max {
+            let pv = (y as f64 + 0.5) / res_f;
+            let dv = pv - uv0[1];
+            let row = y * res;
+            for x in x_min..=x_max {
+                let texel_idx = row + x;
+                if filled[texel_idx] {
+                    continue;
+                }
+                let pu = (x as f64 + 0.5) / res_f;
+                let du = pu - uv0[0];
+                let w1 = (du * dv2 - dv * du2) * inv_denom;
+                let w2 = (du1 * dv - dv1 * du) * inv_denom;
+                let w0 = 1.0 - w1 - w2;
+                if w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4 {
+                    continue;
+                }
+                let c0 = w0.max(0.0);
+                let c1 = w1.max(0.0);
+                let c2 = w2.max(0.0);
+                let w_sum = c0 + c1 + c2;
+                let (b0, b1, b2) = if w_sum > 0.0 {
+                    (c0 / w_sum, c1 / w_sum, c2 / w_sum)
+                } else {
+                    (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+                };
+
+                filled[texel_idx] = true;
+                rasterized_texels += 1;
+                let off = texel_idx * 3;
+
+                if let (Some(bvh_ref), Some(buf)) = (bvh.as_ref(), ao_buf.as_mut()) {
+                    let pos = [
+                        b0 * p0[0] + b1 * p1[0] + b2 * p2[0],
+                        b0 * p0[1] + b1 * p1[1] + b2 * p2[1],
+                        b0 * p0[2] + b1 * p1[2] + b2 * p2[2],
+                    ];
+                    let origin = add64(pos, scale64(n_g, ray_eps));
+                    let (sin_a, cos_a) = texel_angle(x as u32, y as u32).sin_cos();
+                    let u_rot = [
+                        basis_u[0] * cos_a + basis_v[0] * sin_a,
+                        basis_u[1] * cos_a + basis_v[1] * sin_a,
+                        basis_u[2] * cos_a + basis_v[2] * sin_a,
+                    ];
+                    let v_rot = [
+                        -basis_u[0] * sin_a + basis_v[0] * cos_a,
+                        -basis_u[1] * sin_a + basis_v[1] * cos_a,
+                        -basis_u[2] * sin_a + basis_v[2] * cos_a,
+                    ];
+                    let mut vis_sum = 0.0_f64;
+                    for &[lx, ly, lz] in &hemi_dirs {
+                        let dir = [
+                            u_rot[0] * lx + v_rot[0] * ly + n_g[0] * lz,
+                            u_rot[1] * lx + v_rot[1] * ly + n_g[1] * lz,
+                            u_rot[2] * lx + v_rot[2] * ly + n_g[2] * lz,
+                        ];
+                        if let Some(hit_t) = bvh_ref.closest_hit(origin, dir, 1e-9, ao_radius) {
+                            let atten = (1.0 - hit_t / ao_radius).clamp(0.0, 1.0);
+                            vis_sum += 1.0 - atten;
+                        } else {
+                            vis_sum += 1.0;
+                        }
+                    }
+                    let ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
+                    ao_sum += ao;
+                    let v = float_to_u8(ao);
+                    buf[off] = v;
+                    buf[off + 1] = v;
+                    buf[off + 2] = v;
+                }
+
+                if let Some(buf) = curv_buf.as_mut() {
+                    let k = (b0 * k0 + b1 * k1 + b2 * k2).clamp(-1.0, 1.0);
+                    let v = float_to_u8(0.5 + 0.5 * k);
+                    buf[off] = v;
+                    buf[off + 1] = v;
+                    buf[off + 2] = v;
+                }
+
+                if let Some(buf) = norm_buf.as_mut() {
+                    let n_s = normalize64([
+                        b0 * ns0[0] + b1 * ns1[0] + b2 * ns2[0],
+                        b0 * ns0[1] + b1 * ns1[1] + b2 * ns2[1],
+                        b0 * ns0[2] + b1 * ns1[2] + b2 * ns2[2],
+                    ])
+                    .unwrap_or(n_g);
+                    let t_raw = [
+                        b0 * tan0[0] + b1 * tan1[0] + b2 * tan2[0],
+                        b0 * tan0[1] + b1 * tan1[1] + b2 * tan2[1],
+                        b0 * tan0[2] + b1 * tan1[2] + b2 * tan2[2],
+                    ];
+                    let sign_raw = b0 * tan0[3] + b1 * tan1[3] + b2 * tan2[3];
+                    let sign = if sign_raw < 0.0 { -1.0 } else { 1.0 };
+                    let proj = dot(t_raw, n_g);
+                    let t_orth = [
+                        t_raw[0] - n_g[0] * proj,
+                        t_raw[1] - n_g[1] * proj,
+                        t_raw[2] - n_g[2] * proj,
+                    ];
+                    let t_vec = normalize64(t_orth).unwrap_or(basis_u);
+                    let b_vec = scale64(cross(n_g, t_vec), sign);
+                    let tx = dot(n_s, t_vec);
+                    let ty = dot(n_s, b_vec);
+                    let tz = dot(n_s, n_g).max(0.0);
+                    let ts_n = normalize64([tx, ty, tz]).unwrap_or([0.0, 0.0, 1.0]);
+                    buf[off] = float_to_u8(ts_n[0] * 0.5 + 0.5);
+                    buf[off + 1] = float_to_u8(ts_n[1] * 0.5 + 0.5);
+                    buf[off + 2] = float_to_u8(ts_n[2] * 0.5 + 0.5);
+                }
+            }
+        }
+    }
+
+    dilate_maps(
+        res,
+        options.dilation_px,
+        &mut filled,
+        ao_buf.as_deref_mut(),
+        curv_buf.as_deref_mut(),
+        norm_buf.as_deref_mut(),
+    );
+
+    let ao_png = match ao_buf {
+        Some(buf) => Some(encode_rgb_png(options.resolution, &buf)?),
+        None => None,
+    };
+    let curvature_png = match curv_buf {
+        Some(buf) => Some(encode_rgb_png(options.resolution, &buf)?),
+        None => None,
+    };
+    let normal_png = match norm_buf {
+        Some(buf) => Some(encode_rgb_png(options.resolution, &buf)?),
+        None => None,
+    };
+
+    let coverage = (rasterized_texels as f64 / total_texels as f64) as f32;
+    let mean_ao = if options.bake_ao && rasterized_texels > 0 {
+        (ao_sum / rasterized_texels as f64) as f32
+    } else {
+        1.0
+    };
+
+    Ok(BakedMaps {
+        resolution: options.resolution,
+        ao_png,
+        curvature_png,
+        normal_png,
+        coverage,
+        mean_ao,
+        rasterized_texels,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::export::{
+        AssetBundle, EmbeddedTextures, Material, Options, TextureReference, glb_bundle,
+        glb_with_textures, validate_embedded_textures,
+    };
+    use serde_json::{Value, json};
+
+    fn beveled_pocket_box() -> PolyMesh {
+        let box_mesh = evaluate_reference(
+            &crate::plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box {
+                    size: [4.0, 3.0, 2.0],
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let top = select_normal(&box_mesh, [0.0, 0.0, 1.0], 0.999).unwrap()[0];
+        let inset = evaluate_reference(
+            &crate::plan(
+                &box_mesh,
+                &Operation::Inset {
+                    face: top,
+                    distance: 0.4,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let drilled = evaluate_reference(
+            &crate::plan(
+                &inset,
+                &Operation::Extrude {
+                    faces: vec![top],
+                    offset: [0.0, 0.0, -1.0],
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let edge = *drilled
+            .edges
+            .iter()
+            .find(|(_, e)| {
+                e.vertices.iter().all(|v| {
+                    (drilled.vertices[v][2] - (-1.0)).abs() < 1e-4
+                        && (drilled.vertices[v][1] - (-1.5)).abs() < 1e-4
+                })
+            })
+            .unwrap()
+            .0;
+        let mut beveled = evaluate_reference(
+            &crate::plan(&drilled, &Operation::Bevel { edge, width: 0.2 }).unwrap(),
+        )
+        .unwrap();
+
+        let faces: Vec<FaceId> = beveled.faces.keys().copied().collect();
+        smart_unwrap_and_pack(&mut beveled, &faces, &SmartUvOptions::default()).unwrap();
+        beveled
+    }
+
+    #[test]
+    fn bake_procedural_maps_produces_valid_pngs_and_embeds_in_glb_bundle() {
+        let mesh = beveled_pocket_box();
+        let bake_opts = BakeOptions {
+            resolution: 128,
+            ao_samples: 16,
+            ..BakeOptions::default()
+        };
+        let baked = bake_procedural_maps(&mesh, &bake_opts).unwrap();
+        let baked_again = bake_procedural_maps(&mesh, &bake_opts).unwrap();
+        assert_eq!(baked, baked_again, "baking must be deterministic");
+
+        assert_eq!(baked.resolution, 128);
+        assert!(baked.rasterized_texels > 0);
+        assert!(
+            baked.coverage > 0.2 && baked.coverage <= 1.0,
+            "unexpected coverage: {}",
+            baked.coverage
+        );
+        assert!(
+            baked.mean_ao > 0.15 && baked.mean_ao < 0.99,
+            "unexpected mean_ao: {}",
+            baked.mean_ao
+        );
+
+        let ao_png = baked.ao_png.expect("expected AO PNG");
+        let curvature_png = baked.curvature_png.expect("expected curvature PNG");
+        let normal_png = baked.normal_png.expect("expected normal PNG");
+
+        let mut options = Options::default();
+        options.materials.insert(
+            0,
+            Material {
+                name: Some("baked_crate".into()),
+                base_color: [0.8, 0.8, 0.8, 1.0],
+                metallic: 0.1,
+                roughness: 0.6,
+                base_color_texture: Some(TextureReference {
+                    uri: "curvature.png".into(),
+                    tex_coord: 0,
+                }),
+                normal_texture: Some(TextureReference {
+                    uri: "normal.png".into(),
+                    tex_coord: 0,
+                }),
+                normal_scale: Some(1.0),
+                occlusion_texture: Some(TextureReference {
+                    uri: "ao.png".into(),
+                    tex_coord: 0,
+                }),
+                occlusion_strength: Some(0.85),
+                ..Default::default()
+            },
+        );
+
+        let mut embedded = EmbeddedTextures::new();
+        embedded.insert("ao.png".into(), ao_png);
+        embedded.insert("curvature.png".into(), curvature_png);
+        embedded.insert("normal.png".into(), normal_png);
+
+        validate_embedded_textures(&mesh, &options, &embedded).unwrap();
+
+        let bundle = AssetBundle {
+            asset_name: "baked_crate",
+            lod0: &mesh,
+            lods: &[],
+            colliders: &[],
+        };
+        let bundle_bytes = glb_bundle(&bundle, &options, &embedded).unwrap();
+        let bundle_check = crate::export_checks::check_glb_bytes(&bundle_bytes).unwrap();
+        assert_eq!(bundle_check["ok"], json!(true), "{bundle_check}");
+
+        let json_len = u32::from_le_bytes(bundle_bytes[12..16].try_into().unwrap()) as usize;
+        let doc: Value = serde_json::from_slice(&bundle_bytes[20..20 + json_len]).unwrap();
+        let mat0 = &doc["materials"][0];
+        assert!(mat0["occlusionTexture"]["index"].is_number());
+        assert_eq!(mat0["occlusionTexture"]["texCoord"], json!(0));
+        assert_eq!(mat0["occlusionTexture"]["strength"], json!(0.85_f32));
+        assert!(mat0["normalTexture"]["index"].is_number());
+
+        let single_bytes = glb_with_textures(&mesh, &options, &embedded).unwrap();
+        let single_check = crate::export_checks::check_glb_bytes(&single_bytes).unwrap();
+        assert_eq!(single_check["ok"], json!(true), "{single_check}");
+        let fidelity = crate::export_checks::check_owned_glb_fidelity_with_textures(
+            &single_bytes,
+            &mesh,
+            &options,
+            &embedded,
+        )
+        .unwrap();
+        assert!(fidelity.passed, "{fidelity:?}");
+    }
+
+    #[test]
+    fn bake_options_validation_rejects_invalid_inputs() {
+        let mesh = beveled_pocket_box();
+        assert!(bake_procedural_maps(&PolyMesh::default(), &BakeOptions::default(),).is_err());
+        assert!(
+            bake_procedural_maps(
+                &mesh,
+                &BakeOptions {
+                    resolution: 32,
+                    ..BakeOptions::default()
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            bake_procedural_maps(
+                &mesh,
+                &BakeOptions {
+                    resolution: 2048,
+                    ..BakeOptions::default()
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            bake_procedural_maps(
+                &mesh,
+                &BakeOptions {
+                    ao_samples: 2,
+                    ..BakeOptions::default()
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            bake_procedural_maps(
+                &mesh,
+                &BakeOptions {
+                    ao_samples: 128,
+                    ..BakeOptions::default()
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            bake_procedural_maps(
+                &mesh,
+                &BakeOptions {
+                    dilation_px: 17,
+                    ..BakeOptions::default()
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            bake_procedural_maps(
+                &mesh,
+                &BakeOptions {
+                    ao_radius: Some(0.0),
+                    ..BakeOptions::default()
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            bake_procedural_maps(
+                &mesh,
+                &BakeOptions {
+                    ao_radius: Some(f32::NAN),
+                    ..BakeOptions::default()
+                },
+            )
+            .is_err()
+        );
+    }
+}

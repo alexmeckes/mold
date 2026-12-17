@@ -40,6 +40,7 @@ pub fn validate_embedded_textures(
                 &mat.base_color_texture,
                 &mat.metallic_roughness_texture,
                 &mat.normal_texture,
+                &mat.occlusion_texture,
             ]
         })
         .flatten()

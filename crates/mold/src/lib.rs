@@ -71,21 +71,50 @@ pub use mesh_model::{
     BooleanKind, EdgeId, FaceId, Operation, PolyMesh, ProfileHole as NamedHole, ProfileShape,
     VertexId,
     boolean::CutSide,
+    branch_graph::{
+        self, BranchGraphEdge, BranchGraphNode, BranchGraphNodeKind, BranchGraphParams,
+        BranchGraphStation,
+    },
+    branch_network::{self, BranchNetworkArm, BranchNetworkParams, BranchNetworkStation},
+    building_roof::{self, BuildingRoofParams, RoofFootprint, RoofStyle},
     collision::AutoCollisionMode,
     deform::Deformation,
+    frond::{self, FrondParams, LeafletArrangement},
     game::{
-        SmartUvOptions, SmartUvReport,
+        BakeOptions, BakedMaps, SmartUvOptions, SmartUvReport,
         derived::LodMethod,
-        export::{AlphaMode, Material},
+        export::{AlphaMode, EmbeddedTextures, Material, TextureReference},
     },
+    leaf_blade::{self, LeafBladeParams, LeafStation, LeafTip},
+    plant_rosette::{self, PlantRosetteParams, RosetteBlade},
+    root_flare::{self, RootFlareLobe, RootFlareParams},
+    stair_flights::{self, StairFlightsParams, StairTurn},
+    stairs::{self, StairsParams},
+    terrain_corridor::{self, TerrainCorridorParams},
+    terrain_footprint::{self, TerrainFootprintParams},
+    terrain_grade::{self, TerrainGradeParams},
+    terrain_network::{
+        self, TerrainNetworkJunction, TerrainNetworkNode, TerrainNetworkParams, TerrainRoundedTurn,
+        TerrainSectionKnot,
+    },
+    terrain_strip::{self, TerrainStripParams},
+    wall_path::{self, WallOpening, WallOpeningPosition, WallPathParams},
 };
 
 /// Convenient glob import for everyday Mold modeling and engine asset pipelines.
 pub mod prelude {
     pub use crate::{
-        AlphaMode, AutoCollisionMode, BooleanKind, ColliderMesh, CutSide, Deformation, EdgeId,
-        EngineAsset, EngineMesh, FaceId, LodMethod, Material, Model, MoldError, NamedHole,
-        PbrMaterial, PolyMesh, ProfileShape, Result, SmartUvOptions, SmartUvReport, SubMesh,
-        VertexId,
+        AlphaMode, AutoCollisionMode, BakeOptions, BakedMaps, BooleanKind, BranchGraphEdge,
+        BranchGraphNode, BranchGraphNodeKind, BranchGraphParams, BranchGraphStation,
+        BranchNetworkArm, BranchNetworkParams, BranchNetworkStation, BuildingRoofParams,
+        ColliderMesh, CutSide, Deformation, EdgeId, EmbeddedTextures, EngineAsset, EngineMesh,
+        FaceId, FrondParams, LeafBladeParams, LeafStation, LeafTip, LeafletArrangement, LodMethod,
+        Material, Model, MoldError, NamedHole, PbrMaterial, PlantRosetteParams, PolyMesh,
+        ProfileShape, Result, RoofFootprint, RoofStyle, RootFlareLobe, RootFlareParams,
+        RosetteBlade, SmartUvOptions, SmartUvReport, StairFlightsParams, StairTurn, StairsParams,
+        SubMesh, TerrainCorridorParams, TerrainFootprintParams, TerrainGradeParams,
+        TerrainNetworkJunction, TerrainNetworkNode, TerrainNetworkParams, TerrainRoundedTurn,
+        TerrainSectionKnot, TerrainStripParams, TextureReference, VertexId, WallOpening,
+        WallOpeningPosition, WallPathParams,
     };
 }

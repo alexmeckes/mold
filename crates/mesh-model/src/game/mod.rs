@@ -1,6 +1,8 @@
 //! Bounded game-asset operations. Open surfaces are valid modeling inputs.
 use super::*;
 pub mod assembly_export;
+pub mod bake;
+pub use bake::{BakeOptions, BakedMaps, bake_procedural_maps};
 mod build;
 mod heightfield;
 pub use heightfield::HeightfieldDiagonal;

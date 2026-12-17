@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""16-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""17-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
-Exercises CAD, mechanical, organic, game-asset (PBR/UV/LOD/collision/GLB), parallel
-variant trade-study, multi-part assembly, f64 precision bridge, high-density spatial
-query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
+Exercises CAD, mechanical, organic, game-asset (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB),
+world-building (architecture/foliage/terrain), parallel variant trade-study, multi-part assembly,
+f64 precision bridge, high-density spatial query, and deduplicated binary checkpoint workflows
+through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import argparse
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
+import struct
 import sys
 import tempfile
 import time
@@ -44,10 +46,18 @@ class BenchmarkResult:
 class BenchSession:
     """Instrumented wrapper around ``McpClient`` that counts tool calls and checks tool availability."""
 
-    def __init__(self, client: McpClient, *, work_dir: Path, preview_dir: Path | None) -> None:
+    def __init__(
+        self,
+        client: McpClient,
+        *,
+        work_dir: Path,
+        preview_dir: Path | None,
+        binary: str = "",
+    ) -> None:
         self.client = client
         self.work_dir = work_dir
         self.preview_dir = preview_dir
+        self.binary = binary
         self.tool_calls = 0
         self.tools: dict[str, dict[str, Any]] = {
             t["name"]: t for t in client.list_tools() if isinstance(t, dict) and "name" in t
@@ -121,7 +131,7 @@ def _supports_variant_steps(sess: BenchSession) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 16 End-to-End Agent Modeling Workflows
+# 17 End-to-End Agent Modeling Workflows
 # ---------------------------------------------------------------------------
 
 
@@ -1078,6 +1088,176 @@ def bench_game_prop_pbr_uv_lod_collision_glb(sess: BenchSession) -> tuple[str, d
     }
 
 
+def bench_world_kit_and_baked_pbr_asset(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """17. Beveled auto-smoothed prop with baked PBR maps + LODs + collider + embedded GLB, plus roof & terrain."""
+    sess.call(
+        "sketch_extrude",
+        {
+            "outer": {
+                "kind": "rounded_rectangle",
+                "size": [1.6, 1.2],
+                "radius": 0.2,
+                "segments": 6,
+            },
+            "height": 1.0,
+            "output_prefix": "prop",
+        },
+    )
+    sess.call(
+        "bevel_edges",
+        {
+            "target": "$prop.edges.top_outer",
+            "width": 0.06,
+            "segments": 1,
+            "output_prefix": "top_bevel",
+        },
+    )
+    sess.call(
+        "boolean_op",
+        {
+            "operation": "difference",
+            "tool": {
+                "kind": "box",
+                "size": [0.8, 0.5, 0.2],
+                "center": [0.0, 0.0, 1.0],
+            },
+            "output_prefix": "top_pocket",
+        },
+    )
+    smooth = sess.call("set_auto_smooth", {"angle_deg": 35.0})["data"]
+    assert int(smooth.get("smooth_faces", 0)) > 0, f"expected smooth_faces > 0: {smooth}"
+    assert int(smooth.get("sharp_edges", 0)) > 0, f"expected sharp_edges > 0: {smooth}"
+    assert int(smooth.get("soft_edges", 0)) > 0, f"expected soft_edges > 0: {smooth}"
+
+    sess.call(
+        "assign_material",
+        {
+            "name": "painted_metal",
+            "target": "all",
+            "base_color": [0.3, 0.35, 0.4, 1.0],
+            "metallic": 0.8,
+            "roughness": 0.35,
+        },
+    )
+    uv = sess.call(
+        "unwrap_and_pack_uvs",
+        {
+            "mode": "smart",
+            "angle_limit_deg": 45.0,
+            "margin": 0.02,
+        },
+    )["data"]
+    uv_report = uv.get("uv_report") or {}
+    assert int(uv_report.get("overlap_count", -1)) == 0, f"expected 0 UV overlaps: {uv}"
+
+    bake_dir = sess.work_dir / "baked_maps"
+    bake_dir.mkdir(parents=True, exist_ok=True)
+    baked = sess.call(
+        "bake_pbr_maps",
+        {
+            "resolution": 128,
+            "ao_samples": 8,
+            "output_dir": str(bake_dir),
+        },
+    )["data"]
+    coverage = float(baked.get("coverage", 0.0))
+    mean_ao = float(baked.get("mean_ao", 0.0))
+    assert coverage > 0.2, f"expected baked coverage > 0.2, got {coverage}: {baked}"
+    assert 0.1 < mean_ao < 1.0, f"expected 0.1 < mean_ao < 1.0, got {mean_ao}: {baked}"
+    maps = baked.get("maps") or {}
+    assert int(maps.get("ao_bytes", 0)) > 100, f"expected ao_bytes > 100: {baked}"
+    assert int(maps.get("curvature_bytes", 0)) > 100, f"expected curvature_bytes > 100: {baked}"
+    assert int(maps.get("normal_bytes", 0)) > 100, f"expected normal_bytes > 100: {baked}"
+
+    lods_resp = sess.call("generate_lods", {"ratios": [0.6, 0.35], "method": "qem"})["data"]
+    assert len(lods_resp.get("lods") or []) == 2, f"expected 2 generated LODs: {lods_resp}"
+
+    hull = sess.call(
+        "build_collision_hull",
+        {"mode": "convex_hull", "name_prefix": "baked_prop"},
+    )["data"]
+    assert int(hull.get("collider_count", 0)) == 1, f"expected 1 convex collider: {hull}"
+
+    glb_path = sess.work_dir / "baked_prop.glb"
+    exported = sess.call(
+        "export_mesh",
+        {
+            "action": "export_glb",
+            "path": str(glb_path),
+            "asset_name": "baked_prop",
+            "include_lods": True,
+            "include_colliders": True,
+        },
+    )["data"]
+    assert exported.get("bundled") is True, f"expected bundled=True: {exported}"
+    glb_data = glb_path.read_bytes()
+    assert len(glb_data) >= 20 and glb_data[:4] == b"glTF", "invalid GLB header"
+    json_len = struct.unpack_from("<I", glb_data, 12)[0]
+    assert glb_data[16:20] == b"JSON", "expected JSON chunk in GLB"
+    gltf = json.loads(glb_data[20 : 20 + json_len].decode("utf-8"))
+    images = gltf.get("images") or []
+    textures = gltf.get("textures") or []
+    materials = gltf.get("materials") or []
+    assert len(images) >= 2, f"expected >=2 embedded GLB images, got {len(images)}"
+    assert len(textures) >= 2, f"expected >=2 embedded GLB textures, got {len(textures)}"
+    assert materials and isinstance((materials[0].get("occlusionTexture") or {}).get("index"), int), (
+        f"expected embedded occlusionTexture on materials[0]: {materials}"
+    )
+    assert isinstance((materials[0].get("normalTexture") or {}).get("index"), int), (
+        f"expected embedded normalTexture on materials[0]: {materials}"
+    )
+
+    # Verify world-building verbs in clean sessions: build_architecture(roof) & build_terrain(heightfield).
+    with McpClient(binary=sess.binary, reference=True, timeout=60.0) as arch_client:
+        arch_sess = BenchSession(
+            arch_client,
+            work_dir=sess.work_dir,
+            preview_dir=None,
+            binary=sess.binary,
+        )
+        arch_sess.call("build_architecture", {"kind": "roof", "style": "gable", "output_prefix": "roof"})
+        roof_status = arch_sess.call("inspect_scene", {"view": "status"})["data"]
+        _, _, roof_faces = _extract_mesh_counts(roof_status)
+        assert roof_faces > 0, f"expected roof faces > 0: {roof_status}"
+        sess.tool_calls += arch_sess.tool_calls
+
+    with McpClient(binary=sess.binary, reference=True, timeout=60.0) as terrain_client:
+        terrain_sess = BenchSession(
+            terrain_client,
+            work_dir=sess.work_dir,
+            preview_dir=None,
+            binary=sess.binary,
+        )
+        terrain_sess.call(
+            "build_terrain",
+            {
+                "kind": "heightfield",
+                "preset": "rolling_hills",
+                "size": [12.0, 12.0],
+                "divisions": [8, 8],
+                "output_prefix": "terrain",
+            },
+        )
+        terrain_status = terrain_sess.call("inspect_scene", {"view": "status"})["data"]
+        _, _, terrain_faces = _extract_mesh_counts(terrain_status)
+        assert terrain_faces > 0, f"expected terrain faces > 0: {terrain_status}"
+        sess.tool_calls += terrain_sess.tool_calls
+
+    metrics = (
+        f"AO={mean_ao:.3f} cov={coverage:.2f} imgs={len(images)} "
+        f"GLB={len(glb_data)}B roofF={roof_faces} terrainF={terrain_faces}"
+    )
+    return metrics, {
+        "mean_ao": round(mean_ao, 4),
+        "coverage": round(coverage, 4),
+        "embedded_images": len(images),
+        "embedded_textures": len(textures),
+        "glb_bytes": len(glb_data),
+        "roof_faces": roof_faces,
+        "terrain_faces": terrain_faces,
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -1095,6 +1275,7 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("shelled_enclosure_cutaway", bench_shelled_enclosure_cutaway),
     ("angled_plane_cut_section", bench_angled_plane_cut_section),
     ("game_prop_pbr_uv_lod_collision_glb", bench_game_prop_pbr_uv_lod_collision_glb),
+    ("world_kit_and_baked_pbr_asset", bench_world_kit_and_baked_pbr_asset),
 ]
 
 
@@ -1113,7 +1294,12 @@ def run_single(
         sess: BenchSession | None = None
         try:
             with McpClient(binary=binary, reference=True, timeout=60.0) as client:
-                sess = BenchSession(client, work_dir=work_dir, preview_dir=preview_dir)
+                sess = BenchSession(
+                    client,
+                    work_dir=work_dir,
+                    preview_dir=preview_dir,
+                    binary=binary,
+                )
                 advertised_tools = len(sess.tools)
                 metrics, details = fn(sess)
                 elapsed_ms = (time.perf_counter() - started) * 1000.0
@@ -1182,7 +1368,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 16-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 17-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

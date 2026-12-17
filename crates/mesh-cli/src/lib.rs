@@ -177,6 +177,7 @@ struct Session {
     pub(crate) material_names: BTreeMap<String, u32>,
     pub(crate) lods: Vec<SessionLod>,
     pub(crate) colliders: Vec<SessionCollider>,
+    pub(crate) embedded_textures: BTreeMap<String, Vec<u8>>,
 }
 impl Session {
     fn new(reference: bool) -> Result<Self> {
@@ -202,6 +203,7 @@ impl Session {
             material_names: BTreeMap::new(),
             lods: Vec::new(),
             colliders: Vec::new(),
+            embedded_textures: BTreeMap::new(),
         })
     }
     pub(crate) fn reset_game_asset_state(&mut self) {
@@ -209,6 +211,7 @@ impl Session {
         self.material_names.clear();
         self.lods.clear();
         self.colliders.clear();
+        self.embedded_textures.clear();
     }
     fn session_mode(&self) -> &'static str {
         if self.asset.is_some() {

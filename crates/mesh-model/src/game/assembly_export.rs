@@ -76,8 +76,10 @@ fn glb_validated(
                     offset(info, "index", texture_base);
                 }
             }
-            if let Some(info) = m.get_mut("normalTexture") {
-                offset(info, "index", texture_base);
+            for key in ["normalTexture", "occlusionTexture"] {
+                if let Some(info) = m.get_mut(key) {
+                    offset(info, "index", texture_base);
+                }
             }
             materials.push(m);
         }

@@ -221,3 +221,289 @@ fn smooth_corner_normals(
     }
     out
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AutoSmoothPlan {
+    pub smooth_faces: Vec<FaceId>,
+    pub sharp_edges: Vec<EdgeId>,
+    pub soft_edges: Vec<EdgeId>,
+}
+
+/// Classify edges touching `faces` into sharp vs. soft creases based on face
+/// dihedral angle (`angle_degrees`), material boundaries, and non-manifold or
+/// boundary incidence.
+pub fn auto_smooth_edges(
+    mesh: &PolyMesh,
+    faces: &[FaceId],
+    angle_degrees: f32,
+) -> Result<AutoSmoothPlan, ModelError> {
+    if !angle_degrees.is_finite() || !(0.0..=180.0).contains(&angle_degrees) {
+        return Err(invalid(
+            "auto-smooth angle_degrees must be finite and in 0..=180",
+        ));
+    }
+    if faces.is_empty() {
+        return Err(invalid("auto-smooth requires at least one face"));
+    }
+    let mut smooth_set = BTreeSet::new();
+    for &fid in faces {
+        if !mesh.faces.contains_key(&fid) {
+            return Err(invalid("unknown face id in auto_smooth_edges"));
+        }
+        smooth_set.insert(fid);
+    }
+    let smooth_faces: Vec<FaceId> = smooth_set.iter().copied().collect();
+
+    let mut face_normals = BTreeMap::<FaceId, [f64; 3]>::new();
+    let mut edge_faces = BTreeMap::<[VertexId; 2], Vec<FaceId>>::new();
+    for (&fid, face) in &mesh.faces {
+        let mut n = [0.0_f64; 3];
+        for tri in face_triangles(mesh, face)? {
+            let a = mesh
+                .vertices
+                .get(&face.vertices[tri[0]])
+                .copied()
+                .ok_or_else(|| invalid("missing face vertex"))?;
+            let b = mesh
+                .vertices
+                .get(&face.vertices[tri[1]])
+                .copied()
+                .ok_or_else(|| invalid("missing face vertex"))?;
+            let c = mesh
+                .vertices
+                .get(&face.vertices[tri[2]])
+                .copied()
+                .ok_or_else(|| invalid("missing face vertex"))?;
+            let cr = cross(sub(b, a), sub(c, a));
+            n[0] += cr[0];
+            n[1] += cr[1];
+            n[2] += cr[2];
+        }
+        let len = dot(n, n).sqrt();
+        if !len.is_finite() || len <= 1e-20 {
+            return Err(invalid("degenerate face normal in auto_smooth_edges"));
+        }
+        face_normals.insert(fid, n.map(|x| x / len));
+        face.for_each_boundary_edge(|pair| {
+            edge_faces.entry(key(pair)).or_default().push(fid);
+        })?;
+    }
+
+    let cos_threshold = f64::from(angle_degrees).to_radians().cos();
+    let mut sharp_edges = Vec::new();
+    let mut soft_edges = Vec::new();
+    for (&eid, edge) in &mesh.edges {
+        let Some(incident) = edge_faces.get(&key(edge.vertices)) else {
+            continue;
+        };
+        if !incident.iter().any(|fid| smooth_set.contains(fid)) {
+            continue;
+        }
+        let is_sharp = if incident.len() != 2 {
+            true
+        } else {
+            let f0 = incident[0];
+            let f1 = incident[1];
+            mesh.faces[&f0].material != mesh.faces[&f1].material
+                || dot(face_normals[&f0], face_normals[&f1]).clamp(-1.0, 1.0) < cos_threshold
+        };
+        if is_sharp {
+            sharp_edges.push(eid);
+        } else {
+            soft_edges.push(eid);
+        }
+    }
+
+    Ok(AutoSmoothPlan {
+        smooth_faces,
+        sharp_edges,
+        soft_edges,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn unit_face_normal(mesh: &PolyMesh, fid: FaceId) -> [f64; 3] {
+        let face = &mesh.faces[&fid];
+        let mut n = [0.0_f64; 3];
+        for tri in face_triangles(mesh, face).unwrap() {
+            let a = mesh.vertices[&face.vertices[tri[0]]];
+            let b = mesh.vertices[&face.vertices[tri[1]]];
+            let c = mesh.vertices[&face.vertices[tri[2]]];
+            let cr = cross(sub(b, a), sub(c, a));
+            n[0] += cr[0];
+            n[1] += cr[1];
+            n[2] += cr[2];
+        }
+        let len = dot(n, n).sqrt();
+        n.map(|x| x / len)
+    }
+
+    #[test]
+    fn auto_smooth_beveled_box_splits_90_deg_and_smooths_arcs() {
+        let box_mesh = evaluate_reference(
+            &crate::plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box {
+                    size: [2.0, 2.0, 2.0],
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let vertical_edges: Vec<EdgeId> = box_mesh
+            .edges
+            .iter()
+            .filter(|(_, e)| {
+                let a = box_mesh.vertices[&e.vertices[0]];
+                let b = box_mesh.vertices[&e.vertices[1]];
+                (a[0] - b[0]).abs() < 1e-4
+                    && (a[1] - b[1]).abs() < 1e-4
+                    && (a[2] - b[2]).abs() > 0.5
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        assert_eq!(vertical_edges.len(), 4);
+
+        let mut mesh = evaluate_reference(
+            &crate::game::plan(
+                &box_mesh,
+                &crate::game::GameOperation::PrismaticFillet {
+                    edges: vertical_edges,
+                    width: 0.3,
+                    segments: 4,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+
+        let all_faces: Vec<FaceId> = mesh.faces.keys().copied().collect();
+        let plan = auto_smooth_edges(&mesh, &all_faces, 35.0).unwrap();
+
+        assert_eq!(plan.smooth_faces, all_faces);
+        assert!(
+            !plan.soft_edges.is_empty(),
+            "expected rounded-arc edges to be soft"
+        );
+        assert!(
+            !plan.sharp_edges.is_empty(),
+            "expected 90-degree cap edges to be sharp"
+        );
+        assert_eq!(
+            plan.soft_edges.len() + plan.sharp_edges.len(),
+            mesh.edges.len()
+        );
+
+        // Every soft edge must be vertical (rounded arc) and every sharp edge horizontal (90 deg).
+        for &eid in &plan.soft_edges {
+            let e = &mesh.edges[&eid];
+            let a = mesh.vertices[&e.vertices[0]];
+            let b = mesh.vertices[&e.vertices[1]];
+            assert!(
+                (a[2] - b[2]).abs() > 0.5,
+                "soft edge should lie along a vertical rounded arc: {a:?}..{b:?}"
+            );
+        }
+        for &eid in &plan.sharp_edges {
+            let e = &mesh.edges[&eid];
+            let a = mesh.vertices[&e.vertices[0]];
+            let b = mesh.vertices[&e.vertices[1]];
+            assert!(
+                (a[2] - b[2]).abs() < 1e-4,
+                "sharp edge should lie along a 90-degree cap rim: {a:?}..{b:?}"
+            );
+        }
+
+        // Apply the AutoSmoothPlan to the mesh.
+        for &fid in &plan.smooth_faces {
+            mesh.faces.get_mut(&fid).unwrap().shading = FaceShading::Smooth;
+        }
+        for &eid in &plan.sharp_edges {
+            mesh.edges.get_mut(&eid).unwrap().crease = 1.0;
+        }
+        for &eid in &plan.soft_edges {
+            mesh.edges.get_mut(&eid).unwrap().crease = 0.0;
+        }
+
+        let (normals, face_tris) = corner_normals_with_face_triangles(&mesh).unwrap();
+        let mut corner_normal_map = BTreeMap::<(FaceId, VertexId), [f32; 3]>::new();
+        for (tri_normals, &(fid, tri)) in normals.iter().zip(&face_tris) {
+            let face = &mesh.faces[&fid];
+            for (k, &corner) in tri.iter().enumerate() {
+                corner_normal_map.insert((fid, face.vertices[corner]), tri_normals[k]);
+            }
+        }
+
+        let mut edge_faces = BTreeMap::<[VertexId; 2], Vec<FaceId>>::new();
+        for (&fid, face) in &mesh.faces {
+            face.for_each_boundary_edge(|pair| {
+                edge_faces.entry(key(pair)).or_default().push(fid);
+            })
+            .unwrap();
+        }
+
+        // Across soft rounded-arc edges, adjacent faces share averaged smooth normals
+        // that differ from each face's own flat normal.
+        let mut checked_soft = 0usize;
+        let mut interior_arc_averaged = 0usize;
+        for &eid in &plan.soft_edges {
+            let e = &mesh.edges[&eid];
+            let inc = &edge_faces[&key(e.vertices)];
+            assert_eq!(inc.len(), 2);
+            let (f0, f1) = (inc[0], inc[1]);
+            let flat0 = unit_face_normal(&mesh, f0);
+            let flat1 = unit_face_normal(&mesh, f1);
+            for &vid in &e.vertices {
+                let n0 = corner_normal_map[&(f0, vid)];
+                let n1 = corner_normal_map[&(f1, vid)];
+                let same_dot = dot(n0.map(f64::from), n1.map(f64::from));
+                assert!(
+                    same_dot > 0.9999,
+                    "soft arc edge must yield matching averaged normals, got dot={same_dot}"
+                );
+                let d0 = dot(n0.map(f64::from), flat0);
+                let d1 = dot(n1.map(f64::from), flat1);
+                assert!(
+                    d0.min(d1) < 0.995,
+                    "averaged arc normal must deviate from flat face normals, got d0={d0}, d1={d1}"
+                );
+                if d0 < 0.995 && d1 < 0.995 {
+                    interior_arc_averaged += 1;
+                }
+                checked_soft += 1;
+            }
+        }
+        assert!(checked_soft > 0);
+        assert!(interior_arc_averaged > 0);
+
+        // Across 90-degree sharp edges, cap and side/arc normals stay split (orthogonal).
+        let mut checked_sharp = 0usize;
+        for &eid in &plan.sharp_edges {
+            let e = &mesh.edges[&eid];
+            let inc = &edge_faces[&key(e.vertices)];
+            assert_eq!(inc.len(), 2);
+            let (f0, f1) = (inc[0], inc[1]);
+            for &vid in &e.vertices {
+                let n0 = corner_normal_map[&(f0, vid)];
+                let n1 = corner_normal_map[&(f1, vid)];
+                let split_dot = dot(n0.map(f64::from), n1.map(f64::from)).abs();
+                assert!(
+                    split_dot < 1e-3,
+                    "90-degree sharp edge must split normals, got |dot|={split_dot}"
+                );
+                checked_sharp += 1;
+            }
+        }
+        assert!(checked_sharp > 0);
+
+        // Input validation guards.
+        assert!(auto_smooth_edges(&mesh, &[], 35.0).is_err());
+        assert!(auto_smooth_edges(&mesh, &[FaceId(999_999)], 35.0).is_err());
+        assert!(auto_smooth_edges(&mesh, &all_faces, -1.0).is_err());
+        assert!(auto_smooth_edges(&mesh, &all_faces, 181.0).is_err());
+        assert!(auto_smooth_edges(&mesh, &all_faces, f32::NAN).is_err());
+    }
+}

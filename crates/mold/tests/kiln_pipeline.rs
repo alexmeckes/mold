@@ -338,3 +338,290 @@ fn primitives_transforms_deforms_revolve_and_plane_cut() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn auto_smooth_and_baked_pbr_maps_embed_in_glb_bundle() -> Result<()> {
+    const PNG_MAGIC: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+
+    let top_recess = Model::box_solid([1.2, 0.8, 0.4])?.translate([0.0, 0.0, 1.25])?;
+
+    let crate_model = Model::sketch_extrude(
+        ProfileShape::RoundedRectangle {
+            center: [0.0, 0.0],
+            size: [2.0, 1.6],
+            radius: 0.2,
+            segments: 4,
+        },
+        vec![],
+        1.2,
+    )?
+    .chamfer_outer_caps(0.1)?
+    .boolean_diff(&top_recess)?
+    .auto_smooth(35.0)?
+    .assign_material_all(
+        "hull_armor",
+        PbrMaterial::new("hull_armor", [0.22, 0.26, 0.30, 1.0])
+            .metallic(0.85)
+            .roughness(0.35)
+            .occlusion_strength(0.9),
+    )?
+    .smart_uv_unwrap(SmartUvOptions::default())?
+    .bake_pbr_maps(BakeOptions {
+        resolution: 128,
+        ao_samples: 8,
+        ..Default::default()
+    })?
+    .generate_lods(&[0.5, 0.25], LodMethod::Qem)?
+    .fit_collision(AutoCollisionMode::ConvexHull, 1, 32, "baked_crate")?;
+
+    assert_eq!(crate_model.self_intersections()?, 0);
+    assert!(
+        crate_model
+            .mesh()
+            .faces
+            .values()
+            .any(|f| f.shading == mesh_model::FaceShading::Smooth),
+        "auto_smooth must mark smooth faces"
+    );
+    assert!(
+        crate_model.mesh().edges.values().any(|e| e.crease >= 1.0),
+        "auto_smooth must crease sharp edges above the angle threshold"
+    );
+
+    let baked = crate_model
+        .baked_maps()
+        .expect("bake_pbr_maps should store baked maps on Model");
+    assert_eq!(baked.resolution, 128);
+    assert!(baked.rasterized_texels > 0);
+    assert!(baked.coverage > 0.0 && baked.coverage <= 1.0);
+    assert!(baked.mean_ao > 0.0 && baked.mean_ao <= 1.0);
+
+    let ao_png = baked.ao_png.as_ref().expect("baked AO PNG must be present");
+    let normal_png = baked
+        .normal_png
+        .as_ref()
+        .expect("baked normal PNG must be present");
+    assert!(ao_png.starts_with(PNG_MAGIC), "AO output must be valid PNG");
+    assert!(
+        normal_png.starts_with(PNG_MAGIC),
+        "normal output must be valid PNG"
+    );
+    if let Some(ref curvature_png) = baked.curvature_png {
+        assert!(
+            curvature_png.starts_with(PNG_MAGIC),
+            "curvature output must be valid PNG"
+        );
+    }
+
+    let asset = crate_model.to_engine_asset("baked_crate")?;
+    assert!(asset.baked_maps.is_some());
+    assert!(asset.embedded_textures.contains_key("baked_ao.png"));
+    assert!(asset.embedded_textures.contains_key("baked_normal.png"));
+    assert_valid_engine_mesh(&asset.lod0, asset.materials.len());
+    for lod in &asset.lods {
+        assert_valid_engine_mesh(lod, asset.materials.len());
+    }
+
+    let glb_bytes = asset.to_glb_bytes()?;
+    assert_eq!(&glb_bytes[0..4], b"glTF");
+    let check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
+        .expect("check_glb_bytes must succeed on baked GLB bundle");
+    assert_eq!(check["ok"], serde_json::json!(true), "{check}");
+    assert_eq!(crate_model.to_glb_bytes("baked_crate")?, glb_bytes);
+
+    let json_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value =
+        serde_json::from_slice(&glb_bytes[20..20 + json_len]).expect("GLB JSON chunk must parse");
+    let images = doc["images"]
+        .as_array()
+        .expect("GLB must embed baked images");
+    let textures = doc["textures"]
+        .as_array()
+        .expect("GLB must define baked textures");
+    assert_eq!(images.len(), 2, "expected AO + normal images: {doc}");
+    assert_eq!(textures.len(), 2, "expected AO + normal textures: {doc}");
+
+    let mat0 = &doc["materials"][0];
+    assert!(
+        mat0.get("occlusionTexture").is_some(),
+        "materials[0] missing occlusionTexture: {mat0}"
+    );
+    assert!(
+        mat0.get("normalTexture").is_some(),
+        "materials[0] missing normalTexture: {mat0}"
+    );
+    assert!(mat0["occlusionTexture"]["index"].is_number());
+    assert!(mat0["normalTexture"]["index"].is_number());
+
+    Ok(())
+}
+
+#[test]
+fn world_building_architecture_foliage_and_terrain() -> Result<()> {
+    let wall = Model::wall_path(WallPathParams {
+        nodes: vec![[0.0, 0.0], [8.0, 0.0]],
+        segments: vec![[0, 1]],
+        thickness: 0.5,
+        base_elevation: 0.0,
+        top_elevation: 3.0,
+        openings: vec![
+            WallOpening {
+                segment: 0,
+                position: WallOpeningPosition::Distance { value: 2.0 },
+                width: 1.0,
+                sill: 0.0,
+                height: 2.0,
+            },
+            WallOpening {
+                segment: 0,
+                position: WallOpeningPosition::Fraction { value: 0.75 },
+                width: 2.0,
+                sill: 1.0,
+                height: 1.0,
+            },
+        ],
+        material: 0,
+    })?;
+
+    let stairs = Model::stairs(StairsParams {
+        origin: [0.0, 0.0],
+        direction: [1.0, 0.0],
+        start_elevation: 0.0,
+        end_elevation: 2.0,
+        width: 1.5,
+        riser_count: 10,
+        tread_depth: 0.3,
+        bottom_elevation: -0.25,
+        start_landing: 0.8,
+        end_landing: 0.8,
+        material: 0,
+    })?;
+
+    let roof = Model::building_roof(BuildingRoofParams {
+        footprint: RoofFootprint::Rectangle {
+            min: [0.0, 0.0],
+            size: [8.0, 6.0],
+        },
+        style: RoofStyle::Gable,
+        eave_height: 3.0,
+        pitch: 0.5,
+        thickness: 0.25,
+        overhang: 0.4,
+        material: 0,
+    })?;
+
+    let make_arm = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| BranchNetworkArm {
+        stations: vec![
+            BranchNetworkStation {
+                center: a,
+                radius: 0.25,
+            },
+            BranchNetworkStation {
+                center: b,
+                radius: 0.2,
+            },
+            BranchNetworkStation {
+                center: c,
+                radius: 0.1,
+            },
+        ],
+    };
+    let branch = Model::branch_network(BranchNetworkParams {
+        junction: [0.0, 0.0, 3.0],
+        junction_radius: 0.25,
+        collar_segments: 3,
+        radial_segments: 8,
+        arms: [
+            make_arm([0.0, 2.0], [0.0, 1.0], [0.15, 0.25]),
+            make_arm([1.0, 4.0], [2.0, 5.0], [2.7, 6.2]),
+            make_arm([-1.0, 4.0], [-2.0, 5.0], [-2.7, 6.0]),
+        ],
+        material: 0,
+    })?;
+
+    let rosette = Model::plant_rosette(PlantRosetteParams {
+        origin: [0.0; 3],
+        base_radius: 0.08,
+        segments: 6,
+        blades: (0..3)
+            .map(|i| RosetteBlade {
+                angle: std::f64::consts::TAU * i as f64 / 3.0,
+                spread: 0.15,
+                lean: 0.35,
+                height: 0.7,
+                curl: 0.05,
+                width: 0.12,
+                camber: 0.015,
+                twist: 0.1,
+            })
+            .collect(),
+        material: 0,
+    })?;
+
+    let flare = Model::root_flare(RootFlareParams {
+        origin: [0.0, 0.0, 0.0],
+        height: 1.5,
+        trunk_radius: 0.35,
+        base_radius: 0.5,
+        rotation: 0.0,
+        radial_segments: 16,
+        height_segments: 4,
+        lobes: (0..4)
+            .map(|i| RootFlareLobe {
+                angle: std::f64::consts::FRAC_PI_2 * i as f64,
+                reach: 0.35,
+                angular_width: 0.6,
+            })
+            .collect(),
+        cap_top: true,
+        material: 0,
+    })?;
+
+    let terrain = Model::heightfield([8.0, 8.0], [2, 2], vec![0.0; 9], Some(-1.0))?
+        .terrain_grade(TerrainGradeParams {
+            footprint: vec![[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]],
+            transition: vec![[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]],
+            plane: [0.25, 0.0, 0.0],
+            max_displacement: 1.0,
+        })?
+        .terrain_strip(TerrainStripParams {
+            path: vec![[-2.5, 0.0], [2.5, 0.0]],
+            width: 0.8,
+            thickness: Some(0.15),
+            vertical_offset: 0.3,
+            miter_limit: 4.0,
+        })?;
+
+    for (label, model) in [
+        ("wall_path", &wall),
+        ("stairs", &stairs),
+        ("building_roof", &roof),
+        ("branch_network", &branch),
+        ("plant_rosette", &rosette),
+        ("root_flare", &flare),
+        ("terrain_graded_strip", &terrain),
+    ] {
+        assert!(
+            model.triangle_count()? > 0,
+            "{label} must produce non-empty triangles"
+        );
+        assert!(model.bounds().is_some(), "{label} must have finite bounds");
+        assert_eq!(
+            model.self_intersections()?,
+            0,
+            "{label} must have zero self-intersections"
+        );
+
+        let obj = model.to_obj_string()?;
+        assert!(obj.contains("v "), "{label}: OBJ missing vertices");
+        assert!(obj.contains("f "), "{label}: OBJ missing faces");
+
+        let glb = model.to_glb_bytes(label)?;
+        assert_eq!(&glb[0..4], b"glTF", "{label}: invalid GLB header");
+        let check = mesh_model::export_checks::check_glb_bytes(&glb)
+            .expect("GLB check must parse generated world-building bundle");
+        assert_eq!(check["ok"], serde_json::json!(true), "{label}: {check}");
+    }
+
+    Ok(())
+}
