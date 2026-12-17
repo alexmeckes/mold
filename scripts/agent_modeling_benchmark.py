@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""18-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""19-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), world-building (architecture/foliage/terrain),
-parallel variant trade-study, multi-part assembly, f64 precision bridge, high-density spatial
-query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
+parallel variant trade-study, multi-part assembly & clearance auditing, binary/ASCII STL & 3MF
+export, f64 precision bridge, high-density spatial query, and deduplicated binary checkpoint
+workflows through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ import sys
 import tempfile
 import time
 from typing import Any, Callable
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SDK_DIR = ROOT / "sdk" / "python"
@@ -131,7 +133,7 @@ def _supports_variant_steps(sess: BenchSession) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 18 End-to-End Agent Modeling Workflows
+# 19 End-to-End Agent Modeling Workflows
 # ---------------------------------------------------------------------------
 
 
@@ -1402,6 +1404,137 @@ def bench_sculpted_rock_and_high_to_low_bake(sess: BenchSession) -> tuple[str, d
     }
 
 
+def bench_multiparts_assembly_clearance_stl_3mf(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """19. Beveled base -> subdivide_or_smooth + STL/3MF/GEOMBIN1 -> assemble_parts (3 instances, mate_above, clearance, GLB+3MF)."""
+    sess.call("build_primitive", {"kind": "box", "size": [40.0, 40.0, 6.0], "output_prefix": "base"})
+    sess.call(
+        "bevel_edges",
+        {
+            "target": "all",
+            "width": 0.8,
+            "segments": 1,
+            "output_prefix": "base_chamfer",
+        },
+    )
+    sess.call(
+        "subdivide_or_smooth",
+        {
+            "levels": 1,
+            "target": "all",
+            "output_prefix": "base_smooth",
+        },
+    )
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix.get("intersections", [])) == 0, f"expected 0 self-intersections on beveled base: {ix}"
+
+    stl_path = sess.work_dir / "base_smooth.stl"
+    sess.call("export_mesh", {"action": "export_stl", "path": str(stl_path)})
+    stl_data = stl_path.read_bytes()
+    assert len(stl_data) >= 84, f"binary STL too short ({len(stl_data)} bytes)"
+    stl_tris = struct.unpack_from("<I", stl_data, 80)[0]
+    assert stl_tris > 0, f"expected positive binary STL triangle count, got {stl_tris}"
+    expected_stl_bytes = 84 + 50 * stl_tris
+    assert len(stl_data) == expected_stl_bytes, (
+        f"binary STL byte length {len(stl_data)} != 84 + 50 * {stl_tris} ({expected_stl_bytes})"
+    )
+
+    part_3mf_path = sess.work_dir / "base_smooth.3mf"
+    sess.call(
+        "export_mesh",
+        {"action": "export_3mf", "path": str(part_3mf_path), "unit": "millimeter"},
+    )
+    assert zipfile.is_zipfile(part_3mf_path), "single-part 3MF is not a valid ZIP archive"
+    with zipfile.ZipFile(part_3mf_path, "r") as zf:
+        part_names = set(zf.namelist())
+        assert "[Content_Types].xml" in part_names and "3D/3dmodel.model" in part_names, (
+            f"single-part 3MF missing required OPC entries: {sorted(part_names)}"
+        )
+        part_xml = zf.read("3D/3dmodel.model").decode("utf-8")
+        assert 'unit="millimeter"' in part_xml, "single-part 3MF missing millimeter unit"
+        assert part_xml.count("<object ") == 1, (
+            f"expected 1 object in single-part 3MF, got {part_xml.count('<object ')}"
+        )
+
+    base_gbin = sess.work_dir / "base_smooth.gbin"
+    saved_bin = sess.call("export_mesh", {"action": "save_binary", "path": str(base_gbin)})["data"]
+    assert saved_bin.get("encoding") == "binary_v1", f"unexpected checkpoint encoding: {saved_bin}"
+    assert base_gbin.stat().st_size > 0, "saved GEOMBIN1 checkpoint is empty"
+
+    asm_glb_path = sess.work_dir / "stacked_assembly.glb"
+    asm_3mf_path = sess.work_dir / "stacked_assembly.3mf"
+    asm = sess.call(
+        "assemble_parts",
+        {
+            "parts": [
+                {
+                    "name": "base",
+                    "source": "checkpoint",
+                    "checkpoint_path": str(base_gbin),
+                },
+                {
+                    "name": "lid",
+                    "source": "primitive",
+                    "primitive": {"kind": "box", "size": [36.0, 36.0, 4.0]},
+                },
+                {
+                    "name": "boss",
+                    "source": "primitive",
+                    "primitive": {"kind": "cylinder", "radius": 6.0, "height": 8.0, "segments": 16},
+                },
+            ],
+            "instances": [
+                {"name": "base", "part": "base", "translation": [0.0, 0.0, 0.0]},
+                {"name": "lid", "part": "lid", "mate_above": {"target": "base", "gap": 0.5}},
+                {"name": "boss", "part": "boss", "mate_above": {"target": "lid", "gap": 0.5}},
+            ],
+            "minimum_clearance": 0.1,
+            "export_glb_path": str(asm_glb_path),
+            "export_3mf_path": str(asm_3mf_path),
+            "unit": "millimeter",
+        },
+    )["data"]
+    assert asm.get("all_clear") is True, f"expected all_clear=True: {asm}"
+    clearances = asm.get("clearances") or []
+    assert len(clearances) == 3, f"expected 3 clearance pairs, got {len(clearances)}: {asm}"
+    for pair in clearances:
+        assert pair.get("clearance_pass") is True, f"clearance pair failed: {pair}"
+
+    glb_data = asm_glb_path.read_bytes()
+    assert len(glb_data) >= 20 and glb_data[:4] == b"glTF", "invalid assembly GLB header"
+    json_len = struct.unpack_from("<I", glb_data, 12)[0]
+    assert glb_data[16:20] == b"JSON", "expected JSON chunk in assembly GLB"
+    gltf = json.loads(glb_data[20 : 20 + json_len].decode("utf-8"))
+    nodes = gltf.get("nodes") or []
+    assert len(nodes) >= 3, f"expected >=3 GLB nodes in assembly, got {len(nodes)}"
+
+    assert zipfile.is_zipfile(asm_3mf_path), "assembly 3MF is not a valid ZIP archive"
+    with zipfile.ZipFile(asm_3mf_path, "r") as zf:
+        asm_names = set(zf.namelist())
+        assert "[Content_Types].xml" in asm_names and "3D/3dmodel.model" in asm_names, (
+            f"assembly 3MF missing required OPC entries: {sorted(asm_names)}"
+        )
+        asm_xml = zf.read("3D/3dmodel.model").decode("utf-8")
+        assert 'unit="millimeter"' in asm_xml, "assembly 3MF missing millimeter unit"
+        asm_objects = asm_xml.count("<object ")
+        assert asm_objects == 3, f"expected 3 objects in assembly 3MF, got {asm_objects}"
+
+    asm_3mf_bytes = asm_3mf_path.stat().st_size
+    metrics = (
+        f"STL={stl_tris}tris({len(stl_data)}B) all_clear=True pairs={len(clearances)} "
+        f"GLB={len(glb_data)}B 3MF={asm_3mf_bytes}B(obj={asm_objects})"
+    )
+    return metrics, {
+        "stl_triangles": stl_tris,
+        "stl_bytes": len(stl_data),
+        "all_clear": True,
+        "clearance_pairs": len(clearances),
+        "glb_bytes": len(glb_data),
+        "glb_nodes": len(nodes),
+        "threemf_bytes": asm_3mf_bytes,
+        "threemf_objects": asm_objects,
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -1421,6 +1554,7 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("game_prop_pbr_uv_lod_collision_glb", bench_game_prop_pbr_uv_lod_collision_glb),
     ("world_kit_and_baked_pbr_asset", bench_world_kit_and_baked_pbr_asset),
     ("sculpted_rock_and_high_to_low_bake", bench_sculpted_rock_and_high_to_low_bake),
+    ("multiparts_assembly_clearance_stl_3mf", bench_multiparts_assembly_clearance_stl_3mf),
 ]
 
 
@@ -1513,7 +1647,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 18-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 19-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

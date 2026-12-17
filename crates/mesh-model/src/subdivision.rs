@@ -231,6 +231,82 @@ pub(crate) fn apply(
     apply_impl(source, out, faces, None, recipes, provenance)
 }
 
+/// Apply `1..=4` sequential binary Catmull–Clark passes directly in-memory,
+/// avoiding intermediate `OperationPlan` construction and spatial validation
+/// while matching sequential `Operation::Subdivide` passes bit-for-bit.
+pub(crate) fn apply_levels(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    faces: &[FaceId],
+    levels: u32,
+) -> Result<(), ModelError> {
+    if !(1..=4).contains(&levels) {
+        return Err(invalid("subdivide levels must be in 1..=4"));
+    }
+    if faces.is_empty() {
+        return Err(invalid(
+            "operation requires unique existing faces of complete components",
+        ));
+    }
+
+    let mut current: Option<PolyMesh> = None;
+    let mut active_faces = faces.to_vec();
+    let mut recipes = BTreeMap::new();
+    let mut provenance = BTreeMap::new();
+
+    for level in 0..levels {
+        let step_source = current.as_ref().unwrap_or(source);
+        let mut next = step_source.clone();
+        recipes.clear();
+        provenance.clear();
+
+        let result = apply(
+            step_source,
+            &mut next,
+            &active_faces,
+            &mut recipes,
+            &mut provenance,
+        )?;
+
+        for (vid, rec) in &recipes {
+            if let Some(pos) = next.vertices.get_mut(vid) {
+                *pos = rec.offset.map(|x| 0.0f32 + x);
+            }
+        }
+        if active_faces.len() < step_source.faces.len() {
+            for (vid, pos) in &mut next.vertices {
+                if !recipes.contains_key(vid) {
+                    *pos = pos.map(|x| 0.0f32 + x);
+                }
+            }
+        }
+
+        let _ = rebuild_edges_with_boundary(&mut next)?;
+        if !result.edge_attributes.is_empty() {
+            for edge in next.edges.values_mut() {
+                if let Some(&(seam, crease)) = result.edge_attributes.get(&key(edge.vertices)) {
+                    edge.seam = seam;
+                    edge.crease = crease;
+                }
+            }
+        }
+
+        if level + 1 < levels {
+            active_faces = if active_faces.len() == step_source.faces.len() {
+                next.faces.keys().copied().collect()
+            } else {
+                provenance.keys().copied().collect()
+            };
+        }
+        current = Some(next);
+    }
+
+    if let Some(final_mesh) = current {
+        *out = final_mesh;
+    }
+    Ok(())
+}
+
 /// Explicit fractional policy. Edge masks blend by sharpness; vertex masks use
 /// the second/third strongest incident sharpness for crease/corner blends.
 /// Sharpness is bounded to the mesh's 0..1 range and decays on child edges.
@@ -851,5 +927,67 @@ mod child_diagonal_tests {
         assert!(sub1.edges.values().any(|e| e.crease == 0.5));
         assert!(sub1.edges.values().any(|e| e.crease == 0.75));
         assert!(sub1.edges.values().any(|e| e.seam));
+    }
+
+    #[test]
+    fn subdivide_levels_matches_sequential_subdivide_bit_exact() {
+        fn sorted_vertex_bits(mesh: &PolyMesh) -> Vec<[u32; 3]> {
+            let mut pts: Vec<[u32; 3]> = mesh
+                .vertices
+                .values()
+                .map(|p| p.map(f32::to_bits))
+                .collect();
+            pts.sort_unstable();
+            pts
+        }
+
+        for with_creases in [false, true] {
+            let mut base = PolyMesh::default();
+            primitive_mesh(
+                &mut base,
+                &Primitive::Box {
+                    size: [2.0, 3.0, 4.0],
+                },
+            )
+            .unwrap();
+            rebuild_edges(&mut base).unwrap();
+            if with_creases {
+                for (idx, edge) in base.edges.values_mut().enumerate() {
+                    if idx.is_multiple_of(3) {
+                        edge.crease = 1.0;
+                    }
+                    if idx.is_multiple_of(2) {
+                        edge.seam = true;
+                    }
+                }
+            }
+
+            let mut sequential = base.clone();
+            for _ in 0..4 {
+                let faces: Vec<FaceId> = sequential.faces.keys().copied().collect();
+                let p = crate::plan(&sequential, &Operation::Subdivide { faces }).unwrap();
+                sequential = crate::evaluate_reference(&p).unwrap();
+            }
+
+            let faces: Vec<FaceId> = base.faces.keys().copied().collect();
+            let fast_plan = crate::plan(
+                &base,
+                &Operation::Game(crate::game::GameOperation::Edit {
+                    faces,
+                    edit: crate::game::Edit::SubdivideLevels { levels: 4 },
+                }),
+            )
+            .unwrap();
+            let fast = crate::evaluate_reference(&fast_plan).unwrap();
+
+            assert_eq!(fast.vertices.len(), sequential.vertices.len());
+            assert_eq!(fast.edges.len(), sequential.edges.len());
+            assert_eq!(fast.faces.len(), sequential.faces.len());
+            assert_eq!(fast.faces.len(), 6 * 256);
+            assert_eq!(fast.vertices.len(), 1538);
+            assert_eq!(sorted_vertex_bits(&fast), sorted_vertex_bits(&sequential));
+            assert_eq!(fast.edges, sequential.edges);
+            validate(&fast).unwrap();
+        }
     }
 }

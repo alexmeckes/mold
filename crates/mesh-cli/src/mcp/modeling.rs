@@ -19,6 +19,8 @@ use mesh_model::{
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+#[path = "modeling_assembly.rs"]
+mod assembly_verb;
 #[path = "modeling_cad.rs"]
 mod cad;
 #[path = "modeling_game.rs"]
@@ -40,7 +42,8 @@ pub(crate) struct CompiledVerb {
 }
 
 pub(crate) fn is_modeling_tool(name: &str) -> bool {
-    cad::is_cad_tool(name)
+    assembly_verb::is_assembly_tool(name)
+        || cad::is_cad_tool(name)
         || game::is_game_tool(name)
         || sculpt::is_sculpt_tool(name)
         || world::is_world_tool(name)
@@ -301,6 +304,7 @@ pub(crate) fn definitions() -> Vec<Value> {
             false,
         ),
     ];
+    defs.extend(assembly_verb::definitions());
     defs.extend(cad::definitions());
     defs.extend(game::definitions());
     defs.extend(sculpt::definitions());
@@ -3067,47 +3071,68 @@ fn compile_subdivide_or_smooth(
     }
     let target = optional_str(args, "target")?;
     let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
-    let base_prefix = output_prefix.as_deref().unwrap_or("_subdiv");
 
-    let mut commands = Vec::with_capacity(levels as usize);
-    let mut prev_prefix = String::new();
-
-    for level in 0..levels {
-        let is_last = level + 1 == levels;
-        let pass_prefix = if is_last {
-            output_prefix.clone()
-        } else {
-            Some(format!("{base_prefix}_l{}", level + 1))
+    let commands = if levels > 1 {
+        let resolved = match target {
+            None | Some("all") | Some("$all") => Some(resolve_target_faces(content, None)?),
+            Some(name) => match resolve_target_faces(content, Some(name)) {
+                Ok(faces) if !faces.is_empty() => Some(faces),
+                _ => None,
+            },
         };
-
-        if level == 0 {
-            let cmd = match target {
-                None | Some("all") | Some("$all") => {
-                    let faces = resolve_target_faces(content, None)?;
-                    DocumentCommand::Operation {
-                        operation: Operation::Subdivide { faces },
-                        output_prefix: pass_prefix.clone(),
-                    }
-                }
-                Some(name) => DocumentCommand::ApplyToSelection {
-                    name: ensure_dollar(name)?,
+        if let Some(faces) = resolved {
+            vec![DocumentCommand::Operation {
+                operation: Operation::Game(mesh_model::game::GameOperation::Edit {
+                    faces,
+                    edit: mesh_model::game::Edit::SubdivideLevels { levels },
+                }),
+                output_prefix,
+            }]
+        } else {
+            let base_prefix = output_prefix.as_deref().unwrap_or("_subdiv");
+            let mut cmds = Vec::with_capacity(levels as usize);
+            let mut prev_prefix = String::new();
+            let sel_name = ensure_dollar(target.unwrap_or("all"))?;
+            for level in 0..levels {
+                let is_last = level + 1 == levels;
+                let pass_prefix = if is_last {
+                    output_prefix.clone()
+                } else {
+                    Some(format!("{base_prefix}_l{}", level + 1))
+                };
+                let name = if level == 0 {
+                    sel_name.clone()
+                } else {
+                    format!("${prev_prefix}.faces")
+                };
+                cmds.push(DocumentCommand::ApplyToSelection {
+                    name,
                     operation: SelectionOperation::Subdivide {},
                     output_prefix: pass_prefix.clone(),
-                },
-            };
-            commands.push(cmd);
-        } else {
-            commands.push(DocumentCommand::ApplyToSelection {
-                name: format!("${prev_prefix}.faces"),
+                });
+                if let Some(p) = pass_prefix {
+                    prev_prefix = p;
+                }
+            }
+            cmds
+        }
+    } else {
+        let cmd = match target {
+            None | Some("all") | Some("$all") => {
+                let faces = resolve_target_faces(content, None)?;
+                DocumentCommand::Operation {
+                    operation: Operation::Subdivide { faces },
+                    output_prefix,
+                }
+            }
+            Some(name) => DocumentCommand::ApplyToSelection {
+                name: ensure_dollar(name)?,
                 operation: SelectionOperation::Subdivide {},
-                output_prefix: pass_prefix.clone(),
-            });
-        }
-
-        if let Some(p) = pass_prefix {
-            prev_prefix = p;
-        }
-    }
+                output_prefix,
+            },
+        };
+        vec![cmd]
+    };
 
     let mut extra = Map::new();
     extra.insert("levels".into(), json!(levels));
@@ -3117,7 +3142,7 @@ fn compile_subdivide_or_smooth(
     })
 }
 
-/// Shared flat-verb compiler used by both the 26 top-level MCP modeling tools and `explore_variants` `steps`.
+/// Shared flat-verb compiler used by the 27 top-level MCP modeling verbs and `explore_variants` `steps`.
 pub(crate) fn compile_verb(
     content: &Content,
     verb: &str,
@@ -3271,6 +3296,9 @@ pub(crate) fn call(
         | "sketch_extrude"
         | "transform_or_pattern"
         | "subdivide_or_smooth" => execute_compiled_verb(session, name, args),
+        other if assembly_verb::is_assembly_tool(other) => {
+            assembly_verb::call_assembly_tool(session, other, args)
+        }
         other if cad::is_cad_tool(other) => execute_compiled_verb(session, other, args),
         other if game::is_game_tool(other) => game::call_game_tool(session, other, args),
         other if sculpt::is_sculpt_tool(other) => execute_compiled_verb(session, other, args),

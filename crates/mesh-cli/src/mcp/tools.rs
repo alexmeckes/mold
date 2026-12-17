@@ -1,4 +1,4 @@
-//! 43-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! 44-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
@@ -438,17 +438,19 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "export_mesh",
-            "Export OBJ or GLB, save or load native JSON/binary checkpoints, or import OBJ (auto-routed across ordinary, asset, and precise sessions).",
+            "Export OBJ, GLB, STL (binary or ASCII), or 3MF, save or load native JSON/binary checkpoints, or import OBJ (auto-routed across ordinary, asset, and precise sessions).",
             json!({
                 "type": "object",
                 "properties": {
-                    "action": { "type": "string", "enum": ["export_obj", "export_glb", "save", "save_compact", "save_current", "save_binary", "load", "load_binary", "import_obj"] },
+                    "action": { "type": "string", "enum": ["export_obj", "export_glb", "export_stl", "export_3mf", "save", "save_compact", "save_current", "save_binary", "load", "load_binary", "import_obj"] },
                     "path": { "type": "string" },
                     "triangulated": { "type": "boolean", "default": false },
+                    "ascii": { "type": "boolean", "default": false, "description": "When true with action='export_stl', write ASCII STL instead of compact binary STL." },
+                    "unit": { "type": "string", "enum": ["millimeter", "centimeter", "meter", "inch"], "default": "millimeter", "description": "Physical model unit for action='export_3mf'." },
                     "units": { "type": "string", "enum": ["model", "metres"], "default": "model" },
                     "metres_per_model_unit": { "type": "number", "default": 1.0 },
                     "options": { "type": "object", "description": "Format-specific export/import options." },
-                    "asset_name": { "type": "string", "default": "asset", "description": "Root node and LOD/collider prefix name for bundled GLB export (e.g. 'sci_fi_crate' -> 'sci_fi_crate_LOD0', 'UCX_sci_fi_crate_0')." },
+                    "asset_name": { "type": "string", "default": "asset", "description": "Root node and LOD/collider prefix name for bundled GLB export (e.g. 'sci_fi_crate' -> 'sci_fi_crate_LOD0', 'UCX_sci_fi_crate_0'), or solid/object name for STL/3MF export." },
                     "include_lods": { "type": "boolean", "description": "Include generated session LODs in bundled GLB export (defaults to true when fresh LODs exist for the current revision)." },
                     "include_colliders": { "type": "boolean", "description": "Include generated session collision hulls in bundled GLB export (defaults to true when fresh colliders exist for the current revision)." },
                     "texture_files": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Optional mapping of logical texture URI -> local PNG file path to embed in GLB." },
@@ -1852,7 +1854,34 @@ fn tool_manage_asset_or_precise(
 
 static NEXT_EXPORT_TMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-fn write_bytes_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn parse_threemf_unit(raw: Option<&str>) -> Result<mesh_model::threemf::ThreeMfUnit> {
+    match raw {
+        None | Some("millimeter") => Ok(mesh_model::threemf::ThreeMfUnit::Millimeter),
+        Some("centimeter") => Ok(mesh_model::threemf::ThreeMfUnit::Centimeter),
+        Some("meter") => Ok(mesh_model::threemf::ThreeMfUnit::Meter),
+        Some("inch") => Ok(mesh_model::threemf::ThreeMfUnit::Inch),
+        Some(other) => Err(format!(
+            "invalid 3MF unit {other:?}; expected \"millimeter\", \"centimeter\", \"meter\", or \"inch\""
+        )
+        .into()),
+    }
+}
+
+fn mesh_bounds_f32(mesh: &PolyMesh) -> Option<([f32; 3], [f32; 3])> {
+    let mut iter = mesh.vertices.values();
+    let first = *iter.next()?;
+    let mut min = first;
+    let mut max = first;
+    for pos in iter {
+        for k in 0..3 {
+            min[k] = min[k].min(pos[k]);
+            max[k] = max[k].max(pos[k]);
+        }
+    }
+    Some((min, max))
+}
+
+pub(crate) fn write_bytes_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)?;
     }
@@ -2359,6 +2388,83 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
                 }
                 res
             }
+        }
+        ("ordinary", "export_stl") => {
+            let mesh = session.document.mesh();
+            if mesh.faces.is_empty() || mesh.vertices.is_empty() {
+                return Err("export_stl requires a non-empty mesh".into());
+            }
+            let ascii = optional_bool(args, "ascii", false)?;
+            let asset_name = optional_str(args, "asset_name")?.unwrap_or("asset");
+            if asset_name.is_empty() || asset_name.chars().any(char::is_control) {
+                return Err(
+                    "field \"asset_name\" must be a non-empty string without control characters"
+                        .into(),
+                );
+            }
+            let (bytes, triangle_count, bounds) = if ascii {
+                let text = session.with_validated_mesh_reuse(|| {
+                    Ok(mesh_model::stl::to_ascii_stl(
+                        session.document.mesh(),
+                        asset_name,
+                    )?)
+                })?;
+                let tri_count = text.matches("facet normal ").count();
+                let bounds = mesh_bounds_f32(session.document.mesh());
+                (text.into_bytes(), tri_count, bounds)
+            } else {
+                let bytes = session.with_validated_mesh_reuse(|| {
+                    Ok(mesh_model::stl::to_binary_stl(
+                        session.document.mesh(),
+                        asset_name,
+                    )?)
+                })?;
+                let summary = mesh_model::stl::verify_binary_stl(&bytes)
+                    .map_err(|err| format!("binary STL verification failed: {err}"))?;
+                (bytes, summary.triangle_count as usize, Some(summary.bounds))
+            };
+            write_bytes_atomic(&path, &bytes)?;
+            json!({
+                "path": path,
+                "format": "stl",
+                "binary": !ascii,
+                "byte_length": bytes.len(),
+                "triangle_count": triangle_count,
+                "bounds": bounds.map(|(lo, hi)| json!({ "min": lo, "max": hi })),
+            })
+        }
+        ("ordinary", "export_3mf") => {
+            let mesh = session.document.mesh();
+            if mesh.faces.is_empty() || mesh.vertices.is_empty() {
+                return Err("export_3mf requires a non-empty mesh".into());
+            }
+            let unit = parse_threemf_unit(optional_str(args, "unit")?)?;
+            let asset_name = optional_str(args, "asset_name")?.unwrap_or("asset");
+            if asset_name.is_empty() || asset_name.chars().any(char::is_control) {
+                return Err(
+                    "field \"asset_name\" must be a non-empty string without control characters"
+                        .into(),
+                );
+            }
+            let bytes = session.with_validated_mesh_reuse(|| {
+                Ok(mesh_model::threemf::to_3mf(
+                    session.document.mesh(),
+                    asset_name,
+                    unit,
+                )?)
+            })?;
+            let summary = mesh_model::threemf::verify_3mf(&bytes)
+                .map_err(|err| format!("3MF verification failed: {err}"))?;
+            let bounds = mesh_bounds_f32(session.document.mesh());
+            write_bytes_atomic(&path, &bytes)?;
+            json!({
+                "path": path,
+                "format": "3mf",
+                "unit": unit.as_str(),
+                "byte_length": bytes.len(),
+                "triangle_count": summary.triangle_count,
+                "bounds": bounds.map(|(lo, hi)| json!({ "min": lo, "max": hi })),
+            })
         }
         ("ordinary", "save") => exec_req(session, Request::Save { path })?,
         ("ordinary", "save_compact") => exec_req(session, Request::SaveCompact { path })?,

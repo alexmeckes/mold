@@ -39,6 +39,7 @@ use mesh_model::{
     terrain_footprint::TerrainFootprintParams,
     terrain_grade::TerrainGradeParams,
     terrain_strip::TerrainStripParams,
+    threemf::ThreeMfUnit,
     wall_path::WallPathParams,
 };
 use std::{
@@ -1141,30 +1142,13 @@ impl Model {
             ));
         }
         let all_faces = self.all_faces("subdivide")?;
-        let mut commands = Vec::with_capacity(levels as usize);
-        for level in 0..levels {
-            let is_last = level + 1 == levels;
-            let pass_prefix = if is_last {
-                None
-            } else {
-                Some(format!("_subdiv_l{}", level + 1))
-            };
-            if level == 0 {
-                commands.push(Command::Operation {
-                    operation: Operation::Subdivide {
-                        faces: all_faces.clone(),
-                    },
-                    output_prefix: pass_prefix,
-                });
-            } else {
-                commands.push(Command::ApplyToSelection {
-                    name: format!("$_subdiv_l{level}.faces"),
-                    operation: SelectionOperation::Subdivide {},
-                    output_prefix: pass_prefix,
-                });
-            }
-        }
-        self.commit_commands("subdivide", commands)?;
+        self.commit_operation(
+            "subdivide",
+            Operation::Game(GameOperation::Edit {
+                faces: all_faces,
+                edit: GameEdit::SubdivideLevels { levels },
+            }),
+        )?;
         Ok(self)
     }
 
@@ -1784,7 +1768,45 @@ impl Model {
         Ok(bytes.len())
     }
 
+    /// Export the current mesh as a binary STL (`.stl`) byte buffer with an ASCII `header`.
+    pub fn to_stl_bytes(&self, header: &str) -> Result<Vec<u8>> {
+        Ok(mesh_model::stl::to_binary_stl(self.mesh(), header)?)
+    }
+
+    /// Export the current mesh as an ASCII STL (`.stl`) string named `solid_name`.
+    pub fn to_ascii_stl(&self, solid_name: &str) -> Result<String> {
+        Ok(mesh_model::stl::to_ascii_stl(self.mesh(), solid_name)?)
+    }
+
+    /// Export and write the current mesh as a binary `.stl` file, returning the byte count written.
+    pub fn write_stl(&self, path: impl AsRef<Path>) -> Result<usize> {
+        let bytes = self.to_stl_bytes("Exported by Mold")?;
+        std::fs::write(path.as_ref(), &bytes)?;
+        Ok(bytes.len())
+    }
+
+    /// Export the current mesh as a single-object 3MF (`.3mf`) package named `name` in `unit`.
+    pub fn to_3mf_bytes(&self, name: &str, unit: ThreeMfUnit) -> Result<Vec<u8>> {
+        Ok(mesh_model::threemf::to_3mf(self.mesh(), name, unit)?)
+    }
+
+    /// Export and write the current mesh as a `.3mf` file, returning the byte count written.
+    pub fn write_3mf(
+        &self,
+        name: &str,
+        path: impl AsRef<Path>,
+        unit: ThreeMfUnit,
+    ) -> Result<usize> {
+        let bytes = self.to_3mf_bytes(name, unit)?;
+        std::fs::write(path.as_ref(), &bytes)?;
+        Ok(bytes.len())
+    }
+
     // --- Internal helpers ---
+
+    pub(crate) fn export_materials(&self) -> &BTreeMap<u32, Material> {
+        &self.materials
+    }
 
     fn clear_derived_caches(&mut self) {
         self.lods.clear();

@@ -75,14 +75,15 @@ target/release/mold run --reference < docs/examples/modeling.jsonl
 ### Native MCP server & Python SDK
 
 For direct LLM / agent integration, `mold mcp` starts a zero-dependency stdio JSON-RPC 2.0
-MCP server exposing **43 curated tools** — including **26 flat modeling, game-asset, sculpting & world-building verbs**
+MCP server exposing **44 curated tools** — including **27 flat modeling, game-asset, sculpting, world-building & assembly verbs**
 (`select_geometry`, `extrude_faces`, `inset_faces` with optional chained `depth` pocket/boss,
 `bevel_edges` supporting holed/drilled solids, single-pass batched `boolean_op(tools=[...])`,
 `sketch_extrude` with holes, `revolve_profile`, `loft_sections`, `sweep_profile`, `shell_solid`,
 `plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`, `deform_mesh`, `set_auto_smooth`,
 `assign_material`, `unwrap_and_pack_uvs`, `bake_pbr_maps` with high-poly → low-poly tangent-space
 normal & AO baking, `generate_lods`, `build_collision_hull`, `sculpt_stroke`, `sculpt_noise`,
-`reshape_arap`, `build_architecture`, `build_foliage`, `build_terrain`), plus `discover_operations`,
+`reshape_arap`, `build_architecture`, `build_foliage`, `build_terrain`, and `assemble_parts` for
+multi-part mating, exact clearance audits, and multi-node `.glb`/`.3mf` export), plus `discover_operations`,
 `describe_tool_contract`, `inspect_scene`, `measure_geometry`, `check_quality`, `build_primitive`,
 `apply_operations`, `prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo`,
 `define_or_edit_program`, `manage_asset_or_precise` (with `auto_bake` and `quantize_to_standard`),
@@ -91,7 +92,8 @@ coral cross-section `section_plane` cutaways, margin-routed semantic role callou
 sheets, `lod_level` inspection, and clay/normals/PBR material shading), `explore_variants`
 (one-call parallel variant grids with flat `steps` and commit-ready tokens), `export_mesh`
 (engine-ready bundled `.glb` with deduplicated PBR materials, MikkTSpace tangents, named LODs,
-and `UCX_` collision hulls, plus deduplicated `GEOMBIN1` binary checkpoints), and `kernel_raw` —
+and `UCX_` collision hulls, binary/ASCII `.stl` and `.3mf` manufacturing exports, plus
+deduplicated `GEOMBIN1` binary checkpoints), and `kernel_raw` —
 plus 5 live session resources and optional `--live-preview PATH` auto-refreshing HTML viewport or
 `--live-port PORT` zero-dependency camera-preserving HTTP/SSE live WebGL server:
 
@@ -146,10 +148,12 @@ directories; `demo --out` creates its directory.
 
 ## Embed Mold in Rust (`crates/mold`)
 
-Rust game engines (such as **Kiln**) can embed Mold directly via the `mold` library crate
-(`crates/mold`) to author procedural game assets in-process and consume either **zero-parse
-GPU-ready buffers** (`EngineAsset` with per-LOD `EngineMesh` vertex/index/tangent arrays,
-`PbrMaterial` definitions, and `ColliderMesh` hulls) or bundled glTF 2.0 `.glb` bytes:
+Rust game engines (such as **Kiln**) and CAD/3D-printing pipelines can embed Mold directly via the
+`mold` library crate (`crates/mold`) to author procedural game assets and multi-part assemblies
+(`Model` and `mold::Assembly` with part mating and exact clearance audits) in-process, consuming
+either **zero-parse GPU-ready buffers** (`EngineAsset` with per-LOD `EngineMesh`
+vertex/index/tangent arrays, `PbrMaterial` definitions, and `ColliderMesh` hulls), bundled glTF 2.0
+`.glb` bytes, or binary/ASCII `.stl` and `.3mf` manufacturing exports:
 
 ```toml
 # Cargo.toml
@@ -357,7 +361,7 @@ checks bounded native BMesh behavior, without claiming Blender parity.
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/mold` | Embeddable Rust library API (`Model`, `PbrMaterial`, `EngineAsset`, `EngineMesh`, `ColliderMesh`, `.glb` export) |
+| `crates/mold` | Embeddable Rust library API (`Model`, `Assembly`, `PbrMaterial`, `EngineAsset`, `EngineMesh`, `ColliderMesh`, `.glb`/`.stl`/`.3mf` export) |
 | [`mesh-model`](crates/mesh-model/README.md) | Logical polygons, geometry planning, queries, validation, OBJ and CPU recipe oracle |
 | [`mesh-document`](crates/mesh-document/README.md) | Selections, transactions, parameters, replay, history and persistence |
 | [`mesh-cli`](crates/mesh-cli/src/protocol.rs) | GPU-default JSONL interface, inspection, exports and demo |
