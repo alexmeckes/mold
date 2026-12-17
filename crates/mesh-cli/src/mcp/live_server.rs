@@ -217,6 +217,12 @@ fn build_viewer_materials(session: &crate::Session) -> Value {
         if let Some(tex) = &mat.metallic_roughness_texture {
             props.insert("metallic_roughness_texture".to_owned(), json!(tex.uri));
         }
+        if let Some(tex) = &mat.normal_texture {
+            props.insert("normal_texture".to_owned(), json!(tex.uri));
+        }
+        if let Some(tex) = &mat.occlusion_texture {
+            props.insert("occlusion_texture".to_owned(), json!(tex.uri));
+        }
         material_properties.insert(slot.to_string(), Value::Object(props));
     }
     json!({
@@ -439,27 +445,62 @@ fn compose_frame_f64(
     (rot, trans)
 }
 
+fn compute_bone_heads_tails(
+    bones: &[character_skin::Bone],
+    children: &[Vec<usize>],
+    local_overrides: Option<&[Frame]>,
+) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
+    let mut world_frames: Vec<([[f64; 3]; 3], [f64; 3])> = Vec::with_capacity(bones.len());
+    for (i, bone) in bones.iter().enumerate() {
+        let local = local_overrides
+            .and_then(|frames| frames.get(i))
+            .unwrap_or(&bone.rest_local);
+        let frame = match bone.parent.and_then(|p| world_frames.get(p as usize)) {
+            Some(&(parent_rot, parent_trans)) => compose_frame_f64(parent_rot, parent_trans, local),
+            None => (
+                local.rotation.map(|row| row.map(f64::from)),
+                local.translation.map(f64::from),
+            ),
+        };
+        world_frames.push(frame);
+    }
+
+    let heads_f64: Vec<[f64; 3]> = world_frames.iter().map(|&(_, trans)| trans).collect();
+    let mut heads = Vec::with_capacity(bones.len());
+    let mut tails = Vec::with_capacity(bones.len());
+
+    for (i, bone) in bones.iter().enumerate() {
+        let head = heads_f64[i];
+        let tail = if !children[i].is_empty() {
+            let count = children[i].len() as f64;
+            let mut sum = [0.0f64; 3];
+            for &child_idx in &children[i] {
+                for (dst, &src) in sum.iter_mut().zip(&heads_f64[child_idx]) {
+                    *dst += src;
+                }
+            }
+            sum.map(|v| v / count)
+        } else if let Some(parent) = bone.parent
+            && (parent as usize) < heads_f64.len()
+        {
+            let parent_head = heads_f64[parent as usize];
+            std::array::from_fn(|k| head[k] + 0.35 * (head[k] - parent_head[k]))
+        } else {
+            head
+        };
+        heads.push(head.map(|v| v as f32));
+        tails.push(tail.map(|v| v as f32));
+    }
+
+    (heads, tails)
+}
+
 fn build_skeleton(character_skin: Option<&character_skin::Definition>) -> Option<Value> {
     let def = character_skin?;
     if def.bones.is_empty() {
         return None;
     }
 
-    let mut world_frames: Vec<([[f64; 3]; 3], [f64; 3])> = Vec::with_capacity(def.bones.len());
-    for bone in &def.bones {
-        let frame = match bone.parent.and_then(|p| world_frames.get(p as usize)) {
-            Some(&(parent_rot, parent_trans)) => {
-                compose_frame_f64(parent_rot, parent_trans, &bone.rest_local)
-            }
-            None => (
-                bone.rest_local.rotation.map(|row| row.map(f64::from)),
-                bone.rest_local.translation.map(f64::from),
-            ),
-        };
-        world_frames.push(frame);
-    }
-
-    let heads: Vec<[f64; 3]> = world_frames.iter().map(|&(_, trans)| trans).collect();
     let mut children: Vec<Vec<usize>> = vec![Vec::new(); def.bones.len()];
     for (i, bone) in def.bones.iter().enumerate() {
         if let Some(parent) = bone.parent
@@ -469,44 +510,62 @@ fn build_skeleton(character_skin: Option<&character_skin::Definition>) -> Option
         }
     }
 
+    let (rest_heads, rest_tails) = compute_bone_heads_tails(&def.bones, &children, None);
     let bones_json: Vec<Value> = def
         .bones
         .iter()
         .enumerate()
         .map(|(i, bone)| {
-            let head = heads[i];
-            let tail = if !children[i].is_empty() {
-                let count = children[i].len() as f64;
-                let mut sum = [0.0f64; 3];
-                for &child_idx in &children[i] {
-                    for (dst, &src) in sum.iter_mut().zip(&heads[child_idx]) {
-                        *dst += src;
-                    }
-                }
-                sum.map(|v| v / count)
-            } else if let Some(parent) = bone.parent
-                && (parent as usize) < heads.len()
-            {
-                let parent_head = heads[parent as usize];
-                std::array::from_fn(|k| head[k] + 0.35 * (head[k] - parent_head[k]))
-            } else {
-                head
-            };
             json!({
                 "index": i,
                 "name": bone.name,
                 "parent": bone.parent,
-                "head": head.map(|v| v as f32),
-                "tail": tail.map(|v| v as f32),
+                "head": rest_heads[i],
+                "tail": rest_tails[i],
             })
         })
         .collect();
 
     let clips: Vec<&str> = def.clips.iter().map(|clip| clip.name.as_str()).collect();
+    let clip_tracks: Vec<Value> = def
+        .clips
+        .iter()
+        .map(|clip| {
+            let mut sorted_keys: Vec<&character_skin::PoseKey> = clip
+                .keys
+                .iter()
+                .filter(|key| key.time.is_finite())
+                .collect();
+            sorted_keys.sort_by(|a, b| a.time.total_cmp(&b.time));
+            let duration = sorted_keys.last().map_or(0.0_f32, |key| key.time.max(0.0));
+            let keys_json: Vec<Value> = sorted_keys
+                .into_iter()
+                .map(|key| {
+                    let (heads, tails) = compute_bone_heads_tails(
+                        &def.bones,
+                        &children,
+                        Some(&key.pose.local_transforms),
+                    );
+                    json!({
+                        "time": key.time,
+                        "heads": heads,
+                        "tails": tails,
+                    })
+                })
+                .collect();
+            json!({
+                "name": clip.name,
+                "duration": duration,
+                "keys": keys_json,
+            })
+        })
+        .collect();
+
     Some(json!({
         "bone_count": def.bones.len(),
         "bones": bones_json,
         "clips": clips,
+        "clip_tracks": clip_tracks,
     }))
 }
 
@@ -1133,7 +1192,22 @@ mod tests {
             morph_targets: Vec::new(),
             clips: vec![character_skin::Clip {
                 name: "sway".to_owned(),
-                keys: Vec::new(),
+                keys: vec![
+                    character_skin::PoseKey {
+                        time: 0.0,
+                        pose: character_skin::Pose::default(),
+                    },
+                    character_skin::PoseKey {
+                        time: 1.0,
+                        pose: character_skin::Pose {
+                            local_transforms: vec![Frame {
+                                rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+                                translation: [0.0, 0.0, 1.0],
+                            }],
+                            morph_weights: BTreeMap::new(),
+                        },
+                    },
+                ],
             }],
         };
 
@@ -1159,6 +1233,39 @@ mod tests {
         assert_vec3(&bones[1]["tail"], [-1.35, 0.0, 2.35]);
         assert_vec3(&bones[2]["head"], [1.0, 0.0, 2.0]);
         assert_vec3(&bones[2]["tail"], [1.35, 0.0, 2.35]);
+
+        let clip_tracks = skel["clip_tracks"].as_array().expect("clip_tracks array");
+        assert_eq!(clip_tracks.len(), 1);
+        assert_eq!(clip_tracks[0]["name"], json!("sway"));
+        assert!(
+            (clip_tracks[0]["duration"].as_f64().expect("duration") - 1.0).abs() < 1e-5,
+            "expected duration 1.0"
+        );
+        let keys = clip_tracks[0]["keys"].as_array().expect("keys array");
+        assert_eq!(keys.len(), 2);
+        assert!((keys[0]["time"].as_f64().expect("key 0 time") - 0.0).abs() < 1e-5);
+        let k0_heads = keys[0]["heads"].as_array().expect("key 0 heads");
+        let k0_tails = keys[0]["tails"].as_array().expect("key 0 tails");
+        assert_eq!(k0_heads.len(), 3);
+        assert_eq!(k0_tails.len(), 3);
+        assert_vec3(&k0_heads[0], [0.0, 0.0, 1.0]);
+        assert_vec3(&k0_tails[0], [0.0, 0.0, 2.0]);
+        assert_vec3(&k0_heads[1], [-1.0, 0.0, 2.0]);
+        assert_vec3(&k0_tails[1], [-1.35, 0.0, 2.35]);
+        assert_vec3(&k0_heads[2], [1.0, 0.0, 2.0]);
+        assert_vec3(&k0_tails[2], [1.35, 0.0, 2.35]);
+
+        assert!((keys[1]["time"].as_f64().expect("key 1 time") - 1.0).abs() < 1e-5);
+        let k1_heads = keys[1]["heads"].as_array().expect("key 1 heads");
+        let k1_tails = keys[1]["tails"].as_array().expect("key 1 tails");
+        assert_eq!(k1_heads.len(), 3);
+        assert_eq!(k1_tails.len(), 3);
+        assert_vec3(&k1_heads[0], [0.0, 0.0, 1.0]);
+        assert_vec3(&k1_tails[0], [0.0, 0.0, 2.0]);
+        assert_vec3(&k1_heads[1], [0.0, -1.0, 2.0]);
+        assert_vec3(&k1_tails[1], [0.0, -1.35, 2.35]);
+        assert_vec3(&k1_heads[2], [0.0, 1.0, 2.0]);
+        assert_vec3(&k1_tails[2], [0.0, 1.35, 2.35]);
     }
 
     #[test]

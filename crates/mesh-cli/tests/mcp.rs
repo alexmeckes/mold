@@ -5617,3 +5617,221 @@ fn mcp_phase19_3mf_import_and_live_studio_skeleton_pbr_snapshot() {
         );
     }
 }
+
+#[test]
+fn mcp_phase21_top_coat_pbr_and_studio_clip_tracks_and_channels() {
+    use std::time::Duration;
+
+    let mut client = McpClient::spawn_with_args(&["mcp", "--reference", "--live-port", "0"]);
+
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase21-topcoat-studio", "version": "0.1.0" }
+        }),
+    );
+    let live_url = init["result"]["serverInfo"]["live_url"]
+        .as_str()
+        .expect("serverInfo.live_url")
+        .to_owned();
+    assert!(
+        live_url.starts_with("http://127.0.0.1:") && live_url.ends_with('/'),
+        "unexpected live_url: {live_url}"
+    );
+    client.send_notification("notifications/initialized", json!({}));
+
+    let addr = live_url
+        .strip_prefix("http://")
+        .and_then(|s| s.strip_suffix('/'))
+        .expect("host:port in live_url")
+        .to_owned();
+
+    // 1. Verify Studio 2.0 HTML exposes clip_tracks animation & solo PBR channel selector.
+    let (status_line, headers, body) = http_get(&addr, "/");
+    assert!(
+        status_line.starts_with("HTTP/1.1 200 OK"),
+        "GET / status: {status_line}"
+    );
+    assert!(
+        headers.to_ascii_lowercase().contains("text/html"),
+        "GET / headers: {headers}"
+    );
+    assert!(
+        body.contains("clip_tracks"),
+        "live studio HTML missing expected token 'clip_tracks'"
+    );
+    assert!(
+        body.contains("channel-select"),
+        "live studio HTML missing expected token 'channel-select'"
+    );
+
+    // 2. Build a subdivided rock column and synthesize weathered_stone with snow top_coat.
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [1.2, 1.2, 3.0],
+            "output_prefix": "rock_column"
+        }),
+    );
+    client.call_tool_json(
+        "subdivide_or_smooth",
+        json!({
+            "levels": 2,
+            "output_prefix": "rock_column_subdiv"
+        }),
+    );
+    let synth = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "weathered_stone",
+            "top_coat": "snow",
+            "top_coat_amount": 0.85,
+            "top_coat_threshold": 0.35,
+            "resolution": 64,
+            "auto_unwrap": true,
+            "embed_in_session": true
+        }),
+    );
+    assert_eq!(synth["status"], "ok", "synthesize_material failed: {synth}");
+    assert_eq!(
+        synth["top_coat"], "snow",
+        "expected top_coat == 'snow': {synth}"
+    );
+    assert_eq!(
+        synth["embedded_in_session"], true,
+        "expected embedded_in_session == true: {synth}"
+    );
+
+    // 3. Auto-rig with 4-bone spine_chain and add a 3-key sway clip.
+    let rigged = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "auto_rig",
+            "preset": "spine_chain",
+            "chain_bones": 4
+        }),
+    );
+    assert_eq!(rigged["status"], "ok", "auto_rig failed: {rigged}");
+
+    let clip = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_clip",
+            "name": "sway",
+            "keys": [
+                { "time": 0.0, "bones": {} },
+                {
+                    "time": 0.5,
+                    "bones": {
+                        "bone_2": { "rotation_deg": [0.0, 12.0, 0.0] },
+                        "bone_3": { "rotation_deg": [0.0, 8.0, 0.0] }
+                    }
+                },
+                { "time": 1.0, "bones": {} }
+            ]
+        }),
+    );
+    assert_eq!(clip["status"], "ok", "add_clip failed: {clip}");
+
+    // 4. Fetch /snapshot.json and verify clip_tracks posed bone motion & embedded PBR textures.
+    let (snap_status, snap_headers, snap_body) = http_get(&addr, "/snapshot.json");
+    assert!(
+        snap_status.starts_with("HTTP/1.1 200 OK"),
+        "GET /snapshot.json status: {snap_status}"
+    );
+    assert!(
+        snap_headers
+            .to_ascii_lowercase()
+            .contains("application/json"),
+        "GET /snapshot.json headers: {snap_headers}"
+    );
+    let snapshot: Value = serde_json::from_str(&snap_body).expect("valid snapshot JSON");
+
+    let clip_tracks = snapshot["skeleton"]["clip_tracks"]
+        .as_array()
+        .unwrap_or_else(|| {
+            panic!(
+                "expected skeleton.clip_tracks array in snapshot: {}",
+                snapshot["skeleton"]
+            )
+        });
+    assert_eq!(
+        clip_tracks.len(),
+        1,
+        "expected 1 clip_track in snapshot: {clip_tracks:?}"
+    );
+    assert_eq!(
+        clip_tracks[0]["name"], "sway",
+        "expected clip_tracks[0].name == 'sway': {}",
+        clip_tracks[0]
+    );
+    let keys = clip_tracks[0]["keys"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected keys array in clip_tracks[0]: {}", clip_tracks[0]));
+    assert_eq!(
+        keys.len(),
+        3,
+        "expected 3 keyframes in clip_tracks[0]: {keys:?}"
+    );
+    let heads_t1 = keys[1]["heads"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected heads array at key 1: {}", keys[1]));
+    let tails_t1 = keys[1]["tails"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected tails array at key 1: {}", keys[1]));
+    assert_eq!(
+        heads_t1.len(),
+        4,
+        "expected 4 bone heads at t=0.5: {heads_t1:?}"
+    );
+    assert_eq!(
+        tails_t1.len(),
+        4,
+        "expected 4 bone tails at t=0.5: {tails_t1:?}"
+    );
+
+    let head0 = keys[0]["heads"][3]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected 3D head for bone 3 at t=0.0: {}", keys[0]));
+    let head1 = heads_t1[3]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected 3D head for bone 3 at t=0.5: {}", keys[1]));
+    assert_eq!(
+        head0.len(),
+        3,
+        "expected 3D head coords at t=0.0: {head0:?}"
+    );
+    assert_eq!(
+        head1.len(),
+        3,
+        "expected 3D head coords at t=0.5: {head1:?}"
+    );
+    let dx = head1[0].as_f64().unwrap() - head0[0].as_f64().unwrap();
+    let dy = head1[1].as_f64().unwrap() - head0[1].as_f64().unwrap();
+    let dz = head1[2].as_f64().unwrap() - head0[2].as_f64().unwrap();
+    let dist_sq = dx * dx + dy * dy + dz * dz;
+    assert!(
+        dist_sq > 1e-6,
+        "expected bone 3 head to move between t=0.0 ({head0:?}) and t=0.5 ({head1:?}), dist_sq={dist_sq}"
+    );
+
+    let embedded_textures = snapshot["embedded_textures"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected embedded_textures array in snapshot: {snapshot}"));
+    assert_eq!(
+        embedded_textures.len(),
+        4,
+        "expected 4 embedded_textures entries in snapshot: {embedded_textures:?}"
+    );
+
+    // 5. Close MCP stdin and verify clean exit.
+    let (exit_status, stderr_text) = client.close_and_wait(Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+}

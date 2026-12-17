@@ -9,6 +9,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -2420,8 +2421,31 @@ const THREEMF_ZIP_LOCAL_HEADER_SIG: u32 = 0x0403_4B50;
 const THREEMF_ZIP_CENTRAL_DIR_SIG: u32 = 0x0201_4B50;
 const THREEMF_ZIP_EOCD_SIG: u32 = 0x0605_4B50;
 const THREEMF_ZIP_METHOD_STORED: u16 = 0;
+const THREEMF_ZIP_METHOD_DEFLATE: u16 = 8;
+const THREEMF_ZIP_FLAG_ENCRYPTED: u16 = 0x0001;
 const THREEMF_ZIP_FLAG_DATA_DESCRIPTOR: u16 = 0x0008;
+const THREEMF_MAX_UNCOMPRESSED_BYTES: usize = 64 * 1024 * 1024;
 const THREEMF_MAX_COMPONENT_DEPTH: usize = 64;
+
+const DEFLATE_MAX_BITS: usize = 15;
+const DEFLATE_CODE_LENGTH_ORDER: [usize; 19] = [
+    16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
+];
+const DEFLATE_LENGTH_BASE: [u16; 29] = [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
+    163, 195, 227, 258,
+];
+const DEFLATE_LENGTH_EXTRA: [u8; 29] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+];
+const DEFLATE_DIST_BASE: [u16; 30] = [
+    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
+    2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+];
+const DEFLATE_DIST_EXTRA: [u8; 30] = [
+    0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13,
+    13,
+];
 
 const MAT4_IDENTITY: Mat4 = [
     [1.0, 0.0, 0.0, 0.0],
@@ -2479,6 +2503,363 @@ fn read_zip_u32_le(bytes: &[u8], offset: usize) -> Result<u32, ModelError> {
     Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
+struct DeflateBitReader<'a> {
+    src: &'a [u8],
+    byte_pos: usize,
+    bit_buf: u32,
+    bit_count: u8,
+}
+
+impl<'a> DeflateBitReader<'a> {
+    fn new(src: &'a [u8]) -> Self {
+        Self {
+            src,
+            byte_pos: 0,
+            bit_buf: 0,
+            bit_count: 0,
+        }
+    }
+
+    fn read_bit(&mut self) -> Result<u8, ModelError> {
+        if self.bit_count == 0 {
+            let byte = *self
+                .src
+                .get(self.byte_pos)
+                .ok_or_else(|| invalid("unexpected end of DEFLATE bitstream"))?;
+            self.byte_pos += 1;
+            self.bit_buf = u32::from(byte);
+            self.bit_count = 8;
+        }
+        let bit = (self.bit_buf & 1) as u8;
+        self.bit_buf >>= 1;
+        self.bit_count -= 1;
+        Ok(bit)
+    }
+
+    fn read_bits(&mut self, count: u8) -> Result<u16, ModelError> {
+        debug_assert!(count <= 16);
+        if count == 0 {
+            return Ok(0);
+        }
+        while self.bit_count < count {
+            let byte = *self
+                .src
+                .get(self.byte_pos)
+                .ok_or_else(|| invalid("unexpected end of DEFLATE bitstream"))?;
+            self.byte_pos += 1;
+            self.bit_buf |= u32::from(byte) << u32::from(self.bit_count);
+            self.bit_count += 8;
+        }
+        let mask = (1u32 << u32::from(count)) - 1;
+        let value = (self.bit_buf & mask) as u16;
+        self.bit_buf >>= u32::from(count);
+        self.bit_count -= count;
+        Ok(value)
+    }
+
+    fn align_byte(&mut self) {
+        self.bit_buf = 0;
+        self.bit_count = 0;
+    }
+
+    fn read_aligned_u16(&mut self) -> Result<u16, ModelError> {
+        let bytes = self.read_aligned_bytes(2)?;
+        Ok(u16::from_le_bytes([bytes[0], bytes[1]]))
+    }
+
+    fn read_aligned_bytes(&mut self, len: usize) -> Result<&'a [u8], ModelError> {
+        debug_assert_eq!(self.bit_count, 0);
+        let end = self
+            .byte_pos
+            .checked_add(len)
+            .ok_or_else(|| invalid("DEFLATE stream offset overflow"))?;
+        let slice = self
+            .src
+            .get(self.byte_pos..end)
+            .ok_or_else(|| invalid("truncated DEFLATE stored block"))?;
+        self.byte_pos = end;
+        Ok(slice)
+    }
+}
+
+struct HuffmanTable {
+    counts: [u16; DEFLATE_MAX_BITS + 1],
+    symbols: Vec<u16>,
+}
+
+impl HuffmanTable {
+    fn from_lengths(lengths: &[u8]) -> Result<Self, ModelError> {
+        let mut counts = [0u16; DEFLATE_MAX_BITS + 1];
+        let mut total_symbols = 0usize;
+        for &len in lengths {
+            let len_usize = usize::from(len);
+            if len_usize > DEFLATE_MAX_BITS {
+                return Err(invalid("DEFLATE Huffman code length exceeds 15 bits"));
+            }
+            if len_usize > 0 {
+                counts[len_usize] = counts[len_usize]
+                    .checked_add(1)
+                    .ok_or_else(|| invalid("DEFLATE Huffman symbol count overflow"))?;
+                total_symbols += 1;
+            }
+        }
+        if total_symbols == 0 {
+            return Err(invalid("DEFLATE Huffman tree has no symbols"));
+        }
+
+        let mut left = 1i32;
+        for &count in &counts[1..] {
+            left = (left << 1) - i32::from(count);
+            if left < 0 {
+                return Err(invalid("DEFLATE Huffman tree is oversubscribed"));
+            }
+        }
+        if left > 0 && total_symbols > 1 {
+            return Err(invalid("DEFLATE Huffman tree is incomplete"));
+        }
+
+        let mut offsets = [0usize; DEFLATE_MAX_BITS + 1];
+        let mut sum = 0usize;
+        for (offset, &count) in offsets[1..].iter_mut().zip(&counts[1..]) {
+            *offset = sum;
+            sum += usize::from(count);
+        }
+
+        let mut symbols = vec![0u16; total_symbols];
+        for (sym, &len) in lengths.iter().enumerate() {
+            let len_usize = usize::from(len);
+            if len_usize > 0 {
+                let sym_u16 = u16::try_from(sym)
+                    .map_err(|_| invalid("DEFLATE Huffman symbol index exceeds u16"))?;
+                symbols[offsets[len_usize]] = sym_u16;
+                offsets[len_usize] += 1;
+            }
+        }
+
+        Ok(Self { counts, symbols })
+    }
+
+    fn decode(&self, reader: &mut DeflateBitReader<'_>) -> Result<u16, ModelError> {
+        let mut code = 0i32;
+        let mut first = 0i32;
+        let mut index = 0usize;
+        for &count_u16 in &self.counts[1..] {
+            code |= i32::from(reader.read_bit()?);
+            let count = i32::from(count_u16);
+            if code - count < first {
+                return Ok(self.symbols[index + (code - first) as usize]);
+            }
+            index += count as usize;
+            first = (first + count) << 1;
+            code <<= 1;
+        }
+        Err(invalid("invalid DEFLATE Huffman code"))
+    }
+}
+
+fn build_fixed_huffman_tables() -> Result<(HuffmanTable, HuffmanTable), ModelError> {
+    let mut litlen_lengths = [0u8; 288];
+    litlen_lengths[0..=143].fill(8);
+    litlen_lengths[144..=255].fill(9);
+    litlen_lengths[256..=279].fill(7);
+    litlen_lengths[280..=287].fill(8);
+    let dist_lengths = [5u8; 32];
+    Ok((
+        HuffmanTable::from_lengths(&litlen_lengths)?,
+        HuffmanTable::from_lengths(&dist_lengths)?,
+    ))
+}
+
+fn read_dynamic_huffman_tables(
+    reader: &mut DeflateBitReader<'_>,
+) -> Result<(HuffmanTable, Option<HuffmanTable>), ModelError> {
+    let hlit = usize::from(reader.read_bits(5)?) + 257;
+    let hdist = usize::from(reader.read_bits(5)?) + 1;
+    let hclen = usize::from(reader.read_bits(4)?) + 4;
+    if hlit > 286 {
+        return Err(invalid("DEFLATE dynamic block HLIT exceeds 286"));
+    }
+
+    let mut cl_lengths = [0u8; 19];
+    for &slot in &DEFLATE_CODE_LENGTH_ORDER[..hclen] {
+        cl_lengths[slot] = reader.read_bits(3)? as u8;
+    }
+    let cl_table = HuffmanTable::from_lengths(&cl_lengths)?;
+
+    let total_codes = hlit + hdist;
+    let mut lengths = Vec::with_capacity(total_codes);
+    while lengths.len() < total_codes {
+        let sym = cl_table.decode(reader)?;
+        match sym {
+            0..=15 => lengths.push(sym as u8),
+            16 => {
+                let prev = *lengths.last().ok_or_else(|| {
+                    invalid("DEFLATE repeat code 16 with no previous code length")
+                })?;
+                let repeat = usize::from(reader.read_bits(2)?) + 3;
+                if lengths.len() + repeat > total_codes {
+                    return Err(invalid(
+                        "DEFLATE code length repeat 16 overflows header count",
+                    ));
+                }
+                lengths.resize(lengths.len() + repeat, prev);
+            }
+            17 => {
+                let repeat = usize::from(reader.read_bits(3)?) + 3;
+                if lengths.len() + repeat > total_codes {
+                    return Err(invalid(
+                        "DEFLATE code length repeat 17 overflows header count",
+                    ));
+                }
+                lengths.resize(lengths.len() + repeat, 0);
+            }
+            18 => {
+                let repeat = usize::from(reader.read_bits(7)?) + 11;
+                if lengths.len() + repeat > total_codes {
+                    return Err(invalid(
+                        "DEFLATE code length repeat 18 overflows header count",
+                    ));
+                }
+                lengths.resize(lengths.len() + repeat, 0);
+            }
+            _ => return Err(invalid("invalid DEFLATE code length symbol")),
+        }
+    }
+
+    let (litlen_lengths, dist_lengths) = lengths.split_at(hlit);
+    if litlen_lengths[256] == 0 {
+        return Err(invalid(
+            "DEFLATE dynamic block missing end-of-block symbol 256",
+        ));
+    }
+    let litlen_table = HuffmanTable::from_lengths(litlen_lengths)?;
+    let dist_table = if dist_lengths.iter().all(|&len| len == 0) {
+        None
+    } else {
+        Some(HuffmanTable::from_lengths(dist_lengths)?)
+    };
+    Ok((litlen_table, dist_table))
+}
+
+fn decode_huffman_block(
+    reader: &mut DeflateBitReader<'_>,
+    litlen_table: &HuffmanTable,
+    dist_table: Option<&HuffmanTable>,
+    out: &mut Vec<u8>,
+    max_output: usize,
+) -> Result<(), ModelError> {
+    loop {
+        let sym = litlen_table.decode(reader)?;
+        match sym {
+            0..=255 => {
+                if out.len() >= max_output {
+                    return Err(invalid(
+                        "DEFLATE decompressed output exceeds maximum allowed size",
+                    ));
+                }
+                out.push(sym as u8);
+            }
+            256 => break,
+            257..=285 => {
+                let len_idx = usize::from(sym - 257);
+                let extra_len = usize::from(reader.read_bits(DEFLATE_LENGTH_EXTRA[len_idx])?);
+                let length = usize::from(DEFLATE_LENGTH_BASE[len_idx]) + extra_len;
+
+                let dist_sym = dist_table
+                    .ok_or_else(|| {
+                        invalid("DEFLATE back-reference encountered with empty distance table")
+                    })?
+                    .decode(reader)?;
+                if dist_sym >= 30 {
+                    return Err(invalid("invalid DEFLATE distance symbol"));
+                }
+                let dist_idx = usize::from(dist_sym);
+                let extra_dist = usize::from(reader.read_bits(DEFLATE_DIST_EXTRA[dist_idx])?);
+                let distance = usize::from(DEFLATE_DIST_BASE[dist_idx]) + extra_dist;
+
+                if distance == 0 || distance > out.len() {
+                    return Err(invalid(
+                        "DEFLATE back-reference distance exceeds output window",
+                    ));
+                }
+                if out
+                    .len()
+                    .checked_add(length)
+                    .is_none_or(|next_len| next_len > max_output)
+                {
+                    return Err(invalid(
+                        "DEFLATE decompressed output exceeds maximum allowed size",
+                    ));
+                }
+
+                // Copy byte-by-byte to support overlapping LZ77 copies (`distance < length`).
+                out.reserve(length);
+                let start = out.len() - distance;
+                for i in 0..length {
+                    let byte = out[start + i];
+                    out.push(byte);
+                }
+            }
+            _ => {
+                return Err(invalid("invalid DEFLATE literal/length symbol"));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn inflate_raw(src: &[u8], max_output: usize) -> Result<Vec<u8>, ModelError> {
+    let mut reader = DeflateBitReader::new(src);
+    let mut out = Vec::new();
+    let mut fixed_tables: Option<(HuffmanTable, HuffmanTable)> = None;
+
+    loop {
+        let bfinal = reader.read_bit()?;
+        let btype = reader.read_bits(2)?;
+        match btype {
+            0 => {
+                reader.align_byte();
+                let len = usize::from(reader.read_aligned_u16()?);
+                let nlen = usize::from(reader.read_aligned_u16()?);
+                if (len ^ nlen) != 0xFFFF {
+                    return Err(invalid("corrupt DEFLATE stored block length complement"));
+                }
+                if out
+                    .len()
+                    .checked_add(len)
+                    .is_none_or(|next_len| next_len > max_output)
+                {
+                    return Err(invalid(
+                        "DEFLATE decompressed output exceeds maximum allowed size",
+                    ));
+                }
+                let literal = reader.read_aligned_bytes(len)?;
+                out.extend_from_slice(literal);
+            }
+            1 => {
+                if fixed_tables.is_none() {
+                    fixed_tables = Some(build_fixed_huffman_tables()?);
+                }
+                if let Some((litlen, dist)) = &fixed_tables {
+                    decode_huffman_block(&mut reader, litlen, Some(dist), &mut out, max_output)?;
+                }
+            }
+            2 => {
+                let (litlen, dist) = read_dynamic_huffman_tables(&mut reader)?;
+                decode_huffman_block(&mut reader, &litlen, dist.as_ref(), &mut out, max_output)?;
+            }
+            _ => {
+                return Err(invalid("reserved DEFLATE block type 3"));
+            }
+        }
+        if bfinal != 0 {
+            break;
+        }
+    }
+
+    Ok(out)
+}
+
 struct ZipCdEntry<'a> {
     name_bytes: &'a [u8],
     method: u16,
@@ -2488,7 +2869,7 @@ struct ZipCdEntry<'a> {
     local_offset: usize,
 }
 
-fn extract_3mf_model_xml(bytes: &[u8]) -> Result<&str, ModelError> {
+fn extract_3mf_model_xml(bytes: &[u8]) -> Result<Cow<'_, str>, ModelError> {
     if bytes.len() < 22 {
         return Err(invalid("3MF ZIP archive shorter than EOCD record"));
     }
@@ -2583,14 +2964,15 @@ fn extract_3mf_model_xml(bytes: &[u8]) -> Result<&str, ModelError> {
         .or_else(|| fallback_entries.into_values().next())
         .ok_or_else(|| invalid("3MF archive missing 3D/3dmodel.model entry"))?;
 
-    if target.method != THREEMF_ZIP_METHOD_STORED {
-        return Err(unsupported(
-            "compressed 3MF ZIP entries (method != 0) are not yet supported; export uncompressed/stored 3MF",
-        ));
+    if target.method != THREEMF_ZIP_METHOD_STORED && target.method != THREEMF_ZIP_METHOD_DEFLATE {
+        return Err(unsupported(format!(
+            "unsupported 3MF ZIP compression method {} (expected 0/stored or 8/deflate)",
+            target.method
+        )));
     }
-    if target.comp_size != target.uncomp_size {
+    if target.uncomp_size > THREEMF_MAX_UNCOMPRESSED_BYTES {
         return Err(invalid(
-            "stored 3MF ZIP entry compressed and uncompressed sizes differ",
+            "3MF model entry exceeds maximum uncompressed size limit",
         ));
     }
 
@@ -2605,10 +2987,13 @@ fn extract_3mf_model_xml(bytes: &[u8]) -> Result<&str, ModelError> {
         return Err(invalid("invalid 3MF ZIP local file header signature"));
     }
     let local_flags = read_zip_u16_le(bytes, local_offset + 6)?;
+    if local_flags & THREEMF_ZIP_FLAG_ENCRYPTED != 0 {
+        return Err(unsupported("encrypted 3MF ZIP entries are not supported"));
+    }
     let local_method = read_zip_u16_le(bytes, local_offset + 8)?;
-    if local_method != THREEMF_ZIP_METHOD_STORED {
-        return Err(unsupported(
-            "compressed 3MF ZIP entries (method != 0) are not yet supported; export uncompressed/stored 3MF",
+    if local_method != target.method {
+        return Err(invalid(
+            "3MF ZIP local header compression method disagrees with central directory",
         ));
     }
     let local_crc = read_zip_u32_le(bytes, local_offset + 14)?;
@@ -2617,6 +3002,8 @@ fn extract_3mf_model_xml(bytes: &[u8]) -> Result<&str, ModelError> {
     let local_name_len = usize::from(read_zip_u16_le(bytes, local_offset + 26)?);
     let local_extra_len = usize::from(read_zip_u16_le(bytes, local_offset + 28)?);
 
+    // When bit 3 (0x0008, data descriptor) is set, local header crc/sizes may be zeroed;
+    // the Central Directory metadata is authoritative.
     if local_flags & THREEMF_ZIP_FLAG_DATA_DESCRIPTOR == 0
         && (local_crc != target.crc
             || local_comp != target.comp_size
@@ -2649,13 +3036,41 @@ fn extract_3mf_model_xml(bytes: &[u8]) -> Result<&str, ModelError> {
     }
 
     let payload = &bytes[data_start..data_end];
-    if crc32_ieee(payload) != target.crc {
-        return Err(invalid("3MF ZIP CRC-32 checksum mismatch"));
+    match target.method {
+        THREEMF_ZIP_METHOD_STORED => {
+            if target.comp_size != target.uncomp_size {
+                return Err(invalid(
+                    "stored 3MF ZIP entry compressed and uncompressed sizes differ",
+                ));
+            }
+            if crc32_ieee(payload) != target.crc {
+                return Err(invalid("3MF ZIP CRC-32 checksum mismatch"));
+            }
+            let xml = std::str::from_utf8(payload)
+                .map_err(|_| invalid("3MF model entry is not valid UTF-8"))?;
+            Ok(Cow::Borrowed(xml.strip_prefix('\u{feff}').unwrap_or(xml)))
+        }
+        THREEMF_ZIP_METHOD_DEFLATE => {
+            let uncompressed = inflate_raw(payload, THREEMF_MAX_UNCOMPRESSED_BYTES)?;
+            if uncompressed.len() != target.uncomp_size {
+                return Err(invalid(
+                    "deflated 3MF ZIP entry uncompressed size disagrees with central directory",
+                ));
+            }
+            if crc32_ieee(&uncompressed) != target.crc {
+                return Err(invalid("3MF ZIP CRC-32 checksum mismatch"));
+            }
+            let mut xml = String::from_utf8(uncompressed)
+                .map_err(|_| invalid("3MF model entry is not valid UTF-8"))?;
+            if xml.starts_with('\u{feff}') {
+                xml.drain(..'\u{feff}'.len_utf8());
+            }
+            Ok(Cow::Owned(xml))
+        }
+        other => Err(unsupported(format!(
+            "unsupported 3MF ZIP compression method {other} (expected 0/stored or 8/deflate)"
+        ))),
     }
-
-    let xml =
-        std::str::from_utf8(payload).map_err(|_| invalid("3MF model entry is not valid UTF-8"))?;
-    Ok(xml.strip_prefix('\u{feff}').unwrap_or(xml))
 }
 
 fn xml_unescape(input: &str) -> String {
@@ -2973,7 +3388,7 @@ pub fn import_3mf(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
     let mut in_components = false;
     let mut in_build = false;
 
-    let mut rest = xml;
+    let mut rest = xml.as_ref();
     while let Some(lt) = rest.find('<') {
         rest = &rest[lt + 1..];
         if let Some(after_comment) = rest.strip_prefix("!--") {
@@ -3742,5 +4157,449 @@ f -5/-4 -8/-3 -4/-2 -1/-1
                 exp_hi[axis]
             );
         }
+    }
+
+    struct TestDeflateBitWriter {
+        out: Vec<u8>,
+        bit_buf: u32,
+        bit_count: u8,
+    }
+
+    impl TestDeflateBitWriter {
+        fn new() -> Self {
+            Self {
+                out: Vec::new(),
+                bit_buf: 0,
+                bit_count: 0,
+            }
+        }
+
+        fn write_bits_lsb(&mut self, value: u16, count: u8) {
+            self.bit_buf |= u32::from(value) << u32::from(self.bit_count);
+            self.bit_count += count;
+            while self.bit_count >= 8 {
+                self.out.push((self.bit_buf & 0xFF) as u8);
+                self.bit_buf >>= 8;
+                self.bit_count -= 8;
+            }
+        }
+
+        fn write_huffman_msb(&mut self, code: u16, bits: u8) {
+            for shift in (0..bits).rev() {
+                let bit = (code >> shift) & 1;
+                self.write_bits_lsb(bit, 1);
+            }
+        }
+
+        fn align_byte(&mut self) {
+            if self.bit_count > 0 {
+                self.out.push((self.bit_buf & 0xFF) as u8);
+                self.bit_buf = 0;
+                self.bit_count = 0;
+            }
+        }
+
+        fn write_bytes_aligned(&mut self, bytes: &[u8]) {
+            self.align_byte();
+            self.out.extend_from_slice(bytes);
+        }
+
+        fn finish(mut self) -> Vec<u8> {
+            self.align_byte();
+            self.out
+        }
+    }
+
+    fn write_fixed_litlen(w: &mut TestDeflateBitWriter, sym: u16) {
+        match sym {
+            0..=143 => w.write_huffman_msb(0b0011_0000 + sym, 8),
+            144..=255 => w.write_huffman_msb(0b1_1001_0000 + (sym - 144), 9),
+            256..=279 => w.write_huffman_msb(sym - 256, 7),
+            280..=287 => w.write_huffman_msb(0b1100_0000 + (sym - 280), 8),
+            _ => panic!("invalid fixed literal/length symbol {sym}"),
+        }
+    }
+
+    fn test_deflate_fixed_lz77(input: &[u8]) -> Vec<u8> {
+        let mut w = TestDeflateBitWriter::new();
+        // Single final fixed-Huffman block: BFINAL = 1, BTYPE = 1.
+        w.write_bits_lsb(1, 1);
+        w.write_bits_lsb(1, 2);
+
+        let mut pos = 0usize;
+        while pos < input.len() {
+            let mut best_len = 0usize;
+            let mut best_dist = 0usize;
+            if pos + 3 <= input.len() {
+                let max_dist = pos.min(256);
+                let max_len = (input.len() - pos).min(10);
+                for dist in 1..=max_dist {
+                    let start = pos - dist;
+                    let mut len = 0usize;
+                    while len < max_len && input[start + len] == input[pos + len] {
+                        len += 1;
+                    }
+                    if len >= 3 && len > best_len {
+                        best_len = len;
+                        best_dist = dist;
+                        if best_len == max_len {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if best_len >= 3 {
+                // Symbols 257..=264 encode lengths 3..=10 with 0 extra bits.
+                write_fixed_litlen(&mut w, 257 + (best_len as u16 - 3));
+                let dist_u16 = best_dist as u16;
+                let dist_idx = DEFLATE_DIST_BASE
+                    .iter()
+                    .rposition(|&base| base <= dist_u16)
+                    .unwrap();
+                w.write_huffman_msb(dist_idx as u16, 5);
+                let extra_bits = DEFLATE_DIST_EXTRA[dist_idx];
+                if extra_bits > 0 {
+                    w.write_bits_lsb(dist_u16 - DEFLATE_DIST_BASE[dist_idx], extra_bits);
+                }
+                pos += best_len;
+            } else {
+                write_fixed_litlen(&mut w, u16::from(input[pos]));
+                pos += 1;
+            }
+        }
+
+        write_fixed_litlen(&mut w, 256);
+        w.finish()
+    }
+
+    fn test_build_zip_single_entry(
+        name: &[u8],
+        payload: &[u8],
+        uncomp_size: u32,
+        crc: u32,
+        method: u16,
+        use_data_descriptor: bool,
+    ) -> Vec<u8> {
+        let mut zip = Vec::new();
+        let flags = if use_data_descriptor {
+            THREEMF_ZIP_FLAG_DATA_DESCRIPTOR
+        } else {
+            0
+        };
+        let comp_size = payload.len() as u32;
+
+        // Local file header (30 bytes + name).
+        zip.extend_from_slice(&THREEMF_ZIP_LOCAL_HEADER_SIG.to_le_bytes());
+        zip.extend_from_slice(&20u16.to_le_bytes()); // version needed
+        zip.extend_from_slice(&flags.to_le_bytes());
+        zip.extend_from_slice(&method.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes()); // mod time
+        zip.extend_from_slice(&0u16.to_le_bytes()); // mod date
+        zip.extend_from_slice(&(if use_data_descriptor { 0 } else { crc }).to_le_bytes());
+        zip.extend_from_slice(&(if use_data_descriptor { 0 } else { comp_size }).to_le_bytes());
+        zip.extend_from_slice(&(if use_data_descriptor { 0 } else { uncomp_size }).to_le_bytes());
+        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes()); // extra len
+        zip.extend_from_slice(name);
+        zip.extend_from_slice(payload);
+
+        if use_data_descriptor {
+            zip.extend_from_slice(&0x0807_4B50u32.to_le_bytes());
+            zip.extend_from_slice(&crc.to_le_bytes());
+            zip.extend_from_slice(&comp_size.to_le_bytes());
+            zip.extend_from_slice(&uncomp_size.to_le_bytes());
+        }
+
+        let cd_offset = zip.len() as u32;
+        // Central directory file header (46 bytes + name).
+        zip.extend_from_slice(&THREEMF_ZIP_CENTRAL_DIR_SIG.to_le_bytes());
+        zip.extend_from_slice(&20u16.to_le_bytes()); // version made by
+        zip.extend_from_slice(&20u16.to_le_bytes()); // version needed
+        zip.extend_from_slice(&flags.to_le_bytes());
+        zip.extend_from_slice(&method.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes()); // mod time
+        zip.extend_from_slice(&0u16.to_le_bytes()); // mod date
+        zip.extend_from_slice(&crc.to_le_bytes());
+        zip.extend_from_slice(&comp_size.to_le_bytes());
+        zip.extend_from_slice(&uncomp_size.to_le_bytes());
+        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes()); // extra len
+        zip.extend_from_slice(&0u16.to_le_bytes()); // comment len
+        zip.extend_from_slice(&0u16.to_le_bytes()); // disk number start
+        zip.extend_from_slice(&0u16.to_le_bytes()); // internal file attrs
+        zip.extend_from_slice(&0u32.to_le_bytes()); // external file attrs
+        zip.extend_from_slice(&0u32.to_le_bytes()); // local header offset
+        zip.extend_from_slice(name);
+        let cd_size = (zip.len() as u32) - cd_offset;
+
+        // End of central directory record (22 bytes).
+        zip.extend_from_slice(&THREEMF_ZIP_EOCD_SIG.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes()); // disk num
+        zip.extend_from_slice(&0u16.to_le_bytes()); // cd disk
+        zip.extend_from_slice(&1u16.to_le_bytes()); // entries on disk
+        zip.extend_from_slice(&1u16.to_le_bytes()); // total entries
+        zip.extend_from_slice(&cd_size.to_le_bytes());
+        zip.extend_from_slice(&cd_offset.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes()); // comment len
+
+        zip
+    }
+
+    #[test]
+    fn inflate_raw_decodes_stored_fixed_dynamic_and_overlapping_lz77() {
+        // 1. Multi-block stored stream (BTYPE = 0).
+        let mut stored = TestDeflateBitWriter::new();
+        let part1 = b"Hello, ";
+        stored.write_bits_lsb(0, 1); // BFINAL = 0
+        stored.write_bits_lsb(0, 2); // BTYPE = 0 (stored)
+        stored.write_bytes_aligned(&(part1.len() as u16).to_le_bytes());
+        stored.write_bytes_aligned(&(!(part1.len() as u16)).to_le_bytes());
+        stored.write_bytes_aligned(part1);
+
+        let part2 = b"3MF DEFLATE!";
+        stored.write_bits_lsb(1, 1); // BFINAL = 1
+        stored.write_bits_lsb(0, 2); // BTYPE = 0 (stored)
+        stored.write_bytes_aligned(&(part2.len() as u16).to_le_bytes());
+        stored.write_bytes_aligned(&(!(part2.len() as u16)).to_le_bytes());
+        stored.write_bytes_aligned(part2);
+
+        let decoded_stored = inflate_raw(&stored.finish(), 1024).unwrap();
+        assert_eq!(decoded_stored, b"Hello, 3MF DEFLATE!");
+
+        // 2. Fixed-Huffman block (BTYPE = 1) with overlapping RLE copy (distance = 1, length = 12),
+        //    multi-byte overlapping copy (distance = 2, length = 5), and 9-bit literals (>= 144).
+        let mut fixed = TestDeflateBitWriter::new();
+        fixed.write_bits_lsb(1, 1); // BFINAL = 1
+        fixed.write_bits_lsb(1, 2); // BTYPE = 1 (fixed)
+        write_fixed_litlen(&mut fixed, u16::from(b'A'));
+        // Length 12: symbol 265 (base 11, 1 extra bit = 1), distance 1 (symbol 0).
+        write_fixed_litlen(&mut fixed, 265);
+        fixed.write_bits_lsb(1, 1);
+        fixed.write_huffman_msb(0, 5);
+        write_fixed_litlen(&mut fixed, u16::from(b'B'));
+        write_fixed_litlen(&mut fixed, u16::from(b'C'));
+        // Length 5: symbol 259 (base 5, 0 extra bits), distance 2 (symbol 1).
+        write_fixed_litlen(&mut fixed, 259);
+        fixed.write_huffman_msb(1, 5);
+        // 9-bit fixed literal symbols (144..=255).
+        write_fixed_litlen(&mut fixed, 0xC3);
+        write_fixed_litlen(&mut fixed, 0xA9);
+        write_fixed_litlen(&mut fixed, 256); // EOB
+
+        let decoded_fixed = inflate_raw(&fixed.finish(), 1024).unwrap();
+        assert_eq!(decoded_fixed, b"AAAAAAAAAAAAABCBCBCB\xC3\xA9");
+
+        // 3. Dynamic-Huffman block (BTYPE = 2) exercising HLIT/HDIST/HCLEN, code-length order,
+        //    repeat codes 16, 17, and 18, overlapping RLE, and distance extra bits.
+        //    Encodes "XYZZZZZXYZZZZZ" (14 bytes).
+        let mut dyn_blk = TestDeflateBitWriter::new();
+        dyn_blk.write_bits_lsb(1, 1); // BFINAL = 1
+        dyn_blk.write_bits_lsb(2, 2); // BTYPE = 2 (dynamic)
+        dyn_blk.write_bits_lsb(262 - 257, 5); // HLIT = 262
+        dyn_blk.write_bits_lsb(6 - 1, 5); // HDIST = 6
+        dyn_blk.write_bits_lsb(18 - 4, 4); // HCLEN = 18
+
+        // Code-length alphabet tree (complete: 1/4 + 6/8 = 1):
+        //   sym 18 => len 2 (code 00)
+        //   sym 1  => len 3 (code 010)
+        //   sym 2  => len 3 (code 011)
+        //   sym 3  => len 3 (code 100)
+        //   sym 4  => len 3 (code 101)
+        //   sym 16 => len 3 (code 110)
+        //   sym 17 => len 3 (code 111)
+        // Written in DEFLATE_CODE_LENGTH_ORDER[..18]:
+        //   [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1]
+        let cl_order_lens: [u16; 18] = [3, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 3, 0, 3, 0, 3];
+        for len in cl_order_lens {
+            dyn_blk.write_bits_lsb(len, 3);
+        }
+
+        // Encode 262 litlen lengths:
+        //   0..88: 88 zeros via repeat 18 (77 + 11 = 88)
+        dyn_blk.write_huffman_msb(0b00, 2);
+        dyn_blk.write_bits_lsb(77, 7);
+        //   88 ('X') => 2, 89 ('Y') => 2, 90 ('Z') => 3
+        dyn_blk.write_huffman_msb(0b011, 3);
+        dyn_blk.write_huffman_msb(0b011, 3);
+        dyn_blk.write_huffman_msb(0b100, 3);
+        //   91..256: 165 zeros = 138 + 27 via repeat 18
+        dyn_blk.write_huffman_msb(0b00, 2);
+        dyn_blk.write_bits_lsb(127, 7);
+        dyn_blk.write_huffman_msb(0b00, 2);
+        dyn_blk.write_bits_lsb(16, 7);
+        //   256..=261: six 4s via literal 4 + repeat 16 (2 + 3 = 5 copies)
+        dyn_blk.write_huffman_msb(0b101, 3);
+        dyn_blk.write_huffman_msb(0b110, 3);
+        dyn_blk.write_bits_lsb(2, 2);
+
+        // Encode 6 distance lengths: [1, 0, 0, 0, 0, 1] via literal 1 + repeat 17 (1 + 3 = 4) + literal 1.
+        dyn_blk.write_huffman_msb(0b010, 3);
+        dyn_blk.write_huffman_msb(0b111, 3);
+        dyn_blk.write_bits_lsb(1, 3);
+        dyn_blk.write_huffman_msb(0b010, 3);
+
+        // Resulting canonical litlen codes:
+        //   88 ('X') => 00, 89 ('Y') => 01, 90 ('Z') => 100
+        //   256 (EOB) => 1010, 257 => 1011, 258 (len=4) => 1100,
+        //   259 => 1101, 260 => 1110, 261 (len=7) => 1111
+        // Resulting canonical distance codes:
+        //   0 (dist=1) => 0, 5 (dist=7..8) => 1
+        dyn_blk.write_huffman_msb(0b00, 2); // 'X'
+        dyn_blk.write_huffman_msb(0b01, 2); // 'Y'
+        dyn_blk.write_huffman_msb(0b100, 3); // 'Z'
+        dyn_blk.write_huffman_msb(0b1100, 4); // len = 4
+        dyn_blk.write_huffman_msb(0b0, 1); // dist = 1 -> "XYZZZZZ"
+        dyn_blk.write_huffman_msb(0b1111, 4); // len = 7
+        dyn_blk.write_huffman_msb(0b1, 1); // dist sym 5 (base 7, 1 extra bit)
+        dyn_blk.write_bits_lsb(0, 1); // extra = 0 => dist = 7 -> "XYZZZZZXYZZZZZ"
+        dyn_blk.write_huffman_msb(0b1010, 4); // EOB
+
+        let decoded_dyn = inflate_raw(&dyn_blk.finish(), 1024).unwrap();
+        assert_eq!(decoded_dyn, b"XYZZZZZXYZZZZZ");
+
+        // 4. Reject corrupt, reserved, oversubscribed, out-of-window, and truncated streams.
+        assert!(inflate_raw(&[], 1024).is_err());
+        // Reserved BTYPE == 3 (BFINAL = 1, BTYPE = 3).
+        assert!(inflate_raw(&[0b0000_0111], 1024).is_err());
+        // Stored block with invalid LEN != !NLEN.
+        assert!(inflate_raw(&[0x01, 0x03, 0x00, 0x00, 0x00, b'a', b'b', b'c'], 1024).is_err());
+        // Truncated fixed-Huffman block (literal 'A', missing EOB).
+        let mut trunc_fixed = TestDeflateBitWriter::new();
+        trunc_fixed.write_bits_lsb(1, 1);
+        trunc_fixed.write_bits_lsb(1, 2);
+        write_fixed_litlen(&mut trunc_fixed, u16::from(b'A'));
+        assert!(inflate_raw(&trunc_fixed.finish(), 1024).is_err());
+        // Valid stored stream exceeding max_output bound.
+        let mut small_bound = TestDeflateBitWriter::new();
+        small_bound.write_bits_lsb(1, 1);
+        small_bound.write_bits_lsb(0, 2);
+        small_bound.write_bytes_aligned(&5u16.to_le_bytes());
+        small_bound.write_bytes_aligned(&(!5u16).to_le_bytes());
+        small_bound.write_bytes_aligned(b"12345");
+        assert!(inflate_raw(&small_bound.finish(), 4).is_err());
+        // Valid fixed-Huffman LZ77 stream exceeding max_output bound.
+        let mut fixed_bound = TestDeflateBitWriter::new();
+        fixed_bound.write_bits_lsb(1, 1);
+        fixed_bound.write_bits_lsb(1, 2);
+        write_fixed_litlen(&mut fixed_bound, u16::from(b'A'));
+        write_fixed_litlen(&mut fixed_bound, 265); // len = 12
+        fixed_bound.write_bits_lsb(1, 1);
+        fixed_bound.write_huffman_msb(0, 5); // dist = 1
+        write_fixed_litlen(&mut fixed_bound, 256);
+        assert!(inflate_raw(&fixed_bound.finish(), 10).is_err());
+        // Invalid literal/length symbol 286 in fixed Huffman block.
+        let mut bad_litlen = TestDeflateBitWriter::new();
+        bad_litlen.write_bits_lsb(1, 1);
+        bad_litlen.write_bits_lsb(1, 2);
+        write_fixed_litlen(&mut bad_litlen, 286);
+        assert!(inflate_raw(&bad_litlen.finish(), 1024).is_err());
+        // Invalid distance symbol 30 in fixed Huffman block.
+        let mut bad_dist = TestDeflateBitWriter::new();
+        bad_dist.write_bits_lsb(1, 1);
+        bad_dist.write_bits_lsb(1, 2);
+        write_fixed_litlen(&mut bad_dist, u16::from(b'A'));
+        write_fixed_litlen(&mut bad_dist, 257); // len = 3
+        bad_dist.write_huffman_msb(30, 5);
+        assert!(inflate_raw(&bad_dist.finish(), 1024).is_err());
+        // Out-of-window back-reference (distance = 1 on empty output).
+        let mut bad_window = TestDeflateBitWriter::new();
+        bad_window.write_bits_lsb(1, 1);
+        bad_window.write_bits_lsb(1, 2);
+        write_fixed_litlen(&mut bad_window, 257);
+        bad_window.write_huffman_msb(0, 5);
+        assert!(inflate_raw(&bad_window.finish(), 1024).is_err());
+        // Oversubscribed and empty Huffman trees.
+        assert!(HuffmanTable::from_lengths(&[1, 1, 1]).is_err());
+        assert!(HuffmanTable::from_lengths(&[0, 0, 0]).is_err());
+    }
+
+    #[test]
+    fn threemf_import_supports_deflate_compressed_archives() {
+        use crate::threemf::{ThreeMfUnit, to_3mf};
+
+        let base = make_box([2.0, 2.0, 2.0]);
+        let edge = *base.edges.keys().next().unwrap();
+        let bevel_plan = plan(&base, &Operation::Bevel { edge, width: 0.25 }).unwrap();
+        let beveled = evaluate_reference(&bevel_plan).unwrap();
+
+        let stored_3mf = to_3mf(&beveled, "deflated_box", ThreeMfUnit::Millimeter).unwrap();
+        let stored_report = import_3mf(&stored_3mf, &ImportOptions::default()).unwrap();
+
+        let xml_owned = extract_3mf_model_xml(&stored_3mf).unwrap().into_owned();
+        let xml_bytes = xml_owned.as_bytes();
+        let crc = crc32_ieee(xml_bytes);
+        let compressed = test_deflate_fixed_lz77(xml_bytes);
+        assert!(
+            compressed.len() < xml_bytes.len(),
+            "expected fixed-Huffman LZ77 stream to compress 3MF XML ({} >= {})",
+            compressed.len(),
+            xml_bytes.len()
+        );
+
+        // 1. Standard DEFLATE (method = 8) 3MF archive without data descriptor.
+        let deflate_zip = test_build_zip_single_entry(
+            b"3D/3dmodel.model",
+            &compressed,
+            xml_bytes.len() as u32,
+            crc,
+            THREEMF_ZIP_METHOD_DEFLATE,
+            false,
+        );
+        let direct_report = import_3mf(&deflate_zip, &ImportOptions::default()).unwrap();
+        assert_eq!(direct_report.format, "3mf");
+        assert!(direct_report.stats.is_closed_solid);
+        assert_eq!(direct_report.stats.euler_characteristic, 2);
+        assert_eq!(direct_report.stats.boundary_edges, 0);
+        assert_eq!(direct_report.stats.self_intersections, 0);
+        assert_eq!(direct_report.mesh, stored_report.mesh);
+
+        // 2. DEFLATE (method = 8) 3MF archive with data-descriptor flag 0x0008 and zeroed local sizes.
+        let dd_zip = test_build_zip_single_entry(
+            b"3D/3dmodel.model",
+            &compressed,
+            xml_bytes.len() as u32,
+            crc,
+            THREEMF_ZIP_METHOD_DEFLATE,
+            true,
+        );
+        let auto_report = import_bytes(&dd_zip, None, &ImportOptions::default()).unwrap();
+        assert_eq!(auto_report.format, "3mf");
+        assert!(auto_report.stats.is_closed_solid);
+        assert_eq!(auto_report.stats.euler_characteristic, 2);
+        assert_eq!(auto_report.stats.boundary_edges, 0);
+        assert_eq!(auto_report.stats.self_intersections, 0);
+        assert_eq!(auto_report.mesh, stored_report.mesh);
+
+        // 3. Reject unsupported compression methods, wrong CRC, and wrong uncompressed size.
+        let unsupported_zip = test_build_zip_single_entry(
+            b"3D/3dmodel.model",
+            &compressed,
+            xml_bytes.len() as u32,
+            crc,
+            9, // Deflate64 (unsupported)
+            false,
+        );
+        assert!(import_3mf(&unsupported_zip, &ImportOptions::default()).is_err());
+
+        let bad_crc_zip = test_build_zip_single_entry(
+            b"3D/3dmodel.model",
+            &compressed,
+            xml_bytes.len() as u32,
+            crc ^ 0x0000_0001,
+            THREEMF_ZIP_METHOD_DEFLATE,
+            true,
+        );
+        assert!(import_3mf(&bad_crc_zip, &ImportOptions::default()).is_err());
+
+        let bad_size_zip = test_build_zip_single_entry(
+            b"3D/3dmodel.model",
+            &compressed,
+            (xml_bytes.len() as u32) + 1,
+            crc,
+            THREEMF_ZIP_METHOD_DEFLATE,
+            true,
+        );
+        assert!(import_3mf(&bad_size_zip, &ImportOptions::default()).is_err());
     }
 }

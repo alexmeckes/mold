@@ -3,7 +3,7 @@ use super::*;
 use mesh_model::game::{
     Edit as GameEdit, GameOperation,
     synth::{
-        MaterialPreset, MaterialSynthOptions, apply_synthesized_maps_to_material,
+        MaterialPreset, MaterialSynthOptions, TopCoatKind, apply_synthesized_maps_to_material,
         synthesize_pbr_material,
     },
 };
@@ -117,6 +117,25 @@ pub(super) fn definitions() -> Vec<Value> {
                     "default": 4,
                     "description": "UV island gutter dilation radius in pixels (0..=16, default 4)."
                 },
+                "top_coat": {
+                    "type": "string",
+                    "enum": ["snow", "moss", "dust", "rust_streaks"],
+                    "description": "Optional directional top-coat weathering layer (snow, moss, dust, or rust_streaks)."
+                },
+                "top_coat_amount": {
+                    "type": "number",
+                    "minimum": 0.0,
+                    "maximum": 1.0,
+                    "default": 0.5,
+                    "description": "Top-coat blend intensity in 0..=1 (default 0.5)."
+                },
+                "top_coat_threshold": {
+                    "type": "number",
+                    "minimum": -1.0,
+                    "maximum": 1.0,
+                    "default": 0.45,
+                    "description": "Directional normal threshold for top-coat accumulation in -1..=1 (default 0.45)."
+                },
                 "auto_unwrap": {
                     "type": "boolean",
                     "default": true,
@@ -151,6 +170,19 @@ fn parse_preset(raw: &str) -> Result<MaterialPreset> {
         "scifi_panel" => Ok(MaterialPreset::ScifiPanel),
         other => Err(format!(
             "invalid synthesize_material preset {other:?}; expected painted_metal, brushed_metal, weathered_stone, wood_grain, concrete, or scifi_panel"
+        )
+        .into()),
+    }
+}
+
+fn parse_top_coat(raw: &str) -> Result<TopCoatKind> {
+    match raw {
+        "snow" => Ok(TopCoatKind::Snow),
+        "moss" => Ok(TopCoatKind::Moss),
+        "dust" => Ok(TopCoatKind::Dust),
+        "rust_streaks" => Ok(TopCoatKind::RustStreaks),
+        other => Err(format!(
+            "invalid synthesize_material top_coat {other:?}; expected snow, moss, dust, or rust_streaks"
         )
         .into()),
     }
@@ -416,6 +448,11 @@ fn call_synthesize_material(
         .into());
     }
 
+    let top_coat_str = optional_str(args, "top_coat")?;
+    let top_coat = top_coat_str.map(parse_top_coat).transpose()?;
+    let top_coat_amount = parse_range_f32(args, "top_coat_amount", 0.0, 1.0, 0.5)?;
+    let top_coat_threshold = parse_range_f32(args, "top_coat_threshold", -1.0, 1.0, 0.45)?;
+
     let auto_unwrap = optional_bool(args, "auto_unwrap", true)?;
     let embed_in_session = optional_bool(args, "embed_in_session", true)?;
     let request_id_opt = optional_str(args, "request_id")?.map(str::to_owned);
@@ -446,6 +483,9 @@ fn call_synthesize_material(
         roughness_bias,
         ao_samples,
         dilation_px,
+        top_coat,
+        top_coat_amount,
+        top_coat_threshold,
     };
 
     let mut auto_unwrapped = false;
@@ -579,6 +619,7 @@ fn call_synthesize_material(
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
         "preset": preset_str,
+        "top_coat": top_coat_str,
         "material_name": material_name,
         "material_id": material_id,
         "resolution": maps.resolution,
