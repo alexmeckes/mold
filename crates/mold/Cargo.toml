@@ -1,0 +1,16 @@
+[package]
+name = "mold"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ergonomic Rust facade for procedural CAD/game-asset modeling and direct GPU-ready mesh buffers."
+
+[dependencies]
+mesh-core.workspace = true
+mesh-model.workspace = true
+mesh-document.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -97,6 +97,12 @@ plus 5 live session resources and optional `--live-preview PATH` auto-refreshing
 target/release/mold mcp --reference --live-port 8765
 ```
 
+**Live Studio Viewport (`--live-port`):** streams edits over zero-disk-I/O HTTP/SSE while
+preserving camera orbit and adds interactive Studio controls — a GPU section-plane cutaway
+(X/Y/Z axis + slider), live LOD switcher (`LOD0..LODn`), `UCX_*` collider wireframe overlay,
+PBR metallic/roughness & emissive shading, click-to-copy `$role` semantic face tags, and a
+live revision timeline scrubber (`/revisions.json`, `/snapshot/{seq}.json`, and live-lock).
+
 See [docs/mcp-setup.md](docs/mcp-setup.md) or run `python scripts/install_mcp.py --live-port 8765`
 for Antigravity, Claude Desktop, Cursor, and VS Code configs.
 
@@ -135,6 +141,58 @@ The standalone file works offline. See the [viewer interaction benchmark](docs/v
 for measured picking and orbit costs. The demo report names the geometry executor.
 Omit `--reference` for GPU execution. Session exports require existing parent
 directories; `demo --out` creates its directory.
+
+## Embed Mold in Rust (`crates/mold`)
+
+Rust game engines (such as **Kiln**) can embed Mold directly via the `mold` library crate
+(`crates/mold`) to author procedural game assets in-process and consume either **zero-parse
+GPU-ready buffers** (`EngineAsset` with per-LOD `EngineMesh` vertex/index/tangent arrays,
+`PbrMaterial` definitions, and `ColliderMesh` hulls) or bundled glTF 2.0 `.glb` bytes:
+
+```toml
+# Cargo.toml
+[dependencies]
+mold = { path = "../mold/crates/mold" }
+```
+
+```rust
+use mold::{ColliderMesh, EngineAsset, EngineMesh, Model, PbrMaterial};
+
+fn build_crate_asset() -> mold::Result<EngineAsset> {
+    let mut model = Model::new();
+    model
+        .sketch_extrude_rounded_rect([1.2, 0.8], 0.08, 4, 0.7, "crate")?
+        .bevel_edges("$crate.edges.top_outer", 0.04, 1)?
+        .assign_material(
+            "all",
+            PbrMaterial::new("armor_steel")
+                .base_color([0.22, 0.26, 0.30, 1.0])
+                .metallic(0.85)
+                .roughness(0.35),
+        )?
+        .select_normal("top_faces", [0.0, 0.0, 1.0], 0.9)?
+        .assign_material(
+            "$top_faces",
+            PbrMaterial::new("beacon_trim")
+                .base_color([0.10, 0.75, 0.95, 1.0])
+                .emissive([0.15, 0.75, 1.0]),
+        )?
+        .unwrap_and_pack_uvs_smart()?
+        .generate_lods(&[0.6, 0.35])?
+        .build_convex_collider("crate")?;
+
+    // Path A: Zero-parse GPU vertex/normal/UV/tangent/index buffers + colliders for direct upload (e.g. Kiln).
+    let asset: EngineAsset = model.to_engine_asset("sci_fi_crate")?;
+    let _lod0: &EngineMesh = &asset.lods[0];
+    let _hull: &ColliderMesh = &asset.colliders[0];
+
+    // Path B: Bundled glTF 2.0 .glb bytes (or write directly to disk).
+    let _glb_bytes: Vec<u8> = model.to_glb_bytes("sci_fi_crate")?;
+    // model.write_glb("sci_fi_crate", "artifacts/local/sci_fi_crate.glb")?;
+
+    Ok(asset)
+}
+```
 
 ## Model from Python
 
@@ -297,6 +355,7 @@ checks bounded native BMesh behavior, without claiming Blender parity.
 
 | Location | Responsibility |
 | --- | --- |
+| `crates/mold` | Embeddable Rust library API (`Model`, `PbrMaterial`, `EngineAsset`, `EngineMesh`, `ColliderMesh`, `.glb` export) |
 | [`mesh-model`](crates/mesh-model/README.md) | Logical polygons, geometry planning, queries, validation, OBJ and CPU recipe oracle |
 | [`mesh-document`](crates/mesh-document/README.md) | Selections, transactions, parameters, replay, history and persistence |
 | [`mesh-cli`](crates/mesh-cli/src/protocol.rs) | GPU-default JSONL interface, inspection, exports and demo |

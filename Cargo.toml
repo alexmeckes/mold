@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/mesh-core", "crates/mesh-reference", "crates/mesh-gpu", "crates/mesh-prototype", "crates/mesh-model", "crates/mesh-document", "crates/mesh-cli"]
+members = ["crates/mesh-core", "crates/mesh-reference", "crates/mesh-gpu", "crates/mesh-prototype", "crates/mesh-model", "crates/mesh-document", "crates/mesh-cli", "crates/mold"]
 resolver = "3"
 
 [workspace.package]
@@ -13,6 +13,7 @@ mesh-reference = { path = "crates/mesh-reference" }
 mesh-gpu = { path = "crates/mesh-gpu" }
 mesh-model = { path = "crates/mesh-model" }
 mesh-document = { path = "crates/mesh-document" }
+mold = { path = "crates/mold" }
 serde = { version = "1", features = ["derive"] }
 # Preserve authored f64 controls across JSON and native checksum round trips.
 serde_json = { version = "1", features = ["float_roundtrip"] }

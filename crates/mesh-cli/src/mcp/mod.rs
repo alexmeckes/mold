@@ -240,11 +240,92 @@ fn temp_sibling_path(target: &Path, seq: u64) -> PathBuf {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct LiveFingerprint {
+    document_id: String,
+    revision: u64,
+    material_count: usize,
+    lod_count: usize,
+    collider_count: usize,
+    asset_signature: u64,
+}
+
+fn fnv1a_update(hash: &mut u64, bytes: &[u8]) {
+    for &b in bytes {
+        *hash = (*hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3_u64);
+    }
+}
+
+fn compute_live_fingerprint(session: &Session) -> LiveFingerprint {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    fnv1a_update(&mut hash, session.session_mode().as_bytes());
+
+    fnv1a_update(&mut hash, b"|mats|");
+    for (&slot, mat) in &session.materials {
+        fnv1a_update(&mut hash, &slot.to_le_bytes());
+        if let Some(name) = &mat.name {
+            fnv1a_update(&mut hash, &[1]);
+            fnv1a_update(&mut hash, &(name.len() as u64).to_le_bytes());
+            fnv1a_update(&mut hash, name.as_bytes());
+        } else {
+            fnv1a_update(&mut hash, &[0]);
+        }
+        for c in mat.base_color {
+            fnv1a_update(&mut hash, &c.to_bits().to_le_bytes());
+        }
+        fnv1a_update(&mut hash, &mat.metallic.to_bits().to_le_bytes());
+        fnv1a_update(&mut hash, &mat.roughness.to_bits().to_le_bytes());
+        for e in mat.emissive_factor {
+            fnv1a_update(&mut hash, &e.to_bits().to_le_bytes());
+        }
+        fnv1a_update(&mut hash, &[u8::from(mat.double_sided)]);
+    }
+
+    fnv1a_update(&mut hash, b"|lods|");
+    for lod in &session.lods {
+        fnv1a_update(&mut hash, &(lod.level as u64).to_le_bytes());
+        fnv1a_update(&mut hash, &(lod.target_triangles as u64).to_le_bytes());
+        fnv1a_update(&mut hash, &(lod.actual_triangles as u64).to_le_bytes());
+        fnv1a_update(&mut hash, &lod.max_distance_error.to_bits().to_le_bytes());
+        fnv1a_update(&mut hash, &lod.max_normal_error_deg.to_bits().to_le_bytes());
+        fnv1a_update(&mut hash, &lod.source_revision.to_le_bytes());
+        fnv1a_update(&mut hash, &(lod.mesh.vertices.len() as u64).to_le_bytes());
+        fnv1a_update(&mut hash, &(lod.mesh.faces.len() as u64).to_le_bytes());
+    }
+
+    fnv1a_update(&mut hash, b"|cols|");
+    for col in &session.colliders {
+        fnv1a_update(&mut hash, &(col.name.len() as u64).to_le_bytes());
+        fnv1a_update(&mut hash, col.name.as_bytes());
+        fnv1a_update(&mut hash, &(col.kind.len() as u64).to_le_bytes());
+        fnv1a_update(&mut hash, col.kind.as_bytes());
+        fnv1a_update(&mut hash, &col.source_revision.to_le_bytes());
+        fnv1a_update(&mut hash, &(col.mesh.vertices.len() as u64).to_le_bytes());
+        fnv1a_update(&mut hash, &(col.mesh.faces.len() as u64).to_le_bytes());
+        for v in col.bounds.0 {
+            fnv1a_update(&mut hash, &v.to_bits().to_le_bytes());
+        }
+        for v in col.bounds.1 {
+            fnv1a_update(&mut hash, &v.to_bits().to_le_bytes());
+        }
+    }
+
+    LiveFingerprint {
+        document_id: session.active_document_id(),
+        revision: session.active_revision(),
+        material_count: session.materials.len(),
+        lod_count: session.lods.len(),
+        collider_count: session.colliders.len(),
+        asset_signature: hash,
+    }
+}
+
 struct McpServer {
     session: Session,
     live_preview: Option<PathBuf>,
     live_server: Option<live_server::LiveServer>,
     last_published_rev: Option<(String, u64)>,
+    last_published_fingerprint: Option<LiveFingerprint>,
     live_write_seq: u64,
 }
 
@@ -258,7 +339,18 @@ impl McpServer {
                 let rev = session.active_revision();
                 let backend = session.backend.backend_name();
                 let init_json = live_server::empty_snapshot_json(&doc_id, rev, backend);
-                server.set_initial(init_json, doc_id, rev, 0, 0);
+                server.set_initial(
+                    init_json,
+                    live_server::SnapshotMeta {
+                        document_id: doc_id,
+                        revision: rev,
+                        vertices: 0,
+                        faces: 0,
+                        lod_count: 0,
+                        collider_count: 0,
+                        material_count: 0,
+                    },
+                );
                 eprintln!("mold mcp live viewport listening on {}", server.url());
                 Some(server)
             }
@@ -269,6 +361,7 @@ impl McpServer {
             live_preview,
             live_server,
             last_published_rev: None,
+            last_published_fingerprint: None,
             live_write_seq: 0,
         })
     }
@@ -288,7 +381,7 @@ impl McpServer {
         let doc_id = self.session.active_document_id();
         let rev = self.session.active_revision();
         let backend = self.session.backend.backend_name();
-        let materials = BTreeMap::new();
+        let materials = render::view_materials_from_session(&self.session);
 
         let write_result: Result<()> = (|| {
             inspect::write_mesh_view(
@@ -321,13 +414,11 @@ impl McpServer {
         if self.live_preview.is_none() && self.live_server.is_none() {
             return;
         }
-        let rev_key = (
-            self.session.active_document_id(),
-            self.session.active_revision(),
-        );
-        if self.last_published_rev.as_ref() == Some(&rev_key) {
+        let fingerprint = compute_live_fingerprint(&self.session);
+        if self.last_published_fingerprint.as_ref() == Some(&fingerprint) {
             return;
         }
+        let rev_key = (fingerprint.document_id.clone(), fingerprint.revision);
         let mesh_opt = match live_preview_mesh(&self.session) {
             Ok(mesh) => mesh,
             Err(err) => {
@@ -340,14 +431,58 @@ impl McpServer {
         if let Some(live_server) = &self.live_server {
             let (doc_id, rev) = (&rev_key.0, rev_key.1);
             let backend = self.session.backend.backend_name();
+            let (lod_count, collider_count, material_count) =
+                live_server::session_asset_counts(&self.session);
             let snapshot_result = match mesh_opt.as_ref() {
-                Some(mesh) => live_server::build_snapshot_json(mesh, doc_id, rev, backend)
-                    .map(|json| (json, mesh.vertices.len(), mesh.faces.len())),
-                None => Ok((live_server::empty_snapshot_json(doc_id, rev, backend), 0, 0)),
+                Some(mesh) => live_server::build_session_snapshot_json(
+                    &self.session,
+                    mesh,
+                    doc_id,
+                    rev,
+                    backend,
+                )
+                .map(|json| {
+                    (
+                        json,
+                        live_server::SnapshotMeta {
+                            document_id: doc_id.clone(),
+                            revision: rev,
+                            vertices: mesh.vertices.len(),
+                            faces: mesh.faces.len(),
+                            lod_count,
+                            collider_count,
+                            material_count,
+                        },
+                    )
+                }),
+                None => {
+                    let empty_mesh = PolyMesh::default();
+                    live_server::build_session_snapshot_json(
+                        &self.session,
+                        &empty_mesh,
+                        doc_id,
+                        rev,
+                        backend,
+                    )
+                    .map(|json| {
+                        (
+                            json,
+                            live_server::SnapshotMeta {
+                                document_id: doc_id.clone(),
+                                revision: rev,
+                                vertices: 0,
+                                faces: 0,
+                                lod_count,
+                                collider_count,
+                                material_count,
+                            },
+                        )
+                    })
+                }
             };
             match snapshot_result {
-                Ok((snapshot_json, vertices, faces)) => {
-                    live_server.publish(snapshot_json, doc_id.clone(), rev, vertices, faces);
+                Ok((snapshot_json, meta)) => {
+                    live_server.publish(snapshot_json, meta);
                     published = true;
                 }
                 Err(err) => {
@@ -372,6 +507,7 @@ impl McpServer {
 
         if published {
             self.last_published_rev = Some(rev_key);
+            self.last_published_fingerprint = Some(fingerprint);
         }
     }
 

@@ -1,0 +1,340 @@
+#![forbid(unsafe_code)]
+
+use mold::Operation;
+use mold::prelude::*;
+
+fn assert_valid_engine_mesh(mesh: &EngineMesh, material_count: usize) {
+    assert!(!mesh.positions.is_empty(), "{}: empty positions", mesh.name);
+    assert_eq!(mesh.positions.len(), mesh.normals.len());
+    assert_eq!(mesh.positions.len(), mesh.uvs.len());
+    assert_eq!(mesh.positions.len(), mesh.tangents.len());
+    assert_eq!(mesh.indices.len(), mesh.triangle_count * 3);
+    assert!(mesh.triangle_count > 0);
+
+    let vertex_count = mesh.positions.len() as u32;
+    for &idx in &mesh.indices {
+        assert!(
+            idx < vertex_count,
+            "{}: index {idx} out of bounds ({vertex_count})",
+            mesh.name
+        );
+    }
+
+    for p in &mesh.positions {
+        assert!(p.iter().all(|v| v.is_finite()));
+    }
+    for n in &mesh.normals {
+        assert!(n.iter().all(|v| v.is_finite()));
+        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+        assert!(
+            (len - 1.0).abs() < 1e-3,
+            "{}: non-unit normal {n:?} (len={len})",
+            mesh.name
+        );
+    }
+    for uv in &mesh.uvs {
+        assert!(uv.iter().all(|v| v.is_finite()));
+    }
+    for t in &mesh.tangents {
+        assert!(t.iter().all(|v| v.is_finite()));
+        let len = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt();
+        assert!(
+            (len - 1.0).abs() < 1e-3,
+            "{}: non-unit tangent {t:?} (len={len})",
+            mesh.name
+        );
+        assert!(
+            t[3] == 1.0 || t[3] == -1.0,
+            "{}: invalid tangent handedness {}",
+            mesh.name,
+            t[3]
+        );
+    }
+
+    assert!(!mesh.submeshes.is_empty());
+    let mut cursor = 0u32;
+    for sm in &mesh.submeshes {
+        assert!(sm.material_index < material_count);
+        assert_eq!(sm.index_offset, cursor);
+        assert!(sm.index_count > 0 && sm.index_count.is_multiple_of(3));
+        cursor += sm.index_count;
+    }
+    assert_eq!(cursor as usize, mesh.indices.len());
+}
+
+#[test]
+fn kiln_scifi_crate_full_pipeline_and_glb_verification() -> Result<()> {
+    let top_recess = Model::box_solid([1.2, 0.8, 0.4])?.translate([0.0, 0.0, 1.25])?;
+
+    let crate_model = Model::sketch_extrude(
+        ProfileShape::RoundedRectangle {
+            center: [0.0, 0.0],
+            size: [2.0, 1.6],
+            radius: 0.2,
+            segments: 4,
+        },
+        vec![],
+        1.2,
+    )?
+    .chamfer_outer_caps(0.1)?
+    .boolean_diff(&top_recess)?
+    .assign_material_all(
+        "hull_armor",
+        PbrMaterial::new("hull_armor", [0.22, 0.26, 0.30, 1.0])
+            .metallic(0.85)
+            .roughness(0.35),
+    )?
+    .assign_material_by_normal(
+        "emissive_trim",
+        [1.0, 0.0, 0.0],
+        0.99,
+        PbrMaterial::new("emissive_trim", [0.10, 0.85, 1.0, 1.0])
+            .metallic(0.0)
+            .roughness(0.20)
+            .emissive([0.10, 0.70, 1.0]),
+    )?
+    .smart_uv_unwrap(SmartUvOptions::default())?
+    .generate_lods(&[0.5, 0.25], LodMethod::Qem)?
+    .fit_collision(AutoCollisionMode::ConvexHull, 1, 32, "kiln_crate")?;
+
+    assert_eq!(crate_model.self_intersections()?, 0);
+    assert!(crate_model.signed_volume()? > 0.0);
+
+    let uv = crate_model
+        .uv_report()
+        .expect("smart_uv_unwrap should record a UV report");
+    assert_eq!(uv.overlap_count, 0, "{uv:?}");
+    assert_eq!(uv.out_of_tile_count, 0, "{uv:?}");
+    assert!(uv.utilization > 0.25, "low UV utilization: {uv:?}");
+    assert_eq!(crate_model.collider_containment(), Some(1.0));
+
+    let asset = crate_model.to_engine_asset("kiln_crate")?;
+    assert_eq!(asset.name, "kiln_crate");
+    assert_eq!(asset.materials.len(), 2);
+    assert_eq!(asset.materials[0].name.as_deref(), Some("hull_armor"));
+    assert_eq!(asset.materials[1].name.as_deref(), Some("emissive_trim"));
+    assert_eq!(asset.materials[1].emissive_factor, [0.10, 0.70, 1.0]);
+
+    assert_eq!(asset.lods.len(), 2);
+    assert_eq!(asset.lod0.lod_level, 0);
+    assert_eq!(asset.lods[0].lod_level, 1);
+    assert_eq!(asset.lods[1].lod_level, 2);
+    assert!(
+        asset.lod0.triangle_count > asset.lods[0].triangle_count
+            && asset.lods[0].triangle_count > asset.lods[1].triangle_count,
+        "expected strictly decreasing LOD triangles: LOD0={}, LOD1={}, LOD2={}",
+        asset.lod0.triangle_count,
+        asset.lods[0].triangle_count,
+        asset.lods[1].triangle_count
+    );
+
+    assert_valid_engine_mesh(&asset.lod0, asset.materials.len());
+    assert_eq!(asset.lod0.submeshes.len(), 2);
+    for lod in &asset.lods {
+        assert_valid_engine_mesh(lod, asset.materials.len());
+    }
+
+    assert_eq!(asset.colliders.len(), 1);
+    let collider = &asset.colliders[0];
+    assert!(collider.name.starts_with("UCX_kiln_crate_"));
+    assert_eq!(collider.kind, "convex_hull");
+    assert_eq!(asset.collider_containment, Some(1.0));
+    assert!(!collider.positions.is_empty());
+    assert_eq!(collider.positions.len(), collider.normals.len());
+    assert!(!collider.indices.is_empty() && collider.indices.len().is_multiple_of(3));
+    let col_verts = collider.positions.len() as u32;
+    assert!(collider.indices.iter().all(|&i| i < col_verts));
+
+    let glb_bytes = asset.to_glb_bytes()?;
+    assert_eq!(&glb_bytes[0..4], b"glTF");
+    let check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
+        .expect("GLB check must parse generated bundle");
+    assert_eq!(check["ok"], serde_json::json!(true), "{check}");
+    assert_eq!(crate_model.to_glb_bytes("kiln_crate")?, glb_bytes);
+
+    let obj = asset.to_obj_string()?;
+    assert!(obj.contains("v "));
+    assert!(obj.contains("vt "));
+    assert!(obj.contains("vn "));
+    assert!(obj.contains("usemtl hull_armor"));
+    assert!(obj.contains("usemtl emissive_trim"));
+
+    Ok(())
+}
+
+#[test]
+fn nema23_five_hole_flange_euler_bounds_and_binary_checkpoint_roundtrip() -> Result<()> {
+    let holes = vec![
+        NamedHole {
+            name: "center_bore".into(),
+            shape: ProfileShape::Circle {
+                center: [0.0, 0.0],
+                radius: 11.0,
+                segments: 16,
+            },
+        },
+        NamedHole {
+            name: "mount_ne".into(),
+            shape: ProfileShape::Circle {
+                center: [23.5, 23.5],
+                radius: 2.6,
+                segments: 12,
+            },
+        },
+        NamedHole {
+            name: "mount_nw".into(),
+            shape: ProfileShape::Circle {
+                center: [-23.5, 23.5],
+                radius: 2.6,
+                segments: 12,
+            },
+        },
+        NamedHole {
+            name: "mount_sw".into(),
+            shape: ProfileShape::Circle {
+                center: [-23.5, -23.5],
+                radius: 2.6,
+                segments: 12,
+            },
+        },
+        NamedHole {
+            name: "mount_se".into(),
+            shape: ProfileShape::Circle {
+                center: [23.5, -23.5],
+                radius: 2.6,
+                segments: 12,
+            },
+        },
+    ];
+
+    let pilot_recess = Model::cylinder(19.05, 4.0, 16)?.translate([0.0, 0.0, 8.0])?;
+
+    let flange = Model::sketch_extrude(
+        ProfileShape::RoundedRectangle {
+            center: [0.0, 0.0],
+            size: [57.0, 57.0],
+            radius: 5.0,
+            segments: 4,
+        },
+        holes,
+        8.0,
+    )?
+    .chamfer_outer_caps(1.0)?
+    .boolean_diff(&pilot_recess)?;
+
+    assert_eq!(flange.euler_characteristic(), -8);
+    assert_eq!(flange.self_intersections()?, 0);
+    assert!(flange.signed_volume()? > 0.0);
+
+    let (lo, hi) = flange.bounds().expect("flange must have bounds");
+    let expected_lo = [-28.5_f32, -28.5, 0.0];
+    let expected_hi = [28.5_f32, 28.5, 8.0];
+    for axis in 0..3 {
+        assert!(
+            (lo[axis] - expected_lo[axis]).abs() < 1e-3,
+            "min[{axis}] = {}, expected {}",
+            lo[axis],
+            expected_lo[axis]
+        );
+        assert!(
+            (hi[axis] - expected_hi[axis]).abs() < 1e-3,
+            "max[{axis}] = {}, expected {}",
+            hi[axis],
+            expected_hi[axis]
+        );
+    }
+
+    let checkpoint = flange.to_binary_checkpoint()?;
+    assert_eq!(&checkpoint[0..8], b"GEOMBIN1");
+    assert_eq!(u32::from_le_bytes(checkpoint[8..12].try_into().unwrap()), 2);
+
+    let restored = Model::from_binary(&checkpoint)?;
+    assert_eq!(restored.revision(), flange.revision());
+    assert_eq!(restored.euler_characteristic(), -8);
+    assert_eq!(restored.bounds(), flange.bounds());
+    assert_eq!(restored.triangle_count()?, flange.triangle_count()?);
+    assert_eq!(restored.mesh(), flange.mesh());
+    assert_eq!(restored.self_intersections()?, 0);
+
+    Ok(())
+}
+
+#[test]
+fn undo_redo_and_atomic_rollback_on_invalid_operation() -> Result<()> {
+    let mut model = Model::box_solid([2.0, 2.0, 2.0])?;
+    assert!((model.signed_volume()? - 8.0).abs() < 1e-6);
+
+    model = model.scale([2.0, 1.0, 1.0])?;
+    assert!((model.signed_volume()? - 16.0).abs() < 1e-6);
+
+    assert!(model.undo()?);
+    assert!((model.signed_volume()? - 8.0).abs() < 1e-6);
+
+    assert!(model.redo()?);
+    assert!((model.signed_volume()? - 16.0).abs() < 1e-6);
+    assert!(!model.redo()?);
+
+    let rev_before = model.revision();
+    let mesh_before = model.mesh().clone();
+
+    // Missing face ID must fail atomically without modifying revision or mesh.
+    let missing_err = model.apply_operation(Operation::Inset {
+        face: FaceId(999_999),
+        distance: 0.1,
+    });
+    assert!(missing_err.is_err());
+    assert_eq!(model.revision(), rev_before);
+    assert_eq!(model.mesh(), &mesh_before);
+
+    // Oversized geometric inset must fail atomically without modifying revision or mesh.
+    let top_face = model.select_faces_by_normal([0.0, 0.0, 1.0], 0.99)?[0];
+    let geom_err = model.apply_operation(Operation::Inset {
+        face: top_face,
+        distance: 100.0,
+    });
+    assert!(geom_err.is_err());
+    assert_eq!(model.revision(), rev_before);
+    assert_eq!(model.mesh(), &mesh_before);
+
+    // Undo history remains completely intact after rejected operations.
+    assert!(model.undo()?);
+    assert!((model.signed_volume()? - 8.0).abs() < 1e-6);
+
+    Ok(())
+}
+
+#[test]
+fn primitives_transforms_deforms_revolve_and_plane_cut() -> Result<()> {
+    let sphere = Model::sphere(1.0, 12, 8)?;
+    assert!(sphere.signed_volume()? > 3.5);
+    assert_eq!(sphere.self_intersections()?, 0);
+
+    let capsule = Model::capsule(0.5, 1.5, 12, 4)?;
+    assert!(capsule.signed_volume()? > 1.0);
+
+    let torus = Model::torus(2.0, 0.5, 16, 8)?;
+    assert_eq!(torus.euler_characteristic(), 0);
+
+    let vase = Model::revolve(
+        &[[0.0, 0.0], [1.0, 0.0], [0.8, 1.5], [1.1, 2.5], [0.0, 2.5]],
+        16,
+        360.0,
+    )?;
+    assert!(vase.signed_volume()? > 0.0);
+    assert_eq!(vase.self_intersections()?, 0);
+
+    let cut = vase.plane_cut([0.0, 0.0, 1.25], [0.0, 0.0, 1.0], CutSide::Negative)?;
+    let (_, hi) = cut.bounds().expect("cut bounds");
+    assert!((hi[2] - 1.25).abs() < 1e-3);
+
+    let deformed = Model::box_solid([1.0, 1.0, 3.0])?
+        .subdivide(1)?
+        .taper_z(0.6)?
+        .twist_z(45.0)?
+        .bend_z(20.0)?
+        .rotate_xyz_deg([0.0, 0.0, 90.0])?;
+    assert!(deformed.signed_volume()? > 0.0);
+    assert_eq!(deformed.self_intersections()?, 0);
+
+    Ok(())
+}

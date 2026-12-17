@@ -1,9 +1,10 @@
 //! Zero-dependency embedded HTTP/1.1 + Server-Sent Events (SSE) live viewport server.
 use crate::Result;
+use mesh_document::{EntityRef, Selection};
 use mesh_model::PolyMesh;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet, VecDeque},
     io::{self, Read, Write},
     net::{SocketAddr, TcpListener, TcpStream},
     sync::{
@@ -21,6 +22,28 @@ const MAX_REQUEST_BYTES: usize = 16 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const SSE_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(15);
 const ACCEPT_POLL_INTERVAL: Duration = Duration::from_millis(20);
+const MAX_HISTORY_ENTRIES: usize = 64;
+
+struct RevisionRecord {
+    seq: u64,
+    revision: u64,
+    vertices: usize,
+    faces: usize,
+    lod_count: usize,
+    collider_count: usize,
+    material_count: usize,
+    snapshot_json: String,
+}
+
+pub(crate) struct SnapshotMeta {
+    pub(crate) document_id: String,
+    pub(crate) revision: u64,
+    pub(crate) vertices: usize,
+    pub(crate) faces: usize,
+    pub(crate) lod_count: usize,
+    pub(crate) collider_count: usize,
+    pub(crate) material_count: usize,
+}
 
 struct LiveState {
     seq: u64,
@@ -28,7 +51,11 @@ struct LiveState {
     document_id: String,
     vertices: usize,
     faces: usize,
+    lod_count: usize,
+    collider_count: usize,
+    material_count: usize,
     snapshot_json: String,
+    history: VecDeque<RevisionRecord>,
 }
 
 pub(crate) struct LiveServer {
@@ -38,8 +65,8 @@ pub(crate) struct LiveServer {
     accept_thread: Option<JoinHandle<()>>,
 }
 
-pub(crate) fn empty_snapshot_json(document: &str, revision: u64, backend: &str) -> String {
-    let snapshot = json!({
+fn empty_snapshot_value(document: &str, revision: u64, backend: &str) -> Value {
+    json!({
         "document": document,
         "revision": revision.to_string(),
         "backend": backend,
@@ -51,20 +78,54 @@ pub(crate) fn empty_snapshot_json(document: &str, revision: u64, backend: &str) 
         "faces": [],
         "edge_count": 0,
         "corner_normals": [],
-    });
+    })
+}
+
+pub(crate) fn empty_snapshot_json(document: &str, revision: u64, backend: &str) -> String {
+    let snapshot = empty_snapshot_value(document, revision, backend);
     serde_json::to_string(&snapshot).unwrap_or_else(|_| "{}".to_owned())
 }
 
-pub(crate) fn build_snapshot_json(
+fn compute_bounds(positions: &[[f32; 3]]) -> Value {
+    if positions.is_empty() {
+        return json!({
+            "min": [0.0_f32, 0.0, 0.0],
+            "max": [0.0_f32, 0.0, 0.0],
+            "size": [0.0_f32, 0.0, 0.0],
+        });
+    }
+    let mut min = [f32::INFINITY; 3];
+    let mut max = [f32::NEG_INFINITY; 3];
+    for p in positions {
+        min[0] = min[0].min(p[0]);
+        min[1] = min[1].min(p[1]);
+        min[2] = min[2].min(p[2]);
+        max[0] = max[0].max(p[0]);
+        max[1] = max[1].max(p[1]);
+        max[2] = max[2].max(p[2]);
+    }
+    let size = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+    json!({
+        "min": min,
+        "max": max,
+        "size": size,
+    })
+}
+
+fn build_base_snapshot(
     mesh: &PolyMesh,
     document: &str,
     revision: u64,
     backend: &str,
-) -> Result<String> {
+) -> Result<(Value, Value)> {
     if mesh.vertices.is_empty() || mesh.faces.is_empty() {
-        return Ok(empty_snapshot_json(document, revision, backend));
+        return Ok((
+            empty_snapshot_value(document, revision, backend),
+            compute_bounds(&[]),
+        ));
     }
     let (tri, normals) = mesh_model::shading::triangulate_with_corner_normals(mesh)?;
+    let bounds = compute_bounds(&tri.mesh.positions);
     let slots = tri
         .vertex_ids
         .iter()
@@ -106,6 +167,290 @@ pub(crate) fn build_snapshot_json(
         "edge_count": mesh.edges.len(),
         "corner_normals": normals,
     });
+    Ok((snapshot, bounds))
+}
+
+#[allow(dead_code)]
+pub(crate) fn build_snapshot_json(
+    mesh: &PolyMesh,
+    document: &str,
+    revision: u64,
+    backend: &str,
+) -> Result<String> {
+    let (snapshot, _) = build_base_snapshot(mesh, document, revision, backend)?;
+    Ok(serde_json::to_string(&snapshot)?)
+}
+
+fn build_viewer_materials(session: &crate::Session) -> Value {
+    let mut material_properties = Map::new();
+    for (&slot, mat) in &session.materials {
+        let fallback = format!("material_{slot}");
+        let name = mat.name.as_deref().unwrap_or(&fallback);
+        material_properties.insert(
+            slot.to_string(),
+            json!({
+                "name": name,
+                "base_color": mat.base_color,
+                "metallic": mat.metallic,
+                "roughness": mat.roughness,
+                "emissive_factor": mat.emissive_factor,
+            }),
+        );
+    }
+    json!({
+        "material_properties": material_properties,
+    })
+}
+
+fn collect_role_map(
+    mesh: &PolyMesh,
+    outputs: &BTreeMap<String, Selection>,
+    selections: &BTreeMap<String, Selection>,
+) -> (BTreeMap<String, Vec<String>>, Vec<Value>) {
+    let mut merged: BTreeMap<String, BTreeSet<EntityRef>> = BTreeMap::new();
+    for (name, sel) in outputs.iter().chain(selections.iter()) {
+        let tag = if name.starts_with('$') {
+            name.clone()
+        } else {
+            format!("${name}")
+        };
+        let entry = merged.entry(tag).or_default();
+        for &entity in &sel.entities {
+            let exists = match entity {
+                EntityRef::Face(fid) => mesh.faces.contains_key(&fid),
+                EntityRef::Edge(eid) => mesh.edges.contains_key(&eid),
+                EntityRef::Vertex(vid) => mesh.vertices.contains_key(&vid),
+            };
+            if exists {
+                entry.insert(entity);
+            }
+        }
+    }
+
+    let mut face_roles_sets: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut roles = Vec::new();
+    for (tag, entities) in merged {
+        if entities.is_empty() {
+            continue;
+        }
+        let mut has_face = false;
+        let mut has_edge = false;
+        let mut has_vertex = false;
+        let mut face_ids = Vec::new();
+        for entity in &entities {
+            match *entity {
+                EntityRef::Face(fid) => {
+                    has_face = true;
+                    let fid_str = fid.0.to_string();
+                    face_ids.push(fid_str.clone());
+                    face_roles_sets
+                        .entry(fid_str)
+                        .or_default()
+                        .insert(tag.clone());
+                }
+                EntityRef::Edge(_) => has_edge = true,
+                EntityRef::Vertex(_) => has_vertex = true,
+            }
+        }
+        let kind = match (has_face, has_edge, has_vertex) {
+            (true, false, false) => "face",
+            (false, true, false) => "edge",
+            (false, false, true) => "vertex",
+            _ => "mixed",
+        };
+        roles.push(json!({
+            "name": tag,
+            "kind": kind,
+            "count": entities.len(),
+            "face_ids": face_ids,
+        }));
+    }
+
+    let face_roles = face_roles_sets
+        .into_iter()
+        .map(|(fid, tags)| (fid, tags.into_iter().collect()))
+        .collect();
+    (face_roles, roles)
+}
+
+fn build_roles(
+    session: &crate::Session,
+    mesh: &PolyMesh,
+) -> (BTreeMap<String, Vec<String>>, Vec<Value>) {
+    match session.session_mode() {
+        "ordinary" => {
+            let content = session.document.content();
+            collect_role_map(mesh, &content.outputs, &content.selections)
+        }
+        "precise" => match &session.precise {
+            Some(precise) => {
+                let content = precise.content();
+                collect_role_map(mesh, &content.outputs, &content.selections)
+            }
+            None => (BTreeMap::new(), Vec::new()),
+        },
+        _ => (BTreeMap::new(), Vec::new()),
+    }
+}
+
+fn build_lods(session: &crate::Session) -> Result<Vec<Value>> {
+    if session.session_mode() != "ordinary" {
+        return Ok(Vec::new());
+    }
+    let cur_rev = session.document.revision();
+    let mut lods = Vec::new();
+    for lod in session
+        .lods
+        .iter()
+        .filter(|lod| lod.source_revision == cur_rev)
+    {
+        if lod.mesh.vertices.is_empty() || lod.mesh.faces.is_empty() {
+            continue;
+        }
+        let (tri, normals) = mesh_model::shading::triangulate_with_corner_normals(&lod.mesh)?;
+        let triangle_materials = tri
+            .triangle_faces
+            .iter()
+            .map(|fid| lod.mesh.faces.get(fid).map_or(0, |f| f.material))
+            .collect::<Vec<_>>();
+        lods.push(json!({
+            "level": lod.level,
+            "target_triangles": lod.target_triangles,
+            "actual_triangles": lod.actual_triangles,
+            "max_distance_error": lod.max_distance_error,
+            "max_normal_error_deg": lod.max_normal_error_deg,
+            "positions": tri.mesh.positions,
+            "triangles": tri.mesh.triangles,
+            "corner_normals": normals,
+            "triangle_materials": triangle_materials,
+        }));
+    }
+    Ok(lods)
+}
+
+fn build_colliders(session: &crate::Session) -> Vec<Value> {
+    if session.session_mode() != "ordinary" {
+        return Vec::new();
+    }
+    let cur_rev = session.document.revision();
+    let mut colliders = Vec::new();
+    for col in session
+        .colliders
+        .iter()
+        .filter(|col| col.source_revision == cur_rev)
+    {
+        let col_tri_count = mesh_model::triangulate(&col.mesh)
+            .map(|t| t.mesh.triangles.len())
+            .unwrap_or_else(|_| {
+                col.mesh
+                    .faces
+                    .values()
+                    .map(|f| f.vertices.len().saturating_sub(2))
+                    .sum()
+            });
+        let slots = col
+            .mesh
+            .vertices
+            .keys()
+            .enumerate()
+            .map(|(i, &id)| (id, i))
+            .collect::<BTreeMap<_, _>>();
+        let positions_vec = col.mesh.vertices.values().copied().collect::<Vec<_>>();
+        let edges_vec = if !col.mesh.edges.is_empty() {
+            col.mesh
+                .edges
+                .values()
+                .filter_map(|edge| {
+                    Some([
+                        *slots.get(&edge.vertices[0])?,
+                        *slots.get(&edge.vertices[1])?,
+                    ])
+                })
+                .collect::<Vec<_>>()
+        } else {
+            let mut edge_set = BTreeSet::new();
+            for face in col.mesh.faces.values() {
+                let n = face.vertices.len();
+                if n >= 2 {
+                    for i in 0..n {
+                        if let (Some(&a), Some(&b)) = (
+                            slots.get(&face.vertices[i]),
+                            slots.get(&face.vertices[(i + 1) % n]),
+                        ) {
+                            let pair = if a < b { [a, b] } else { [b, a] };
+                            edge_set.insert(pair);
+                        }
+                    }
+                }
+            }
+            edge_set.into_iter().collect::<Vec<_>>()
+        };
+        colliders.push(json!({
+            "name": col.name,
+            "kind": col.kind,
+            "vertices": col.mesh.vertices.len(),
+            "triangles": col_tri_count,
+            "bounds": {
+                "min": col.bounds.0,
+                "max": col.bounds.1,
+            },
+            "positions": positions_vec,
+            "edges": edges_vec,
+        }));
+    }
+    colliders
+}
+
+pub(crate) fn session_asset_counts(session: &crate::Session) -> (usize, usize, usize) {
+    let is_ordinary = session.session_mode() == "ordinary";
+    let cur_rev = session.document.revision();
+    let lod_count = if is_ordinary {
+        session
+            .lods
+            .iter()
+            .filter(|lod| {
+                lod.source_revision == cur_rev
+                    && !lod.mesh.vertices.is_empty()
+                    && !lod.mesh.faces.is_empty()
+            })
+            .count()
+    } else {
+        0
+    };
+    let collider_count = if is_ordinary {
+        session
+            .colliders
+            .iter()
+            .filter(|col| col.source_revision == cur_rev)
+            .count()
+    } else {
+        0
+    };
+    let material_count = session.materials.len();
+    (lod_count, collider_count, material_count)
+}
+
+pub(crate) fn build_session_snapshot_json(
+    session: &crate::Session,
+    mesh: &PolyMesh,
+    document: &str,
+    revision: u64,
+    backend: &str,
+) -> Result<String> {
+    let (mut snapshot, bounds) = build_base_snapshot(mesh, document, revision, backend)?;
+    let viewer = build_viewer_materials(session);
+    let (face_roles, roles) = build_roles(session, mesh);
+    let lods = build_lods(session)?;
+    let colliders = build_colliders(session);
+
+    if let Some(obj) = snapshot.as_object_mut() {
+        obj.insert("bounds".to_owned(), bounds);
+        obj.insert("viewer".to_owned(), viewer);
+        obj.insert("face_roles".to_owned(), serde_json::to_value(&face_roles)?);
+        obj.insert("roles".to_owned(), Value::Array(roles));
+        obj.insert("lods".to_owned(), Value::Array(lods));
+        obj.insert("colliders".to_owned(), Value::Array(colliders));
+    }
     Ok(serde_json::to_string(&snapshot)?)
 }
 
@@ -115,6 +460,18 @@ impl LiveServer {
         let addr = listener.local_addr()?;
         listener.set_nonblocking(true)?;
 
+        let init_snapshot = empty_snapshot_json("", 0, "");
+        let mut history = VecDeque::with_capacity(MAX_HISTORY_ENTRIES);
+        history.push_back(RevisionRecord {
+            seq: 0,
+            revision: 0,
+            vertices: 0,
+            faces: 0,
+            lod_count: 0,
+            collider_count: 0,
+            material_count: 0,
+            snapshot_json: init_snapshot.clone(),
+        });
         let state = Arc::new((
             Mutex::new(LiveState {
                 seq: 0,
@@ -122,7 +479,11 @@ impl LiveServer {
                 document_id: String::new(),
                 vertices: 0,
                 faces: 0,
-                snapshot_json: empty_snapshot_json("", 0, ""),
+                lod_count: 0,
+                collider_count: 0,
+                material_count: 0,
+                snapshot_json: init_snapshot,
+                history,
             }),
             Condvar::new(),
         ));
@@ -146,40 +507,58 @@ impl LiveServer {
         format!("http://127.0.0.1:{}/", self.addr.port())
     }
 
-    pub(crate) fn set_initial(
-        &self,
-        snapshot_json: String,
-        document_id: String,
-        revision: u64,
-        vertices: usize,
-        faces: usize,
-    ) {
+    pub(crate) fn set_initial(&self, snapshot_json: String, meta: SnapshotMeta) {
         let (lock, _) = &*self.state;
         let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-        guard.document_id = document_id;
-        guard.revision = revision;
-        guard.vertices = vertices;
-        guard.faces = faces;
-        guard.snapshot_json = snapshot_json;
+        guard.seq = 0;
+        guard.document_id = meta.document_id;
+        guard.revision = meta.revision;
+        guard.vertices = meta.vertices;
+        guard.faces = meta.faces;
+        guard.lod_count = meta.lod_count;
+        guard.collider_count = meta.collider_count;
+        guard.material_count = meta.material_count;
+        guard.snapshot_json = snapshot_json.clone();
+        guard.history.clear();
+        guard.history.push_back(RevisionRecord {
+            seq: 0,
+            revision: meta.revision,
+            vertices: meta.vertices,
+            faces: meta.faces,
+            lod_count: meta.lod_count,
+            collider_count: meta.collider_count,
+            material_count: meta.material_count,
+            snapshot_json,
+        });
     }
 
-    pub(crate) fn publish(
-        &self,
-        snapshot_json: String,
-        document_id: String,
-        revision: u64,
-        vertices: usize,
-        faces: usize,
-    ) {
+    pub(crate) fn publish(&self, snapshot_json: String, meta: SnapshotMeta) {
         let (lock, cvar) = &*self.state;
         {
             let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
             guard.seq = guard.seq.wrapping_add(1);
-            guard.document_id = document_id;
-            guard.revision = revision;
-            guard.vertices = vertices;
-            guard.faces = faces;
-            guard.snapshot_json = snapshot_json;
+            let seq = guard.seq;
+            guard.document_id = meta.document_id;
+            guard.revision = meta.revision;
+            guard.vertices = meta.vertices;
+            guard.faces = meta.faces;
+            guard.lod_count = meta.lod_count;
+            guard.collider_count = meta.collider_count;
+            guard.material_count = meta.material_count;
+            guard.snapshot_json = snapshot_json.clone();
+            guard.history.push_back(RevisionRecord {
+                seq,
+                revision: meta.revision,
+                vertices: meta.vertices,
+                faces: meta.faces,
+                lod_count: meta.lod_count,
+                collider_count: meta.collider_count,
+                material_count: meta.material_count,
+                snapshot_json,
+            });
+            while guard.history.len() > MAX_HISTORY_ENTRIES {
+                guard.history.pop_front();
+            }
         }
         cvar.notify_all();
     }
@@ -272,9 +651,35 @@ fn format_revision_event(state: &LiveState) -> String {
         "document_id": state.document_id,
         "vertices": state.vertices,
         "faces": state.faces,
+        "lod_count": state.lod_count,
+        "collider_count": state.collider_count,
+        "material_count": state.material_count,
     });
     let data = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_owned());
     format!("event: revision\ndata: {data}\n\n")
+}
+
+fn format_revisions_json(state: &LiveState) -> String {
+    let revisions = state
+        .history
+        .iter()
+        .map(|rec| {
+            json!({
+                "seq": rec.seq,
+                "revision": rec.revision,
+                "vertices": rec.vertices,
+                "faces": rec.faces,
+                "lod_count": rec.lod_count,
+                "collider_count": rec.collider_count,
+                "material_count": rec.material_count,
+            })
+        })
+        .collect::<Vec<_>>();
+    let payload = json!({
+        "current_seq": state.seq,
+        "revisions": revisions,
+    });
+    serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_owned())
 }
 
 fn write_http_response(
@@ -426,10 +831,49 @@ fn handle_connection(
                 snapshot_json.as_bytes(),
             );
         }
+        "/revisions.json" => {
+            let body = {
+                let (lock, _) = &*state;
+                let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                format_revisions_json(&guard)
+            };
+            let _ = write_http_response(
+                &mut stream,
+                "200 OK",
+                "application/json; charset=utf-8",
+                body.as_bytes(),
+            );
+        }
         "/events" => {
             serve_sse(&mut stream, &state, &shutdown);
         }
         _ => {
+            if let Some(seq_str) = path
+                .strip_prefix("/snapshot/")
+                .and_then(|rest| rest.strip_suffix(".json"))
+                && !seq_str.is_empty()
+                && seq_str.bytes().all(|b| b.is_ascii_digit())
+                && let Ok(seq) = seq_str.parse::<u64>()
+            {
+                let found = {
+                    let (lock, _) = &*state;
+                    let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    guard
+                        .history
+                        .iter()
+                        .find(|rec| rec.seq == seq)
+                        .map(|rec| rec.snapshot_json.clone())
+                };
+                if let Some(snapshot_json) = found {
+                    let _ = write_http_response(
+                        &mut stream,
+                        "200 OK",
+                        "application/json; charset=utf-8",
+                        snapshot_json.as_bytes(),
+                    );
+                    return;
+                }
+            }
             let _ = write_http_response(
                 &mut stream,
                 "404 Not Found",
