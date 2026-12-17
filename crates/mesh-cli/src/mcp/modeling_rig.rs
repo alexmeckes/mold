@@ -1,0 +1,891 @@
+//! Phase 16 flat rigging, auto-skinning, animation, pose verification & skinned GLB export MCP verb (`rig_and_skin`).
+use super::*;
+use mesh_model::{
+    assembly::Frame,
+    character_skin,
+    character_weights::{WeightNormalization, WeightSmooth, smooth_weights},
+};
+use std::path::Path;
+
+const DEFAULT_FALLOFF: f64 = 3.0;
+const DEFAULT_AUTO_SMOOTH_ITERATIONS: u32 = 4;
+const DEFAULT_AUTO_SMOOTH_FACTOR: f64 = 0.45;
+const DEFAULT_MAX_INFLUENCES: u32 = 4;
+const DEFAULT_MIN_WEIGHT: f64 = 1e-4;
+const DEFAULT_SMOOTH_ITERATIONS: u32 = 2;
+const DEFAULT_SMOOTH_FACTOR: f64 = 0.4;
+const MIN_CHAIN_BONES: u32 = 2;
+const MAX_CHAIN_BONES: u32 = 32;
+const MAX_SMOOTH_ITERATIONS: u32 = 32;
+
+pub(super) fn is_rig_tool(name: &str) -> bool {
+    name == "rig_and_skin"
+}
+
+fn custom_bone_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "description": "Unique bone name (1..=128 non-control characters)."
+            },
+            "parent": {
+                "description": "Optional parent bone name or zero-based index of an earlier bone (parents must precede children).",
+                "oneOf": [
+                    { "type": "string" },
+                    { "type": "integer", "minimum": 0 },
+                    { "type": "null" }
+                ]
+            },
+            "position": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "World-space joint rest position [x, y, z]."
+            },
+            "rotation_deg": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3,
+                "default": [0.0, 0.0, 0.0],
+                "description": "Optional local XYZ Euler rest rotation in degrees [rx, ry, rz]."
+            }
+        },
+        "required": ["name", "position"],
+        "additionalProperties": false
+    })
+}
+
+fn pose_bone_delta_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "translation": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3,
+                "default": [0.0, 0.0, 0.0],
+                "description": "Optional local bone translation delta [dx, dy, dz] added to rest_local."
+            },
+            "rotation_deg": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3,
+                "default": [0.0, 0.0, 0.0],
+                "description": "Optional local XYZ Euler rotation delta in degrees [rx, ry, rz] composed onto rest_local."
+            }
+        },
+        "additionalProperties": false
+    })
+}
+
+fn clip_key_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "time": {
+                "type": "number",
+                "minimum": 0.0,
+                "description": "Strictly increasing non-negative keyframe timestamp in seconds."
+            },
+            "bones": {
+                "type": "object",
+                "description": "Optional map of bone name -> { translation?, rotation_deg? } local pose deltas.",
+                "additionalProperties": pose_bone_delta_schema()
+            }
+        },
+        "required": ["time"],
+        "additionalProperties": false
+    })
+}
+
+fn rig_and_skin_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "action": {
+                "type": "string",
+                "enum": [
+                    "auto_rig",
+                    "smooth_weights",
+                    "add_clip",
+                    "test_pose",
+                    "export_skinned_glb",
+                    "inspect",
+                    "clear"
+                ],
+                "description": "Rigging and skinning action to execute."
+            },
+            "preset": {
+                "type": "string",
+                "enum": ["biped", "spine_chain", "hinge"],
+                "description": "Skeleton preset for action='auto_rig' (mutually exclusive with custom 'bones' array)."
+            },
+            "chain_bones": {
+                "type": "integer",
+                "minimum": MIN_CHAIN_BONES,
+                "maximum": MAX_CHAIN_BONES,
+                "description": "Optional bone count (2..=32) for action='auto_rig' with preset='spine_chain'."
+            },
+            "bones": {
+                "description": "For action='auto_rig': ordered array of custom world-space bone definitions [{ name, parent?, position, rotation_deg? }]. For action='test_pose': map of bone name -> { translation?, rotation_deg? } pose deltas.",
+                "oneOf": [
+                    {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": character_skin::MAX_BONES,
+                        "items": custom_bone_schema()
+                    },
+                    {
+                        "type": "object",
+                        "additionalProperties": pose_bone_delta_schema()
+                    }
+                ]
+            },
+            "falloff": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "default": DEFAULT_FALLOFF,
+                "description": "Distance-weight falloff exponent for action='auto_rig' (default 3.0)."
+            },
+            "smooth_iterations": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": MAX_SMOOTH_ITERATIONS,
+                "default": DEFAULT_AUTO_SMOOTH_ITERATIONS,
+                "description": "Automatic weight smoothing iterations for action='auto_rig' (default 4)."
+            },
+            "smooth_factor": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "default": DEFAULT_AUTO_SMOOTH_FACTOR,
+                "description": "Automatic weight smoothing blend factor for action='auto_rig' (default 0.45)."
+            },
+            "max_influences": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": character_skin::MAX_INFLUENCES,
+                "default": DEFAULT_MAX_INFLUENCES,
+                "description": "Maximum bone influences per vertex for action='auto_rig' (1..=4, default 4)."
+            },
+            "min_weight": {
+                "type": "number",
+                "minimum": 0.0,
+                "exclusiveMaximum": 1.0,
+                "default": DEFAULT_MIN_WEIGHT,
+                "description": "Minimum influence weight threshold before normalization for action='auto_rig' (default 1e-4)."
+            },
+            "iterations": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": MAX_SMOOTH_ITERATIONS,
+                "default": DEFAULT_SMOOTH_ITERATIONS,
+                "description": "Smoothing passes for action='smooth_weights' (1..=32, default 2)."
+            },
+            "factor": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "default": DEFAULT_SMOOTH_FACTOR,
+                "description": "Laplacian blend factor for action='smooth_weights' (0.0..=1.0, default 0.4)."
+            },
+            "name": {
+                "type": "string",
+                "description": "Clip name for action='add_clip'."
+            },
+            "keys": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": character_skin::MAX_KEYS,
+                "items": clip_key_schema(),
+                "description": "Ordered STEP animation keyframes for action='add_clip'."
+            },
+            "clip_name": {
+                "type": "string",
+                "description": "Named animation clip to sample for action='test_pose'."
+            },
+            "time": {
+                "type": "number",
+                "description": "Sample timestamp in seconds for action='test_pose' with 'clip_name'."
+            },
+            "path": {
+                "type": "string",
+                "description": "Output filesystem path for action='export_skinned_glb'."
+            }
+        },
+        "required": ["action"],
+        "additionalProperties": false
+    })
+}
+
+pub(super) fn definitions() -> Vec<Value> {
+    vec![tool_def(
+        "rig_and_skin",
+        "Auto-rig and linear-blend skin the active mesh with a skeleton preset ('biped', 'spine_chain', 'hinge') or custom world-space bones, smooth skin weights, author geometry-validated STEP animation clips, evaluate pose/clip deformation diagnostics, export verified skinned glTF 2.0 (.glb) files, inspect rig state, or clear the active rig.",
+        rig_and_skin_schema(),
+        false,
+    )]
+}
+
+fn mat_transpose_mul_vec3(m: &[[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
+    [
+        m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
+        m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
+        m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
+    ]
+}
+
+fn active_skin(session: &Session) -> Result<&character_skin::Definition> {
+    session.character_skin.as_ref().ok_or_else(|| {
+        "no active character rig in session; run rig_and_skin(action='auto_rig') first".into()
+    })
+}
+
+fn parse_preset(name: &str) -> Result<character_skin::RigPreset> {
+    match name {
+        "biped" => Ok(character_skin::RigPreset::Biped),
+        "spine_chain" => Ok(character_skin::RigPreset::SpineChain),
+        "hinge" => Ok(character_skin::RigPreset::Hinge),
+        other => Err(format!(
+            "invalid rig_and_skin preset {other:?}; expected \"biped\", \"spine_chain\", or \"hinge\""
+        )
+        .into()),
+    }
+}
+
+fn parse_custom_bones(raw_bones: &Value) -> Result<Vec<character_skin::Bone>> {
+    let entries = raw_bones.as_array().ok_or(
+        "rig_and_skin(action='auto_rig') 'bones' must be a non-empty array of bone objects",
+    )?;
+    if entries.is_empty() {
+        return Err("rig_and_skin(action='auto_rig') 'bones' must contain at least 1 bone".into());
+    }
+    if entries.len() > character_skin::MAX_BONES {
+        return Err(format!(
+            "rig_and_skin 'bones' count {} exceeds maximum {}",
+            entries.len(),
+            character_skin::MAX_BONES
+        )
+        .into());
+    }
+
+    let mut bones = Vec::with_capacity(entries.len());
+    let mut world_frames: Vec<([f64; 3], [[f64; 3]; 3])> = Vec::with_capacity(entries.len());
+    let mut name_to_idx: BTreeMap<String, usize> = BTreeMap::new();
+
+    for (idx, item) in entries.iter().enumerate() {
+        let obj = item
+            .as_object()
+            .ok_or_else(|| format!("bones[{idx}] must be an object"))?;
+        for key in obj.keys() {
+            if !matches!(
+                key.as_str(),
+                "name" | "parent" | "position" | "rotation_deg"
+            ) {
+                return Err(format!("bones[{idx}] contains unknown field {key:?}").into());
+            }
+        }
+        let raw_name = require_str(obj, "name")?;
+        let name = raw_name.trim();
+        if name.is_empty() {
+            return Err(format!("bones[{idx}].name must be non-empty").into());
+        }
+        if name_to_idx.contains_key(name) {
+            return Err(format!("duplicate bone name {name:?} at bones[{idx}]").into());
+        }
+
+        let parent: Option<u32> = match obj.get("parent") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(parent_name)) => {
+                let &parent_idx = name_to_idx.get(parent_name.as_str()).ok_or_else(|| {
+                    format!(
+                        "bones[{idx}] ({name:?}) references unknown or later parent {parent_name:?}; parents must precede children"
+                    )
+                })?;
+                Some(u32::try_from(parent_idx).map_err(|_| "parent bone index exceeds u32")?)
+            }
+            Some(v) => {
+                let parent_u64 = v.as_u64().ok_or_else(|| {
+                    format!(
+                        "bones[{idx}].parent must be a bone name string, nonnegative integer index, or null"
+                    )
+                })?;
+                if parent_u64 >= idx as u64 {
+                    return Err(format!(
+                        "bones[{idx}] ({name:?}) parent index {parent_u64} must be < {idx} (parents must precede children)"
+                    )
+                    .into());
+                }
+                Some(u32::try_from(parent_u64).map_err(|_| "parent bone index exceeds u32")?)
+            }
+        };
+
+        let world_pos = optional_vec3_f64(obj, "position")?
+            .ok_or_else(|| format!("bones[{idx}] ({name:?}) requires [x, y, z] 'position'"))?;
+        let rotation_deg = optional_vec3_f64(obj, "rotation_deg")?.unwrap_or([0.0, 0.0, 0.0]);
+
+        let (rest_local, computed_world_pos, computed_world_rot) = match parent {
+            None => {
+                let local_t = to_f32_vec3(world_pos, "bone position")?;
+                let frame =
+                    character_skin::frame_from_translation_euler_deg(local_t, rotation_deg)?;
+                let w_pos = frame.translation.map(f64::from);
+                let w_rot = frame.rotation.map(|row| row.map(f64::from));
+                (frame, w_pos, w_rot)
+            }
+            Some(parent_idx) => {
+                let (p_pos, p_rot) = world_frames[parent_idx as usize];
+                let diff = [
+                    world_pos[0] - p_pos[0],
+                    world_pos[1] - p_pos[1],
+                    world_pos[2] - p_pos[2],
+                ];
+                let local_t_f64 = mat_transpose_mul_vec3(&p_rot, diff);
+                let local_t = to_f32_vec3(local_t_f64, "bone local translation")?;
+                let frame =
+                    character_skin::frame_from_translation_euler_deg(local_t, rotation_deg)?;
+                let local_t_actual = frame.translation.map(f64::from);
+                let local_r_actual = frame.rotation.map(|row| row.map(f64::from));
+                let rotated_t = mat_mul_vec3(&p_rot, local_t_actual);
+                let w_pos = [
+                    p_pos[0] + rotated_t[0],
+                    p_pos[1] + rotated_t[1],
+                    p_pos[2] + rotated_t[2],
+                ];
+                let w_rot = mat_mul(p_rot, local_r_actual);
+                (frame, w_pos, w_rot)
+            }
+        };
+
+        name_to_idx.insert(name.to_owned(), idx);
+        world_frames.push((computed_world_pos, computed_world_rot));
+        bones.push(character_skin::Bone {
+            name: name.to_owned(),
+            parent,
+            rest_local,
+        });
+    }
+
+    Ok(bones)
+}
+
+type BoneDeltaMap = BTreeMap<String, ([f32; 3], [f64; 3])>;
+
+fn parse_bone_deltas(raw: Option<&Value>, context: &str) -> Result<BoneDeltaMap> {
+    let Some(val) = raw.filter(|v| !v.is_null()) else {
+        return Ok(BTreeMap::new());
+    };
+    let obj = val.as_object().ok_or_else(|| {
+        format!("{context} 'bones' must be an object mapping bone names to {{ translation?, rotation_deg? }}")
+    })?;
+    let mut deltas = BTreeMap::new();
+    for (bone_name, entry) in obj {
+        let entry_obj = entry.as_object().ok_or_else(|| {
+            format!(
+                "{context} bones[{bone_name:?}] must be an object {{ translation?, rotation_deg? }}"
+            )
+        })?;
+        for key in entry_obj.keys() {
+            if !matches!(key.as_str(), "translation" | "rotation_deg") {
+                return Err(format!(
+                    "{context} bones[{bone_name:?}] contains unknown field {key:?}"
+                )
+                .into());
+            }
+        }
+        let translation = match optional_vec3_f64(entry_obj, "translation")? {
+            Some(v) => to_f32_vec3(v, "bone translation delta")?,
+            None => [0.0, 0.0, 0.0],
+        };
+        let rotation_deg = optional_vec3_f64(entry_obj, "rotation_deg")?.unwrap_or([0.0, 0.0, 0.0]);
+        deltas.insert(bone_name.clone(), (translation, rotation_deg));
+    }
+    Ok(deltas)
+}
+
+fn call_auto_rig(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let mesh = session.document.mesh();
+    if mesh.vertices.is_empty() || mesh.faces.is_empty() {
+        return Err(
+            "rig_and_skin(action='auto_rig') requires a non-empty active mesh; build or import geometry first"
+                .into(),
+        );
+    }
+
+    let preset_arg = optional_str(args, "preset")?;
+    let bones_arg = args.get("bones").filter(|v| !v.is_null());
+    let bones = match (preset_arg, bones_arg) {
+        (Some(_), Some(_)) => {
+            return Err(
+                "rig_and_skin(action='auto_rig') accepts either 'preset' or 'bones', not both"
+                    .into(),
+            );
+        }
+        (None, None) => {
+            return Err(
+                "rig_and_skin(action='auto_rig') requires either 'preset' or 'bones'".into(),
+            );
+        }
+        (Some(preset_name), None) => {
+            let preset = parse_preset(preset_name)?;
+            let chain_bones = match optional_u32(args, "chain_bones")? {
+                None => None,
+                Some(n) if (MIN_CHAIN_BONES..=MAX_CHAIN_BONES).contains(&n) => Some(n as usize),
+                Some(n) => {
+                    return Err(format!(
+                        "rig_and_skin 'chain_bones' must be in {MIN_CHAIN_BONES}..={MAX_CHAIN_BONES} (got {n})"
+                    )
+                    .into());
+                }
+            };
+            character_skin::preset_bones(mesh, preset, chain_bones)?
+        }
+        (None, Some(raw_bones)) => {
+            if args.get("chain_bones").is_some_and(|v| !v.is_null()) {
+                return Err(
+                    "rig_and_skin 'chain_bones' is only valid with 'preset', not custom 'bones'"
+                        .into(),
+                );
+            }
+            parse_custom_bones(raw_bones)?
+        }
+    };
+
+    let mut options = character_skin::AutoSkinOptions::default();
+    if let Some(falloff) = optional_f64(args, "falloff")? {
+        if falloff <= 0.0 {
+            return Err(format!("rig_and_skin 'falloff' must be > 0 (got {falloff})").into());
+        }
+        options.falloff = falloff;
+    }
+    if let Some(smooth_iterations) = optional_u32(args, "smooth_iterations")? {
+        if smooth_iterations > MAX_SMOOTH_ITERATIONS {
+            return Err(format!(
+                "rig_and_skin 'smooth_iterations' must be in 0..={MAX_SMOOTH_ITERATIONS} (got {smooth_iterations})"
+            )
+            .into());
+        }
+        options.smooth_iterations = smooth_iterations;
+    }
+    if let Some(smooth_factor) = optional_f64(args, "smooth_factor")? {
+        if !(0.0..=1.0).contains(&smooth_factor) {
+            return Err(format!(
+                "rig_and_skin 'smooth_factor' must be in 0.0..=1.0 (got {smooth_factor})"
+            )
+            .into());
+        }
+        options.smooth_factor = smooth_factor;
+    }
+    if let Some(max_influences) = optional_u32(args, "max_influences")? {
+        if !(1..=character_skin::MAX_INFLUENCES as u32).contains(&max_influences) {
+            return Err(format!(
+                "rig_and_skin 'max_influences' must be in 1..={} (got {max_influences})",
+                character_skin::MAX_INFLUENCES
+            )
+            .into());
+        }
+        options.max_influences = max_influences as usize;
+    }
+    if let Some(min_weight) = optional_f64(args, "min_weight")? {
+        if !(0.0..1.0).contains(&min_weight) {
+            return Err(format!(
+                "rig_and_skin 'min_weight' must be in [0.0, 1.0) (got {min_weight})"
+            )
+            .into());
+        }
+        options.min_weight = min_weight;
+    }
+
+    let rev = session.document.revision();
+    let report = character_skin::auto_bind(mesh, rev, bones, &options)?;
+    let bone_count = report.definition.bones.len();
+    let vertex_count = report.definition.binding.vertex_count;
+    let average_influences_per_vertex = report.average_influences_per_vertex;
+    let bone_summaries = report.bone_summaries;
+    session.character_skin = Some(report.definition);
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "auto_rig",
+        "revision": rev,
+        "bone_count": bone_count,
+        "vertex_count": vertex_count,
+        "average_influences_per_vertex": average_influences_per_vertex,
+        "bones": bone_summaries,
+    })))
+}
+
+fn call_smooth_weights(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let def = active_skin(session)?;
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    character_skin::validate(mesh, rev, def)?;
+
+    let iterations = optional_u32(args, "iterations")?.unwrap_or(DEFAULT_SMOOTH_ITERATIONS);
+    if !(1..=MAX_SMOOTH_ITERATIONS).contains(&iterations) {
+        return Err(format!(
+            "rig_and_skin(action='smooth_weights') 'iterations' must be in 1..={MAX_SMOOTH_ITERATIONS} (got {iterations})"
+        )
+        .into());
+    }
+    let factor_f64 = optional_f64(args, "factor")?.unwrap_or(DEFAULT_SMOOTH_FACTOR);
+    if !(0.0..=1.0).contains(&factor_f64) {
+        return Err(format!(
+            "rig_and_skin(action='smooth_weights') 'factor' must be in 0.0..=1.0 (got {factor_f64})"
+        )
+        .into());
+    }
+    let factor = factor_f64 as f32;
+    let v_count =
+        u32::try_from(def.weights.len()).map_err(|_| "skin vertex count exceeds u32 range")?;
+
+    let updated = smooth_weights(
+        mesh,
+        rev,
+        def,
+        &WeightSmooth {
+            vertices: (0..v_count).collect(),
+            factor,
+            iterations,
+            locked_bones: Vec::new(),
+            normalization: WeightNormalization::NormalizeUnlocked,
+        },
+    )?;
+
+    let bone_count = updated.bones.len();
+    let vertex_count = updated.binding.vertex_count;
+    session.character_skin = Some(updated);
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "smooth_weights",
+        "bone_count": bone_count,
+        "vertex_count": vertex_count,
+        "iterations": iterations,
+        "factor": factor,
+    })))
+}
+
+fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let def = active_skin(session)?;
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    character_skin::validate(mesh, rev, def)?;
+
+    let clip_name = require_str(args, "name")?.trim().to_owned();
+    if clip_name.is_empty() {
+        return Err("rig_and_skin(action='add_clip') 'name' must be non-empty".into());
+    }
+    let raw_keys = args
+        .get("keys")
+        .and_then(Value::as_array)
+        .ok_or("rig_and_skin(action='add_clip') requires a non-empty 'keys' array")?;
+    if raw_keys.is_empty() {
+        return Err(
+            "rig_and_skin(action='add_clip') 'keys' must contain at least 1 keyframe".into(),
+        );
+    }
+    if raw_keys.len() > character_skin::MAX_KEYS {
+        return Err(format!(
+            "rig_and_skin(action='add_clip') key count {} exceeds maximum {}",
+            raw_keys.len(),
+            character_skin::MAX_KEYS
+        )
+        .into());
+    }
+
+    let mut pose_keys = Vec::with_capacity(raw_keys.len());
+    let mut key_reports = Vec::with_capacity(raw_keys.len());
+    let mut prev_time: Option<f32> = None;
+
+    for (idx, item) in raw_keys.iter().enumerate() {
+        let key_obj = item
+            .as_object()
+            .ok_or_else(|| format!("add_clip keys[{idx}] must be an object"))?;
+        for field in key_obj.keys() {
+            if !matches!(field.as_str(), "time" | "bones") {
+                return Err(
+                    format!("add_clip keys[{idx}] contains unknown field {field:?}").into(),
+                );
+            }
+        }
+        let time_f64 = require_f64(key_obj, "time")?;
+        if time_f64 < 0.0 {
+            return Err(
+                format!("add_clip keys[{idx}].time must be non-negative (got {time_f64})").into(),
+            );
+        }
+        let time = time_f64 as f32;
+        if !time.is_finite() || time < 0.0 {
+            return Err(format!("add_clip keys[{idx}].time exceeds finite f32 range").into());
+        }
+        if let Some(prev) = prev_time
+            && time <= prev
+        {
+            return Err(format!(
+                "add_clip {clip_name:?} keys[{idx}].time ({time}) must strictly increase after {prev}"
+            )
+            .into());
+        }
+        prev_time = Some(time);
+
+        let deltas = parse_bone_deltas(key_obj.get("bones"), &format!("add_clip keys[{idx}]"))?;
+        let pose = character_skin::pose_from_bone_deltas(def, &deltas, BTreeMap::new())?;
+        let deformed = character_skin::deform(mesh, rev, def, &pose)?;
+        let report = &deformed.report;
+        if !report.geometry_valid {
+            return Err(format!(
+                "clip {clip_name:?} key[{idx}] at time {time} failed geometry validation: collapsed_triangles={}, reversed_triangles={}, undefined_orientation_triangles={}, intersections={}, intersection_check_error={:?}",
+                report.collapsed_triangles.len(),
+                report.reversed_triangles.len(),
+                report.undefined_orientation_triangles.len(),
+                report.intersections.len(),
+                report.intersection_check_error,
+            )
+            .into());
+        }
+
+        key_reports.push(json!({
+            "time": time,
+            "geometry_valid": report.geometry_valid,
+            "triangle_count": report.triangle_count,
+            "collapsed_triangles": report.collapsed_triangles.len(),
+            "reversed_triangles": report.reversed_triangles.len(),
+            "max_edge_stretch": report.max_edge_stretch,
+            "rest_signed_volume": report.rest_signed_volume,
+            "posed_signed_volume": report.posed_signed_volume,
+            "intersections": report.intersections.len(),
+        }));
+        pose_keys.push(character_skin::PoseKey { time, pose });
+    }
+
+    let key_count = pose_keys.len();
+    let clip = character_skin::Clip {
+        name: clip_name.clone(),
+        keys: pose_keys,
+    };
+
+    let mut updated = def.clone();
+    if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == clip_name) {
+        *existing = clip;
+    } else {
+        updated.clips.push(clip);
+    }
+    character_skin::validate(mesh, rev, &updated)?;
+    let clip_count = updated.clips.len();
+    session.character_skin = Some(updated);
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "add_clip",
+        "clip_name": clip_name,
+        "key_count": key_count,
+        "clip_count": clip_count,
+        "key_reports": key_reports,
+    })))
+}
+
+fn call_test_pose(session: &Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let def = active_skin(session)?;
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    character_skin::validate(mesh, rev, def)?;
+
+    let clip_name = optional_str(args, "clip_name")?;
+    let has_bones = args.get("bones").is_some_and(|v| !v.is_null());
+    if clip_name.is_some() && has_bones {
+        return Err(
+            "rig_and_skin(action='test_pose') accepts either 'bones' or 'clip_name', not both"
+                .into(),
+        );
+    }
+
+    let deformed = if let Some(name) = clip_name {
+        let time_f64 = optional_f64(args, "time")?.unwrap_or(0.0);
+        let time = time_f64 as f32;
+        if !time.is_finite() {
+            return Err("rig_and_skin(action='test_pose') 'time' exceeds finite f32 range".into());
+        }
+        character_skin::sample_clip(mesh, rev, def, name, time)?
+    } else {
+        let deltas = parse_bone_deltas(args.get("bones"), "test_pose")?;
+        let pose = character_skin::pose_from_bone_deltas(def, &deltas, BTreeMap::new())?;
+        character_skin::deform(mesh, rev, def, &pose)?
+    };
+
+    let report = deformed.report;
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "test_pose",
+        "geometry_valid": report.geometry_valid,
+        "triangle_count": report.triangle_count,
+        "collapsed_triangles": report.collapsed_triangles.len(),
+        "reversed_triangles": report.reversed_triangles.len(),
+        "max_edge_stretch": report.max_edge_stretch,
+        "rest_signed_volume": report.rest_signed_volume,
+        "posed_signed_volume": report.posed_signed_volume,
+        "intersections": report.intersections.len(),
+    })))
+}
+
+fn call_export_skinned_glb(session: &Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let def = active_skin(session)?;
+    let path = require_str(args, "path")?.trim();
+    if path.is_empty() {
+        return Err("rig_and_skin(action='export_skinned_glb') 'path' must be non-empty".into());
+    }
+
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    let export_options = mesh_model::game::export::Options {
+        materials: session.materials.clone(),
+        pivot: [0.0; 3],
+    };
+    let bytes = character_skin::glb(mesh, rev, def, &export_options)?;
+    let _summary = character_skin::verify_skinned_glb(&bytes)
+        .map_err(|err| format!("skinned GLB verification failed: {err}"))?;
+    super::super::tools::write_bytes_atomic(Path::new(path), &bytes)?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "export_skinned_glb",
+        "path": path,
+        "format": "glb",
+        "skinned": true,
+        "byte_length": bytes.len(),
+        "bone_count": def.bones.len(),
+        "clip_count": def.clips.len(),
+        "vertex_count": def.binding.vertex_count,
+    })))
+}
+
+fn call_inspect(session: &Session) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let Some(def) = session.character_skin.as_ref() else {
+        return Ok(ToolSuccess::Json(json!({
+            "status": "ok",
+            "action": "inspect",
+            "has_rig": false,
+            "valid_for_current_revision": false,
+            "bone_count": 0,
+            "clip_count": 0,
+            "clips": [],
+            "bones": [],
+        })));
+    };
+
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    let valid_for_current_revision = character_skin::validate(mesh, rev, def).is_ok();
+
+    let mut world_frames: Vec<Frame> = Vec::with_capacity(def.bones.len());
+    for bone in &def.bones {
+        let wf = match bone.parent.and_then(|p| world_frames.get(p as usize)) {
+            Some(parent_frame) => parent_frame.compose(&bone.rest_local),
+            None => bone.rest_local.clone(),
+        };
+        world_frames.push(wf);
+    }
+
+    let mut influenced_vertices = vec![0usize; def.bones.len()];
+    let mut max_weight = vec![0.0f32; def.bones.len()];
+    for vertex_weights in &def.weights {
+        for inf in vertex_weights {
+            let bi = inf.bone as usize;
+            if bi < def.bones.len() {
+                if inf.weight > 0.01 {
+                    influenced_vertices[bi] += 1;
+                }
+                if inf.weight > max_weight[bi] {
+                    max_weight[bi] = inf.weight;
+                }
+            }
+        }
+    }
+
+    let bones: Vec<Value> = def
+        .bones
+        .iter()
+        .enumerate()
+        .map(|(i, b)| {
+            json!({
+                "index": i,
+                "name": b.name,
+                "parent": b.parent,
+                "world_position": world_frames[i].translation,
+                "influenced_vertices": influenced_vertices[i],
+                "max_weight": max_weight[i],
+            })
+        })
+        .collect();
+
+    let clips: Vec<Value> = def
+        .clips
+        .iter()
+        .map(|c| {
+            let duration = c.keys.last().map_or(0.0, |k| k.time);
+            json!({
+                "name": c.name,
+                "key_count": c.keys.len(),
+                "duration": duration,
+            })
+        })
+        .collect();
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "inspect",
+        "has_rig": true,
+        "valid_for_current_revision": valid_for_current_revision,
+        "bone_count": def.bones.len(),
+        "clip_count": def.clips.len(),
+        "vertex_count": def.binding.vertex_count,
+        "source_revision": def.binding.source_revision,
+        "clips": clips,
+        "bones": bones,
+    })))
+}
+
+fn call_clear(session: &mut Session) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    session.character_skin = None;
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "clear",
+        "cleared": true,
+    })))
+}
+
+pub(super) fn call_rig_tool(
+    session: &mut Session,
+    name: &str,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    if name != "rig_and_skin" {
+        return Err(format!("unknown rig modeling tool {name:?}").into());
+    }
+    match require_str(args, "action")? {
+        "auto_rig" => call_auto_rig(session, args),
+        "smooth_weights" => call_smooth_weights(session, args),
+        "add_clip" => call_add_clip(session, args),
+        "test_pose" => call_test_pose(session, args),
+        "export_skinned_glb" => call_export_skinned_glb(session, args),
+        "inspect" => call_inspect(session),
+        "clear" => call_clear(session),
+        other => Err(format!(
+            "invalid rig_and_skin action {other:?}; expected \"auto_rig\", \"smooth_weights\", \"add_clip\", \"test_pose\", \"export_skinned_glb\", \"inspect\", or \"clear\""
+        )
+        .into()),
+    }
+}

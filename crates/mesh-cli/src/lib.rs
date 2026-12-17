@@ -179,6 +179,7 @@ struct Session {
     pub(crate) colliders: Vec<SessionCollider>,
     pub(crate) embedded_textures: BTreeMap<String, Vec<u8>>,
     pub(crate) high_poly_source: Option<mesh_model::PolyMesh>,
+    pub(crate) character_skin: Option<mesh_model::character_skin::Definition>,
 }
 impl Session {
     fn new(reference: bool) -> Result<Self> {
@@ -206,6 +207,7 @@ impl Session {
             colliders: Vec::new(),
             embedded_textures: BTreeMap::new(),
             high_poly_source: None,
+            character_skin: None,
         })
     }
     pub(crate) fn reset_game_asset_state(&mut self) {
@@ -215,6 +217,7 @@ impl Session {
         self.colliders.clear();
         self.embedded_textures.clear();
         self.high_poly_source = None;
+        self.character_skin = None;
     }
     fn session_mode(&self) -> &'static str {
         if self.asset.is_some() {

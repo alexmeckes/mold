@@ -1091,3 +1091,112 @@ fn repair_mesh_welds_fixes_winding_and_fills_missing_face() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn auto_rig_spine_chain_pose_clip_and_skinned_glb() -> Result<()> {
+    use std::collections::BTreeMap;
+
+    let column = Model::box_solid([1.0, 1.0, 4.0])?
+        .subdivide(2)?
+        .auto_rig_preset(RigPreset::SpineChain, Some(4), AutoSkinOptions::default())?
+        .smooth_skin_weights(2, 0.4)?;
+
+    let def = column
+        .skin_definition()
+        .expect("auto_rig_preset should attach a skin definition");
+    assert_eq!(def.bones.len(), 4);
+    let bend_bone = def.bones[2].name.clone();
+
+    let bend_deltas = BTreeMap::from([(bend_bone, ([0.0, 0.0, 0.0], [0.0, 12.0, 0.0]))]);
+    let pose_report = column.test_pose(&bend_deltas)?;
+    assert!(
+        pose_report.geometry_valid,
+        "expected 12 deg Y-bend pose to remain geometrically valid: {pose_report:?}"
+    );
+
+    let animated =
+        column.add_animation_clip("sway", vec![(0.0, BTreeMap::new()), (1.0, bend_deltas)])?;
+
+    let glb_bytes = animated.to_skinned_glb_bytes()?;
+    assert_eq!(&glb_bytes[0..4], b"glTF");
+    let summary = mesh_model::character_skin::verify_skinned_glb(&glb_bytes)
+        .expect("verify_skinned_glb must parse generated skinned GLB");
+    assert_eq!(summary.joint_count, 4);
+    assert_eq!(summary.animation_count, 1);
+    assert!(summary.vertex_count > 0);
+
+    let json_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value =
+        serde_json::from_slice(&glb_bytes[20..20 + json_len]).expect("GLB JSON chunk must parse");
+
+    let skins = doc["skins"]
+        .as_array()
+        .expect("skinned GLB must contain skins");
+    assert_eq!(skins.len(), 1, "expected 1 skin: {doc}");
+    assert_eq!(
+        skins[0]["joints"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 joints in skin: {doc}"
+    );
+
+    let animations = doc["animations"]
+        .as_array()
+        .expect("skinned GLB must contain animations");
+    assert!(
+        animations.iter().any(|anim| anim["name"] == "sway"),
+        "expected 'sway' animation clip in GLB: {doc}"
+    );
+
+    let attrs = &doc["meshes"][0]["primitives"][0]["attributes"];
+    assert!(
+        attrs.get("JOINTS_0").is_some(),
+        "skinned primitive missing JOINTS_0: {attrs}"
+    );
+    assert!(
+        attrs.get("WEIGHTS_0").is_some(),
+        "skinned primitive missing WEIGHTS_0: {attrs}"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn auto_rig_biped_and_skinned_engine_asset_buffers() -> Result<()> {
+    let hero = Model::box_solid([1.2, 0.8, 2.0])?
+        .subdivide(2)?
+        .auto_rig_preset(RigPreset::Biped, None, AutoSkinOptions::default())?;
+
+    let skinned = hero.to_skinned_engine_asset("hero")?;
+    assert_valid_engine_mesh(&skinned.asset.lod0, skinned.asset.materials.len());
+    assert_eq!(skinned.bones.len(), 13);
+    assert_eq!(skinned.joints.len(), skinned.asset.lod0.positions.len());
+    assert_eq!(skinned.weights.len(), skinned.asset.lod0.positions.len());
+
+    let bone_count = skinned.bones.len() as u16;
+    for (idx, (j, w)) in skinned.joints.iter().zip(&skinned.weights).enumerate() {
+        let sum: f32 = w.iter().sum();
+        assert!(
+            (sum - 1.0).abs() < 1e-4,
+            "vertex {idx}: expected normalized weight sum ~1.0, got {sum} ({w:?})"
+        );
+        for (&joint, &weight) in j.iter().zip(w) {
+            assert!(weight.is_finite() && weight >= 0.0);
+            if weight > 0.0 {
+                assert!(
+                    joint < bone_count,
+                    "vertex {idx}: joint index {joint} out of range ({bone_count})"
+                );
+            }
+        }
+    }
+
+    for (i, bone) in skinned.bones.iter().enumerate() {
+        assert_eq!(bone.index, i as u32);
+        assert!(bone.inverse_bind_matrix.iter().all(|v| v.is_finite()));
+        if let Some(parent) = bone.parent {
+            assert!(parent < bone.index);
+        }
+    }
+
+    Ok(())
+}

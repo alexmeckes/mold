@@ -168,10 +168,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 46 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 47 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 46, "expected 46 MCP tools");
+    assert_eq!(tools.len(), 47, "expected 47 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -4621,6 +4621,269 @@ f 4 8 5 1
         undone["mesh"]["faces"].as_u64(),
         Some(5),
         "expected undo_redo(undo) to restore 5 faces before repair_mesh: {undone}"
+    );
+
+    let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn mcp_phase16_auto_rig_pose_clip_and_skinned_glb() {
+    let mut client = McpClient::spawn();
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase16-rig-skin", "version": "0.1.0" }
+        }),
+    );
+    assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+    client.send_notification("notifications/initialized", json!({}));
+
+    let out_dir = temp_dir("phase16-rig-skin");
+
+    // 1. Build a tall column (1.0 x 1.0 x 4.0), subdivide 2 levels, assign named PBR material "rubber".
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [1.0, 1.0, 4.0],
+            "output_prefix": "column"
+        }),
+    );
+    client.call_tool_json(
+        "subdivide_or_smooth",
+        json!({
+            "levels": 2,
+            "output_prefix": "column_subdiv"
+        }),
+    );
+    client.call_tool_json(
+        "assign_material",
+        json!({
+            "name": "rubber",
+            "target": "all",
+            "base_color": [0.18, 0.22, 0.28, 1.0],
+            "metallic": 0.05,
+            "roughness": 0.75
+        }),
+    );
+
+    // 2. Auto-rig with spine_chain preset (4 bones).
+    let rigged = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "auto_rig",
+            "preset": "spine_chain",
+            "chain_bones": 4
+        }),
+    );
+    assert_eq!(rigged["status"], "ok");
+    assert_eq!(rigged["action"], "auto_rig");
+    assert_eq!(
+        rigged["bone_count"].as_u64(),
+        Some(4),
+        "expected bone_count == 4: {rigged}"
+    );
+    assert!(
+        rigged["vertex_count"].as_u64().unwrap_or(0) > 0,
+        "expected vertex_count > 0: {rigged}"
+    );
+    assert_eq!(
+        rigged["bones"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 bones in auto_rig response: {rigged}"
+    );
+
+    // 3. Smooth skin weights via Laplacian smoothing.
+    let smoothed = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "smooth_weights",
+            "iterations": 2,
+            "factor": 0.4
+        }),
+    );
+    assert_eq!(smoothed["status"], "ok");
+    assert_eq!(smoothed["action"], "smooth_weights");
+    assert_eq!(smoothed["bone_count"].as_u64(), Some(4));
+
+    // 4. Test an explicit bone pose and assert valid deformation with 0 collapsed triangles & 0 intersections.
+    let pose = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "test_pose",
+            "bones": {
+                "bone_2": { "rotation_deg": [0.0, 12.0, 0.0] }
+            }
+        }),
+    );
+    assert_eq!(pose["status"], "ok");
+    assert_eq!(
+        pose["geometry_valid"], true,
+        "expected geometry_valid == true for test_pose: {pose}"
+    );
+    assert_eq!(
+        pose["collapsed_triangles"].as_u64(),
+        Some(0),
+        "expected 0 collapsed triangles: {pose}"
+    );
+    assert_eq!(
+        pose["intersections"].as_u64(),
+        Some(0),
+        "expected 0 intersections: {pose}"
+    );
+
+    // 5. Add a 3-key STEP animation clip named "sway".
+    let clip = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_clip",
+            "name": "sway",
+            "keys": [
+                { "time": 0.0, "bones": {} },
+                {
+                    "time": 0.5,
+                    "bones": {
+                        "bone_2": { "rotation_deg": [0.0, 10.0, 0.0] },
+                        "bone_3": { "rotation_deg": [0.0, 8.0, 0.0] }
+                    }
+                },
+                { "time": 1.0, "bones": {} }
+            ]
+        }),
+    );
+    assert_eq!(clip["status"], "ok");
+    assert_eq!(clip["clip_name"], "sway");
+    assert_eq!(
+        clip["key_count"].as_u64(),
+        Some(3),
+        "expected key_count == 3: {clip}"
+    );
+    assert_eq!(
+        clip["clip_count"].as_u64(),
+        Some(1),
+        "expected clip_count == 1: {clip}"
+    );
+
+    // 6. Evaluate the clip at t = 0.5 and verify pose validity.
+    let clip_pose = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "test_pose",
+            "clip_name": "sway",
+            "time": 0.5
+        }),
+    );
+    assert_eq!(clip_pose["status"], "ok");
+    assert_eq!(
+        clip_pose["geometry_valid"], true,
+        "expected geometry_valid == true at sway t=0.5: {clip_pose}"
+    );
+
+    // 7. Export skinned GLB, run check_glb_bytes, and inspect glTF 2.0 JSON chunk.
+    let glb_path = out_dir.join("sway_column.glb");
+    let exported = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": glb_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(exported["status"], "ok");
+    assert_eq!(exported["format"], "glb");
+    assert_eq!(
+        exported["skinned"], true,
+        "expected skinned == true: {exported}"
+    );
+    assert_eq!(
+        exported["bone_count"].as_u64(),
+        Some(4),
+        "expected bone_count == 4: {exported}"
+    );
+    assert_eq!(
+        exported["clip_count"].as_u64(),
+        Some(1),
+        "expected clip_count == 1: {exported}"
+    );
+
+    let glb_bytes = std::fs::read(&glb_path).expect("read exported skinned GLB");
+    let summary = mesh_model::character_skin::verify_skinned_glb(&glb_bytes)
+        .expect("verify_skinned_glb failed on skinned GLB");
+    assert_eq!(summary.joint_count, 4);
+    assert_eq!(summary.animation_count, 1);
+    assert!(summary.vertex_count > 0);
+
+    assert!(glb_bytes.len() >= 20, "skinned GLB too short");
+    assert_eq!(&glb_bytes[0..4], b"glTF", "GLB magic header");
+    let glb_version = u32::from_le_bytes(glb_bytes[4..8].try_into().unwrap());
+    assert_eq!(glb_version, 2, "expected glTF 2.0");
+    let json_chunk_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    assert_eq!(&glb_bytes[16..20], b"JSON", "expected JSON chunk first");
+    let gltf: Value =
+        serde_json::from_slice(&glb_bytes[20..20 + json_chunk_len]).expect("valid glTF JSON chunk");
+
+    let skins = gltf["skins"].as_array().expect("glTF skins array");
+    assert!(
+        !skins.is_empty(),
+        "expected at least 1 skin in glTF: {gltf}"
+    );
+    assert_eq!(
+        skins[0]["joints"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 joints in skins[0]: {}",
+        skins[0]
+    );
+    let animations = gltf["animations"]
+        .as_array()
+        .expect("glTF animations array");
+    assert!(
+        !animations.is_empty(),
+        "expected at least 1 animation in glTF: {gltf}"
+    );
+    assert_eq!(
+        animations[0]["name"], "sway",
+        "expected animations[0].name == 'sway': {}",
+        animations[0]
+    );
+    let prim0_attrs = &gltf["meshes"][0]["primitives"][0]["attributes"];
+    assert!(
+        prim0_attrs
+            .get("JOINTS_0")
+            .and_then(Value::as_u64)
+            .is_some(),
+        "expected JOINTS_0 attribute on primitive 0: {prim0_attrs}"
+    );
+    assert!(
+        prim0_attrs
+            .get("WEIGHTS_0")
+            .and_then(Value::as_u64)
+            .is_some(),
+        "expected WEIGHTS_0 attribute on primitive 0: {prim0_attrs}"
+    );
+
+    // 8. Inspect -> clear -> inspect lifecycle.
+    let inspected_before = client.call_tool_json("rig_and_skin", json!({ "action": "inspect" }));
+    assert_eq!(inspected_before["status"], "ok");
+    assert_eq!(
+        inspected_before["has_rig"], true,
+        "expected has_rig == true before clear: {inspected_before}"
+    );
+    assert_eq!(inspected_before["bone_count"].as_u64(), Some(4));
+    assert_eq!(inspected_before["clip_count"].as_u64(), Some(1));
+
+    let cleared = client.call_tool_json("rig_and_skin", json!({ "action": "clear" }));
+    assert_eq!(cleared["status"], "ok");
+    assert_eq!(
+        cleared["cleared"], true,
+        "expected cleared == true: {cleared}"
+    );
+
+    let inspected_after = client.call_tool_json("rig_and_skin", json!({ "action": "inspect" }));
+    assert_eq!(inspected_after["status"], "ok");
+    assert_eq!(
+        inspected_after["has_rig"], false,
+        "expected has_rig == false after clear: {inspected_after}"
     );
 
     let _ = std::fs::remove_dir_all(&out_dir);
