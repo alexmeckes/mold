@@ -1516,3 +1516,118 @@ fn import_3mf_roundtrip_single_and_assembly() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn synthesize_top_coat_snow_and_moss_directional_layering() -> Result<()> {
+    let crate_model = Model::box_solid([2.0, 1.6, 1.4])?
+        .chamfer_outer_caps(0.12)?
+        .auto_smooth(35.0)?
+        .smart_uv_unwrap(SmartUvOptions {
+            angle_limit_deg: 45.0,
+            margin: 0.02,
+            ..SmartUvOptions::default()
+        })?;
+
+    let bare_metal_opts = MaterialSynthOptions {
+        preset: MaterialPreset::PaintedMetal,
+        resolution: 128,
+        wear_amount: 0.85,
+        ..Default::default()
+    };
+    let bare_metal_maps = crate_model.synthesize_material_maps(&bare_metal_opts)?;
+
+    let snow_metal_opts = MaterialSynthOptions {
+        top_coat: Some(TopCoatKind::Snow),
+        top_coat_amount: 0.9,
+        top_coat_threshold: 0.25,
+        ..bare_metal_opts
+    };
+    let snow_metal_maps = crate_model.synthesize_material_maps(&snow_metal_opts)?;
+
+    assert!(
+        snow_metal_maps.mean_metallic < bare_metal_maps.mean_metallic * 0.92,
+        "expected Snow top coat to drop PaintedMetal mean_metallic significantly: snow={}, bare={}",
+        snow_metal_maps.mean_metallic,
+        bare_metal_maps.mean_metallic
+    );
+    assert!(
+        snow_metal_maps.mean_roughness > bare_metal_maps.mean_roughness + 0.04,
+        "expected Snow top coat to increase PaintedMetal mean_roughness: snow={}, bare={}",
+        snow_metal_maps.mean_roughness,
+        bare_metal_maps.mean_roughness
+    );
+    assert_ne!(snow_metal_maps.albedo_png, bare_metal_maps.albedo_png);
+    assert_ne!(snow_metal_maps.normal_png, bare_metal_maps.normal_png);
+    assert_eq!(snow_metal_maps.ao_png, bare_metal_maps.ao_png);
+
+    let bare_stone_opts = MaterialSynthOptions {
+        preset: MaterialPreset::WeatheredStone,
+        resolution: 64,
+        ..Default::default()
+    };
+    let bare_stone_maps = crate_model.synthesize_material_maps(&bare_stone_opts)?;
+
+    let moss_stone_opts = MaterialSynthOptions {
+        top_coat: Some(TopCoatKind::Moss),
+        top_coat_amount: 0.85,
+        top_coat_threshold: 0.35,
+        ..bare_stone_opts
+    };
+    let moss_stone_maps = crate_model.synthesize_material_maps(&moss_stone_opts)?;
+
+    assert_eq!(moss_stone_maps.resolution, 64);
+    assert!(
+        moss_stone_maps.mean_metallic < 0.01,
+        "expected WeatheredStone + Moss mean_metallic < 0.01, got {}",
+        moss_stone_maps.mean_metallic
+    );
+    assert!(
+        moss_stone_maps.mean_roughness > 0.75,
+        "expected WeatheredStone + Moss mean_roughness > 0.75, got {}",
+        moss_stone_maps.mean_roughness
+    );
+    assert_ne!(moss_stone_maps.albedo_png, bare_stone_maps.albedo_png);
+    assert_ne!(moss_stone_maps.normal_png, bare_stone_maps.normal_png);
+    assert_eq!(moss_stone_maps.ao_png, bare_stone_maps.ao_png);
+
+    let snow_crate = crate_model.synthesize_material("snow_hull", snow_metal_opts)?;
+    let snow_glb = snow_crate.to_glb_bytes("snow_hull_crate")?;
+    assert_eq!(&snow_glb[0..4], b"glTF");
+    let snow_check = mesh_model::export_checks::check_glb_bytes(&snow_glb)
+        .expect("check_glb_bytes must succeed on snow top-coat GLB");
+    assert_eq!(snow_check["ok"], serde_json::json!(true), "{snow_check}");
+
+    let json_len = u32::from_le_bytes(snow_glb[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value =
+        serde_json::from_slice(&snow_glb[20..20 + json_len]).expect("GLB JSON chunk must parse");
+    let images = doc["images"]
+        .as_array()
+        .expect("GLB must embed synthesized PBR images");
+    assert_eq!(
+        images.len(),
+        4,
+        "expected 4 embedded PBR images (albedo, metallicRoughness, normal, AO): {doc}"
+    );
+    let mat0 = &doc["materials"][0];
+    assert!(mat0["pbrMetallicRoughness"]["baseColorTexture"]["index"].is_u64());
+    assert!(mat0["pbrMetallicRoughness"]["metallicRoughnessTexture"]["index"].is_u64());
+    assert!(mat0["normalTexture"]["index"].is_u64());
+    assert!(mat0["occlusionTexture"]["index"].is_u64());
+
+    let moss_stone_crate = snow_crate.synthesize_material("mossy_stone", moss_stone_opts)?;
+    let moss_glb = moss_stone_crate.to_glb_bytes("mossy_stone_crate")?;
+    assert_eq!(&moss_glb[0..4], b"glTF");
+    let moss_check = mesh_model::export_checks::check_glb_bytes(&moss_glb)
+        .expect("check_glb_bytes must succeed on mossy stone top-coat GLB");
+    assert_eq!(moss_check["ok"], serde_json::json!(true), "{moss_check}");
+    let moss_json_len = u32::from_le_bytes(moss_glb[12..16].try_into().unwrap()) as usize;
+    let moss_doc: serde_json::Value = serde_json::from_slice(&moss_glb[20..20 + moss_json_len])
+        .expect("moss GLB JSON chunk must parse");
+    assert_eq!(
+        moss_doc["images"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 embedded PBR images in mossy stone GLB: {moss_doc}"
+    );
+
+    Ok(())
+}

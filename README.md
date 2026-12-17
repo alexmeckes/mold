@@ -81,7 +81,7 @@ MCP server exposing **49 curated tools** — including **32 flat modeling, proce
 `sketch_extrude` with holes, `revolve_profile`, `loft_sections`, `sweep_profile`, `shell_solid`,
 `plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`, `deform_mesh`, `set_auto_smooth`,
 `assign_material`, `synthesize_material` with multi-core `std::thread::scope` parallel synthesis across 6 zero-dep procedural PBR presets (`painted_metal`,
-`brushed_metal`, `weathered_stone`, `wood_grain`, `concrete`, `scifi_panel`) outputting embedded
+`brushed_metal`, `weathered_stone`, `wood_grain`, `concrete`, `scifi_panel`) and optional directional `top_coat` layering (`snow`, `moss`, `dust`, `rust_streaks`) outputting embedded
 albedo, glTF metallic-roughness, tangent-space normal, and AO PNGs, `unwrap_and_pack_uvs`,
 `bake_pbr_maps` with multi-core `std::thread::scope` parallel high-poly → low-poly tangent-space
 normal & AO baking, `generate_lods`, `build_collision_hull`, `sculpt_stroke`, `sculpt_noise`,
@@ -89,7 +89,7 @@ normal & AO baking, `generate_lods`, `build_collision_hull`, `sculpt_stroke`, `s
 instanced multi-asset worlds with heightfield grounding, Bridson Poisson-disk slope/height/exclusion
 scatter, and deduplicated instanced `.glb` export, `assemble_parts` for
 multi-part mating, exact clearance audits, and multi-node `.glb`/`.3mf` export, `import_mesh` for
-OBJ, binary/ASCII STL, 3MF, and glTF 2.0 `.glb` ingestion (full 4-format `OBJ / STL / 3MF / GLB`
+OBJ, binary/ASCII STL, stored & DEFLATE-compressed 3MF (PrusaSlicer, Bambu Studio, Blender), and glTF 2.0 `.glb` ingestion (full 4-format `OBJ / STL / 3MF / GLB`
 roundtrip) with PBR material import and automatic
 watertight repair, `repair_mesh` for vertex welding, degenerate/duplicate face removal,
 consistent outward winding orientation, and planar hole capping with dry-run & undo support,
@@ -116,8 +116,10 @@ target/release/mold mcp --reference --live-port 8765
 **Mold • Studio 2.0 (`--live-port`):** streams edits over zero-disk-I/O HTTP/SSE while
 preserving camera orbit and adds interactive Studio controls — a GPU section-plane cutaway
 (X/Y/Z axis + slider), live LOD switcher (`LOD0..LODn`), `UCX_*` collider wireframe overlay,
-live WebGL 2 skeleton/bone overlay (`Bones` toggle + clip readout), synthesized PBR texture
-swatches & live albedo preview from `embedded_textures`, PBR metallic/roughness & emissive shading,
+live WebGL 2 skeleton/bone overlay (`Bones` toggle + live Play/Pause skeleton animation playback
+via `clip_tracks` + clip readout), synthesized PBR texture swatches, live albedo preview & solo
+PBR channel inspection (`Lit`, `Albedo`, `Roughness`, `Metallic`, `Normal`, `AO`) from
+`embedded_textures`, PBR metallic/roughness & emissive shading,
 click-to-copy `$role` semantic face tags, and a live revision timeline scrubber (`/revisions.json`,
 `/snapshot/{seq}.json`, and live-lock).
 
@@ -165,15 +167,16 @@ directories; `demo --out` creates its directory.
 Rust game engines (such as **Kiln**) and CAD/3D-printing pipelines can embed Mold directly via the
 `mold` library crate (`crates/mold`) to author procedural game assets with multi-core
 `std::thread::scope` parallel PBR baking and zero-dependency procedural PBR texture synthesis
-(`Model::synthesize_material` for albedo + glTF metallic-roughness +
+(`Model::synthesize_material` with optional directional `top_coat` layering — `snow`, `moss`,
+`dust`, `rust_streaks` — for albedo + glTF metallic-roughness +
 tangent normal + AO PNGs), auto-rigged/skinned animated
 characters (`Model::auto_rig`, `Model::to_skinned_glb_bytes`, and `mold::SkinnedEngineAsset`),
 instanced multi-asset worlds (`mold::Scene` with heightfield grounding, Bridson Poisson-disk
 slope/height/exclusion scatter, `mold::EngineScene`, and deduplicated instanced `.glb` export), and
 multi-part assemblies (`Model` and `mold::Assembly` with part mating and exact clearance audits) or
 ingest and repair external meshes in-process across the full 4-format `OBJ / STL / 3MF / GLB`
-roundtrip (`Model::from_obj_*`, `Model::from_stl_*`, `Model::from_3mf_*`,
-`Model::from_glb_*`, and `Model::repair` for welding, degenerate/duplicate cleanup, outward winding,
+roundtrip (`Model::from_obj_*`, `Model::from_stl_*`, stored & DEFLATE-compressed `Model::from_3mf_*`
+supporting PrusaSlicer, Bambu Studio, and Blender, `Model::from_glb_*`, and `Model::repair` for welding, degenerate/duplicate cleanup, outward winding,
 and hole capping), consuming either **zero-parse GPU-ready buffers** (`EngineAsset` with per-LOD
 `EngineMesh` vertex/index/tangent arrays, `PbrMaterial` definitions, and `ColliderMesh` hulls,
 `SkinnedEngineAsset` with bone hierarchies, vertex weights, and animation clips, or `EngineScene`

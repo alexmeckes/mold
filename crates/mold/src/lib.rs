@@ -99,7 +99,7 @@ pub use mesh_model::{
         SculptNoiseKind, SculptSymmetry, SmartUvOptions, SmartUvReport,
         derived::LodMethod,
         export::{AlphaMode, EmbeddedTextures, Material, TextureReference},
-        synth::{MaterialPreset, MaterialSynthOptions, SynthesizedMaterialMaps},
+        synth::{MaterialPreset, MaterialSynthOptions, SynthesizedMaterialMaps, TopCoatKind},
     },
     import::{ImportOptions, ImportReport, RepairOptions, RepairReport, RepairStats},
     leaf_blade::{self, LeafBladeParams, LeafStation, LeafTip},
@@ -143,7 +143,7 @@ pub mod prelude {
         StairsParams, StlSummary, SubMesh, SynthesizedMaterialMaps, TerrainCorridorParams,
         TerrainFootprintParams, TerrainGradeParams, TerrainNetworkJunction, TerrainNetworkNode,
         TerrainNetworkParams, TerrainRoundedTurn, TerrainSectionKnot, TerrainStripParams,
-        TextureReference, ThreeMfSummary, ThreeMfUnit, VertexId, WallOpening, WallOpeningPosition,
-        WallPathParams, frame_from_translation_euler_deg, preset_bones,
+        TextureReference, ThreeMfSummary, ThreeMfUnit, TopCoatKind, VertexId, WallOpening,
+        WallOpeningPosition, WallPathParams, frame_from_translation_euler_deg, preset_bones,
     };
 }

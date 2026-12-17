@@ -1539,7 +1539,7 @@ def bench_multiparts_assembly_clearance_stl_3mf(sess: BenchSession) -> tuple[str
 
 
 def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dict[str, Any]]:
-    """20. Export PBR beveled box (.stl/.glb/.3mf) -> import_mesh(.glb & .3mf) -> import broken 5-face OBJ -> repair_mesh -> bevel & export .stl."""
+    """20. Export PBR beveled box (.stl/.glb/.3mf) -> import_mesh(.glb, stored & DEFLATE .3mf) -> import broken 5-face OBJ -> repair_mesh -> bevel & export .stl."""
     sess.call("build_primitive", {"kind": "box", "size": [4.0, 4.0, 2.0], "output_prefix": "stock"})
     sess.call(
         "bevel_edges",
@@ -1621,6 +1621,27 @@ def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dic
         f"expected closed 3MF import: {threemf_imp}"
     )
 
+    deflated_3mf_path = sess.work_dir / "source_crate_deflated.3mf"
+    with zipfile.ZipFile(source_3mf_path, "r") as src_zf:
+        with zipfile.ZipFile(
+            deflated_3mf_path, "w", compression=zipfile.ZIP_DEFLATED
+        ) as dst_zf:
+            for info in src_zf.infolist():
+                dst_zf.writestr(info.filename, src_zf.read(info.filename))
+    assert deflated_3mf_path.stat().st_size > 30, "DEFLATE-compressed 3MF is too short"
+
+    deflated_3mf_imp = sess.call(
+        "import_mesh",
+        {"path": str(deflated_3mf_path), "output_prefix": "imported_3mf_deflated"},
+    )["data"]
+    assert deflated_3mf_imp.get("format") == "3mf", (
+        f"expected format='3mf' for DEFLATE 3MF, got {deflated_3mf_imp}"
+    )
+    deflated_3mf_repair = deflated_3mf_imp.get("repair") or {}
+    assert deflated_3mf_repair.get("is_closed_solid") is True, (
+        f"expected closed DEFLATE 3MF import: {deflated_3mf_imp}"
+    )
+
     broken_cube_obj = (
         "v -1 -1 -1\n"
         "v  1 -1 -1\n"
@@ -1682,12 +1703,13 @@ def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dic
     )
 
     metrics = (
-        f"GLB_mats={imported_mat_count} 3MF=ok filled_holes={rep['filled_holes']} "
+        f"GLB_mats={imported_mat_count} 3MF=ok(deflate) filled_holes={rep['filled_holes']} "
         f"chi={rep['euler_characteristic']} ix=0 STL={stl_tris}tris({len(stl_data)}B)"
     )
     return metrics, {
         "glb_imported_materials": imported_mat_count,
         "threemf_import_ok": True,
+        "threemf_deflate_import_ok": True,
         "filled_holes": rep["filled_holes"],
         "euler_characteristic": rep["euler_characteristic"],
         "intersections": 0,
@@ -2052,6 +2074,8 @@ def bench_procedural_pbr_material_synthesis_glb(sess: BenchSession) -> tuple[str
         {
             "preset": "scifi_panel",
             "material_name": "scifi_hull",
+            "top_coat": "rust_streaks",
+            "top_coat_amount": 0.45,
             "resolution": 128,
             "auto_unwrap": True,
             "embed_in_session": True,
@@ -2060,6 +2084,9 @@ def bench_procedural_pbr_material_synthesis_glb(sess: BenchSession) -> tuple[str
     )["data"]
     assert synth.get("status") == "ok", f"synthesize_material failed: {synth}"
     assert synth.get("preset") == "scifi_panel", f"expected preset='scifi_panel': {synth}"
+    assert synth.get("top_coat") == "rust_streaks", (
+        f"expected top_coat='rust_streaks': {synth}"
+    )
     assert int(synth.get("resolution", 0)) == 128, f"expected resolution=128: {synth}"
     assert synth.get("embedded_in_session") is True, f"expected embedded_in_session=True: {synth}"
 
@@ -2142,12 +2169,13 @@ def bench_procedural_pbr_material_synthesis_glb(sess: BenchSession) -> tuple[str
     )
 
     metrics = (
-        f"preset=scifi_panel 128px cov={coverage:.2f} AO={mean_ao:.2f} "
+        f"preset=scifi_panel+rust_streaks 128px cov={coverage:.2f} AO={mean_ao:.2f} "
         f"R={mean_roughness:.2f} M={mean_metallic:.2f} imgs={len(images)} "
         f"UCX=1 GLB={len(glb_data)}B"
     )
     return metrics, {
         "preset": "scifi_panel",
+        "top_coat": "rust_streaks",
         "resolution": 128,
         "coverage": round(coverage, 4),
         "mean_ao": round(mean_ao, 4),

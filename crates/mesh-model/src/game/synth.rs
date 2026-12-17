@@ -16,6 +16,16 @@ pub enum MaterialPreset {
     ScifiPanel,
 }
 
+/// Optional directional/weathering top-coat layer composited over the base material preset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TopCoatKind {
+    Snow,
+    Moss,
+    Dust,
+    RustStreaks,
+}
+
 /// Parameters controlling deterministic procedural PBR texture synthesis in UV0 space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields, default)]
@@ -32,6 +42,9 @@ pub struct MaterialSynthOptions {
     pub roughness_bias: f32,
     pub ao_samples: u32,
     pub dilation_px: u32,
+    pub top_coat: Option<TopCoatKind>,
+    pub top_coat_amount: f32,
+    pub top_coat_threshold: f32,
 }
 
 impl Default for MaterialSynthOptions {
@@ -49,6 +62,9 @@ impl Default for MaterialSynthOptions {
             roughness_bias: 0.0,
             ao_samples: 12,
             dilation_px: 4,
+            top_coat: None,
+            top_coat_amount: 0.5,
+            top_coat_threshold: 0.45,
         }
     }
 }
@@ -79,6 +95,9 @@ struct EvalContext {
     wear_amount: f64,
     grime_amount: f64,
     roughness_bias: f64,
+    top_coat: Option<TopCoatKind>,
+    top_coat_amount: f64,
+    top_coat_threshold: f64,
 }
 
 #[derive(Clone, Copy)]
@@ -712,7 +731,7 @@ fn evaluate_preset(
     let concave = (-curv).clamp(0.0, 1.0);
     let occlusion = (1.0 - ao).clamp(0.0, 1.0);
 
-    match ctx.preset {
+    let base_sample = match ctx.preset {
         MaterialPreset::PaintedMetal => {
             let base = ctx.base_color.unwrap_or([0.20, 0.34, 0.48]);
             let secondary = ctx.secondary_color.unwrap_or([0.76, 0.78, 0.80]);
@@ -954,6 +973,117 @@ fn evaluate_preset(
                 height,
             }
         }
+    };
+
+    if ctx.top_coat.is_none() || ctx.top_coat_amount <= 0.0 {
+        return base_sample;
+    }
+
+    apply_top_coat(base_sample, p, normal, ao, curv, ctx)
+}
+
+fn apply_top_coat(
+    base: PbrSample,
+    p: [f64; 3],
+    n: [f64; 3],
+    ao: f64,
+    curv: f64,
+    ctx: &EvalContext,
+) -> PbrSample {
+    let Some(coat) = ctx.top_coat else {
+        return base;
+    };
+    let amount = ctx.top_coat_amount;
+    if amount <= 0.0 {
+        return base;
+    }
+    let threshold = ctx.top_coat_threshold;
+    let seed = ctx.seed;
+
+    let (mask, coat_albedo, coat_roughness, coat_metallic, height_delta) = match coat {
+        TopCoatKind::Snow => {
+            let fbm = fbm3(scale64(p, 1.35), seed.wrapping_add(37), 4);
+            let micro = fbm3(scale64(p, 6.0), seed.wrapping_add(53), 3);
+            let mask = (smoothstep(
+                threshold - 0.12,
+                threshold + 0.18,
+                n[2] + (fbm - 0.5) * 0.25,
+            ) * amount)
+                .clamp(0.0, 1.0);
+            (
+                mask,
+                [0.92, 0.95, 0.98],
+                0.66 + 0.12 * micro,
+                0.0,
+                (0.18 + 0.08 * (micro - 0.5)) * mask,
+            )
+        }
+        TopCoatKind::Moss => {
+            let fbm = fbm3(scale64(p, 1.35), seed.wrapping_add(37), 4);
+            let micro = fbm3(scale64(p, 6.0), seed.wrapping_add(53), 3);
+            let mask = (smoothstep(
+                threshold - 0.18,
+                threshold + 0.22,
+                n[2] + (1.0 - ao) * 0.35 + (fbm - 0.5) * 0.35,
+            ) * amount)
+                .clamp(0.0, 1.0);
+            (
+                mask,
+                [
+                    (0.15 + 0.10 * fbm).clamp(0.0, 1.0),
+                    (0.33 + 0.10 * micro).clamp(0.0, 1.0),
+                    0.12,
+                ],
+                0.86 + 0.08 * micro,
+                0.0,
+                (0.10 + 0.06 * (micro - 0.5)) * mask,
+            )
+        }
+        TopCoatKind::Dust => {
+            let fbm = fbm3(scale64(p, 1.35), seed.wrapping_add(37), 4);
+            let mask = (smoothstep(
+                threshold - 0.2,
+                threshold + 0.25,
+                n[2] * 0.8 + (1.0 - ao) * 0.35 + (fbm - 0.5) * 0.2,
+            ) * amount)
+                .clamp(0.0, 1.0);
+            (
+                mask,
+                [0.66, 0.61, 0.53],
+                0.90,
+                0.0,
+                (0.04 + 0.03 * (fbm - 0.5)) * mask,
+            )
+        }
+        TopCoatKind::RustStreaks => {
+            let fbm = fbm3(
+                [p[0] * 3.5, p[1] * 3.5, p[2] * 0.55],
+                seed.wrapping_add(71),
+                4,
+            );
+            let side_upper_bias = 1.0 - (-n[2]).max(0.0) * 0.5;
+            let signal = (fbm + curv.max(0.0) * 0.45 + (1.0 - ao) * 0.45) * side_upper_bias;
+            let mask =
+                (smoothstep(threshold - 0.15, threshold + 0.25, signal) * amount).clamp(0.0, 1.0);
+            (
+                mask,
+                [
+                    (0.42 + 0.14 * fbm).clamp(0.0, 1.0),
+                    (0.17 + 0.09 * fbm).clamp(0.0, 1.0),
+                    0.07,
+                ],
+                0.84,
+                0.08,
+                -0.05 * mask,
+            )
+        }
+    };
+
+    PbrSample {
+        albedo: lerp_rgb(base.albedo, coat_albedo, mask),
+        roughness: lerp(base.roughness, coat_roughness, mask).clamp(0.04, 1.0),
+        metallic: lerp(base.metallic, coat_metallic, mask).clamp(0.0, 1.0),
+        height: base.height + height_delta,
     }
 }
 
@@ -1090,6 +1220,18 @@ fn validate_synth_options(options: &MaterialSynthOptions) -> Result<(), ModelErr
     if options.dilation_px > 16 {
         return Err(invalid("material synth dilation_px must be in 0..=16"));
     }
+    if !options.top_coat_amount.is_finite() || !(0.0..=1.0).contains(&options.top_coat_amount) {
+        return Err(invalid(
+            "material synth top_coat_amount must be finite in 0.0..=1.0",
+        ));
+    }
+    if !options.top_coat_threshold.is_finite()
+        || !(-1.0..=1.0).contains(&options.top_coat_threshold)
+    {
+        return Err(invalid(
+            "material synth top_coat_threshold must be finite in -1.0..=1.0",
+        ));
+    }
     validate_color_opt(options.base_color, "base_color")?;
     validate_color_opt(options.secondary_color, "secondary_color")?;
     Ok(())
@@ -1144,6 +1286,9 @@ fn synthesize_pbr_material_with_workers(
         wear_amount: f64::from(options.wear_amount),
         grime_amount: f64::from(options.grime_amount),
         roughness_bias: f64::from(options.roughness_bias),
+        top_coat: options.top_coat,
+        top_coat_amount: f64::from(options.top_coat_amount),
+        top_coat_threshold: f64::from(options.top_coat_threshold),
     };
     let bump_strength = f64::from(options.bump_strength);
 
@@ -1764,5 +1909,166 @@ mod tests {
             single, multi,
             "material synthesis must be bit-exact independent of worker count"
         );
+    }
+
+    #[test]
+    fn synthesize_top_coat_layers_modify_pbr_and_preserve_none_bit_exact() {
+        let mesh = beveled_unwrapped_box();
+        let base_opts = MaterialSynthOptions {
+            preset: MaterialPreset::PaintedMetal,
+            resolution: 64,
+            ao_samples: 8,
+            ..MaterialSynthOptions::default()
+        };
+        let base_maps = synthesize_pbr_material(&mesh, &base_opts).unwrap();
+
+        // top_coat: None must stay 100% bit-exact regardless of amount/threshold.
+        let none_maps = synthesize_pbr_material(
+            &mesh,
+            &MaterialSynthOptions {
+                top_coat: None,
+                top_coat_amount: 0.95,
+                top_coat_threshold: -0.25,
+                ..base_opts.clone()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            none_maps, base_maps,
+            "top_coat: None must preserve bit-exact output"
+        );
+
+        // top_coat_amount == 0.0 must also skip top-coat logic bit-exactly.
+        let zero_amount_maps = synthesize_pbr_material(
+            &mesh,
+            &MaterialSynthOptions {
+                top_coat: Some(TopCoatKind::Snow),
+                top_coat_amount: 0.0,
+                top_coat_threshold: -0.5,
+                ..base_opts.clone()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            zero_amount_maps, base_maps,
+            "top_coat_amount == 0.0 must preserve bit-exact output"
+        );
+
+        // Backward-compatible JSON deserialization defaults and snake_case TopCoatKind parsing.
+        let legacy: MaterialSynthOptions =
+            serde_json::from_value(json!({ "preset": "painted_metal" })).unwrap();
+        assert_eq!(legacy.top_coat, None);
+        assert!((legacy.top_coat_amount - 0.5).abs() < 1e-6);
+        assert!((legacy.top_coat_threshold - 0.45).abs() < 1e-6);
+        let rust_opt: MaterialSynthOptions =
+            serde_json::from_value(json!({ "top_coat": "rust_streaks" })).unwrap();
+        assert_eq!(rust_opt.top_coat, Some(TopCoatKind::RustStreaks));
+
+        // Validation rejects out-of-range and non-finite top_coat parameters.
+        for bad_opts in [
+            MaterialSynthOptions {
+                top_coat_amount: -0.01,
+                ..base_opts.clone()
+            },
+            MaterialSynthOptions {
+                top_coat_amount: 1.01,
+                ..base_opts.clone()
+            },
+            MaterialSynthOptions {
+                top_coat_amount: f32::NAN,
+                ..base_opts.clone()
+            },
+            MaterialSynthOptions {
+                top_coat_threshold: -1.01,
+                ..base_opts.clone()
+            },
+            MaterialSynthOptions {
+                top_coat_threshold: 1.01,
+                ..base_opts.clone()
+            },
+            MaterialSynthOptions {
+                top_coat_threshold: f32::INFINITY,
+                ..base_opts.clone()
+            },
+        ] {
+            assert!(
+                synthesize_pbr_material(&mesh, &bad_opts).is_err(),
+                "expected invalid top_coat options to fail: {bad_opts:?}"
+            );
+        }
+
+        let coats = [
+            TopCoatKind::Snow,
+            TopCoatKind::Moss,
+            TopCoatKind::Dust,
+            TopCoatKind::RustStreaks,
+        ];
+        let mut coat_maps = Vec::with_capacity(coats.len());
+        for coat in coats {
+            let opts = MaterialSynthOptions {
+                top_coat: Some(coat),
+                top_coat_amount: 0.85,
+                top_coat_threshold: 0.35,
+                ..base_opts.clone()
+            };
+            let maps = synthesize_pbr_material(&mesh, &opts).unwrap();
+            let maps_again = synthesize_pbr_material(&mesh, &opts).unwrap();
+            assert_eq!(
+                maps, maps_again,
+                "top coat {coat:?} synthesis must be bit-exact deterministic"
+            );
+
+            for (label, png_bytes) in [
+                ("albedo", &maps.albedo_png),
+                ("metallic_roughness", &maps.metallic_roughness_png),
+                ("normal", &maps.normal_png),
+                ("ao", &maps.ao_png),
+            ] {
+                assert!(
+                    png_bytes.starts_with(PNG_SIG),
+                    "{coat:?} {label} PNG missing valid signature"
+                );
+            }
+
+            assert_ne!(
+                maps.albedo_png, base_maps.albedo_png,
+                "{coat:?} must modify albedo map"
+            );
+            assert_ne!(
+                maps.metallic_roughness_png, base_maps.metallic_roughness_png,
+                "{coat:?} must modify metallic-roughness map"
+            );
+            assert_ne!(
+                maps.normal_png, base_maps.normal_png,
+                "{coat:?} must modify detail normal map via height delta"
+            );
+            assert_eq!(
+                maps.ao_png, base_maps.ao_png,
+                "{coat:?} must keep geometric AO map unchanged"
+            );
+            assert!(
+                maps.mean_metallic < base_maps.mean_metallic,
+                "{coat:?} must lower PaintedMetal mean_metallic ({} vs {})",
+                maps.mean_metallic,
+                base_maps.mean_metallic
+            );
+            assert!(
+                maps.mean_roughness > base_maps.mean_roughness,
+                "{coat:?} must raise PaintedMetal mean_roughness ({} vs {})",
+                maps.mean_roughness,
+                base_maps.mean_roughness
+            );
+            coat_maps.push((coat, maps));
+        }
+
+        for i in 0..coat_maps.len() {
+            for j in (i + 1)..coat_maps.len() {
+                assert_ne!(
+                    coat_maps[i].1.albedo_png, coat_maps[j].1.albedo_png,
+                    "top coats {:?} and {:?} must produce distinct albedo maps",
+                    coat_maps[i].0, coat_maps[j].0
+                );
+            }
+        }
     }
 }
