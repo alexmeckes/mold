@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""17-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""18-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
-Exercises CAD, mechanical, organic, game-asset (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB),
-world-building (architecture/foliage/terrain), parallel variant trade-study, multi-part assembly,
-f64 precision bridge, high-density spatial query, and deduplicated binary checkpoint workflows
-through ``geometry_kernel.McpClient``.
+Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
+(PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), world-building (architecture/foliage/terrain),
+parallel variant trade-study, multi-part assembly, f64 precision bridge, high-density spatial
+query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -131,7 +131,7 @@ def _supports_variant_steps(sess: BenchSession) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 17 End-to-End Agent Modeling Workflows
+# 18 End-to-End Agent Modeling Workflows
 # ---------------------------------------------------------------------------
 
 
@@ -1258,6 +1258,150 @@ def bench_world_kit_and_baked_pbr_asset(sess: BenchSession) -> tuple[str, dict[s
     }
 
 
+def bench_sculpted_rock_and_high_to_low_bake(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """18. Sculpted high-poly rock -> capture_high_poly -> undo to low-poly -> high-to-low normal/AO bake -> GLB."""
+    sess.call("build_primitive", {"kind": "box", "size": [1.0, 1.0, 1.0]})
+    sess.call("subdivide_or_smooth", {"levels": 2})
+    low_status = sess.call("inspect_scene", {"view": "status"})["data"]
+    low_v, _, low_f = _extract_mesh_counts(low_status)
+
+    sess.call("subdivide_or_smooth", {"levels": 1})
+    sess.call(
+        "sculpt_noise",
+        {
+            "kind": "rock_facet",
+            "amplitude": 0.07,
+            "frequency": 2.4,
+            "octaves": 4,
+            "seed": 42,
+            "symmetry": "x",
+        },
+    )
+    sess.call(
+        "sculpt_stroke",
+        {
+            "brush": "crease",
+            "stroke": [[0.25, -0.2, 0.52], [0.25, 0.2, 0.52]],
+            "radius": 0.32,
+            "strength": 0.35,
+            "symmetry": "x",
+        },
+    )
+
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix.get("intersections", [])) == 0, f"sculpted high-poly intersections: {ix}"
+
+    captured = sess.call("bake_pbr_maps", {"action": "capture_high_poly"})["data"]
+    assert captured.get("captured_revision") is not None, f"missing captured_revision: {captured}"
+    high_v = int(captured.get("vertices", 0))
+    assert high_v > 200, f"expected captured high-poly vertices > 200, got {high_v}: {captured}"
+
+    # Undo the 3 high-poly steps (subdivide(1), sculpt_noise, sculpt_stroke) back to low-poly.
+    for _ in range(3):
+        sess.call("undo_redo", {"action": "undo"})
+    after_undo = sess.call("inspect_scene", {"view": "status"})["data"]
+    undo_v, _, undo_f = _extract_mesh_counts(after_undo)
+    assert undo_v == low_v and undo_f == low_f, (
+        f"expected undo to restore low-poly counts ({low_v}V/{low_f}F), got ({undo_v}V/{undo_f}F)"
+    )
+    assert (after_undo.get("game_assets") or {}).get("has_high_poly") is True, (
+        f"expected game_assets.has_high_poly=True after undo: {after_undo}"
+    )
+
+    sess.call("set_auto_smooth", {"angle_deg": 45.0})
+    sess.call(
+        "assign_material",
+        {
+            "name": "boulder_rock",
+            "target": "all",
+            "base_color": [0.42, 0.40, 0.37, 1.0],
+            "metallic": 0.05,
+            "roughness": 0.85,
+        },
+    )
+    uv = sess.call(
+        "unwrap_and_pack_uvs",
+        {
+            "mode": "smart",
+            "angle_limit_deg": 45.0,
+            "margin": 0.02,
+        },
+    )["data"]
+    uv_report = uv.get("uv_report") or {}
+    assert int(uv_report.get("overlap_count", -1)) == 0, f"expected 0 UV overlaps: {uv}"
+
+    bake_dir = sess.work_dir / "high_to_low_maps"
+    bake_dir.mkdir(parents=True, exist_ok=True)
+    baked = sess.call(
+        "bake_pbr_maps",
+        {
+            "use_high_poly": True,
+            "resolution": 128,
+            "ao_samples": 8,
+            "output_dir": str(bake_dir),
+        },
+    )["data"]
+    assert baked.get("high_to_low") is True, f"expected high_to_low=True: {baked}"
+    coverage = float(baked.get("coverage", 0.0))
+    assert coverage > 0.2, f"expected baked coverage > 0.2, got {coverage}: {baked}"
+    maps = baked.get("maps") or {}
+    assert int(maps.get("ao_bytes", 0)) > 100, f"expected ao_bytes > 100: {baked}"
+    assert int(maps.get("normal_bytes", 0)) > 100, f"expected normal_bytes > 100: {baked}"
+
+    hull = sess.call(
+        "build_collision_hull",
+        {"mode": "convex_hull", "name_prefix": "boulder"},
+    )["data"]
+    assert int(hull.get("collider_count", 0)) == 1, f"expected 1 convex collider: {hull}"
+    containment = float(hull.get("containment_ratio", 0.0))
+    assert containment >= 0.999, f"expected containment_ratio >= 0.999, got {containment}: {hull}"
+
+    glb_path = sess.work_dir / "boulder.glb"
+    exported = sess.call(
+        "export_mesh",
+        {
+            "action": "export_glb",
+            "path": str(glb_path),
+            "asset_name": "boulder",
+            "include_colliders": True,
+        },
+    )["data"]
+    assert exported.get("bundled") is True, f"expected bundled=True: {exported}"
+    glb_data = glb_path.read_bytes()
+    assert len(glb_data) >= 20 and glb_data[:4] == b"glTF", "invalid GLB header"
+    json_len = struct.unpack_from("<I", glb_data, 12)[0]
+    assert glb_data[16:20] == b"JSON", "expected JSON chunk in GLB"
+    gltf = json.loads(glb_data[20 : 20 + json_len].decode("utf-8"))
+    images = gltf.get("images") or []
+    materials = gltf.get("materials") or []
+    nodes = gltf.get("nodes") or []
+    node_names = [n.get("name") for n in nodes if isinstance(n, dict)]
+    assert len(images) == 2, f"expected 2 embedded GLB images (AO + normal), got {len(images)}"
+    assert materials and isinstance((materials[0].get("occlusionTexture") or {}).get("index"), int), (
+        f"expected embedded occlusionTexture on materials[0]: {materials}"
+    )
+    assert isinstance((materials[0].get("normalTexture") or {}).get("index"), int), (
+        f"expected embedded normalTexture on materials[0]: {materials}"
+    )
+    assert "UCX_boulder_0" in node_names, f"missing UCX_boulder_0 node: {node_names}"
+
+    metrics = (
+        f"hi={high_v}V->lo={low_v}V h2l=True cov={coverage:.2f} "
+        f"imgs={len(images)} contain={containment:.3f} GLB={len(glb_data)}B ix=0"
+    )
+    return metrics, {
+        "high_poly_vertices": high_v,
+        "low_poly_vertices": low_v,
+        "low_poly_faces": low_f,
+        "high_to_low": True,
+        "coverage": round(coverage, 4),
+        "embedded_images": len(images),
+        "containment_ratio": containment,
+        "glb_bytes": len(glb_data),
+        "intersections": 0,
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -1276,6 +1420,7 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("angled_plane_cut_section", bench_angled_plane_cut_section),
     ("game_prop_pbr_uv_lod_collision_glb", bench_game_prop_pbr_uv_lod_collision_glb),
     ("world_kit_and_baked_pbr_asset", bench_world_kit_and_baked_pbr_asset),
+    ("sculpted_rock_and_high_to_low_bake", bench_sculpted_rock_and_high_to_low_bake),
 ]
 
 
@@ -1368,7 +1513,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 17-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 18-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

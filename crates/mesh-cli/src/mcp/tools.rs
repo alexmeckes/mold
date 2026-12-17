@@ -1,4 +1,4 @@
-//! 40-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! 43-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
@@ -402,7 +402,10 @@ pub(crate) fn definitions() -> Value {
                                                     "set_auto_smooth",
                                                     "build_architecture",
                                                     "build_foliage",
-                                                    "build_terrain"
+                                                    "build_terrain",
+                                                    "sculpt_stroke",
+                                                    "sculpt_noise",
+                                                    "reshape_arap"
                                                 ]
                                             }
                                         },
@@ -1041,6 +1044,7 @@ fn tool_inspect_scene(session: &mut Session, args: &Map<String, Value>) -> Resul
                             "lods": session.lods.len(),
                             "colliders": session.colliders.len(),
                             "embedded_textures": session.embedded_textures.len(),
+                            "has_high_poly": session.high_poly_source.is_some(),
                         }),
                     );
                 }

@@ -2,7 +2,11 @@
 use super::*;
 pub mod assembly_export;
 pub mod bake;
-pub use bake::{BakeOptions, BakedMaps, bake_procedural_maps};
+pub use bake::{
+    BakeOptions, BakedMaps, HighToLowBakeOptions, bake_high_to_low, bake_procedural_maps,
+};
+pub mod sculpt;
+pub use sculpt::{SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry};
 mod build;
 mod heightfield;
 pub use heightfield::HeightfieldDiagonal;
@@ -299,6 +303,33 @@ pub enum Edit {
     },
     SetColors {
         rgba: [f32; 4],
+    },
+    SculptStroke {
+        brush: SculptBrushKind,
+        stroke: Vec<[f32; 3]>,
+        radius: f32,
+        strength: f32,
+        #[serde(default)]
+        delta: Option<[f32; 3]>,
+        #[serde(default)]
+        falloff: SculptFalloff,
+        #[serde(default)]
+        symmetry: Option<SculptSymmetry>,
+    },
+    SculptNoise {
+        noise_kind: SculptNoiseKind,
+        amplitude: f32,
+        frequency: f32,
+        octaves: u32,
+        lacunarity: f32,
+        gain: f32,
+        seed: u32,
+        #[serde(default)]
+        symmetry: Option<SculptSymmetry>,
+        #[serde(default)]
+        center: Option<[f32; 3]>,
+        #[serde(default)]
+        radius: Option<f32>,
     },
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]

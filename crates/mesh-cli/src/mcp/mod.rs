@@ -573,7 +573,7 @@ impl McpServer {
                     "version": env!("CARGO_PKG_VERSION")
                 });
                 let mut instructions = String::from(
-                    "Mold — stateful 3D exact geometry modeling kernel. Start with build_primitive, sketch_extrude, build_architecture, build_foliage, or build_terrain, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth, revolve_profile, loft_sections, sweep_profile, shell_solid, plane_cut, deform_mesh), prepare game-ready assets (assign_material, set_auto_smooth, unwrap_and_pack_uvs, bake_pbr_maps, generate_lods, build_collision_hull), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit.",
+                    "Mold — stateful 3D exact geometry modeling kernel. Start with build_primitive, sketch_extrude, build_architecture, build_foliage, or build_terrain, edit directly with flat verbs (select_geometry, extrude_faces, inset_faces, bevel_edges, boolean_op, transform_or_pattern, subdivide_or_smooth, revolve_profile, loft_sections, sweep_profile, shell_solid, plane_cut, deform_mesh, sculpt_stroke, sculpt_noise, reshape_arap), prepare game-ready assets (assign_material, set_auto_smooth, unwrap_and_pack_uvs, bake_pbr_maps, generate_lods, build_collision_hull), visually verify with render_preview or explore_variants, and publish staged edits with commit_edit.",
                 );
                 if let Some(url) = self.live_url() {
                     server_info["live_url"] = json!(url);

@@ -11,6 +11,7 @@ use mesh_document::{
 use mesh_model::{
     BooleanKind, FaceId, FaceShading, Operation, OperationPlan, PolyFace, PolyMesh, Primitive,
     Profile, ProfileHole as NamedHole, ProfileShape, RegionAttributePolicy, VertexId,
+    arap_deform::{Handle as ArapHandle, Params as ArapParams, VolumeParams as ArapVolumeParams},
     boolean::CutSide,
     branch_graph::BranchGraphParams,
     branch_network::BranchNetworkParams,
@@ -20,7 +21,8 @@ use mesh_model::{
     frond::FrondParams,
     game::{
         BakeOptions, BakedMaps, Edit as GameEdit, GameOperation, HeightfieldDiagonal,
-        SmartUvOptions, SmartUvReport, Surface, bake_procedural_maps,
+        HighToLowBakeOptions, SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry,
+        SmartUvOptions, SmartUvReport, Surface, bake_high_to_low, bake_procedural_maps,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
@@ -29,6 +31,7 @@ use mesh_model::{
     },
     leaf_blade::LeafBladeParams,
     plant_rosette::PlantRosetteParams,
+    queries::{BoundsMode, Query},
     root_flare::RootFlareParams,
     shading::auto_smooth_edges,
     stair_flights::StairFlightsParams,
@@ -876,6 +879,260 @@ impl Model {
         Ok(self)
     }
 
+    /// Apply a sculpted brush stroke across all faces in one atomic transaction.
+    ///
+    /// Automatically triangulates any n-gons (`len > 4`) or holed faces in chunks of 256 prior
+    /// to sculpting.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sculpt_stroke(
+        self,
+        brush: SculptBrushKind,
+        stroke: &[[f32; 3]],
+        radius: f32,
+        strength: f32,
+        delta: Option<[f32; 3]>,
+        falloff: SculptFalloff,
+        symmetry: Option<SculptSymmetry>,
+    ) -> Result<Self> {
+        if stroke.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "sculpt_stroke requires at least one stroke point".into(),
+            ));
+        }
+        if stroke.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(MoldError::InvalidArgument(
+                "sculpt_stroke points must contain finite coordinates".into(),
+            ));
+        }
+        if !radius.is_finite() || radius <= 0.0 {
+            return Err(MoldError::InvalidArgument(
+                "sculpt_stroke radius must be finite and positive".into(),
+            ));
+        }
+        if !strength.is_finite() {
+            return Err(MoldError::InvalidArgument(
+                "sculpt_stroke strength must be finite".into(),
+            ));
+        }
+        if let Some(d) = delta
+            && d.iter().any(|v| !v.is_finite())
+        {
+            return Err(MoldError::InvalidArgument(
+                "sculpt_stroke delta must contain finite coordinates".into(),
+            ));
+        }
+        self.apply_sculpt_edit(
+            "sculpt_stroke",
+            GameEdit::SculptStroke {
+                brush,
+                stroke: stroke.to_vec(),
+                radius,
+                strength,
+                delta,
+                falloff,
+                symmetry,
+            },
+        )
+    }
+
+    /// Displace the surface with deterministic procedural sculpting noise in one atomic
+    /// transaction.
+    ///
+    /// Automatically triangulates any n-gons (`len > 4`) or holed faces in chunks of 256 prior
+    /// to applying noise displacement.
+    pub fn sculpt_noise(
+        self,
+        kind: SculptNoiseKind,
+        amplitude: f32,
+        frequency: f32,
+        octaves: u32,
+        seed: u32,
+        symmetry: Option<SculptSymmetry>,
+    ) -> Result<Self> {
+        if !amplitude.is_finite() {
+            return Err(MoldError::InvalidArgument(
+                "sculpt_noise amplitude must be finite".into(),
+            ));
+        }
+        if !frequency.is_finite() || frequency <= 0.0 {
+            return Err(MoldError::InvalidArgument(
+                "sculpt_noise frequency must be finite and positive".into(),
+            ));
+        }
+        if octaves == 0 {
+            return Err(MoldError::InvalidArgument(
+                "sculpt_noise octaves must be at least 1".into(),
+            ));
+        }
+        self.apply_sculpt_edit(
+            "sculpt_noise",
+            GameEdit::SculptNoise {
+                noise_kind: kind,
+                amplitude,
+                frequency,
+                octaves,
+                lacunarity: 2.0,
+                gain: 0.5,
+                seed,
+                symmetry,
+                center: None,
+                radius: None,
+            },
+        )
+    }
+
+    /// Elastically reshape the model using bounded As-Rigid-As-Possible (ARAP) deformation in one
+    /// atomic transaction.
+    ///
+    /// Pins `pin_vertices`, transforms `handle_vertices` about their centroid by
+    /// `handle_rotation_deg` (XYZ Euler degrees) and `handle_offset`, and automatically
+    /// triangulates any planar polygons without explicit diagonals (`vertices.len() > 3 &&
+    /// quad_diagonal.is_none()`) in chunks of 256 prior to solving. When `preserve_volume` is
+    /// `true`, runs [`Operation::VolumeArap`] with `volume_tolerance = 1e-3`.
+    pub fn reshape_arap(
+        mut self,
+        pin_vertices: &[VertexId],
+        handle_vertices: &[VertexId],
+        handle_offset: [f32; 3],
+        handle_rotation_deg: [f32; 3],
+        preserve_volume: bool,
+    ) -> Result<Self> {
+        if handle_offset.iter().any(|v| !v.is_finite()) {
+            return Err(MoldError::InvalidArgument(
+                "reshape_arap handle_offset must be finite".into(),
+            ));
+        }
+        if handle_rotation_deg.iter().any(|v| !v.is_finite()) {
+            return Err(MoldError::InvalidArgument(
+                "reshape_arap handle_rotation_deg must be finite".into(),
+            ));
+        }
+        if pin_vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "reshape_arap requires at least one pin vertex".into(),
+            ));
+        }
+        if handle_vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "reshape_arap requires at least one handle vertex".into(),
+            ));
+        }
+        let all_vertices = self.all_vertices("reshape_arap")?;
+
+        let mut pin_set = BTreeSet::new();
+        for &v in pin_vertices {
+            if !self.mesh().vertices.contains_key(&v) {
+                return Err(MoldError::InvalidArgument(format!(
+                    "reshape_arap pin vertex {} does not exist",
+                    v.0
+                )));
+            }
+            if !pin_set.insert(v) {
+                return Err(MoldError::InvalidArgument(format!(
+                    "reshape_arap pin_vertices contains duplicate vertex {}",
+                    v.0
+                )));
+            }
+        }
+
+        let mut handle_set = BTreeSet::new();
+        let mut centroid = [0.0_f64; 3];
+        for &v in handle_vertices {
+            let Some(pos) = self.mesh().vertices.get(&v) else {
+                return Err(MoldError::InvalidArgument(format!(
+                    "reshape_arap handle vertex {} does not exist",
+                    v.0
+                )));
+            };
+            if pin_set.contains(&v) {
+                return Err(MoldError::InvalidArgument(format!(
+                    "reshape_arap pin_vertices and handle_vertices must be disjoint (overlap at vertex {})",
+                    v.0
+                )));
+            }
+            if !handle_set.insert(v) {
+                return Err(MoldError::InvalidArgument(format!(
+                    "reshape_arap handle_vertices contains duplicate vertex {}",
+                    v.0
+                )));
+            }
+            centroid[0] += f64::from(pos[0]);
+            centroid[1] += f64::from(pos[1]);
+            centroid[2] += f64::from(pos[2]);
+        }
+
+        let count = handle_vertices.len() as f64;
+        let center = to_f32_vec3(
+            [
+                centroid[0] / count,
+                centroid[1] / count,
+                centroid[2] / count,
+            ],
+            "reshape_arap handle center",
+        )?;
+        let rot = euler_xyz_matrix_f64(handle_rotation_deg.map(f64::from));
+        let matrix = to_f32_mat3(rot)?;
+
+        let faces_to_triangulate: Vec<FaceId> = self
+            .mesh()
+            .faces
+            .iter()
+            .filter_map(|(&fid, face)| {
+                (face.vertices.len() > 3 && face.quad_diagonal.is_none()).then_some(fid)
+            })
+            .collect();
+        let mut commands = Vec::with_capacity(
+            faces_to_triangulate
+                .len()
+                .div_ceil(MAX_TRIANGULATE_FACES_BATCH)
+                + 1,
+        );
+        for chunk in faces_to_triangulate.chunks(MAX_TRIANGULATE_FACES_BATCH) {
+            commands.push(Command::Operation {
+                operation: Operation::TriangulateFaces {
+                    faces: chunk.to_vec(),
+                },
+                output_prefix: None,
+            });
+        }
+
+        let handle = ArapHandle {
+            vertices: handle_vertices.to_vec(),
+            center,
+            matrix,
+            offset: handle_offset,
+        };
+        let arap_op = if preserve_volume {
+            Operation::VolumeArap {
+                vertices: all_vertices.clone(),
+                pins: pin_vertices.to_vec(),
+                handles: vec![handle],
+                params: ArapVolumeParams {
+                    iterations: 64,
+                    tolerance: 1e-4,
+                    volume_tolerance: 1e-3,
+                    components: vec![all_vertices],
+                },
+            }
+        } else {
+            Operation::ArapDeform {
+                vertices: all_vertices,
+                pins: pin_vertices.to_vec(),
+                handles: vec![handle],
+                params: ArapParams {
+                    iterations: 64,
+                    tolerance: 1e-4,
+                },
+            }
+        };
+        commands.push(Command::Operation {
+            operation: arap_op,
+            output_prefix: None,
+        });
+        self.commit_commands("reshape_arap", commands)?;
+        Ok(self)
+    }
+
     /// Run `levels` (`1..=4`) Catmull-Clark subdivision passes over all faces in one atomic transaction.
     pub fn subdivide(mut self, levels: u32) -> Result<Self> {
         if !(1..=4).contains(&levels) {
@@ -1155,63 +1412,30 @@ impl Model {
             ));
         }
         let maps = bake_procedural_maps(self.mesh(), &options)?;
+        self.store_baked_maps(maps);
+        Ok(self)
+    }
 
-        self.embedded_textures.remove("baked_ao.png");
-        self.embedded_textures.remove("baked_curvature.png");
-        self.embedded_textures.remove("baked_normal.png");
-
-        if let Some(ref ao_png) = maps.ao_png {
-            self.embedded_textures
-                .insert("baked_ao.png".into(), ao_png.clone());
+    /// Bake high-poly geometric detail (ambient occlusion, curvature, tangent-space normal) onto
+    /// this low-poly model's UV0 space, attach the generated AO and normal maps to registered
+    /// materials, and store them for automatic GLB embedding.
+    pub fn bake_from_high_poly(
+        mut self,
+        high_poly: &Model,
+        options: HighToLowBakeOptions,
+    ) -> Result<Self> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "bake_from_high_poly requires a non-empty low-poly mesh".into(),
+            ));
         }
-        if let Some(ref curvature_png) = maps.curvature_png {
-            self.embedded_textures
-                .insert("baked_curvature.png".into(), curvature_png.clone());
+        if high_poly.mesh().faces.is_empty() || high_poly.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "bake_from_high_poly requires a non-empty high-poly mesh".into(),
+            ));
         }
-        if let Some(ref normal_png) = maps.normal_png {
-            self.embedded_textures
-                .insert("baked_normal.png".into(), normal_png.clone());
-        }
-
-        if self.materials.is_empty() {
-            self.materials.insert(
-                0,
-                Material {
-                    name: Some("default".into()),
-                    ..Default::default()
-                },
-            );
-            self.material_names.insert("default".into(), 0);
-        }
-
-        for mat in self.materials.values_mut() {
-            if maps.ao_png.is_some() {
-                mat.occlusion_texture = Some(TextureReference {
-                    uri: "baked_ao.png".into(),
-                    tex_coord: 0,
-                });
-            } else if mat
-                .occlusion_texture
-                .as_ref()
-                .is_some_and(|t| t.uri == "baked_ao.png")
-            {
-                mat.occlusion_texture = None;
-            }
-            if maps.normal_png.is_some() {
-                mat.normal_texture = Some(TextureReference {
-                    uri: "baked_normal.png".into(),
-                    tex_coord: 0,
-                });
-            } else if mat
-                .normal_texture
-                .as_ref()
-                .is_some_and(|t| t.uri == "baked_normal.png")
-            {
-                mat.normal_texture = None;
-            }
-        }
-
-        self.baked_maps = Some(maps);
+        let maps = bake_high_to_low(self.mesh(), high_poly.mesh(), &options)?;
+        self.store_baked_maps(maps);
         Ok(self)
     }
 
@@ -1456,7 +1680,8 @@ impl Model {
         self.last_containment
     }
 
-    /// Return the procedural PBR maps baked by the most recent [`Model::bake_pbr_maps`] call.
+    /// Return the procedural or high-to-low PBR maps baked by the most recent
+    /// [`Model::bake_pbr_maps`] or [`Model::bake_from_high_poly`] call.
     pub fn baked_maps(&self) -> Option<&BakedMaps> {
         self.baked_maps.as_ref()
     }
@@ -1593,6 +1818,124 @@ impl Model {
         self.document.apply_commands(req_id, commands, &mut exec)?;
         self.clear_derived_caches();
         Ok(())
+    }
+
+    fn apply_sculpt_edit(mut self, tag: &str, edit: GameEdit) -> Result<Self> {
+        let all_faces = self.all_faces(tag)?;
+        let faces_to_triangulate: Vec<FaceId> = self
+            .mesh()
+            .faces
+            .iter()
+            .filter_map(|(&fid, face)| {
+                (face.vertices.len() > 4 || !face.hole_starts.is_empty()).then_some(fid)
+            })
+            .collect();
+
+        if faces_to_triangulate.is_empty() {
+            self.commit_operation(
+                tag,
+                Operation::Game(GameOperation::Edit {
+                    faces: all_faces,
+                    edit,
+                }),
+            )?;
+            return Ok(self);
+        }
+
+        let (lo, hi) = mesh_aabb_f64(self.mesh()).ok_or_else(|| {
+            MoldError::InvalidArgument(format!("{tag} requires a non-empty mesh"))
+        })?;
+        let mut commands = Vec::with_capacity(
+            faces_to_triangulate
+                .len()
+                .div_ceil(MAX_TRIANGULATE_FACES_BATCH)
+                + 1,
+        );
+        for chunk in faces_to_triangulate.chunks(MAX_TRIANGULATE_FACES_BATCH) {
+            commands.push(Command::Operation {
+                operation: Operation::TriangulateFaces {
+                    faces: chunk.to_vec(),
+                },
+                output_prefix: None,
+            });
+        }
+        commands.push(Command::ApplyToTarget {
+            target: Target {
+                source: Source::Query {
+                    query: Query::FaceBounds {
+                        min: [lo[0] - 1.0, lo[1] - 1.0, lo[2] - 1.0],
+                        max: [hi[0] + 1.0, hi[1] + 1.0, hi[2] + 1.0],
+                        mode: BoundsMode::Contained,
+                    },
+                },
+                entity_kind: EntityKind::Face,
+                min_count: 1,
+                max_count: 100_000,
+            },
+            operation: SelectionOperation::Game { edit },
+            output_prefix: None,
+        });
+        self.commit_commands(tag, commands)?;
+        Ok(self)
+    }
+
+    fn store_baked_maps(&mut self, maps: BakedMaps) {
+        self.embedded_textures.remove("baked_ao.png");
+        self.embedded_textures.remove("baked_curvature.png");
+        self.embedded_textures.remove("baked_normal.png");
+
+        if let Some(ref ao_png) = maps.ao_png {
+            self.embedded_textures
+                .insert("baked_ao.png".into(), ao_png.clone());
+        }
+        if let Some(ref curvature_png) = maps.curvature_png {
+            self.embedded_textures
+                .insert("baked_curvature.png".into(), curvature_png.clone());
+        }
+        if let Some(ref normal_png) = maps.normal_png {
+            self.embedded_textures
+                .insert("baked_normal.png".into(), normal_png.clone());
+        }
+
+        if self.materials.is_empty() {
+            self.materials.insert(
+                0,
+                Material {
+                    name: Some("default".into()),
+                    ..Default::default()
+                },
+            );
+            self.material_names.insert("default".into(), 0);
+        }
+
+        for mat in self.materials.values_mut() {
+            if maps.ao_png.is_some() {
+                mat.occlusion_texture = Some(TextureReference {
+                    uri: "baked_ao.png".into(),
+                    tex_coord: 0,
+                });
+            } else if mat
+                .occlusion_texture
+                .as_ref()
+                .is_some_and(|t| t.uri == "baked_ao.png")
+            {
+                mat.occlusion_texture = None;
+            }
+            if maps.normal_png.is_some() {
+                mat.normal_texture = Some(TextureReference {
+                    uri: "baked_normal.png".into(),
+                    tex_coord: 0,
+                });
+            } else if mat
+                .normal_texture
+                .as_ref()
+                .is_some_and(|t| t.uri == "baked_normal.png")
+            {
+                mat.normal_texture = None;
+            }
+        }
+
+        self.baked_maps = Some(maps);
     }
 
     fn all_vertices(&self, op: &str) -> Result<Vec<VertexId>> {
