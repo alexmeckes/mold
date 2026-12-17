@@ -566,6 +566,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mold"
+version = "0.1.0"
+dependencies = [
+ "mesh-core",
+ "mesh-document",
+ "mesh-model",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "naga"
 version = "30.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

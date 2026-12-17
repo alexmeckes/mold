@@ -1,50 +1,95 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mold • inspect</title>
+<title>Mold • Studio</title>
 <style>
-:root{color-scheme:dark;font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#dce2e8;background:#14181e;--panel:#1c2128;--border:#343b45;--muted:#a5aeb9;--accent:#a9c8e3}*{box-sizing:border-box}body{margin:0}header{height:64px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid var(--border);background:#1a1f26}header strong{font-size:16px;letter-spacing:-.02em;font-weight:650}header>span{color:var(--muted);font-size:12px}main{display:grid;grid-template-columns:minmax(0,1fr) 296px;height:calc(100dvh - 64px);min-height:420px}.workspace{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr)}.toolbar{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px 20px;background:#1a1f26;border-bottom:1px solid var(--border)}.control-group{display:flex;align-items:center;gap:7px}.control-label{font-size:11px;font-weight:600;color:var(--muted)}.camera-buttons{display:flex;gap:4px}.stage{position:relative;min-height:0;overflow:hidden;background:#14181e}canvas{width:100%;height:100%;display:block;touch-action:none}aside{padding:0 20px;border-left:1px solid var(--border);background:var(--panel);overflow:auto;scrollbar-width:thin}.panel-section{padding:22px 0;border-bottom:1px solid var(--border)}.panel-section:last-child{border-bottom:0}h2{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:0 0 16px}dl{display:grid;grid-template-columns:1fr auto;gap:9px 12px;margin:0}dt{color:var(--muted);font-size:12px}dd{margin:0;font-size:12px;font-variant-numeric:tabular-nums;color:#ecf0f4}button,select{font:inherit;font-size:12px;border:1px solid #414a57;border-radius:5px;background:#252c35;color:#e0e6ed;min-height:34px;padding:6px 10px}button{cursor:pointer}button:hover,select:hover{background:#323c48;border-color:#667689}button:active{background:#3b4a5b}button[aria-pressed="true"]{color:#eaf4ff;border-color:#7896b2;background:#34485c}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid #badbfa;outline-offset:3px}select{cursor:pointer;padding-right:24px}.toggle{display:flex;align-items:center;gap:7px;min-height:34px;font-size:12px;cursor:pointer;white-space:nowrap}.toggle input{accent-color:#a9c8e3;width:14px;height:14px;margin:0}.hint{position:absolute;bottom:18px;left:20px;right:20px;color:#a5aeb9;pointer-events:none;font-size:11px;text-shadow:0 1px 3px #000}.secondary{background:transparent;color:#c0c9d3;margin-top:12px}.badge{font:11px ui-monospace,SFMono-Regular,monospace;border:1px solid #465566;background:#252e39;color:#bed0e1;border-radius:4px;padding:4px 8px;margin-left:auto;white-space:nowrap}pre{font:11px/1.7 ui-monospace,SFMono-Regular,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#14181e;border:1px solid var(--border);border-radius:5px;margin:0}p{font-size:12px;line-height:1.7;color:var(--muted);margin:0 0 10px}p:last-child{margin-bottom:0}#error:empty{display:none}#error{color:#ffb5a5;white-space:pre-wrap;font-size:12px;padding-top:16px}#backend{color:#dce2e8;overflow-wrap:anywhere}@media(max-width:1000px){.toolbar{gap:10px 18px;padding:10px 14px}main{grid-template-columns:minmax(0,1fr) 260px}.control-group{gap:6px}}@media(max-width:700px){header{padding:0 16px;gap:12px}header>span:not(.badge){display:none}main{grid-template-columns:1fr;height:auto;min-height:0}.workspace{height:70dvh;min-height:400px}.toolbar{gap:8px 16px}.control-label{font-size:10px}.camera-buttons{gap:3px}button,select{min-height:36px}aside{border-left:0;border-top:1px solid var(--border);overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;padding:0 16px}.panel-section:last-child{grid-column:1/-1}.hint{left:16px;bottom:12px;font-size:10px}}@media(max-width:420px){aside{display:block}.toolbar{gap:8px 12px}.control-label{display:none}.hint{max-width:230px}}
+:root{color-scheme:dark;font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#dce2e8;background:#14181e;--panel:#1c2128;--border:#343b45;--muted:#a5aeb9;--accent:#a9c8e3}*{box-sizing:border-box}body{margin:0}header{height:64px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid var(--border);background:#1a1f26}header strong{font-size:16px;letter-spacing:-.02em;font-weight:650}header>span{color:var(--muted);font-size:12px}main{display:grid;grid-template-columns:minmax(0,1fr) 296px;height:calc(100dvh - 64px);min-height:420px}.workspace{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr)}.toolbar{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 18px;background:#1a1f26;border-bottom:1px solid var(--border)}.control-group{display:flex;align-items:center;gap:7px}.control-label{font-size:11px;font-weight:600;color:var(--muted)}.camera-buttons{display:flex;gap:4px}.stage{position:relative;min-height:0;overflow:hidden;background:#14181e}canvas{width:100%;height:100%;display:block;touch-action:none}aside{padding:0 20px;border-left:1px solid var(--border);background:var(--panel);overflow:auto;scrollbar-width:thin}.panel-section{padding:20px 0;border-bottom:1px solid var(--border)}.panel-section:last-child{border-bottom:0}.panel-section[hidden]{display:none}h2{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:0 0 14px}dl{display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:0}dt{color:var(--muted);font-size:12px}dd{margin:0;font-size:12px;font-variant-numeric:tabular-nums;color:#ecf0f4}button,select{font:inherit;font-size:12px;border:1px solid #414a57;border-radius:5px;background:#252c35;color:#e0e6ed;min-height:34px;padding:6px 10px}button{cursor:pointer}button:hover:not(:disabled),select:hover:not(:disabled){background:#323c48;border-color:#667689}button:active:not(:disabled){background:#3b4a5b}button[aria-pressed="true"]{color:#eaf4ff;border-color:#7896b2;background:#34485c}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid #badbfa;outline-offset:3px}select{cursor:pointer;padding-right:24px}select:disabled{opacity:.5;cursor:default}.toggle{display:flex;align-items:center;gap:7px;min-height:34px;font-size:12px;cursor:pointer;white-space:nowrap}.toggle input{accent-color:#a9c8e3;width:14px;height:14px;margin:0}.toggle.is-disabled{opacity:.48;cursor:default}#clip-slider{width:84px;accent-color:#a9c8e3;cursor:pointer;margin:0}#clip-slider:disabled{opacity:.35;cursor:default}#clip-flip{min-width:30px;padding:6px 8px}.hint{position:absolute;bottom:14px;left:20px;right:20px;color:#a5aeb9;pointer-events:none;font-size:11px;text-shadow:0 1px 3px #000}.secondary{background:transparent;color:#c0c9d3;margin-top:12px}.badge{font:11px ui-monospace,SFMono-Regular,monospace;border:1px solid #465566;background:#252e39;color:#bed0e1;border-radius:4px;padding:4px 8px;margin-left:auto;white-space:nowrap}pre{font:11px/1.7 ui-monospace,SFMono-Regular,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#14181e;border:1px solid var(--border);border-radius:5px;margin:0 0 10px}p{font-size:12px;line-height:1.65;color:var(--muted);margin:0 0 8px}p:last-child{margin-bottom:0}#error:empty{display:none}#error{color:#ffb5a5;white-space:pre-wrap;font-size:12px;padding-top:16px}#backend{color:#dce2e8;overflow-wrap:anywhere}
 button:disabled{opacity:.45;cursor:default}
+.role-pills,.role-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.role-list{margin-top:0}
+.role-pill{font:11px/1.2 ui-monospace,SFMono-Regular,monospace;min-height:26px;padding:4px 9px;border-radius:999px;border:1px solid #445466;background:#202832;color:#b8d4ee;display:inline-flex;align-items:center;gap:5px;transition:border-color .12s,background .12s}
+.role-pill:hover{background:#2a3644;border-color:#7495b5;color:#eaf4ff}
+.role-pill[aria-pressed="true"]{background:#1c3a4c;border-color:#4fc3f7;color:#e6f7ff}
+.role-pill[data-copied="true"]::after{content:"Copied!";color:#4ce0a0;font-weight:650;margin-left:3px}
+.role-count{color:var(--muted);font-size:10px}
+.collider-list{display:flex;flex-direction:column;gap:6px}
+.collider-item{display:flex;align-items:center;justify-content:space-between;gap:8px;font:11px/1.4 ui-monospace,SFMono-Regular,monospace;color:#dce2e8;padding:5px 8px;border-radius:5px;background:#161b22;border:1px solid #2b3440}
+.collider-name{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.collider-dot{width:7px;height:7px;border-radius:50%;background:#4ce0a0;flex:none}
+.collider-meta{color:var(--muted);font-size:10px;white-space:nowrap}
 .live-pill{position:absolute;top:14px;right:16px;z-index:20;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid #465566;background:rgba(20,24,30,.9);color:#e6edf5;font:600 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;box-shadow:0 4px 16px rgba(0,0,0,.4);backdrop-filter:blur(6px);pointer-events:none}
 .live-dot{width:8px;height:8px;border-radius:50%;background:#46d984;box-shadow:0 0 0 0 rgba(70,217,132,.65);animation:livePulse 2s ease-out infinite}
 .live-pill[data-state="reconnecting"] .live-dot{background:#f0a848;box-shadow:none;animation:none}
+.live-pill[data-state="history"] .live-dot{background:#5fb3f6;box-shadow:none;animation:none}
 @keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(70,217,132,.65)}70%{box-shadow:0 0 0 7px rgba(70,217,132,0)}100%{box-shadow:0 0 0 0 rgba(70,217,132,0)}}
+.timeline-bar{position:absolute;bottom:38px;left:20px;right:20px;z-index:18;display:flex;align-items:center;gap:12px;padding:7px 12px;border-radius:8px;border:1px solid #3c4856;background:rgba(20,24,30,.9);backdrop-filter:blur(6px);box-shadow:0 4px 16px rgba(0,0,0,.38)}
+.timeline-bar input[type="range"]{flex:1;min-width:80px;accent-color:#a9c8e3;cursor:pointer;margin:0}
+.timeline-label{font:11px/1 ui-monospace,SFMono-Regular,monospace;color:#cdd7e2;white-space:nowrap;min-width:78px;text-align:right;font-variant-numeric:tabular-nums}
+.timeline-bar button{min-height:26px;padding:3px 10px;font-size:11px;font-weight:600}
+.timeline-bar button[aria-pressed="true"]{border-color:#46d984;background:rgba(70,217,132,.18);color:#b9f6d2}
+@media(max-width:1000px){.toolbar{gap:8px 14px;padding:10px 14px}main{grid-template-columns:minmax(0,1fr) 260px}.control-group{gap:6px}}
+@media(max-width:700px){header{padding:0 16px;gap:12px}header>span:not(.badge){display:none}main{grid-template-columns:1fr;height:auto;min-height:0}.workspace{height:70dvh;min-height:400px}.toolbar{gap:8px 12px}.control-label{font-size:10px}.camera-buttons{gap:3px}button,select{min-height:36px}aside{border-left:0;border-top:1px solid var(--border);overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;padding:0 16px}.panel-section:last-child{grid-column:1/-1}.hint{left:16px;bottom:10px;font-size:10px}.timeline-bar{left:14px;right:14px;bottom:34px}}
+@media(max-width:420px){aside{display:block}.toolbar{gap:8px 10px}.control-label{display:none}.hint{max-width:240px}}
 </style>
-<header><strong>Mold</strong><span>Exact 3D modeling kernel</span><span class="badge" id="revision"></span></header>
+<header><strong>Mold</strong><span>Exact 3D Modeling Studio</span><span class="badge" id="revision"></span></header>
 <main>
 <section class="workspace" aria-label="Mesh viewport">
 <div class="toolbar" role="toolbar" aria-label="Viewport controls">
-<div class="control-group"><span class="control-label" id="camera-label">Camera</span><div class="camera-buttons" role="group" aria-labelledby="camera-label"><button type="button" data-view="iso" aria-pressed="true">Isometric</button><button type="button" data-view="front" aria-pressed="false">Front</button><button type="button" data-view="top" aria-pressed="false">Top</button><button type="button" id="fit" title="Fit mesh in viewport">Fit</button></div></div>
+<div class="control-group"><span class="control-label" id="camera-label">Camera</span><div class="camera-buttons" role="group" aria-labelledby="camera-label"><button type="button" data-view="iso" aria-pressed="true" title="Isometric (1)">Isometric</button><button type="button" data-view="front" aria-pressed="false" title="Front (2)">Front</button><button type="button" data-view="right" aria-pressed="false" title="Right (3)">Right</button><button type="button" data-view="top" aria-pressed="false" title="Top (4)">Top</button><button type="button" id="fit" title="Fit mesh in viewport (F)">Fit</button></div></div>
 <div class="control-group"><label class="control-label" for="surface-mode">Surface</label><select id="surface-mode" aria-label="Surface display"><option value="material">Material</option><option value="clay">Clay</option><option value="normals">Normals</option><option value="uv">UV checker</option></select></div>
-<label class="toggle"><input type="checkbox" id="wire"> Topology</label>
+<div class="control-group"><label class="control-label" for="lod-select">LOD</label><select id="lod-select" aria-label="LOD level"><option value="0">LOD0 (Base)</option></select></div>
+<div class="control-group"><label class="control-label" for="clip-axis">Section</label><select id="clip-axis" aria-label="Section plane axis"><option value="off">Off</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select><input type="range" id="clip-slider" min="-1" max="1" step="0.01" value="0" aria-label="Section plane position" disabled><button type="button" id="clip-flip" title="Flip section side" aria-pressed="false" disabled>±</button></div>
+<label class="toggle" title="Toggle topology wireframe (W)"><input type="checkbox" id="wire"> Topology</label>
+<label class="toggle is-disabled" title="Toggle collider wireframe (C)"><input type="checkbox" id="colliders-toggle" disabled> Colliders</label>
 </div>
-<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect</div></div>
+<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, X/Y/Z section</div></div>
 </section>
 <aside aria-label="Mesh inspector">
 <div class="panel-section"><h2>Snapshot</h2><dl id="stats"></dl></div>
 <div class="panel-section"><h2>Selected face</h2><div id="selection" aria-live="polite"><p>Select a face in the viewport. References include the document and revision.</p></div><button type="button" class="secondary" id="focus" disabled>Frame selection</button> <button type="button" class="secondary" id="clear">Clear selection</button></div>
+<div class="panel-section" id="roles-section" hidden><h2>Roles</h2><div id="roles-list" class="role-list"></div></div>
+<div class="panel-section" id="colliders-section" hidden><h2>Colliders</h2><div id="colliders-list" class="collider-list"></div></div>
 <div class="panel-section"><h2>Execution</h2><p id="backend"></p><p id="execution-note">This is an immutable snapshot. Edits run through the headless command interface.</p><div id="error" role="alert"></div></div>
 </aside>
 </main>
 <script type="application/json" id="mesh-data">__MESH_SNAPSHOT__</script>
 <script>
 'use strict';
+function normalizeCornerNormals(cn) {
+    if (cn?.indices) {
+        const {values, indices} = cn;
+        for (const row of indices) {
+            for (let k = 0; k < row.length; k++) row[k] = values[row[k]].slice();
+        }
+        return indices;
+    }
+    return cn;
+}
 function normalizeSnapshot(raw) {
     // Compact exports index bit-identical authored normals. Reuse the index rows
     // as corner rows, giving each corner its own vector just as JSON.parse does.
     if (raw.corner_normals?.indices) {
-        const {values, indices} = raw.corner_normals;
-        for (const row of indices) {
-            for (let k = 0; k < row.length; k++) row[k] = values[row[k]].slice();
+        raw.corner_normals = normalizeCornerNormals(raw.corner_normals);
+    }
+    if (Array.isArray(raw.lods)) {
+        for (const lod of raw.lods) {
+            if (lod?.corner_normals?.indices) {
+                lod.corner_normals = normalizeCornerNormals(lod.corner_normals);
+            }
         }
-        raw.corner_normals = indices;
     }
     return raw;
 }
 const initialSnapshot = normalizeSnapshot(JSON.parse(document.getElementById('mesh-data').textContent));
-const canvas=document.getElementById('viewport'),gl=canvas.getContext('webgl2',{antialias:true});
-function fail(message){document.getElementById('error').textContent=message;throw new Error(message)}
-if(!gl)fail('WebGL 2 is unavailable in this browser. The saved mesh data remains embedded in this file.');
-const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>mul(a,1/(Math.hypot(...a)||1));
+const canvas = document.getElementById('viewport'), gl = canvas.getContext('webgl2', {antialias: true});
+function fail(message) { document.getElementById('error').textContent = message; throw new Error(message); }
+if (!gl) fail('WebGL 2 is unavailable in this browser. The saved mesh data remains embedded in this file.');
+const sub = (a, b) => a.map((v, i) => v - b[i]),
+    add = (a, b) => a.map((v, i) => v + b[i]),
+    mul = (a, s) => a.map(v => v * s),
+    dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0),
+    cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]],
+    unit = a => mul(a, 1 / (Math.hypot(...a) || 1));
+
 let snapshot = initialSnapshot;
 let worldPositions = [], triangles = [], faceIds = [];
 let origin = [0, 0, 0], worldRadius = 1, positions = [];
@@ -55,6 +100,19 @@ const halfFov = Math.PI / 8;
 let yaw = -.9, pitch = .55, distance = 3, selected = null;
 let fitted = true;
 let hasCamera = false;
+
+// Section-plane cutaway state
+let clipAxis = 'off'; // 'off' | 'x' | 'y' | 'z'
+let clipOffset = 0;
+let clipFlip = false;
+function getClipUniforms() {
+    if (clipAxis === 'off') return { enabled: false, normal: [1, 0, 0], offset: 0 };
+    const base = clipAxis === 'x' ? [1, 0, 0] : clipAxis === 'y' ? [0, 1, 0] : [0, 0, 1];
+    return clipFlip
+        ? { enabled: true, normal: [-base[0], -base[1], -base[2]], offset: -clipOffset }
+        : { enabled: true, normal: base, offset: clipOffset };
+}
+
 // Fit actual projected points once per preset/aspect, leaving 12% framing room.
 // Orbit keeps the fitted distance instead of scanning every vertex per frame.
 let fitCache = null;
@@ -80,7 +138,15 @@ function fitDistance() {
     fitCache = {key, distance: required};
     return required;
 }
-function shader(kind,source){let s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))fail(gl.getShaderInfoLog(s));return s}
+
+function shader(kind, source) {
+    let s = gl.createShader(kind);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) fail(gl.getShaderInfoLog(s));
+    return s;
+}
+
 // Lighting uses authored corner normals in world space. The camera-relative
 // studio rig makes broad curved highlights readable while orbiting.
 const program = gl.createProgram();
@@ -89,12 +155,14 @@ layout(location = 0) in vec3 position;
 in vec3 normal;
 in vec3 color;
 in vec3 materialResponse;
+in vec3 emissive;
 in vec2 uv;
 uniform mat4 mvp;
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vColor;
 out vec3 vMaterial;
+out vec3 vEmissive;
 out vec2 vUV;
 void main() {
     gl_Position = mvp * vec4(position, 1.0);
@@ -102,6 +170,7 @@ void main() {
     vNormal = normal;
     vColor = color;
     vMaterial = materialResponse;
+    vEmissive = emissive;
     vUV = uv;
     gl_PointSize = 8.0;
 }`));
@@ -111,12 +180,16 @@ in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vColor;
 in vec3 vMaterial;
+in vec3 vEmissive;
 in vec2 vUV;
 uniform sampler2D baseTexture;
 uniform bool textured;
 uniform bool uvMode;
 uniform bool normalMode;
 uniform bool lines;
+uniform bool clipEnabled;
+uniform vec3 clipNormal;
+uniform float clipOffset;
 uniform vec3 eye;
 uniform vec3 cameraRight;
 uniform vec3 cameraUp;
@@ -144,13 +217,15 @@ vec3 displayColor(vec3 c) {
     return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
 void main() {
+    if (clipEnabled && dot(vPosition, clipNormal) > clipOffset) discard;
     if (lines) { outColor = vec4(vColor, 1.0); return; }
     vec3 n = normalize(vNormal);
     // Authored world normals: +X red, +Y green, +Z blue; never face-flipped.
     if (normalMode) { outColor = vec4(n * 0.5 + 0.5, 1.0); return; }
+    bool cutawayBack = clipEnabled && !gl_FrontFacing;
     // sRGB texture storage decodes to linear before factors and studio lighting.
-    vec3 baseColor = vColor;
-    if (vMaterial.z < 0.5) {
+    vec3 baseColor = cutawayBack ? vec3(0.68, 0.34, 0.28) : vColor;
+    if (!cutawayBack && vMaterial.z < 0.5) {
         if (uvMode) baseColor = texture(baseTexture, vUV).rgb;
         else if (textured) baseColor *= texture(baseTexture, vUV).rgb;
     }
@@ -170,8 +245,8 @@ void main() {
     illumination += vec3(1.0, 0.94, 0.84) * diffuse * 1.15;
     illumination += vec3(0.70, 0.82, 1.0) * fillLight * 0.28;
     illumination += vec3(0.82, 0.90, 1.0) * rimLight * 0.38;
-    float metallic = clamp(vMaterial.x, 0.0, 1.0);
-    float roughness = clamp(vMaterial.y, 0.08, 1.0);
+    float metallic = cutawayBack ? 0.0 : clamp(vMaterial.x, 0.0, 1.0);
+    float roughness = cutawayBack ? 0.72 : clamp(vMaterial.y, 0.08, 1.0);
     float ndv = max(dot(n, view), 0.0);
     vec3 f0 = mix(vec3(0.04), baseColor, metallic);
     vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - ndv, 5.0);
@@ -186,35 +261,58 @@ void main() {
     environment += vec3(0.82, 0.90, 1.0) * pow(max(dot(reflected, rim), 0.0), spread * 0.8) * 0.45;
     vec3 lit = baseColor * (1.0 - metallic) * (1.0 - fresnel) * illumination;
     lit += environment * fresnel * mix(1.0, 0.65, roughness);
-    // Selection/analysis colors keep a readable minimum under any lighting.
-    lit = mix(lit, max(lit, vColor * 0.65), vMaterial.z);
+    if (!cutawayBack) {
+        if (vMaterial.z < 0.5) lit += vEmissive;
+        // Selection/analysis colors keep a readable minimum under any lighting.
+        lit = mix(lit, max(lit, vColor * 0.65), vMaterial.z);
+    }
     outColor = vec4(displayColor(lit), 1.0);
 }`));
 gl.linkProgram(program);
 if (!gl.getProgramParameter(program, gl.LINK_STATUS)) fail(gl.getProgramInfoLog(program));
 gl.useProgram(program);
-const uniforms = Object.fromEntries(['mvp', 'lines', 'normalMode', 'eye', 'cameraRight', 'cameraUp', 'shadowMatrix', 'shadowDepth', 'shadowEnabled', 'baseTexture', 'textured', 'uvMode']
-    .map(name => [name, gl.getUniformLocation(program, name)]));
+const uniforms = Object.fromEntries([
+    'mvp', 'lines', 'normalMode', 'eye', 'cameraRight', 'cameraUp',
+    'shadowMatrix', 'shadowDepth', 'shadowEnabled', 'baseTexture', 'textured', 'uvMode',
+    'clipEnabled', 'clipNormal', 'clipOffset',
+].map(name => [name, gl.getUniformLocation(program, name)]));
+
 function buffer(data, name, size = 3, usage = gl.STATIC_DRAW) {
     const handle = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, handle);
     gl.bufferData(gl.ARRAY_BUFFER, data, usage);
     const location = gl.getAttribLocation(program, name);
-    gl.enableVertexAttribArray(location);
-    gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
+    if (location >= 0) {
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
+    }
     return handle;
 }
 const uvLocation = gl.getAttribLocation(program, 'uv');
 const wireColorLocation = gl.getAttribLocation(program, 'color');
+
 const triVAO = gl.createVertexArray();
 const wireVAO = gl.createVertexArray();
 const pointVAO = gl.createVertexArray();
+const lodVAO = gl.createVertexArray();
+const lodWireVAO = gl.createVertexArray();
+const colliderVAO = gl.createVertexArray();
+
 let triBuffers = [], wireBuffers = [], pointBuffers = [];
+let lodBuffers = [], lodWireBuffers = [], colliderBuffers = [];
 let vertexCount = 0, edgeVertexCount = 0, pointCount = 0;
+let lodVertexCount = 0, lodEdgeVertexCount = 0, colliderVertexCount = 0;
+let activeLodLevel = 0;
+let activeLodData = null;
+let lodAppearanceMode = null;
+let lodColorData = new Float32Array(0), lodMaterialData = new Float32Array(0), lodEmissiveData = new Float32Array(0);
+let lodColors = null, lodMaterialBuffer = null, lodEmissiveBuffer = null;
+
 let hasUVs = false;
-let colorData = new Float32Array(0), materialData = new Float32Array(0);
-let colors = null, materialBuffer = null;
+let colorData = new Float32Array(0), materialData = new Float32Array(0), emissiveData = new Float32Array(0);
+let colors = null, materialBuffer = null, emissiveBuffer = null;
 let materialByFace = new Map(), triangleTextureKeys = [], textureRuns = [];
+
 function refreshTextureRuns() {
     textureRuns = [];
     for (let i = 0; i < triangles.length; i++) {
@@ -244,8 +342,35 @@ const loadedTextures = new Map();
 let snapshotGen = 0;
 let overlayGroups = [], overlayFaces = new Map();
 let facesById = new Map();
+let highlightedRole = null;
+let highlightedRoleFaces = new Set();
+
 // glTF factors are linear; palette and annotation colors are display sRGB.
 const linearRGB = c => c.slice(0, 3).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+const formatRole = name => (typeof name === 'string' && name.startsWith('$')) ? name : `$${name}`;
+
+async function copyText(text, triggerEl) {
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.append(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+        }
+    } catch (_) {}
+    if (triggerEl) {
+        triggerEl.dataset.copied = 'true';
+        clearTimeout(triggerEl._copyTimer);
+        triggerEl._copyTimer = setTimeout(() => { delete triggerEl.dataset.copied; }, 1200);
+    }
+}
+
 function isSelectedFace(id) {
     if (selected === null) return false;
     if (snapshot.viewer?.selection_mode !== 'assembly') return selected === id;
@@ -293,12 +418,33 @@ function selectionKey(id) {
     return snapshot.viewer?.selection_mode === 'assembly' && face?.instance != null
         ? face.instance : face;
 }
-let appearanceMode = null, appearanceSelection = null, appearanceTextures = -1;
+let appearanceMode = null, appearanceSelection = null, appearanceTextures = -1, appearanceRole = null;
 const palette = [[.55,.70,.72], [.71,.74,.79], [.79,.57,.35], [.58,.71,.49]];
 const selectionColor = linearRGB([1, .64, .22]);
+const roleHighlightColor = linearRGB([.28, .78, 1]);
 const clayColor = linearRGB([.68, .70, .72]);
-const selectedAppearance = new Float32Array([...selectionColor, 0, .7, 1]);
+const selectedAppearance = new Float32Array([...selectionColor, 0, .7, 1, 0, 0, 0]);
+const roleHighlightAppearance = new Float32Array([...roleHighlightColor, 0, .65, 1, 0, 0, 0]);
 let overlayAppearances = new Map();
+
+function resolveMaterialAppearance(material, mode, useTextures) {
+    const clay = mode === 'clay', uvMode = mode === 'uv' && hasUVs;
+    const authored = snapshot.viewer?.material_properties?.[material];
+    const legacy = snapshot.viewer?.materials?.[material] || palette[(material || 0) % palette.length];
+    const base = clay ? clayColor : (authored?.base_color?.slice(0, 3)
+        || (useTextures && mode === 'material' && hasUVs && loadedTextures.has(authored?.base_color_texture)
+            ? [1, 1, 1] : linearRGB(legacy)));
+    const emissive = (mode === 'material' && Array.isArray(authored?.emissive_factor) && authored.emissive_factor.length >= 3)
+        ? authored.emissive_factor.slice(0, 3) : [0, 0, 0];
+    return new Float32Array([
+        ...base,
+        clay || uvMode ? 0 : (authored?.metallic ?? 0),
+        clay || uvMode ? .7 : (authored?.roughness ?? .8),
+        0,
+        ...emissive,
+    ]);
+}
+
 // Each selection domain is already in triangle order. Merge its two sorted
 // lists directly rather than allocating and sorting a triangle-sized Set.
 function* changedSelectionTriangles(previous, chosen) {
@@ -310,9 +456,9 @@ function* changedSelectionTriangles(previous, chosen) {
         else { yield a[i++]; j++; }
     }
 }
-function uploadAppearance(buffer, data, ranges) {
-    if (!ranges.length || !buffer || vertexCount === 0) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+function uploadAppearance(targetBuffer, data, ranges, count = vertexCount) {
+    if (!ranges.length || !targetBuffer || count === 0) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, targetBuffer);
     // Fragmented assembly selections must not turn into thousands of GL calls.
     if (ranges.length > 32) ranges = [[ranges[0][0], ranges[ranges.length - 1][1]]];
     for (const [start, end] of ranges) {
@@ -320,17 +466,46 @@ function uploadAppearance(buffer, data, ranges) {
         gl.bufferSubData(gl.ARRAY_BUFFER, first * 4, data.subarray(first, last));
     }
 }
-function colorize() {
+function colorizeLod() {
+    if (!activeLodData || lodVertexCount === 0) return;
     const mode = document.getElementById('surface-mode')?.value;
-    // The normal shader does not read either appearance attribute. Leave the
+    if (mode === 'normals' || lodAppearanceMode === mode) return;
+    const materials = new Map();
+    const lodTris = activeLodData.triangles || [];
+    const triMats = activeLodData.triangle_materials || [];
+    for (let i = 0; i < lodTris.length; i++) {
+        const mat = triMats[i] ?? 0;
+        let appearance = materials.get(mat);
+        if (!appearance) {
+            appearance = resolveMaterialAppearance(mat, mode, false);
+            materials.set(mat, appearance);
+        }
+        const offset = i * 9;
+        for (let k = 0; k < 9; k++) {
+            lodColorData[offset + k] = appearance[k % 3];
+            lodMaterialData[offset + k] = appearance[3 + (k % 3)];
+            lodEmissiveData[offset + k] = appearance[6 + (k % 3)];
+        }
+    }
+    const fullRange = [[0, lodTris.length]];
+    uploadAppearance(lodColors, lodColorData, fullRange, lodVertexCount);
+    uploadAppearance(lodMaterialBuffer, lodMaterialData, fullRange, lodVertexCount);
+    uploadAppearance(lodEmissiveBuffer, lodEmissiveData, fullRange, lodVertexCount);
+    lodAppearanceMode = mode;
+}
+function colorize() {
+    if (activeLodLevel > 0) colorizeLod();
+    const mode = document.getElementById('surface-mode')?.value;
+    // The normal shader does not read appearance attributes. Leave the
     // last visible appearance intact and reconcile it when leaving this mode.
     if (mode === 'normals') return;
-    const clay = mode === 'clay', uvMode = mode === 'uv' && hasUVs;
-    const full = appearanceMode !== mode || appearanceTextures !== loadedTextures.size;
+    const full = appearanceMode !== mode
+        || appearanceTextures !== loadedTextures.size
+        || appearanceRole !== highlightedRole;
     const chosen = selectionKey(selected);
     const previous = selectionKey(appearanceSelection);
     if (!full && chosen === previous) return;
-    const colorRanges = [], materialRanges = [];
+    const colorRanges = [], materialRanges = [], emissiveRanges = [];
     function record(ranges, i) {
         const last = ranges[ranges.length - 1];
         if (last && last[1] === i) last[1] = i + 1;
@@ -343,41 +518,46 @@ function colorize() {
     for (const i of indices) {
         const id = faceIds[i];
         let appearance = isSelectedFace(id) ? selectedAppearance
+            : highlightedRoleFaces.has(String(id)) ? roleHighlightAppearance
             : overlayAppearances.get(overlayFaces.get(id));
         if (!appearance) {
-            const material = facesById.get(id).material;
+            const material = facesById.get(id)?.material ?? 0;
             appearance = materials.get(material);
             if (!appearance) {
-                const authored = snapshot.viewer?.material_properties?.[material];
-                const legacy = snapshot.viewer?.materials?.[material] || palette[material%palette.length];
-                const base = clay ? clayColor : (authored?.base_color?.slice(0, 3)
-                    || (mode === 'material' && hasUVs && loadedTextures.has(authored?.base_color_texture)
-                        ? [1, 1, 1] : linearRGB(legacy)));
-                appearance = new Float32Array([...base,
-                    clay || uvMode ? 0 : (authored?.metallic ?? 0),
-                    clay || uvMode ? .7 : (authored?.roughness ?? .8), 0]);
+                appearance = resolveMaterialAppearance(material, mode, true);
                 materials.set(material, appearance);
             }
         }
         const offset = i * 9;
-        let colorChanged = false, materialChanged = false;
+        let colorChanged = false, materialChanged = false, emissiveChanged = false;
         for (let k = 0; k < 9; k++) {
-            const c = appearance[k % 3], m = appearance[3 + k % 3];
+            const c = appearance[k % 3], m = appearance[3 + k % 3], e = appearance[6 + k % 3];
             if (colorData[offset + k] !== c) { colorData[offset + k] = c; colorChanged = true; }
             if (materialData[offset + k] !== m) { materialData[offset + k] = m; materialChanged = true; }
+            if (emissiveData[offset + k] !== e) { emissiveData[offset + k] = e; emissiveChanged = true; }
         }
         if (colorChanged) record(colorRanges, i);
         if (materialChanged) record(materialRanges, i);
+        if (emissiveChanged) record(emissiveRanges, i);
     }
     uploadAppearance(colors, colorData, colorRanges);
     uploadAppearance(materialBuffer, materialData, materialRanges);
+    uploadAppearance(emissiveBuffer, emissiveData, emissiveRanges);
     appearanceMode = mode;
     appearanceSelection = selected;
     appearanceTextures = loadedTextures.size;
+    appearanceRole = highlightedRole;
 }
 
-function camera(){const eye=add(center,mul([Math.cos(yaw)*Math.cos(pitch),Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch)],distance)),forward=unit(sub(center,eye)),right=unit(cross(forward,[0,0,1])),up=cross(right,forward);return{eye,forward,right,up}}
-// One bounded directional depth map; cached until the studio key rotates.
+function camera() {
+    const eye = add(center, mul([Math.cos(yaw)*Math.cos(pitch), Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch)], distance)),
+        forward = unit(sub(center, eye)),
+        right = unit(cross(forward, [0, 0, 1])),
+        up = cross(right, forward);
+    return {eye, forward, right, up};
+}
+
+// One bounded directional depth map; cached until the studio key or clip/LOD changes.
 // No extra receiver geometry is introduced: only authored surfaces catch shadows.
 const shadowSize = Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE));
 const shadowTexture = gl.createTexture();
@@ -399,22 +579,32 @@ const shadowProgram = gl.createProgram();
 gl.attachShader(shadowProgram, shader(gl.VERTEX_SHADER, `#version 300 es
 layout(location = 0) in vec3 position;
 uniform mat4 lightMatrix;
-void main() { gl_Position = lightMatrix * vec4(position, 1.0); }
-`));
+out vec3 vPosition;
+void main() {
+    vPosition = position;
+    gl_Position = lightMatrix * vec4(position, 1.0);
+}`));
 gl.attachShader(shadowProgram, shader(gl.FRAGMENT_SHADER, `#version 300 es
 precision highp float;
-void main() {}
-`));
+in vec3 vPosition;
+uniform bool clipEnabled;
+uniform vec3 clipNormal;
+uniform float clipOffset;
+void main() {
+    if (clipEnabled && dot(vPosition, clipNormal) > clipOffset) discard;
+}`));
 gl.linkProgram(shadowProgram);
 const shadowsReady = shadowAvailable && gl.getProgramParameter(shadowProgram, gl.LINK_STATUS);
-const lightMatrixUniform = gl.getUniformLocation(shadowProgram, 'lightMatrix');
+const shadowUniforms = Object.fromEntries(['lightMatrix', 'clipEnabled', 'clipNormal', 'clipOffset']
+    .map(name => [name, gl.getUniformLocation(shadowProgram, name)]));
 let cachedLight = null, lightMatrix = new Float32Array(16);
+
 function updateShadow(eye, right, up) {
     const key = unit(add(add(mul(right, -.65), mul(up, .85)), mul(unit(cross(right, up)), .75)));
     if (!shadowsReady || (cachedLight && key.every((v, i) => Math.abs(v - cachedLight[i]) < 1e-7))) return;
     cachedLight = key;
     const lightForward = mul(key, -1);
-    const lightRight = unit(cross(lightForward, Math.abs(key[2]) > .99 ? [0,1,0] : [0,0,1]));
+    const lightRight = unit(cross(lightForward, Math.abs(key[2]) > .99 ? [0, 1, 0] : [0, 0, 1]));
     const lightUp = cross(lightRight, lightForward);
     const extent = radius * 1.04;
     const matrix = [];
@@ -430,13 +620,20 @@ function updateShadow(eye, right, up) {
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE); // Open sheets and thin details still cast.
     gl.useProgram(shadowProgram);
-    gl.uniformMatrix4fv(lightMatrixUniform, false, lightMatrix);
-    if (vertexCount > 0) {
-        gl.bindVertexArray(triVAO);
-        gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+    const clip = getClipUniforms();
+    gl.uniformMatrix4fv(shadowUniforms.lightMatrix, false, lightMatrix);
+    gl.uniform1i(shadowUniforms.clipEnabled, clip.enabled ? 1 : 0);
+    gl.uniform3fv(shadowUniforms.clipNormal, clip.normal);
+    gl.uniform1f(shadowUniforms.clipOffset, clip.offset);
+    const drawVAO = activeLodLevel > 0 ? lodVAO : triVAO;
+    const drawCount = activeLodLevel > 0 ? lodVertexCount : vertexCount;
+    if (drawCount > 0) {
+        gl.bindVertexArray(drawVAO);
+        gl.drawArrays(gl.TRIANGLES, 0, drawCount);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
+
 let drawnWidth, drawnHeight, drawnScale;
 function drawOnResize() {
     // The observer sends an initial notification even when the first frame
@@ -477,14 +674,32 @@ function draw() {
     const A = (far + near) / (near - far), B = 2 * far * near / (near - far);
     const m = [];
     for (let i = 0; i < 3; i++) m.push(sx*r[i], sy*u[i], -A*f[i], f[i]);
-    m.push(-sx*dot(r,eye), -sy*dot(u,eye), A*dot(f,eye)+B, -dot(f,eye));
+    m.push(-sx*dot(r, eye), -sy*dot(u, eye), A*dot(f, eye) + B, -dot(f, eye));
+    const clip = getClipUniforms();
     gl.uniformMatrix4fv(uniforms.mvp, false, new Float32Array(m));
     gl.uniform3fv(uniforms.eye, eye);
     gl.uniform3fv(uniforms.cameraRight, r);
     gl.uniform3fv(uniforms.cameraUp, u);
     gl.uniform1i(uniforms.normalMode, mode === 'normals' ? 1 : 0);
     gl.uniform1i(uniforms.lines, 0);
-    if (vertexCount > 0) {
+    gl.uniform1i(uniforms.clipEnabled, clip.enabled ? 1 : 0);
+    gl.uniform3fv(uniforms.clipNormal, clip.normal);
+    gl.uniform1f(uniforms.clipOffset, clip.offset);
+
+    if (activeLodLevel > 0) {
+        if (lodVertexCount > 0) {
+            gl.bindVertexArray(lodVAO);
+            gl.enable(gl.POLYGON_OFFSET_FILL);
+            gl.polygonOffset(1, 1);
+            gl.uniform1i(uniforms.baseTexture, 1);
+            gl.uniform1i(uniforms.uvMode, 0);
+            gl.uniform1i(uniforms.textured, 0);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, checkerTexture);
+            gl.drawArrays(gl.TRIANGLES, 0, lodVertexCount);
+            gl.disable(gl.POLYGON_OFFSET_FILL);
+        }
+    } else if (vertexCount > 0) {
         gl.bindVertexArray(triVAO);
         gl.enable(gl.POLYGON_OFFSET_FILL);
         gl.polygonOffset(1, 1);
@@ -507,53 +722,328 @@ function draw() {
         }
         gl.disable(gl.POLYGON_OFFSET_FILL);
     }
-    if (edgeVertexCount > 0 && document.getElementById('wire').checked) {
-        gl.uniform1i(uniforms.lines, 1);
-        gl.bindVertexArray(wireVAO);
-        // All logical edges use the same unlit color.
-        gl.vertexAttrib3f(wireColorLocation, .12, .12, .12);
-        gl.drawArrays(gl.LINES, 0, edgeVertexCount);
+
+    if (document.getElementById('wire').checked) {
+        const wVAO = activeLodLevel > 0 ? lodWireVAO : wireVAO;
+        const wCount = activeLodLevel > 0 ? lodEdgeVertexCount : edgeVertexCount;
+        if (wCount > 0) {
+            gl.uniform1i(uniforms.lines, 1);
+            gl.bindVertexArray(wVAO);
+            // All logical edges use the same unlit color.
+            gl.vertexAttrib3f(wireColorLocation, .12, .12, .12);
+            gl.drawArrays(gl.LINES, 0, wCount);
+        }
     }
+
+    if (colliderVertexCount > 0 && document.getElementById('colliders-toggle')?.checked) {
+        gl.uniform1i(uniforms.lines, 1);
+        gl.bindVertexArray(colliderVAO);
+        // Crisp bright emerald wireframe (#4ce0a0)
+        gl.vertexAttrib3f(wireColorLocation, 76 / 255, 224 / 255, 160 / 255);
+        gl.drawArrays(gl.LINES, 0, colliderVertexCount);
+    }
+
     if (pointCount) {
         gl.disable(gl.DEPTH_TEST);
+        gl.uniform1i(uniforms.clipEnabled, 0);
         gl.uniform1i(uniforms.lines, 1);
         gl.bindVertexArray(pointVAO);
         gl.drawArrays(gl.POINTS, 0, pointCount);
         gl.enable(gl.DEPTH_TEST);
     }
 }
-function select(id) {
-    const previousDomain = selectionKey(selected);
-    const face = facesById.get(id);
-    selected = face ? id : null;
-    document.getElementById('focus').disabled = selected === null;
+
+function buildActiveLod(level) {
+    for (const b of lodBuffers) gl.deleteBuffer(b);
+    lodBuffers = [];
+    for (const b of lodWireBuffers) gl.deleteBuffer(b);
+    lodWireBuffers = [];
+    lodVertexCount = 0;
+    lodEdgeVertexCount = 0;
+    lodAppearanceMode = null;
+    activeLodData = null;
+
+    if (!level || level <= 0) {
+        activeLodLevel = 0;
+        return;
+    }
+    const lod = (snapshot.lods || []).find(l => Number(l.level) === Number(level));
+    if (!lod || !Array.isArray(lod.positions) || !Array.isArray(lod.triangles)) {
+        activeLodLevel = 0;
+        return;
+    }
+    activeLodLevel = Number(lod.level);
+    activeLodData = lod;
+
+    const lodPositions = lod.positions.map(p => mul(sub(p, origin), 1 / worldRadius));
+    const lodTris = lod.triangles;
+    lodVertexCount = lodTris.length * 3;
+
+    gl.bindVertexArray(lodVAO);
+    const coords = new Float32Array(lodVertexCount * 3);
+    const norms = new Float32Array(lodVertexCount * 3);
+    const edgeKeys = new Set();
+    const edgeEndpoints = [];
+    for (let i = 0; i < lodTris.length; i++) {
+        const t = lodTris[i];
+        const pa = lodPositions[t[0]] || [0, 0, 0];
+        const pb = lodPositions[t[1]] || [0, 0, 0];
+        const pc = lodPositions[t[2]] || [0, 0, 0];
+        let fallbackNormal = null;
+        for (let k = 0; k < 3; k++) {
+            const corner = i * 3 + k;
+            coords.set(lodPositions[t[k]] || [0, 0, 0], corner * 3);
+            let n = lod.corner_normals?.[i]?.[k];
+            if (!Array.isArray(n) || n.length < 3) {
+                if (!fallbackNormal) fallbackNormal = unit(cross(sub(pb, pa), sub(pc, pa)));
+                n = fallbackNormal;
+            }
+            norms.set(n, corner * 3);
+            const u = t[k], v = t[(k + 1) % 3];
+            const ek = u < v ? `${u}:${v}` : `${v}:${u}`;
+            if (!edgeKeys.has(ek)) {
+                edgeKeys.add(ek);
+                edgeEndpoints.push(lodPositions[u] || [0, 0, 0], lodPositions[v] || [0, 0, 0]);
+            }
+        }
+    }
+    lodBuffers.push(buffer(coords, 'position'));
+    lodBuffers.push(buffer(norms, 'normal'));
+    if (uvLocation >= 0) gl.disableVertexAttribArray(uvLocation);
+    lodColorData = new Float32Array(lodVertexCount * 3);
+    lodMaterialData = new Float32Array(lodVertexCount * 3);
+    lodEmissiveData = new Float32Array(lodVertexCount * 3);
+    lodColors = buffer(lodColorData.byteLength, 'color', 3, gl.DYNAMIC_DRAW);
+    lodMaterialBuffer = buffer(lodMaterialData.byteLength, 'materialResponse', 3, gl.DYNAMIC_DRAW);
+    lodEmissiveBuffer = buffer(lodEmissiveData.byteLength, 'emissive', 3, gl.DYNAMIC_DRAW);
+    lodBuffers.push(lodColors, lodMaterialBuffer, lodEmissiveBuffer);
+
+    gl.bindVertexArray(lodWireVAO);
+    lodEdgeVertexCount = edgeEndpoints.length;
+    if (lodEdgeVertexCount > 0) {
+        const wireCoords = new Float32Array(lodEdgeVertexCount * 3);
+        for (let i = 0; i < lodEdgeVertexCount; i++) wireCoords.set(edgeEndpoints[i], i * 3);
+        lodWireBuffers.push(buffer(wireCoords, 'position'));
+    }
+    gl.bindVertexArray(null);
+}
+
+function buildColliders() {
+    for (const b of colliderBuffers) gl.deleteBuffer(b);
+    colliderBuffers = [];
+    colliderVertexCount = 0;
+    const colliders = Array.isArray(snapshot.colliders) ? snapshot.colliders : [];
+    const segments = [];
+    for (const col of colliders) {
+        const colPos = Array.isArray(col.positions) ? col.positions : [];
+        const colEdges = Array.isArray(col.edges) ? col.edges : [];
+        const normPos = colPos.map(p => mul(sub(p, origin), 1 / worldRadius));
+        for (const edge of colEdges) {
+            if (!Array.isArray(edge) || edge.length < 2) continue;
+            const pa = normPos[edge[0]], pb = normPos[edge[1]];
+            if (pa && pb) segments.push(pa, pb);
+        }
+    }
+    colliderVertexCount = segments.length;
+    gl.bindVertexArray(colliderVAO);
+    if (colliderVertexCount > 0) {
+        const data = new Float32Array(colliderVertexCount * 3);
+        for (let i = 0; i < colliderVertexCount; i++) data.set(segments[i], i * 3);
+        colliderBuffers.push(buffer(data, 'position'));
+    }
+    gl.bindVertexArray(null);
+}
+
+function renderStats() {
+    const statsEl = document.getElementById('stats');
+    statsEl.replaceChildren();
+    const entries = [
+        ['Vertices', positions.length],
+        ['Logical faces', (snapshot.faces || []).length],
+        ['Triangles', triangles.length],
+        ['Edges', snapshot.edge_count ?? 0],
+    ];
+    if (Array.isArray(snapshot.bounds?.size) && snapshot.bounds.size.length === 3
+        && snapshot.bounds.size.every(Number.isFinite)) {
+        entries.push(['Dimensions', snapshot.bounds.size.map(v => Number(v).toFixed(2)).join(' × ')]);
+    }
+    if (Array.isArray(snapshot.lods) && snapshot.lods.length > 0) {
+        entries.push(['LOD levels', snapshot.lods.length]);
+        if (activeLodData) {
+            entries.push([`Active LOD${activeLodData.level}`, `${activeLodData.actual_triangles ?? (activeLodData.triangles?.length || 0)} tris`]);
+            if (Number.isFinite(activeLodData.max_distance_error)) {
+                entries.push(['Max dist err', Number(activeLodData.max_distance_error).toFixed(4)]);
+            }
+            if (Number.isFinite(activeLodData.max_normal_error_deg)) {
+                entries.push(['Max norm err', `${Number(activeLodData.max_normal_error_deg).toFixed(1)}°`]);
+            }
+        }
+    }
+    if (Array.isArray(snapshot.colliders) && snapshot.colliders.length > 0) {
+        entries.push(['Colliders', snapshot.colliders.length]);
+    }
+    for (const [k, v] of entries) {
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = k;
+        dd.textContent = v;
+        statsEl.append(dt, dd);
+    }
+}
+
+function renderRolesSidebar() {
+    const section = document.getElementById('roles-section');
+    const list = document.getElementById('roles-list');
+    if (!section || !list) return;
+    list.replaceChildren();
+    const roles = Array.isArray(snapshot.roles) ? snapshot.roles : [];
+    if (!roles.length) {
+        section.hidden = true;
+        return;
+    }
+    section.hidden = false;
+    for (const role of roles) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'role-pill';
+        const tag = formatRole(role.name);
+        btn.setAttribute('aria-pressed', String(highlightedRole === role.name));
+        btn.title = `Click to copy ${tag}${role.face_ids?.length ? ' & highlight faces' : ''}`;
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = tag;
+        const countSpan = document.createElement('span');
+        countSpan.className = 'role-count';
+        countSpan.textContent = `(${role.count ?? role.face_ids?.length ?? 0})`;
+        btn.append(nameSpan, countSpan);
+        btn.onclick = () => {
+            copyText(tag, btn);
+            highlightRole(highlightedRole === role.name ? null : role.name);
+        };
+        list.append(btn);
+    }
+}
+
+function highlightRole(roleName) {
+    if (!roleName) {
+        highlightedRole = null;
+        highlightedRoleFaces = new Set();
+    } else {
+        const found = (snapshot.roles || []).find(r => r.name === roleName || formatRole(r.name) === formatRole(roleName));
+        if (found) {
+            highlightedRole = found.name;
+            highlightedRoleFaces = new Set((found.face_ids || []).map(String));
+        } else {
+            highlightedRole = null;
+            highlightedRoleFaces = new Set();
+        }
+    }
+    renderRolesSidebar();
+    if (document.getElementById('surface-mode').value !== 'normals') {
+        colorize();
+        draw();
+    }
+}
+
+function renderCollidersSidebar() {
+    const section = document.getElementById('colliders-section');
+    const list = document.getElementById('colliders-list');
+    if (!section || !list) return;
+    list.replaceChildren();
+    const colliders = Array.isArray(snapshot.colliders) ? snapshot.colliders : [];
+    if (!colliders.length) {
+        section.hidden = true;
+        return;
+    }
+    section.hidden = false;
+    for (const col of colliders) {
+        const row = document.createElement('div');
+        row.className = 'collider-item';
+        const left = document.createElement('span');
+        left.className = 'collider-name';
+        const dotEl = document.createElement('span');
+        dotEl.className = 'collider-dot';
+        const nameEl = document.createElement('span');
+        nameEl.textContent = col.name || 'Collider';
+        left.append(dotEl, nameEl);
+        const meta = document.createElement('span');
+        meta.className = 'collider-meta';
+        const parts = [];
+        if (col.kind) parts.push(col.kind);
+        if (col.vertices != null || col.triangles != null) {
+            parts.push(`${col.vertices ?? 0}V/${col.triangles ?? 0}T`);
+        }
+        meta.textContent = parts.join(' · ');
+        row.append(left, meta);
+        list.append(row);
+    }
+}
+
+function renderSelectionPanel(face, id) {
     const panel = document.getElementById('selection');
     panel.replaceChildren();
     const assembly = snapshot.viewer?.selection_mode === 'assembly';
     const line = document.createElement('p');
     if (!face) {
-        line.textContent = assembly ? 'Select a part in the viewport.' : 'Select a face in the viewport.';
-    } else if (assembly) {
-        line.textContent = `${face.instance} · part ${face.part} · material ${face.material}`;
+        line.textContent = assembly
+            ? 'Select a part in the viewport. Labels identify assembly instances.'
+            : 'Select a face in the viewport. References include the document and revision.';
+        panel.append(line);
+        return;
+    }
+    const material = snapshot.viewer?.material_properties?.[face.material];
+    const matLabel = material?.name
+        ? `${material.name} (slot ${face.material})`
+        : `Material ${face.material}`;
+    if (assembly) {
+        line.textContent = `${face.instance} · part ${face.part} · ${matLabel}`;
+        panel.append(line);
     } else {
         const pre = document.createElement('pre');
         // IDs arrive as decimal strings. Preserve every digit in the JSON shown to clients.
         pre.textContent = `{\n  "scope": ${JSON.stringify(snapshot.overlay?.scope || "published")},\n  "document_id": ${JSON.stringify(snapshot.document)},\n  "revision": ${snapshot.revision},\n  "entity": {"kind": "face", "id": ${id}}\n}`;
         panel.append(pre);
-        line.textContent = `${face.vertex_count} corners${face.hole_count ? ` · ${face.hole_count} holes` : ''} · Material ${face.material} · Shading ${face.shading}${face.quad_diagonal ? ` · Diagonal ${face.quad_diagonal}` : ''}`;
+        const summary = document.createElement('p');
+        summary.textContent = `Face #${id} · ${matLabel}`;
+        panel.append(summary);
+        line.textContent = `${face.vertex_count} corners${face.hole_count ? ` · ${face.hole_count} holes` : ''} · Shading ${face.shading}${face.quad_diagonal ? ` · Diagonal ${face.quad_diagonal}` : ''}`;
+        panel.append(line);
     }
-    panel.append(line);
-    const material = face && snapshot.viewer?.material_properties?.[face.material];
     if (material) {
         const factors = [];
         if (material.metallic != null) factors.push(`Metallic ${material.metallic}`);
         if (material.roughness != null) factors.push(`Roughness ${material.roughness}`);
+        if (Array.isArray(material.emissive_factor) && material.emissive_factor.some(v => v > 0)) {
+            factors.push(`Emissive [${material.emissive_factor.map(v => Number(v).toFixed(2)).join(', ')}]`);
+        }
         if (factors.length) {
             const details = document.createElement('p');
             details.textContent = factors.join(' · ');
             panel.append(details);
         }
     }
+    const faceRoles = snapshot.face_roles?.[String(id)];
+    if (Array.isArray(faceRoles) && faceRoles.length > 0) {
+        const pills = document.createElement('div');
+        pills.className = 'role-pills';
+        for (const role of faceRoles) {
+            const tag = formatRole(role);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'role-pill';
+            btn.textContent = tag;
+            btn.title = `Click to copy ${tag}`;
+            btn.onclick = () => copyText(tag, btn);
+            pills.append(btn);
+        }
+        panel.append(pills);
+    }
+}
+
+function select(id) {
+    const previousDomain = selectionKey(selected);
+    const face = facesById.get(id);
+    selected = face ? id : null;
+    document.getElementById('focus').disabled = selected === null;
+    renderSelectionPanel(face, id);
     // The panel still identifies the picked face when its visible highlight
     // is unchanged (for example, moving between faces of one assembly part).
     if (selectionKey(selected) !== previousDomain
@@ -562,10 +1052,12 @@ function select(id) {
         draw();
     }
 }
+
 // Keep source order and the original Möller–Trumbore arithmetic/tolerance.
 // Scalar temporaries avoid allocating vectors for every candidate triangle.
 // Picking intentionally retains its original positive-ray (not camera clip) scope.
 function pickFace(eye, d) {
+    const clip = getClipUniforms();
     let closest = Infinity, id = null;
     for (let i = 0; i < triangles.length; i++) {
         const t = triangles[i], a = positions[t[0]], b = positions[t[1]], c = positions[t[2]];
@@ -574,23 +1066,47 @@ function pickFace(eye, d) {
         const px = d[1]*e2z - d[2]*e2y, py = d[2]*e2x - d[0]*e2z, pz = d[0]*e2y - d[1]*e2x;
         const det = 0 + e1x*px + e1y*py + e1z*pz;
         if (Math.abs(det) < 1e-12) continue;
-        const inv = 1/det, sx = eye[0] - a[0], sy = eye[1] - a[1], sz = eye[2] - a[2];
-        const u = (0 + sx*px + sy*py + sz*pz)*inv;
+        const inv = 1 / det, sx = eye[0] - a[0], sy = eye[1] - a[1], sz = eye[2] - a[2];
+        const u = (0 + sx*px + sy*py + sz*pz) * inv;
         if (u < 0 || u > 1) continue;
         const qx = sy*e1z - sz*e1y, qy = sz*e1x - sx*e1z, qz = sx*e1y - sy*e1x;
-        const v = (0 + d[0]*qx + d[1]*qy + d[2]*qz)*inv;
+        const v = (0 + d[0]*qx + d[1]*qy + d[2]*qz) * inv;
         if (v < 0 || u + v > 1) continue;
-        const hit = (0 + e2x*qx + e2y*qy + e2z*qz)*inv;
-        if (hit > 0 && hit < closest) { closest = hit; id = faceIds[i]; }
+        const hit = (0 + e2x*qx + e2y*qy + e2z*qz) * inv;
+        if (hit > 0 && hit < closest) {
+            if (clip.enabled) {
+                const hx = eye[0] + hit * d[0], hy = eye[1] + hit * d[1], hz = eye[2] + hit * d[2];
+                if (hx * clip.normal[0] + hy * clip.normal[1] + hz * clip.normal[2] > clip.offset) continue;
+            }
+            closest = hit;
+            id = faceIds[i];
+        }
     }
     return id;
 }
-function pick(event){const rect=canvas.getBoundingClientRect(),x=2*(event.clientX-rect.left)/rect.width-1,y=1-2*(event.clientY-rect.top)/rect.height,{eye,forward,right,up}=camera(),d=unit(add(forward,add(mul(right,x*Math.tan(Math.PI/8)*rect.width/rect.height),mul(up,y*Math.tan(Math.PI/8)))));select(pickFace(eye,d))}
+function pick(event) {
+    const rect = canvas.getBoundingClientRect(),
+        x = 2 * (event.clientX - rect.left) / rect.width - 1,
+        y = 1 - 2 * (event.clientY - rect.top) / rect.height,
+        {eye, forward, right, up} = camera(),
+        d = unit(add(forward, add(mul(right, x * Math.tan(Math.PI / 8) * rect.width / rect.height), mul(up, y * Math.tan(Math.PI / 8)))));
+    select(pickFace(eye, d));
+}
 function setPresetState(view) {
     for (const button of document.querySelectorAll('[data-view]')) {
         button.setAttribute('aria-pressed', String(button.dataset.view === view));
     }
 }
+function setCameraView(view) {
+    setPresetState(view);
+    [yaw, pitch] = view === 'top' ? [-Math.PI / 2, 1.55]
+        : view === 'front' ? [-Math.PI / 2, 0]
+        : view === 'right' ? [0, 0]
+        : [-.9, .55];
+    fitted = true;
+    draw();
+}
+
 let drag = null;
 canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0 && event.button !== 1) return;
@@ -638,33 +1154,113 @@ canvas.addEventListener('wheel', event => {
         distance * Math.exp(event.deltaY * .001)));
     if (distance !== previousDistance) draw();
 }, {passive: false});
-for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => {
-    const view = button.dataset.view;
-    setPresetState(view);
-    [yaw, pitch] = view === 'top' ? [-Math.PI / 2, 1.55]
-        : view === 'front' ? [-Math.PI / 2, 0] : [-.9, .55];
-    fitted = true;
-    draw();
-};
+
+for (const button of document.querySelectorAll('[data-view]')) {
+    button.onclick = () => setCameraView(button.dataset.view);
+}
 document.getElementById('fit').onclick = frameScene;
 const focusButton = document.getElementById('focus');
 if (focusButton) {
     focusButton.onclick = focusSelection;
     focusButton.disabled = selected === null;
 }
-document.getElementById('clear').onclick = () => select(null);
+document.getElementById('clear').onclick = () => {
+    if (highlightedRole !== null) {
+        highlightedRole = null;
+        highlightedRoleFaces = new Set();
+        renderRolesSidebar();
+    }
+    select(null);
+    if (document.getElementById('surface-mode').value !== 'normals') {
+        colorize();
+        draw();
+    }
+};
 document.getElementById('wire').onchange = draw;
+const collidersToggle = document.getElementById('colliders-toggle');
+if (collidersToggle) collidersToggle.onchange = draw;
 const surfaceMode = document.getElementById('surface-mode');
 const uvOption = surfaceMode?.querySelector('option[value="uv"]');
 if (surfaceMode) surfaceMode.onchange = () => { colorize(); draw(); };
+
+const lodSelect = document.getElementById('lod-select');
+function setLod(level) {
+    const numeric = Number(level) || 0;
+    buildActiveLod(numeric);
+    if (lodSelect) lodSelect.value = String(activeLodLevel);
+    cachedLight = null;
+    renderStats();
+    colorize();
+    draw();
+}
+if (lodSelect) lodSelect.onchange = () => setLod(lodSelect.value);
+
+const clipAxisEl = document.getElementById('clip-axis');
+const clipSliderEl = document.getElementById('clip-slider');
+const clipFlipEl = document.getElementById('clip-flip');
+function syncClipControls() {
+    const active = clipAxis !== 'off';
+    if (clipAxisEl) clipAxisEl.value = clipAxis;
+    if (clipSliderEl) {
+        clipSliderEl.disabled = !active;
+        clipSliderEl.value = String(clipOffset);
+    }
+    if (clipFlipEl) {
+        clipFlipEl.disabled = !active;
+        clipFlipEl.setAttribute('aria-pressed', String(active && clipFlip));
+    }
+}
+function setClip(axis, offset = clipOffset, flip = clipFlip) {
+    clipAxis = (axis === 'x' || axis === 'y' || axis === 'z') ? axis : 'off';
+    clipOffset = Math.max(-1, Math.min(1, Number(offset) || 0));
+    clipFlip = Boolean(flip);
+    syncClipControls();
+    cachedLight = null;
+    draw();
+}
+if (clipAxisEl) clipAxisEl.onchange = () => setClip(clipAxisEl.value);
+if (clipSliderEl) clipSliderEl.oninput = () => setClip(clipAxis, Number(clipSliderEl.value), clipFlip);
+if (clipFlipEl) clipFlipEl.onclick = () => setClip(clipAxis, clipOffset, !clipFlip);
+
+// Keyboard shortcuts (ignored inside form inputs/selects/contentEditable or with modifier keys)
+document.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT'
+        || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    const key = event.key.toLowerCase();
+    if (key === '1') { event.preventDefault(); setCameraView('iso'); }
+    else if (key === '2') { event.preventDefault(); setCameraView('front'); }
+    else if (key === '3') { event.preventDefault(); setCameraView('right'); }
+    else if (key === '4') { event.preventDefault(); setCameraView('top'); }
+    else if (key === 'f') { event.preventDefault(); frameScene(); }
+    else if (key === 'w') {
+        event.preventDefault();
+        const wire = document.getElementById('wire');
+        if (wire) { wire.checked = !wire.checked; draw(); }
+    } else if (key === 'c') {
+        if (collidersToggle && !collidersToggle.disabled) {
+            event.preventDefault();
+            collidersToggle.checked = !collidersToggle.checked;
+            draw();
+        }
+    } else if (key === 'x' || key === 'y' || key === 'z') {
+        event.preventDefault();
+        setClip(clipAxis === key ? 'off' : key);
+    } else if (key === '0') {
+        event.preventDefault();
+        setClip('off');
+    }
+});
 
 let livePill = null, livePillText = null, liveState = 'live';
 function updateLivePill(state = liveState) {
     liveState = state;
     if (!livePill || !livePillText) return;
     livePill.dataset.state = state;
-    const prefix = state === 'reconnecting' ? 'RECONNECTING' : 'LIVE';
-    livePillText.textContent = `${prefix} · rev ${snapshot.revision} · ${positions.length}V/${snapshot.faces.length}F`;
+    const prefix = state === 'reconnecting' ? 'RECONNECTING'
+        : state === 'history' ? 'HISTORY' : 'LIVE';
+    livePillText.textContent = `${prefix} · rev ${snapshot.revision} · ${positions.length}V/${(snapshot.faces || []).length}F`;
 }
 
 function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
@@ -710,13 +1306,15 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     }
     colorData = new Float32Array(vertexCount * 3);
     materialData = new Float32Array(vertexCount * 3);
+    emissiveData = new Float32Array(vertexCount * 3);
     colors = buffer(colorData.byteLength, 'color', 3, gl.DYNAMIC_DRAW);
     materialBuffer = buffer(materialData.byteLength, 'materialResponse', 3, gl.DYNAMIC_DRAW);
-    triBuffers.push(colors, materialBuffer);
+    emissiveBuffer = buffer(emissiveData.byteLength, 'emissive', 3, gl.DYNAMIC_DRAW);
+    triBuffers.push(colors, materialBuffer, emissiveBuffer);
 
     for (const texture of loadedTextures.values()) gl.deleteTexture(texture);
     loadedTextures.clear();
-    materialByFace = new Map(snapshot.faces.map(face => [face.id, face.material]));
+    materialByFace = new Map((snapshot.faces || []).map(face => [face.id, face.material]));
     triangleTextureKeys = faceIds.map(id =>
         snapshot.viewer?.material_properties?.[materialByFace.get(id)]?.base_color_texture);
     const textureKeys = new Set(triangleTextureKeys.filter(key => typeof key === 'string'));
@@ -787,7 +1385,37 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     }
     gl.bindVertexArray(null);
 
-    facesById = new Map(snapshot.faces.map(face => [face.id, face]));
+    // Populate LOD selector and rebuild active LOD geometry if still available
+    const lods = Array.isArray(snapshot.lods) ? snapshot.lods : [];
+    const desiredLod = activeLodLevel;
+    if (lodSelect) {
+        lodSelect.replaceChildren();
+        const baseOpt = document.createElement('option');
+        baseOpt.value = '0';
+        baseOpt.textContent = triangles.length > 0 ? `LOD0 (Base · ${triangles.length} tris)` : 'LOD0 (Base)';
+        lodSelect.append(baseOpt);
+        for (const lod of lods) {
+            const opt = document.createElement('option');
+            opt.value = String(lod.level);
+            const triCount = lod.actual_triangles ?? (lod.triangles?.length || 0);
+            opt.textContent = `LOD${lod.level} (${triCount} tris)`;
+            lodSelect.append(opt);
+        }
+        lodSelect.disabled = lods.length === 0;
+    }
+    const stillHasLod = desiredLod > 0 && lods.some(l => Number(l.level) === Number(desiredLod));
+    buildActiveLod(stillHasLod ? desiredLod : 0);
+    if (lodSelect) lodSelect.value = String(activeLodLevel);
+
+    // Build collider wireframe overlay
+    buildColliders();
+    if (collidersToggle) {
+        const hasColliders = Array.isArray(snapshot.colliders) && snapshot.colliders.length > 0;
+        collidersToggle.disabled = !hasColliders;
+        collidersToggle.closest('.toggle')?.classList.toggle('is-disabled', !hasColliders);
+    }
+
+    facesById = new Map((snapshot.faces || []).map(face => [face.id, face]));
     selectionTriangles = new Map();
     for (let i = 0; i < triangles.length; i++) {
         const id = faceIds[i];
@@ -798,12 +1426,19 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     overlayAppearances = new Map();
     for (const color of overlayFaces.values()) {
         if (!overlayAppearances.has(color)) {
-            overlayAppearances.set(color, new Float32Array([...linearRGB(color), 0, .7, 1]));
+            overlayAppearances.set(color, new Float32Array([...linearRGB(color), 0, .7, 1, 0, 0, 0]));
         }
     }
     if (selected !== null && !facesById.has(selected)) {
         selected = null;
         if (focusButton) focusButton.disabled = true;
+    }
+
+    // Reconcile highlighted role across snapshot updates
+    if (highlightedRole !== null) {
+        const found = (snapshot.roles || []).find(r => r.name === highlightedRole);
+        if (found) highlightedRoleFaces = new Set((found.face_ids || []).map(String));
+        else { highlightedRole = null; highlightedRoleFaces = new Set(); }
     }
 
     if (!preserveCamera && typeof snapshot.viewer?.wireframe === 'boolean') {
@@ -815,21 +1450,14 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     if (snapshot.viewer?.selection_mode === 'assembly') {
         if (selectionHeading) selectionHeading.textContent = 'Selected part';
         canvas.setAttribute('aria-label', 'Interactive 3D assembly; drag to orbit, scroll to zoom, click to inspect a part');
-        if (selected === null) {
-            const panel = document.getElementById('selection');
-            const hint = document.createElement('p');
-            hint.textContent = 'Select a part in the viewport. Labels identify assembly instances.';
-            panel.replaceChildren(hint);
-        }
     } else {
         if (selectionHeading) selectionHeading.textContent = 'Selected face';
         canvas.setAttribute('aria-label', 'Interactive 3D mesh; drag to orbit, scroll to zoom, click to inspect a face');
-        if (selected === null && preserveCamera) {
-            const panel = document.getElementById('selection');
-            const hint = document.createElement('p');
-            hint.textContent = 'Select a face in the viewport. References include the document and revision.';
-            panel.replaceChildren(hint);
-        }
+    }
+    if (selected !== null) {
+        renderSelectionPanel(facesById.get(selected), selected);
+    } else if (preserveCamera || snapshot.viewer?.selection_mode === 'assembly') {
+        renderSelectionPanel(null, null);
     }
     if (uvOption) {
         uvOption.disabled = !hasUVs;
@@ -839,19 +1467,10 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
 
     document.getElementById('revision').textContent = ` ${snapshot.overlay ? "Private candidate · base" : "Revision"} ${snapshot.revision}`;
     document.getElementById('backend').textContent = snapshot.backend || 'Recorded snapshot';
-    const statsEl = document.getElementById('stats');
-    statsEl.replaceChildren();
-    for (const [k, v] of Object.entries({
-        Vertices: positions.length,
-        'Logical faces': snapshot.faces.length,
-        Triangles: triangles.length,
-        Edges: snapshot.edge_count,
-    })) {
-        const dt = document.createElement('dt'), dd = document.createElement('dd');
-        dt.textContent = k;
-        dd.textContent = v;
-        statsEl.append(dt, dd);
-    }
+    renderStats();
+    renderRolesSidebar();
+    renderCollidersSidebar();
+
     const aside = document.querySelector('aside');
     for (const old of aside.querySelectorAll('.overlay-legend')) old.remove();
     for (const group of overlayGroups) {
@@ -869,6 +1488,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     appearanceMode = null;
     appearanceSelection = null;
     appearanceTextures = -1;
+    appearanceRole = null;
 
     const nonEmpty = positions.length > 0 && triangles.length > 0;
     if (!preserveCamera || (!hasCamera && nonEmpty)) {
@@ -893,10 +1513,19 @@ window.meshViewer = {
     focusSelection,
     frameScene,
     loadSnapshot,
+    setLod,
+    setClip,
+    highlightRole,
 };
 
 if (window.__MESH_LIVE_MODE__) {
     const stage = document.querySelector('.stage');
+    let scrubber = null, timelineLabel = null, liveLockBtn = null;
+    let liveLocked = true;
+    let revisionsList = [];
+    let viewedSeq = null;
+    let scrubRequestId = 0;
+
     if (stage) {
         livePill = document.createElement('div');
         livePill.className = 'live-pill';
@@ -909,11 +1538,88 @@ if (window.__MESH_LIVE_MODE__) {
         livePill.append(dotEl, livePillText);
         stage.append(livePill);
         updateLivePill('live');
+
+        const bar = document.createElement('div');
+        bar.className = 'timeline-bar';
+        bar.id = 'revision-timeline';
+        scrubber = document.createElement('input');
+        scrubber.type = 'range';
+        scrubber.id = 'revision-scrubber';
+        scrubber.min = '0';
+        scrubber.max = '0';
+        scrubber.value = '0';
+        scrubber.setAttribute('aria-label', 'Revision timeline');
+        timelineLabel = document.createElement('span');
+        timelineLabel.className = 'timeline-label';
+        timelineLabel.textContent = `Rev ${snapshot.revision} / ${snapshot.revision}`;
+        liveLockBtn = document.createElement('button');
+        liveLockBtn.type = 'button';
+        liveLockBtn.id = 'live-lock';
+        liveLockBtn.setAttribute('aria-pressed', 'true');
+        liveLockBtn.textContent = 'Live';
+        bar.append(scrubber, timelineLabel, liveLockBtn);
+        const hintEl = document.getElementById('viewport-hint');
+        if (hintEl && hintEl.parentElement === stage) stage.insertBefore(bar, hintEl);
+        else stage.append(bar);
     }
     const execNote = document.getElementById('execution-note');
     if (execNote) {
         execNote.textContent = 'Connected to live MCP viewport. Camera is preserved across modeling edits.';
     }
+
+    function updateTimelineUI() {
+        if (!scrubber || !timelineLabel || !liveLockBtn) return;
+        liveLockBtn.setAttribute('aria-pressed', String(liveLocked));
+        if (!revisionsList.length) {
+            scrubber.min = '0';
+            scrubber.max = '0';
+            scrubber.value = '0';
+            timelineLabel.textContent = `Rev ${snapshot.revision} / ${snapshot.revision}`;
+            return;
+        }
+        const maxIdx = revisionsList.length - 1;
+        scrubber.min = '0';
+        scrubber.max = String(maxIdx);
+        let idx = maxIdx;
+        if (!liveLocked && viewedSeq !== null) {
+            const found = revisionsList.findIndex(r => r.seq === viewedSeq);
+            if (found >= 0) idx = found;
+        }
+        scrubber.value = String(idx);
+        const currentEntry = revisionsList[idx];
+        const latestEntry = revisionsList[maxIdx];
+        timelineLabel.textContent = `Rev ${currentEntry.revision} / ${latestEntry.revision}`;
+    }
+
+    async function refreshRevisions() {
+        try {
+            const resp = await fetch('/revisions.json', { cache: 'no-store' });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (Array.isArray(data.revisions)) {
+                revisionsList = data.revisions;
+                if (liveLocked && data.current_seq != null) viewedSeq = data.current_seq;
+                updateTimelineUI();
+            }
+        } catch (_) {}
+    }
+
+    async function loadHistoricalSeq(seq) {
+        const reqId = ++scrubRequestId;
+        try {
+            const resp = await fetch(`/snapshot/${encodeURIComponent(seq)}.json`, { cache: 'no-store' });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            if (reqId !== scrubRequestId || liveLocked) return;
+            viewedSeq = seq;
+            window.meshViewer.loadSnapshot(data, { preserveCamera: true });
+            updateLivePill('history');
+            updateTimelineUI();
+        } catch (_) {
+            if (reqId === scrubRequestId) updateLivePill('reconnecting');
+        }
+    }
+
     let lastAppliedSeq = -1;
     let fetchInFlight = false;
     let pendingReload = false;
@@ -929,7 +1635,10 @@ if (window.__MESH_LIVE_MODE__) {
                 const resp = await fetch('/snapshot.json', { cache: 'no-store' });
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 const data = await resp.json();
+                if (!liveLocked) return;
                 window.meshViewer.loadSnapshot(data, { preserveCamera: true });
+                updateLivePill('live');
+                updateTimelineUI();
             } while (pendingReload);
         } catch (_) {
             updateLivePill('reconnecting');
@@ -937,21 +1646,59 @@ if (window.__MESH_LIVE_MODE__) {
             fetchInFlight = false;
         }
     }
+
+    if (scrubber) {
+        scrubber.addEventListener('input', () => {
+            if (!revisionsList.length) return;
+            const idx = Math.max(0, Math.min(revisionsList.length - 1, Number(scrubber.value) || 0));
+            const entry = revisionsList[idx];
+            if (!entry) return;
+            liveLocked = false;
+            viewedSeq = entry.seq;
+            updateTimelineUI();
+            updateLivePill('history');
+            loadHistoricalSeq(entry.seq);
+        });
+    }
+    if (liveLockBtn) {
+        liveLockBtn.addEventListener('click', () => {
+            liveLocked = true;
+            scrubRequestId++;
+            if (revisionsList.length) viewedSeq = revisionsList[revisionsList.length - 1].seq;
+            updateTimelineUI();
+            updateLivePill('live');
+            refreshLiveSnapshot();
+            refreshRevisions();
+        });
+    }
+
+    refreshRevisions();
+
     const events = new EventSource('/events');
-    events.addEventListener('open', () => updateLivePill('live'));
+    events.addEventListener('open', () => updateLivePill(liveLocked ? 'live' : 'history'));
     events.addEventListener('error', () => updateLivePill('reconnecting'));
     events.addEventListener('revision', event => {
-        updateLivePill('live');
+        updateLivePill(liveLocked ? 'live' : 'history');
+        refreshRevisions();
         try {
             const payload = JSON.parse(event.data);
+            const curLods = Array.isArray(snapshot.lods) ? snapshot.lods.length : 0;
+            const curColliders = Array.isArray(snapshot.colliders) ? snapshot.colliders.length : 0;
+            const curMaterials = snapshot.viewer?.material_properties ? Object.keys(snapshot.viewer.material_properties).length : 0;
             const alreadyMatched = lastAppliedSeq === -1
                 && String(payload.revision) === String(snapshot.revision)
                 && payload.vertices === positions.length
-                && payload.faces === snapshot.faces.length;
+                && payload.faces === (snapshot.faces || []).length
+                && (payload.lod_count == null || payload.lod_count === curLods)
+                && (payload.collider_count == null || payload.collider_count === curColliders)
+                && (payload.material_count == null || payload.material_count === curMaterials);
             lastAppliedSeq = payload.seq;
-            if (!alreadyMatched) refreshLiveSnapshot();
+            if (liveLocked) {
+                viewedSeq = payload.seq;
+                if (!alreadyMatched) refreshLiveSnapshot();
+            }
         } catch (_) {
-            refreshLiveSnapshot();
+            if (liveLocked) refreshLiveSnapshot();
         }
     });
 }

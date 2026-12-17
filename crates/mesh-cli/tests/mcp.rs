@@ -2810,3 +2810,390 @@ fn mcp_phase10_game_asset_pipeline_pbr_uv_lods_collision_deform_and_glb_bundle()
 
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase11_live_studio_pbr_lods_colliders_roles_and_revision_scrubber() {
+    use std::time::Duration;
+
+    let mut client = McpClient::spawn_with_args(&["mcp", "--reference", "--live-port", "0"]);
+
+    // 1. Initialize handshake and extract the live http://127.0.0.1:<port>/ URL.
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase11-live-studio", "version": "0.1.0" }
+        }),
+    );
+    let live_url = init["result"]["serverInfo"]["live_url"]
+        .as_str()
+        .expect("serverInfo.live_url")
+        .to_owned();
+    assert!(
+        live_url.starts_with("http://127.0.0.1:") && live_url.ends_with('/'),
+        "unexpected live_url: {live_url}"
+    );
+    client.send_notification("notifications/initialized", json!({}));
+
+    let addr = live_url
+        .strip_prefix("http://")
+        .and_then(|s| s.strip_suffix('/'))
+        .expect("host:port in live_url")
+        .to_owned();
+
+    // 2. Fetch / HTML and verify live-mode flag + Studio DOM controls.
+    let (status_line, headers, body) = http_get(&addr, "/");
+    assert!(
+        status_line.starts_with("HTTP/1.1 200 OK"),
+        "GET / status: {status_line}"
+    );
+    assert!(
+        headers.to_ascii_lowercase().contains("text/html"),
+        "GET / headers: {headers}"
+    );
+    for needle in [
+        "window.__MESH_LIVE_MODE__ = true",
+        "clip-axis",
+        "clip-slider",
+        "lod-select",
+        "colliders-toggle",
+        "revision-scrubber",
+        "live-lock",
+    ] {
+        assert!(
+            body.contains(needle),
+            "live studio HTML missing expected token '{needle}'"
+        );
+    }
+
+    // 3. Author a multi-material, UV-unwrapped game asset with LODs & collision hull over MCP stdio.
+    client.call_tool_json(
+        "sketch_extrude",
+        json!({
+            "outer": {
+                "kind": "rounded_rectangle",
+                "size": [1.2, 0.8],
+                "radius": 0.08,
+                "segments": 4
+            },
+            "height": 0.7,
+            "output_prefix": "crate"
+        }),
+    );
+
+    client.call_tool_json(
+        "bevel_edges",
+        json!({
+            "target": "$crate.edges.top_outer",
+            "width": 0.04,
+            "segments": 1
+        }),
+    );
+
+    client.call_tool_json(
+        "assign_material",
+        json!({
+            "name": "armor_steel",
+            "target": "all",
+            "base_color": [0.22, 0.26, 0.30, 1.0],
+            "metallic": 0.85,
+            "roughness": 0.35
+        }),
+    );
+
+    let top_sel = client.call_tool_json(
+        "select_geometry",
+        json!({
+            "name": "top_faces",
+            "normal": [0.0, 0.0, 1.0],
+            "min_dot": 0.9
+        }),
+    );
+    assert!(
+        top_sel["matched_count"].as_u64().unwrap_or(0) >= 1,
+        "expected at least 1 top face match: {top_sel}"
+    );
+
+    client.call_tool_json(
+        "assign_material",
+        json!({
+            "name": "beacon_trim",
+            "target": "$top_faces",
+            "base_color": [0.10, 0.75, 0.95, 1.0],
+            "emissive": [0.15, 0.75, 1.0]
+        }),
+    );
+
+    client.call_tool_json("unwrap_and_pack_uvs", json!({ "mode": "smart" }));
+
+    client.call_tool_json("generate_lods", json!({ "ratios": [0.6, 0.35] }));
+
+    client.call_tool_json(
+        "build_collision_hull",
+        json!({
+            "mode": "convex_hull",
+            "name_prefix": "crate"
+        }),
+    );
+
+    // 4. Fetch /snapshot.json and verify bounds, PBR materials, face_roles/roles, LODs, and colliders.
+    let (snap_status, snap_headers, snap_body) = http_get(&addr, "/snapshot.json");
+    assert!(
+        snap_status.starts_with("HTTP/1.1 200 OK"),
+        "GET /snapshot.json status: {snap_status}"
+    );
+    assert!(
+        snap_headers
+            .to_ascii_lowercase()
+            .contains("application/json"),
+        "GET /snapshot.json headers: {snap_headers}"
+    );
+    let snapshot: Value = serde_json::from_str(&snap_body).expect("valid snapshot JSON");
+
+    let bounds_size = snapshot["bounds"]["size"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected bounds.size array: {}", snapshot["bounds"]));
+    assert_eq!(
+        bounds_size.len(),
+        3,
+        "expected 3D bounds.size: {bounds_size:?}"
+    );
+    for (axis, expected) in [1.2_f64, 0.8, 0.7].into_iter().enumerate() {
+        let actual = bounds_size[axis]
+            .as_f64()
+            .unwrap_or_else(|| panic!("non-numeric bounds.size[{axis}]: {bounds_size:?}"));
+        assert!(
+            (actual - expected).abs() <= 0.02,
+            "bounds.size[{axis}] expected {expected} ± 0.02, got {actual} (bounds={})",
+            snapshot["bounds"]
+        );
+    }
+
+    let mat_props = snapshot["viewer"]["material_properties"]
+        .as_object()
+        .unwrap_or_else(|| {
+            panic!(
+                "expected viewer.material_properties object: {}",
+                snapshot["viewer"]
+            )
+        });
+    let mat0 = mat_props
+        .get("0")
+        .unwrap_or_else(|| panic!("missing material slot \"0\": {mat_props:?}"));
+    assert_eq!(
+        mat0["name"].as_str(),
+        Some("armor_steel"),
+        "expected slot \"0\" to be armor_steel: {mat0}"
+    );
+    let mat1 = mat_props
+        .get("1")
+        .unwrap_or_else(|| panic!("missing material slot \"1\": {mat_props:?}"));
+    assert_eq!(
+        mat1["name"].as_str(),
+        Some("beacon_trim"),
+        "expected slot \"1\" to be beacon_trim: {mat1}"
+    );
+    let emissive = mat1["emissive_factor"]
+        .as_array()
+        .unwrap_or_else(|| panic!("missing emissive_factor on beacon_trim: {mat1}"));
+    assert_eq!(
+        emissive.len(),
+        3,
+        "expected RGB emissive_factor on beacon_trim: {emissive:?}"
+    );
+    assert!(
+        emissive.iter().any(|v| v.as_f64().unwrap_or(0.0) > 0.0),
+        "expected non-zero emissive_factor on beacon_trim: {emissive:?}"
+    );
+
+    let face_roles = snapshot["face_roles"]
+        .as_object()
+        .unwrap_or_else(|| panic!("expected face_roles object in snapshot: {snapshot}"));
+    assert!(
+        !face_roles.is_empty(),
+        "expected non-empty face_roles object in snapshot"
+    );
+    let roles = snapshot["roles"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected roles array in snapshot: {snapshot}"));
+    assert!(
+        roles
+            .iter()
+            .any(|r| r["name"].as_str() == Some("$top_faces")),
+        "expected roles to include \"$top_faces\"; got {roles:?}"
+    );
+
+    let lods = snapshot["lods"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected lods array in snapshot: {snapshot}"));
+    assert_eq!(
+        lods.len(),
+        2,
+        "expected 2 LOD entries in snapshot: {lods:?}"
+    );
+    assert_eq!(
+        lods[0]["level"].as_u64(),
+        Some(1),
+        "expected lods[0].level == 1: {}",
+        lods[0]
+    );
+    assert_eq!(
+        lods[1]["level"].as_u64(),
+        Some(2),
+        "expected lods[1].level == 2: {}",
+        lods[1]
+    );
+    for (idx, lod) in lods.iter().enumerate() {
+        assert!(
+            !lod["positions"]
+                .as_array()
+                .unwrap_or_else(|| panic!("expected lods[{idx}].positions array: {lod}"))
+                .is_empty(),
+            "expected non-empty positions on lods[{idx}]: {lod}"
+        );
+        assert!(
+            !lod["triangles"]
+                .as_array()
+                .unwrap_or_else(|| panic!("expected lods[{idx}].triangles array: {lod}"))
+                .is_empty(),
+            "expected non-empty triangles on lods[{idx}]: {lod}"
+        );
+    }
+    let lod1_tris = lods[0]["actual_triangles"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("missing actual_triangles on lods[0]: {}", lods[0]));
+    let lod2_tris = lods[1]["actual_triangles"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("missing actual_triangles on lods[1]: {}", lods[1]));
+    assert!(
+        lod2_tris > 0 && lod2_tris < lod1_tris,
+        "expected strictly decreasing LOD actual_triangles (0 < lod2={lod2_tris} < lod1={lod1_tris})"
+    );
+
+    let colliders = snapshot["colliders"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected colliders array in snapshot: {snapshot}"));
+    assert_eq!(
+        colliders.len(),
+        1,
+        "expected 1 collider entry in snapshot: {colliders:?}"
+    );
+    assert_eq!(
+        colliders[0]["name"].as_str(),
+        Some("UCX_crate_0"),
+        "expected collider name UCX_crate_0: {}",
+        colliders[0]
+    );
+    assert!(
+        !colliders[0]["positions"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected collider positions array: {}", colliders[0]))
+            .is_empty(),
+        "expected non-empty collider positions: {}",
+        colliders[0]
+    );
+    assert!(
+        !colliders[0]["edges"]
+            .as_array()
+            .unwrap_or_else(|| panic!("expected collider edges array: {}", colliders[0]))
+            .is_empty(),
+        "expected non-empty collider edges: {}",
+        colliders[0]
+    );
+
+    // 5. Fetch /revisions.json and verify history metadata.
+    let (rev_status, rev_headers, rev_body) = http_get(&addr, "/revisions.json");
+    assert!(
+        rev_status.starts_with("HTTP/1.1 200 OK"),
+        "GET /revisions.json status: {rev_status}"
+    );
+    assert!(
+        rev_headers
+            .to_ascii_lowercase()
+            .contains("application/json"),
+        "GET /revisions.json headers: {rev_headers}"
+    );
+    let revisions_json: Value = serde_json::from_str(&rev_body).expect("valid revisions JSON");
+    let current_seq = revisions_json["current_seq"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("missing current_seq in /revisions.json: {revisions_json}"));
+    let revisions = revisions_json["revisions"]
+        .as_array()
+        .unwrap_or_else(|| panic!("missing revisions array in /revisions.json: {revisions_json}"));
+    assert!(
+        revisions.len() >= 5,
+        "expected revisions.len() >= 5, got {}: {revisions_json}",
+        revisions.len()
+    );
+    assert!(
+        current_seq >= 4,
+        "expected current_seq >= 4, got {current_seq}: {revisions_json}"
+    );
+
+    // 6. Scrub back to the first non-empty revision (before LODs / colliders) and verify 404 on missing seq.
+    let first_nonempty = revisions
+        .iter()
+        .find(|entry| {
+            entry["vertices"].as_u64().unwrap_or(0) > 0 && entry["faces"].as_u64().unwrap_or(0) > 0
+        })
+        .unwrap_or_else(|| panic!("expected non-empty revision entry: {revisions_json}"));
+    let first_nonempty_seq = first_nonempty["seq"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("missing seq on revision entry: {first_nonempty}"));
+    assert!(
+        first_nonempty_seq < current_seq,
+        "expected first non-empty seq ({first_nonempty_seq}) < current_seq ({current_seq})"
+    );
+    assert_eq!(
+        first_nonempty["lod_count"].as_u64(),
+        Some(0),
+        "expected lod_count == 0 at first non-empty revision: {first_nonempty}"
+    );
+
+    let (hist_status, hist_headers, hist_body) =
+        http_get(&addr, &format!("/snapshot/{first_nonempty_seq}.json"));
+    assert!(
+        hist_status.starts_with("HTTP/1.1 200 OK"),
+        "GET /snapshot/{first_nonempty_seq}.json status: {hist_status}"
+    );
+    assert!(
+        hist_headers
+            .to_ascii_lowercase()
+            .contains("application/json"),
+        "GET /snapshot/{first_nonempty_seq}.json headers: {hist_headers}"
+    );
+    let hist_snapshot: Value =
+        serde_json::from_str(&hist_body).expect("valid historical snapshot JSON");
+    assert!(
+        !hist_snapshot["positions"]
+            .as_array()
+            .unwrap_or_else(|| panic!("missing positions in historical snapshot: {hist_snapshot}"))
+            .is_empty(),
+        "expected non-empty positions in historical snapshot"
+    );
+    let hist_lods = hist_snapshot["lods"].as_array().map_or(0, Vec::len);
+    assert_eq!(
+        hist_lods, 0,
+        "expected 0 LODs at earlier revision seq={first_nonempty_seq}: {}",
+        hist_snapshot["lods"]
+    );
+
+    let (missing_status, _, _) = http_get(&addr, "/snapshot/999999.json");
+    assert!(
+        missing_status.starts_with("HTTP/1.1 404"),
+        "expected 404 for /snapshot/999999.json, got: {missing_status}"
+    );
+
+    // 7. Close MCP stdin and verify clean exit + startup banner on stderr.
+    let (exit_status, stderr_text) = client.close_and_wait(Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    assert!(
+        stderr_text.contains(&format!("mold mcp live viewport listening on {live_url}")),
+        "expected startup message on stderr, got: {stderr_text}"
+    );
+}

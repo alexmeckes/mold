@@ -1,0 +1,1593 @@
+//! Ergonomic fluent [`Model`] builder for procedural CAD and game-asset pipelines.
+
+use crate::{
+    engine::{EngineAsset, PbrMaterial, build_engine_asset, export_glb_bundle, mesh_to_obj_string},
+    error::{MoldError, Result},
+};
+use mesh_document::{
+    Command, Document, EntityKind, ExecutionFailure, Executor, SelectionOperation,
+    program::{Source, Target},
+};
+use mesh_model::{
+    BooleanKind, FaceId, FaceShading, Operation, OperationPlan, PolyFace, PolyMesh, Primitive,
+    Profile, ProfileHole as NamedHole, ProfileShape, RegionAttributePolicy, VertexId,
+    boolean::CutSide,
+    collision::{AutoCollisionMode, fit_collision},
+    deform::Deformation,
+    game::{
+        Edit as GameEdit, GameOperation, SmartUvOptions, SmartUvReport,
+        derived::{
+            LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
+        },
+        export::{Material, Options as ExportOptions},
+        uv::{inspect_smart_uv_report, smart_unwrap_and_pack},
+    },
+};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
+
+const IDENTITY_F32: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+const MAX_TRIANGULATE_FACES_BATCH: usize = 256;
+
+/// Pure-CPU reference executor that consumes the already-validated reference output from planning.
+struct ReferenceExecutor;
+
+impl Executor for ReferenceExecutor {
+    fn backend_name(&self) -> &str {
+        "mold-reference"
+    }
+
+    fn execute(&mut self, plan: &OperationPlan) -> std::result::Result<PolyMesh, String> {
+        self.execute_detailed(plan).map_err(|e| e.to_string())
+    }
+
+    fn execute_detailed(
+        &mut self,
+        plan: &OperationPlan,
+    ) -> std::result::Result<PolyMesh, ExecutionFailure> {
+        mesh_model::evaluate_reference(plan).map_err(ExecutionFailure::Model)
+    }
+
+    fn accepts_reference_output(&self) -> bool {
+        true
+    }
+
+    fn execute_planned(
+        &mut self,
+        plan: &OperationPlan,
+        reference_output: Option<PolyMesh>,
+    ) -> std::result::Result<PolyMesh, ExecutionFailure> {
+        match reference_output {
+            Some(mesh) => Ok(mesh),
+            None => self.execute_detailed(plan),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct ModelLod {
+    level: usize,
+    mesh: PolyMesh,
+    max_distance_error: f32,
+    max_normal_error_deg: f32,
+}
+
+#[derive(Clone, Debug)]
+struct ModelCollider {
+    name: String,
+    kind: String,
+    mesh: PolyMesh,
+}
+
+/// High-level fluent modeling document combining Mold's validated polygon kernel,
+/// atomic undo/redo history, PBR material slots, smart UV unwrapping, QEM LOD chains,
+/// physics collision fitting, and direct GPU-ready [`EngineAsset`] export.
+pub struct Model {
+    document: Document,
+    next_request: u64,
+    materials: BTreeMap<u32, Material>,
+    material_names: BTreeMap<String, u32>,
+    lods: Vec<ModelLod>,
+    colliders: Vec<ModelCollider>,
+    last_uv_report: Option<SmartUvReport>,
+    last_containment: Option<f32>,
+}
+
+impl Default for Model {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Model {
+    /// Create an empty validated model with no vertices or faces.
+    pub fn new() -> Self {
+        let document = Document::new(PolyMesh::default())
+            .expect("empty PolyMesh document construction cannot fail");
+        Self {
+            document,
+            next_request: 0,
+            materials: BTreeMap::new(),
+            material_names: BTreeMap::new(),
+            lods: Vec::new(),
+            colliders: Vec::new(),
+            last_uv_report: None,
+            last_containment: None,
+        }
+    }
+
+    /// Construct a centered axis-aligned box with dimensions `[sx, sy, sz]`.
+    pub fn box_solid(size: [f32; 3]) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation("box_solid", Operation::Primitive(Primitive::Box { size }))?;
+        Ok(model)
+    }
+
+    /// Construct a centered Z-aligned cylinder.
+    pub fn cylinder(radius: f32, height: f32, segments: u32) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation(
+            "cylinder",
+            Operation::Primitive(Primitive::Cylinder {
+                radius,
+                height,
+                segments,
+            }),
+        )?;
+        Ok(model)
+    }
+
+    /// Construct a centered UV sphere.
+    pub fn sphere(radius: f32, segments: u32, rings: u32) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation(
+            "sphere",
+            Operation::Primitive(Primitive::Sphere {
+                radius,
+                segments,
+                rings,
+            }),
+        )?;
+        Ok(model)
+    }
+
+    /// Construct a centered Z-aligned capsule with hemispherical end caps.
+    pub fn capsule(radius: f32, cylinder_height: f32, segments: u32, rings: u32) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation(
+            "capsule",
+            Operation::Primitive(Primitive::Capsule {
+                radius,
+                cylinder_height,
+                segments,
+                hemisphere_rings: rings,
+            }),
+        )?;
+        Ok(model)
+    }
+
+    /// Construct a centered torus lying in the XY plane.
+    pub fn torus(
+        major_radius: f32,
+        minor_radius: f32,
+        major_segments: u32,
+        minor_segments: u32,
+    ) -> Result<Self> {
+        let mut model = Self::new();
+        model.commit_operation(
+            "torus",
+            Operation::Primitive(Primitive::Torus {
+                major_radius,
+                minor_radius,
+                segments: major_segments,
+                minor_segments,
+            }),
+        )?;
+        Ok(model)
+    }
+
+    /// Build a 2D planar profile (`outer` with optional `holes`) on `z = 0` and extrude it
+    /// along `+Z` by `height` into a watertight 3D solid in one atomic transaction.
+    pub fn sketch_extrude(outer: ProfileShape, holes: Vec<NamedHole>, height: f32) -> Result<Self> {
+        if !height.is_finite() || height <= 0.0 {
+            return Err(MoldError::InvalidArgument(
+                "sketch_extrude height must be finite and positive".into(),
+            ));
+        }
+        let mut model = Self::new();
+        let profile = Profile { outer, holes };
+        let commands = vec![
+            Command::Operation {
+                operation: Operation::AppendProfile { profile },
+                output_prefix: Some("_sketch_profile".into()),
+            },
+            Command::ApplyToSelection {
+                name: "$_sketch_profile.faces".into(),
+                operation: SelectionOperation::ExtrudeProfile { height },
+                output_prefix: None,
+            },
+        ];
+        model.commit_commands("sketch_extrude", commands)?;
+        Ok(model)
+    }
+
+    /// Revolve an ordered 2D `[radius, z]` contour around the `+Z` axis by `angle_deg` degrees
+    /// into a solid of revolution in one atomic transaction.
+    pub fn revolve(profile: &[[f32; 2]], segments: u32, angle_deg: f32) -> Result<Self> {
+        let mut pts = profile.to_vec();
+        if pts.len() >= 4 && pts.first() == pts.last() {
+            pts.pop();
+        }
+        if !(3..=64).contains(&pts.len()) {
+            return Err(MoldError::InvalidArgument(format!(
+                "revolve requires 3..=64 contour points (got {})",
+                pts.len()
+            )));
+        }
+        let mut has_positive_radius = false;
+        for (idx, p) in pts.iter().enumerate() {
+            if !p[0].is_finite() || !p[1].is_finite() {
+                return Err(MoldError::InvalidArgument(format!(
+                    "revolve profile[{idx}] must be finite"
+                )));
+            }
+            if p[0] < 0.0 {
+                return Err(MoldError::InvalidArgument(format!(
+                    "revolve profile[{idx}] radius must be >= 0.0 (got {})",
+                    p[0]
+                )));
+            }
+            if p[0] > 0.0 {
+                has_positive_radius = true;
+            }
+        }
+        if !has_positive_radius {
+            return Err(MoldError::InvalidArgument(
+                "revolve requires at least one contour point with radius > 0.0".into(),
+            ));
+        }
+        if !(3..=64).contains(&segments) {
+            return Err(MoldError::InvalidArgument(
+                "revolve segments must be in 3..=64".into(),
+            ));
+        }
+        if !angle_deg.is_finite()
+            || angle_deg <= 0.0
+            || angle_deg > 360.0
+            || angle_deg / (segments as f32) >= 180.0
+        {
+            return Err(MoldError::InvalidArgument(
+                "revolve angle_deg must be in (0, 360] with angular step < 180 degrees".into(),
+            ));
+        }
+
+        let mut model = Self::new();
+        let profile_ref = "$_revolve_profile.faces".to_owned();
+        let xy_to_xz: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]];
+        let commands = vec![
+            Command::Operation {
+                operation: Operation::AppendProfile {
+                    profile: Profile {
+                        outer: ProfileShape::Polygon { points: pts },
+                        holes: Vec::new(),
+                    },
+                },
+                output_prefix: Some("_revolve_profile".into()),
+            },
+            Command::ApplyToTarget {
+                target: Target {
+                    source: Source::Vertices {
+                        target: Box::new(Target {
+                            source: Source::Named {
+                                name: profile_ref.clone(),
+                            },
+                            entity_kind: EntityKind::Face,
+                            min_count: 1,
+                            max_count: 1,
+                        }),
+                    },
+                    entity_kind: EntityKind::Vertex,
+                    min_count: 3,
+                    max_count: 64,
+                },
+                operation: SelectionOperation::Transform {
+                    matrix: xy_to_xz,
+                    offset: [0.0, 0.0, 0.0],
+                },
+                output_prefix: None,
+            },
+            Command::ApplyToSelection {
+                name: profile_ref,
+                operation: SelectionOperation::Revolve {
+                    axis_origin: [0.0, 0.0, 0.0],
+                    axis_direction: [0.0, 0.0, 1.0],
+                    angle_degrees: angle_deg,
+                    segments,
+                },
+                output_prefix: None,
+            },
+        ];
+        model.commit_commands("revolve", commands)?;
+        Ok(model)
+    }
+
+    /// Restore a validated [`Model`] from a `GEOMBIN1` binary checkpoint (v1 or v2).
+    pub fn from_binary(bytes: &[u8]) -> Result<Self> {
+        let document = Document::from_binary(bytes)?;
+        Ok(Self {
+            document,
+            next_request: 0,
+            materials: BTreeMap::new(),
+            material_names: BTreeMap::new(),
+            lods: Vec::new(),
+            colliders: Vec::new(),
+            last_uv_report: None,
+            last_containment: None,
+        })
+    }
+
+    /// Translate all vertices of the model by `offset`.
+    pub fn translate(mut self, offset: [f32; 3]) -> Result<Self> {
+        if offset.iter().any(|v| !v.is_finite()) {
+            return Err(MoldError::InvalidArgument(
+                "translate offset must be finite".into(),
+            ));
+        }
+        let vertices = self.all_vertices("translate")?;
+        self.commit_operation(
+            "translate",
+            Operation::Transform {
+                vertices,
+                matrix: IDENTITY_F32,
+                offset,
+            },
+        )?;
+        Ok(self)
+    }
+
+    /// Rotate all vertices around the world origin by XYZ Euler angles `[rx, ry, rz]` in degrees
+    /// (intrinsic/extrinsic composition `Rz * Ry * Rx`).
+    pub fn rotate_xyz_deg(mut self, angles_deg: [f32; 3]) -> Result<Self> {
+        if angles_deg.iter().any(|v| !v.is_finite()) {
+            return Err(MoldError::InvalidArgument(
+                "rotate_xyz_deg angles must be finite".into(),
+            ));
+        }
+        let vertices = self.all_vertices("rotate_xyz_deg")?;
+        let rot = euler_xyz_matrix_f64(angles_deg.map(f64::from));
+        let matrix = to_f32_mat3(rot)?;
+        self.commit_operation(
+            "rotate_xyz_deg",
+            Operation::Transform {
+                vertices,
+                matrix,
+                offset: [0.0, 0.0, 0.0],
+            },
+        )?;
+        Ok(self)
+    }
+
+    /// Scale all vertices about the world origin by positive finite factors `[sx, sy, sz]`.
+    pub fn scale(mut self, factors: [f32; 3]) -> Result<Self> {
+        if factors.iter().any(|v| !v.is_finite() || *v <= 0.0) {
+            return Err(MoldError::InvalidArgument(
+                "scale factors must be finite and positive".into(),
+            ));
+        }
+        let vertices = self.all_vertices("scale")?;
+        let matrix = [
+            [factors[0], 0.0, 0.0],
+            [0.0, factors[1], 0.0],
+            [0.0, 0.0, factors[2]],
+        ];
+        self.commit_operation(
+            "scale",
+            Operation::Transform {
+                vertices,
+                matrix,
+                offset: [0.0, 0.0, 0.0],
+            },
+        )?;
+        Ok(self)
+    }
+
+    /// Apply exact 45-degree planar cap chamfers of `width` to top (`+Z`) and bottom (`-Z`)
+    /// horizontal outer cap faces.
+    ///
+    /// Uses [`RegionAttributePolicy::GeneratedChartsOuterOnly`] when a cap contains holes so
+    /// interior holes remain untouched at their authored positions and diameters, and
+    /// [`RegionAttributePolicy::GeneratedCharts`] on unholed caps.
+    pub fn chamfer_outer_caps(mut self, width: f32) -> Result<Self> {
+        if !width.is_finite() || width <= 0.0 {
+            return Err(MoldError::InvalidArgument(
+                "chamfer_outer_caps width must be finite and positive".into(),
+            ));
+        }
+        let source = self.mesh();
+        if source.faces.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "chamfer_outer_caps requires a non-empty mesh".into(),
+            ));
+        }
+
+        let top = mesh_model::select_faces_by_normal(source, [0.0, 0.0, 1.0], 0.999)?;
+        let bottom = mesh_model::select_faces_by_normal(source, [0.0, 0.0, -1.0], 0.999)?;
+        let mut candidate_set = BTreeSet::new();
+        for fid in top.into_iter().chain(bottom) {
+            if let Some(face) = source.faces.get(&fid)
+                && face.quad_diagonal.is_none()
+                && face_outer_ring(face).len() >= 3
+            {
+                candidate_set.insert(fid);
+            }
+        }
+        if candidate_set.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "chamfer_outer_caps found no horizontal planar cap faces".into(),
+            ));
+        }
+
+        let mut candidate_faces: Vec<FaceId> = candidate_set.into_iter().collect();
+        candidate_faces.sort_by(|a, b| {
+            let fa = &source.faces[a];
+            let fb = &source.faces[b];
+            let holes_a = !fa.hole_starts.is_empty();
+            let holes_b = !fb.hole_starts.is_empty();
+            let len_a = face_outer_ring(fa).len();
+            let len_b = face_outer_ring(fb).len();
+            let area_a = face_area_and_normal_f64(source, *a).map_or(0.0, |(area, _)| area);
+            let area_b = face_area_and_normal_f64(source, *b).map_or(0.0, |(area, _)| area);
+            holes_b
+                .cmp(&holes_a)
+                .then_with(|| len_b.cmp(&len_a))
+                .then_with(|| area_b.total_cmp(&area_a))
+                .then_with(|| a.cmp(b))
+        });
+
+        let mut working = source.clone();
+        let mut used_outer_verts = BTreeSet::<VertexId>::new();
+        let mut commands = Vec::<Command>::new();
+
+        for fid in candidate_faces {
+            let Some(face) = working.faces.get(&fid) else {
+                continue;
+            };
+            if face.quad_diagonal.is_some() {
+                continue;
+            }
+            let has_holes = !face.hole_starts.is_empty();
+            let outer_verts = face_outer_ring(face).to_vec();
+            if outer_verts.len() < 3 || outer_verts.iter().any(|v| used_outer_verts.contains(v)) {
+                continue;
+            }
+            let Ok((_, n_face)) = face_area_and_normal_f64(&working, fid) else {
+                continue;
+            };
+
+            let adj_map = build_edge_face_incidence(&working)?;
+            let mut adjacent_walls: Vec<(FaceId, [f64; 3])> = Vec::new();
+            let mut seen_walls = BTreeSet::new();
+            let mut walls_convex = true;
+            for i in 0..outer_verts.len() {
+                let a = outer_verts[i];
+                let b = outer_verts[(i + 1) % outer_verts.len()];
+                let Some(adj) = adj_map.get(&edge_key([a, b])) else {
+                    walls_convex = false;
+                    break;
+                };
+                if adj.len() != 2 {
+                    walls_convex = false;
+                    break;
+                }
+                let other_fid = if adj[0] == fid { adj[1] } else { adj[0] };
+                let Ok((_, n_other)) = face_area_and_normal_f64(&working, other_fid) else {
+                    walls_convex = false;
+                    break;
+                };
+                let Some(outward) = outer_edge_outward(&working, a, b, n_face) else {
+                    walls_convex = false;
+                    break;
+                };
+                if dot_f64(n_other, outward) <= 0.0 {
+                    walls_convex = false;
+                    break;
+                }
+                if seen_walls.insert(other_fid) {
+                    adjacent_walls.push((other_fid, n_other));
+                }
+            }
+            if !walls_convex {
+                continue;
+            }
+
+            let Some(bbox_before) = mesh_aabb_f64(&working) else {
+                continue;
+            };
+
+            let policy = if has_holes {
+                RegionAttributePolicy::GeneratedChartsOuterOnly
+            } else {
+                RegionAttributePolicy::GeneratedCharts
+            };
+            let mut inset_candidates = vec![Operation::InsetRegion {
+                faces: vec![fid],
+                distance: width,
+                attribute_policy: policy,
+            }];
+            if !has_holes {
+                inset_candidates.push(Operation::Inset {
+                    face: fid,
+                    distance: width,
+                });
+            }
+
+            let mut step_a = None;
+            for op in inset_candidates {
+                if let Ok((_, next_mesh)) = mesh_model::plan_and_evaluate(&working, &op) {
+                    step_a = Some((op, next_mesh));
+                    break;
+                }
+            }
+            let Some((inset_op, after_inset)) = step_a else {
+                continue;
+            };
+
+            let offset = to_f32_vec3(
+                [
+                    -n_face[0] * f64::from(width),
+                    -n_face[1] * f64::from(width),
+                    -n_face[2] * f64::from(width),
+                ],
+                "planar cap chamfer offset",
+            )?;
+            let transform_op = Operation::Transform {
+                vertices: outer_verts.clone(),
+                matrix: IDENTITY_F32,
+                offset,
+            };
+            let Ok((_, after_transform)) =
+                mesh_model::plan_and_evaluate(&after_inset, &transform_op)
+            else {
+                continue;
+            };
+
+            let Some(bbox_after) = mesh_aabb_f64(&after_transform) else {
+                continue;
+            };
+            let bbox_preserved = (0..3).all(|k| {
+                bbox_after.0[k] >= bbox_before.0[k] - 1e-4
+                    && bbox_after.1[k] <= bbox_before.1[k] + 1e-4
+            });
+            if !bbox_preserved {
+                continue;
+            }
+            let walls_preserved = adjacent_walls.iter().all(|&(wfid, old_n)| {
+                face_area_and_normal_f64(&after_transform, wfid)
+                    .is_ok_and(|(_, new_n)| dot_f64(old_n, new_n) > 0.99)
+            });
+            if !walls_preserved {
+                continue;
+            }
+
+            working = after_transform;
+            used_outer_verts.extend(outer_verts);
+            commands.push(Command::Operation {
+                operation: inset_op,
+                output_prefix: None,
+            });
+            commands.push(Command::Operation {
+                operation: transform_op,
+                output_prefix: None,
+            });
+        }
+
+        if commands.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "chamfer_outer_caps could not chamfer any horizontal outer cap at the given width"
+                    .into(),
+            ));
+        }
+
+        self.commit_commands("chamfer_outer_caps", commands)?;
+        Ok(self)
+    }
+
+    /// Execute an exact rational solid Boolean (`Union`, `Difference`, or `Intersection`)
+    /// against `operand`.
+    ///
+    /// Automatically triangulates declared quad faces (`quad_diagonal.is_some()`) on both
+    /// `self` and `operand` in batches of 256 prior to `BooleanSolid`.
+    pub fn boolean(mut self, kind: BooleanKind, operand: &Model) -> Result<Self> {
+        if self.mesh().faces.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "boolean requires a non-empty target mesh".into(),
+            ));
+        }
+        if operand.mesh().faces.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "boolean requires a non-empty operand mesh".into(),
+            ));
+        }
+
+        let mut operand_mesh = operand.mesh().clone();
+        let operand_quads: Vec<FaceId> = operand_mesh
+            .faces
+            .iter()
+            .filter_map(|(&fid, face)| face.quad_diagonal.is_some().then_some(fid))
+            .collect();
+        for chunk in operand_quads.chunks(MAX_TRIANGULATE_FACES_BATCH) {
+            let (_, next) = mesh_model::plan_and_evaluate(
+                &operand_mesh,
+                &Operation::TriangulateFaces {
+                    faces: chunk.to_vec(),
+                },
+            )?;
+            operand_mesh = next;
+        }
+        mesh_model::spatial::remember_validated_mesh(&operand_mesh);
+
+        let self_quads: Vec<FaceId> = self
+            .mesh()
+            .faces
+            .iter()
+            .filter_map(|(&fid, face)| face.quad_diagonal.is_some().then_some(fid))
+            .collect();
+        let mut commands =
+            Vec::with_capacity(self_quads.len().div_ceil(MAX_TRIANGULATE_FACES_BATCH) + 1);
+        for chunk in self_quads.chunks(MAX_TRIANGULATE_FACES_BATCH) {
+            commands.push(Command::Operation {
+                operation: Operation::TriangulateFaces {
+                    faces: chunk.to_vec(),
+                },
+                output_prefix: None,
+            });
+        }
+        commands.push(Command::Operation {
+            operation: Operation::BooleanSolid {
+                kind,
+                operand: Box::new(operand_mesh),
+                operand_roles: BTreeMap::new(),
+            },
+            output_prefix: None,
+        });
+
+        self.commit_commands("boolean", commands)?;
+        Ok(self)
+    }
+
+    /// Convenience wrapper for [`Model::boolean`] with [`BooleanKind::Union`].
+    pub fn boolean_union(self, operand: &Model) -> Result<Self> {
+        self.boolean(BooleanKind::Union, operand)
+    }
+
+    /// Convenience wrapper for [`Model::boolean`] with [`BooleanKind::Difference`].
+    pub fn boolean_diff(self, operand: &Model) -> Result<Self> {
+        self.boolean(BooleanKind::Difference, operand)
+    }
+
+    /// Convenience wrapper for [`Model::boolean`] with [`BooleanKind::Intersection`].
+    pub fn boolean_intersect(self, operand: &Model) -> Result<Self> {
+        self.boolean(BooleanKind::Intersection, operand)
+    }
+
+    /// Taper the model along its Z extent with end-to-end scale `factor` (`0.01..=100.0`).
+    ///
+    /// Automatically computes the bounding-box center and Z extent and triangulates planar quads.
+    pub fn taper_z(self, factor: f32) -> Result<Self> {
+        if !factor.is_finite() || !(0.01..=100.0).contains(&factor) {
+            return Err(MoldError::InvalidArgument(
+                "taper_z factor must be finite in 0.01..=100.0".into(),
+            ));
+        }
+        let (origin, length) = self.z_deform_frame("taper_z")?;
+        self.deform(Deformation::Taper {
+            origin,
+            length,
+            factor,
+        })
+    }
+
+    /// Twist the model around the Z axis by `angle_deg` degrees (`-3600.0..=3600.0`).
+    ///
+    /// Automatically computes the bounding-box center and Z extent and triangulates planar quads.
+    pub fn twist_z(self, angle_deg: f32) -> Result<Self> {
+        if !angle_deg.is_finite() || !(-3600.0..=3600.0).contains(&angle_deg) {
+            return Err(MoldError::InvalidArgument(
+                "twist_z angle_deg must be finite in -3600.0..=3600.0".into(),
+            ));
+        }
+        let (origin, length) = self.z_deform_frame("twist_z")?;
+        self.deform(Deformation::Twist {
+            origin,
+            length,
+            angle_degrees: angle_deg,
+        })
+    }
+
+    /// Bend the model along the Z axis by `angle_deg` degrees (`-180.0..=180.0`).
+    ///
+    /// Automatically computes the bounding-box center and Z extent and triangulates planar quads.
+    pub fn bend_z(self, angle_deg: f32) -> Result<Self> {
+        if !angle_deg.is_finite() || !(-180.0..=180.0).contains(&angle_deg) {
+            return Err(MoldError::InvalidArgument(
+                "bend_z angle_deg must be finite in -180.0..=180.0".into(),
+            ));
+        }
+        let (origin, length) = self.z_deform_frame("bend_z")?;
+        self.deform(Deformation::Bend {
+            origin,
+            length,
+            angle_degrees: angle_deg,
+        })
+    }
+
+    /// Apply a kernel [`Deformation`] to all vertices, automatically triangulating planar
+    /// quads/polygons without declared diagonals in the same atomic transaction.
+    pub fn deform(mut self, deformation: Deformation) -> Result<Self> {
+        let vertices = self.all_vertices("deform")?;
+        let faces_to_triangulate: Vec<FaceId> = self
+            .mesh()
+            .faces
+            .iter()
+            .filter_map(|(&fid, face)| {
+                (face.vertices.len() > 3 && face.quad_diagonal.is_none()).then_some(fid)
+            })
+            .collect();
+        let mut commands = Vec::with_capacity(
+            faces_to_triangulate
+                .len()
+                .div_ceil(MAX_TRIANGULATE_FACES_BATCH)
+                + 1,
+        );
+        for chunk in faces_to_triangulate.chunks(MAX_TRIANGULATE_FACES_BATCH) {
+            commands.push(Command::Operation {
+                operation: Operation::TriangulateFaces {
+                    faces: chunk.to_vec(),
+                },
+                output_prefix: None,
+            });
+        }
+        commands.push(Command::Operation {
+            operation: Operation::Deform {
+                vertices,
+                deformation,
+            },
+            output_prefix: None,
+        });
+        self.commit_commands("deform", commands)?;
+        Ok(self)
+    }
+
+    /// Run `levels` (`1..=4`) Catmull-Clark subdivision passes over all faces in one atomic transaction.
+    pub fn subdivide(mut self, levels: u32) -> Result<Self> {
+        if !(1..=4).contains(&levels) {
+            return Err(MoldError::InvalidArgument(
+                "subdivide levels must be in 1..=4".into(),
+            ));
+        }
+        let all_faces = self.all_faces("subdivide")?;
+        let mut commands = Vec::with_capacity(levels as usize);
+        for level in 0..levels {
+            let is_last = level + 1 == levels;
+            let pass_prefix = if is_last {
+                None
+            } else {
+                Some(format!("_subdiv_l{}", level + 1))
+            };
+            if level == 0 {
+                commands.push(Command::Operation {
+                    operation: Operation::Subdivide {
+                        faces: all_faces.clone(),
+                    },
+                    output_prefix: pass_prefix,
+                });
+            } else {
+                commands.push(Command::ApplyToSelection {
+                    name: format!("$_subdiv_l{level}.faces"),
+                    operation: SelectionOperation::Subdivide {},
+                    output_prefix: pass_prefix,
+                });
+            }
+        }
+        self.commit_commands("subdivide", commands)?;
+        Ok(self)
+    }
+
+    /// Slice the solid with the plane `(origin, normal)`, keeping `side` and capping the cut.
+    pub fn plane_cut(mut self, origin: [f32; 3], normal: [f32; 3], side: CutSide) -> Result<Self> {
+        if origin.iter().any(|v| !v.is_finite()) {
+            return Err(MoldError::InvalidArgument(
+                "plane_cut origin must be finite".into(),
+            ));
+        }
+        let unit_n = normalize_f64(normal.map(f64::from), "plane_cut normal")?;
+        let normal_f32 = if normal == [0.0, 0.0, 0.0] {
+            to_f32_vec3(unit_n, "plane_cut normal")?
+        } else {
+            normal
+        };
+        if self.mesh().faces.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "plane_cut requires a non-empty mesh".into(),
+            ));
+        }
+
+        let quad_faces: Vec<FaceId> = self
+            .mesh()
+            .faces
+            .iter()
+            .filter_map(|(&fid, face)| face.quad_diagonal.is_some().then_some(fid))
+            .collect();
+        let mut commands =
+            Vec::with_capacity(quad_faces.len().div_ceil(MAX_TRIANGULATE_FACES_BATCH) + 1);
+        for chunk in quad_faces.chunks(MAX_TRIANGULATE_FACES_BATCH) {
+            commands.push(Command::Operation {
+                operation: Operation::TriangulateFaces {
+                    faces: chunk.to_vec(),
+                },
+                output_prefix: None,
+            });
+        }
+        commands.push(Command::Operation {
+            operation: Operation::PlaneCut {
+                origin,
+                normal: normal_f32,
+                keep: side,
+                cap: true,
+                cap_material: 0,
+                separation: 0.0,
+            },
+            output_prefix: None,
+        });
+        self.commit_commands("plane_cut", commands)?;
+        Ok(self)
+    }
+
+    /// Atomically apply an arbitrary kernel [`Operation`] to this model in place.
+    ///
+    /// On error, the model remains completely unchanged at its previous revision.
+    pub fn apply_operation(&mut self, operation: Operation) -> Result<()> {
+        self.commit_operation("apply_operation", operation)
+    }
+
+    /// Atomically apply an arbitrary batch of [`Command`]s to this model in place.
+    ///
+    /// On error, the model remains completely unchanged at its previous revision.
+    pub fn apply_commands(&mut self, commands: Vec<Command>) -> Result<()> {
+        self.commit_commands("apply_commands", commands)
+    }
+
+    /// Select logical faces whose outward normal dot-product with `normal` is at least `min_dot`.
+    pub fn select_faces_by_normal(&self, normal: [f32; 3], min_dot: f32) -> Result<Vec<FaceId>> {
+        Ok(mesh_model::select_faces_by_normal(
+            self.mesh(),
+            normal.map(f64::from),
+            f64::from(min_dot),
+        )?)
+    }
+
+    /// Register a named PBR material and assign it to every face of the model.
+    pub fn assign_material_all(self, name: &str, material: PbrMaterial) -> Result<Self> {
+        let faces = self.all_faces("assign_material_all")?;
+        self.assign_material_inner(name, faces, material, true)
+    }
+
+    /// Register a named PBR material and assign it to the specified `faces`.
+    pub fn assign_material_faces(
+        self,
+        name: &str,
+        faces: &[FaceId],
+        material: PbrMaterial,
+    ) -> Result<Self> {
+        if faces.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "assign_material_faces requires at least one face".into(),
+            ));
+        }
+        let unique: BTreeSet<FaceId> = faces.iter().copied().collect();
+        let targeting_all =
+            !self.mesh().faces.is_empty() && unique.len() == self.mesh().faces.len();
+        self.assign_material_inner(name, faces.to_vec(), material, targeting_all)
+    }
+
+    /// Register a named PBR material and assign it to all faces aligned with `normal` (`>= min_dot`).
+    pub fn assign_material_by_normal(
+        self,
+        name: &str,
+        normal: [f32; 3],
+        min_dot: f32,
+        material: PbrMaterial,
+    ) -> Result<Self> {
+        let faces = self.select_faces_by_normal(normal, min_dot)?;
+        if faces.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "assign_material_by_normal matched zero faces".into(),
+            ));
+        }
+        self.assign_material_faces(name, &faces, material)
+    }
+
+    /// Run deterministic angle-based smart UV unwrapping and skyline-shelf packing into `[0, 1]^2`.
+    pub fn smart_uv_unwrap(mut self, options: SmartUvOptions) -> Result<Self> {
+        let faces = self.all_faces("smart_uv_unwrap")?;
+        let op = Operation::Game(GameOperation::Edit {
+            faces: faces.clone(),
+            edit: GameEdit::SmartUnwrapPack {
+                angle_limit_deg: options.angle_limit_deg,
+                margin: options.margin,
+                texel_density: options.texel_density,
+                texture_size: options.texture_size,
+            },
+        });
+        let req_id = self.next_request_id("smart_uv_unwrap");
+        let mut exec = ReferenceExecutor;
+        self.document.apply(req_id, vec![op], &mut exec)?;
+        let report = inspect_smart_uv_report(self.mesh(), &faces, options.texture_size);
+        self.last_uv_report = Some(report);
+        self.lods.clear();
+        Ok(self)
+    }
+
+    /// Generate a decreasing chain of simplified LOD meshes (`LOD1..LODn`) using `method`.
+    ///
+    /// Automatically falls back to seam-relaxed simplification + `smart_unwrap_and_pack` on
+    /// UV-seamed hard-surface meshes when strict seam-pinning prevents reaching a target ratio,
+    /// while preserving material slot boundaries.
+    pub fn generate_lods(mut self, ratios: &[f32], method: LodMethod) -> Result<Self> {
+        let source = self.mesh();
+        if source.faces.is_empty() || source.vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "generate_lods requires a non-empty mesh".into(),
+            ));
+        }
+        if !(1..=8).contains(&ratios.len()) {
+            return Err(MoldError::InvalidArgument(format!(
+                "generate_lods requires 1..=8 ratios (got {})",
+                ratios.len()
+            )));
+        }
+        for &r in ratios {
+            if !r.is_finite() || r <= 0.05 || r >= 0.99 {
+                return Err(MoldError::InvalidArgument(format!(
+                    "generate_lods ratios must be finite in (0.05, 0.99) (got {r})"
+                )));
+            }
+        }
+        if ratios.windows(2).any(|w| w[1] >= w[0]) {
+            return Err(MoldError::InvalidArgument(
+                "generate_lods ratios must be strictly decreasing".into(),
+            ));
+        }
+
+        let source_triangles = mesh_model::triangulate(source)?.mesh.triangles.len();
+        if source_triangles == 0 {
+            return Err(MoldError::InvalidArgument(
+                "generate_lods requires at least 1 triangle".into(),
+            ));
+        }
+
+        let max_target = source_triangles.saturating_sub(1).max(4);
+        let mut targets = Vec::with_capacity(ratios.len());
+        for &r in ratios {
+            let raw = ((source_triangles as f64) * f64::from(r)).round() as usize;
+            let clamped = raw.clamp(4, max_target);
+            match targets.last().copied() {
+                Some(prev) if clamped >= prev => {
+                    if prev > 4 {
+                        targets.push(prev - 1);
+                    }
+                }
+                _ => targets.push(clamped),
+            }
+        }
+        if targets.is_empty() {
+            targets.push(source_triangles.clamp(1, 4));
+        }
+
+        let default_diag = mesh_aabb_f64(source).map_or(1.0, |(lo, hi)| {
+            let dx = hi[0] - lo[0];
+            let dy = hi[1] - lo[1];
+            let dz = hi[2] - lo[2];
+            (dx * dx + dy * dy + dz * dz).sqrt().max(1.0)
+        });
+        let simplify_max_error = default_diag as f32;
+
+        let lod_options = LodOptions {
+            method,
+            attribute_weight: 1.0,
+            ..LodOptions::default()
+        };
+
+        let mut quality_lods =
+            lod_chain_with_options(source, &targets, simplify_max_error, &lod_options)?;
+        let mut uv_reunwrapped = vec![false; quality_lods.len()];
+
+        if quality_lods.iter().any(|q| !q.lod.target_reached) {
+            let relaxed_src = seam_relaxed_lod_source(source);
+            if let Ok(relaxed_lods) =
+                lod_chain_with_options(&relaxed_src, &targets, simplify_max_error, &lod_options)
+            {
+                for ((strict, relaxed), flag) in quality_lods
+                    .iter_mut()
+                    .zip(relaxed_lods)
+                    .zip(uv_reunwrapped.iter_mut())
+                {
+                    if !strict.lod.target_reached
+                        && relaxed.lod.actual_triangles < strict.lod.actual_triangles
+                    {
+                        *strict = relaxed;
+                        *flag = true;
+                    }
+                }
+            }
+        }
+
+        for (qlod, &needs_uv) in quality_lods.iter_mut().zip(uv_reunwrapped.iter()) {
+            if needs_uv {
+                let faces: Vec<FaceId> = qlod.lod.mesh.faces.keys().copied().collect();
+                let _ =
+                    smart_unwrap_and_pack(&mut qlod.lod.mesh, &faces, &SmartUvOptions::default());
+            }
+        }
+
+        let assessments = assess_lods(source, &quality_lods, &LodAssessmentOptions::default())?;
+        let mut stored = Vec::with_capacity(quality_lods.len());
+        for (idx, (qlod, assessment)) in quality_lods.into_iter().zip(assessments).enumerate() {
+            let max_distance_error = assessment
+                .quality
+                .reference
+                .as_ref()
+                .map_or(qlod.max_cluster_error, |r| r.maximum_sampled_distance);
+            let max_normal_error_deg = assessment
+                .quality
+                .reference
+                .as_ref()
+                .map_or(0.0, |r| r.maximum_sampled_normal_deviation_degrees);
+            stored.push(ModelLod {
+                level: idx + 1,
+                mesh: qlod.lod.mesh,
+                max_distance_error: max_distance_error as f32,
+                max_normal_error_deg: max_normal_error_deg as f32,
+            });
+        }
+
+        self.lods = stored;
+        Ok(self)
+    }
+
+    /// Fit watertight convex physics collision proxy geometry to the model.
+    pub fn fit_collision(
+        mut self,
+        mode: AutoCollisionMode,
+        max_parts: usize,
+        max_hull_vertices: usize,
+        name_prefix: &str,
+    ) -> Result<Self> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "fit_collision requires a non-empty mesh".into(),
+            ));
+        }
+        let fitted = fit_collision(
+            self.mesh(),
+            mode,
+            max_parts,
+            max_hull_vertices,
+            0.01,
+            name_prefix,
+        )?;
+        self.colliders = fitted
+            .parts
+            .into_iter()
+            .map(|part| ModelCollider {
+                name: part.name,
+                kind: part.kind,
+                mesh: part.mesh,
+            })
+            .collect();
+        self.last_containment = Some(fitted.containment_ratio);
+        Ok(self)
+    }
+
+    /// Borrow the current validated logical [`PolyMesh`].
+    pub fn mesh(&self) -> &PolyMesh {
+        self.document.mesh()
+    }
+
+    /// Borrow the underlying [`Document`].
+    pub fn document(&self) -> &Document {
+        &self.document
+    }
+
+    /// Return the current monotonic document revision.
+    pub fn revision(&self) -> u64 {
+        self.document.revision()
+    }
+
+    /// Return the world-space axis-aligned bounding box `(min, max)`, or `None` if empty.
+    pub fn bounds(&self) -> Option<([f32; 3], [f32; 3])> {
+        let mut iter = self.mesh().vertices.values();
+        let first = *iter.next()?;
+        let mut lo = first;
+        let mut hi = first;
+        for p in iter {
+            lo = std::array::from_fn(|k| lo[k].min(p[k]));
+            hi = std::array::from_fn(|k| hi[k].max(p[k]));
+        }
+        Some((lo, hi))
+    }
+
+    /// Return the total triangulated triangle count of the current mesh.
+    pub fn triangle_count(&self) -> Result<usize> {
+        Ok(mesh_model::triangulate(self.mesh())?.mesh.triangles.len())
+    }
+
+    /// Compute the signed volume of the current mesh in `f64` using an anchored origin.
+    pub fn signed_volume(&self) -> Result<f64> {
+        let t = mesh_model::triangulate(self.mesh())?;
+        let origin = t
+            .mesh
+            .positions
+            .first()
+            .copied()
+            .unwrap_or([0.0; 3])
+            .map(f64::from);
+        let mut volume = 0.0_f64;
+        for tri in &t.mesh.triangles {
+            let [a, b, c] = tri.map(|i| t.mesh.positions[i as usize].map(f64::from));
+            let oa = sub_f64(a, origin);
+            let ob = sub_f64(b, origin);
+            let oc = sub_f64(c, origin);
+            volume += dot_f64(oa, cross_f64(ob, oc)) / 6.0;
+        }
+        Ok(volume)
+    }
+
+    /// Return the exact count of represented surface self-intersection diagnostics (0 when clean).
+    pub fn self_intersections(&self) -> Result<usize> {
+        Ok(self.document.spatial_index()?.intersections()?.len())
+    }
+
+    /// Return the Euler characteristic `V - E + sum(1 - holes_in_face)` of the current mesh.
+    pub fn euler_characteristic(&self) -> i64 {
+        let m = self.mesh();
+        let v = m.vertices.len() as i64;
+        let e = m.edges.len() as i64;
+        let f: i64 = m
+            .faces
+            .values()
+            .map(|face| 1 - face.hole_starts.len() as i64)
+            .sum();
+        v - e + f
+    }
+
+    /// Return the report from the most recent [`Model::smart_uv_unwrap`] call, if still valid.
+    pub fn uv_report(&self) -> Option<&SmartUvReport> {
+        self.last_uv_report.as_ref()
+    }
+
+    /// Return the vertex containment ratio (`0.0..=1.0`) from the most recent [`Model::fit_collision`].
+    pub fn collider_containment(&self) -> Option<f32> {
+        self.last_containment
+    }
+
+    /// Undo the most recent committed mutation. Returns `Ok(false)` when at the start of history.
+    pub fn undo(&mut self) -> Result<bool> {
+        if !self.document.can_undo() {
+            return Ok(false);
+        }
+        self.document.undo()?;
+        self.clear_derived_caches();
+        Ok(true)
+    }
+
+    /// Redo the next undone mutation. Returns `Ok(false)` when at the tip of history.
+    pub fn redo(&mut self) -> Result<bool> {
+        if !self.document.can_redo() {
+            return Ok(false);
+        }
+        self.document.redo()?;
+        self.clear_derived_caches();
+        Ok(true)
+    }
+
+    /// Encode this document (including full undo/redo history) into a `GEOMBIN1` v2 binary checkpoint.
+    pub fn to_binary_checkpoint(&self) -> Result<Vec<u8>> {
+        let (bytes, _report) = self.document.to_binary()?;
+        Ok(bytes)
+    }
+
+    /// Export the current mesh as a Wavefront `.obj` string.
+    pub fn to_obj_string(&self) -> Result<String> {
+        mesh_to_obj_string(self.mesh(), &self.materials)
+    }
+
+    /// Materialize direct GPU-ready vertex/index/tangent buffers (`LOD0`, `LOD1..LODn`,
+    /// deduplicated PBR materials, and physics colliders) into an [`EngineAsset`].
+    pub fn to_engine_asset(&self, name: &str) -> Result<EngineAsset> {
+        let lod_tuples: Vec<(usize, PolyMesh, f32, f32)> = self
+            .lods
+            .iter()
+            .map(|l| {
+                (
+                    l.level,
+                    l.mesh.clone(),
+                    l.max_distance_error,
+                    l.max_normal_error_deg,
+                )
+            })
+            .collect();
+        let collider_tuples: Vec<(String, String, PolyMesh)> = self
+            .colliders
+            .iter()
+            .map(|c| (c.name.clone(), c.kind.clone(), c.mesh.clone()))
+            .collect();
+        build_engine_asset(
+            name,
+            self.mesh(),
+            &lod_tuples,
+            &collider_tuples,
+            &self.materials,
+            self.last_uv_report.clone(),
+            self.last_containment,
+        )
+    }
+
+    /// Export this complete asset (`LOD0`, `LOD1..LODn`, PBR materials, and colliders) as `.glb` bytes.
+    pub fn to_glb_bytes(&self, name: &str) -> Result<Vec<u8>> {
+        let lod_tuples: Vec<(usize, PolyMesh)> = self
+            .lods
+            .iter()
+            .map(|l| (l.level, l.mesh.clone()))
+            .collect();
+        let collider_tuples: Vec<(String, String, PolyMesh)> = self
+            .colliders
+            .iter()
+            .map(|c| (c.name.clone(), c.kind.clone(), c.mesh.clone()))
+            .collect();
+        let options = ExportOptions {
+            materials: self.materials.clone(),
+            pivot: [0.0; 3],
+        };
+        export_glb_bundle(name, self.mesh(), &lod_tuples, &collider_tuples, &options)
+    }
+
+    /// Write this complete asset as a `.glb` file and return the byte count written.
+    pub fn write_glb(&self, name: &str, path: impl AsRef<Path>) -> Result<usize> {
+        let bytes = self.to_glb_bytes(name)?;
+        std::fs::write(path.as_ref(), &bytes)?;
+        Ok(bytes.len())
+    }
+
+    // --- Internal helpers ---
+
+    fn clear_derived_caches(&mut self) {
+        self.lods.clear();
+        self.colliders.clear();
+        self.last_uv_report = None;
+        self.last_containment = None;
+    }
+
+    fn next_request_id(&mut self, tag: &str) -> String {
+        self.next_request = self.next_request.wrapping_add(1);
+        format!(
+            "mold-r{}-{tag}-{}",
+            self.document.revision(),
+            self.next_request
+        )
+    }
+
+    fn commit_operation(&mut self, tag: &str, operation: Operation) -> Result<()> {
+        let req_id = self.next_request_id(tag);
+        let mut exec = ReferenceExecutor;
+        self.document.apply(req_id, vec![operation], &mut exec)?;
+        self.clear_derived_caches();
+        Ok(())
+    }
+
+    fn commit_commands(&mut self, tag: &str, commands: Vec<Command>) -> Result<()> {
+        let req_id = self.next_request_id(tag);
+        let mut exec = ReferenceExecutor;
+        self.document.apply_commands(req_id, commands, &mut exec)?;
+        self.clear_derived_caches();
+        Ok(())
+    }
+
+    fn all_vertices(&self, op: &str) -> Result<Vec<VertexId>> {
+        if self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(format!(
+                "{op} requires a non-empty mesh"
+            )));
+        }
+        Ok(self.mesh().vertices.keys().copied().collect())
+    }
+
+    fn all_faces(&self, op: &str) -> Result<Vec<FaceId>> {
+        if self.mesh().faces.is_empty() {
+            return Err(MoldError::InvalidArgument(format!(
+                "{op} requires a non-empty mesh"
+            )));
+        }
+        Ok(self.mesh().faces.keys().copied().collect())
+    }
+
+    fn z_deform_frame(&self, op: &str) -> Result<([f32; 3], f32)> {
+        let (lo, hi) = mesh_aabb_f64(self.mesh())
+            .ok_or_else(|| MoldError::InvalidArgument(format!("{op} requires a non-empty mesh")))?;
+        let center = [
+            0.5 * (lo[0] + hi[0]),
+            0.5 * (lo[1] + hi[1]),
+            0.5 * (lo[2] + hi[2]),
+        ];
+        let origin = to_f32_vec3(center, "deformation origin")?;
+        let half_z = (hi[2] - f64::from(origin[2]))
+            .abs()
+            .max((f64::from(origin[2]) - lo[2]).abs());
+        let length = ((2.0 * half_z * (1.0 + 1e-5)).max(1e-3)) as f32;
+        if !length.is_finite() || length <= 0.0 {
+            return Err(MoldError::InvalidArgument(
+                "deformation Z extent exceeds finite positive f32 range".into(),
+            ));
+        }
+        Ok((origin, length))
+    }
+
+    fn assign_material_inner(
+        mut self,
+        name: &str,
+        faces: Vec<FaceId>,
+        material: PbrMaterial,
+        targeting_all: bool,
+    ) -> Result<Self> {
+        let clean_name = name.trim();
+        if clean_name.is_empty()
+            || clean_name.len() > 256
+            || clean_name.chars().any(char::is_control)
+        {
+            return Err(MoldError::InvalidArgument(
+                "material name must be non-empty, <= 256 bytes, and contain no control characters"
+                    .into(),
+            ));
+        }
+        material.validate()?;
+        let mut export_mat = material.into_export_material();
+        export_mat.name = Some(clean_name.to_owned());
+
+        let slot = if let Some(&existing) = self.material_names.get(clean_name) {
+            existing
+        } else if targeting_all && self.materials.is_empty() {
+            0
+        } else if self.materials.is_empty() {
+            let slot_zero_in_use = self.mesh().faces.values().any(|f| f.material == 0);
+            u32::from(slot_zero_in_use)
+        } else {
+            self.materials
+                .keys()
+                .copied()
+                .max()
+                .and_then(|m| m.checked_add(1))
+                .ok_or_else(|| {
+                    MoldError::InvalidArgument("material slot counter exhausted".into())
+                })?
+        };
+
+        let req_id = self.next_request_id("assign_material");
+        let mut exec = ReferenceExecutor;
+        self.document.apply(
+            req_id,
+            vec![Operation::SetMaterial {
+                faces,
+                material: slot,
+            }],
+            &mut exec,
+        )?;
+
+        self.material_names
+            .retain(|k, v| *v != slot || k == clean_name);
+        self.materials.insert(slot, export_mat);
+        self.material_names.insert(clean_name.to_owned(), slot);
+        self.lods.clear();
+        Ok(self)
+    }
+}
+
+// --- Pure geometry helpers ---
+
+fn sub_f64(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn dot_f64(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross_f64(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn normalize_f64(v: [f64; 3], label: &str) -> Result<[f64; 3]> {
+    if v.iter().any(|x| !x.is_finite()) {
+        return Err(MoldError::InvalidArgument(format!(
+            "{label} must contain finite coordinates"
+        )));
+    }
+    let len = dot_f64(v, v).sqrt();
+    if !len.is_finite() || len <= 1e-12 {
+        return Err(MoldError::InvalidArgument(format!(
+            "{label} must be nonzero"
+        )));
+    }
+    Ok([v[0] / len, v[1] / len, v[2] / len])
+}
+
+fn to_f32_vec3(v: [f64; 3], label: &str) -> Result<[f32; 3]> {
+    let out = [v[0] as f32, v[1] as f32, v[2] as f32];
+    if out.iter().any(|x| !x.is_finite()) {
+        return Err(MoldError::InvalidArgument(format!(
+            "{label} exceeds finite f32 range"
+        )));
+    }
+    Ok(out)
+}
+
+fn to_f32_mat3(m: [[f64; 3]; 3]) -> Result<[[f32; 3]; 3]> {
+    let out = [
+        [m[0][0] as f32, m[0][1] as f32, m[0][2] as f32],
+        [m[1][0] as f32, m[1][1] as f32, m[1][2] as f32],
+        [m[2][0] as f32, m[2][1] as f32, m[2][2] as f32],
+    ];
+    if out.iter().flatten().any(|x| !x.is_finite()) {
+        return Err(MoldError::InvalidArgument(
+            "transform matrix exceeds finite f32 range".into(),
+        ));
+    }
+    Ok(out)
+}
+
+fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
+    match degrees.rem_euclid(360.0) {
+        0.0 => (0.0, 1.0),
+        90.0 => (1.0, 0.0),
+        180.0 => (0.0, -1.0),
+        270.0 => (-1.0, 0.0),
+        _ => degrees.to_radians().sin_cos(),
+    }
+}
+
+fn mat_mul(a: [[f64; 3]; 3], b: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
+    std::array::from_fn(|r| {
+        std::array::from_fn(|c| a[r][0] * b[0][c] + a[r][1] * b[1][c] + a[r][2] * b[2][c])
+    })
+}
+
+fn euler_xyz_matrix_f64(rot_deg: [f64; 3]) -> [[f64; 3]; 3] {
+    let (sx, cx) = sin_cos_degrees(rot_deg[0]);
+    let (sy, cy) = sin_cos_degrees(rot_deg[1]);
+    let (sz, cz) = sin_cos_degrees(rot_deg[2]);
+    let rx = [[1.0, 0.0, 0.0], [0.0, cx, -sx], [0.0, sx, cx]];
+    let ry = [[cy, 0.0, sy], [0.0, 1.0, 0.0], [-sy, 0.0, cy]];
+    let rz = [[cz, -sz, 0.0], [sz, cz, 0.0], [0.0, 0.0, 1.0]];
+    mat_mul(rz, mat_mul(ry, rx))
+}
+
+fn edge_key(pair: [VertexId; 2]) -> [VertexId; 2] {
+    if pair[0] < pair[1] {
+        pair
+    } else {
+        [pair[1], pair[0]]
+    }
+}
+
+fn face_outer_ring(face: &PolyFace) -> &[VertexId] {
+    let outer_end = face
+        .hole_starts
+        .first()
+        .map_or(face.vertices.len(), |&n| n as usize);
+    &face.vertices[..outer_end]
+}
+
+fn face_area_and_normal_f64(mesh: &PolyMesh, face_id: FaceId) -> Result<(f64, [f64; 3])> {
+    let face = mesh
+        .faces
+        .get(&face_id)
+        .ok_or_else(|| MoldError::InvalidArgument(format!("face {} not found", face_id.0)))?;
+    let outer = face_outer_ring(face);
+    if outer.len() < 3 {
+        return Err(MoldError::InvalidArgument(format!(
+            "face {} has fewer than 3 outer vertices",
+            face_id.0
+        )));
+    }
+    let mut n = [0.0_f64; 3];
+    for i in 0..outer.len() {
+        let a = mesh
+            .vertices
+            .get(&outer[i])
+            .ok_or_else(|| MoldError::InvalidArgument(format!("vertex {} missing", outer[i].0)))?;
+        let b = mesh
+            .vertices
+            .get(&outer[(i + 1) % outer.len()])
+            .ok_or_else(|| {
+                MoldError::InvalidArgument(format!(
+                    "vertex {} missing",
+                    outer[(i + 1) % outer.len()].0
+                ))
+            })?;
+        let (ax, ay, az) = (f64::from(a[0]), f64::from(a[1]), f64::from(a[2]));
+        let (bx, by, bz) = (f64::from(b[0]), f64::from(b[1]), f64::from(b[2]));
+        n[0] += (ay - by) * (az + bz);
+        n[1] += (az - bz) * (ax + bx);
+        n[2] += (ax - bx) * (ay + by);
+    }
+    let len = dot_f64(n, n).sqrt();
+    if !len.is_finite() || len <= 1e-12 {
+        return Err(MoldError::InvalidArgument(
+            "face normal must be nonzero".into(),
+        ));
+    }
+    Ok((0.5 * len, [n[0] / len, n[1] / len, n[2] / len]))
+}
+
+fn outer_edge_outward(
+    mesh: &PolyMesh,
+    a: VertexId,
+    b: VertexId,
+    n_face: [f64; 3],
+) -> Option<[f64; 3]> {
+    let pa = mesh.vertices.get(&a)?;
+    let pb = mesh.vertices.get(&b)?;
+    let e = [
+        f64::from(pb[0]) - f64::from(pa[0]),
+        f64::from(pb[1]) - f64::from(pa[1]),
+        f64::from(pb[2]) - f64::from(pa[2]),
+    ];
+    let e_unit = normalize_f64(e, "cap edge").ok()?;
+    normalize_f64(cross_f64(e_unit, n_face), "cap outward").ok()
+}
+
+fn build_edge_face_incidence(mesh: &PolyMesh) -> Result<BTreeMap<[VertexId; 2], Vec<FaceId>>> {
+    let mut incidence = BTreeMap::<[VertexId; 2], Vec<FaceId>>::new();
+    for (&fid, face) in &mesh.faces {
+        for (i, j) in face.boundary_corner_pairs()? {
+            incidence
+                .entry(edge_key([face.vertices[i], face.vertices[j]]))
+                .or_default()
+                .push(fid);
+        }
+    }
+    Ok(incidence)
+}
+
+fn mesh_aabb_f64(mesh: &PolyMesh) -> Option<([f64; 3], [f64; 3])> {
+    let mut iter = mesh.vertices.values();
+    let first = iter.next()?;
+    let mut min = first.map(f64::from);
+    let mut max = min;
+    for p in iter {
+        let q = p.map(f64::from);
+        min = std::array::from_fn(|k| min[k].min(q[k]));
+        max = std::array::from_fn(|k| max[k].max(q[k]));
+    }
+    Some((min, max))
+}
+
+fn seam_relaxed_lod_source(source: &PolyMesh) -> PolyMesh {
+    let mut relaxed = source.clone();
+    for edge in relaxed.edges.values_mut() {
+        edge.seam = false;
+        edge.crease = 0.0;
+    }
+    relaxed.game_attributes.uv1.clear();
+    relaxed.game_attributes.colors.clear();
+    for face in relaxed.faces.values_mut() {
+        face.corner_uvs.fill([0.0, 0.0]);
+        face.shading = FaceShading::Flat;
+    }
+    relaxed
+}
