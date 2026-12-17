@@ -6,7 +6,7 @@
 
 | Benchmark | Latency | Notes |
 | --- | ---: | --- |
-| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 22-part suite adding PBR/UV/LOD, world-building, sculpting, assemblies, OBJ/STL/GLB import & repair, automatic rigging/skinning/animation with skinned `.glb` export, and instanced multi-asset scene/scatter with deduplicated `.glb` export |
+| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 23-part suite adding PBR/UV/LOD, world-building, sculpting, assemblies, OBJ/STL/GLB import & repair, automatic rigging/skinning/animation with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` export, and procedural PBR texture synthesis embedded in `.glb` export |
 | Exact solid Booleans (`box − 24-seg cyl ∪ box`) | **17.25 ms** | Exact rational/i128 BSP + `0` self-intersections |
 | 4-hole drilled flange (`boolean_op` + `bevel_edges` all) | **26.2 ms** | Single-pass batched difference (`9.05 ms`) + chamfer (`17.15 ms`) |
 | 4-view `quad_sheet` PNG (256px, 2× SSAA + 8-dir SSAO + callouts) | **4.48 ms** | Pure-Rust multi-threaded software rasterizer (`13.21 ms` at 512px) |
@@ -75,12 +75,15 @@ target/release/mold run --reference < docs/examples/modeling.jsonl
 ### Native MCP server & Python SDK
 
 For direct LLM / agent integration, `mold mcp` starts a zero-dependency stdio JSON-RPC 2.0
-MCP server exposing **48 curated tools** — including **31 flat modeling, import/repair, rigging/skinning, game-asset, sculpting, world-building, scene-scatter & assembly verbs**
+MCP server exposing **49 curated tools** — including **32 flat modeling, procedural PBR material synthesis, import/repair, rigging/skinning, game-asset, sculpting, world-building, scene-scatter & assembly verbs**
 (`select_geometry`, `extrude_faces`, `inset_faces` with optional chained `depth` pocket/boss,
 `bevel_edges` supporting holed/drilled solids, single-pass batched `boolean_op(tools=[...])`,
 `sketch_extrude` with holes, `revolve_profile`, `loft_sections`, `sweep_profile`, `shell_solid`,
 `plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`, `deform_mesh`, `set_auto_smooth`,
-`assign_material`, `unwrap_and_pack_uvs`, `bake_pbr_maps` with high-poly → low-poly tangent-space
+`assign_material`, `synthesize_material` with 6 zero-dep procedural PBR presets (`painted_metal`,
+`brushed_metal`, `weathered_stone`, `wood_grain`, `concrete`, `scifi_panel`) outputting embedded
+albedo, glTF metallic-roughness, tangent-space normal, and AO PNGs, `unwrap_and_pack_uvs`,
+`bake_pbr_maps` with high-poly → low-poly tangent-space
 normal & AO baking, `generate_lods`, `build_collision_hull`, `sculpt_stroke`, `sculpt_noise`,
 `reshape_arap`, `build_architecture`, `build_foliage`, `build_terrain`, `build_scene` for
 instanced multi-asset worlds with heightfield grounding, Bridson Poisson-disk slope/height/exclusion
@@ -157,7 +160,9 @@ directories; `demo --out` creates its directory.
 ## Embed Mold in Rust (`crates/mold`)
 
 Rust game engines (such as **Kiln**) and CAD/3D-printing pipelines can embed Mold directly via the
-`mold` library crate (`crates/mold`) to author procedural game assets, auto-rigged/skinned animated
+`mold` library crate (`crates/mold`) to author procedural game assets with zero-dependency
+procedural PBR texture synthesis (`Model::synthesize_material` for albedo + glTF metallic-roughness +
+tangent normal + AO PNGs), auto-rigged/skinned animated
 characters (`Model::auto_rig`, `Model::to_skinned_glb_bytes`, and `mold::SkinnedEngineAsset`),
 instanced multi-asset worlds (`mold::Scene` with heightfield grounding, Bridson Poisson-disk
 slope/height/exclusion scatter, `mold::EngineScene`, and deduplicated instanced `.glb` export), and
@@ -376,7 +381,7 @@ checks bounded native BMesh behavior, without claiming Blender parity.
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/mold` | Embeddable Rust library API (`Model`, `Model::from_obj_*`/`from_stl_*`/`from_glb_*`, `Model::repair`, `Model::auto_rig`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMesh`, `ColliderMesh`, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
+| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material`, `Model::from_obj_*`/`from_stl_*`/`from_glb_*`, `Model::repair`, `Model::auto_rig`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMesh`, `ColliderMesh`, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
 | [`mesh-model`](crates/mesh-model/README.md) | Logical polygons, geometry planning, queries, validation, OBJ and CPU recipe oracle |
 | [`mesh-document`](crates/mesh-document/README.md) | Selections, transactions, parameters, replay, history and persistence |
 | [`mesh-cli`](crates/mesh-cli/src/protocol.rs) | GPU-default JSONL interface, inspection, exports and demo |

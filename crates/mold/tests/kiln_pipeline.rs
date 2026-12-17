@@ -1341,3 +1341,106 @@ fn instanced_world_scene_scatter_and_engine_scene_export() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn synthesize_procedural_pbr_materials_and_embed_in_glb() -> Result<()> {
+    let crate_model = Model::box_solid([2.0, 1.6, 1.4])?
+        .chamfer_outer_caps(0.12)?
+        .auto_smooth(35.0)?
+        .smart_uv_unwrap(SmartUvOptions {
+            angle_limit_deg: 45.0,
+            margin: 0.02,
+            ..SmartUvOptions::default()
+        })?
+        .synthesize_material(
+            "hull_metal",
+            MaterialSynthOptions {
+                preset: MaterialPreset::PaintedMetal,
+                resolution: 128,
+                ..Default::default()
+            },
+        )?;
+
+    let glb_bytes = crate_model.to_glb_bytes("painted_crate")?;
+    assert_eq!(&glb_bytes[0..4], b"glTF");
+    let check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
+        .expect("check_glb_bytes must succeed on synthesized material GLB");
+    assert_eq!(check["ok"], serde_json::json!(true), "{check}");
+
+    let json_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value =
+        serde_json::from_slice(&glb_bytes[20..20 + json_len]).expect("GLB JSON chunk must parse");
+    let images = doc["images"]
+        .as_array()
+        .expect("GLB must embed synthesized PBR images");
+    assert_eq!(
+        images.len(),
+        4,
+        "expected albedo, metallicRoughness, normal, and AO images: {doc}"
+    );
+
+    let mat0 = &doc["materials"][0];
+    assert!(
+        mat0["pbrMetallicRoughness"]["baseColorTexture"]["index"].is_u64(),
+        "materials[0] missing baseColorTexture index: {mat0}"
+    );
+    assert!(
+        mat0["pbrMetallicRoughness"]["metallicRoughnessTexture"]["index"].is_u64(),
+        "materials[0] missing metallicRoughnessTexture index: {mat0}"
+    );
+    assert!(
+        mat0["normalTexture"]["index"].is_u64(),
+        "materials[0] missing normalTexture index: {mat0}"
+    );
+    assert!(
+        mat0["occlusionTexture"]["index"].is_u64(),
+        "materials[0] missing occlusionTexture index: {mat0}"
+    );
+
+    let stone_maps = crate_model.synthesize_material_maps(&MaterialSynthOptions {
+        preset: MaterialPreset::WeatheredStone,
+        resolution: 64,
+        ..Default::default()
+    })?;
+    assert_eq!(stone_maps.resolution, 64);
+    assert!(
+        stone_maps.mean_metallic < 0.05,
+        "expected WeatheredStone mean_metallic < 0.05, got {}",
+        stone_maps.mean_metallic
+    );
+    assert!(
+        stone_maps.coverage > 0.2,
+        "expected WeatheredStone coverage > 0.2, got {}",
+        stone_maps.coverage
+    );
+
+    // Also exercise automatic smart_uv_unwrap fallback on un-unwrapped primitives and stale PNG
+    // pruning when re-synthesizing over a prior material.
+    let resynthesized = Model::box_solid([1.0, 1.0, 1.0])?
+        .synthesize_material(
+            "stone_base",
+            MaterialSynthOptions {
+                preset: MaterialPreset::WeatheredStone,
+                resolution: 64,
+                ..Default::default()
+            },
+        )?
+        .synthesize_material(
+            "metal_recoat",
+            MaterialSynthOptions {
+                preset: MaterialPreset::PaintedMetal,
+                resolution: 64,
+                ..Default::default()
+            },
+        )?;
+    let resynth_glb = resynthesized.to_glb_bytes("resynth_crate")?;
+    let resynth_check = mesh_model::export_checks::check_glb_bytes(&resynth_glb)
+        .expect("check_glb_bytes must succeed after auto-unwrap and re-synthesis");
+    assert_eq!(
+        resynth_check["ok"],
+        serde_json::json!(true),
+        "{resynth_check}"
+    );
+
+    Ok(())
+}
