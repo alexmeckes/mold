@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""21-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""22-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), world-building (architecture/foliage/terrain),
 parallel variant trade-study, multi-part assembly & clearance auditing, binary/ASCII STL & 3MF
 export, OBJ/STL/GLB mesh import & watertight repair, automatic rigging/skinning/animation &
-skinned GLB export, f64 precision bridge, high-density spatial query, and deduplicated binary
-checkpoint workflows through ``geometry_kernel.McpClient``.
+skinned GLB export, instanced multi-asset biome scene composition & Poisson-disk scatter with
+deduplicated GLB export, f64 precision bridge, high-density spatial query, and deduplicated
+binary checkpoint workflows through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -134,7 +135,7 @@ def _supports_variant_steps(sess: BenchSession) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 21 End-to-End Agent Modeling Workflows
+# 22 End-to-End Agent Modeling Workflows
 # ---------------------------------------------------------------------------
 
 
@@ -1812,6 +1813,196 @@ def bench_rigged_skinned_animated_character_glb(sess: BenchSession) -> tuple[str
     }
 
 
+def bench_instanced_biome_scene_scatter_glb(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """22. Sculpted rock checkpoint + heightfield terrain + grounded cabin + Poisson-disk scatter -> instanced GLB."""
+    sess.call(
+        "build_primitive",
+        {
+            "kind": "box",
+            "size": [0.9, 0.9, 0.7],
+            "output_prefix": "rock",
+        },
+    )
+    sess.call(
+        "subdivide_or_smooth",
+        {
+            "levels": 1,
+            "output_prefix": "rock_subdiv",
+        },
+    )
+    sess.call(
+        "sculpt_noise",
+        {
+            "kind": "fbm",
+            "amplitude": 0.08,
+            "frequency": 1.8,
+            "seed": 7,
+        },
+    )
+
+    rock_gbin = sess.work_dir / "rock.gbin"
+    saved = sess.call(
+        "export_mesh",
+        {
+            "action": "save_binary",
+            "path": str(rock_gbin),
+        },
+    )["data"]
+    assert saved.get("encoding") == "binary_v1", f"expected binary_v1 checkpoint: {saved}"
+
+    glb_path = sess.work_dir / "biome_scene.glb"
+    scene = sess.call(
+        "build_scene",
+        {
+            "name": "biome_scene",
+            "assets": [
+                {
+                    "name": "ground",
+                    "source": "heightfield",
+                    "heightfield": {
+                        "size_x": 30.0,
+                        "size_y": 30.0,
+                        "cols": 16,
+                        "rows": 16,
+                        "amplitude": 1.5,
+                        "frequency": 0.15,
+                        "seed": 11,
+                    },
+                    "material": {
+                        "name": "olive_ground",
+                        "base_color": [0.28, 0.36, 0.18, 1.0],
+                        "metallic": 0.0,
+                        "roughness": 0.9,
+                    },
+                },
+                {
+                    "name": "rock",
+                    "source": "checkpoint",
+                    "checkpoint_path": str(rock_gbin),
+                    "material": {
+                        "name": "stone",
+                        "base_color": [0.46, 0.45, 0.43, 1.0],
+                        "metallic": 0.05,
+                        "roughness": 0.85,
+                    },
+                },
+                {
+                    "name": "cabin",
+                    "source": "primitive",
+                    "primitive": {
+                        "kind": "box",
+                        "size": [3.5, 3.0, 2.4],
+                    },
+                    "material": {
+                        "name": "wood",
+                        "base_color": [0.42, 0.27, 0.16, 1.0],
+                        "metallic": 0.0,
+                        "roughness": 0.75,
+                    },
+                },
+                {
+                    "name": "pine",
+                    "source": "primitive",
+                    "primitive": {
+                        "kind": "cone",
+                        "radius": 0.9,
+                        "height": 3.2,
+                        "segments": 8,
+                    },
+                    "material": {
+                        "name": "pine_green",
+                        "base_color": [0.12, 0.32, 0.16, 1.0],
+                        "metallic": 0.0,
+                        "roughness": 0.8,
+                    },
+                },
+            ],
+            "terrain_asset": "ground",
+            "placements": [
+                {
+                    "name": "cabin_0",
+                    "asset": "cabin",
+                    "layer": "buildings",
+                    "drop_on_terrain_xy": [0.0, 0.0],
+                    "rotation_deg": [0.0, 0.0, 25.0],
+                }
+            ],
+            "auto_exclude_placed_radius": 3.5,
+            "scatters": [
+                {
+                    "layer": "rocks",
+                    "asset": "rock",
+                    "seed": 101,
+                    "min_spacing": 3.0,
+                    "max_instances": 16,
+                    "max_slope_deg": 45.0,
+                    "scale_range": [0.7, 1.4],
+                    "sink_offset": 0.1,
+                },
+                {
+                    "layer": "trees",
+                    "asset": "pine",
+                    "seed": 202,
+                    "min_spacing": 3.2,
+                    "max_instances": 20,
+                    "max_slope_deg": 40.0,
+                    "scale_range": [0.8, 1.3],
+                    "sink_offset": 0.05,
+                },
+            ],
+            "export_glb_path": str(glb_path),
+        },
+    )["data"]
+
+    assert scene.get("status") == "ok", f"build_scene failed: {scene}"
+    assert scene.get("prototype_count") == 4, f"expected prototype_count == 4: {scene}"
+    instance_count = int(scene.get("instance_count", 0))
+    assert instance_count >= 12, f"expected instance_count >= 12, got {instance_count}: {scene}"
+
+    layers = scene.get("layers") or {}
+    assert layers.get("terrain") == 1, f"expected layers['terrain'] == 1: {scene}"
+    assert layers.get("buildings") == 1, f"expected layers['buildings'] == 1: {scene}"
+    rock_count = int(layers.get("rocks", 0))
+    tree_count = int(layers.get("trees", 0))
+    assert rock_count >= 4, f"expected layers['rocks'] >= 4: {scene}"
+    assert tree_count >= 4, f"expected layers['trees'] >= 4: {scene}"
+
+    export_info = scene.get("export") or {}
+    assert export_info.get("format") == "glb", f"expected GLB export format: {scene}"
+    assert export_info.get("instanced") is True, f"expected instanced=True: {scene}"
+    assert export_info.get("mesh_count") == 4, f"expected export mesh_count == 4: {scene}"
+    assert export_info.get("instance_node_count") == instance_count, (
+        f"expected export instance_node_count == {instance_count}: {scene}"
+    )
+
+    glb_data = glb_path.read_bytes()
+    assert len(glb_data) >= 20 and glb_data[:4] == b"glTF", "invalid instanced scene GLB header"
+    json_len = struct.unpack_from("<I", glb_data, 12)[0]
+    assert glb_data[16:20] == b"JSON", "expected JSON chunk in instanced scene GLB"
+    gltf = json.loads(glb_data[20 : 20 + json_len].decode("utf-8"))
+
+    meshes = gltf.get("meshes") or []
+    nodes = gltf.get("nodes") or []
+    assert len(meshes) == 4, f"expected 4 deduplicated glTF meshes, got {len(meshes)}"
+    assert len(nodes) == instance_count + 1, (
+        f"expected {instance_count + 1} glTF nodes (1 root + {instance_count} instances), "
+        f"got {len(nodes)}"
+    )
+
+    metrics = (
+        f"protos=4 inst={instance_count} (rocks={rock_count},trees={tree_count}) "
+        f"meshes={len(meshes)} nodes={len(nodes)} GLB={len(glb_data)}B"
+    )
+    return metrics, {
+        "prototype_count": 4,
+        "instance_count": instance_count,
+        "layers": layers,
+        "glb_meshes": len(meshes),
+        "glb_nodes": len(nodes),
+        "glb_bytes": len(glb_data),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -1834,6 +2025,7 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("multiparts_assembly_clearance_stl_3mf", bench_multiparts_assembly_clearance_stl_3mf),
     ("import_repair_and_reauthor_asset", bench_import_repair_and_reauthor_asset),
     ("rigged_skinned_animated_character_glb", bench_rigged_skinned_animated_character_glb),
+    ("instanced_biome_scene_scatter_glb", bench_instanced_biome_scene_scatter_glb),
 ]
 
 
@@ -1926,7 +2118,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 21-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 22-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

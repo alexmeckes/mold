@@ -168,10 +168,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 47 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 48 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 47, "expected 47 MCP tools");
+    assert_eq!(tools.len(), 48, "expected 48 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -4884,6 +4884,246 @@ fn mcp_phase16_auto_rig_pose_clip_and_skinned_glb() {
     assert_eq!(
         inspected_after["has_rig"], false,
         "expected has_rig == false after clear: {inspected_after}"
+    );
+
+    let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn mcp_phase17_build_scene_terrain_scatter_and_instanced_glb() {
+    let mut client = McpClient::spawn();
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase17-build-scene", "version": "0.1.0" }
+        }),
+    );
+    assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+    client.send_notification("notifications/initialized", json!({}));
+
+    let out_dir = temp_dir("phase17-build-scene");
+
+    // 1. Build a sculpted boulder in the active session and save it as boulder.gbin.
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [0.9, 0.9, 0.7],
+            "output_prefix": "boulder"
+        }),
+    );
+    client.call_tool_json(
+        "subdivide_or_smooth",
+        json!({
+            "levels": 1,
+            "output_prefix": "boulder_subdiv"
+        }),
+    );
+    client.call_tool_json(
+        "sculpt_noise",
+        json!({
+            "kind": "fbm",
+            "amplitude": 0.08,
+            "frequency": 1.8,
+            "seed": 7
+        }),
+    );
+
+    let boulder_gbin = out_dir.join("boulder.gbin");
+    let saved = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "save_binary",
+            "path": boulder_gbin.to_str().unwrap()
+        }),
+    );
+    assert_eq!(
+        saved["encoding"], "binary_v1",
+        "expected binary_v1 checkpoint encoding: {saved}"
+    );
+
+    // 2. Assemble an instanced biome scene with heightfield terrain, grounded cabin,
+    //    auto-exclusion zone, 2 Poisson-disk scatter layers, and deduplicated instanced GLB export.
+    let glb_path = out_dir.join("biome_scene.glb");
+    let scene = client.call_tool_json(
+        "build_scene",
+        json!({
+            "name": "biome_scene",
+            "assets": [
+                {
+                    "name": "ground",
+                    "source": "heightfield",
+                    "heightfield": {
+                        "size_x": 30.0,
+                        "size_y": 30.0,
+                        "cols": 16,
+                        "rows": 16,
+                        "amplitude": 1.5,
+                        "frequency": 0.15,
+                        "seed": 11
+                    },
+                    "material": {
+                        "name": "olive_ground",
+                        "base_color": [0.28, 0.36, 0.18, 1.0],
+                        "metallic": 0.0,
+                        "roughness": 0.9
+                    }
+                },
+                {
+                    "name": "boulder",
+                    "source": "checkpoint",
+                    "checkpoint_path": boulder_gbin.to_str().unwrap(),
+                    "material": {
+                        "name": "stone",
+                        "base_color": [0.46, 0.45, 0.43, 1.0],
+                        "metallic": 0.05,
+                        "roughness": 0.85
+                    }
+                },
+                {
+                    "name": "cabin",
+                    "source": "primitive",
+                    "primitive": {
+                        "kind": "box",
+                        "size": [3.5, 3.0, 2.4]
+                    },
+                    "material": {
+                        "name": "wood",
+                        "base_color": [0.42, 0.27, 0.16, 1.0],
+                        "metallic": 0.0,
+                        "roughness": 0.75
+                    }
+                },
+                {
+                    "name": "pine",
+                    "source": "primitive",
+                    "primitive": {
+                        "kind": "cone",
+                        "radius": 0.9,
+                        "height": 3.2,
+                        "segments": 8
+                    },
+                    "material": {
+                        "name": "pine_green",
+                        "base_color": [0.12, 0.32, 0.16, 1.0],
+                        "metallic": 0.0,
+                        "roughness": 0.8
+                    }
+                }
+            ],
+            "terrain_asset": "ground",
+            "placements": [
+                {
+                    "name": "cabin_0",
+                    "asset": "cabin",
+                    "layer": "buildings",
+                    "drop_on_terrain_xy": [0.0, 0.0],
+                    "rotation_deg": [0.0, 0.0, 25.0]
+                }
+            ],
+            "auto_exclude_placed_radius": 3.5,
+            "scatters": [
+                {
+                    "layer": "rocks",
+                    "asset": "boulder",
+                    "seed": 101,
+                    "min_spacing": 3.0,
+                    "max_instances": 16,
+                    "max_slope_deg": 45.0,
+                    "scale_range": [0.7, 1.4],
+                    "sink_offset": 0.1
+                },
+                {
+                    "layer": "trees",
+                    "asset": "pine",
+                    "seed": 202,
+                    "min_spacing": 3.2,
+                    "max_instances": 20,
+                    "max_slope_deg": 40.0,
+                    "scale_range": [0.8, 1.3],
+                    "sink_offset": 0.05
+                }
+            ],
+            "export_glb_path": glb_path.to_str().unwrap()
+        }),
+    );
+
+    // 3. Assert scene summary counts and per-layer totals.
+    assert_eq!(scene["status"], "ok", "build_scene failed: {scene}");
+    assert_eq!(
+        scene["prototype_count"].as_u64(),
+        Some(4),
+        "expected 4 prototypes: {scene}"
+    );
+    let instance_count = scene["instance_count"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("missing instance_count in build_scene response: {scene}"));
+    assert!(
+        instance_count >= 12,
+        "expected instance_count >= 12, got {instance_count}: {scene}"
+    );
+    assert_eq!(
+        scene["layers"]["terrain"].as_u64(),
+        Some(1),
+        "expected layers.terrain == 1: {scene}"
+    );
+    assert_eq!(
+        scene["layers"]["buildings"].as_u64(),
+        Some(1),
+        "expected layers.buildings == 1: {scene}"
+    );
+    assert!(
+        scene["layers"]["rocks"].as_u64().unwrap_or(0) >= 4,
+        "expected layers.rocks >= 4: {scene}"
+    );
+    assert!(
+        scene["layers"]["trees"].as_u64().unwrap_or(0) >= 4,
+        "expected layers.trees >= 4: {scene}"
+    );
+
+    // 4. Assert deduplicated instanced GLB export metadata.
+    let export = &scene["export"];
+    assert_eq!(
+        export["format"], "glb",
+        "expected export.format == 'glb': {scene}"
+    );
+    assert_eq!(
+        export["instanced"], true,
+        "expected export.instanced == true: {scene}"
+    );
+    assert_eq!(
+        export["mesh_count"].as_u64(),
+        Some(4),
+        "expected export.mesh_count == 4: {scene}"
+    );
+    assert_eq!(
+        export["instance_node_count"].as_u64(),
+        Some(instance_count),
+        "expected export.instance_node_count == {instance_count}: {scene}"
+    );
+
+    // 5. Read biome_scene.glb and verify both scene instancing and strict glTF 2.0 compliance.
+    let glb_bytes = std::fs::read(&glb_path).expect("read exported biome_scene.glb");
+    let summary = mesh_model::scene::verify_scene_glb(&glb_bytes)
+        .expect("verify_scene_glb failed on biome_scene.glb");
+    assert_eq!(
+        summary.mesh_count, 4,
+        "expected verify_scene_glb mesh_count == 4: {summary:?}"
+    );
+    assert_eq!(
+        summary.instance_node_count,
+        usize::try_from(instance_count).unwrap(),
+        "expected verify_scene_glb instance_node_count == {instance_count}: {summary:?}"
+    );
+
+    let glb_check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
+        .expect("check_glb_bytes failed on biome_scene.glb");
+    assert_eq!(
+        glb_check["ok"],
+        json!(true),
+        "check_glb_bytes reported issues on biome_scene.glb: {glb_check}"
     );
 
     let _ = std::fs::remove_dir_all(&out_dir);

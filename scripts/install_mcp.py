@@ -18,7 +18,7 @@ import threading
 import time
 from typing import Any
 
-EXPECTED_TOOL_COUNT = 47
+EXPECTED_TOOL_COUNT = 48
 EXPECTED_RESOURCE_COUNT = 5
 PROTOCOL_VERSION = "2025-03-26"
 
