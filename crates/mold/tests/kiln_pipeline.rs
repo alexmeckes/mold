@@ -1200,3 +1200,144 @@ fn auto_rig_biped_and_skinned_engine_asset_buffers() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn instanced_world_scene_scatter_and_engine_scene_export() -> Result<()> {
+    let divs = 12_u32;
+    let grid = (divs + 1) as usize;
+    let mut heights = Vec::with_capacity(grid * grid);
+    for row in 0..grid {
+        let v = row as f32 / divs as f32;
+        for col in 0..grid {
+            let u = col as f32 / divs as f32;
+            let h = 0.6 * (u * std::f32::consts::TAU).sin() * (v * std::f32::consts::PI).sin()
+                + 0.25 * (v * std::f32::consts::TAU).cos();
+            heights.push(h);
+        }
+    }
+
+    let terrain = Model::heightfield([24.0, 24.0], [divs, divs], heights, Some(-2.0))?
+        .assign_material_all(
+            "glade_grass",
+            PbrMaterial::new("glade_grass", [0.24, 0.42, 0.18, 1.0]).roughness(0.9),
+        )?;
+
+    let boulder = Model::box_solid([0.8, 0.8, 0.7])?
+        .subdivide(1)?
+        .sculpt_noise(SculptNoiseKind::RockFacet, 0.06, 2.0, 3, 7, None)?
+        .assign_material_all(
+            "glade_rock",
+            PbrMaterial::new("glade_rock", [0.44, 0.43, 0.40, 1.0]).roughness(0.88),
+        )?;
+
+    let cabin = Model::box_solid([3.0, 2.5, 2.2])?
+        .translate([0.0, 0.0, 1.1])?
+        .assign_material_all(
+            "cabin_timber",
+            PbrMaterial::new("cabin_timber", [0.48, 0.32, 0.18, 1.0]).roughness(0.8),
+        )?;
+
+    let tree = Model::cylinder(0.25, 2.6, 10)?
+        .translate([0.0, 0.0, 1.3])?
+        .assign_material_all(
+            "pine_trunk",
+            PbrMaterial::new("pine_trunk", [0.34, 0.24, 0.15, 1.0]).roughness(0.85),
+        )?;
+
+    let scene = Scene::new("primitive_glade")
+        .set_terrain("terrain", &terrain)?
+        .add_asset("cabin", &cabin)?
+        .add_asset("rock", &boulder)?
+        .add_asset("tree", &tree)?
+        .place_on_terrain(
+            "cabin_main",
+            "cabin",
+            "structures",
+            [0.0, 0.0],
+            [0.0, 0.0, 15.0],
+            [1.0, 1.0, 1.0],
+            0.05,
+        )?
+        .add_exclusion_circle([0.0, 0.0], 3.0)
+        .scatter_on_terrain(
+            "rocks",
+            "rock",
+            ScatterOptions {
+                seed: 101,
+                min_spacing: 2.0,
+                max_instances: 12,
+                align_to_normal: 0.75,
+                sink_offset: 0.05,
+                ..ScatterOptions::default()
+            },
+        )?
+        .scatter_on_terrain(
+            "trees",
+            "tree",
+            ScatterOptions {
+                seed: 202,
+                min_spacing: 2.5,
+                max_instances: 12,
+                align_to_normal: 0.0,
+                sink_offset: 0.05,
+                ..ScatterOptions::default()
+            },
+        )?;
+
+    assert_eq!(scene.prototype_count(), 4);
+    assert!(
+        scene.instance_count() >= 10,
+        "expected at least 10 placed instances, got {}",
+        scene.instance_count()
+    );
+
+    let mut rock_count = 0usize;
+    let mut tree_count = 0usize;
+    for inst in scene.instances() {
+        if inst.layer == "rocks" || inst.layer == "trees" {
+            let dist = inst.translation[0].hypot(inst.translation[1]);
+            assert!(
+                dist >= 3.0 - 1e-4,
+                "scattered instance '{}' at {:?} violates exclusion radius 3.0 (dist={dist})",
+                inst.name,
+                inst.translation
+            );
+            if inst.layer == "rocks" {
+                rock_count += 1;
+            } else {
+                tree_count += 1;
+            }
+        }
+    }
+    assert!(rock_count > 0, "expected at least one scattered rock");
+    assert!(tree_count > 0, "expected at least one scattered tree");
+
+    let glb_bytes = scene.to_glb_bytes()?;
+    assert_eq!(&glb_bytes[0..4], b"glTF");
+    let summary: SceneGlbSummary = mesh_model::scene::verify_scene_glb(&glb_bytes)?;
+    assert_eq!(summary.mesh_count, 4);
+    assert_eq!(summary.instance_node_count, scene.instance_count());
+    assert!(summary.material_count >= 4);
+
+    let glb_check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
+        .expect("scene GLB check must parse generated bundle");
+    assert_eq!(glb_check["ok"], serde_json::json!(true), "{glb_check}");
+
+    let engine_scene = scene.to_engine_scene()?;
+    assert_eq!(engine_scene.name, "primitive_glade");
+    assert_eq!(engine_scene.prototypes.len(), 4);
+    assert_eq!(engine_scene.instances.len(), scene.instance_count());
+    let (lo, hi) = engine_scene.bounds;
+    for axis in 0..3 {
+        assert!(lo[axis].is_finite() && hi[axis].is_finite() && lo[axis] < hi[axis]);
+    }
+    for proto in engine_scene.prototypes.values() {
+        assert_valid_engine_mesh(&proto.lod0, proto.materials.len());
+    }
+    for inst in &engine_scene.instances {
+        assert!(engine_scene.prototypes.contains_key(&inst.prototype));
+        assert!(inst.matrix.iter().all(|v| v.is_finite()));
+    }
+
+    Ok(())
+}

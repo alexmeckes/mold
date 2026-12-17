@@ -39,6 +39,7 @@ pub mod plane_trim;
 pub mod profile_transition;
 pub mod rail_surface;
 pub mod sampled_surface;
+pub mod scene;
 pub mod section_extrude;
 pub mod separable_height_grid;
 pub mod stage_timing;

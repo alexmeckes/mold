@@ -62,12 +62,14 @@ pub mod builder;
 pub mod engine;
 pub mod error;
 mod rig;
+mod scene;
 
 pub use assembly::Assembly;
 pub use builder::Model;
 pub use engine::{ColliderMesh, EngineAsset, EngineMesh, PbrMaterial, SubMesh};
 pub use error::{MoldError, Result};
 pub use rig::{EngineBone, SkinnedEngineAsset};
+pub use scene::{EngineInstance, EngineScene, Scene};
 
 // Key re-exported geometry kernel types so callers rarely need to import `mesh_model` directly.
 pub use mesh_document::{Command, Document};
@@ -102,6 +104,9 @@ pub use mesh_model::{
     leaf_blade::{self, LeafBladeParams, LeafStation, LeafTip},
     plant_rosette::{self, PlantRosetteParams, RosetteBlade},
     root_flare::{self, RootFlareLobe, RootFlareParams},
+    scene::{
+        ExclusionZone, ScatterOptions, SceneAsset, SceneGlbSummary, SceneGraph, SceneInstance,
+    },
     stair_flights::{self, StairFlightsParams, StairTurn},
     stairs::{self, StairsParams},
     stl::StlSummary,
@@ -125,17 +130,18 @@ pub mod prelude {
         BranchGraphNodeKind, BranchGraphParams, BranchGraphStation, BranchNetworkArm,
         BranchNetworkParams, BranchNetworkStation, BuildingRoofParams, ClearanceClassification,
         ClearancePairReport, ClearanceReport, Clip, ColliderMesh, CutSide, Deformation, EdgeId,
-        EmbeddedTextures, EngineAsset, EngineBone, EngineMesh, FaceId, FrondParams,
-        HighToLowBakeOptions, ImportOptions, ImportReport, LeafBladeParams, LeafStation, LeafTip,
-        LeafletArrangement, LodMethod, Material, Model, MoldError, NamedHole, PbrMaterial,
-        PlantRosetteParams, PolyMesh, Pose, PoseReport, ProfileShape, RepairOptions, RepairReport,
-        RepairStats, Result, RigPreset, RoofFootprint, RoofStyle, RootFlareLobe, RootFlareParams,
-        RosetteBlade, SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry,
-        SkinnedEngineAsset, SmartUvOptions, SmartUvReport, StairFlightsParams, StairTurn,
-        StairsParams, StlSummary, SubMesh, TerrainCorridorParams, TerrainFootprintParams,
-        TerrainGradeParams, TerrainNetworkJunction, TerrainNetworkNode, TerrainNetworkParams,
-        TerrainRoundedTurn, TerrainSectionKnot, TerrainStripParams, TextureReference,
-        ThreeMfSummary, ThreeMfUnit, VertexId, WallOpening, WallOpeningPosition, WallPathParams,
-        frame_from_translation_euler_deg, preset_bones,
+        EmbeddedTextures, EngineAsset, EngineBone, EngineInstance, EngineMesh, EngineScene,
+        ExclusionZone, FaceId, FrondParams, HighToLowBakeOptions, ImportOptions, ImportReport,
+        LeafBladeParams, LeafStation, LeafTip, LeafletArrangement, LodMethod, Material, Model,
+        MoldError, NamedHole, PbrMaterial, PlantRosetteParams, PolyMesh, Pose, PoseReport,
+        ProfileShape, RepairOptions, RepairReport, RepairStats, Result, RigPreset, RoofFootprint,
+        RoofStyle, RootFlareLobe, RootFlareParams, RosetteBlade, ScatterOptions, Scene, SceneAsset,
+        SceneGlbSummary, SceneGraph, SceneInstance, SculptBrushKind, SculptFalloff,
+        SculptNoiseKind, SculptSymmetry, SkinnedEngineAsset, SmartUvOptions, SmartUvReport,
+        StairFlightsParams, StairTurn, StairsParams, StlSummary, SubMesh, TerrainCorridorParams,
+        TerrainFootprintParams, TerrainGradeParams, TerrainNetworkJunction, TerrainNetworkNode,
+        TerrainNetworkParams, TerrainRoundedTurn, TerrainSectionKnot, TerrainStripParams,
+        TextureReference, ThreeMfSummary, ThreeMfUnit, VertexId, WallOpening, WallOpeningPosition,
+        WallPathParams, frame_from_translation_euler_deg, preset_bones,
     };
 }
