@@ -57,10 +57,12 @@
 //! # }
 //! ```
 
+mod assembly;
 pub mod builder;
 pub mod engine;
 pub mod error;
 
+pub use assembly::Assembly;
 pub use builder::Model;
 pub use engine::{ColliderMesh, EngineAsset, EngineMesh, PbrMaterial, SubMesh};
 pub use error::{MoldError, Result};
@@ -70,6 +72,10 @@ pub use mesh_document::{Command, Document};
 pub use mesh_model::{
     BooleanKind, EdgeId, FaceId, Operation, PolyMesh, ProfileHole as NamedHole, ProfileShape,
     VertexId,
+    assembly_clearance::{
+        self, Classification as ClearanceClassification, PairReport as ClearancePairReport,
+        Report as ClearanceReport,
+    },
     boolean::CutSide,
     branch_graph::{
         self, BranchGraphEdge, BranchGraphNode, BranchGraphNodeKind, BranchGraphParams,
@@ -91,6 +97,7 @@ pub use mesh_model::{
     root_flare::{self, RootFlareLobe, RootFlareParams},
     stair_flights::{self, StairFlightsParams, StairTurn},
     stairs::{self, StairsParams},
+    stl::StlSummary,
     terrain_corridor::{self, TerrainCorridorParams},
     terrain_footprint::{self, TerrainFootprintParams},
     terrain_grade::{self, TerrainGradeParams},
@@ -99,24 +106,27 @@ pub use mesh_model::{
         TerrainSectionKnot,
     },
     terrain_strip::{self, TerrainStripParams},
+    threemf::{ThreeMfSummary, ThreeMfUnit},
     wall_path::{self, WallOpening, WallOpeningPosition, WallPathParams},
 };
 
 /// Convenient glob import for everyday Mold modeling and engine asset pipelines.
 pub mod prelude {
     pub use crate::{
-        AlphaMode, AutoCollisionMode, BakeOptions, BakedMaps, BooleanKind, BranchGraphEdge,
-        BranchGraphNode, BranchGraphNodeKind, BranchGraphParams, BranchGraphStation,
-        BranchNetworkArm, BranchNetworkParams, BranchNetworkStation, BuildingRoofParams,
+        AlphaMode, Assembly, AutoCollisionMode, BakeOptions, BakedMaps, BooleanKind,
+        BranchGraphEdge, BranchGraphNode, BranchGraphNodeKind, BranchGraphParams,
+        BranchGraphStation, BranchNetworkArm, BranchNetworkParams, BranchNetworkStation,
+        BuildingRoofParams, ClearanceClassification, ClearancePairReport, ClearanceReport,
         ColliderMesh, CutSide, Deformation, EdgeId, EmbeddedTextures, EngineAsset, EngineMesh,
         FaceId, FrondParams, HighToLowBakeOptions, LeafBladeParams, LeafStation, LeafTip,
         LeafletArrangement, LodMethod, Material, Model, MoldError, NamedHole, PbrMaterial,
         PlantRosetteParams, PolyMesh, ProfileShape, Result, RoofFootprint, RoofStyle,
         RootFlareLobe, RootFlareParams, RosetteBlade, SculptBrushKind, SculptFalloff,
         SculptNoiseKind, SculptSymmetry, SmartUvOptions, SmartUvReport, StairFlightsParams,
-        StairTurn, StairsParams, SubMesh, TerrainCorridorParams, TerrainFootprintParams,
-        TerrainGradeParams, TerrainNetworkJunction, TerrainNetworkNode, TerrainNetworkParams,
-        TerrainRoundedTurn, TerrainSectionKnot, TerrainStripParams, TextureReference, VertexId,
-        WallOpening, WallOpeningPosition, WallPathParams,
+        StairTurn, StairsParams, StlSummary, SubMesh, TerrainCorridorParams,
+        TerrainFootprintParams, TerrainGradeParams, TerrainNetworkJunction, TerrainNetworkNode,
+        TerrainNetworkParams, TerrainRoundedTurn, TerrainSectionKnot, TerrainStripParams,
+        TextureReference, ThreeMfSummary, ThreeMfUnit, VertexId, WallOpening, WallOpeningPosition,
+        WallPathParams,
     };
 }

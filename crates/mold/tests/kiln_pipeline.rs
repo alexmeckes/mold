@@ -803,3 +803,118 @@ fn reshape_arap_elastically_deforms_mesh() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn stl_3mf_export_and_fast_subdivide_4() -> Result<()> {
+    let subd = Model::box_solid([2.0, 2.0, 2.0])?.subdivide(4)?;
+
+    assert_eq!(subd.mesh().faces.len(), 1_536);
+    assert_eq!(subd.self_intersections()?, 0);
+    assert!(subd.signed_volume()? > 0.0);
+
+    let stl_bytes = subd.to_stl_bytes("subd_cube")?;
+    let stl_summary: StlSummary = mesh_model::stl::verify_binary_stl(&stl_bytes)?;
+    assert_eq!(stl_summary.triangle_count, 3_072);
+
+    let ascii_stl = subd.to_ascii_stl("subd_cube")?;
+    assert!(ascii_stl.starts_with("solid subd_cube"));
+    assert!(ascii_stl.trim_end().ends_with("endsolid subd_cube"));
+    assert_eq!(ascii_stl.matches("facet normal ").count(), 3_072);
+
+    let threemf_bytes = subd.to_3mf_bytes("subd_cube", ThreeMfUnit::Millimeter)?;
+    let threemf_summary: ThreeMfSummary = mesh_model::threemf::verify_3mf(&threemf_bytes)?;
+    assert_eq!(threemf_summary.triangle_count, 3_072);
+    assert_eq!(threemf_summary.object_count, 1);
+    assert_eq!(threemf_summary.unit, "millimeter");
+
+    Ok(())
+}
+
+#[test]
+fn multi_part_assembly_clearance_glb_and_3mf() -> Result<()> {
+    let base_flange = Model::sketch_extrude(
+        ProfileShape::RoundedRectangle {
+            center: [0.0, 0.0],
+            size: [4.0, 4.0],
+            radius: 0.4,
+            segments: 3,
+        },
+        vec![NamedHole {
+            name: "center_bore".into(),
+            shape: ProfileShape::Circle {
+                center: [0.0, 0.0],
+                radius: 0.8,
+                segments: 12,
+            },
+        }],
+        0.6,
+    )?
+    .assign_material_all(
+        "flange_steel",
+        PbrMaterial::new("flange_steel", [0.55, 0.58, 0.62, 1.0])
+            .metallic(0.85)
+            .roughness(0.35),
+    )?;
+
+    let mating_lid = Model::sketch_extrude(
+        ProfileShape::RoundedRectangle {
+            center: [0.0, 0.0],
+            size: [4.0, 4.0],
+            radius: 0.4,
+            segments: 3,
+        },
+        vec![],
+        0.4,
+    )?;
+
+    let bolt = Model::cylinder(0.25, 0.8, 12)?;
+
+    let mut assembly = Assembly::new();
+    assembly
+        .add_part("base_flange", &base_flange)?
+        .add_part("mating_lid", &mating_lid)?
+        .add_part("bolt", &bolt)?
+        .place("base", "base_flange", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0])?
+        .place_above("lid", "mating_lid", "base", 0.2)?
+        .place_above("fastener", "bolt", "lid", 0.2)?;
+
+    let clear_report: ClearanceReport = assembly.check_clearances(0.05)?;
+    assert!(
+        clear_report.all_clear,
+        "expected cleared stacked assembly: {clear_report:?}"
+    );
+    assert_eq!(clear_report.pairs.len(), 3);
+    for pair in &clear_report.pairs {
+        assert_eq!(pair.classification, ClearanceClassification::Separated);
+        assert_eq!(pair.clearance_pass, Some(true));
+        assert!(pair.minimum_surface_distance >= 0.19);
+    }
+
+    let glb_bytes = assembly.to_glb_bytes()?;
+    assert_eq!(&glb_bytes[0..4], b"glTF");
+    let glb_check = mesh_model::export_checks::check_glb_bytes(&glb_bytes)
+        .expect("assembly GLB check must parse generated bundle");
+    assert_eq!(glb_check["ok"], serde_json::json!(true), "{glb_check}");
+
+    let threemf_bytes = assembly.to_3mf_bytes(ThreeMfUnit::Millimeter)?;
+    let threemf_summary = mesh_model::threemf::verify_3mf(&threemf_bytes)?;
+    assert_eq!(threemf_summary.object_count, 3);
+    assert_eq!(threemf_summary.unit, "millimeter");
+    assert!(threemf_summary.triangle_count > 0);
+
+    // Add an intentionally overlapping instance intersecting the solid lid at Z in [0.8, 1.2].
+    assembly.place("clash_bolt", "bolt", [0.0, 0.0, 1.0], [0.0, 0.0, 0.0])?;
+    let clash_report = assembly.check_clearances(0.0)?;
+    assert!(
+        !clash_report.all_clear,
+        "expected overlapping instance to fail clearance check: {clash_report:?}"
+    );
+    assert!(
+        clash_report
+            .pairs
+            .iter()
+            .any(|p| p.clearance_pass == Some(false))
+    );
+
+    Ok(())
+}

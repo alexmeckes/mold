@@ -60,31 +60,42 @@ pub struct Report {
 }
 struct Surface {
     triangles: Vec<[[f64; 3]; 3]>,
+    bounds: Vec<([f64; 3], [f64; 3])>,
     faces: Vec<FaceId>,
     solid: bool,
+}
+fn triangle_bounds(tri: &[[f64; 3]; 3]) -> ([f64; 3], [f64; 3]) {
+    let mut lo = tri[0];
+    let mut hi = tri[0];
+    for p in &tri[1..] {
+        for k in 0..3 {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+    }
+    (lo, hi)
+}
+fn aabb_separated(a: &([f64; 3], [f64; 3]), b: &([f64; 3], [f64; 3])) -> bool {
+    (0..3).any(|k| a.1[k] < b.0[k] || b.1[k] < a.0[k])
+}
+fn aabb_distance_lb(a: &([f64; 3], [f64; 3]), b: &([f64; 3], [f64; 3])) -> f64 {
+    let dx = (a.0[0] - b.1[0]).max(b.0[0] - a.1[0]).max(0.0);
+    let dy = (a.0[1] - b.1[1]).max(b.0[1] - a.1[1]).max(0.0);
+    let dz = (a.0[2] - b.1[2]).max(b.0[2] - a.1[2]).max(0.0);
+    dx.hypot(dy).hypot(dz)
 }
 fn bounds_disjoint(a: &Surface, b: &Surface) -> bool {
     (0..3).any(|k| {
         let bounds = |s: &Surface| {
-            s.triangles
+            s.bounds
                 .iter()
-                .flatten()
-                .map(|p| p[k])
-                .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), x| {
-                    (l.min(x), h.max(x))
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), (lo, hi)| {
+                    (l.min(lo[k]), h.max(hi[k]))
                 })
         };
         let (al, ah) = bounds(a);
         let (bl, bh) = bounds(b);
         ah < bl || bh < al
-    })
-}
-fn separated_triangles(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> bool {
-    (0..3).any(|k| {
-        a.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max)
-            < b.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)
-            || b.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max)
-                < a.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)
     })
 }
 fn distance(a: [[f64; 3]; 3], b: [[f64; 3]; 3]) -> (f64, bool) {
@@ -244,13 +255,14 @@ pub fn inspect(output: &assembly::Output, params: &Params) -> Result<Report, Mod
                 "assembly clearance placement collapses a triangle in represented f64 coordinates",
             ));
         }
+        let bounds: Vec<([f64; 3], [f64; 3])> = triangles.iter().map(triangle_bounds).collect();
         // Local certification alone is insufficient: at a large world origin,
         // f64 rounding can bring disjoint shell faces into contact without
         // degenerating any individual triangle. Audit the represented world
         // surface while allowing only its original shared vertex/edge simplex.
         for first in 0..triangles.len() {
             for second in (first + 1)..triangles.len() {
-                if separated_triangles(&triangles[first], &triangles[second]) {
+                if aabb_separated(&bounds[first], &bounds[second]) {
                     continue;
                 }
                 let ids = |index: usize| t.mesh.triangles[index].map(|v| t.vertex_ids[v as usize]);
@@ -274,6 +286,7 @@ pub fn inspect(output: &assembly::Output, params: &Params) -> Result<Report, Mod
             name,
             Surface {
                 triangles,
+                bounds,
                 faces: t.triangle_faces,
                 solid,
             },
@@ -293,26 +306,60 @@ pub fn inspect(output: &assembly::Output, params: &Params) -> Result<Report, Mod
         let mut witness = [0, 0];
         let mut contact = None;
         let mut fallback = false;
-        for (i, ta) in a.triangles.iter().enumerate() {
-            for (j, tb) in b.triangles.iter().enumerate() {
+        // Seed a valid upper bound on the minimum distance from the closest-AABB
+        // triangle pair so distant triangle pairs can skip exact rational distance
+        // evaluation while preserving exact lexicographical witness selection.
+        let mut prune_bound = f64::INFINITY;
+        if !a.bounds.is_empty() && !b.bounds.is_empty() {
+            let mut seed_pair = (0usize, 0usize);
+            let mut min_lb = f64::INFINITY;
+            for (i, ba) in a.bounds.iter().enumerate() {
+                for (j, bb) in b.bounds.iter().enumerate() {
+                    let lb = aabb_distance_lb(ba, bb);
+                    if lb < min_lb {
+                        min_lb = lb;
+                        seed_pair = (i, j);
+                        if min_lb == 0.0 {
+                            break;
+                        }
+                    }
+                }
+                if min_lb == 0.0 {
+                    break;
+                }
+            }
+            let (seed_dist, _) = distance(a.triangles[seed_pair.0], b.triangles[seed_pair.1]);
+            if seed_dist.is_finite() {
+                prune_bound = seed_dist;
+            }
+        }
+        for (i, (ta, ba)) in a.triangles.iter().zip(&a.bounds).enumerate() {
+            for (j, (tb, bb)) in b.triangles.iter().zip(&b.bounds).enumerate() {
                 report.triangle_pairs_tested += 1;
-                let hit = if separated_triangles(ta, tb) {
+                let hit = if aabb_separated(ba, bb) {
                     None
                 } else {
                     spatial::contact64(*ta, *tb)
                 };
-                let (d, f) = if hit.is_some() {
-                    (0., false)
-                } else {
-                    distance(*ta, *tb)
-                };
+                if hit.is_some() {
+                    if contact.is_none() {
+                        contact = hit;
+                        witness = [i, j];
+                    }
+                    best = 0.0;
+                    prune_bound = 0.0;
+                    continue;
+                }
+                if prune_bound.is_finite()
+                    && aabb_distance_lb(ba, bb) > prune_bound * (1.0 + 1e-9) + 1e-12
+                {
+                    continue;
+                }
+                let (d, f) = distance(*ta, *tb);
                 fallback |= f;
                 if d < best {
                     best = d;
-                    witness = [i, j];
-                }
-                if contact.is_none() && hit.is_some() {
-                    contact = hit;
+                    prune_bound = prune_bound.min(d);
                     witness = [i, j];
                 }
             }

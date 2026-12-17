@@ -682,6 +682,18 @@ pub(super) fn apply(
                 },
             )?;
         }
+        Edit::SubdivideLevels { levels } => {
+            let source_snapshot = m.clone();
+            crate::subdivision::apply_levels(&source_snapshot, m, fs, *levels)?;
+            let generated: Vec<FaceId> = m
+                .faces
+                .keys()
+                .copied()
+                .filter(|id| !source_snapshot.faces.contains_key(id))
+                .collect();
+            roles.insert("faces".into(), generated.clone());
+            roles.insert("quads".into(), generated);
+        }
     }
     Ok(roles)
 }

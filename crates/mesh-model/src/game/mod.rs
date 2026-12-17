@@ -331,6 +331,9 @@ pub enum Edit {
         #[serde(default)]
         radius: Option<f32>,
     },
+    SubdivideLevels {
+        levels: u32,
+    },
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -540,7 +543,8 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
         GameOperation::Edit {
             edit: Edit::StraightenPlanarUv { .. }
                 | Edit::UnfoldUvStrip { .. }
-                | Edit::SmartUnwrapPack { .. },
+                | Edit::SmartUnwrapPack { .. }
+                | Edit::SubdivideLevels { .. },
             ..
         }
     ) {

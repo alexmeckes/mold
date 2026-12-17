@@ -168,10 +168,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 43 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 44 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 43, "expected 43 MCP tools");
+    assert_eq!(tools.len(), 44, "expected 44 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -4025,4 +4025,287 @@ fn mcp_phase13_agent_sculpting_arap_and_high_to_low_normal_bake() {
             full["mesh"]["bounds"]
         );
     }
+}
+
+#[test]
+fn mcp_phase14_stl_3mf_fast_subdiv4_and_assemble_parts() {
+    let spawn_initialized = |client_name: &str| -> McpClient {
+        let mut client = McpClient::spawn();
+        let init = client.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": client_name, "version": "0.1.0" }
+            }),
+        );
+        assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+        client.send_notification("notifications/initialized", json!({}));
+        client
+    };
+
+    let out_dir = temp_dir("phase14");
+
+    // -----------------------------------------------------------------------
+    // Part 1: Fast 4-pass Catmull-Clark + Binary/ASCII STL + 3MF export
+    // -----------------------------------------------------------------------
+    {
+        let mut client = spawn_initialized("phase14-stl-3mf-subdiv4");
+
+        client.call_tool_json(
+            "build_primitive",
+            json!({
+                "kind": "box",
+                "size": [2.0, 2.0, 2.0]
+            }),
+        );
+        client.call_tool_json("subdivide_or_smooth", json!({ "levels": 4 }));
+
+        let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+        assert_eq!(
+            status["mesh"]["faces"].as_u64(),
+            Some(1536),
+            "expected 1,536 faces after 4-level box subdivision: {status}"
+        );
+
+        let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(
+            inter["intersections"].as_array().unwrap().len(),
+            0,
+            "expected 0 self-intersections after subdivide_or_smooth(levels=4): {inter}"
+        );
+
+        // Binary STL export & verification.
+        let bin_stl_path = out_dir.join("subdiv4_binary.stl");
+        client.call_tool_json(
+            "export_mesh",
+            json!({
+                "action": "export_stl",
+                "path": bin_stl_path.to_str().unwrap()
+            }),
+        );
+        let bin_stl_bytes = std::fs::read(&bin_stl_path).expect("read binary STL");
+        let bin_stl_report = mesh_model::stl::verify_binary_stl(&bin_stl_bytes)
+            .expect("verify_binary_stl must succeed");
+        assert_eq!(
+            bin_stl_report.triangle_count, 3072,
+            "expected 3,072 triangles in binary STL"
+        );
+
+        // ASCII STL export & verification.
+        let ascii_stl_path = out_dir.join("subdiv4_ascii.stl");
+        client.call_tool_json(
+            "export_mesh",
+            json!({
+                "action": "export_stl",
+                "path": ascii_stl_path.to_str().unwrap(),
+                "ascii": true
+            }),
+        );
+        let ascii_stl = std::fs::read_to_string(&ascii_stl_path).expect("read ASCII STL");
+        assert!(
+            ascii_stl.starts_with("solid "),
+            "expected ASCII STL to start with 'solid ', got prefix: {:?}",
+            &ascii_stl[..ascii_stl.len().min(64)]
+        );
+        let last_line = ascii_stl
+            .lines()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .unwrap_or("");
+        assert!(
+            last_line.starts_with("endsolid "),
+            "expected ASCII STL to end with 'endsolid ...', got last line: {last_line:?}"
+        );
+        assert_eq!(
+            ascii_stl.matches("facet normal ").count(),
+            3072,
+            "expected 3,072 facets in ASCII STL"
+        );
+
+        // 3MF export & verification.
+        let threemf_path = out_dir.join("subdiv4.3mf");
+        client.call_tool_json(
+            "export_mesh",
+            json!({
+                "action": "export_3mf",
+                "path": threemf_path.to_str().unwrap(),
+                "unit": "millimeter"
+            }),
+        );
+        let threemf_bytes = std::fs::read(&threemf_path).expect("read 3MF");
+        let threemf_report =
+            mesh_model::threemf::verify_3mf(&threemf_bytes).expect("verify_3mf must succeed");
+        assert_eq!(threemf_report.triangle_count, 3072);
+        assert_eq!(threemf_report.object_count, 1);
+        assert_eq!(threemf_report.unit, "millimeter");
+    }
+
+    // -----------------------------------------------------------------------
+    // Part 2: Flange checkpoint -> assemble_parts (clear + colliding audits)
+    // -----------------------------------------------------------------------
+    {
+        let mut client = spawn_initialized("phase14-assemble-parts");
+
+        client.call_tool_json(
+            "sketch_extrude",
+            json!({
+                "outer": {
+                    "kind": "rounded_rectangle",
+                    "size": [40.0, 40.0],
+                    "radius": 4.0,
+                    "segments": 4
+                },
+                "height": 6.0,
+                "output_prefix": "flange_base"
+            }),
+        );
+
+        let base_gbin = out_dir.join("flange_base.gbin");
+        let saved = client.call_tool_json(
+            "export_mesh",
+            json!({
+                "action": "save_binary",
+                "path": base_gbin.to_str().unwrap()
+            }),
+        );
+        assert_eq!(saved["encoding"], "binary_v1");
+
+        let parts = json!([
+            {
+                "name": "base",
+                "source": "checkpoint",
+                "checkpoint_path": base_gbin.to_str().unwrap()
+            },
+            {
+                "name": "lid",
+                "source": "primitive",
+                "primitive": {
+                    "kind": "box",
+                    "size": [36.0, 36.0, 4.0]
+                }
+            },
+            {
+                "name": "boss",
+                "source": "primitive",
+                "primitive": {
+                    "kind": "cylinder",
+                    "radius": 6.0,
+                    "height": 8.0,
+                    "segments": 16
+                }
+            }
+        ]);
+
+        // Clear assembly with mate_above stacking + GLB & 3MF export.
+        let asm_glb_path = out_dir.join("assembly_clear.glb");
+        let asm_3mf_path = out_dir.join("assembly_clear.3mf");
+        let clear = client.call_tool_json(
+            "assemble_parts",
+            json!({
+                "parts": parts,
+                "instances": [
+                    {
+                        "name": "base",
+                        "part": "base",
+                        "translation": [0.0, 0.0, 0.0]
+                    },
+                    {
+                        "name": "lid",
+                        "part": "lid",
+                        "mate_above": { "target": "base", "gap": 0.5 }
+                    },
+                    {
+                        "name": "boss",
+                        "part": "boss",
+                        "mate_above": { "target": "lid", "gap": 0.5 }
+                    }
+                ],
+                "minimum_clearance": 0.1,
+                "export_glb_path": asm_glb_path.to_str().unwrap(),
+                "export_3mf_path": asm_3mf_path.to_str().unwrap(),
+                "unit": "millimeter"
+            }),
+        );
+        assert_eq!(
+            clear["all_clear"], true,
+            "expected clear stacked assembly: {clear}"
+        );
+        let clear_pairs = clear["clearances"]
+            .as_array()
+            .expect("clearances array in assemble_parts response");
+        assert_eq!(
+            clear_pairs.len(),
+            3,
+            "expected 3 pairwise clearance entries: {clear}"
+        );
+        for pair in clear_pairs {
+            assert_eq!(
+                pair["clearance_pass"], true,
+                "expected every stacked pair to pass clearance: {pair}"
+            );
+        }
+
+        let asm_glb_bytes = std::fs::read(&asm_glb_path).expect("read assembly GLB");
+        let glb_check = mesh_model::export_checks::check_glb_bytes(&asm_glb_bytes)
+            .expect("check_glb_bytes failed on assembly GLB");
+        assert_eq!(
+            glb_check["ok"],
+            json!(true),
+            "assembly GLB check reported issues: {glb_check}"
+        );
+
+        let asm_3mf_bytes = std::fs::read(&asm_3mf_path).expect("read assembly 3MF");
+        let asm_3mf_report = mesh_model::threemf::verify_3mf(&asm_3mf_bytes)
+            .expect("verify_3mf must succeed on assembly 3MF");
+        assert_eq!(asm_3mf_report.object_count, 3);
+        assert_eq!(asm_3mf_report.unit, "millimeter");
+        assert!(asm_3mf_report.triangle_count > 0);
+
+        // Colliding assembly: place lid at [0, 0, 2.0] intentionally penetrating base (Z=0..6).
+        let colliding = client.call_tool_json(
+            "assemble_parts",
+            json!({
+                "parts": parts,
+                "instances": [
+                    {
+                        "name": "base",
+                        "part": "base",
+                        "translation": [0.0, 0.0, 0.0]
+                    },
+                    {
+                        "name": "lid",
+                        "part": "lid",
+                        "translation": [0.0, 0.0, 2.0]
+                    },
+                    {
+                        "name": "boss",
+                        "part": "boss",
+                        "mate_above": { "target": "lid", "gap": 0.5 }
+                    }
+                ],
+                "minimum_clearance": 0.1
+            }),
+        );
+        assert_eq!(
+            colliding["all_clear"], false,
+            "expected colliding assembly to report all_clear == false: {colliding}"
+        );
+        let colliding_pairs = colliding["clearances"]
+            .as_array()
+            .expect("clearances array in colliding assemble_parts response");
+        let base_lid_pair = colliding_pairs
+            .iter()
+            .find(|p| {
+                (p["first"] == "base" && p["second"] == "lid")
+                    || (p["first"] == "lid" && p["second"] == "base")
+            })
+            .unwrap_or_else(|| panic!("missing base/lid pair in clearances: {colliding}"));
+        assert_eq!(
+            base_lid_pair["clearance_pass"], false,
+            "expected penetrating base/lid pair to fail clearance: {base_lid_pair}"
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&out_dir);
 }
