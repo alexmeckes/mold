@@ -1,0 +1,542 @@
+//! Phase 15 flat mesh import & repair MCP verbs (`import_mesh`, `repair_mesh`).
+use super::*;
+use mesh_model::{
+    game::GameOperation,
+    import::{ImportOptions, RepairOptions, import_bytes, repair_mesh},
+};
+use std::{borrow::Cow, path::Path};
+
+const MAX_IMPORT_BYTES: usize = 32 * 1024 * 1024;
+const DEFAULT_WELD_EPSILON: f64 = 1e-5;
+const DEFAULT_MAX_HOLE_EDGES: u32 = 64;
+const MIN_HOLE_EDGES: u32 = 3;
+const MAX_HOLE_EDGES: u32 = 512;
+const ROLE_LIST_LIMIT: usize = 64;
+
+pub(super) fn is_import_tool(name: &str) -> bool {
+    matches!(name, "import_mesh" | "repair_mesh")
+}
+
+pub(super) fn definitions() -> Vec<Value> {
+    vec![
+        tool_def(
+            "import_mesh",
+            "Import an external .obj, .stl (binary or ASCII), or .glb mesh from disk (path) or inline UTF-8 text (for OBJ / ASCII STL), with optional deterministic welding, winding orientation, hole filling, scaling, and origin centering. Imports glTF PBR materials into the session and commits through the document transaction log (full undo/redo + live viewport sync).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Filesystem path to an .obj, .stl, or .glb mesh file (mutually exclusive with 'text'; max 32 MiB)."
+                    },
+                    "text": {
+                        "type": "string",
+                        "description": "Inline UTF-8 OBJ or ASCII STL text (mutually exclusive with 'path'; max 32 MiB)."
+                    },
+                    "format": {
+                        "type": "string",
+                        "enum": ["auto", "obj", "stl", "glb"],
+                        "default": "auto",
+                        "description": "Input format override; 'auto' infers from file extension or content."
+                    },
+                    "replace": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "If true, replace the active mesh (resetting stale LODs/colliders/textures and replacing materials with imported ones if any); if false, append alongside existing geometry."
+                    },
+                    "auto_repair": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Convenience default for remove_degenerates, fix_winding, and fill_holes unless individually overridden."
+                    },
+                    "weld_epsilon": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "default": DEFAULT_WELD_EPSILON,
+                        "description": "Coincident vertex welding tolerance (>= 0; 0 disables welding)."
+                    },
+                    "remove_degenerates": {
+                        "type": "boolean",
+                        "description": "Drop degenerate and duplicate faces during import (defaults to auto_repair)."
+                    },
+                    "fix_winding": {
+                        "type": "boolean",
+                        "description": "Unify connected-shell face winding and outward orientation (defaults to auto_repair)."
+                    },
+                    "fill_holes": {
+                        "type": "boolean",
+                        "description": "Cap open boundary loops with <= max_hole_edges edges (defaults to auto_repair)."
+                    },
+                    "max_hole_edges": {
+                        "type": "integer",
+                        "minimum": MIN_HOLE_EDGES,
+                        "maximum": MAX_HOLE_EDGES,
+                        "default": DEFAULT_MAX_HOLE_EDGES,
+                        "description": "Maximum boundary loop edge count to cap when fill_holes is enabled (3..=512)."
+                    },
+                    "scale": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "default": 1.0,
+                        "description": "Positive uniform scale factor applied to imported coordinates."
+                    },
+                    "center_origin": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "If true, translate imported geometry so its bounding-box center sits at [0, 0, 0]."
+                    },
+                    "include_auxiliary_nodes": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "For GLB imports, include LOD1+ and UCX_/UBX_/UCP_ collider nodes instead of skipping them."
+                    },
+                    "output_prefix": {
+                        "type": "string",
+                        "default": "imported",
+                        "description": "Prefix for the imported output role (default 'imported')."
+                    },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" }
+                },
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "repair_mesh",
+            "Deterministically repair the active mesh: weld coincident vertices, drop degenerate/duplicate faces, unify shell winding & outward orientation, and cap open boundary holes (<= max_hole_edges). Commits through the document transaction log with full undo/redo support.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "weld_epsilon": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "default": DEFAULT_WELD_EPSILON,
+                        "description": "Coincident vertex welding tolerance (>= 0; 0 disables welding)."
+                    },
+                    "remove_degenerates": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Drop degenerate and duplicate faces."
+                    },
+                    "fix_winding": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Unify connected-shell face winding and outward orientation."
+                    },
+                    "fill_holes": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Cap open boundary loops with <= max_hole_edges edges."
+                    },
+                    "max_hole_edges": {
+                        "type": "integer",
+                        "minimum": MIN_HOLE_EDGES,
+                        "maximum": MAX_HOLE_EDGES,
+                        "default": DEFAULT_MAX_HOLE_EDGES,
+                        "description": "Maximum boundary loop edge count to cap when fill_holes is enabled (3..=512)."
+                    },
+                    "dry_run": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "If true, run repair diagnostics and return stats without mutating the document."
+                    },
+                    "output_prefix": {
+                        "type": "string",
+                        "default": "repaired",
+                        "description": "Prefix for the repaired output role (default 'repaired')."
+                    },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" }
+                },
+                "additionalProperties": false
+            }),
+            false,
+        ),
+    ]
+}
+
+fn mesh_counts_json(mesh: &PolyMesh) -> Value {
+    json!({
+        "vertices": mesh.vertices.len(),
+        "edges": mesh.edges.len(),
+        "faces": mesh.faces.len(),
+    })
+}
+
+fn mesh_bounds_json(mesh: &PolyMesh) -> Value {
+    let mut iter = mesh.vertices.values();
+    let Some(&first) = iter.next() else {
+        return Value::Null;
+    };
+    let mut min = first;
+    let mut max = first;
+    for pos in iter {
+        for k in 0..3 {
+            min[k] = min[k].min(pos[k]);
+            max[k] = max[k].max(pos[k]);
+        }
+    }
+    let size = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+    json!({
+        "min": min,
+        "max": max,
+        "size": size,
+    })
+}
+
+fn current_output_roles(session: &Session) -> Value {
+    let entries: Vec<Value> = session
+        .document
+        .content()
+        .outputs
+        .iter()
+        .take(ROLE_LIST_LIMIT)
+        .map(|(name, sel)| json!({ "name": name, "count": sel.entities.len() }))
+        .collect();
+    Value::Array(entries)
+}
+
+fn parse_weld_epsilon(args: &Map<String, Value>, tool: &str) -> Result<f64> {
+    let eps = optional_f64(args, "weld_epsilon")?.unwrap_or(DEFAULT_WELD_EPSILON);
+    if eps < 0.0 {
+        return Err(format!("{tool} 'weld_epsilon' must be >= 0 (got {eps})").into());
+    }
+    Ok(eps)
+}
+
+fn parse_max_hole_edges(args: &Map<String, Value>, tool: &str) -> Result<usize> {
+    let max_edges = optional_u32(args, "max_hole_edges")?.unwrap_or(DEFAULT_MAX_HOLE_EDGES);
+    if !(MIN_HOLE_EDGES..=MAX_HOLE_EDGES).contains(&max_edges) {
+        return Err(format!(
+            "{tool} 'max_hole_edges' must be in {MIN_HOLE_EDGES}..={MAX_HOLE_EDGES} (got {max_edges})"
+        )
+        .into());
+    }
+    Ok(max_edges as usize)
+}
+
+fn parse_output_prefix(args: &Map<String, Value>, tool: &str, default: &str) -> Result<String> {
+    match optional_str(args, "output_prefix")? {
+        None => Ok(default.to_owned()),
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+                return Err(format!(
+                    "{tool} 'output_prefix' must be a non-empty string without control characters"
+                )
+                .into());
+            }
+            Ok(trimmed.to_owned())
+        }
+    }
+}
+
+fn infer_format_from_path(path: &str) -> Option<&'static str> {
+    let ext = Path::new(path).extension()?.to_str()?;
+    match ext.to_ascii_lowercase().as_str() {
+        "obj" => Some("obj"),
+        "stl" => Some("stl"),
+        "glb" => Some("glb"),
+        _ => None,
+    }
+}
+
+fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "import_mesh")?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    session.guard(expected_revision)?;
+
+    let path_arg = optional_str(args, "path")?;
+    let text_arg = optional_str(args, "text")?;
+    let (bytes, inferred_hint): (Cow<'_, [u8]>, Option<&'static str>) = match (path_arg, text_arg) {
+        (Some(_), Some(_)) => {
+            return Err("import_mesh accepts either 'path' or 'text', not both".into());
+        }
+        (None, None) => {
+            return Err("import_mesh requires either 'path' or 'text'".into());
+        }
+        (Some(raw_path), None) => {
+            let file_path = raw_path.trim();
+            if file_path.is_empty() {
+                return Err("import_mesh 'path' must be non-empty".into());
+            }
+            let meta = std::fs::metadata(file_path)
+                .map_err(|e| format!("import_mesh failed to inspect {file_path:?}: {e}"))?;
+            if meta.len() > MAX_IMPORT_BYTES as u64 {
+                return Err(format!(
+                    "import_mesh file {file_path:?} is {} bytes, exceeding maximum 32 MiB ({MAX_IMPORT_BYTES} bytes)",
+                    meta.len()
+                )
+                .into());
+            }
+            let data = std::fs::read(file_path)
+                .map_err(|e| format!("import_mesh failed to read {file_path:?}: {e}"))?;
+            if data.len() > MAX_IMPORT_BYTES {
+                return Err(format!(
+                    "import_mesh file {file_path:?} exceeds maximum 32 MiB ({MAX_IMPORT_BYTES} bytes)"
+                )
+                .into());
+            }
+            (Cow::Owned(data), infer_format_from_path(file_path))
+        }
+        (None, Some(raw_text)) => {
+            if raw_text.trim().is_empty() {
+                return Err("import_mesh 'text' must be non-empty".into());
+            }
+            if raw_text.len() > MAX_IMPORT_BYTES {
+                return Err(format!(
+                    "import_mesh 'text' is {} bytes, exceeding maximum 32 MiB ({MAX_IMPORT_BYTES} bytes)",
+                    raw_text.len()
+                )
+                .into());
+            }
+            (Cow::Borrowed(raw_text.as_bytes()), None)
+        }
+    };
+
+    let format_hint = match optional_str(args, "format")?.unwrap_or("auto") {
+        "auto" => inferred_hint,
+        "obj" => Some("obj"),
+        "stl" => Some("stl"),
+        "glb" => Some("glb"),
+        other => {
+            return Err(format!(
+                "invalid import_mesh format {other:?}; expected \"auto\", \"obj\", \"stl\", or \"glb\""
+            )
+            .into());
+        }
+    };
+
+    let replace = optional_bool(args, "replace", true)?;
+    let auto_repair = optional_bool(args, "auto_repair", true)?;
+    let weld_epsilon = parse_weld_epsilon(args, "import_mesh")?;
+    let remove_degenerates = optional_bool(args, "remove_degenerates", auto_repair)?;
+    let fix_winding = optional_bool(args, "fix_winding", auto_repair)?;
+    let fill_holes = optional_bool(args, "fill_holes", auto_repair)?;
+    let max_hole_edges = parse_max_hole_edges(args, "import_mesh")?;
+    let scale = optional_f64(args, "scale")?.unwrap_or(1.0);
+    if scale <= 0.0 {
+        return Err(format!("import_mesh 'scale' must be > 0 (got {scale})").into());
+    }
+    let center_origin = optional_bool(args, "center_origin", false)?;
+    let include_auxiliary_nodes = optional_bool(args, "include_auxiliary_nodes", false)?;
+    let output_prefix = parse_output_prefix(args, "import_mesh", "imported")?;
+
+    let options = ImportOptions {
+        scale,
+        center_origin,
+        weld_epsilon,
+        remove_degenerates,
+        fix_winding,
+        fill_holes,
+        max_hole_edges,
+        include_auxiliary_nodes,
+    };
+
+    let mut report = import_bytes(&bytes, format_hint, &options)?;
+    let imported_materials = report.materials.len();
+
+    let mut slot_remap: BTreeMap<u32, u32> = BTreeMap::new();
+    if !replace && !report.materials.is_empty() {
+        let mut used_slots: BTreeSet<u32> = session.materials.keys().copied().collect();
+        for face in session.document.mesh().faces.values() {
+            used_slots.insert(face.material);
+        }
+        let mut next_slot = used_slots
+            .last()
+            .map_or(0, |&max_slot| max_slot.saturating_add(1));
+        for &old_slot in report.materials.keys() {
+            let target_slot = if used_slots.insert(old_slot) {
+                old_slot
+            } else {
+                while !used_slots.insert(next_slot) {
+                    next_slot = next_slot
+                        .checked_add(1)
+                        .ok_or("material slot counter exhausted")?;
+                }
+                let allocated = next_slot;
+                next_slot = next_slot.saturating_add(1);
+                allocated
+            };
+            slot_remap.insert(old_slot, target_slot);
+        }
+        if slot_remap.iter().any(|(old, new)| old != new) {
+            for face in report.mesh.faces.values_mut() {
+                if let Some(&mapped) = slot_remap.get(&face.material) {
+                    face.material = mapped;
+                }
+            }
+        }
+    }
+
+    let before_rev = session.document.revision();
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("import_mesh"));
+    let commands = vec![DocumentCommand::Operation {
+        operation: Operation::Game(GameOperation::LoadMesh {
+            mesh: Box::new(report.mesh),
+            replace,
+        }),
+        output_prefix: Some(output_prefix),
+    }];
+    let apply_res = session.execute(Request::Apply {
+        detail: ResponseDetail::Compact,
+        request_id,
+        expected_revision,
+        commands,
+    })?;
+
+    let after_rev = session.document.revision();
+    if replace {
+        session.reset_game_asset_state();
+        session.materials = report.materials;
+        session.material_names = report.material_names;
+    } else {
+        if after_rev != before_rev {
+            session.lods.clear();
+            session.colliders.clear();
+        }
+        for (old_slot, mat) in report.materials {
+            let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
+            session.materials.entry(target_slot).or_insert(mat);
+        }
+        for (mat_name, old_slot) in report.material_names {
+            let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
+            let final_name = if session.material_names.contains_key(&mat_name) {
+                let mut suffix = 2u32;
+                let unique = loop {
+                    let candidate = format!("{mat_name}_{suffix}");
+                    if !session.material_names.contains_key(&candidate) {
+                        break candidate;
+                    }
+                    suffix += 1;
+                };
+                if let Some(m) = session.materials.get_mut(&target_slot) {
+                    m.name = Some(unique.clone());
+                }
+                unique
+            } else {
+                mat_name
+            };
+            session.material_names.insert(final_name, target_slot);
+        }
+    }
+
+    let mesh = session.document.mesh();
+    let roles = apply_res
+        .pointer("/receipt/outputs/roles")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "format": report.format,
+        "document_id": session.document.id(),
+        "revision": after_rev,
+        "counts": mesh_counts_json(mesh),
+        "bounds": mesh_bounds_json(mesh),
+        "source_vertices": report.source_vertices,
+        "source_faces": report.source_faces,
+        "imported_materials": imported_materials,
+        "repair": report.stats,
+        "roles": roles,
+    })))
+}
+
+fn call_repair_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "repair_mesh")?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    session.guard(expected_revision)?;
+
+    let active = session.document.mesh();
+    if active.faces.is_empty() || active.vertices.is_empty() {
+        return Err(
+            "repair_mesh requires a non-empty active mesh; build or import geometry first".into(),
+        );
+    }
+
+    let weld_epsilon = parse_weld_epsilon(args, "repair_mesh")?;
+    let remove_degenerates = optional_bool(args, "remove_degenerates", true)?;
+    let fix_winding = optional_bool(args, "fix_winding", true)?;
+    let fill_holes = optional_bool(args, "fill_holes", true)?;
+    let max_hole_edges = parse_max_hole_edges(args, "repair_mesh")?;
+    let dry_run = optional_bool(args, "dry_run", false)?;
+    let output_prefix = parse_output_prefix(args, "repair_mesh", "repaired")?;
+
+    let options = RepairOptions {
+        weld_epsilon,
+        remove_degenerates,
+        fix_winding,
+        fill_holes,
+        max_hole_edges,
+    };
+
+    let preview = repair_mesh(session.document.mesh(), &options)?;
+    if dry_run {
+        let roles = current_output_roles(session);
+        return Ok(ToolSuccess::Json(json!({
+            "status": "ok",
+            "dry_run": true,
+            "document_id": session.document.id(),
+            "revision": session.document.revision(),
+            "counts": mesh_counts_json(&preview.mesh),
+            "bounds": mesh_bounds_json(&preview.mesh),
+            "repair": preview.stats,
+            "roles": roles,
+        })));
+    }
+
+    let before_rev = session.document.revision();
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("repair_mesh"));
+    let commands = vec![DocumentCommand::Operation {
+        operation: Operation::Game(GameOperation::RepairMesh { options }),
+        output_prefix: Some(output_prefix),
+    }];
+    let apply_res = session.execute(Request::Apply {
+        detail: ResponseDetail::Compact,
+        request_id,
+        expected_revision,
+        commands,
+    })?;
+
+    let after_rev = session.document.revision();
+    if after_rev != before_rev {
+        session.lods.clear();
+        session.colliders.clear();
+    }
+
+    let mesh = session.document.mesh();
+    let roles = apply_res
+        .pointer("/receipt/outputs/roles")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "dry_run": false,
+        "document_id": session.document.id(),
+        "revision": after_rev,
+        "counts": mesh_counts_json(mesh),
+        "bounds": mesh_bounds_json(mesh),
+        "repair": preview.stats,
+        "roles": roles,
+    })))
+}
+
+pub(super) fn call_import_tool(
+    session: &mut Session,
+    name: &str,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    match name {
+        "import_mesh" => call_import_mesh(session, args),
+        "repair_mesh" => call_repair_mesh(session, args),
+        other => Err(format!("unknown import modeling tool {other:?}").into()),
+    }
+}

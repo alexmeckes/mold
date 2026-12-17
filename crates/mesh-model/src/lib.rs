@@ -253,6 +253,7 @@ pub mod quad;
 pub mod shading;
 pub use quad::QuadDiagonal;
 pub use shading::FaceShading;
+pub mod import;
 pub mod obj;
 pub mod profile;
 pub mod profile_extrude;

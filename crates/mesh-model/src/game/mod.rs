@@ -374,6 +374,13 @@ pub enum GameOperation {
         second: Vec<VertexId>,
         material: u32,
     },
+    LoadMesh {
+        mesh: Box<PolyMesh>,
+        replace: bool,
+    },
+    RepairMesh {
+        options: crate::import::RepairOptions,
+    },
 }
 /// Select the boundary whose centroid is nearest this point. Ties use topology order.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -472,7 +479,11 @@ fn mark_seams(source: &PolyMesh, m: &mut PolyMesh) -> Result<(), ModelError> {
 }
 pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, ModelError> {
     validate(source)?;
-    if source.vertices.len() > 16384 || source.faces.len() > 16384 {
+    if !matches!(
+        op,
+        GameOperation::LoadMesh { .. } | GameOperation::RepairMesh { .. }
+    ) && (source.vertices.len() > 16384 || source.faces.len() > 16384)
+    {
         return Err(unsupported(
             "game operation source budget is 16384 vertices/faces",
         ));
@@ -536,17 +547,77 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
             let fs = edit::bridge(&mut m, first, second, *material)?;
             roles.insert("bridge".into(), fs);
         }
+        GameOperation::LoadMesh { mesh, replace } => {
+            if *replace {
+                m = (**mesh).clone();
+                roles.insert("imported".into(), m.faces.keys().copied().collect());
+            } else {
+                let mut v_map = BTreeMap::new();
+                for (&old_v, &pos) in &mesh.vertices {
+                    let new_v = add_vertex(&mut m, pos)?;
+                    v_map.insert(old_v, new_v);
+                }
+                let mut imported_faces = Vec::with_capacity(mesh.faces.len());
+                for (&old_f, face) in &mesh.faces {
+                    let new_f = FaceId(alloc(&mut m)?);
+                    let mut cloned = face.clone();
+                    cloned.vertices = face
+                        .vertices
+                        .iter()
+                        .map(|v| {
+                            v_map.get(v).copied().ok_or_else(|| {
+                                invalid("loaded mesh face references missing vertex")
+                            })
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    m.faces.insert(new_f, cloned);
+                    imported_faces.push(new_f);
+                    if let Some(colors) = mesh.game_attributes.colors.get(&old_f) {
+                        m.game_attributes.colors.insert(new_f, colors.clone());
+                    }
+                    if let Some(uv1) = mesh.game_attributes.uv1.get(&old_f) {
+                        m.game_attributes.uv1.insert(new_f, uv1.clone());
+                    }
+                }
+                for edge in mesh.edges.values() {
+                    if let (Some(&a), Some(&b)) =
+                        (v_map.get(&edge.vertices[0]), v_map.get(&edge.vertices[1]))
+                    {
+                        let new_e = EdgeId(alloc(&mut m)?);
+                        m.edges.insert(
+                            new_e,
+                            PolyEdge {
+                                vertices: key([a, b]),
+                                seam: edge.seam,
+                                crease: edge.crease,
+                            },
+                        );
+                    }
+                }
+                roles.insert("imported".into(), imported_faces);
+            }
+        }
+        GameOperation::RepairMesh { options } => {
+            let report = crate::import::repair_mesh(source, options)?;
+            m = report.mesh;
+            roles.insert("repaired".into(), m.faces.keys().copied().collect());
+            if !report.filled_face_ids.is_empty() {
+                roles.insert("filled".into(), report.filled_face_ids);
+            }
+        }
     }
     rebuild_edges(&mut m)?;
     if !matches!(
         op,
-        GameOperation::Edit {
-            edit: Edit::StraightenPlanarUv { .. }
-                | Edit::UnfoldUvStrip { .. }
-                | Edit::SmartUnwrapPack { .. }
-                | Edit::SubdivideLevels { .. },
-            ..
-        }
+        GameOperation::LoadMesh { .. }
+            | GameOperation::RepairMesh { .. }
+            | GameOperation::Edit {
+                edit: Edit::StraightenPlanarUv { .. }
+                    | Edit::UnfoldUvStrip { .. }
+                    | Edit::SmartUnwrapPack { .. }
+                    | Edit::SubdivideLevels { .. },
+                ..
+            }
     ) {
         mark_seams(source, &mut m)?;
     }

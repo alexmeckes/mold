@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""19-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""20-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), world-building (architecture/foliage/terrain),
 parallel variant trade-study, multi-part assembly & clearance auditing, binary/ASCII STL & 3MF
-export, f64 precision bridge, high-density spatial query, and deduplicated binary checkpoint
-workflows through ``geometry_kernel.McpClient``.
+export, OBJ/STL/GLB mesh import & watertight repair, f64 precision bridge, high-density spatial
+query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -133,7 +133,7 @@ def _supports_variant_steps(sess: BenchSession) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 19 End-to-End Agent Modeling Workflows
+# 20 End-to-End Agent Modeling Workflows
 # ---------------------------------------------------------------------------
 
 
@@ -1535,6 +1535,143 @@ def bench_multiparts_assembly_clearance_stl_3mf(sess: BenchSession) -> tuple[str
     }
 
 
+def bench_import_repair_and_reauthor_asset(sess: BenchSession) -> tuple[str, dict[str, Any]]:
+    """20. Export PBR beveled box (.stl/.glb) -> import_mesh(.glb) -> import broken 5-face OBJ -> repair_mesh -> bevel & export .stl."""
+    sess.call("build_primitive", {"kind": "box", "size": [4.0, 4.0, 2.0], "output_prefix": "stock"})
+    sess.call(
+        "bevel_edges",
+        {
+            "target": "all",
+            "width": 0.2,
+            "segments": 1,
+            "output_prefix": "beveled",
+        },
+    )
+    sess.call(
+        "assign_material",
+        {
+            "name": "hull",
+            "target": "all",
+            "base_color": [0.22, 0.28, 0.34, 1.0],
+            "metallic": 0.85,
+            "roughness": 0.35,
+        },
+    )
+    top_sel = sess.call(
+        "select_geometry",
+        {"name": "top_faces", "normal": [0.0, 0.0, 1.0], "min_dot": 0.9},
+    )["data"]
+    assert int(top_sel.get("matched_count", 0)) >= 1, f"expected top face match, got {top_sel}"
+    sess.call(
+        "assign_material",
+        {
+            "name": "trim",
+            "target": "$top_faces",
+            "base_color": [0.95, 0.40, 0.12, 1.0],
+            "metallic": 0.1,
+            "roughness": 0.25,
+        },
+    )
+
+    source_stl_path = sess.work_dir / "source_crate.stl"
+    source_glb_path = sess.work_dir / "source_crate.glb"
+    sess.call("export_mesh", {"action": "export_stl", "path": str(source_stl_path)})
+    sess.call(
+        "export_mesh",
+        {
+            "action": "export_glb",
+            "path": str(source_glb_path),
+            "asset_name": "source_crate",
+        },
+    )
+    assert source_stl_path.stat().st_size > 84, "exported source binary STL is too short"
+    assert source_glb_path.stat().st_size > 20, "exported source GLB is too short"
+
+    glb_imp = sess.call(
+        "import_mesh",
+        {"path": str(source_glb_path), "output_prefix": "imported_glb"},
+    )["data"]
+    assert glb_imp.get("format") == "glb", f"expected format='glb', got {glb_imp}"
+    glb_repair = glb_imp.get("repair") or {}
+    assert glb_repair.get("is_closed_solid") is True, f"expected closed GLB import: {glb_imp}"
+    imported_mats = glb_imp.get("imported_materials", 0)
+    imported_mat_count = len(imported_mats) if isinstance(imported_mats, list) else int(imported_mats)
+    assert imported_mat_count >= 2, f"expected >= 2 imported materials from GLB: {glb_imp}"
+
+    broken_cube_obj = (
+        "v -1 -1 -1\n"
+        "v  1 -1 -1\n"
+        "v  1  1 -1\n"
+        "v -1  1 -1\n"
+        "v -1 -1  1\n"
+        "v  1 -1  1\n"
+        "v  1  1  1\n"
+        "v -1  1  1\n"
+        "f 1 2 3 4\n"
+        "f 1 5 6 2\n"
+        "f 2 6 7 3\n"
+        "f 3 7 8 4\n"
+        "f 4 8 5 1\n"
+    )
+    broken_imp = sess.call(
+        "import_mesh",
+        {
+            "text": broken_cube_obj,
+            "format": "obj",
+            "auto_repair": False,
+            "output_prefix": "broken_cube",
+        },
+    )["data"]
+    assert broken_imp.get("format") == "obj", f"expected format='obj', got {broken_imp}"
+    assert (broken_imp.get("counts") or {}).get("faces") == 5, f"expected 5 faces: {broken_imp}"
+    assert (broken_imp.get("repair") or {}).get("is_closed_solid") is False, (
+        f"expected open mesh before repair: {broken_imp}"
+    )
+
+    repaired = sess.call("repair_mesh", {"output_prefix": "repaired_cube"})["data"]
+    rep = repaired.get("repair") or {}
+    assert rep.get("filled_holes") == 1, f"expected filled_holes == 1: {repaired}"
+    assert rep.get("is_closed_solid") is True, f"expected is_closed_solid == True: {repaired}"
+    assert rep.get("euler_characteristic") == 2, f"expected euler_characteristic == 2: {repaired}"
+    assert rep.get("self_intersections") == 0, f"expected self_intersections == 0: {repaired}"
+
+    sess.call(
+        "bevel_edges",
+        {
+            "target": "all",
+            "width": 0.15,
+            "segments": 1,
+            "output_prefix": "reauthored_bevel",
+        },
+    )
+    ix = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix.get("intersections", [])) == 0, f"expected 0 self-intersections after re-authoring: {ix}"
+
+    out_stl_path = sess.work_dir / "reauthored_cube.stl"
+    sess.call("export_mesh", {"action": "export_stl", "path": str(out_stl_path)})
+    stl_data = out_stl_path.read_bytes()
+    assert len(stl_data) >= 84, f"re-authored binary STL too short ({len(stl_data)} bytes)"
+    stl_tris = struct.unpack_from("<I", stl_data, 80)[0]
+    assert stl_tris > 0, f"expected positive triangle count, got {stl_tris}"
+    expected_stl_bytes = 84 + 50 * stl_tris
+    assert len(stl_data) == expected_stl_bytes, (
+        f"binary STL byte length {len(stl_data)} != 84 + 50 * {stl_tris} ({expected_stl_bytes})"
+    )
+
+    metrics = (
+        f"GLB_mats={imported_mat_count} filled_holes={rep['filled_holes']} "
+        f"chi={rep['euler_characteristic']} ix=0 STL={stl_tris}tris({len(stl_data)}B)"
+    )
+    return metrics, {
+        "glb_imported_materials": imported_mat_count,
+        "filled_holes": rep["filled_holes"],
+        "euler_characteristic": rep["euler_characteristic"],
+        "intersections": 0,
+        "stl_triangles": stl_tris,
+        "stl_bytes": len(stl_data),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -1555,6 +1692,7 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("world_kit_and_baked_pbr_asset", bench_world_kit_and_baked_pbr_asset),
     ("sculpted_rock_and_high_to_low_bake", bench_sculpted_rock_and_high_to_low_bake),
     ("multiparts_assembly_clearance_stl_3mf", bench_multiparts_assembly_clearance_stl_3mf),
+    ("import_repair_and_reauthor_asset", bench_import_repair_and_reauthor_asset),
 ]
 
 
@@ -1647,7 +1785,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 19-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 20-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",
