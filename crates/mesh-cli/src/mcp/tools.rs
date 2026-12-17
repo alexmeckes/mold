@@ -270,11 +270,11 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "undo_redo",
-            "Undo or redo the last published revision (auto-routed across ordinary, asset, and precise sessions).",
+            "Undo or redo the last published revision (auto-routed across ordinary, asset, and precise sessions), or reset the session to a fresh empty document without restarting the server.",
             json!({
                 "type": "object",
                 "properties": {
-                    "action": { "type": "string", "enum": ["undo", "redo"] },
+                    "action": { "type": "string", "enum": ["undo", "redo", "reset"] },
                     "expected_revision": { "type": "integer", "minimum": 0 },
                     "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
                 },
@@ -1611,9 +1611,24 @@ fn tool_undo_redo(session: &mut Session, args: &Map<String, Value>) -> Result<To
                 full
             }
         }
+        (_, "reset") => {
+            session.document = Document::new(PolyMesh::default())?;
+            session.asset = None;
+            session.asset_pending = None;
+            session.asset_committed.clear();
+            session.precise = None;
+            session.precise_pending.clear();
+            session.pending.clear();
+            session.reset_game_asset_state();
+            let mut status = crate::compact_response::status(&session.document);
+            if let Some(obj) = status.as_object_mut() {
+                obj.insert("reset".to_owned(), json!(true));
+            }
+            status
+        }
         _ => {
             return Err(format!(
-                "invalid undo_redo action {action:?}; expected \"undo\" or \"redo\""
+                "invalid undo_redo action {action:?}; expected \"undo\", \"redo\", or \"reset\""
             )
             .into());
         }

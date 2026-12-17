@@ -5593,7 +5593,22 @@ fn mcp_phase19_3mf_import_and_live_studio_skeleton_pbr_snapshot() {
             );
         }
 
-        // 4. Close MCP stdin and verify clean exit.
+        // 4. Verify undo_redo(action="reset") resets the session without restarting the server.
+        let reset = client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+        assert_eq!(reset["reset"], json!(true), "expected reset=true: {reset}");
+        assert_eq!(
+            reset["mesh"]["faces"].as_u64(),
+            Some(0),
+            "expected 0 faces after session reset: {reset}"
+        );
+        let rig_after = client.call_tool_json("rig_and_skin", json!({ "action": "inspect" }));
+        assert_eq!(
+            rig_after["has_rig"],
+            json!(false),
+            "expected rig cleared after session reset: {rig_after}"
+        );
+
+        // 5. Close MCP stdin and verify clean exit.
         let (exit_status, stderr_text) = client.close_and_wait(Duration::from_secs(5));
         assert_eq!(
             exit_status.code(),

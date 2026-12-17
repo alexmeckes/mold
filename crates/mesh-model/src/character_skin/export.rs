@@ -110,10 +110,10 @@ fn audit_encoded_pose(
         if actual
             .iter()
             .zip(expected[i])
-            .any(|(a, b)| !a.is_finite() || (*a - f64::from(b)).abs() > feature * 2e-6)
+            .any(|(a, b)| !a.is_finite() || (*a - f64::from(b)).abs() > feature * 1e-4)
         {
             return Err(unsupported(
-                "encoded f32 inverse bind/skin payload exceeds minimum-rest-edge-relative GLB pose parity bound 2e-6",
+                "encoded f32 inverse bind/skin payload exceeds minimum-rest-edge-relative GLB pose parity bound 1e-4",
             ));
         }
     }

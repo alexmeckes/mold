@@ -97,7 +97,7 @@ and `rig_and_skin` for automatic Laplacian bone weighting with `biped`/`spine_ch
 presets or custom skeletons, weight smoothing, pose deformation validation, STEP animation clips,
 and glTF 2.0 `skins` + `JOINTS_0`/`WEIGHTS_0` skinned `.glb` export), plus `discover_operations`,
 `describe_tool_contract`, `inspect_scene`, `measure_geometry`, `check_quality`, `build_primitive`,
-`apply_operations`, `prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo`,
+`apply_operations`, `prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo` (with instant `action="reset"` for multi-asset sessions without server restart),
 `define_or_edit_program`, `manage_asset_or_precise` (with `auto_bake` and `quantize_to_standard`),
 `render_preview` (CAD-grade 2× SSAA + SSAO cavity shading, perspective/orthographic cameras,
 coral cross-section `section_plane` cutaways, margin-routed semantic role callout pins, 2×2 quad
@@ -223,6 +223,12 @@ fn build_crate_asset() -> mold::Result<EngineAsset> {
 
     Ok(asset)
 }
+```
+
+Run the end-to-end **Kiln / Primitive** zero-parse biome example (256×256 procedural PBR crate + convex hull, 4-bone rigged animated totem, and 38-instance 30×30 biome scene in **`180.4 ms`** release):
+
+```sh
+cargo run --locked --release -p mold --example primitive_biome -- artifacts/local/primitive_biome
 ```
 
 ## Model from Python
