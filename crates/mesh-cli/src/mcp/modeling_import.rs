@@ -100,6 +100,10 @@ pub(super) fn definitions() -> Vec<Value> {
                         "default": false,
                         "description": "For GLB imports, include LOD1+ and UCX_/UBX_/UCP_ collider nodes instead of skipping them."
                     },
+                    "allow_self_intersections": {
+                        "type": "boolean",
+                        "description": "Allow self-intersecting open geometry such as crossed alpha-cutout foliage cards during import (default false; auto-enabled for GLBs with AlphaMode::Mask double-sided materials when omitted)."
+                    },
                     "output_prefix": {
                         "type": "string",
                         "default": "imported",
@@ -309,6 +313,54 @@ fn infer_format_from_path(path: &str) -> Option<&'static str> {
     }
 }
 
+fn glb_has_double_sided_mask_material(bytes: &[u8]) -> bool {
+    if bytes.len() < 12 || &bytes[0..4] != b"glTF" {
+        return false;
+    }
+    let total_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
+    if total_len < 12 || total_len > bytes.len() {
+        return false;
+    }
+    let mut offset = 12usize;
+    while offset + 8 <= total_len {
+        let chunk_len = u32::from_le_bytes([
+            bytes[offset],
+            bytes[offset + 1],
+            bytes[offset + 2],
+            bytes[offset + 3],
+        ]) as usize;
+        let chunk_type = u32::from_le_bytes([
+            bytes[offset + 4],
+            bytes[offset + 5],
+            bytes[offset + 6],
+            bytes[offset + 7],
+        ]);
+        let data_start = offset + 8;
+        let Some(data_end) = data_start.checked_add(chunk_len) else {
+            return false;
+        };
+        if data_end > total_len {
+            return false;
+        }
+        if chunk_type == 0x4E4F_534A {
+            let Ok(doc) = serde_json::from_slice::<Value>(&bytes[data_start..data_end]) else {
+                return false;
+            };
+            return doc
+                .get("materials")
+                .and_then(Value::as_array)
+                .is_some_and(|mats| {
+                    mats.iter().any(|mat| {
+                        mat.get("alphaMode").and_then(Value::as_str) == Some("MASK")
+                            && mat.get("doubleSided").and_then(Value::as_bool) == Some(true)
+                    })
+                });
+        }
+        offset = data_end;
+    }
+    false
+}
+
 fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "import_mesh")?;
     let expected_revision =
@@ -390,6 +442,17 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
     }
     let center_origin = optional_bool(args, "center_origin", false)?;
     let include_auxiliary_nodes = optional_bool(args, "include_auxiliary_nodes", false)?;
+    let explicit_allow_self_intersections = match args.get("allow_self_intersections") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(
+            v.as_bool()
+                .ok_or("field \"allow_self_intersections\" must be a boolean")?,
+        ),
+    };
+    let is_glb = format_hint == Some("glb")
+        || (format_hint.is_none() && bytes.len() >= 4 && &bytes[0..4] == b"glTF");
+    let allow_self_intersections = explicit_allow_self_intersections
+        .unwrap_or_else(|| is_glb && glb_has_double_sided_mask_material(&bytes));
     let output_prefix = parse_output_prefix(args, "import_mesh", "imported")?;
 
     let options = ImportOptions {
@@ -401,6 +464,7 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         fill_holes,
         max_hole_edges,
         include_auxiliary_nodes,
+        allow_self_intersections,
     };
 
     let mut report = import_bytes(&bytes, format_hint, &options)?;
@@ -449,6 +513,7 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         operation: Operation::Game(GameOperation::LoadMesh {
             mesh: Box::new(report.mesh),
             replace,
+            allow_self_intersections,
         }),
         output_prefix: Some(output_prefix),
     }];
@@ -539,6 +604,7 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         "skin_bones": skin_bones,
         "skin_morph_targets": skin_morph_targets,
         "skin_clips": skin_clips,
+        "allow_self_intersections": allow_self_intersections,
         "repair": report.stats,
         "roles": roles,
     })))
@@ -708,6 +774,7 @@ fn call_remesh_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         operation: Operation::Game(GameOperation::LoadMesh {
             mesh: Box::new(report.mesh),
             replace: true,
+            allow_self_intersections: false,
         }),
         output_prefix: Some(output_prefix),
     }];

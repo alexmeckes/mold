@@ -2,10 +2,14 @@
 use super::*;
 use mesh_model::{
     game::{GameOperation, HeightfieldDiagonal, Surface, export::Material},
+    moldpack::{
+        MOLDPAK_FLAG_INDEXED, MoldPack, PackAsset, PackScene, PackSceneInstance,
+        pack_asset_from_mesh,
+    },
     scene::{
         ExclusionZone, MAX_SCENE_ASSETS, MAX_SCENE_INSTANCES, ScatterOptions, SceneAsset,
-        SceneGraph, SceneInstance, export_scene_glb, quat_from_euler_deg, sample_surface_height,
-        scatter_on_surface, scene_bounds, verify_scene_glb,
+        SceneGraph, SceneInstance, export_scene_glb, quat_from_euler_deg, quat_to_matrix_col_major,
+        sample_surface_height, scatter_on_surface, scene_bounds, verify_scene_glb,
     },
 };
 use std::{
@@ -302,6 +306,10 @@ fn build_scene_schema() -> Value {
                 "default": "scene",
                 "description": "Root scene name (default 'scene')."
             },
+            "scene_name": {
+                "type": "string",
+                "description": "Optional scene name (defaults to 'name' or 'scene'; used as the PackScene name for export_moldpack_path)."
+            },
             "assets": {
                 "type": "array",
                 "minItems": 1,
@@ -339,6 +347,10 @@ fn build_scene_schema() -> Value {
             "export_glb_path": {
                 "type": "string",
                 "description": "Optional file path to export a verified deduplicated instanced glTF 2.0 (.glb) scene."
+            },
+            "export_moldpack_path": {
+                "type": "string",
+                "description": "Optional file path to export a verified indexed MOLDPAK1 binary scene container with all referenced prototypes and placed instances."
             }
         },
         "required": ["assets"],
@@ -349,7 +361,7 @@ fn build_scene_schema() -> Value {
 pub(super) fn definitions() -> Vec<Value> {
     vec![tool_def(
         "build_scene",
-        "Compose an instanced multi-asset 3D scene from 1..=64 reusable prototypes (current mesh, GEOMBIN1 .gbin checkpoints, primitives, or procedural rolling heightfield terrain) with optional inline PBR materials, explicit placements or terrain ray-drop grounding, XY exclusion zones, 0..=16 deterministic Bridson Poisson-disk scatter layers, and optional verified deduplicated instanced GLB export.",
+        "Compose an instanced multi-asset 3D scene from 1..=64 reusable prototypes (current mesh, GEOMBIN1 .gbin checkpoints, primitives, or procedural rolling heightfield terrain) with optional inline PBR materials, explicit placements or terrain ray-drop grounding, XY exclusion zones, 0..=16 deterministic Bridson Poisson-disk scatter layers, live render_preview(source='scene') caching, and optional verified deduplicated instanced GLB and/or indexed MOLDPAK1 export.",
         build_scene_schema(),
         false,
     )]
@@ -587,10 +599,20 @@ fn build_scene_heightfield(hf: &Map<String, Value>) -> Result<PolyMesh> {
     Ok(mesh)
 }
 
-fn parse_scene_assets(
-    session: &Session,
-    args: &Map<String, Value>,
-) -> Result<BTreeMap<String, SceneAsset>> {
+#[derive(Clone, Debug, Default)]
+struct ScenePrototypeExtras {
+    embedded_textures: BTreeMap<String, Vec<u8>>,
+    lods: Vec<(usize, PolyMesh, f32, f32)>,
+    colliders: Vec<(String, String, PolyMesh)>,
+    skin: Option<mesh_model::character_skin::Definition>,
+}
+
+type ParsedSceneAssets = (
+    BTreeMap<String, SceneAsset>,
+    BTreeMap<String, ScenePrototypeExtras>,
+);
+
+fn parse_scene_assets(session: &Session, args: &Map<String, Value>) -> Result<ParsedSceneAssets> {
     let assets_arr = args
         .get("assets")
         .and_then(Value::as_array)
@@ -604,6 +626,7 @@ fn parse_scene_assets(
     }
 
     let mut assets = BTreeMap::new();
+    let mut extras_map = BTreeMap::new();
     for (idx, item) in assets_arr.iter().enumerate() {
         let obj = item
             .as_object()
@@ -614,7 +637,7 @@ fn parse_scene_assets(
             return Err(format!("build_scene duplicate asset name {asset_name:?}").into());
         }
         let source = require_str(obj, "source")?;
-        let (mesh, mut materials) = match source {
+        let (mesh, mut materials, extras) = match source {
             "current" => {
                 require_ordinary_mode(session, "build_scene(source='current')")?;
                 let active = session.document.mesh();
@@ -624,7 +647,30 @@ fn parse_scene_assets(
                     )
                     .into());
                 }
-                (active.clone(), session.materials.clone())
+                let lods = session
+                    .lods
+                    .iter()
+                    .map(|lod| {
+                        (
+                            lod.level,
+                            lod.mesh.clone(),
+                            lod.max_distance_error,
+                            lod.max_normal_error_deg,
+                        )
+                    })
+                    .collect();
+                let colliders = session
+                    .colliders
+                    .iter()
+                    .map(|col| (col.name.clone(), col.kind.clone(), col.mesh.clone()))
+                    .collect();
+                let extras = ScenePrototypeExtras {
+                    embedded_textures: session.embedded_textures.clone(),
+                    lods,
+                    colliders,
+                    skin: session.character_skin.clone(),
+                };
+                (active.clone(), session.materials.clone(), extras)
             }
             "checkpoint" => {
                 let raw_path = require_str(obj, "checkpoint_path")?.trim();
@@ -651,7 +697,11 @@ fn parse_scene_assets(
                     )
                     .into());
                 }
-                (loaded.clone(), BTreeMap::new())
+                (
+                    loaded.clone(),
+                    BTreeMap::new(),
+                    ScenePrototypeExtras::default(),
+                )
             }
             "primitive" => {
                 let prim_obj = obj
@@ -662,7 +712,11 @@ fn parse_scene_assets(
                             "build_scene asset {asset_name:?} with source='primitive' requires a 'primitive' object"
                         )
                     })?;
-                (build_scene_primitive(prim_obj)?, BTreeMap::new())
+                (
+                    build_scene_primitive(prim_obj)?,
+                    BTreeMap::new(),
+                    ScenePrototypeExtras::default(),
+                )
             }
             "heightfield" => {
                 let hf_obj = obj
@@ -673,7 +727,11 @@ fn parse_scene_assets(
                             "build_scene asset {asset_name:?} with source='heightfield' requires a 'heightfield' object"
                         )
                     })?;
-                (build_scene_heightfield(hf_obj)?, BTreeMap::new())
+                (
+                    build_scene_heightfield(hf_obj)?,
+                    BTreeMap::new(),
+                    ScenePrototypeExtras::default(),
+                )
             }
             other => {
                 return Err(format!(
@@ -693,9 +751,10 @@ fn parse_scene_assets(
 
         mesh_model::validate(&mesh)?;
         assets.insert(asset_name.to_owned(), SceneAsset { mesh, materials });
+        extras_map.insert(asset_name.to_owned(), extras);
     }
 
-    Ok(assets)
+    Ok((assets, extras_map))
 }
 
 fn parse_vec2_f32_checked(obj: &Map<String, Value>, key: &str) -> Result<Option<[f32; 2]>> {
@@ -994,10 +1053,18 @@ pub(super) fn call_scene_tool(
         return Err(format!("unknown scene tool {name:?}").into());
     }
 
-    let scene_name = optional_str(args, "name")?.unwrap_or("scene");
-    validate_scene_name(scene_name, "scene name")?;
+    let root_name_arg = optional_str(args, "name")?;
+    let scene_name_arg = optional_str(args, "scene_name")?;
+    if let Some(n) = root_name_arg {
+        validate_scene_name(n, "scene name")?;
+    }
+    if let Some(sn) = scene_name_arg {
+        validate_scene_name(sn, "scene_name")?;
+    }
+    let scene_name = root_name_arg.or(scene_name_arg).unwrap_or("scene");
+    let pack_scene_name = scene_name_arg.unwrap_or(scene_name);
 
-    let assets = parse_scene_assets(session, args)?;
+    let (assets, prototype_extras) = parse_scene_assets(session, args)?;
 
     let terrain_asset = optional_str(args, "terrain_asset")?;
     if let Some(t_name) = terrain_asset
@@ -1159,6 +1226,98 @@ pub(super) fn call_scene_tool(
             "material_count": summary.material_count,
         });
     }
+
+    if let Some(moldpack_path) = optional_str(args, "export_moldpack_path")? {
+        let moldpack_path = moldpack_path.trim();
+        if moldpack_path.is_empty() {
+            return Err("build_scene 'export_moldpack_path' must be non-empty".into());
+        }
+        let referenced: BTreeSet<&str> = graph.instances.iter().map(|i| i.asset.as_str()).collect();
+        let default_extras = ScenePrototypeExtras::default();
+        let mut pack_assets: Vec<PackAsset> = Vec::new();
+        for (asset_name, scene_asset) in &graph.assets {
+            if !referenced.is_empty() && !referenced.contains(asset_name.as_str()) {
+                continue;
+            }
+            let extras = prototype_extras.get(asset_name).unwrap_or(&default_extras);
+            let packed = pack_asset_from_mesh(
+                asset_name,
+                &scene_asset.mesh,
+                &extras.lods,
+                &extras.colliders,
+                &scene_asset.materials,
+                &extras.embedded_textures,
+                extras.skin.as_ref(),
+            )?;
+            pack_assets.push(packed);
+        }
+        let total_embedded_textures: usize = pack_assets.iter().map(|a| a.textures.len()).sum();
+        let pack_instances: Vec<PackSceneInstance> = graph
+            .instances
+            .iter()
+            .map(|inst| PackSceneInstance {
+                name: inst.name.clone(),
+                prototype: inst.asset.clone(),
+                layer: inst.layer.clone(),
+                translation: inst.translation,
+                rotation_quat: inst.rotation_quat,
+                scale: inst.scale,
+                matrix: quat_to_matrix_col_major(inst.translation, inst.rotation_quat, inst.scale),
+            })
+            .collect();
+        let pack_scene = PackScene {
+            name: pack_scene_name.to_owned(),
+            bounds: (bmin, bmax),
+            instances: pack_instances,
+        };
+        let pack = MoldPack {
+            assets: pack_assets,
+            scenes: vec![pack_scene],
+        };
+        let bytes = pack.to_bytes()?;
+        let hdr = MoldPack::inspect_header(&bytes)?;
+        super::super::tools::write_bytes_atomic(Path::new(moldpack_path), &bytes)?;
+        let indexed = (hdr.flags & MOLDPAK_FLAG_INDEXED) != 0;
+        response["moldpack"] = json!({
+            "path": moldpack_path,
+            "format": "moldpack",
+            "magic": "MOLDPAK1",
+            "version": hdr.version,
+            "indexed": indexed,
+            "bytes": bytes.len(),
+            "content_hash": format!("{:016x}", hdr.content_hash),
+            "asset_count": hdr.asset_count,
+            "scene_count": hdr.scene_count,
+            "instance_count": graph.instances.len(),
+            "embedded_textures": total_embedded_textures,
+        });
+    }
+
+    let cached_prototypes: BTreeMap<String, super::super::tools::CachedScenePrototype> = graph
+        .assets
+        .into_iter()
+        .map(|(asset_name, scene_asset)| {
+            let embedded_textures = prototype_extras
+                .get(&asset_name)
+                .map(|e| e.embedded_textures.clone())
+                .unwrap_or_default();
+            (
+                asset_name,
+                super::super::tools::CachedScenePrototype {
+                    mesh: scene_asset.mesh,
+                    materials: scene_asset.materials,
+                    embedded_textures,
+                },
+            )
+        })
+        .collect();
+    super::super::tools::store_session_scene(
+        session,
+        super::super::tools::CachedScene {
+            prototypes: cached_prototypes,
+            instances: graph.instances,
+        },
+    );
 
     Ok(ToolSuccess::Json(response))
 }

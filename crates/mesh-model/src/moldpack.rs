@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const MOLDPAK_MAGIC: &[u8; 8] = b"MOLDPAK1";
 pub const MOLDPAK_VERSION: u32 = 1;
 pub const MOLDPAK_HEADER_BYTES: usize = 32;
+pub const MOLDPAK_FLAG_INDEXED: u32 = 1;
 
 const FNV1A64_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV1A64_PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -49,6 +50,7 @@ const MIN_CLIP_KEY_BYTES: usize = 12;
 const MIN_FRAME_BYTES: usize = 48;
 const MIN_MORPH_WEIGHT_BYTES: usize = 8;
 const MIN_SCENE_INSTANCE_BYTES: usize = 116;
+const MIN_DIR_ENTRY_BYTES: usize = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MoldPackHeader {
@@ -57,6 +59,21 @@ pub struct MoldPackHeader {
     pub asset_count: u32,
     pub scene_count: u32,
     pub content_hash: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackEntryRef {
+    pub name: String,
+    pub index: u32,
+    pub byte_offset: u64,
+    pub byte_len: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MoldPackIndex {
+    pub header: MoldPackHeader,
+    pub assets: Vec<PackEntryRef>,
+    pub scenes: Vec<PackEntryRef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,6 +206,11 @@ fn write_u16(out: &mut Vec<u8>, value: u16) {
 
 #[inline]
 fn write_u32(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+#[inline]
+fn write_u64(out: &mut Vec<u8>, value: u64) {
     out.extend_from_slice(&value.to_le_bytes());
 }
 
@@ -581,6 +603,14 @@ impl<'a> Reader<'a> {
     fn read_u32(&mut self) -> Result<u32, ModelError> {
         let b = self.read_bytes(4)?;
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    }
+
+    #[inline]
+    fn read_u64(&mut self) -> Result<u64, ModelError> {
+        let b = self.read_bytes(8)?;
+        Ok(u64::from_le_bytes([
+            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+        ]))
     }
 
     #[inline]
@@ -1008,23 +1038,281 @@ impl<'a> Reader<'a> {
             instances,
         })
     }
+
+    fn read_directory(
+        &mut self,
+        header: MoldPackHeader,
+        total_bytes: usize,
+    ) -> Result<MoldPackIndex, ModelError> {
+        let asset_dir_count = self.read_count(MAX_ASSETS, MIN_DIR_ENTRY_BYTES, "index assets")?;
+        if asset_dir_count != header.asset_count as usize {
+            return Err(invalid(format!(
+                "MOLDPAK1 index asset count {asset_dir_count} does not match header asset_count {}",
+                header.asset_count
+            )));
+        }
+        let mut assets = Vec::with_capacity(asset_dir_count);
+        for i in 0..asset_dir_count {
+            let name = self.read_str("index asset name")?;
+            let byte_offset = self.read_u64()?;
+            let byte_len = self.read_u64()?;
+            assets.push(PackEntryRef {
+                name,
+                index: i as u32,
+                byte_offset,
+                byte_len,
+            });
+        }
+
+        let scene_dir_count = self.read_count(MAX_SCENES, MIN_DIR_ENTRY_BYTES, "index scenes")?;
+        if scene_dir_count != header.scene_count as usize {
+            return Err(invalid(format!(
+                "MOLDPAK1 index scene count {scene_dir_count} does not match header scene_count {}",
+                header.scene_count
+            )));
+        }
+        let mut scenes = Vec::with_capacity(scene_dir_count);
+        for i in 0..scene_dir_count {
+            let name = self.read_str("index scene name")?;
+            let byte_offset = self.read_u64()?;
+            let byte_len = self.read_u64()?;
+            scenes.push(PackEntryRef {
+                name,
+                index: i as u32,
+                byte_offset,
+                byte_len,
+            });
+        }
+
+        let data_start = self.pos as u64;
+        let total_len = total_bytes as u64;
+        let mut prev_end = data_start;
+
+        for entry in &assets {
+            if entry.byte_offset < data_start {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index asset '{}' byte_offset {} precedes payload start {data_start}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            if entry.byte_offset < prev_end {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index asset '{}' byte_offset {} overlaps previous entry end {prev_end}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            if entry.byte_len < MIN_ASSET_BYTES as u64 {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index asset '{}' byte_len {} is smaller than minimum record size {MIN_ASSET_BYTES}",
+                    entry.name, entry.byte_len
+                )));
+            }
+            let end = entry
+                .byte_offset
+                .checked_add(entry.byte_len)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "MOLDPAK1 index asset '{}' byte range overflow",
+                        entry.name
+                    ))
+                })?;
+            if end > total_len {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index asset '{}' range {}..{end} exceeds buffer length {total_len}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            prev_end = end;
+        }
+
+        for entry in &scenes {
+            if entry.byte_offset < data_start {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index scene '{}' byte_offset {} precedes payload start {data_start}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            if entry.byte_offset < prev_end {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index scene '{}' byte_offset {} overlaps previous entry end {prev_end}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            if entry.byte_len < MIN_SCENE_BYTES as u64 {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index scene '{}' byte_len {} is smaller than minimum record size {MIN_SCENE_BYTES}",
+                    entry.name, entry.byte_len
+                )));
+            }
+            let end = entry
+                .byte_offset
+                .checked_add(entry.byte_len)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "MOLDPAK1 index scene '{}' byte range overflow",
+                        entry.name
+                    ))
+                })?;
+            if end > total_len {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index scene '{}' range {}..{end} exceeds buffer length {total_len}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            prev_end = end;
+        }
+
+        Ok(MoldPackIndex {
+            header,
+            assets,
+            scenes,
+        })
+    }
+}
+
+fn entry_slice<'a>(
+    bytes: &'a [u8],
+    entry: &PackEntryRef,
+    kind: &str,
+) -> Result<&'a [u8], ModelError> {
+    let start = usize::try_from(entry.byte_offset).map_err(|_| {
+        invalid(format!(
+            "MOLDPAK1 {kind} '{}' byte_offset exceeds usize",
+            entry.name
+        ))
+    })?;
+    let len = usize::try_from(entry.byte_len).map_err(|_| {
+        invalid(format!(
+            "MOLDPAK1 {kind} '{}' byte_len exceeds usize",
+            entry.name
+        ))
+    })?;
+    let end = start.checked_add(len).ok_or_else(|| {
+        invalid(format!(
+            "MOLDPAK1 {kind} '{}' byte range overflow",
+            entry.name
+        ))
+    })?;
+    bytes.get(start..end).ok_or_else(|| {
+        invalid(format!(
+            "MOLDPAK1 {kind} '{}' range {start}..{end} out of bounds ({})",
+            entry.name,
+            bytes.len()
+        ))
+    })
 }
 
 impl MoldPack {
-    /// Encode this pack into a deterministic little-endian `MOLDPAK1` binary buffer.
+    /// Encode this pack into a deterministic little-endian `MOLDPAK1` binary buffer
+    /// with the `MOLDPAK_FLAG_INDEXED` directory for O(1) lazy asset/scene loading.
     pub fn to_bytes(&self) -> Result<Vec<u8>, ModelError> {
         let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
         let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
 
-        let mut buf = Vec::with_capacity(MOLDPAK_HEADER_BYTES + 256);
+        let mut encoded_assets = Vec::with_capacity(self.assets.len());
+        let mut total_asset_bytes = 0usize;
+        for asset in &self.assets {
+            let mut entry_buf = Vec::new();
+            write_asset(&mut entry_buf, asset)?;
+            total_asset_bytes = total_asset_bytes
+                .checked_add(entry_buf.len())
+                .ok_or_else(|| invalid("MOLDPAK1 asset payload byte length overflow"))?;
+            encoded_assets.push(entry_buf);
+        }
+
+        let mut encoded_scenes = Vec::with_capacity(self.scenes.len());
+        let mut total_scene_bytes = 0usize;
+        for scene in &self.scenes {
+            let mut entry_buf = Vec::new();
+            write_scene(&mut entry_buf, scene)?;
+            total_scene_bytes = total_scene_bytes
+                .checked_add(entry_buf.len())
+                .ok_or_else(|| invalid("MOLDPAK1 scene payload byte length overflow"))?;
+            encoded_scenes.push(entry_buf);
+        }
+
+        let mut dir_len = 4usize; // asset_dir_count: u32
+        for asset in &self.assets {
+            let name_len =
+                check_len(asset.name.len(), MAX_STRING_BYTES, "index asset name")? as usize;
+            dir_len = dir_len
+                .checked_add(4 + name_len + 8 + 8)
+                .ok_or_else(|| invalid("MOLDPAK1 directory length overflow"))?;
+        }
+        dir_len = dir_len
+            .checked_add(4) // scene_dir_count: u32
+            .ok_or_else(|| invalid("MOLDPAK1 directory length overflow"))?;
+        for scene in &self.scenes {
+            let name_len =
+                check_len(scene.name.len(), MAX_STRING_BYTES, "index scene name")? as usize;
+            dir_len = dir_len
+                .checked_add(4 + name_len + 8 + 8)
+                .ok_or_else(|| invalid("MOLDPAK1 directory length overflow"))?;
+        }
+
+        let data_start = MOLDPAK_HEADER_BYTES
+            .checked_add(dir_len)
+            .ok_or_else(|| invalid("MOLDPAK1 data start overflow"))?;
+        let total_size = data_start
+            .checked_add(total_asset_bytes)
+            .and_then(|v| v.checked_add(total_scene_bytes))
+            .ok_or_else(|| invalid("MOLDPAK1 total buffer size overflow"))?;
+
+        let mut buf = Vec::with_capacity(total_size);
         // 32-byte header: magic (8), version (4), flags (4), asset_count (4),
         // scene_count (4), content_hash placeholder (8).
+        buf.extend_from_slice(MOLDPAK_MAGIC);
+        write_u32(&mut buf, MOLDPAK_VERSION);
+        write_u32(&mut buf, MOLDPAK_FLAG_INDEXED);
+        write_u32(&mut buf, asset_count);
+        write_u32(&mut buf, scene_count);
+        write_u64(&mut buf, 0);
+        debug_assert_eq!(buf.len(), MOLDPAK_HEADER_BYTES);
+
+        let mut cursor = data_start as u64;
+        write_u32(&mut buf, asset_count);
+        for (asset, encoded) in self.assets.iter().zip(&encoded_assets) {
+            let entry_len = encoded.len() as u64;
+            write_str(&mut buf, &asset.name, "index asset name")?;
+            write_u64(&mut buf, cursor);
+            write_u64(&mut buf, entry_len);
+            cursor += entry_len;
+        }
+        write_u32(&mut buf, scene_count);
+        for (scene, encoded) in self.scenes.iter().zip(&encoded_scenes) {
+            let entry_len = encoded.len() as u64;
+            write_str(&mut buf, &scene.name, "index scene name")?;
+            write_u64(&mut buf, cursor);
+            write_u64(&mut buf, entry_len);
+            cursor += entry_len;
+        }
+        debug_assert_eq!(buf.len(), data_start);
+
+        for encoded in &encoded_assets {
+            buf.extend_from_slice(encoded);
+        }
+        for encoded in &encoded_scenes {
+            buf.extend_from_slice(encoded);
+        }
+        debug_assert_eq!(buf.len(), total_size);
+
+        let content_hash = fnv1a64(&buf[MOLDPAK_HEADER_BYTES..]);
+        buf[24..32].copy_from_slice(&content_hash.to_le_bytes());
+        Ok(buf)
+    }
+
+    /// Encode this pack in legacy unindexed v1 (`flags == 0`) format.
+    pub fn to_bytes_unindexed(&self) -> Result<Vec<u8>, ModelError> {
+        let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
+        let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
+
+        let mut buf = Vec::with_capacity(MOLDPAK_HEADER_BYTES + 256);
         buf.extend_from_slice(MOLDPAK_MAGIC);
         write_u32(&mut buf, MOLDPAK_VERSION);
         write_u32(&mut buf, 0);
         write_u32(&mut buf, asset_count);
         write_u32(&mut buf, scene_count);
-        buf.extend_from_slice(&0u64.to_le_bytes());
+        write_u64(&mut buf, 0);
         debug_assert_eq!(buf.len(), MOLDPAK_HEADER_BYTES);
 
         for asset in &self.assets {
@@ -1071,15 +1359,9 @@ impl MoldPack {
         })
     }
 
-    /// Verify checksum and decode a `MOLDPAK1` binary buffer without allocating unbounded buffers.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, ModelError> {
+    /// Validate the 32-byte `MOLDPAK1` header and verify the FNV-1a64 checksum over `&bytes[32..]`.
+    pub fn verify_checksum(bytes: &[u8]) -> Result<MoldPackHeader, ModelError> {
         let header = Self::inspect_header(bytes)?;
-        if header.flags != 0 {
-            return Err(invalid(format!(
-                "unsupported MOLDPAK1 header flags: {:#x}",
-                header.flags
-            )));
-        }
         let actual_hash = fnv1a64(&bytes[MOLDPAK_HEADER_BYTES..]);
         if actual_hash != header.content_hash {
             return Err(invalid(format!(
@@ -1087,8 +1369,129 @@ impl MoldPack {
                 header.content_hash, actual_hash
             )));
         }
+        Ok(header)
+    }
+
+    /// Parse ONLY the 32-byte header and directory table without decoding any mesh or PNG data.
+    pub fn inspect_index(bytes: &[u8]) -> Result<MoldPackIndex, ModelError> {
+        let header = Self::inspect_header(bytes)?;
+        if header.flags & !MOLDPAK_FLAG_INDEXED != 0 {
+            return Err(invalid(format!(
+                "unsupported MOLDPAK1 header flags: {:#x}",
+                header.flags
+            )));
+        }
+        if header.flags & MOLDPAK_FLAG_INDEXED == 0 {
+            return Err(invalid(
+                "MOLDPAK1 pack is unindexed (v1 flags=0); use MoldPack::from_bytes to decode",
+            ));
+        }
+        let mut reader = Reader::new(bytes, MOLDPAK_HEADER_BYTES);
+        reader.read_directory(header, bytes.len())
+    }
+
+    /// Decode ONLY the single [`PackAsset`] at `index` using the indexed directory.
+    pub fn load_asset_by_index(bytes: &[u8], index: usize) -> Result<PackAsset, ModelError> {
+        let idx = Self::inspect_index(bytes)?;
+        let entry = idx.assets.get(index).ok_or_else(|| {
+            invalid(format!(
+                "MOLDPAK1 asset index {index} out of bounds (asset_count={})",
+                idx.assets.len()
+            ))
+        })?;
+        let slice = entry_slice(bytes, entry, "asset")?;
+        let mut reader = Reader::new(slice, 0);
+        let asset = reader.read_asset()?;
+        if reader.pos != slice.len() {
+            return Err(invalid(format!(
+                "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
+                entry.name,
+                reader.pos,
+                slice.len()
+            )));
+        }
+        if asset.name != entry.name {
+            return Err(invalid(format!(
+                "MOLDPAK1 asset directory name '{}' does not match decoded record name '{}'",
+                entry.name, asset.name
+            )));
+        }
+        Ok(asset)
+    }
+
+    /// Decode ONLY the single [`PackAsset`] matching exact `name` using the indexed directory.
+    pub fn load_asset_by_name(bytes: &[u8], name: &str) -> Result<PackAsset, ModelError> {
+        let idx = Self::inspect_index(bytes)?;
+        let entry = idx
+            .assets
+            .iter()
+            .find(|e| e.name == name)
+            .ok_or_else(|| invalid(format!("MOLDPAK1 asset '{name}' not found in index")))?;
+        let slice = entry_slice(bytes, entry, "asset")?;
+        let mut reader = Reader::new(slice, 0);
+        let asset = reader.read_asset()?;
+        if reader.pos != slice.len() {
+            return Err(invalid(format!(
+                "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
+                entry.name,
+                reader.pos,
+                slice.len()
+            )));
+        }
+        if asset.name != entry.name {
+            return Err(invalid(format!(
+                "MOLDPAK1 asset directory name '{}' does not match decoded record name '{}'",
+                entry.name, asset.name
+            )));
+        }
+        Ok(asset)
+    }
+
+    /// Decode ONLY the single [`PackScene`] matching exact `name` using the indexed directory.
+    pub fn load_scene_by_name(bytes: &[u8], name: &str) -> Result<PackScene, ModelError> {
+        let idx = Self::inspect_index(bytes)?;
+        let entry = idx
+            .scenes
+            .iter()
+            .find(|e| e.name == name)
+            .ok_or_else(|| invalid(format!("MOLDPAK1 scene '{name}' not found in index")))?;
+        let slice = entry_slice(bytes, entry, "scene")?;
+        let mut reader = Reader::new(slice, 0);
+        let scene = reader.read_scene()?;
+        if reader.pos != slice.len() {
+            return Err(invalid(format!(
+                "MOLDPAK1 scene '{}' decoded {} bytes, expected exact directory byte_len {}",
+                entry.name,
+                reader.pos,
+                slice.len()
+            )));
+        }
+        if scene.name != entry.name {
+            return Err(invalid(format!(
+                "MOLDPAK1 scene directory name '{}' does not match decoded record name '{}'",
+                entry.name, scene.name
+            )));
+        }
+        Ok(scene)
+    }
+
+    /// Verify checksum and decode a `MOLDPAK1` binary buffer without allocating unbounded buffers.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, ModelError> {
+        let header = Self::verify_checksum(bytes)?;
+        if header.flags & !MOLDPAK_FLAG_INDEXED != 0 {
+            return Err(invalid(format!(
+                "unsupported MOLDPAK1 header flags: {:#x}",
+                header.flags
+            )));
+        }
 
         let mut reader = Reader::new(bytes, MOLDPAK_HEADER_BYTES);
+        let index = if header.flags & MOLDPAK_FLAG_INDEXED != 0 {
+            Some(reader.read_directory(header, bytes.len())?)
+        } else {
+            None
+        };
+
         let asset_count = reader.check_count(
             header.asset_count as usize,
             MAX_ASSETS,
@@ -1096,8 +1499,26 @@ impl MoldPack {
             "assets",
         )?;
         let mut assets = Vec::with_capacity(asset_count);
-        for _ in 0..asset_count {
-            assets.push(reader.read_asset()?);
+        for i in 0..asset_count {
+            let start_pos = reader.pos as u64;
+            let asset = reader.read_asset()?;
+            if let Some(idx) = &index {
+                let entry = &idx.assets[i];
+                let expected_end = entry.byte_offset + entry.byte_len;
+                if start_pos != entry.byte_offset || reader.pos as u64 != expected_end {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 asset '{}' bounds mismatch: decoded {}..{}, index {}..{expected_end}",
+                        entry.name, start_pos, reader.pos, entry.byte_offset
+                    )));
+                }
+                if asset.name != entry.name {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 asset directory name '{}' does not match record name '{}'",
+                        entry.name, asset.name
+                    )));
+                }
+            }
+            assets.push(asset);
         }
 
         let scene_count = reader.check_count(
@@ -1107,8 +1528,26 @@ impl MoldPack {
             "scenes",
         )?;
         let mut scenes = Vec::with_capacity(scene_count);
-        for _ in 0..scene_count {
-            scenes.push(reader.read_scene()?);
+        for i in 0..scene_count {
+            let start_pos = reader.pos as u64;
+            let scene = reader.read_scene()?;
+            if let Some(idx) = &index {
+                let entry = &idx.scenes[i];
+                let expected_end = entry.byte_offset + entry.byte_len;
+                if start_pos != entry.byte_offset || reader.pos as u64 != expected_end {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 scene '{}' bounds mismatch: decoded {}..{}, index {}..{expected_end}",
+                        entry.name, start_pos, reader.pos, entry.byte_offset
+                    )));
+                }
+                if scene.name != entry.name {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 scene directory name '{}' does not match record name '{}'",
+                        entry.name, scene.name
+                    )));
+                }
+            }
+            scenes.push(scene);
         }
 
         if reader.pos != bytes.len() {
@@ -1771,13 +2210,106 @@ mod tests {
         let bytes = original.to_bytes().unwrap();
         let header = MoldPack::inspect_header(&bytes).unwrap();
         assert_eq!(header.version, MOLDPAK_VERSION);
-        assert_eq!(header.flags, 0);
+        assert_eq!(header.flags, MOLDPAK_FLAG_INDEXED);
         assert_eq!(header.asset_count, 2);
         assert_eq!(header.scene_count, 1);
         assert_eq!(header.content_hash, fnv1a64(&bytes[MOLDPAK_HEADER_BYTES..]));
+        assert_eq!(MoldPack::verify_checksum(&bytes).unwrap(), header);
 
         let decoded = MoldPack::from_bytes(&bytes).unwrap();
         assert_eq!(decoded, original);
+
+        let index = MoldPack::inspect_index(&bytes).unwrap();
+        assert_eq!(index.header, header);
+        assert_eq!(index.assets.len(), 2);
+        assert_eq!(index.scenes.len(), 1);
+        assert_eq!(index.assets[0].name, "crate_hero");
+        assert_eq!(index.assets[0].index, 0);
+        assert_eq!(index.assets[1].name, "banner_pole");
+        assert_eq!(index.assets[1].index, 1);
+        assert_eq!(index.scenes[0].name, "courtyard");
+        assert_eq!(index.scenes[0].index, 0);
+
+        assert_eq!(
+            MoldPack::load_asset_by_index(&bytes, 0).unwrap(),
+            decoded.assets[0]
+        );
+        assert_eq!(
+            MoldPack::load_asset_by_index(&bytes, 1).unwrap(),
+            decoded.assets[1]
+        );
+        assert!(MoldPack::load_asset_by_index(&bytes, 2).is_err());
+
+        assert_eq!(
+            MoldPack::load_asset_by_name(&bytes, "crate_hero").unwrap(),
+            decoded.assets[0]
+        );
+        assert_eq!(
+            MoldPack::load_asset_by_name(&bytes, "banner_pole").unwrap(),
+            decoded.assets[1]
+        );
+        assert!(MoldPack::load_asset_by_name(&bytes, "missing_asset").is_err());
+
+        assert_eq!(
+            MoldPack::load_scene_by_name(&bytes, "courtyard").unwrap(),
+            decoded.scenes[0]
+        );
+        assert!(MoldPack::load_scene_by_name(&bytes, "missing_scene").is_err());
+    }
+
+    #[test]
+    fn moldpack_unindexed_v1_backwards_compat_and_corrupt_directory_rejection() {
+        let mesh = make_box([1.0, 1.0, 1.0], 1);
+        let asset = pack_asset_from_mesh(
+            "legacy_cube",
+            &mesh,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            None,
+        )
+        .unwrap();
+        let pack = MoldPack {
+            assets: vec![asset],
+            scenes: vec![],
+        };
+
+        // 1. Legacy v1 unindexed (`flags == 0`) decodes identically via `from_bytes`.
+        let unindexed = pack.to_bytes_unindexed().unwrap();
+        let unindexed_header = MoldPack::inspect_header(&unindexed).unwrap();
+        assert_eq!(unindexed_header.flags, 0);
+        assert_eq!(
+            MoldPack::verify_checksum(&unindexed).unwrap(),
+            unindexed_header
+        );
+        assert_eq!(MoldPack::from_bytes(&unindexed).unwrap(), pack);
+        assert!(
+            MoldPack::inspect_index(&unindexed).is_err(),
+            "inspect_index must reject unindexed v1 packs cleanly"
+        );
+
+        // 2. Corrupt directory byte_offset pointing past EOF must be rejected by both
+        //    `inspect_index` and `from_bytes` (even with recomputed checksum).
+        let indexed = pack.to_bytes().unwrap();
+        let mut corrupt_oob = indexed.clone();
+        // Directory starts at byte 32: asset_dir_count (4), name_len (4), "legacy_cube" (11),
+        // then byte_offset (8) at offset 32 + 4 + 4 + 11 = 51.
+        let offset_pos = MOLDPAK_HEADER_BYTES + 4 + 4 + "legacy_cube".len();
+        let huge_offset = (corrupt_oob.len() as u64) + 1024;
+        corrupt_oob[offset_pos..offset_pos + 8].copy_from_slice(&huge_offset.to_le_bytes());
+        let recomputed = fnv1a64(&corrupt_oob[MOLDPAK_HEADER_BYTES..]);
+        corrupt_oob[24..32].copy_from_slice(&recomputed.to_le_bytes());
+
+        assert!(MoldPack::inspect_index(&corrupt_oob).is_err());
+        assert!(MoldPack::load_asset_by_index(&corrupt_oob, 0).is_err());
+        assert!(MoldPack::from_bytes(&corrupt_oob).is_err());
+
+        // 3. Unknown header flag bits must be rejected.
+        let mut bad_flags = indexed;
+        bad_flags[12..16].copy_from_slice(&(MOLDPAK_FLAG_INDEXED | 0x8000).to_le_bytes());
+        assert!(MoldPack::inspect_index(&bad_flags).is_err());
+        assert!(MoldPack::from_bytes(&bad_flags).is_err());
     }
 
     #[test]

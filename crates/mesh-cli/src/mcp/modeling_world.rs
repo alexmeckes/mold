@@ -960,6 +960,7 @@ fn compile_build_architecture(args: &Map<String, Value>) -> Result<CompiledVerb>
             Operation::Game(GameOperation::LoadMesh {
                 mesh: Box::new(cable_mesh),
                 replace,
+                allow_self_intersections: false,
             })
         }
         other => {
@@ -1405,6 +1406,7 @@ fn compile_build_foliage(args: &Map<String, Value>) -> Result<CompiledVerb> {
             Operation::Game(GameOperation::LoadMesh {
                 mesh: Box::new(asset.mesh),
                 replace,
+                allow_self_intersections: false,
             })
         }
         other => {
@@ -1897,6 +1899,7 @@ fn compile_build_terrain(content: &Content, args: &Map<String, Value>) -> Result
             Operation::Game(GameOperation::LoadMesh {
                 mesh: Box::new(report.mesh),
                 replace: true,
+                allow_self_intersections: false,
             })
         }
         other => {
@@ -2117,6 +2120,7 @@ pub(super) fn call_build_foliage(
                 operation: Operation::Game(GameOperation::LoadMesh {
                     mesh: Box::new(asset.mesh),
                     replace,
+                    allow_self_intersections: false,
                 }),
                 output_prefix,
             }],

@@ -298,12 +298,34 @@ fn main() -> Result<()> {
     let file_header = inspect_moldpack(&pack_path)?;
     assert_eq!(file_header, header);
     assert_eq!(header.version, MOLDPAK_VERSION);
+    assert_eq!(header.flags, MOLDPAK_FLAG_INDEXED);
     assert_eq!(header.asset_count, 5);
     assert_eq!(header.scene_count, 1);
+
+    let index_start = Instant::now();
+    let index = MoldPack::inspect_index(&raw_bytes)?;
+    let index_us = index_start.elapsed().as_secs_f64() * 1_000_000.0;
+    assert_eq!(index.header, header);
+    assert_eq!(index.assets.len(), 5);
+    assert_eq!(index.scenes.len(), 1);
+
+    let lazy_start = Instant::now();
+    let lazy_guardian = MoldPack::load_asset_by_name(&raw_bytes, "guardian")?;
+    let lazy_us = lazy_start.elapsed().as_secs_f64() * 1_000_000.0;
 
     let decode_start = Instant::now();
     let decoded = MoldPack::from_bytes(&raw_bytes)?;
     let decode_ms = decode_start.elapsed().as_secs_f64() * 1_000.0;
+
+    let full_guardian = decoded
+        .assets
+        .iter()
+        .find(|a| a.name == "guardian")
+        .expect("missing full-decoded guardian");
+    assert_eq!(
+        &lazy_guardian, full_guardian,
+        "lazy-loaded guardian must match full-decoded guardian bit-for-bit"
+    );
 
     assert_eq!(decoded.assets.len(), 5);
     assert_eq!(decoded.scenes.len(), 1);
@@ -380,17 +402,35 @@ fn main() -> Result<()> {
     println!("============================================================================");
     println!("Pack Path      : {}", pack_path.display());
     println!(
-        "Header         : MOLDPAK1 v{} | assets={} | scenes={} | hash={:#018x}",
-        header.version, header.asset_count, header.scene_count, header.content_hash
+        "Header         : MOLDPAK1 v{} (flags={:#x}) | assets={} | scenes={} | hash={:#018x}",
+        header.version, header.flags, header.asset_count, header.scene_count, header.content_hash
     );
     println!(
-        "Timings        : build={build_ms:.2} ms | pack={:.1} KiB | inspect={inspect_us:.2} us | decode={decode_ms:.3} ms",
+        "Timings        : build={build_ms:.2} ms | pack={:.1} KiB | header={inspect_us:.2} us | index={index_us:.2} us | lazy(guardian)={lazy_us:.2} us | full={decode_ms:.3} ms",
         raw_bytes.len() as f64 / 1024.0
     );
     println!(
         "GPU Payload    : verts={total_verts} | tris={total_tris} | textures={total_textures} | bones={total_bones} | morphs={total_morphs} | clips={total_clips} | instances={}",
         scene.instances.len()
     );
+    println!("----------------------------------------------------------------------------");
+    println!(
+        "Streaming Index ({} assets, {} scene — zero mesh/PNG decode):",
+        index.assets.len(),
+        index.scenes.len()
+    );
+    for entry in &index.assets {
+        println!(
+            "  [asset #{}] {:<16} offset={:>8} B  len={:>8} B",
+            entry.index, entry.name, entry.byte_offset, entry.byte_len
+        );
+    }
+    for entry in &index.scenes {
+        println!(
+            "  [scene #{}] {:<16} offset={:>8} B  len={:>8} B",
+            entry.index, entry.name, entry.byte_offset, entry.byte_len
+        );
+    }
     println!("----------------------------------------------------------------------------");
     println!(
         "{:<16} {:>7} {:>7} {:>6} {:>5} {:>4} {:>4} {:>16}",

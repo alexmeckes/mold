@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""27-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""28-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
-(PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), zero-parse MOLDPAK1 binary asset packs &
-PBR/decal/alpha-cutout/COLOR_0 software ``render_preview``, procedural PBR material texture
-synthesis (albedo/metallic-roughness/normal/AO + 3D-projected decals embedded in GLB),
-world-building (architecture/catenary cables/foliage/alpha-cutout foliage cards/terrain & spline
-path carving with COLOR_0 vertex colors), parallel variant trade-study, multi-part assembly &
-clearance auditing with single-draw-call texture atlas baking, binary/ASCII STL & 3MF export,
-OBJ/STL/3MF/GLB mesh import & watertight repair, isotropic surface remeshing, rotated-primitive
-exact Booleans, lossless GLB skin/morph/animation/texture roundtrip, automatic
-rigging/skinning/animation & skinned GLB export, instanced multi-asset biome scene composition &
-Poisson-disk scatter with deduplicated GLB export, f64 precision bridge, high-density spatial
-query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
+(PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), zero-parse streaming indexed MOLDPAK1 binary
+asset/assembly/scene packs & PBR/decal/alpha-cutout/COLOR_0/assembly/scene software
+``render_preview``, auto-published primitive cardinal roles (``$top``/``$side``), procedural PBR
+material texture synthesis (albedo/metallic-roughness/normal/AO + 3D-projected decals embedded in
+GLB), world-building (architecture/catenary cables/foliage/alpha-cutout foliage cards/terrain &
+spline path carving with COLOR_0 vertex colors), parallel variant trade-study, multi-part assembly
+& clearance auditing with flush ``gap=0.0`` single-draw-call texture atlas baking, binary/ASCII
+STL & 3MF export, OBJ/STL/3MF/GLB mesh import & watertight repair (including crossed-card foliage
+GLB roundtrip), isotropic surface remeshing, rotated-primitive exact Booleans, lossless GLB
+skin/morph/animation/texture roundtrip, automatic rigging/skinning/animation & skinned GLB export,
+instanced multi-asset biome scene composition & Poisson-disk scatter with deduplicated GLB &
+MOLDPAK1 export, f64 precision bridge, high-density spatial query, and deduplicated binary
+checkpoint workflows through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -2881,7 +2883,7 @@ def bench_moldpack_and_pbr_vcolor_render_preview(
     hdr_version, hdr_flags, hdr_assets, hdr_scenes, hdr_hash = struct.unpack_from(
         "<IIIIQ", pack_bytes, 8
     )
-    assert hdr_version == 1 and hdr_flags == 0, (
+    assert hdr_version == 1 and hdr_flags == 1, (
         f"unexpected MOLDPAK1 header version/flags: v={hdr_version} flags={hdr_flags}"
     )
     assert hdr_assets == 1 and hdr_scenes == 0, (
@@ -2939,6 +2941,219 @@ def bench_moldpack_and_pbr_vcolor_render_preview(
     }
 
 
+def bench_phase28_cardinal_roles_scene_moldpack_and_preview(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """28. Auto-published $top primitive role -> flush gap=0.0 atlas + assembly MOLDPAK1 + render_preview(source='assembly') -> scene MOLDPAK1 + render_preview(source='scene') -> fern_cards.glb roundtrip."""
+    # 1. Box primitive auto-publishes $top -> direct inset_faces with zero select_geometry calls.
+    prim = sess.call(
+        "build_primitive",
+        {"kind": "box", "size": [2.0, 2.0, 1.0]},
+    )["data"]
+    assert "top" in (prim.get("cardinal_roles") or []), (
+        f"expected 'top' in build_primitive cardinal_roles: {prim}"
+    )
+    inset = sess.call(
+        "inset_faces",
+        {"target": "$top", "distance": 0.2, "depth": -0.2},
+    )["data"]
+    assert int(inset.get("current_revision", 0)) >= 2, f"inset_faces($top) failed: {inset}"
+
+    # 2. Flush gap=0.0 assemble_parts -> atlas GLB + indexed MOLDPAK1 + render_preview(source='assembly').
+    sess.call("undo_redo", {"action": "reset"})
+    asm_atlas_path = sess.work_dir / "phase28_flush_atlas.glb"
+    asm_pack_path = sess.work_dir / "phase28_assembly.moldpack"
+    asm = sess.call(
+        "assemble_parts",
+        {
+            "parts": [
+                {
+                    "name": "pedestal_base",
+                    "source": "primitive",
+                    "primitive": {"kind": "box", "size": [2.0, 2.0, 0.8]},
+                    "material_preset": "weathered_stone",
+                },
+                {
+                    "name": "pedestal_cap",
+                    "source": "primitive",
+                    "primitive": {"kind": "box", "size": [1.2, 1.2, 0.6]},
+                    "material_preset": "brushed_metal",
+                },
+            ],
+            "instances": [
+                {"name": "base_0", "part": "pedestal_base", "translation": [0.0, 0.0, 0.0]},
+                {
+                    "name": "cap_0",
+                    "part": "pedestal_cap",
+                    "mate_above": {"target": "base_0", "gap": 0.0},
+                },
+            ],
+            "atlas_resolution": 128,
+            "export_atlas_glb_path": str(asm_atlas_path),
+            "export_moldpack_path": str(asm_pack_path),
+        },
+    )["data"]
+    assert asm.get("atlas", {}).get("draw_calls") == 1, f"expected 1 atlas draw call: {asm}"
+    assert asm.get("atlas", {}).get("uv_overlaps") == 0, f"expected 0 atlas UV overlaps: {asm}"
+    assert asm.get("moldpack", {}).get("indexed") is True, f"expected indexed assembly MOLDPAK1: {asm}"
+    asm_pack_bytes = asm_pack_path.read_bytes()
+    assert len(asm_pack_bytes) > 32 and asm_pack_bytes[:8] == b"MOLDPAK1"
+    asm_ver, asm_flags, asm_assets, asm_scenes, _ = struct.unpack_from("<IIIIQ", asm_pack_bytes, 8)
+    assert asm_ver == 1 and asm_flags == 1 and asm_assets == 2 and asm_scenes == 1
+
+    asm_png_path = sess.work_dir / "phase28_assembly.png"
+    sess.call(
+        "render_preview",
+        {
+            "source": "assembly",
+            "format": "png",
+            "shading": "material",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": False,
+            "path": str(asm_png_path),
+        },
+    )
+    asm_png = asm_png_path.read_bytes()
+    assert len(asm_png) > 64 and asm_png.startswith(PNG_MAGIC), "invalid assembly preview PNG"
+
+    # 3. Carved river COLOR_0 terrain + fern_cards -> build_scene(export_moldpack_path) + render_preview(source='scene').
+    sess.call("undo_redo", {"action": "reset"})
+    sess.call(
+        "build_terrain",
+        {
+            "kind": "heightfield",
+            "preset": "rolling_hills",
+            "size": [12.0, 12.0],
+            "divisions": [10, 10],
+        },
+    )
+    sess.call(
+        "build_terrain",
+        {
+            "kind": "carve_path",
+            "carve_kind": "river",
+            "path_points": [[-5.0, 0.0], [0.0, 0.6], [5.0, -0.2]],
+            "path_width": 2.0,
+            "bank_falloff": 1.4,
+            "depth": 0.55,
+            "paint_vertex_colors": True,
+        },
+    )
+    sess.call(
+        "bake_pbr_maps",
+        {"vertex_color_mode": "terrain_splat", "vertex_colors_only": True},
+    )
+    terrain_gbin = sess.work_dir / "phase28_terrain.gbin"
+    sess.call("export_mesh", {"action": "save_binary", "path": str(terrain_gbin)})
+
+    sess.call("undo_redo", {"action": "reset"})
+    sess.call(
+        "build_foliage",
+        {
+            "kind": "foliage_cards",
+            "card_kind": "fern_cluster",
+            "card_count": 4,
+            "texture_resolution": 64,
+        },
+    )
+    scene_pack_path = sess.work_dir / "phase28_scene.moldpack"
+    scene_res = sess.call(
+        "build_scene",
+        {
+            "scene_name": "primitive_glade",
+            "terrain_asset": "river_terrain",
+            "assets": [
+                {
+                    "name": "river_terrain",
+                    "source": "checkpoint",
+                    "checkpoint_path": str(terrain_gbin),
+                },
+                {"name": "fern_cards", "source": "current"},
+            ],
+            "placements": [
+                {
+                    "name": "fern_hero",
+                    "asset": "fern_cards",
+                    "layer": "foliage",
+                    "drop_on_terrain_xy": [2.0, 2.0],
+                    "sink_offset": 0.02,
+                }
+            ],
+            "scatters": [
+                {
+                    "layer": "ferns",
+                    "asset": "fern_cards",
+                    "seed": 28,
+                    "min_spacing": 2.4,
+                    "max_instances": 4,
+                    "sink_offset": 0.02,
+                }
+            ],
+            "export_moldpack_path": str(scene_pack_path),
+        },
+    )["data"]
+    assert scene_res.get("moldpack", {}).get("indexed") is True, (
+        f"expected indexed scene MOLDPAK1: {scene_res}"
+    )
+    scene_pack_bytes = scene_pack_path.read_bytes()
+    assert len(scene_pack_bytes) > 32 and scene_pack_bytes[:8] == b"MOLDPAK1"
+    sc_ver, sc_flags, sc_assets, sc_scenes, _ = struct.unpack_from("<IIIIQ", scene_pack_bytes, 8)
+    assert sc_ver == 1 and sc_flags == 1 and sc_assets >= 2 and sc_scenes == 1
+
+    scene_png_path = sess.work_dir / "phase28_scene.png"
+    sess.call(
+        "render_preview",
+        {
+            "source": "scene",
+            "format": "png",
+            "shading": "material",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": False,
+            "path": str(scene_png_path),
+        },
+    )
+    scene_png = scene_png_path.read_bytes()
+    assert len(scene_png) > 64 and scene_png.startswith(PNG_MAGIC), "invalid scene preview PNG"
+
+    # 4. Crossed-card fern_cards.glb roundtrip via import_mesh (auto-allows double-sided MASK).
+    fern_glb_path = sess.work_dir / "phase28_fern_cards.glb"
+    sess.call(
+        "export_mesh",
+        {"action": "export_glb", "path": str(fern_glb_path), "asset_name": "fern_cards"},
+    )
+    sess.call("undo_redo", {"action": "reset"})
+    imp = sess.call(
+        "import_mesh",
+        {"path": str(fern_glb_path), "replace": True},
+    )["data"]
+    assert imp.get("status") == "ok", f"fern_cards.glb roundtrip import failed: {imp}"
+    assert imp.get("allow_self_intersections") is True, (
+        f"expected auto-enabled allow_self_intersections on fern GLB: {imp}"
+    )
+    assert int(imp.get("embedded_textures_imported", 0)) >= 1, (
+        f"expected embedded fern PNG preserved on import: {imp}"
+    )
+
+    if sess.preview_dir is not None:
+        sess.preview_dir.mkdir(parents=True, exist_ok=True)
+        (sess.preview_dir / "28_assembly_material.png").write_bytes(asm_png)
+        (sess.preview_dir / "28_scene_material.png").write_bytes(scene_png)
+
+    metrics = (
+        f"$top=ok flush_atlas=1dc asm_pak={len(asm_pack_bytes)}B "
+        f"scene_pak={len(scene_pack_bytes)}B(idx=1) fern_rt_tex={imp['embedded_textures_imported']}"
+    )
+    return metrics, {
+        "assembly_moldpack_bytes": len(asm_pack_bytes),
+        "scene_moldpack_bytes": len(scene_pack_bytes),
+        "assembly_png_bytes": len(asm_png),
+        "scene_png_bytes": len(scene_png),
+        "fern_roundtrip_textures": int(imp["embedded_textures_imported"]),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -2975,6 +3190,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     (
         "moldpack_and_pbr_vcolor_render_preview",
         bench_moldpack_and_pbr_vcolor_render_preview,
+    ),
+    (
+        "phase28_cardinal_roles_scene_moldpack_and_preview",
+        bench_phase28_cardinal_roles_scene_moldpack_and_preview,
     ),
 ]
 
@@ -3068,7 +3287,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 27-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 28-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

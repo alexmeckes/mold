@@ -25,6 +25,8 @@ pub struct ImportOptions {
     pub fill_holes: bool,
     pub max_hole_edges: usize,
     pub include_auxiliary_nodes: bool,
+    #[serde(default)]
+    pub allow_self_intersections: bool,
 }
 
 impl Default for ImportOptions {
@@ -38,6 +40,7 @@ impl Default for ImportOptions {
             fill_holes: true,
             max_hole_edges: 64,
             include_auxiliary_nodes: false,
+            allow_self_intersections: false,
         }
     }
 }
@@ -580,6 +583,7 @@ fn fill_boundary_holes(
     positions: &mut Vec<[f32; 3]>,
     faces: &mut Vec<WorkingFace>,
     max_hole_edges: usize,
+    skip_materials: &BTreeSet<u32>,
 ) -> (usize, usize) {
     if max_hole_edges < 3 || faces.is_empty() {
         return (0, 0);
@@ -661,6 +665,9 @@ fn fill_boundary_holes(
     let mut filled_faces = 0usize;
 
     for (ring, material) in loops {
+        if skip_materials.contains(&material) {
+            continue;
+        }
         let len = ring.len();
         if !(3..=max_hole_edges).contains(&len) {
             continue;
@@ -1063,12 +1070,14 @@ fn split_nonplanar_or_oversized_face(
 }
 
 pub fn repair_mesh(mesh: &PolyMesh, options: &RepairOptions) -> Result<RepairReport, ModelError> {
-    repair_mesh_internal(mesh, options).map(|(report, _)| report)
+    repair_mesh_internal(mesh, options, false, &BTreeSet::new()).map(|(report, _)| report)
 }
 
 fn repair_mesh_internal(
     mesh: &PolyMesh,
     options: &RepairOptions,
+    allow_self_intersections: bool,
+    skip_hole_fill_materials: &BTreeSet<u32>,
 ) -> Result<(RepairReport, Vec<Vec<usize>>), ModelError> {
     if !options.weld_epsilon.is_finite() || options.weld_epsilon < 0.0 {
         return Err(invalid("weld_epsilon must be finite and nonnegative"));
@@ -1277,7 +1286,12 @@ fn repair_mesh_internal(
 
     // Step 4: Boundary hole filling.
     let (filled_holes, filled_faces) = if options.fill_holes && options.max_hole_edges >= 3 {
-        fill_boundary_holes(&mut positions, &mut working_faces, options.max_hole_edges)
+        fill_boundary_holes(
+            &mut positions,
+            &mut working_faces,
+            options.max_hole_edges,
+            skip_hole_fill_materials,
+        )
     } else {
         (0, 0)
     };
@@ -1351,7 +1365,11 @@ fn repair_mesh_internal(
 
     let boundary_edge_ids = rebuild_edges_with_boundary(&mut out)?;
     let boundary_edges = boundary_edge_ids.len();
-    validate(&out)?;
+    if allow_self_intersections {
+        crate::validate_topology(&out)?;
+    } else {
+        validate(&out)?;
+    }
     let self_intersections = crate::spatial::check_intersections(&out)?.len();
     let is_closed_solid = !out.faces.is_empty()
         && boundary_edges == 0
@@ -1385,7 +1403,7 @@ fn build_and_repair_raw_mesh(
     raw_faces: Vec<RawFace>,
     options: &ImportOptions,
 ) -> Result<RepairReport, ModelError> {
-    build_and_repair_raw_mesh_with_map(raw_positions, raw_faces, options)
+    build_and_repair_raw_mesh_with_map(raw_positions, raw_faces, options, &BTreeSet::new())
         .map(|(report, _, _)| report)
 }
 
@@ -1395,6 +1413,7 @@ fn build_and_repair_raw_mesh_with_map(
     mut raw_positions: Vec<[f64; 3]>,
     raw_faces: Vec<RawFace>,
     options: &ImportOptions,
+    skip_hole_fill_materials: &BTreeSet<u32>,
 ) -> Result<RepairWithVertexMap, ModelError> {
     if raw_faces.is_empty() {
         return Err(invalid("imported mesh contains no faces"));
@@ -1469,7 +1488,12 @@ fn build_and_repair_raw_mesh_with_map(
         );
     }
 
-    let (report, final_vertex_sources) = repair_mesh_internal(&raw, &options.repair_options())?;
+    let (report, final_vertex_sources) = repair_mesh_internal(
+        &raw,
+        &options.repair_options(),
+        options.allow_self_intersections,
+        skip_hole_fill_materials,
+    )?;
     Ok((report, final_vertex_sources, center_offset))
 }
 
@@ -4284,8 +4308,21 @@ pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
     let raw_joints = ctx.raw_joints;
     let raw_weights = ctx.raw_weights;
     let raw_morph_deltas = ctx.raw_morph_deltas;
-    let (report, final_vertex_sources, center_offset) =
-        build_and_repair_raw_mesh_with_map(ctx.raw_positions, ctx.raw_faces, options)?;
+    // Preserve open double-sided alpha-cutout / blended cards (e.g., foliage cards)
+    // without capping their silhouettes as solid holes.
+    let skip_hole_fill_materials: BTreeSet<u32> = materials
+        .iter()
+        .filter(|(_, mat)| {
+            mat.double_sided && matches!(mat.alpha_mode, Some(AlphaMode::Mask | AlphaMode::Blend))
+        })
+        .map(|(&slot, _)| slot)
+        .collect();
+    let (report, final_vertex_sources, center_offset) = build_and_repair_raw_mesh_with_map(
+        ctx.raw_positions,
+        ctx.raw_faces,
+        options,
+        &skip_hole_fill_materials,
+    )?;
 
     // Collect ONLY embedded PNG assets referenced by materials actually used on faces.
     let used_materials: BTreeSet<u32> = report.mesh.faces.values().map(|f| f.material).collect();
@@ -5920,6 +5957,7 @@ f -5/-4 -8/-3 -4/-2 -1/-1
             &crate::game::GameOperation::LoadMesh {
                 mesh: Box::new(base),
                 replace: true,
+                allow_self_intersections: false,
             },
         )
         .unwrap();
@@ -5933,6 +5971,7 @@ f -5/-4 -8/-3 -4/-2 -1/-1
             &crate::game::GameOperation::LoadMesh {
                 mesh: Box::new(shifted),
                 replace: false,
+                allow_self_intersections: false,
             },
         )
         .unwrap();
@@ -6713,5 +6752,145 @@ f -5/-4 -8/-3 -4/-2 -1/-1
         let summary = verify_skinned_glb(&reexported).unwrap();
         assert_eq!(summary.joint_count, def.bones.len());
         assert_eq!(summary.animation_count, def.clips.len());
+    }
+
+    #[test]
+    fn import_glb_foliage_cards_and_crossed_cards_roundtrip_with_allow_self_intersections() {
+        use crate::game::env_props::{FoliageCardKind, FoliageCardOptions, build_foliage_cards};
+        use crate::game::export::{Options as ExportOptions, glb_with_textures};
+
+        // 1. Export procedural FernCluster foliage cards to GLB and re-import with
+        //    `allow_self_intersections: true` (keeping default `fill_holes: true`).
+        let asset = build_foliage_cards(&FoliageCardOptions {
+            kind: FoliageCardKind::FernCluster,
+            card_count: 6,
+            texture_resolution: 128,
+            seed: 7,
+            ..FoliageCardOptions::default()
+        })
+        .unwrap();
+
+        let mut export_opts = ExportOptions::default();
+        export_opts.materials.insert(0, asset.material.clone());
+        let glb_bytes =
+            glb_with_textures(&asset.mesh, &export_opts, &asset.embedded_textures).unwrap();
+
+        let import_opts = ImportOptions {
+            allow_self_intersections: true,
+            ..ImportOptions::default()
+        };
+        let report = import_glb(&glb_bytes, &import_opts).unwrap();
+        assert_eq!(report.format, "glb");
+        assert_eq!(
+            report.mesh.faces.len(),
+            asset.mesh.faces.len(),
+            "open alpha-cutout fern cards must not be hole-capped during GLB import"
+        );
+        let mat = report
+            .materials
+            .get(&0)
+            .expect("expected imported foliage material slot 0");
+        assert_eq!(mat.alpha_mode, Some(AlphaMode::Mask));
+        assert!(mat.double_sided);
+        assert_eq!(report.embedded_textures.len(), 1);
+        let png_bytes = report.embedded_textures.values().next().unwrap();
+        let decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
+        let info_reader = decoder.read_info().expect("valid embedded RGBA PNG");
+        assert_eq!(info_reader.info().color_type, png::ColorType::Rgba);
+
+        let mut min_u = f32::INFINITY;
+        let mut max_u = f32::NEG_INFINITY;
+        let mut min_v = f32::INFINITY;
+        let mut max_v = f32::NEG_INFINITY;
+        for face in report.mesh.faces.values() {
+            assert_eq!(face.corner_uvs.len(), face.vertices.len());
+            for &[u, v] in &face.corner_uvs {
+                assert!(u.is_finite() && v.is_finite());
+                assert!((-1e-4..=1.0001).contains(&u), "UV u out of range: {u}");
+                assert!((-1e-4..=1.0001).contains(&v), "UV v out of range: {v}");
+                min_u = min_u.min(u);
+                max_u = max_u.max(u);
+                min_v = min_v.min(v);
+                max_v = max_v.max(v);
+            }
+        }
+        assert!(max_u - min_u > 0.5 && max_v - min_v > 0.5);
+
+        let load_plan = crate::game::plan(
+            &PolyMesh::default(),
+            &crate::game::GameOperation::LoadMesh {
+                mesh: Box::new(report.mesh.clone()),
+                replace: true,
+                allow_self_intersections: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(load_plan.topology.faces.len(), asset.mesh.faces.len());
+        let loaded = evaluate_reference(&load_plan).unwrap();
+        assert_eq!(loaded.faces.len(), asset.mesh.faces.len());
+
+        // 2. Genuinely X-crossed self-intersecting foliage cards must fail strict import/LoadMesh
+        //    and succeed cleanly when `allow_self_intersections: true`.
+        let crossed_obj = "\
+v -0.5 0.0 0.0
+v  0.5 0.0 0.0
+v  0.5 0.0 1.0
+v -0.5 0.0 1.0
+v  0.0 -0.5 0.0
+v  0.0  0.5 0.0
+v  0.0  0.5 1.0
+v  0.0 -0.5 1.0
+vt 0.0 0.0
+vt 1.0 0.0
+vt 1.0 1.0
+vt 0.0 1.0
+f 1/1 2/2 3/3
+f 1/1 3/3 4/4
+f 5/1 6/2 7/3
+f 5/1 7/3 8/4
+";
+        let strict_opts = ImportOptions {
+            fill_holes: false,
+            allow_self_intersections: false,
+            ..ImportOptions::default()
+        };
+        assert!(
+            import_obj(crossed_obj, &strict_opts).is_err(),
+            "strict import must reject crossed self-intersecting cards"
+        );
+
+        let lenient_opts = ImportOptions {
+            fill_holes: false,
+            allow_self_intersections: true,
+            ..ImportOptions::default()
+        };
+        let crossed = import_obj(crossed_obj, &lenient_opts).unwrap();
+        assert_eq!(crossed.mesh.faces.len(), 4);
+        assert!(crossed.stats.self_intersections > 0);
+
+        assert!(
+            crate::game::plan(
+                &PolyMesh::default(),
+                &crate::game::GameOperation::LoadMesh {
+                    mesh: Box::new(crossed.mesh.clone()),
+                    replace: true,
+                    allow_self_intersections: false,
+                },
+            )
+            .is_err(),
+            "strict LoadMesh must reject crossed cards"
+        );
+
+        let crossed_plan = crate::game::plan(
+            &PolyMesh::default(),
+            &crate::game::GameOperation::LoadMesh {
+                mesh: Box::new(crossed.mesh),
+                replace: true,
+                allow_self_intersections: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(crossed_plan.topology.faces.len(), 4);
+        assert_eq!(crossed_plan.output_roles["imported"].len(), 4);
     }
 }

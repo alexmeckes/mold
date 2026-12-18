@@ -5,8 +5,12 @@ use mesh_model::{
     assembly_clearance,
     game::{
         assembly_export::{self, AssemblyAtlasOptions},
-        export,
+        export::{self, Material},
         synth::{MaterialPreset, MaterialSynthOptions, TopCoatKind},
+    },
+    moldpack::{
+        MOLDPAK_FLAG_INDEXED, MoldPack, PackAsset, PackScene, PackSceneInstance,
+        pack_asset_from_mesh,
     },
     threemf::to_3mf_assembly,
 };
@@ -39,7 +43,7 @@ pub(super) fn definitions() -> Vec<Value> {
 
     vec![tool_def(
         "assemble_parts",
-        "Assemble 1..=32 named parts (from the current active mesh, GEOMBIN1 .gbin checkpoints, or primitives) into 1..=64 placed instances with optional translation, XYZ Euler rotation, or mate_above/mate_below stacking; run exact pairwise assembly clearance verification; and optionally export multi-node GLB, multi-object 3MF, and/or a single-draw-call texture-atlased GLB.",
+        "Assemble 1..=32 named parts (from the current active mesh, GEOMBIN1 .gbin checkpoints, or primitives) into 1..=64 placed instances with optional translation, XYZ Euler rotation, or mate_above/mate_below stacking; run exact pairwise assembly clearance verification; cache the evaluated assembly for render_preview(source='assembly'); and optionally export multi-node GLB, multi-object 3MF, indexed MOLDPAK1, and/or a single-draw-call texture-atlased GLB.",
         json!({
             "type": "object",
             "properties": {
@@ -205,6 +209,10 @@ pub(super) fn definitions() -> Vec<Value> {
                     "type": "string",
                     "description": "Optional file path to export a multi-object 3MF assembly."
                 },
+                "export_moldpack_path": {
+                    "type": "string",
+                    "description": "Optional file path to export a verified indexed MOLDPAK1 binary assembly container."
+                },
                 "unit": {
                     "type": "string",
                     "enum": ["millimeter", "centimeter", "meter", "inch"],
@@ -342,6 +350,70 @@ fn frame_mesh_aabb(mesh: &PolyMesh, frame: &Frame) -> Result<([f64; 3], [f64; 3]
     Ok((min, max))
 }
 
+fn frame_rotation_to_quat(r: [[f32; 3]; 3]) -> [f32; 4] {
+    let r00 = f64::from(r[0][0]);
+    let r01 = f64::from(r[0][1]);
+    let r02 = f64::from(r[0][2]);
+    let r10 = f64::from(r[1][0]);
+    let r11 = f64::from(r[1][1]);
+    let r12 = f64::from(r[1][2]);
+    let r20 = f64::from(r[2][0]);
+    let r21 = f64::from(r[2][1]);
+    let r22 = f64::from(r[2][2]);
+
+    let trace = r00 + r11 + r22;
+    let (x, y, z, w) = if trace > 0.0 {
+        let s = 2.0 * (trace + 1.0).max(0.0).sqrt();
+        if s > 1e-12 {
+            ((r21 - r12) / s, (r02 - r20) / s, (r10 - r01) / s, 0.25 * s)
+        } else {
+            (0.0, 0.0, 0.0, 1.0)
+        }
+    } else if r00 >= r11 && r00 >= r22 {
+        let s = 2.0 * (1.0 + r00 - r11 - r22).max(0.0).sqrt();
+        if s > 1e-12 {
+            (0.25 * s, (r01 + r10) / s, (r02 + r20) / s, (r21 - r12) / s)
+        } else {
+            (0.0, 0.0, 0.0, 1.0)
+        }
+    } else if r11 >= r22 {
+        let s = 2.0 * (1.0 + r11 - r00 - r22).max(0.0).sqrt();
+        if s > 1e-12 {
+            ((r01 + r10) / s, 0.25 * s, (r12 + r21) / s, (r02 - r20) / s)
+        } else {
+            (0.0, 0.0, 0.0, 1.0)
+        }
+    } else {
+        let s = 2.0 * (1.0 + r22 - r00 - r11).max(0.0).sqrt();
+        if s > 1e-12 {
+            ((r02 + r20) / s, (r12 + r21) / s, 0.25 * s, (r10 - r01) / s)
+        } else {
+            (0.0, 0.0, 0.0, 1.0)
+        }
+    };
+
+    let norm = (x * x + y * y + z * z + w * w).sqrt();
+    if norm.is_finite() && norm > 1e-12 {
+        [
+            (x / norm) as f32,
+            (y / norm) as f32,
+            (z / norm) as f32,
+            (w / norm) as f32,
+        ]
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    }
+}
+
+fn frame_to_col_major_matrix(frame: &Frame) -> [f32; 16] {
+    let r = frame.rotation;
+    let t = frame.translation;
+    [
+        r[0][0], r[1][0], r[2][0], 0.0, r[0][1], r[1][1], r[2][1], 0.0, r[0][2], r[1][2], r[2][2],
+        0.0, t[0], t[1], t[2], 1.0,
+    ]
+}
+
 fn parse_mate(
     obj: &Map<String, Value>,
     field: &str,
@@ -401,6 +473,8 @@ pub(super) fn call_assembly_tool(
 
     let mut parts_map: BTreeMap<String, ResolvedPart> = BTreeMap::new();
     let mut part_presets: BTreeMap<String, MaterialSynthOptions> = BTreeMap::new();
+    let mut part_materials: BTreeMap<String, BTreeMap<u32, Material>> = BTreeMap::new();
+    let mut part_textures: BTreeMap<String, BTreeMap<String, Vec<u8>>> = BTreeMap::new();
     for (idx, item) in parts_arr.iter().enumerate() {
         let obj = item
             .as_object()
@@ -441,7 +515,7 @@ pub(super) fn call_assembly_tool(
             );
         }
         let source = require_str(obj, "source")?;
-        let mesh = match source {
+        let (mesh, mats, texs) = match source {
             "current" => {
                 require_ordinary_mode(session, "assemble_parts(source='current')")?;
                 let active = session.document.mesh();
@@ -451,7 +525,11 @@ pub(super) fn call_assembly_tool(
                     )
                     .into());
                 }
-                active.clone()
+                (
+                    active.clone(),
+                    session.materials.clone(),
+                    session.embedded_textures.clone(),
+                )
             }
             "checkpoint" => {
                 let raw_path = require_str(obj, "checkpoint_path")?.trim();
@@ -478,7 +556,7 @@ pub(super) fn call_assembly_tool(
                     )
                     .into());
                 }
-                loaded.clone()
+                (loaded.clone(), BTreeMap::new(), BTreeMap::new())
             }
             "primitive" => {
                 let prim_obj = obj
@@ -489,7 +567,11 @@ pub(super) fn call_assembly_tool(
                             "assemble_parts part {part_name:?} with source='primitive' requires a 'primitive' object"
                         )
                     })?;
-                build_assembly_primitive(prim_obj)?
+                (
+                    build_assembly_primitive(prim_obj)?,
+                    BTreeMap::new(),
+                    BTreeMap::new(),
+                )
             }
             other => {
                 return Err(format!(
@@ -507,6 +589,12 @@ pub(super) fn call_assembly_tool(
                 sockets: BTreeMap::new(),
             },
         );
+        if !mats.is_empty() {
+            part_materials.insert(part_name.to_owned(), mats);
+        }
+        if !texs.is_empty() {
+            part_textures.insert(part_name.to_owned(), texs);
+        }
     }
 
     let instances_arr = args
@@ -780,6 +868,77 @@ pub(super) fn call_assembly_tool(
         }));
     }
 
+    let mut moldpack_json: Option<Value> = None;
+    if let Some(moldpack_path) = optional_str(args, "export_moldpack_path")? {
+        let moldpack_path = moldpack_path.trim();
+        if moldpack_path.is_empty() {
+            return Err("assemble_parts 'export_moldpack_path' must be non-empty".into());
+        }
+        let empty_mats = BTreeMap::new();
+        let empty_texs = BTreeMap::new();
+        let mut pack_assets: Vec<PackAsset> = Vec::with_capacity(output.parts.len());
+        for (part_name, part) in &output.parts {
+            let mats = part_materials.get(part_name).unwrap_or(&empty_mats);
+            let texs = part_textures.get(part_name).unwrap_or(&empty_texs);
+            let packed = pack_asset_from_mesh(part_name, &part.mesh, &[], &[], mats, texs, None)?;
+            pack_assets.push(packed);
+        }
+        let total_embedded_textures: usize = pack_assets.iter().map(|a| a.textures.len()).sum();
+        let pack_instances: Vec<PackSceneInstance> = output
+            .instances
+            .iter()
+            .map(|inst| PackSceneInstance {
+                name: inst.name.clone(),
+                prototype: inst.part.clone(),
+                layer: "assembly".to_owned(),
+                translation: inst.frame.translation,
+                rotation_quat: frame_rotation_to_quat(inst.frame.rotation),
+                scale: [1.0, 1.0, 1.0],
+                matrix: frame_to_col_major_matrix(&inst.frame),
+            })
+            .collect();
+        let pack_bounds = (
+            [
+                overall_min[0] as f32,
+                overall_min[1] as f32,
+                overall_min[2] as f32,
+            ],
+            [
+                overall_max[0] as f32,
+                overall_max[1] as f32,
+                overall_max[2] as f32,
+            ],
+        );
+        let pack_scene = PackScene {
+            name: "assembly".to_owned(),
+            bounds: pack_bounds,
+            instances: pack_instances,
+        };
+        let pack = MoldPack {
+            assets: pack_assets,
+            scenes: vec![pack_scene],
+        };
+        let bytes = pack.to_bytes()?;
+        let hdr = MoldPack::inspect_header(&bytes)?;
+        crate::mcp::tools::write_bytes_atomic(Path::new(moldpack_path), &bytes)?;
+        let indexed = (hdr.flags & MOLDPAK_FLAG_INDEXED) != 0;
+        exports.insert("moldpack_path".into(), json!(moldpack_path));
+        exports.insert("moldpack_bytes".into(), json!(bytes.len()));
+        moldpack_json = Some(json!({
+            "path": moldpack_path,
+            "format": "moldpack",
+            "magic": "MOLDPAK1",
+            "version": hdr.version,
+            "indexed": indexed,
+            "bytes": bytes.len(),
+            "content_hash": format!("{:016x}", hdr.content_hash),
+            "asset_count": hdr.asset_count,
+            "scene_count": hdr.scene_count,
+            "instance_count": output.instances.len(),
+            "embedded_textures": total_embedded_textures,
+        }));
+    }
+
     let mut response = json!({
         "part_count": output.parts.len(),
         "instance_count": output.instances.len(),
@@ -796,6 +955,18 @@ pub(super) fn call_assembly_tool(
     if let Some(atlas) = atlas_json {
         response["atlas"] = atlas;
     }
+    if let Some(moldpack) = moldpack_json {
+        response["moldpack"] = moldpack;
+    }
+
+    crate::mcp::tools::store_session_assembly(
+        session,
+        crate::mcp::tools::CachedAssembly {
+            output,
+            part_materials,
+            part_textures,
+        },
+    );
 
     Ok(ToolSuccess::Json(response))
 }

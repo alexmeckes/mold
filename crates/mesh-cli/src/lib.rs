@@ -24,12 +24,18 @@ mod local_parts_session;
 mod mcp;
 mod operation_search;
 mod precise_session;
+pub mod preview_cmd;
 mod protocol;
 mod quality_export;
 mod quality_verify;
 mod section_inspection;
 mod stream_json;
 mod view_textures;
+pub use mcp::live_server::LiveViewportServer;
+pub use preview_cmd::{
+    PreviewAssetSummary, PreviewPayload, PreviewSceneSummary, build_preview_payload_from_file,
+    build_preview_payload_from_moldpack,
+};
 use protocol::{Request, diagnostic, read_request_into};
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const MAX_LINE: usize = 1024 * 1024;
@@ -1612,16 +1618,18 @@ fn demo(out: &Path, reference: bool) -> Result<Value> {
     Ok(report)
 }
 fn usage() -> &'static str {
-    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli demo --out DIRECTORY [--reference]"
+    "usage: mesh-cli run [--reference]\n       mesh-cli mcp [--reference] [--live-preview PATH] [--live-port PORT]\n       mesh-cli preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]\n       mesh-cli demo --out DIRECTORY [--reference]"
 }
 const HELP: &str = "\
 Mold — exact 3D modeling kernel (mold / mesh-cli)
 
-Run an ordinary JSONL session or MCP server:
+Run an ordinary JSONL session, MCP server, or Studio 3.0 previewer:
   mold verify-export                  Read one bounded artifact-check JSON request (CPU)
   mold run [--reference]              Read one request per line on stdin
   mold mcp [--reference] [--live-preview PATH] [--live-port PORT]
                                       Run MCP stdio JSON-RPC 2.0 server (optional live HTML / HTTP+SSE viewport)
+  mold preview <PATH> [--port PORT] [--bind ADDR] [--no-open] [--dump-summary]
+                                      Inspect a .moldpack or .glb file in Mold • Studio 3.0
   mold demo --out DIR [--reference]
   GPU is the default. --reference selects the CPU reference executor.
   (mesh-cli is also installed as a backwards-compatible binary alias.)
@@ -1655,12 +1663,15 @@ fn entry() -> Result<()> {
         println!("{HELP}");
         return Ok(());
     }
-    if matches!(command.as_str(), "run" | "mcp" | "demo")
+    if matches!(command.as_str(), "run" | "mcp" | "demo" | "preview")
         && args.len() == 1
         && matches!(args.peek().map(String::as_str), Some("--help" | "-h"))
     {
         println!("{HELP}");
         return Ok(());
+    }
+    if command == "preview" {
+        return preview_cmd::run_cli(args);
     }
     if command == "verify-export" && args.len() == 0 {
         return export_checks::standalone();

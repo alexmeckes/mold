@@ -24,6 +24,163 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const SSE_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(15);
 const ACCEPT_POLL_INTERVAL: Duration = Duration::from_millis(20);
 const MAX_HISTORY_ENTRIES: usize = 64;
+const DEFAULT_PACK_MANIFEST: &str = r#"{"pack_mode":false,"title":"","assets":[],"scenes":[]}"#;
+
+const PACK_BAR_CSS: &str = concat!(
+    "#pack-bar{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:56vw}",
+    "#pack-bar[hidden]{display:none}",
+    "#pack-bar .pack-label{font:600 11px/1 ui-monospace,SFMono-Regular,monospace;color:#7dd3fc;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}",
+    "#pack-asset-select{min-height:30px;padding:4px 26px 4px 10px;max-width:340px;font-size:12px;border-color:#4c627a;background:#202a36;color:#eaf4ff}",
+    "#pack-bar .pack-nav{min-height:30px;padding:4px 8px;font-size:11px;line-height:1}",
+    "#pack-meta{font:11px/1 ui-monospace,SFMono-Regular,monospace;color:var(--muted);white-space:nowrap}",
+    "@media(max-width:700px){#pack-bar{max-width:65vw}#pack-bar .pack-label,#pack-meta{display:none}#pack-asset-select{max-width:200px}}",
+);
+
+const PACK_BAR_HTML: &str = concat!(
+    r#"<div id="pack-bar" hidden>"#,
+    r#"<span class="pack-label" id="pack-title">Pack</span>"#,
+    r#"<button type="button" class="pack-nav" id="pack-prev" title="Previous asset">‹</button>"#,
+    r#"<select id="pack-asset-select" aria-label="Pack asset selector"></select>"#,
+    r#"<button type="button" class="pack-nav" id="pack-next" title="Next asset">›</button>"#,
+    r#"<span id="pack-meta"></span>"#,
+    r#"</div>"#,
+);
+
+const PACK_BOOT_SCRIPT: &str = r#"<script>
+(function() {
+    'use strict';
+    const packBar = document.getElementById('pack-bar');
+    const packTitleEl = document.getElementById('pack-title');
+    const packSelect = document.getElementById('pack-asset-select');
+    const packPrev = document.getElementById('pack-prev');
+    const packNext = document.getElementById('pack-next');
+    const packMeta = document.getElementById('pack-meta');
+    if (!packBar || !packSelect) return;
+
+    let packAssets = [];
+    let packTitle = 'MoldPack';
+    let packScenesCount = 0;
+    let currentAssetIdx = 0;
+    let loadSeq = 0;
+
+    function formatAssetOption(asset) {
+        const parts = [];
+        if (asset.triangles != null) parts.push(`${asset.triangles} tris`);
+        if (asset.lods > 1) parts.push(`${asset.lods} LODs`);
+        if (asset.colliders > 0) parts.push(`${asset.colliders} col`);
+        if (asset.textures > 0) parts.push(`${asset.textures} tex`);
+        if (asset.has_skin) parts.push('skin');
+        if (asset.has_colors) parts.push('vcol');
+        const label = String(asset.name || `Asset ${asset.index}`);
+        return parts.length ? `${label} (${parts.join(' · ')})` : label;
+    }
+
+    function updatePackHeader(idx) {
+        const asset = packAssets[idx];
+        const total = packAssets.length;
+        if (packPrev) packPrev.disabled = total <= 1;
+        if (packNext) packNext.disabled = total <= 1;
+        if (packMeta) {
+            const parts = [`${idx + 1}/${total}`];
+            if (packScenesCount > 0) {
+                parts.push(`${packScenesCount} scene${packScenesCount === 1 ? '' : 's'}`);
+            }
+            packMeta.textContent = parts.join(' · ');
+        }
+        const badge = document.getElementById('revision');
+        if (badge && asset) {
+            badge.textContent = String(asset.name);
+        }
+    }
+
+    async function loadPackAsset(idx) {
+        const numeric = Number(idx);
+        if (!Number.isInteger(numeric) || numeric < 0 || numeric >= packAssets.length) return;
+        const seq = ++loadSeq;
+        currentAssetIdx = numeric;
+        packSelect.value = String(numeric);
+        updatePackHeader(numeric);
+        try {
+            const resp = await fetch(`/pack/asset/${numeric}.json`, { cache: 'no-store' });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            if (seq !== loadSeq) return;
+            const errEl = document.getElementById('error');
+            if (errEl) errEl.textContent = '';
+            if (window.meshViewer) {
+                if (window.meshViewer.setAnimPlaying) window.meshViewer.setAnimPlaying(false);
+                if (window.meshViewer.resetMorphs) window.meshViewer.resetMorphs();
+                window.meshViewer.setLod(0);
+                window.meshViewer.loadSnapshot(data, { preserveCamera: false });
+                window.meshViewer.frameScene();
+            }
+            updatePackHeader(numeric);
+        } catch (err) {
+            const errEl = document.getElementById('error');
+            if (errEl) errEl.textContent = `Failed to load pack asset #${numeric}: ${err.message || err}`;
+        }
+    }
+
+    packSelect.addEventListener('change', () => {
+        loadPackAsset(Number(packSelect.value));
+    });
+    if (packPrev) {
+        packPrev.addEventListener('click', () => {
+            if (packAssets.length <= 1) return;
+            loadPackAsset((currentAssetIdx + packAssets.length - 1) % packAssets.length);
+        });
+    }
+    if (packNext) {
+        packNext.addEventListener('click', () => {
+            if (packAssets.length <= 1) return;
+            loadPackAsset((currentAssetIdx + 1) % packAssets.length);
+        });
+    }
+
+    async function initPackMode() {
+        try {
+            const resp = await fetch('/pack.json', { cache: 'no-store' });
+            if (!resp.ok) return;
+            const manifest = await resp.json();
+            if (!manifest || manifest.pack_mode !== true) {
+                packBar.hidden = true;
+                return;
+            }
+            packTitle = typeof manifest.title === 'string' && manifest.title.length
+                ? manifest.title : 'MoldPack';
+            packAssets = Array.isArray(manifest.assets) ? manifest.assets : [];
+            packScenesCount = Array.isArray(manifest.scenes) ? manifest.scenes.length : 0;
+            if (packTitleEl) {
+                packTitleEl.textContent = packTitle;
+                packTitleEl.title = packTitle;
+            }
+            document.title = `${packTitle} — Mold • Studio`;
+            packSelect.replaceChildren();
+            for (const asset of packAssets) {
+                const opt = document.createElement('option');
+                opt.value = String(asset.index);
+                opt.textContent = formatAssetOption(asset);
+                packSelect.append(opt);
+            }
+            packBar.hidden = false;
+            const execNote = document.getElementById('execution-note');
+            if (execNote) {
+                execNote.textContent = `Mold • Studio 3.0 Pack Inspector — ${packTitle} (${packAssets.length} view${packAssets.length === 1 ? '' : 's'}).`;
+            }
+            if (packAssets.length > 0) {
+                currentAssetIdx = 0;
+                packSelect.value = '0';
+                updatePackHeader(0);
+            }
+            if (window.meshViewer) {
+                window.meshViewer.loadPackAsset = loadPackAsset;
+            }
+        } catch (_) {}
+    }
+
+    initPackMode();
+})();
+</script>"#;
 
 struct RevisionRecord {
     seq: u64,
@@ -75,14 +232,19 @@ struct LiveState {
     embedded_texture_count: usize,
     snapshot_json: String,
     history: VecDeque<RevisionRecord>,
+    pack_mode: bool,
+    pack_manifest_json: String,
+    pack_assets: Vec<String>,
 }
 
-pub(crate) struct LiveServer {
+pub struct LiveServer {
     addr: SocketAddr,
     state: Arc<(Mutex<LiveState>, Condvar)>,
     shutdown: Arc<AtomicBool>,
     accept_thread: Option<JoinHandle<()>>,
 }
+
+pub type LiveViewportServer = LiveServer;
 
 fn empty_snapshot_value(document: &str, revision: u64, backend: &str) -> Value {
     json!({
@@ -107,7 +269,7 @@ pub(crate) fn empty_snapshot_json(document: &str, revision: u64, backend: &str) 
     serde_json::to_string(&snapshot).unwrap_or_else(|_| "{}".to_owned())
 }
 
-fn compute_bounds(positions: &[[f32; 3]]) -> Value {
+pub(crate) fn compute_bounds(positions: &[[f32; 3]]) -> Value {
     if positions.is_empty() {
         return json!({
             "min": [0.0_f32, 0.0, 0.0],
@@ -478,7 +640,7 @@ fn compose_frame_f64(
     (rot, trans)
 }
 
-fn compute_bone_heads_tails(
+pub(crate) fn compute_bone_heads_tails(
     bones: &[character_skin::Bone],
     children: &[Vec<usize>],
     local_overrides: Option<&[Frame]>,
@@ -719,7 +881,7 @@ fn build_skeleton(
     }))
 }
 
-fn infer_texture_kind(uri: &str) -> &'static str {
+pub(crate) fn infer_texture_kind(uri: &str) -> &'static str {
     let lower = uri.to_ascii_lowercase();
     if lower.ends_with("_albedo.png") {
         "albedo"
@@ -881,6 +1043,9 @@ impl LiveServer {
                 embedded_texture_count: 0,
                 snapshot_json: init_snapshot,
                 history,
+                pack_mode: false,
+                pack_manifest_json: DEFAULT_PACK_MANIFEST.to_owned(),
+                pack_assets: Vec::new(),
             }),
             Condvar::new(),
         ));
@@ -900,8 +1065,92 @@ impl LiveServer {
         })
     }
 
-    pub(crate) fn url(&self) -> String {
-        format!("http://127.0.0.1:{}/", self.addr.port())
+    pub(crate) fn start_pack_viewer(
+        bind_addr: &str,
+        port: u16,
+        title: String,
+        manifest_json: String,
+        asset_snapshots: Vec<String>,
+    ) -> std::result::Result<Self, String> {
+        let listener = TcpListener::bind((bind_addr, port))
+            .map_err(|e| format!("failed to bind {bind_addr}:{port}: {e}"))?;
+        let addr = listener
+            .local_addr()
+            .map_err(|e| format!("failed to query listener address: {e}"))?;
+        listener
+            .set_nonblocking(true)
+            .map_err(|e| format!("failed to configure nonblocking listener: {e}"))?;
+
+        let init_snapshot = asset_snapshots
+            .first()
+            .cloned()
+            .unwrap_or_else(|| empty_snapshot_json(&title, 0, "mold-preview"));
+        let mut history = VecDeque::with_capacity(1);
+        history.push_back(RevisionRecord {
+            seq: 0,
+            revision: 0,
+            vertices: 0,
+            faces: 0,
+            lod_count: 0,
+            collider_count: 0,
+            material_count: 0,
+            skin_bone_count: 0,
+            skin_clip_count: 0,
+            embedded_texture_count: 0,
+            snapshot_json: init_snapshot.clone(),
+        });
+        let state = Arc::new((
+            Mutex::new(LiveState {
+                seq: 0,
+                revision: 0,
+                document_id: title,
+                vertices: 0,
+                faces: 0,
+                lod_count: 0,
+                collider_count: 0,
+                material_count: 0,
+                skin_bone_count: 0,
+                skin_clip_count: 0,
+                embedded_texture_count: 0,
+                snapshot_json: init_snapshot,
+                history,
+                pack_mode: true,
+                pack_manifest_json: manifest_json,
+                pack_assets: asset_snapshots,
+            }),
+            Condvar::new(),
+        ));
+        let shutdown = Arc::new(AtomicBool::new(false));
+
+        let accept_state = Arc::clone(&state);
+        let accept_shutdown = Arc::clone(&shutdown);
+        let accept_thread = thread::Builder::new()
+            .name("mold-pack-accept".into())
+            .spawn(move || accept_loop(listener, accept_state, accept_shutdown))
+            .map_err(|e| format!("failed to spawn preview accept thread: {e}"))?;
+
+        Ok(Self {
+            addr,
+            state,
+            shutdown,
+            accept_thread: Some(accept_thread),
+        })
+    }
+
+    pub fn url(&self) -> String {
+        let ip = self.addr.ip();
+        let port = self.addr.port();
+        if ip.is_unspecified() {
+            format!("http://127.0.0.1:{port}/")
+        } else if ip.is_ipv6() {
+            format!("http://[{ip}]:{port}/")
+        } else {
+            format!("http://{ip}:{port}/")
+        }
+    }
+
+    pub fn port(&self) -> u16 {
+        self.addr.port()
     }
 
     pub(crate) fn set_initial(&self, snapshot_json: String, meta: SnapshotMeta) {
@@ -1045,12 +1294,25 @@ fn read_http_request(stream: &mut TcpStream) -> io::Result<Option<String>> {
     Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
 }
 
-fn render_live_html(snapshot_json: &str) -> String {
+fn render_live_html(snapshot_json: &str, pack_mode: bool) -> String {
     let escaped = snapshot_json.replace('<', "\\u003c");
+    let live_flag = if pack_mode { "false" } else { "true" };
     let replacement = format!(
-        r#"<script>window.__MESH_LIVE_MODE__ = true;</script><script type="application/json" id="mesh-data">{escaped}</script>"#
+        r#"<script>window.__MESH_LIVE_MODE__ = {live_flag};</script><script type="application/json" id="mesh-data">{escaped}</script>"#
     );
-    VIEWER_HTML.replacen(MESH_DATA_TAG, &replacement, 1)
+    let html = VIEWER_HTML
+        .replacen("</style>", &format!("{PACK_BAR_CSS}</style>"), 1)
+        .replacen(
+            r#"<span class="badge" id="revision"></span></header>"#,
+            &format!(r#"{PACK_BAR_HTML}<span class="badge" id="revision"></span></header>"#),
+            1,
+        )
+        .replacen(MESH_DATA_TAG, &replacement, 1);
+    html.replacen(
+        "</script></html>",
+        &format!("</script>{PACK_BOOT_SCRIPT}</html>"),
+        1,
+    )
 }
 
 fn format_revision_event(state: &LiveState) -> String {
@@ -1220,12 +1482,12 @@ fn handle_connection(
     let path = raw_target.split('?').next().unwrap_or(raw_target);
     match path {
         "/" | "/index.html" => {
-            let snapshot_json = {
+            let (snapshot_json, pack_mode) = {
                 let (lock, _) = &*state;
                 let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-                guard.snapshot_json.clone()
+                (guard.snapshot_json.clone(), guard.pack_mode)
             };
-            let html = render_live_html(&snapshot_json);
+            let html = render_live_html(&snapshot_json, pack_mode);
             let _ = write_http_response(
                 &mut stream,
                 "200 OK",
@@ -1246,6 +1508,19 @@ fn handle_connection(
                 snapshot_json.as_bytes(),
             );
         }
+        "/pack.json" => {
+            let manifest_json = {
+                let (lock, _) = &*state;
+                let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                guard.pack_manifest_json.clone()
+            };
+            let _ = write_http_response(
+                &mut stream,
+                "200 OK",
+                "application/json; charset=utf-8",
+                manifest_json.as_bytes(),
+            );
+        }
         "/revisions.json" => {
             let body = {
                 let (lock, _) = &*state;
@@ -1263,6 +1538,28 @@ fn handle_connection(
             serve_sse(&mut stream, &state, &shutdown);
         }
         _ => {
+            if let Some(idx_str) = path
+                .strip_prefix("/pack/asset/")
+                .and_then(|rest| rest.strip_suffix(".json"))
+                && !idx_str.is_empty()
+                && idx_str.bytes().all(|b| b.is_ascii_digit())
+                && let Ok(idx) = idx_str.parse::<usize>()
+            {
+                let found = {
+                    let (lock, _) = &*state;
+                    let guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    guard.pack_assets.get(idx).cloned()
+                };
+                if let Some(snapshot_json) = found {
+                    let _ = write_http_response(
+                        &mut stream,
+                        "200 OK",
+                        "application/json; charset=utf-8",
+                        snapshot_json.as_bytes(),
+                    );
+                    return;
+                }
+            }
             if let Some(seq_str) = path
                 .strip_prefix("/snapshot/")
                 .and_then(|rest| rest.strip_suffix(".json"))
@@ -1679,5 +1976,126 @@ mod tests {
                 }
             }
         }
+    }
+
+    fn http_get(port: u16, path: &str) -> (String, String) {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect to live server");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .expect("set read timeout");
+        let req =
+            format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+        stream.write_all(req.as_bytes()).expect("write request");
+        let mut raw = Vec::new();
+        stream.read_to_end(&mut raw).expect("read response");
+        let text = String::from_utf8_lossy(&raw).into_owned();
+        let (head, body) = text
+            .split_once("\r\n\r\n")
+            .expect("HTTP header/body delimiter");
+        let status = head.lines().next().unwrap_or("").to_owned();
+        (status, body.to_owned())
+    }
+
+    #[test]
+    fn mcp_mode_serves_pack_mode_false_and_404_for_pack_assets() {
+        let server = LiveServer::start(0).expect("start MCP live server");
+        let port = server.port();
+        assert!(port > 0);
+        assert_eq!(server.url(), format!("http://127.0.0.1:{port}/"));
+
+        let (status, body) = http_get(port, "/pack.json");
+        assert!(status.contains("200 OK"), "unexpected status: {status}");
+        let manifest: Value = serde_json::from_str(&body).expect("parse /pack.json");
+        assert_eq!(manifest["pack_mode"], json!(false));
+        assert_eq!(manifest["assets"], json!([]));
+        assert_eq!(manifest["scenes"], json!([]));
+
+        let (status404, _) = http_get(port, "/pack/asset/0.json");
+        assert!(
+            status404.contains("404 Not Found"),
+            "expected 404, got: {status404}"
+        );
+
+        let (html_status, html) = http_get(port, "/");
+        assert!(html_status.contains("200 OK"));
+        assert!(html.contains("window.__MESH_LIVE_MODE__ = true;"));
+        assert!(html.contains(r#"id="pack-bar" hidden"#));
+        assert!(html.contains(r#"id="pack-asset-select""#));
+    }
+
+    #[test]
+    fn pack_viewer_serves_manifest_assets_and_studio_html() {
+        let snap0 = empty_snapshot_json("crate", 0, "moldpack");
+        let snap1 = empty_snapshot_json("barrel", 1, "moldpack");
+        let manifest = serde_json::to_string(&json!({
+            "pack_mode": true,
+            "title": "demo.moldpack",
+            "assets": [
+                {
+                    "index": 0,
+                    "name": "crate",
+                    "vertices": 8,
+                    "triangles": 12,
+                    "lods": 1,
+                    "colliders": 0,
+                    "textures": 0,
+                    "has_skin": false,
+                    "has_colors": false
+                },
+                {
+                    "index": 1,
+                    "name": "barrel",
+                    "vertices": 16,
+                    "triangles": 24,
+                    "lods": 2,
+                    "colliders": 1,
+                    "textures": 2,
+                    "has_skin": false,
+                    "has_colors": true
+                }
+            ],
+            "scenes": []
+        }))
+        .expect("serialize manifest");
+
+        let server = LiveViewportServer::start_pack_viewer(
+            "127.0.0.1",
+            0,
+            "demo.moldpack".to_owned(),
+            manifest,
+            vec![snap0.clone(), snap1.clone()],
+        )
+        .expect("start pack viewer");
+        let port = server.port();
+        assert!(port > 0);
+
+        let (status, body) = http_get(port, "/pack.json");
+        assert!(status.contains("200 OK"));
+        let parsed: Value = serde_json::from_str(&body).expect("parse /pack.json");
+        assert_eq!(parsed["pack_mode"], json!(true));
+        assert_eq!(parsed["title"], json!("demo.moldpack"));
+        assert_eq!(parsed["assets"].as_array().unwrap().len(), 2);
+
+        let (s0_status, s0_body) = http_get(port, "/snapshot.json");
+        assert!(s0_status.contains("200 OK"));
+        assert_eq!(s0_body, snap0);
+
+        let (a0_status, a0_body) = http_get(port, "/pack/asset/0.json");
+        assert!(a0_status.contains("200 OK"));
+        assert_eq!(a0_body, snap0);
+
+        let (a1_status, a1_body) = http_get(port, "/pack/asset/1.json");
+        assert!(a1_status.contains("200 OK"));
+        assert_eq!(a1_body, snap1);
+
+        let (a9_status, _) = http_get(port, "/pack/asset/9.json");
+        assert!(a9_status.contains("404 Not Found"));
+
+        let (html_status, html) = http_get(port, "/");
+        assert!(html_status.contains("200 OK"));
+        assert!(html.contains("window.__MESH_LIVE_MODE__ = false;"));
+        assert!(html.contains(r#"id="pack-bar""#));
+        assert!(html.contains(r#"id="pack-asset-select""#));
+        assert!(html.contains("/pack/asset/"));
     }
 }

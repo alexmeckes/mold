@@ -387,6 +387,8 @@ pub enum GameOperation {
     LoadMesh {
         mesh: Box<PolyMesh>,
         replace: bool,
+        #[serde(default)]
+        allow_self_intersections: bool,
     },
     RepairMesh {
         options: crate::import::RepairOptions,
@@ -488,7 +490,17 @@ fn mark_seams(source: &PolyMesh, m: &mut PolyMesh) -> Result<(), ModelError> {
     Ok(())
 }
 pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, ModelError> {
-    validate(source)?;
+    if matches!(
+        op,
+        GameOperation::LoadMesh {
+            allow_self_intersections: true,
+            ..
+        }
+    ) {
+        validate_topology(source)?;
+    } else {
+        validate(source)?;
+    }
     if !matches!(
         op,
         GameOperation::LoadMesh { .. } | GameOperation::RepairMesh { .. }
@@ -557,7 +569,11 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
             let fs = edit::bridge(&mut m, first, second, *material)?;
             roles.insert("bridge".into(), fs);
         }
-        GameOperation::LoadMesh { mesh, replace } => {
+        GameOperation::LoadMesh {
+            mesh,
+            replace,
+            allow_self_intersections: _,
+        } => {
             if *replace {
                 m = (**mesh).clone();
                 roles.insert("imported".into(), m.faces.keys().copied().collect());
@@ -631,7 +647,17 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
     ) {
         mark_seams(source, &mut m)?;
     }
-    validate(&m)?;
+    if matches!(
+        op,
+        GameOperation::LoadMesh {
+            allow_self_intersections: true,
+            ..
+        }
+    ) {
+        validate_topology(&m)?;
+    } else {
+        validate(&m)?;
+    }
     let mut p = explicit_plan(source, m, roles)?;
     p.vertex_roles.extend(vertex_roles);
     if matches!(

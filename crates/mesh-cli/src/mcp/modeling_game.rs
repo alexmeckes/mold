@@ -2589,6 +2589,7 @@ fn apply_vertex_color_bake(
                 operation: Operation::Game(GameOperation::LoadMesh {
                     mesh: Box::new(report.mesh),
                     replace: true,
+                    allow_self_intersections: false,
                 }),
                 output_prefix: None,
             }],

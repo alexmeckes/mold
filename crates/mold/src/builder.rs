@@ -462,6 +462,7 @@ impl Model {
             Operation::Game(GameOperation::LoadMesh {
                 mesh: Box::new(mesh),
                 replace: true,
+                allow_self_intersections: false,
             }),
         )?;
         Ok(model)
@@ -478,6 +479,7 @@ impl Model {
             Operation::Game(GameOperation::LoadMesh {
                 mesh: Box::new(asset.mesh),
                 replace: true,
+                allow_self_intersections: false,
             }),
         )?;
         let mat_name = asset
@@ -619,6 +621,7 @@ impl Model {
             Operation::Game(GameOperation::LoadMesh {
                 mesh: Box::new(report.mesh),
                 replace: true,
+                allow_self_intersections: false,
             }),
         )?;
         Ok(report.stats)
@@ -1430,6 +1433,7 @@ impl Model {
             Operation::Game(GameOperation::LoadMesh {
                 mesh: Box::new(report.mesh),
                 replace: true,
+                allow_self_intersections: false,
             }),
         )?;
         Ok(report.stats)
@@ -1621,6 +1625,7 @@ impl Model {
             vec![Operation::Game(GameOperation::LoadMesh {
                 mesh: Box::new(report.mesh),
                 replace: true,
+                allow_self_intersections: false,
             })],
             &mut exec,
         )?;
