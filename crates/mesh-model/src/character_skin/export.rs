@@ -1,16 +1,17 @@
 //! glTF skin payload, retaining the ordinary exporter's seam/material splitting.
 use super::*;
-fn floats(
+fn floats_fixed<const N: usize>(
     root: &mut Value,
     data: &mut Vec<u8>,
-    values: &[Vec<f32>],
+    values: &[[f32; N]],
     kind: &str,
-    time: bool,
+    bounds: bool,
 ) -> usize {
     let start = data.len();
+    data.reserve(values.len() * N * 4);
     for v in values {
         for x in v {
-            data.extend(x.to_le_bytes());
+            data.extend_from_slice(&x.to_le_bytes());
         }
     }
     let view = root["bufferViews"].as_array().unwrap().len();
@@ -20,20 +21,17 @@ fn floats(
         .push(json!({"buffer":0,"byteOffset":start,"byteLength":data.len()-start}));
     let index = root["accessors"].as_array().unwrap().len();
     let mut a = json!({"bufferView":view,"componentType":5126,"count":values.len(),"type":kind});
-    if time {
-        a["min"] = json!(
-            (0..values[0].len())
-                .map(|i| values.iter().map(|v| v[i]).fold(f32::INFINITY, f32::min))
-                .collect::<Vec<_>>()
-        );
-        a["max"] = json!(
-            (0..values[0].len())
-                .map(|i| values
-                    .iter()
-                    .map(|v| v[i])
-                    .fold(f32::NEG_INFINITY, f32::max))
-                .collect::<Vec<_>>()
-        );
+    if bounds {
+        let mut lo = [f32::INFINITY; N];
+        let mut hi = [f32::NEG_INFINITY; N];
+        for v in values {
+            for ((lo_i, hi_i), &v_i) in lo.iter_mut().zip(&mut hi).zip(v) {
+                *lo_i = lo_i.min(v_i);
+                *hi_i = hi_i.max(v_i);
+            }
+        }
+        a["min"] = json!(lo.as_slice());
+        a["max"] = json!(hi.as_slice());
     }
     root["accessors"].as_array_mut().unwrap().push(a);
     index
@@ -44,9 +42,10 @@ fn vertex_buffer(root: &mut Value, accessor: usize) {
 }
 fn joints(root: &mut Value, data: &mut Vec<u8>, values: &[[u16; 4]]) -> usize {
     let start = data.len();
+    data.reserve(values.len() * 8);
     for v in values {
         for x in v {
-            data.extend(x.to_le_bytes());
+            data.extend_from_slice(&x.to_le_bytes());
         }
     }
     let view = root["bufferViews"].as_array().unwrap().len();
@@ -61,37 +60,49 @@ fn joints(root: &mut Value, data: &mut Vec<u8>, values: &[[u16; 4]]) -> usize {
         .push(json!({"bufferView":view,"componentType":5123,"count":values.len(),"type":"VEC4"}));
     index
 }
-fn matrix(f: &DFrame) -> Vec<f32> {
+fn matrix(f: &DFrame) -> [f32; 16] {
     let r = f.rotation.map(|r| r.map(|x| x as f32));
     let t = f.translation.map(|x| x as f32);
-    vec![
+    [
         r[0][0], r[1][0], r[2][0], 0., r[0][1], r[1][1], r[2][1], 0., r[0][2], r[1][2], r[2][2],
         0., t[0], t[1], t[2], 1.,
     ]
 }
-fn audit_encoded_pose(
-    source: &PolyMesh,
+fn audit_encoded_pose_fast(
+    rest_positions: &[[f64; 3]],
     d: &Definition,
     pose: &Pose,
-    inverse: &[Vec<f32>],
+    posed: &[DFrame],
+    inverse: &[[f32; 16]],
     expected: &[[f32; 3]],
     feature: f64,
 ) -> Result<(), ModelError> {
-    let posed = world64(d, pose);
-    let mut points = source
-        .vertices
-        .values()
-        .map(|p| p.map(f64::from))
-        .collect::<Vec<_>>();
-    for target in &d.morph_targets {
-        let weight = f64::from(pose.morph_weights.get(&target.name).copied().unwrap_or(0.));
-        for delta in &target.deltas {
-            for (coordinate, offset) in points[delta.vertex as usize].iter_mut().zip(delta.offset) {
-                *coordinate += f64::from(offset) * weight;
+    let has_active_morph = !pose.morph_weights.is_empty()
+        && d.morph_targets
+            .iter()
+            .any(|t| pose.morph_weights.get(&t.name).copied().unwrap_or(0.) != 0.);
+    let morphed_points;
+    let points: &[[f64; 3]] = if has_active_morph {
+        let mut pts = rest_positions.to_vec();
+        for target in &d.morph_targets {
+            let weight = f64::from(pose.morph_weights.get(&target.name).copied().unwrap_or(0.));
+            if weight == 0.0 {
+                continue;
+            }
+            for delta in &target.deltas {
+                let dst = &mut pts[delta.vertex as usize];
+                dst[0] += f64::from(delta.offset[0]) * weight;
+                dst[1] += f64::from(delta.offset[1]) * weight;
+                dst[2] += f64::from(delta.offset[2]) * weight;
             }
         }
-    }
-    for (i, p) in points.into_iter().enumerate() {
+        morphed_points = pts;
+        &morphed_points
+    } else {
+        rest_positions
+    };
+    let tol = feature * 1e-4;
+    for (i, &p) in points.iter().enumerate() {
         let mut actual = [0f64; 3];
         for influence in &d.weights[i] {
             let bone = influence.bone as usize;
@@ -103,14 +114,15 @@ fn audit_encoded_pose(
                     + f64::from(encoded[12 + r])
             });
             let transformed = posed[bone].point(local);
+            let w = f64::from(influence.weight);
             for k in 0..3 {
-                actual[k] += f64::from(influence.weight) * transformed[k];
+                actual[k] += w * transformed[k];
             }
         }
         if actual
             .iter()
             .zip(expected[i])
-            .any(|(a, b)| !a.is_finite() || (*a - f64::from(b)).abs() > feature * 1e-4)
+            .any(|(a, b)| !a.is_finite() || (*a - f64::from(b)).abs() > tol)
         {
             return Err(unsupported(
                 "encoded f32 inverse bind/skin payload exceeds minimum-rest-edge-relative GLB pose parity bound 1e-4",
@@ -118,6 +130,21 @@ fn audit_encoded_pose(
         }
     }
     Ok(())
+}
+enum ExportTask {
+    ClipPose(usize),
+    MorphPose(usize),
+    BaseNormals,
+}
+enum ClipCheckOutcome {
+    Valid,
+    InvalidGeometry,
+    Err(ModelError),
+}
+enum TaskOutput {
+    Clip(usize, ClipCheckOutcome),
+    Morph(usize, Result<Vec<[[f32; 3]; 3]>, ModelError>),
+    BaseNormals(Result<Vec<[[f32; 3]; 3]>, ModelError>),
 }
 /// Real glTF skin, sparse-authored morphs exported as dense seam-split targets,
 /// inverse binds and STEP joint/morph animation. Global export pivot must be zero.
@@ -128,112 +155,271 @@ pub fn glb(
     d: &Definition,
     options: &game::export::Options,
 ) -> Result<Vec<u8>, ModelError> {
-    validate(source, revision, d)?;
+    let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
     if options.pivot != [0.; 3] {
         return Err(invalid(
             "character export requires zero pivot; bind the cage in its intended local space",
         ));
     }
-    let t = triangulate(source)?;
-    let feature = t
-        .mesh
-        .triangles
-        .iter()
-        .flat_map(|tri| (0..3).map(move |k| (tri[k], tri[(k + 1) % 3])))
-        .map(|(a, b)| {
-            let delta = sub(
-                t.mesh.positions[a as usize].map(f64::from),
-                t.mesh.positions[b as usize].map(f64::from),
-            );
-            dot(delta, delta).sqrt()
-        })
-        .fold(f64::INFINITY, f64::min);
-    let inverse = world64(d, &Pose::default())
-        .iter()
-        .map(|f| matrix(&f.inverse()))
-        .collect::<Vec<_>>();
+    let ctx = DeformContext::from_validated(source, computed_binding, triangulation, d)?;
+    let feature = ctx.minimum_edge();
+    let inverse: Vec<[f32; 16]> = ctx.rest_worlds_inv().iter().map(matrix).collect();
     let rest_pose = Pose::default();
-    let rest_result = deform(source, revision, d, &rest_pose)?;
-    audit_encoded_pose(
-        source,
+    let (rest_positions, rest_posed) = ctx.deform_positions_only(d, &rest_pose)?;
+    audit_encoded_pose_fast(
+        ctx.rest_positions_f64(),
         d,
         &rest_pose,
+        &rest_posed,
         &inverse,
-        &rest_result.positions,
+        &rest_positions,
         feature,
     )?;
-    for c in &d.clips {
-        for k in &c.keys {
-            let result = deform(source, revision, d, &k.pose)?;
-            if !result.report.geometry_valid {
+
+    let mut all_clip_poses: Vec<&Pose> = Vec::new();
+    let mut clip_key_meta: Vec<(usize, usize)> = Vec::new();
+    for (ci, c) in d.clips.iter().enumerate() {
+        for (ki, k) in c.keys.iter().enumerate() {
+            all_clip_poses.push(&k.pose);
+            clip_key_meta.push((ci, ki));
+        }
+    }
+    let (unique_clip_poses, clip_mapping) = deduplicate_poses(&all_clip_poses);
+
+    // Bound dense expansion before allocating it. Split corners multiply morph data.
+    let morph_budget_ok = ctx
+        .triangulation()
+        .mesh
+        .triangles
+        .len()
+        .checked_mul(3)
+        .and_then(|v| v.checked_mul(d.morph_targets.len()))
+        .is_some_and(|n| n <= 8_000_000);
+    let morph_poses: Vec<Pose> = if morph_budget_ok {
+        d.morph_targets
+            .iter()
+            .map(|target| Pose {
+                morph_weights: BTreeMap::from([(target.name.clone(), 1.)]),
+                ..Pose::default()
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let mut tasks = Vec::with_capacity(
+        unique_clip_poses.len() + morph_poses.len() + usize::from(!morph_poses.is_empty()),
+    );
+    for u in 0..unique_clip_poses.len() {
+        tasks.push(ExportTask::ClipPose(u));
+    }
+    if morph_budget_ok && !d.morph_targets.is_empty() {
+        for m in 0..morph_poses.len() {
+            tasks.push(ExportTask::MorphPose(m));
+        }
+        tasks.push(ExportTask::BaseNormals);
+    }
+
+    let run_task = |task: &ExportTask| -> TaskOutput {
+        match *task {
+            ExportTask::ClipPose(u) => {
+                let pose = unique_clip_poses[u];
+                let outcome = match ctx.evaluate_pose_core(d, pose, false) {
+                    Err(e) => ClipCheckOutcome::Err(e),
+                    Ok((positions, _, report, posed)) => {
+                        if !report.geometry_valid {
+                            ClipCheckOutcome::InvalidGeometry
+                        } else {
+                            match audit_encoded_pose_fast(
+                                ctx.rest_positions_f64(),
+                                d,
+                                pose,
+                                &posed,
+                                &inverse,
+                                &positions,
+                                feature,
+                            ) {
+                                Ok(()) => ClipCheckOutcome::Valid,
+                                Err(e) => ClipCheckOutcome::Err(e),
+                            }
+                        }
+                    }
+                };
+                TaskOutput::Clip(u, outcome)
+            }
+            ExportTask::MorphPose(m) => {
+                let pose = &morph_poses[m];
+                let res = match ctx.evaluate_pose_core(d, pose, true) {
+                    Err(e) => Err(e),
+                    Ok((positions, normals, report, posed)) => {
+                        if !report.geometry_valid {
+                            Err(invalid(
+                                "character export requires each unit morph target to be valid",
+                            ))
+                        } else {
+                            match audit_encoded_pose_fast(
+                                ctx.rest_positions_f64(),
+                                d,
+                                pose,
+                                &posed,
+                                &inverse,
+                                &positions,
+                                feature,
+                            ) {
+                                Ok(()) => Ok(normals),
+                                Err(e) => Err(e),
+                            }
+                        }
+                    }
+                };
+                TaskOutput::Morph(m, res)
+            }
+            ExportTask::BaseNormals => TaskOutput::BaseNormals(shading::corner_normals(source)),
+        }
+    };
+
+    let threads = spatial::cached_parallelism();
+    let worker_count = threads.saturating_sub(1).min(tasks.len());
+    let (base_glb_result, all_outputs): (Result<Vec<u8>, ModelError>, Vec<Vec<TaskOutput>>) =
+        if worker_count == 0 {
+            let outputs: Vec<TaskOutput> = tasks.iter().map(&run_task).collect();
+            let base_glb = game::export::glb(source, options);
+            (base_glb, vec![outputs])
+        } else {
+            let next_task = std::sync::atomic::AtomicUsize::new(0);
+            std::thread::scope(|scope| {
+                let next_ref = &next_task;
+                let tasks_ref = &tasks;
+                let run_ref = &run_task;
+                let mut handles = Vec::with_capacity(worker_count);
+                for _ in 0..worker_count {
+                    handles.push(scope.spawn(move || {
+                        let mut local = Vec::new();
+                        loop {
+                            let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if idx >= tasks_ref.len() {
+                                break;
+                            }
+                            local.push(run_ref(&tasks_ref[idx]));
+                        }
+                        local
+                    }));
+                }
+                // Run base GLB export on the main thread (where audit_reuse has `source` cached),
+                // then help drain any remaining verification tasks.
+                let base_glb = game::export::glb(source, options);
+                let mut main_local = Vec::new();
+                loop {
+                    let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if idx >= tasks_ref.len() {
+                        break;
+                    }
+                    main_local.push(run_ref(&tasks_ref[idx]));
+                }
+                let mut outputs = Vec::with_capacity(worker_count + 1);
+                outputs.push(main_local);
+                for h in handles {
+                    outputs.push(h.join().expect("character export worker panicked"));
+                }
+                (base_glb, outputs)
+            })
+        };
+
+    let mut clip_outcomes: Vec<Option<ClipCheckOutcome>> =
+        (0..unique_clip_poses.len()).map(|_| None).collect();
+    type MorphOutcome = Option<Result<Vec<[[f32; 3]; 3]>, ModelError>>;
+    let mut morph_outcomes: Vec<MorphOutcome> = (0..morph_poses.len()).map(|_| None).collect();
+    let mut base_normals_result: Option<Result<Vec<[[f32; 3]; 3]>, ModelError>> = None;
+    for chunk in all_outputs {
+        for out in chunk {
+            match out {
+                TaskOutput::Clip(u, outcome) => clip_outcomes[u] = Some(outcome),
+                TaskOutput::Morph(m, res) => morph_outcomes[m] = Some(res),
+                TaskOutput::BaseNormals(res) => base_normals_result = Some(res),
+            }
+        }
+    }
+
+    for (idx, &(ci, ki)) in clip_key_meta.iter().enumerate() {
+        let u = clip_mapping[idx];
+        match clip_outcomes[u].as_ref().expect("missing clip outcome") {
+            ClipCheckOutcome::Valid => {}
+            ClipCheckOutcome::InvalidGeometry => {
+                let c = &d.clips[ci];
+                let k = &c.keys[ki];
                 return Err(invalid(format!(
                     "character clip {} contains invalid key pose at {}",
                     c.name, k.time
                 )));
             }
-            audit_encoded_pose(source, d, &k.pose, &inverse, &result.positions, feature)?;
+            ClipCheckOutcome::Err(_) => {
+                if let Some(ClipCheckOutcome::Err(e)) = clip_outcomes[u].take() {
+                    return Err(e);
+                }
+            }
         }
     }
-    // Bound dense expansion before allocating it. Split corners multiply morph data.
-    let t = triangulate(source)?;
-    if t.mesh
-        .triangles
-        .len()
-        .checked_mul(3)
-        .and_then(|v| v.checked_mul(d.morph_targets.len()))
-        .is_none_or(|n| n > 8_000_000)
-    {
+    if !morph_budget_ok {
         return Err(unsupported(
             "character dense exported morph corner budget 8000000",
         ));
     }
-    let base_normals = shading::corner_normals(source)?;
-    let mut morph_normals = vec![];
-    for target in &d.morph_targets {
-        let pose = Pose {
-            morph_weights: BTreeMap::from([(target.name.clone(), 1.)]),
-            ..Pose::default()
-        };
-        let result = deform(source, revision, d, &pose)?;
-        if !result.report.geometry_valid {
-            return Err(invalid(
-                "character export requires each unit morph target to be valid",
-            ));
-        }
-        audit_encoded_pose(source, d, &pose, &inverse, &result.positions, feature)?;
-        morph_normals.push(result.corner_normals);
+    let base_normals = if d.morph_targets.is_empty() {
+        Vec::new()
+    } else {
+        base_normals_result.expect("missing base normals")?
+    };
+    let mut morph_normals = Vec::with_capacity(d.morph_targets.len());
+    for slot in morph_outcomes {
+        morph_normals.push(slot.expect("missing morph outcome")?);
     }
-    let bytes = game::export::glb(source, options)?;
+
+    let bytes = base_glb_result?;
     let jl = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
     let mut root: Value =
         serde_json::from_slice(&bytes[20..20 + jl]).map_err(|e| invalid(e.to_string()))?;
     let mut data = bytes[28 + jl..].to_vec();
-    let indices = source
-        .vertices
-        .keys()
-        .enumerate()
-        .map(|(i, v)| (*v, i))
-        .collect::<BTreeMap<_, _>>();
     let mut groups = BTreeMap::<u32, Vec<(usize, usize)>>::new();
-    let mut ti = 0;
-    for f in source.faces.values() {
-        for tri in face_triangles(source, f)? {
-            for corner in tri {
-                groups
-                    .entry(f.material)
-                    .or_default()
-                    .push((indices[&f.vertices[corner]], ti));
+    let mut cached_face: Option<(FaceId, u32)> = None;
+    for (ti, (&face_id, &tri)) in ctx
+        .triangulation()
+        .triangle_faces
+        .iter()
+        .zip(&ctx.triangulation().mesh.triangles)
+        .enumerate()
+    {
+        let material = match cached_face {
+            Some((cid, mat)) if cid == face_id => mat,
+            _ => {
+                let mat = source.faces[&face_id].material;
+                cached_face = Some((face_id, mat));
+                mat
             }
-            ti += 1;
-        }
+        };
+        let entry = groups.entry(material).or_default();
+        entry.push((tri[0] as usize, ti));
+        entry.push((tri[1] as usize, ti));
+        entry.push((tri[2] as usize, ti));
     }
+    let v_count = d.weights.len();
+    let morph_dense_offsets: Vec<Vec<[f32; 3]>> = d
+        .morph_targets
+        .iter()
+        .map(|morph| {
+            let mut offsets = vec![[0.0f32; 3]; v_count];
+            for delta in &morph.deltas {
+                offsets[delta.vertex as usize] = delta.offset;
+            }
+            offsets
+        })
+        .collect();
     for (primitive, corners) in groups.into_values().enumerate() {
-        let mut js = vec![];
-        let mut ws = vec![];
-        for (v, _) in &corners {
+        let mut js = Vec::with_capacity(corners.len());
+        let mut ws = Vec::with_capacity(corners.len());
+        for &(v, _) in &corners {
             let mut j = [0u16; 4];
-            let mut w = vec![0.; 4];
-            for (k, influence) in d.weights[*v].iter().enumerate() {
+            let mut w = [0.0f32; 4];
+            for (k, influence) in d.weights[v].iter().enumerate() {
                 j[k] = influence.bone as u16;
                 w[k] = influence.weight;
             }
@@ -241,32 +427,27 @@ pub fn glb(
             ws.push(w);
         }
         let ja = joints(&mut root, &mut data, &js);
-        let wa = floats(&mut root, &mut data, &ws, "VEC4", false);
+        let wa = floats_fixed(&mut root, &mut data, &ws, "VEC4", false);
         vertex_buffer(&mut root, wa);
         root["meshes"][0]["primitives"][primitive]["attributes"]["JOINTS_0"] = json!(ja);
         root["meshes"][0]["primitives"][primitive]["attributes"]["WEIGHTS_0"] = json!(wa);
-        let mut targets = vec![];
-        for (mi, morph) in d.morph_targets.iter().enumerate() {
-            let offsets = morph
-                .deltas
-                .iter()
-                .map(|delta| (delta.vertex as usize, delta.offset))
-                .collect::<BTreeMap<_, _>>();
-            let positions = corners
-                .iter()
-                .map(|(v, _)| offsets.get(v).copied().unwrap_or([0.; 3]).to_vec())
-                .collect::<Vec<_>>();
-            let normals = corners
+        let mut targets = Vec::with_capacity(d.morph_targets.len());
+        for (mi, offsets) in morph_dense_offsets.iter().enumerate() {
+            let positions: Vec<[f32; 3]> = corners.iter().map(|&(v, _)| offsets[v]).collect();
+            let normals: Vec<[f32; 3]> = corners
                 .iter()
                 .enumerate()
-                .map(|(i, (_, ti))| {
-                    (0..3)
-                        .map(|k| morph_normals[mi][*ti][i % 3][k] - base_normals[*ti][i % 3][k])
-                        .collect::<Vec<_>>()
+                .map(|(i, &(_, ti))| {
+                    let c = i % 3;
+                    [
+                        morph_normals[mi][ti][c][0] - base_normals[ti][c][0],
+                        morph_normals[mi][ti][c][1] - base_normals[ti][c][1],
+                        morph_normals[mi][ti][c][2] - base_normals[ti][c][2],
+                    ]
                 })
-                .collect::<Vec<_>>();
-            let pa = floats(&mut root, &mut data, &positions, "VEC3", true);
-            let na = floats(&mut root, &mut data, &normals, "VEC3", false);
+                .collect();
+            let pa = floats_fixed(&mut root, &mut data, &positions, "VEC3", true);
+            let na = floats_fixed(&mut root, &mut data, &normals, "VEC3", false);
             vertex_buffer(&mut root, pa);
             vertex_buffer(&mut root, na);
             targets.push(json!({"POSITION":pa,"NORMAL":na}));
@@ -280,7 +461,7 @@ pub fn glb(
         root["meshes"][0]["extras"]["targetNames"] =
             json!(d.morph_targets.iter().map(|m| &m.name).collect::<Vec<_>>());
     }
-    let inverse_accessor = floats(&mut root, &mut data, &inverse, "MAT4", false);
+    let inverse_accessor = floats_fixed(&mut root, &mut data, &inverse, "MAT4", false);
     let mut nodes = vec![
         json!({"name":"character","rotation":[-std::f64::consts::FRAC_1_SQRT_2,0.,0.,std::f64::consts::FRAC_1_SQRT_2],"children":[]}),
         json!({"name":"skin","mesh":0,"skin":0}),
@@ -303,53 +484,52 @@ pub fn glb(
     root["nodes"] = json!(nodes);
     root["scenes"][0]["nodes"] = json!([0, 1]);
     root["skins"] = json!([{"joints":(2..d.bones.len()+2).collect::<Vec<_>>(),"inverseBindMatrices":inverse_accessor,"name":"character_skin"}]);
-    let mut animations = vec![];
+    let mut animations = Vec::with_capacity(d.clips.len());
     for clip in &d.clips {
-        let times = clip.keys.iter().map(|k| vec![k.time]).collect::<Vec<_>>();
-        let input = floats(&mut root, &mut data, &times, "SCALAR", true);
-        let mut samplers = vec![];
-        let mut channels = vec![];
+        let times: Vec<[f32; 1]> = clip.keys.iter().map(|k| [k.time]).collect();
+        let input = floats_fixed(&mut root, &mut data, &times, "SCALAR", true);
+        let mut samplers =
+            Vec::with_capacity(d.bones.len() * 2 + usize::from(!d.morph_targets.is_empty()));
+        let mut channels =
+            Vec::with_capacity(d.bones.len() * 2 + usize::from(!d.morph_targets.is_empty()));
         for (i, b) in d.bones.iter().enumerate() {
-            for path in ["translation", "rotation"] {
-                let values = clip
-                    .keys
-                    .iter()
-                    .map(|k| {
-                        let f = k.pose.local_transforms.get(i).unwrap_or(&b.rest_local);
-                        if path == "translation" {
-                            f.translation.to_vec()
-                        } else {
-                            quaternion(f).to_vec()
-                        }
-                    })
-                    .collect::<Vec<_>>();
-                let output = floats(
-                    &mut root,
-                    &mut data,
-                    &values,
-                    if path == "translation" {
-                        "VEC3"
-                    } else {
-                        "VEC4"
-                    },
-                    false,
-                );
-                let sampler = samplers.len();
-                samplers.push(json!({"input":input,"output":output,"interpolation":"STEP"}));
-                channels.push(json!({"sampler":sampler,"target":{"node":i+2,"path":path}}));
-            }
+            let translations: Vec<[f32; 3]> = clip
+                .keys
+                .iter()
+                .map(|k| {
+                    k.pose
+                        .local_transforms
+                        .get(i)
+                        .unwrap_or(&b.rest_local)
+                        .translation
+                })
+                .collect();
+            let t_output = floats_fixed(&mut root, &mut data, &translations, "VEC3", false);
+            let t_sampler = samplers.len();
+            samplers.push(json!({"input":input,"output":t_output,"interpolation":"STEP"}));
+            channels.push(json!({"sampler":t_sampler,"target":{"node":i+2,"path":"translation"}}));
+
+            let rotations: Vec<[f32; 4]> = clip
+                .keys
+                .iter()
+                .map(|k| quaternion(k.pose.local_transforms.get(i).unwrap_or(&b.rest_local)))
+                .collect();
+            let r_output = floats_fixed(&mut root, &mut data, &rotations, "VEC4", false);
+            let r_sampler = samplers.len();
+            samplers.push(json!({"input":input,"output":r_output,"interpolation":"STEP"}));
+            channels.push(json!({"sampler":r_sampler,"target":{"node":i+2,"path":"rotation"}}));
         }
         if !d.morph_targets.is_empty() {
-            let values = clip
+            let values: Vec<[f32; 1]> = clip
                 .keys
                 .iter()
                 .flat_map(|k| {
                     d.morph_targets
                         .iter()
-                        .map(|m| vec![k.pose.morph_weights.get(&m.name).copied().unwrap_or(0.)])
+                        .map(|m| [k.pose.morph_weights.get(&m.name).copied().unwrap_or(0.)])
                 })
-                .collect::<Vec<_>>();
-            let output = floats(&mut root, &mut data, &values, "SCALAR", false);
+                .collect();
+            let output = floats_fixed(&mut root, &mut data, &values, "SCALAR", false);
             let sampler = samplers.len();
             samplers.push(json!({"input":input,"output":output,"interpolation":"STEP"}));
             channels.push(json!({"sampler":sampler,"target":{"node":1,"path":"weights"}}));
@@ -370,15 +550,15 @@ pub fn glb(
     }
     let size = u32::try_from(28 + encoded.len() + data.len())
         .map_err(|_| unsupported("character GLB exceeds u32 size"))?;
-    let mut out = vec![];
-    out.extend(b"glTF");
-    out.extend(2u32.to_le_bytes());
-    out.extend(size.to_le_bytes());
-    out.extend((encoded.len() as u32).to_le_bytes());
-    out.extend(0x4e4f534au32.to_le_bytes());
-    out.extend(encoded);
-    out.extend((data.len() as u32).to_le_bytes());
-    out.extend(0x004e4942u32.to_le_bytes());
-    out.extend(data);
+    let mut out = Vec::with_capacity(size as usize);
+    out.extend_from_slice(b"glTF");
+    out.extend_from_slice(&2u32.to_le_bytes());
+    out.extend_from_slice(&size.to_le_bytes());
+    out.extend_from_slice(&(encoded.len() as u32).to_le_bytes());
+    out.extend_from_slice(&0x4e4f534au32.to_le_bytes());
+    out.extend_from_slice(&encoded);
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    out.extend_from_slice(&0x004e4942u32.to_le_bytes());
+    out.extend_from_slice(&data);
     Ok(out)
 }

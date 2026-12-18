@@ -638,18 +638,22 @@ struct ReducerState {
     collapsed: usize,
     diagnostics: LodDiagnostics,
     incident: fidelity::IncidentFaces,
-    edge_counts: BTreeMap<[VertexId; 2], usize>,
-    edge_key_to_id: BTreeMap<[VertexId; 2], EdgeId>,
-    attrs: BTreeMap<VertexId, Corner>,
-    pins: BTreeSet<VertexId>,
+    edge_counts: local_contact::FastHashMap<[VertexId; 2], usize>,
+    edge_key_to_id: local_contact::FastHashMap<[VertexId; 2], EdgeId>,
+    attrs: local_contact::FastHashMap<VertexId, Corner>,
+    pins: local_contact::FastHashSet<VertexId>,
     edge_cache: BTreeMap<EdgeId, CachedEdge>,
     protected_count: usize,
-    edge_version: BTreeMap<EdgeId, u32>,
+    edge_version: local_contact::FastHashMap<EdgeId, u32>,
     heap: BinaryHeap<HeapEntry>,
     scored: bool,
-    link_cache: BTreeMap<EdgeId, bool>,
+    link_cache: local_contact::FastHashMap<EdgeId, bool>,
+    plan_scratch: local_contact::CollapsePlan,
     removed_edge_scratch: Vec<EdgeId>,
     created_edge_scratch: Vec<EdgeId>,
+    one_ring_scratch: Vec<VertexId>,
+    changed_verts_scratch: Vec<VertexId>,
+    dirty_edges_scratch: Vec<EdgeId>,
 }
 
 impl ReducerState {
@@ -665,13 +669,31 @@ impl ReducerState {
             surface_guard,
         } = prepared;
         let incident = fidelity::incident_faces(&m);
-        let edge_counts = counts(&m)?;
-        let edge_key_to_id = m
-            .edges
-            .iter()
-            .map(|(&id, e)| (key(e.vertices), id))
-            .collect::<BTreeMap<_, _>>();
-        let (attrs, mut pins) = attributes(&m);
+        let edge_cap = m.edges.len();
+        let vert_cap = m.vertices.len();
+        let mut edge_counts = local_contact::FastHashMap::with_capacity_and_hasher(
+            edge_cap,
+            local_contact::FastBuildHasher::default(),
+        );
+        edge_counts.extend(counts(&m)?);
+        let mut edge_key_to_id = local_contact::FastHashMap::with_capacity_and_hasher(
+            edge_cap,
+            local_contact::FastBuildHasher::default(),
+        );
+        for (&id, e) in &m.edges {
+            edge_key_to_id.insert(key(e.vertices), id);
+        }
+        let (attrs_bt, pins_bt) = attributes(&m);
+        let mut attrs = local_contact::FastHashMap::with_capacity_and_hasher(
+            vert_cap,
+            local_contact::FastBuildHasher::default(),
+        );
+        attrs.extend(attrs_bt);
+        let mut pins = local_contact::FastHashSet::with_capacity_and_hasher(
+            pins_bt.len().max(16),
+            local_contact::FastBuildHasher::default(),
+        );
+        pins.extend(pins_bt);
         for e in m.edges.values() {
             if e.seam || e.crease > 0. || edge_counts[&key(e.vertices)] != 2 {
                 pins.extend(e.vertices);
@@ -697,12 +719,22 @@ impl ReducerState {
             pins,
             edge_cache: BTreeMap::new(),
             protected_count: 0,
-            edge_version: BTreeMap::new(),
+            edge_version: local_contact::FastHashMap::with_capacity_and_hasher(
+                edge_cap,
+                local_contact::FastBuildHasher::default(),
+            ),
             heap: BinaryHeap::new(),
             scored: false,
-            link_cache: BTreeMap::new(),
+            link_cache: local_contact::FastHashMap::with_capacity_and_hasher(
+                64,
+                local_contact::FastBuildHasher::default(),
+            ),
+            plan_scratch: local_contact::CollapsePlan::empty(),
             removed_edge_scratch: Vec::new(),
             created_edge_scratch: Vec::new(),
+            one_ring_scratch: Vec::with_capacity(32),
+            changed_verts_scratch: Vec::with_capacity(16),
+            dirty_edges_scratch: Vec::with_capacity(64),
         })
     }
 
@@ -812,7 +844,9 @@ impl ReducerState {
         self.edge_version.remove(&eid);
     }
 
-    fn recompute_vertex_attr_and_pin(&mut self, v: VertexId) {
+    fn recompute_vertex_attr_and_pin(&mut self, v: VertexId) -> bool {
+        let old_attr = self.attrs.get(&v).copied();
+        let old_pin = self.pins.contains(&v);
         let mut corner: Option<Corner> = None;
         let mut is_pinned = false;
         if let Some(faces) = self.incident.get(&v) {
@@ -860,6 +894,7 @@ impl ReducerState {
         } else {
             self.pins.remove(&v);
         }
+        old_attr != corner || old_pin != is_pinned
     }
 
     fn pop_valid(&mut self) -> Option<HeapEntry> {
@@ -882,14 +917,22 @@ impl ReducerState {
         }
     }
 
-    fn commit_in_place(
+    fn commit_in_place(&mut self, options: &LodOptions, push_heap: bool) -> Result<(), ModelError> {
+        let plan = std::mem::replace(&mut self.plan_scratch, local_contact::CollapsePlan::zero());
+        let res = self.commit_in_place_inner(&plan, options, push_heap);
+        self.plan_scratch = plan;
+        res
+    }
+
+    fn commit_in_place_inner(
         &mut self,
-        plan: local_contact::CollapsePlan,
+        plan: &local_contact::CollapsePlan,
         options: &LodOptions,
         push_heap: bool,
     ) -> Result<(), ModelError> {
         let [a, b] = plan.ends;
-        let mut one_ring_verts = Vec::with_capacity(plan.affected_faces.len() * 3);
+        let mut one_ring_verts = std::mem::take(&mut self.one_ring_scratch);
+        one_ring_verts.clear();
         one_ring_verts.push(a);
         for &fid in &plan.affected_faces {
             for &v in &self.m.faces[&fid].vertices {
@@ -941,15 +984,19 @@ impl ReducerState {
             }
         }
 
-        local_contact::apply_plan_to_mesh(
+        let apply_res = local_contact::apply_plan_to_mesh(
             &mut self.m,
-            &plan,
+            plan,
             &mut self.edge_counts,
             &mut self.edge_key_to_id,
             &mut self.removed_edge_scratch,
             &mut self.created_edge_scratch,
-        )?;
-        self.local_surface.apply_plan(&plan);
+        );
+        if let Err(err) = apply_res {
+            self.one_ring_scratch = one_ring_verts;
+            return Err(err);
+        }
+        self.local_surface.apply_plan(plan);
 
         let q = self
             .quadrics
@@ -967,9 +1014,16 @@ impl ReducerState {
 
         self.attrs.remove(&b);
         self.pins.remove(&b);
+        let scores_fidelity = options.scores_fidelity();
+        let mut changed_verts = std::mem::take(&mut self.changed_verts_scratch);
+        changed_verts.clear();
         for &v in &one_ring_verts {
-            self.recompute_vertex_attr_and_pin(v);
+            let changed = self.recompute_vertex_attr_and_pin(v);
+            if v == a || changed || scores_fidelity {
+                changed_verts.push(v);
+            }
         }
+        self.one_ring_scratch = one_ring_verts;
 
         let removed_edges = std::mem::take(&mut self.removed_edge_scratch);
         for eid in &removed_edges {
@@ -977,11 +1031,10 @@ impl ReducerState {
         }
         self.removed_edge_scratch = removed_edges;
 
-        let mut dirty_edges = BTreeSet::new();
-        for &eid in &self.created_edge_scratch {
-            dirty_edges.insert(eid);
-        }
-        for &v in &one_ring_verts {
+        let mut dirty_edges = std::mem::take(&mut self.dirty_edges_scratch);
+        dirty_edges.clear();
+        dirty_edges.extend_from_slice(&self.created_edge_scratch);
+        for &v in &changed_verts {
             if let Some(faces) = self.incident.get(&v) {
                 for &fid in faces {
                     let f = &self.m.faces[&fid];
@@ -992,37 +1045,42 @@ impl ReducerState {
                         f.vertices[(i + 1) % flen],
                     ] {
                         if let Some(&eid) = self.edge_key_to_id.get(&key([v, nb])) {
-                            dirty_edges.insert(eid);
+                            dirty_edges.push(eid);
                         }
                     }
                 }
             }
         }
-        for eid in dirty_edges {
+        self.changed_verts_scratch = changed_verts;
+        dirty_edges.sort_unstable();
+        dirty_edges.dedup();
+        for &eid in &dirty_edges {
             self.refresh_edge(eid, options, push_heap);
         }
+        self.dirty_edges_scratch = dirty_edges;
         self.link_cache.clear();
         Ok(())
     }
 
     fn rebuild_indices_after_batch(&mut self, options: &LodOptions) -> Result<(), ModelError> {
         self.incident = fidelity::incident_faces(&self.m);
-        self.edge_counts = counts(&self.m)?;
-        self.edge_key_to_id = self
-            .m
-            .edges
-            .iter()
-            .map(|(&id, e)| (key(e.vertices), id))
-            .collect();
+        self.edge_counts.clear();
+        self.edge_counts.extend(counts(&self.m)?);
+        self.edge_key_to_id.clear();
+        for (&id, e) in &self.m.edges {
+            self.edge_key_to_id.insert(key(e.vertices), id);
+        }
         self.local_surface = local_contact::LocalSurface::from_mesh(&self.m)?;
-        let (attrs, mut pins) = attributes(&self.m);
+        let (attrs_bt, pins_bt) = attributes(&self.m);
+        self.attrs.clear();
+        self.attrs.extend(attrs_bt);
+        self.pins.clear();
+        self.pins.extend(pins_bt);
         for e in self.m.edges.values() {
             if e.seam || e.crease > 0. || self.edge_counts[&key(e.vertices)] != 2 {
-                pins.extend(e.vertices);
+                self.pins.extend(e.vertices);
             }
         }
-        self.attrs = attrs;
-        self.pins = pins;
         self.scored = false;
         self.link_cache.clear();
         self.ensure_scored(options, false);
@@ -1062,7 +1120,7 @@ impl ReducerState {
             return Ok(AttemptOutcome::Rejected);
         }
         let value = blended(self.attrs[&a], self.attrs[&b], c.t);
-        let plan = match local_contact::evaluate_collapse(
+        if let Err(rejection) = local_contact::evaluate_collapse(
             &self.m,
             &c,
             value,
@@ -1070,14 +1128,12 @@ impl ReducerState {
             &self.edge_counts,
             &mut self.local_surface,
             &mut self.link_cache,
+            &mut self.plan_scratch,
         ) {
-            Ok(plan) => plan,
-            Err(rejection) => {
-                self.diagnostics.reject(rejection);
-                return Ok(AttemptOutcome::Rejected);
-            }
-        };
-        let n = plan.new_triangle_count;
+            self.diagnostics.reject(rejection);
+            return Ok(AttemptOutcome::Rejected);
+        }
+        let n = self.plan_scratch.new_triangle_count;
         if n >= self.tris || n < target {
             self.diagnostics.reject(if n >= self.tris {
                 Rejection::NoProgress
@@ -1098,13 +1154,13 @@ impl ReducerState {
             }
         }
         if self.surface_guard.is_none() && repair.is_none() {
-            self.commit_in_place(plan, options, use_heap)?;
+            self.commit_in_place(options, use_heap)?;
             return Ok(AttemptOutcome::Accepted);
         }
 
         let next = local_contact::build_next_mesh(
             &self.m,
-            &plan,
+            &self.plan_scratch,
             &self.edge_counts,
             &self.edge_key_to_id,
         )?;
@@ -1208,7 +1264,7 @@ impl ReducerState {
                 None => self.contacts.validate_candidate(&next)?,
             };
         }
-        self.commit_in_place(plan, options, use_heap)?;
+        self.commit_in_place(options, use_heap)?;
         Ok(AttemptOutcome::Accepted)
     }
 

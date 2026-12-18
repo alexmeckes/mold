@@ -3,6 +3,39 @@
 //! guarantees of `spatial::ValidatedContactSurface` and `mesh_core::validate_mesh_with`
 //! while checking only the affected 1-ring against AABB-overlapping triangles.
 use super::*;
+use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
+
+#[derive(Default)]
+pub(super) struct FastHasher(u64);
+
+impl Hasher for FastHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517cc1b727220a95);
+        }
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517cc1b727220a95);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.write_u64(i as u64);
+    }
+}
+
+pub(super) type FastBuildHasher = BuildHasherDefault<FastHasher>;
+pub(super) type FastHashMap<K, V> = HashMap<K, V, FastBuildHasher>;
+pub(super) type FastHashSet<K> = HashSet<K, FastBuildHasher>;
 
 #[derive(Clone, Copy)]
 pub(super) struct LocalTri {
@@ -60,15 +93,287 @@ struct DirCount {
 }
 
 #[derive(Clone)]
+enum FaceSlotMap {
+    Dense(Vec<TriSlots>),
+    Sparse(BTreeMap<FaceId, TriSlots>),
+}
+
+impl FaceSlotMap {
+    fn for_mesh(mesh: &PolyMesh) -> Self {
+        let max_fid = mesh.faces.keys().map(|id| id.0).max().unwrap_or(0);
+        let limit = (mesh.faces.len() as u64)
+            .saturating_mul(4)
+            .saturating_add(256);
+        if max_fid <= limit && max_fid < 1_000_000 {
+            Self::Dense(vec![TriSlots::default(); max_fid as usize + 1])
+        } else {
+            Self::Sparse(BTreeMap::new())
+        }
+    }
+
+    #[inline]
+    fn get(&self, face: FaceId) -> Option<&TriSlots> {
+        match self {
+            Self::Dense(v) => v.get(face.0 as usize).filter(|ts| ts.len > 0),
+            Self::Sparse(m) => m.get(&face),
+        }
+    }
+
+    #[inline]
+    fn get_mut(&mut self, face: FaceId) -> Option<&mut TriSlots> {
+        match self {
+            Self::Dense(v) => v.get_mut(face.0 as usize).filter(|ts| ts.len > 0),
+            Self::Sparse(m) => m.get_mut(&face),
+        }
+    }
+
+    #[inline]
+    fn insert(&mut self, face: FaceId, ts: TriSlots) {
+        match self {
+            Self::Dense(v) => v[face.0 as usize] = ts,
+            Self::Sparse(m) => {
+                m.insert(face, ts);
+            }
+        }
+    }
+
+    #[inline]
+    fn remove(&mut self, face: FaceId) -> Option<TriSlots> {
+        match self {
+            Self::Dense(v) => {
+                let entry = v.get_mut(face.0 as usize)?;
+                let old = *entry;
+                *entry = TriSlots::default();
+                (old.len > 0).then_some(old)
+            }
+            Self::Sparse(m) => m.remove(&face),
+        }
+    }
+}
+
+const GRID_THRESHOLD: usize = 128;
+const GRID_MAX_CELLS_PER_TRI: usize = 64;
+const OVERFLOW_MARKER: u8 = u8::MAX;
+
+#[derive(Clone)]
+struct SpatialGrid {
+    origin: [f32; 3],
+    inv_cell: [f32; 3],
+    dims: [usize; 3],
+    cells: Vec<Vec<u32>>,
+    overflow: Vec<u32>,
+    /// Per triangle slot: `[ix0, iy0, iz0, ix1, iy1, iz1]`, or `[u8::MAX; 6]` if in `overflow`.
+    ranges: Vec<[u8; 6]>,
+}
+
+impl SpatialGrid {
+    fn new(bounds: &[[f32; 6]]) -> Option<Self> {
+        if bounds.len() < GRID_THRESHOLD {
+            return None;
+        }
+        let mut gmin = [f32::INFINITY; 3];
+        let mut gmax = [f32::NEG_INFINITY; 3];
+        for b in bounds {
+            for k in 0..3 {
+                gmin[k] = gmin[k].min(b[k]);
+                gmax[k] = gmax[k].max(b[k + 3]);
+            }
+        }
+        if !gmin.iter().chain(&gmax).all(|v| v.is_finite()) {
+            return None;
+        }
+
+        let base_dim = ((bounds.len() as f64).cbrt() * 1.25)
+            .round()
+            .clamp(4.0, 24.0) as usize;
+        let mut origin = [0.0f32; 3];
+        let mut inv_cell = [0.0f32; 3];
+        let mut dims = [1usize; 3];
+        for k in 0..3 {
+            let span = gmax[k] - gmin[k];
+            if !span.is_finite() || span <= 1e-6 {
+                origin[k] = gmin[k];
+                inv_cell[k] = 0.0;
+                dims[k] = 1;
+            } else {
+                let pad = span * 0.1;
+                let lo = gmin[k] - pad;
+                let hi = gmax[k] + pad;
+                let full = hi - lo;
+                let ic = (base_dim as f32) / full;
+                if full.is_finite() && full > 0.0 && ic.is_finite() && ic > 0.0 {
+                    origin[k] = lo;
+                    inv_cell[k] = ic;
+                    dims[k] = base_dim;
+                } else {
+                    origin[k] = gmin[k];
+                    inv_cell[k] = 0.0;
+                    dims[k] = 1;
+                }
+            }
+        }
+
+        let total_cells = dims[0] * dims[1] * dims[2];
+        let mut grid = Self {
+            origin,
+            inv_cell,
+            dims,
+            cells: vec![Vec::new(); total_cells],
+            overflow: Vec::new(),
+            ranges: Vec::with_capacity(bounds.len()),
+        };
+        for (slot, &b) in bounds.iter().enumerate() {
+            let range = grid.bounds_to_range(b);
+            grid.ranges.push(range);
+            grid.insert_into_cells(slot as u32, range);
+        }
+        Some(grid)
+    }
+
+    #[inline]
+    fn coord(&self, val: f32, axis: usize) -> u8 {
+        let dim = self.dims[axis];
+        if dim <= 1 {
+            return 0;
+        }
+        let max_idx = (dim - 1) as f32;
+        let scaled = (val - self.origin[axis]) * self.inv_cell[axis];
+        if scaled <= 0.0 || scaled.is_nan() {
+            0
+        } else if scaled >= max_idx {
+            (dim - 1) as u8
+        } else {
+            scaled as u8
+        }
+    }
+
+    #[inline]
+    fn query_range(&self, b: [f32; 6]) -> [u8; 6] {
+        let x0 = self.coord(b[0], 0);
+        let y0 = self.coord(b[1], 1);
+        let z0 = self.coord(b[2], 2);
+        let x1 = self.coord(b[3], 0).max(x0);
+        let y1 = self.coord(b[4], 1).max(y0);
+        let z1 = self.coord(b[5], 2).max(z0);
+        [x0, y0, z0, x1, y1, z1]
+    }
+
+    #[inline]
+    fn bounds_to_range(&self, b: [f32; 6]) -> [u8; 6] {
+        let r = self.query_range(b);
+        let count = (usize::from(r[3] - r[0]) + 1)
+            * (usize::from(r[4] - r[1]) + 1)
+            * (usize::from(r[5] - r[2]) + 1);
+        if count > GRID_MAX_CELLS_PER_TRI {
+            [OVERFLOW_MARKER; 6]
+        } else {
+            r
+        }
+    }
+
+    fn insert_into_cells(&mut self, slot: u32, r: [u8; 6]) {
+        if r[0] == OVERFLOW_MARKER {
+            self.overflow.push(slot);
+            return;
+        }
+        let [nx, ny, _] = self.dims;
+        for iz in usize::from(r[2])..=usize::from(r[5]) {
+            let z_off = iz * ny;
+            for iy in usize::from(r[1])..=usize::from(r[4]) {
+                let row_off = (z_off + iy) * nx;
+                for ix in usize::from(r[0])..=usize::from(r[3]) {
+                    self.cells[row_off + ix].push(slot);
+                }
+            }
+        }
+    }
+
+    fn remove_from_cells(&mut self, slot: u32, r: [u8; 6]) {
+        if r[0] == OVERFLOW_MARKER {
+            if let Some(pos) = self.overflow.iter().position(|&s| s == slot) {
+                self.overflow.swap_remove(pos);
+            }
+            return;
+        }
+        let [nx, ny, _] = self.dims;
+        for iz in usize::from(r[2])..=usize::from(r[5]) {
+            let z_off = iz * ny;
+            for iy in usize::from(r[1])..=usize::from(r[4]) {
+                let row_off = (z_off + iy) * nx;
+                for ix in usize::from(r[0])..=usize::from(r[3]) {
+                    let cell = &mut self.cells[row_off + ix];
+                    if let Some(pos) = cell.iter().position(|&s| s == slot) {
+                        cell.swap_remove(pos);
+                    }
+                }
+            }
+        }
+    }
+
+    fn relabel_in_cells(&mut self, old_slot: u32, new_slot: u32, r: [u8; 6]) {
+        if r[0] == OVERFLOW_MARKER {
+            if let Some(entry) = self.overflow.iter_mut().find(|s| **s == old_slot) {
+                *entry = new_slot;
+            }
+            return;
+        }
+        let [nx, ny, _] = self.dims;
+        for iz in usize::from(r[2])..=usize::from(r[5]) {
+            let z_off = iz * ny;
+            for iy in usize::from(r[1])..=usize::from(r[4]) {
+                let row_off = (z_off + iy) * nx;
+                for ix in usize::from(r[0])..=usize::from(r[3]) {
+                    let cell = &mut self.cells[row_off + ix];
+                    if let Some(entry) = cell.iter_mut().find(|s| **s == old_slot) {
+                        *entry = new_slot;
+                    }
+                }
+            }
+        }
+    }
+
+    fn swap_remove_slot(&mut self, slot: usize) {
+        let last = self.ranges.len() - 1;
+        let removed_range = self.ranges.swap_remove(slot);
+        self.remove_from_cells(slot as u32, removed_range);
+        if slot != last {
+            let moved_range = self.ranges[slot];
+            self.relabel_in_cells(last as u32, slot as u32, moved_range);
+        }
+    }
+
+    fn update_slot(&mut self, slot: usize, new_bounds: [f32; 6]) {
+        let new_range = self.bounds_to_range(new_bounds);
+        let old_range = self.ranges[slot];
+        if new_range == old_range {
+            return;
+        }
+        self.remove_from_cells(slot as u32, old_range);
+        self.ranges[slot] = new_range;
+        self.insert_into_cells(slot as u32, new_range);
+    }
+}
+
+#[derive(Clone)]
 pub(super) struct LocalSurface {
     bounds: Vec<[f32; 6]>,
     tris: Vec<LocalTri>,
     slot_faces: Vec<FaceId>,
-    face_slots: BTreeMap<FaceId, TriSlots>,
-    tri_edges: BTreeMap<[VertexId; 2], DirCount>,
+    face_slots: FaceSlotMap,
+    tri_edges: FastHashMap<[VertexId; 2], DirCount>,
+    grid: Option<SpatialGrid>,
     marks: Vec<u32>,
     mark_gen: u32,
     overlap_scratch: Vec<usize>,
+    link_av: Vec<VertexId>,
+    link_bv: Vec<VertexId>,
+    link_ae: Vec<[VertexId; 2]>,
+    link_be: Vec<[VertexId; 2]>,
+    link_opposite: Vec<VertexId>,
+    tri_keys_scratch: Vec<[VertexId; 3]>,
+    dirty_verts_scratch: Vec<VertexId>,
+    fan_pairs_scratch: Vec<[VertexId; 2]>,
+    affected_verts_scratch: Vec<([VertexId; 4], u8)>,
 }
 
 pub(super) struct ModifiedFacePlan {
@@ -93,14 +398,48 @@ pub(super) struct CollapsePlan {
     pub(super) new_triangle_count: usize,
 }
 
+impl CollapsePlan {
+    pub(super) fn empty() -> Self {
+        Self {
+            ends: [VertexId(0), VertexId(0)],
+            position: [0.0; 3],
+            value: ([0.0; 2], None, None, 0, FaceShading::Flat),
+            affected_faces: Vec::with_capacity(16),
+            removed_faces: Vec::with_capacity(4),
+            modified_faces: Vec::with_capacity(16),
+            edge_deltas: Vec::with_capacity(64),
+            tri_edge_deltas: Vec::with_capacity(64),
+            new_triangle_count: 0,
+        }
+    }
+
+    pub(super) fn zero() -> Self {
+        Self {
+            ends: [VertexId(0), VertexId(0)],
+            position: [0.0; 3],
+            value: ([0.0; 2], None, None, 0, FaceShading::Flat),
+            affected_faces: Vec::new(),
+            removed_faces: Vec::new(),
+            modified_faces: Vec::new(),
+            edge_deltas: Vec::new(),
+            tri_edge_deltas: Vec::new(),
+            new_triangle_count: 0,
+        }
+    }
+}
+
 impl LocalSurface {
     pub(super) fn from_mesh(mesh: &PolyMesh) -> Result<Self, ModelError> {
         let cap = mesh.faces.len();
         let mut bounds = Vec::with_capacity(cap);
         let mut tris = Vec::with_capacity(cap);
         let mut slot_faces = Vec::with_capacity(cap);
-        let mut face_slots = BTreeMap::new();
-        let mut tri_edges = BTreeMap::<[VertexId; 2], DirCount>::new();
+        let mut face_slots = FaceSlotMap::for_mesh(mesh);
+        let mut tri_edges: FastHashMap<[VertexId; 2], DirCount> =
+            FastHashMap::with_capacity_and_hasher(
+                mesh.edges.len().max(cap),
+                FastBuildHasher::default(),
+            );
         for (&id, f) in &mesh.faces {
             let mut ts = TriSlots::default();
             for t in face_triangles(mesh, f)? {
@@ -126,6 +465,7 @@ impl LocalSurface {
             }
             face_slots.insert(id, ts);
         }
+        let grid = SpatialGrid::new(&bounds);
         let marks = vec![0u32; tris.len()];
         Ok(Self {
             bounds,
@@ -133,9 +473,19 @@ impl LocalSurface {
             slot_faces,
             face_slots,
             tri_edges,
+            grid,
             marks,
             mark_gen: 0,
             overlap_scratch: Vec::with_capacity(64),
+            link_av: Vec::with_capacity(16),
+            link_bv: Vec::with_capacity(16),
+            link_ae: Vec::with_capacity(16),
+            link_be: Vec::with_capacity(16),
+            link_opposite: Vec::with_capacity(4),
+            tri_keys_scratch: Vec::with_capacity(32),
+            dirty_verts_scratch: Vec::with_capacity(32),
+            fan_pairs_scratch: Vec::with_capacity(16),
+            affected_verts_scratch: Vec::with_capacity(16),
         })
     }
 
@@ -146,12 +496,12 @@ impl LocalSurface {
 
     #[inline]
     fn face_tri_count(&self, face: FaceId) -> usize {
-        self.face_slots[&face].len as usize
+        self.face_slots.get(face).unwrap().len as usize
     }
 
     #[inline]
     fn face_slots_slice(&self, face: FaceId) -> &[usize] {
-        let ts = &self.face_slots[&face];
+        let ts = self.face_slots.get(face).unwrap();
         &ts.slots[..ts.len as usize]
     }
 
@@ -167,13 +517,16 @@ impl LocalSurface {
 
     fn swap_remove_slot(&mut self, slot: usize) {
         let last = self.tris.len() - 1;
+        if let Some(grid) = &mut self.grid {
+            grid.swap_remove_slot(slot);
+        }
         self.bounds.swap_remove(slot);
         self.tris.swap_remove(slot);
         self.slot_faces.swap_remove(slot);
         self.marks.swap_remove(slot);
         if slot != last {
             let moved_face = self.slot_faces[slot];
-            let ts = self.face_slots.get_mut(&moved_face).unwrap();
+            let ts = self.face_slots.get_mut(moved_face).unwrap();
             for s in &mut ts.slots[..ts.len as usize] {
                 if *s == last {
                     *s = slot;
@@ -184,7 +537,7 @@ impl LocalSurface {
     }
 
     fn remove_face(&mut self, face: FaceId) {
-        let Some(ts) = self.face_slots.remove(&face) else {
+        let Some(ts) = self.face_slots.remove(face) else {
             return;
         };
         // Remove higher slot index first so swap_remove cannot shift the other slot.
@@ -199,7 +552,7 @@ impl LocalSurface {
     }
 
     fn update_face(&mut self, face: FaceId, new_tris: &[LocalTri]) {
-        let ts = *self.face_slots.get(&face).unwrap();
+        let ts = *self.face_slots.get(face).unwrap();
         let old_len = ts.len as usize;
         let new_len = new_tris.len();
         if old_len == new_len {
@@ -207,6 +560,9 @@ impl LocalSurface {
                 let slot = ts.slots[i];
                 self.bounds[slot] = lt.bounds;
                 self.tris[slot] = lt;
+                if let Some(grid) = &mut self.grid {
+                    grid.update_slot(slot, lt.bounds);
+                }
             }
         } else {
             // Quad shrank to triangle (2 -> 1).
@@ -214,6 +570,9 @@ impl LocalSurface {
             let drop_slot = ts.slots[1];
             self.bounds[keep_slot] = new_tris[0].bounds;
             self.tris[keep_slot] = new_tris[0];
+            if let Some(grid) = &mut self.grid {
+                grid.update_slot(keep_slot, new_tris[0].bounds);
+            }
             self.face_slots.insert(
                 face,
                 TriSlots {
@@ -251,25 +610,28 @@ impl LocalSurface {
     }
 }
 
-/// Evaluate a candidate collapse locally in O(deg + scan) without cloning `PolyMesh`
-/// or building a BVH. Preserves exact rejection precedence of original `collapse()`.
+/// Evaluate a candidate collapse locally in O(deg) using the uniform 3D spatial grid
+/// without cloning `PolyMesh` or building a BVH. Preserves exact rejection precedence
+/// of original `collapse()`.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn evaluate_collapse(
     m: &PolyMesh,
     c: &Candidate,
     value: Corner,
     incident: &BTreeMap<VertexId, Vec<FaceId>>,
-    edge_counts: &BTreeMap<[VertexId; 2], usize>,
+    edge_counts: &FastHashMap<[VertexId; 2], usize>,
     local: &mut LocalSurface,
-    link_cache: &mut BTreeMap<EdgeId, bool>,
-) -> Result<CollapsePlan, Rejection> {
+    link_cache: &mut FastHashMap<EdgeId, bool>,
+    plan: &mut CollapsePlan,
+) -> Result<(), Rejection> {
     let [a, b] = c.ends;
-    let affected_faces = merge_sorted_faces(&incident[&a], &incident[&b]);
+    merge_sorted_faces_into(&incident[&a], &incident[&b], &mut plan.affected_faces);
 
     // 1. Exact simplicial link condition on physical triangles (cached per edge per pass).
     let link_ok = if let Some(&cached) = link_cache.get(&c.edge) {
         cached
     } else {
-        let ok = check_link_local(local, &affected_faces, a, b);
+        let ok = check_link_local(local, &plan.affected_faces, a, b);
         link_cache.insert(c.edge, ok);
         ok
     };
@@ -278,15 +640,22 @@ pub(super) fn evaluate_collapse(
     }
 
     // 2. Map affected faces (b -> a), deduplicate consecutive vertices, reject duplicate vertices.
-    let mut removed_faces = Vec::with_capacity(4);
-    let mut modified_faces = Vec::with_capacity(affected_faces.len());
-    for &fid in &affected_faces {
+    plan.removed_faces.clear();
+    plan.modified_faces.clear();
+    local.affected_verts_scratch.clear();
+    let mut removed_aff_indices = [0usize; 8];
+    let mut removed_aff_len = 0usize;
+    let mut removed_aff_overflow = Vec::new();
+    for (ai, &fid) in plan.affected_faces.iter().enumerate() {
         let old = &m.faces[&fid];
         let olen = old.vertices.len();
+        let mut orig_verts = [VertexId(0); 4];
         let mut mapped = [VertexId(0); 4];
         for (i, &v) in old.vertices.iter().enumerate() {
+            orig_verts[i] = v;
             mapped[i] = if v == b { a } else { v };
         }
+        local.affected_verts_scratch.push((orig_verts, olen as u8));
         let mut kept_indices = [0usize; 4];
         let mut vertices = [VertexId(0); 4];
         let mut klen = 0usize;
@@ -299,7 +668,13 @@ pub(super) fn evaluate_collapse(
             }
         }
         if klen < 3 {
-            removed_faces.push(fid);
+            plan.removed_faces.push(fid);
+            if removed_aff_len < 8 {
+                removed_aff_indices[removed_aff_len] = ai;
+                removed_aff_len += 1;
+            } else {
+                removed_aff_overflow.push(ai);
+            }
             continue;
         }
         for i in 0..klen {
@@ -314,8 +689,8 @@ pub(super) fn evaluate_collapse(
         } else if old.quad_diagonal.is_some() {
             old.quad_diagonal
         } else {
-            let v0 = old.vertices[0];
-            let v2 = old.vertices[2];
+            let v0 = orig_verts[0];
+            let v2 = orig_verts[2];
             let slots = local.face_slots_slice(fid);
             let is_zero_two = slots.iter().all(|&s| {
                 let tv = &local.tris[s].vertices;
@@ -336,7 +711,7 @@ pub(super) fn evaluate_collapse(
             normal_mag: [0.0; 3],
             dom_axis: 0,
         };
-        modified_faces.push(ModifiedFacePlan {
+        plan.modified_faces.push(ModifiedFacePlan {
             face: fid,
             kept_indices,
             vertices,
@@ -349,17 +724,21 @@ pub(super) fn evaluate_collapse(
 
     // 3. Pruned-vertex check: survivor `a` and every non-`b` vertex of a removed face
     // must remain referenced by at least one surviving face.
-    if modified_faces.is_empty() {
+    if plan.modified_faces.is_empty() {
         return Err(Rejection::TopologyLink);
     }
-    for &fid in &removed_faces {
-        for &v in &m.faces[&fid].vertices {
+    for &ai in removed_aff_indices[..removed_aff_len]
+        .iter()
+        .chain(&removed_aff_overflow)
+    {
+        let (verts, vlen) = local.affected_verts_scratch[ai];
+        for &v in &verts[..vlen as usize] {
             if v == a || v == b {
                 continue;
             }
             if incident[&v]
                 .iter()
-                .all(|f| removed_faces.binary_search(f).is_ok())
+                .all(|f| plan.removed_faces.binary_search(f).is_ok())
             {
                 return Err(Rejection::TopologyLink);
             }
@@ -367,26 +746,27 @@ pub(super) fn evaluate_collapse(
     }
 
     // 4. Local polygon boundary edge deltas, next_id overflow (Validation), Euler & boundary count (TopologyLink).
-    let mut edge_deltas: Vec<([VertexId; 2], i32)> = Vec::with_capacity(affected_faces.len() * 8);
-    for &fid in &affected_faces {
-        let old = &m.faces[&fid];
-        let olen = old.vertices.len();
+    plan.edge_deltas.clear();
+    for &(verts, vlen) in &local.affected_verts_scratch {
+        let olen = vlen as usize;
         for i in 0..olen {
-            edge_deltas.push((key([old.vertices[i], old.vertices[(i + 1) % olen]]), -1));
+            plan.edge_deltas
+                .push((key([verts[i], verts[(i + 1) % olen]]), -1));
         }
     }
-    for mf in &modified_faces {
+    for mf in &plan.modified_faces {
         let nlen = mf.len as usize;
         for i in 0..nlen {
-            edge_deltas.push((key([mf.vertices[i], mf.vertices[(i + 1) % nlen]]), 1));
+            plan.edge_deltas
+                .push((key([mf.vertices[i], mf.vertices[(i + 1) % nlen]]), 1));
         }
     }
-    coalesce_edge_deltas(&mut edge_deltas);
+    coalesce_edge_deltas(&mut plan.edge_deltas);
 
     let mut delta_edges: i64 = 0;
     let mut delta_boundary: i64 = 0;
     let mut new_edges: u64 = 0;
-    for &(k, delta) in &edge_deltas {
+    for &(k, delta) in &plan.edge_deltas {
         let old_cnt = edge_counts.get(&k).copied().unwrap_or(0) as i64;
         let new_cnt = old_cnt + i64::from(delta);
         if old_cnt == 0 && new_cnt > 0 {
@@ -405,7 +785,7 @@ pub(super) fn evaluate_collapse(
     if u64::MAX - m.next_id < new_edges {
         return Err(Rejection::Validation);
     }
-    let delta_f = -(removed_faces.len() as i64);
+    let delta_f = -(plan.removed_faces.len() as i64);
     if (-1 - delta_edges + delta_f) != 0 || delta_boundary != 0 {
         return Err(Rejection::TopologyLink);
     }
@@ -416,8 +796,8 @@ pub(super) fn evaluate_collapse(
     }
     let pos_of = |v: VertexId| if v == a { c.position } else { m.vertices[&v] };
     let mut new_modified_tris = 0usize;
-    let mut tri_keys: Vec<[VertexId; 3]> = Vec::with_capacity(modified_faces.len() * 2);
-    for mf in &mut modified_faces {
+    local.tri_keys_scratch.clear();
+    for mf in &mut plan.modified_faces {
         if mf.len == 3 {
             let p = [
                 pos_of(mf.vertices[0]),
@@ -432,7 +812,7 @@ pub(super) fn evaluate_collapse(
             let verts = corners.map(|k| mf.vertices[k]);
             mf.new_tris[0] = LocalTri::new(verts, raw);
             mf.new_tris_len = 1;
-            tri_keys.push(sort3_vid(verts));
+            local.tri_keys_scratch.push(sort3_vid(verts));
             new_modified_tris += 1;
         } else {
             let p = [
@@ -451,56 +831,56 @@ pub(super) fn evaluate_collapse(
                 }
                 let verts = t.map(|k| mf.vertices[k]);
                 mf.new_tris[idx] = LocalTri::new(verts, raw);
-                tri_keys.push(sort3_vid(verts));
+                local.tri_keys_scratch.push(sort3_vid(verts));
             }
             mf.new_tris_len = 2;
             new_modified_tris += 2;
         }
     }
-    tri_keys.sort_unstable();
-    if tri_keys.windows(2).any(|w| w[0] == w[1]) {
+    local.tri_keys_scratch.sort_unstable();
+    if local.tri_keys_scratch.windows(2).any(|w| w[0] == w[1]) {
         return Err(Rejection::Validation);
     }
 
-    let old_affected_tris: usize = affected_faces
+    let old_affected_tris: usize = plan
+        .affected_faces
         .iter()
         .map(|&fid| local.face_tri_count(fid))
         .sum();
     let new_triangle_count = local.triangle_count() - old_affected_tris + new_modified_tris;
 
     // Physical triangle directed-edge manifoldness & consistent orientation check.
-    let mut tri_edge_deltas: Vec<([VertexId; 2], i8, i8)> =
-        Vec::with_capacity((old_affected_tris + new_modified_tris) * 3);
-    for &fid in &affected_faces {
+    plan.tri_edge_deltas.clear();
+    for &fid in &plan.affected_faces {
         for &slot in local.face_slots_slice(fid) {
             let verts = local.tris[slot].vertices;
             for k in 0..3 {
                 let u = verts[k];
                 let v = verts[(k + 1) % 3];
                 if u < v {
-                    tri_edge_deltas.push(([u, v], -1, 0));
+                    plan.tri_edge_deltas.push(([u, v], -1, 0));
                 } else {
-                    tri_edge_deltas.push(([v, u], 0, -1));
+                    plan.tri_edge_deltas.push(([v, u], 0, -1));
                 }
             }
         }
     }
-    for mf in &modified_faces {
+    for mf in &plan.modified_faces {
         for t in &mf.new_tris[..mf.new_tris_len as usize] {
             let verts = t.vertices;
             for k in 0..3 {
                 let u = verts[k];
                 let v = verts[(k + 1) % 3];
                 if u < v {
-                    tri_edge_deltas.push(([u, v], 1, 0));
+                    plan.tri_edge_deltas.push(([u, v], 1, 0));
                 } else {
-                    tri_edge_deltas.push(([v, u], 0, 1));
+                    plan.tri_edge_deltas.push(([v, u], 0, 1));
                 }
             }
         }
     }
-    coalesce_tri_edge_deltas(&mut tri_edge_deltas);
-    for &(k, d_asc, d_desc) in &tri_edge_deltas {
+    coalesce_tri_edge_deltas(&mut plan.tri_edge_deltas);
+    for &(k, d_asc, d_desc) in &plan.tri_edge_deltas {
         let cur = local.tri_edges.get(&k).copied().unwrap_or_default();
         let n_asc = i16::from(cur.asc) + i16::from(d_asc);
         let n_desc = i16::from(cur.desc) + i16::from(d_desc);
@@ -510,41 +890,42 @@ pub(super) fn evaluate_collapse(
     }
 
     // Connected vertex fan check on all affected vertices (matches mesh_core::validate_mesh_with).
-    let mut dirty_verts = Vec::with_capacity(affected_faces.len() * 3);
-    dirty_verts.push(a);
-    for &fid in &affected_faces {
-        for &v in &m.faces[&fid].vertices {
+    local.dirty_verts_scratch.clear();
+    local.dirty_verts_scratch.push(a);
+    for &(verts, vlen) in &local.affected_verts_scratch {
+        for &v in &verts[..vlen as usize] {
             if v != b {
-                dirty_verts.push(v);
+                local.dirty_verts_scratch.push(v);
             }
         }
     }
-    dirty_verts.sort_unstable();
-    dirty_verts.dedup();
-    let mut fan_pairs: Vec<[VertexId; 2]> = Vec::with_capacity(16);
-    for &v in &dirty_verts {
-        fan_pairs.clear();
+    local.dirty_verts_scratch.sort_unstable();
+    local.dirty_verts_scratch.dedup();
+    for idx in 0..local.dirty_verts_scratch.len() {
+        let v = local.dirty_verts_scratch[idx];
+        local.fan_pairs_scratch.clear();
         if v != a {
             for &fid in &incident[&v] {
-                if affected_faces.binary_search(&fid).is_ok() {
+                if plan.affected_faces.binary_search(&fid).is_ok() {
                     continue;
                 }
-                for &slot in local.face_slots_slice(fid) {
+                let ts = *local.face_slots.get(fid).unwrap();
+                for &slot in &ts.slots[..ts.len as usize] {
                     let tv = local.tris[slot].vertices;
                     if let Some(pair) = other_two_vertices(tv, v) {
-                        fan_pairs.push(pair);
+                        local.fan_pairs_scratch.push(pair);
                     }
                 }
             }
         }
-        for mf in &modified_faces {
+        for mf in &plan.modified_faces {
             for t in &mf.new_tris[..mf.new_tris_len as usize] {
                 if let Some(pair) = other_two_vertices(t.vertices, v) {
-                    fan_pairs.push(pair);
+                    local.fan_pairs_scratch.push(pair);
                 }
             }
         }
-        if !fan_is_connected(&fan_pairs) {
+        if !fan_is_connected(&local.fan_pairs_scratch) {
             return Err(Rejection::Validation);
         }
     }
@@ -558,7 +939,7 @@ pub(super) fn evaluate_collapse(
         f32::NEG_INFINITY,
         f32::NEG_INFINITY,
     ];
-    for mf in &modified_faces {
+    for mf in &plan.modified_faces {
         for t in &mf.new_tris[..mf.new_tris_len as usize] {
             ring_box[0] = ring_box[0].min(t.bounds[0]);
             ring_box[1] = ring_box[1].min(t.bounds[1]);
@@ -570,8 +951,8 @@ pub(super) fn evaluate_collapse(
     }
 
     let stamp = local.next_mark_gen();
-    for &fid in &affected_faces {
-        let ts = local.face_slots[&fid];
+    for &fid in &plan.affected_faces {
+        let ts = *local.face_slots.get(fid).unwrap();
         for &slot in &ts.slots[..ts.len as usize] {
             local.marks[slot] = stamp;
         }
@@ -579,21 +960,68 @@ pub(super) fn evaluate_collapse(
 
     local.overlap_scratch.clear();
     let [r_lx, r_ly, r_lz, r_hx, r_hy, r_hz] = ring_box;
-    for (slot, b) in local.bounds.iter().enumerate() {
-        if b[0] <= r_hx
-            && r_lx <= b[3]
-            && b[1] <= r_hy
-            && r_ly <= b[4]
-            && b[2] <= r_hz
-            && r_lz <= b[5]
-            && local.marks[slot] != stamp
-        {
-            local.overlap_scratch.push(slot);
+    if let Some(grid) = &local.grid {
+        let q = grid.query_range(ring_box);
+        let [nx, ny, _] = grid.dims;
+        for iz in usize::from(q[2])..=usize::from(q[5]) {
+            let z_off = iz * ny;
+            for iy in usize::from(q[1])..=usize::from(q[4]) {
+                let row_off = (z_off + iy) * nx;
+                for ix in usize::from(q[0])..=usize::from(q[3]) {
+                    for &slot_u32 in &grid.cells[row_off + ix] {
+                        let slot = slot_u32 as usize;
+                        if local.marks[slot] == stamp {
+                            continue;
+                        }
+                        local.marks[slot] = stamp;
+                        let b = &local.bounds[slot];
+                        if b[0] <= r_hx
+                            && r_lx <= b[3]
+                            && b[1] <= r_hy
+                            && r_ly <= b[4]
+                            && b[2] <= r_hz
+                            && r_lz <= b[5]
+                        {
+                            local.overlap_scratch.push(slot);
+                        }
+                    }
+                }
+            }
+        }
+        for &slot_u32 in &grid.overflow {
+            let slot = slot_u32 as usize;
+            if local.marks[slot] == stamp {
+                continue;
+            }
+            local.marks[slot] = stamp;
+            let b = &local.bounds[slot];
+            if b[0] <= r_hx
+                && r_lx <= b[3]
+                && b[1] <= r_hy
+                && r_ly <= b[4]
+                && b[2] <= r_hz
+                && r_lz <= b[5]
+            {
+                local.overlap_scratch.push(slot);
+            }
+        }
+    } else {
+        for (slot, b) in local.bounds.iter().enumerate() {
+            if b[0] <= r_hx
+                && r_lx <= b[3]
+                && b[1] <= r_hy
+                && r_ly <= b[4]
+                && b[2] <= r_hz
+                && r_lz <= b[5]
+                && local.marks[slot] != stamp
+            {
+                local.overlap_scratch.push(slot);
+            }
         }
     }
 
     // Check M x M pairs.
-    for (i, mf_a) in modified_faces.iter().enumerate() {
+    for (i, mf_a) in plan.modified_faces.iter().enumerate() {
         let tris_a = &mf_a.new_tris[..mf_a.new_tris_len as usize];
         if tris_a.len() == 2
             && bounds_overlap(tris_a[0].bounds, tris_a[1].bounds)
@@ -601,7 +1029,7 @@ pub(super) fn evaluate_collapse(
         {
             return Err(Rejection::ContactIntersection);
         }
-        for mf_b in &modified_faces[i + 1..] {
+        for mf_b in &plan.modified_faces[i + 1..] {
             let tris_b = &mf_b.new_tris[..mf_b.new_tris_len as usize];
             for ta in tris_a {
                 for tb in tris_b {
@@ -614,7 +1042,7 @@ pub(super) fn evaluate_collapse(
     }
 
     // Check M x U_overlapping pairs.
-    for mf in &modified_faces {
+    for mf in &plan.modified_faces {
         for ta in &mf.new_tris[..mf.new_tris_len as usize] {
             let ba = ta.bounds;
             for &slot in &local.overlap_scratch {
@@ -627,7 +1055,7 @@ pub(super) fn evaluate_collapse(
     }
 
     // 7. Orientation preservation check on surviving modified faces.
-    for mf in &modified_faces {
+    for mf in &plan.modified_faces {
         let old_slots = local.face_slots_slice(mf.face);
         for nt in &mf.new_tris[..mf.new_tris_len as usize] {
             for &oslot in old_slots {
@@ -638,17 +1066,11 @@ pub(super) fn evaluate_collapse(
         }
     }
 
-    Ok(CollapsePlan {
-        ends: c.ends,
-        position: c.position,
-        value,
-        affected_faces,
-        removed_faces,
-        modified_faces,
-        edge_deltas,
-        tri_edge_deltas,
-        new_triangle_count,
-    })
+    plan.ends = c.ends;
+    plan.position = c.position;
+    plan.value = value;
+    plan.new_triangle_count = new_triangle_count;
+    Ok(())
 }
 
 /// Apply a validated `CollapsePlan` to a `PolyMesh` in place in O(deg), producing
@@ -656,8 +1078,8 @@ pub(super) fn evaluate_collapse(
 pub(super) fn apply_plan_to_mesh(
     m: &mut PolyMesh,
     plan: &CollapsePlan,
-    edge_counts: &mut BTreeMap<[VertexId; 2], usize>,
-    edge_key_to_id: &mut BTreeMap<[VertexId; 2], EdgeId>,
+    edge_counts: &mut FastHashMap<[VertexId; 2], usize>,
+    edge_key_to_id: &mut FastHashMap<[VertexId; 2], EdgeId>,
     removed_edge_ids: &mut Vec<EdgeId>,
     created_edge_ids: &mut Vec<EdgeId>,
 ) -> Result<(), ModelError> {
@@ -674,7 +1096,10 @@ pub(super) fn apply_plan_to_mesh(
     for mf in &plan.modified_faces {
         let len = mf.len as usize;
         let f = m.faces.get_mut(&mf.face).unwrap();
-        let old_uv0 = f.corner_uvs.clone();
+        let mut old_uv0 = [[0.0f32; 2]; 4];
+        for (k, &uv) in f.corner_uvs.iter().enumerate() {
+            old_uv0[k] = uv;
+        }
         f.vertices.clear();
         f.vertices.extend_from_slice(&mf.vertices[..len]);
         f.corner_uvs.clear();
@@ -688,7 +1113,10 @@ pub(super) fn apply_plan_to_mesh(
         f.quad_diagonal = mf.quad_diagonal;
 
         if let Some(values) = m.game_attributes.uv1.get_mut(&mf.face) {
-            let old = values.clone();
+            let mut old = [[0.0f32; 2]; 4];
+            for (k, &v) in values.iter().enumerate() {
+                old[k] = v;
+            }
             values.clear();
             for k in 0..len {
                 values.push(if mf.vertices[k] == a {
@@ -699,7 +1127,10 @@ pub(super) fn apply_plan_to_mesh(
             }
         }
         if let Some(values) = m.game_attributes.colors.get_mut(&mf.face) {
-            let old = values.clone();
+            let mut old = [[0.0f32; 4]; 4];
+            for (k, &v) in values.iter().enumerate() {
+                old[k] = v;
+            }
             values.clear();
             for k in 0..len {
                 values.push(if mf.vertices[k] == a {
@@ -749,8 +1180,8 @@ pub(super) fn apply_plan_to_mesh(
 pub(super) fn build_next_mesh(
     m: &PolyMesh,
     plan: &CollapsePlan,
-    edge_counts: &BTreeMap<[VertexId; 2], usize>,
-    edge_key_to_id: &BTreeMap<[VertexId; 2], EdgeId>,
+    edge_counts: &FastHashMap<[VertexId; 2], usize>,
+    edge_key_to_id: &FastHashMap<[VertexId; 2], EdgeId>,
 ) -> Result<PolyMesh, ModelError> {
     let mut next = m.clone();
     let [a, b] = plan.ends;
@@ -902,8 +1333,8 @@ fn fan_is_connected(pairs: &[[VertexId; 2]]) -> bool {
     seen == n
 }
 
-fn merge_sorted_faces(a: &[FaceId], b: &[FaceId]) -> Vec<FaceId> {
-    let mut out = Vec::with_capacity(a.len() + b.len());
+fn merge_sorted_faces_into(a: &[FaceId], b: &[FaceId], out: &mut Vec<FaceId>) {
+    out.clear();
     let (mut i, mut j) = (0, 0);
     while i < a.len() && j < b.len() {
         match a[i].cmp(&b[j]) {
@@ -924,7 +1355,6 @@ fn merge_sorted_faces(a: &[FaceId], b: &[FaceId]) -> Vec<FaceId> {
     }
     out.extend_from_slice(&a[i..]);
     out.extend_from_slice(&b[j..]);
-    out
 }
 
 fn coalesce_edge_deltas(deltas: &mut Vec<([VertexId; 2], i32)>) {
@@ -977,55 +1407,56 @@ fn corner_is_finite(c: Corner) -> bool {
 
 /// Full simplicial link condition on physical triangles, restricted to faces incident to `a` or `b`.
 fn check_link_local(
-    local: &LocalSurface,
+    local: &mut LocalSurface,
     affected_faces: &[FaceId],
     a: VertexId,
     b: VertexId,
 ) -> bool {
-    let mut av: Vec<VertexId> = Vec::with_capacity(16);
-    let mut bv: Vec<VertexId> = Vec::with_capacity(16);
-    let mut ae: Vec<[VertexId; 2]> = Vec::with_capacity(16);
-    let mut be: Vec<[VertexId; 2]> = Vec::with_capacity(16);
-    let mut opposite: Vec<VertexId> = Vec::with_capacity(4);
+    local.link_av.clear();
+    local.link_bv.clear();
+    local.link_ae.clear();
+    local.link_be.clear();
+    local.link_opposite.clear();
     for &fid in affected_faces {
-        for &slot in local.face_slots_slice(fid) {
+        let ts = *local.face_slots.get(fid).unwrap();
+        for &slot in &ts.slots[..ts.len as usize] {
             let vertices = local.tris[slot].vertices;
             let has_a = vertices.contains(&a);
             let has_b = vertices.contains(&b);
             if has_a && let Some([o0, o1]) = other_two_vertices(vertices, a) {
-                av.push(o0);
-                av.push(o1);
-                ae.push(key([o0, o1]));
+                local.link_av.push(o0);
+                local.link_av.push(o1);
+                local.link_ae.push(key([o0, o1]));
             }
             if has_b && let Some([o0, o1]) = other_two_vertices(vertices, b) {
-                bv.push(o0);
-                bv.push(o1);
-                be.push(key([o0, o1]));
+                local.link_bv.push(o0);
+                local.link_bv.push(o1);
+                local.link_be.push(key([o0, o1]));
             }
             if has_a && has_b {
                 for v in vertices {
                     if v != a && v != b {
-                        opposite.push(v);
+                        local.link_opposite.push(v);
                     }
                 }
             }
         }
     }
-    av.sort_unstable();
-    av.dedup();
-    bv.sort_unstable();
-    bv.dedup();
-    ae.sort_unstable();
-    ae.dedup();
-    be.sort_unstable();
-    be.dedup();
-    opposite.sort_unstable();
-    opposite.dedup();
+    local.link_av.sort_unstable();
+    local.link_av.dedup();
+    local.link_bv.sort_unstable();
+    local.link_bv.dedup();
+    local.link_ae.sort_unstable();
+    local.link_ae.dedup();
+    local.link_be.sort_unstable();
+    local.link_be.dedup();
+    local.link_opposite.sort_unstable();
+    local.link_opposite.dedup();
 
     // Check `ae ∩ be == ∅`.
     let (mut i, mut j) = (0, 0);
-    while i < ae.len() && j < be.len() {
-        match ae[i].cmp(&be[j]) {
+    while i < local.link_ae.len() && j < local.link_be.len() {
+        match local.link_ae[i].cmp(&local.link_be[j]) {
             std::cmp::Ordering::Less => i += 1,
             std::cmp::Ordering::Greater => j += 1,
             std::cmp::Ordering::Equal => return false,
@@ -1034,12 +1465,12 @@ fn check_link_local(
 
     // Check `av ∩ bv == opposite`.
     let (mut i, mut j, mut k) = (0, 0, 0);
-    while i < av.len() && j < bv.len() {
-        match av[i].cmp(&bv[j]) {
+    while i < local.link_av.len() && j < local.link_bv.len() {
+        match local.link_av[i].cmp(&local.link_bv[j]) {
             std::cmp::Ordering::Less => i += 1,
             std::cmp::Ordering::Greater => j += 1,
             std::cmp::Ordering::Equal => {
-                if k >= opposite.len() || opposite[k] != av[i] {
+                if k >= local.link_opposite.len() || local.link_opposite[k] != local.link_av[i] {
                     return false;
                 }
                 i += 1;
@@ -1048,7 +1479,7 @@ fn check_link_local(
             }
         }
     }
-    k == opposite.len()
+    k == local.link_opposite.len()
 }
 
 /// Exact match of `validation::simple_triangle_corners`.

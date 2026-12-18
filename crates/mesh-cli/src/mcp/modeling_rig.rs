@@ -788,7 +788,7 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
+    let ctx = character_skin::DeformContext::new(mesh, rev, def)?;
 
     let clip_name = require_str(args, "name")?.trim().to_owned();
     if clip_name.is_empty() {
@@ -813,7 +813,6 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
     }
 
     let mut pose_keys = Vec::with_capacity(raw_keys.len());
-    let mut key_reports = Vec::with_capacity(raw_keys.len());
     let mut prev_time: Option<f32> = None;
 
     for (idx, item) in raw_keys.iter().enumerate() {
@@ -851,8 +850,14 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
         let deltas = parse_bone_deltas(key_obj.get("bones"), &key_ctx)?;
         let morph_weights = parse_morph_weights(def, key_obj.get("morph_weights"), &key_ctx)?;
         let pose = character_skin::pose_from_bone_deltas(def, &deltas, morph_weights)?;
-        let deformed = character_skin::deform(mesh, rev, def, &pose)?;
-        let report = &deformed.report;
+        pose_keys.push(character_skin::PoseKey { time, pose });
+    }
+
+    let pose_refs: Vec<&character_skin::Pose> = pose_keys.iter().map(|k| &k.pose).collect();
+    let reports = ctx.validate_poses_parallel(def, &pose_refs)?;
+    let mut key_reports = Vec::with_capacity(pose_keys.len());
+    for (idx, (key, report)) in pose_keys.iter().zip(&reports).enumerate() {
+        let time = key.time;
         if !report.geometry_valid {
             return Err(format!(
                 "clip {clip_name:?} key[{idx}] at time {time} failed geometry validation: collapsed_triangles={}, reversed_triangles={}, undefined_orientation_triangles={}, intersections={}, intersection_check_error={:?}",
@@ -876,7 +881,6 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
             "posed_signed_volume": report.posed_signed_volume,
             "intersections": report.intersections.len(),
         }));
-        pose_keys.push(character_skin::PoseKey { time, pose });
     }
 
     let key_count = pose_keys.len();
@@ -891,7 +895,7 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
     } else {
         updated.clips.push(clip);
     }
-    character_skin::validate(mesh, rev, &updated)?;
+    ctx.validate_definition(&updated)?;
     let clip_count = updated.clips.len();
     session.character_skin = Some(updated);
 
@@ -913,7 +917,7 @@ fn call_add_procedural_clip(
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
+    let ctx = character_skin::DeformContext::new(mesh, rev, def)?;
 
     let anim_preset_str = require_str(args, "anim_preset")?;
     let preset = parse_anim_preset(anim_preset_str)?;
@@ -971,9 +975,9 @@ fn call_add_procedural_clip(
         amplitude,
         requested_name.as_deref(),
     )?;
-    for (idx, key) in clip.keys.iter().enumerate() {
-        let deformed = character_skin::deform(mesh, rev, def, &key.pose)?;
-        let report = &deformed.report;
+    let pose_refs: Vec<&character_skin::Pose> = clip.keys.iter().map(|k| &k.pose).collect();
+    let reports = ctx.validate_poses_parallel(def, &pose_refs)?;
+    for (idx, (key, report)) in clip.keys.iter().zip(&reports).enumerate() {
         if !report.geometry_valid {
             return Err(format!(
                 "procedural clip {:?} key[{idx}] at time {} failed geometry validation: collapsed_triangles={}, reversed_triangles={}, undefined_orientation_triangles={}, intersections={}, intersection_check_error={:?}",
@@ -999,7 +1003,7 @@ fn call_add_procedural_clip(
     } else {
         updated.clips.push(clip);
     }
-    character_skin::validate(mesh, rev, &updated)?;
+    ctx.validate_definition(&updated)?;
     let clip_count = updated.clips.len();
     let clips: Vec<String> = updated.clips.iter().map(|c| c.name.clone()).collect();
     session.character_skin = Some(updated);
@@ -1022,7 +1026,7 @@ fn call_add_morph_target(session: &mut Session, args: &Map<String, Value>) -> Re
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
+    let ctx = character_skin::DeformContext::new(mesh, rev, def)?;
 
     let morph_name = require_str(args, "morph_name")?.trim().to_owned();
     if morph_name.is_empty() {
@@ -1081,7 +1085,7 @@ fn call_add_morph_target(session: &mut Session, args: &Map<String, Value>) -> Re
 
     let delta_count = target.deltas.len();
     let mut updated = def.clone();
-    let report = character_skin::add_or_replace_morph_target(mesh, rev, &mut updated, target)?;
+    let report = ctx.add_or_replace_morph_target(&mut updated, target)?;
     let morph_target_count = updated.morph_targets.len();
     let morph_targets: Vec<String> = updated
         .morph_targets
@@ -1107,7 +1111,7 @@ fn call_test_pose(session: &Session, args: &Map<String, Value>) -> Result<ToolSu
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
+    let ctx = character_skin::DeformContext::new(mesh, rev, def)?;
 
     let clip_name = optional_str(args, "clip_name")?;
     let has_bones = args.get("bones").is_some_and(|v| !v.is_null());
@@ -1119,21 +1123,31 @@ fn call_test_pose(session: &Session, args: &Map<String, Value>) -> Result<ToolSu
         );
     }
 
-    let deformed = if let Some(name) = clip_name {
+    let report = if let Some(name) = clip_name {
         let time_f64 = optional_f64(args, "time")?.unwrap_or(0.0);
         let time = time_f64 as f32;
         if !time.is_finite() {
             return Err("rig_and_skin(action='test_pose') 'time' exceeds finite f32 range".into());
         }
-        character_skin::sample_clip(mesh, rev, def, name, time)?
+        let clip = def
+            .clips
+            .iter()
+            .find(|c| c.name == name)
+            .ok_or("unknown character clip")?;
+        let key = clip
+            .keys
+            .iter()
+            .rev()
+            .find(|k| k.time <= time)
+            .unwrap_or(&clip.keys[0]);
+        ctx.deform_pose_report(def, &key.pose)?
     } else {
         let deltas = parse_bone_deltas(args.get("bones"), "test_pose")?;
         let morph_weights = parse_morph_weights(def, args.get("morph_weights"), "test_pose")?;
         let pose = character_skin::pose_from_bone_deltas(def, &deltas, morph_weights)?;
-        character_skin::deform(mesh, rev, def, &pose)?
+        ctx.deform_pose_report(def, &pose)?
     };
 
-    let report = deformed.report;
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
         "action": "test_pose",
