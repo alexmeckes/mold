@@ -70,6 +70,7 @@ pub(crate) enum ShadingMode {
     Clay,
     Normals,
     Material,
+    VertexColor,
 }
 
 impl ShadingMode {
@@ -78,8 +79,9 @@ impl ShadingMode {
             "clay" => Ok(Self::Clay),
             "normals" => Ok(Self::Normals),
             "material" => Ok(Self::Material),
+            "vcolor" => Ok(Self::VertexColor),
             _ => Err(format!(
-                "unknown render_preview shading {name:?}; expected one of clay, normals, material"
+                "unknown render_preview shading {name:?}; expected one of clay, normals, material, vcolor"
             )
             .into()),
         }
@@ -90,6 +92,7 @@ impl ShadingMode {
             Self::Clay => "clay",
             Self::Normals => "normals",
             Self::Material => "material",
+            Self::VertexColor => "vcolor",
         }
     }
 }
@@ -101,6 +104,8 @@ pub(crate) struct RoleLabel {
 }
 
 static EMPTY_MATERIALS: BTreeMap<u32, ViewMaterial> = BTreeMap::new();
+static EMPTY_PBR_MATERIALS: BTreeMap<u32, mesh_model::game::export::Material> = BTreeMap::new();
+static EMPTY_EMBEDDED_TEXTURES: BTreeMap<String, Vec<u8>> = BTreeMap::new();
 
 pub(crate) struct RenderOptions<'a> {
     pub view: CameraView,
@@ -110,6 +115,8 @@ pub(crate) struct RenderOptions<'a> {
     pub labels: bool,
     pub shading: ShadingMode,
     pub materials: &'a BTreeMap<u32, ViewMaterial>,
+    pub pbr_materials: &'a BTreeMap<u32, mesh_model::game::export::Material>,
+    pub embedded_textures: &'a BTreeMap<String, Vec<u8>>,
     pub role_labels: &'a [RoleLabel],
     pub aa: bool,
     pub ao: bool,
@@ -127,6 +134,8 @@ impl Default for RenderOptions<'_> {
             labels: false,
             shading: ShadingMode::Clay,
             materials: &EMPTY_MATERIALS,
+            pbr_materials: &EMPTY_PBR_MATERIALS,
+            embedded_textures: &EMPTY_EMBEDDED_TEXTURES,
             role_labels: &[],
             aa: true,
             ao: true,
@@ -388,6 +397,7 @@ fn material_color(material_id: u32, overrides: &BTreeMap<u32, ViewMaterial>) -> 
 }
 
 static SRGB_LUT: std::sync::OnceLock<[u8; 16385]> = std::sync::OnceLock::new();
+static SRGB_TO_LINEAR_LUT: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
 
 #[inline]
 fn srgb_lut() -> &'static [u8; 16385] {
@@ -407,6 +417,22 @@ fn srgb_lut() -> &'static [u8; 16385] {
 }
 
 #[inline]
+fn srgb_to_linear_lut() -> &'static [f32; 256] {
+    SRGB_TO_LINEAR_LUT.get_or_init(|| {
+        let mut lut = [0.0f32; 256];
+        for (i, slot) in lut.iter_mut().enumerate() {
+            let s = i as f32 * (1.0 / 255.0);
+            *slot = if s <= 0.04045 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            };
+        }
+        lut
+    })
+}
+
+#[inline]
 fn linear_to_srgb_u8_lut(v: f32, lut: &[u8; 16385]) -> u8 {
     let c = v.clamp(0.0, 1.0);
     if c <= 0.0031308 {
@@ -415,6 +441,381 @@ fn linear_to_srgb_u8_lut(v: f32, lut: &[u8; 16385]) -> u8 {
         let idx = (c * 16384.0).round() as usize;
         lut[idx]
     }
+}
+
+#[inline]
+fn linear_rgb_to_srgb_rgba(c: [f32; 3], lut: &[u8; 16385]) -> [u8; 4] {
+    [
+        linear_to_srgb_u8_lut(c[0], lut),
+        linear_to_srgb_u8_lut(c[1], lut),
+        linear_to_srgb_u8_lut(c[2], lut),
+        255,
+    ]
+}
+
+const MAX_TEXTURE_DIM: u32 = 4096;
+const MAX_TEXTURE_PIXELS: u64 = 16 * 1024 * 1024;
+const MAX_TEXTURE_DECODED_BYTES: usize = 64 * 1024 * 1024;
+const FALLBACK_VERTEX_COLOR: [f32; 4] = [0.45, 0.45, 0.45, 1.0];
+
+struct DecodedPng {
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
+}
+
+fn decode_embedded_png(bytes: &[u8]) -> Option<DecodedPng> {
+    let mut decoder = png::Decoder::new_with_limits(
+        std::io::Cursor::new(bytes),
+        png::Limits {
+            bytes: MAX_TEXTURE_DECODED_BYTES,
+        },
+    );
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().ok()?;
+    let info = reader.info();
+    let width = info.width;
+    let height = info.height;
+    let pixels_u64 = u64::from(width) * u64::from(height);
+    if width == 0
+        || height == 0
+        || width > MAX_TEXTURE_DIM
+        || height > MAX_TEXTURE_DIM
+        || pixels_u64 > MAX_TEXTURE_PIXELS
+    {
+        return None;
+    }
+    let out_size = reader
+        .output_buffer_size()
+        .filter(|&n| n <= MAX_TEXTURE_DECODED_BYTES)?;
+    let mut raw = vec![0u8; out_size];
+    let frame = reader.next_frame(&mut raw).ok()?;
+    if frame.bit_depth != png::BitDepth::Eight {
+        return None;
+    }
+    let data = &raw[..frame.buffer_size()];
+    let pixels = (width as usize).checked_mul(height as usize)?;
+    let rgba = match frame.color_type {
+        png::ColorType::Rgba => {
+            if data.len() != pixels * 4 {
+                return None;
+            }
+            data.to_vec()
+        }
+        png::ColorType::Rgb => {
+            if data.len() != pixels * 3 {
+                return None;
+            }
+            let mut out = Vec::with_capacity(pixels * 4);
+            for chunk in data.as_chunks::<3>().0 {
+                out.extend_from_slice(&[chunk[0], chunk[1], chunk[2], 255]);
+            }
+            out
+        }
+        png::ColorType::Grayscale => {
+            if data.len() != pixels {
+                return None;
+            }
+            let mut out = Vec::with_capacity(pixels * 4);
+            for &g in data {
+                out.extend_from_slice(&[g, g, g, 255]);
+            }
+            out
+        }
+        png::ColorType::GrayscaleAlpha => {
+            if data.len() != pixels * 2 {
+                return None;
+            }
+            let mut out = Vec::with_capacity(pixels * 4);
+            for chunk in data.as_chunks::<2>().0 {
+                out.extend_from_slice(&[chunk[0], chunk[0], chunk[0], chunk[1]]);
+            }
+            out
+        }
+        png::ColorType::Indexed => return None,
+    };
+    Some(DecodedPng {
+        width,
+        height,
+        rgba,
+    })
+}
+
+fn decode_referenced_textures(
+    pbr_materials: &BTreeMap<u32, mesh_model::game::export::Material>,
+    embedded_textures: &BTreeMap<String, Vec<u8>>,
+) -> BTreeMap<String, DecodedPng> {
+    if pbr_materials.is_empty() || embedded_textures.is_empty() {
+        return BTreeMap::new();
+    }
+    let mut uris = BTreeSet::<&str>::new();
+    for mat in pbr_materials.values() {
+        for tex_ref in [
+            &mat.base_color_texture,
+            &mat.metallic_roughness_texture,
+            &mat.normal_texture,
+            &mat.occlusion_texture,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            uris.insert(tex_ref.uri.as_str());
+        }
+    }
+    let mut decoded = BTreeMap::new();
+    for uri in uris {
+        if let Some(bytes) = embedded_textures.get(uri)
+            && let Some(img) = decode_embedded_png(bytes)
+        {
+            decoded.insert(uri.to_owned(), img);
+        }
+    }
+    decoded
+}
+
+struct PreparedPbrMaterial<'a> {
+    base_color: [f32; 4],
+    metallic: f32,
+    roughness: f32,
+    double_sided: bool,
+    alpha_mask: bool,
+    alpha_cutoff: f32,
+    normal_scale: f32,
+    occlusion_strength: f32,
+    emissive_factor: [f32; 3],
+    base_color_tex: Option<&'a DecodedPng>,
+    mr_tex: Option<&'a DecodedPng>,
+    normal_tex: Option<&'a DecodedPng>,
+    occlusion_tex: Option<&'a DecodedPng>,
+}
+
+struct PreparedPbrTable<'a> {
+    slot_to_idx: BTreeMap<u32, usize>,
+    materials: Vec<PreparedPbrMaterial<'a>>,
+}
+
+impl<'a> PreparedPbrTable<'a> {
+    fn empty() -> Self {
+        Self {
+            slot_to_idx: BTreeMap::new(),
+            materials: Vec::new(),
+        }
+    }
+
+    fn build(
+        pbr_materials: &BTreeMap<u32, mesh_model::game::export::Material>,
+        decoded_textures: &'a BTreeMap<String, DecodedPng>,
+    ) -> Self {
+        if pbr_materials.is_empty() {
+            return Self::empty();
+        }
+        let mut slot_to_idx = BTreeMap::new();
+        let mut materials = Vec::with_capacity(pbr_materials.len());
+        for (&slot, mat) in pbr_materials {
+            let lookup = |tex_ref: &Option<mesh_model::game::export::TextureReference>| {
+                tex_ref.as_ref().and_then(|r| decoded_textures.get(&r.uri))
+            };
+            let idx = materials.len();
+            slot_to_idx.insert(slot, idx);
+            materials.push(PreparedPbrMaterial {
+                base_color: mat.base_color,
+                metallic: mat.metallic,
+                roughness: mat.roughness,
+                double_sided: mat.double_sided,
+                alpha_mask: mat.alpha_mode == Some(mesh_model::game::export::AlphaMode::Mask),
+                alpha_cutoff: mat.alpha_cutoff,
+                normal_scale: mat.normal_scale.unwrap_or(1.0),
+                occlusion_strength: mat.occlusion_strength.unwrap_or(1.0),
+                emissive_factor: mat.emissive_factor,
+                base_color_tex: lookup(&mat.base_color_texture),
+                mr_tex: lookup(&mat.metallic_roughness_texture),
+                normal_tex: lookup(&mat.normal_texture),
+                occlusion_tex: lookup(&mat.occlusion_texture),
+            });
+        }
+        Self {
+            slot_to_idx,
+            materials,
+        }
+    }
+
+    #[inline]
+    fn idx_for_slot(&self, slot: u32) -> Option<usize> {
+        self.slot_to_idx.get(&slot).copied()
+    }
+}
+
+#[inline]
+fn sample_bilinear_impl<const SRGB: bool>(
+    tex: &DecodedPng,
+    u: f32,
+    v: f32,
+    srgb_to_lin: &[f32; 256],
+) -> [f32; 4] {
+    let w = tex.width as usize;
+    let h = tex.height as usize;
+    if w == 0 || h == 0 {
+        return [1.0, 1.0, 1.0, 1.0];
+    }
+    let uu = if u.is_finite() {
+        u.rem_euclid(1.0)
+    } else {
+        0.0
+    };
+    let vv = if v.is_finite() {
+        v.rem_euclid(1.0)
+    } else {
+        0.0
+    };
+    let fx = uu * (w as f32) - 0.5;
+    let fy = vv * (h as f32) - 0.5;
+    let ix0 = fx.floor() as i32;
+    let iy0 = fy.floor() as i32;
+    let tx = fx - ix0 as f32;
+    let ty = fy - iy0 as f32;
+    let x0 = ix0.rem_euclid(w as i32) as usize;
+    let y0 = iy0.rem_euclid(h as i32) as usize;
+    let x1 = if x0 + 1 < w { x0 + 1 } else { 0 };
+    let y1 = if y0 + 1 < h { y0 + 1 } else { 0 };
+
+    let i00 = (y0 * w + x0) * 4;
+    let i10 = (y0 * w + x1) * 4;
+    let i01 = (y1 * w + x0) * 4;
+    let i11 = (y1 * w + x1) * 4;
+
+    let w00 = (1.0 - tx) * (1.0 - ty);
+    let w10 = tx * (1.0 - ty);
+    let w01 = (1.0 - tx) * ty;
+    let w11 = tx * ty;
+    let rgba = &tex.rgba;
+    const INV255: f32 = 1.0 / 255.0;
+
+    if SRGB {
+        let r = w00 * srgb_to_lin[rgba[i00] as usize]
+            + w10 * srgb_to_lin[rgba[i10] as usize]
+            + w01 * srgb_to_lin[rgba[i01] as usize]
+            + w11 * srgb_to_lin[rgba[i11] as usize];
+        let g = w00 * srgb_to_lin[rgba[i00 + 1] as usize]
+            + w10 * srgb_to_lin[rgba[i10 + 1] as usize]
+            + w01 * srgb_to_lin[rgba[i01 + 1] as usize]
+            + w11 * srgb_to_lin[rgba[i11 + 1] as usize];
+        let b = w00 * srgb_to_lin[rgba[i00 + 2] as usize]
+            + w10 * srgb_to_lin[rgba[i10 + 2] as usize]
+            + w01 * srgb_to_lin[rgba[i01 + 2] as usize]
+            + w11 * srgb_to_lin[rgba[i11 + 2] as usize];
+        let a = (w00 * f32::from(rgba[i00 + 3])
+            + w10 * f32::from(rgba[i10 + 3])
+            + w01 * f32::from(rgba[i01 + 3])
+            + w11 * f32::from(rgba[i11 + 3]))
+            * INV255;
+        [r, g, b, a]
+    } else {
+        let r = (w00 * f32::from(rgba[i00])
+            + w10 * f32::from(rgba[i10])
+            + w01 * f32::from(rgba[i01])
+            + w11 * f32::from(rgba[i11]))
+            * INV255;
+        let g = (w00 * f32::from(rgba[i00 + 1])
+            + w10 * f32::from(rgba[i10 + 1])
+            + w01 * f32::from(rgba[i01 + 1])
+            + w11 * f32::from(rgba[i11 + 1]))
+            * INV255;
+        let b = (w00 * f32::from(rgba[i00 + 2])
+            + w10 * f32::from(rgba[i10 + 2])
+            + w01 * f32::from(rgba[i01 + 2])
+            + w11 * f32::from(rgba[i11 + 2]))
+            * INV255;
+        let a = (w00 * f32::from(rgba[i00 + 3])
+            + w10 * f32::from(rgba[i10 + 3])
+            + w01 * f32::from(rgba[i01 + 3])
+            + w11 * f32::from(rgba[i11 + 3]))
+            * INV255;
+        [r, g, b, a]
+    }
+}
+
+#[inline]
+fn sample_bilinear(tex: &DecodedPng, u: f32, v: f32) -> [f32; 4] {
+    sample_bilinear_impl::<false>(tex, u, v, srgb_to_linear_lut())
+}
+
+#[inline]
+fn sample_bilinear_srgb(tex: &DecodedPng, u: f32, v: f32, srgb_to_lin: &[f32; 256]) -> [f32; 4] {
+    sample_bilinear_impl::<true>(tex, u, v, srgb_to_lin)
+}
+
+fn compute_triangle_tbn(
+    p0: [f32; 3],
+    p1: [f32; 3],
+    p2: [f32; 3],
+    uv0: [f32; 2],
+    uv1: [f32; 2],
+    uv2: [f32; 2],
+    n_ref: [f32; 3],
+) -> ([f32; 3], [f32; 3]) {
+    let e1 = sub(p1, p0);
+    let e2 = sub(p2, p0);
+    let du1 = uv1[0] - uv0[0];
+    let dv1 = uv1[1] - uv0[1];
+    let du2 = uv2[0] - uv0[0];
+    let dv2 = uv2[1] - uv0[1];
+    let n = normalize(n_ref);
+    let det = du1 * dv2 - dv1 * du2;
+    if det.abs() > 1e-12 && det.is_finite() {
+        let inv_det = 1.0 / det;
+        let dp_du = scale_v3(sub(scale_v3(e1, dv2), scale_v3(e2, dv1)), inv_det);
+        let dp_dv = scale_v3(sub(scale_v3(e2, du1), scale_v3(e1, du2)), inv_det);
+        let t_orth = sub(dp_du, scale_v3(n, dot(dp_du, n)));
+        if dot(t_orth, t_orth) > 1e-12 {
+            let t = normalize(t_orth);
+            let b_raw = cross(n, t);
+            let sign = if dot(b_raw, dp_dv) < 0.0 { -1.0 } else { 1.0 };
+            let b = normalize(scale_v3(b_raw, sign));
+            return (t, b);
+        }
+    }
+    let axis = if n[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let t = normalize(cross(axis, n));
+    let b = normalize(cross(n, t));
+    (t, b)
+}
+
+fn triangle_corner_colors(
+    mesh: &PolyMesh,
+    triangulation: &mesh_model::Triangulation,
+    tri_idx: usize,
+) -> Option<[[f32; 4]; 3]> {
+    if mesh.game_attributes.colors.is_empty() {
+        return None;
+    }
+    let face_id = triangulation.triangle_faces[tri_idx];
+    let face_colors = mesh.game_attributes.colors.get(&face_id)?;
+    let face = mesh.faces.get(&face_id)?;
+    if face_colors.len() != face.vertices.len() {
+        return None;
+    }
+    let tri = triangulation.mesh.triangles[tri_idx];
+    let tri_uvs = triangulation.mesh.corner_uvs[tri_idx];
+    let mut out = [[1.0f32; 4]; 3];
+    for k in 0..3 {
+        let vid = triangulation.vertex_ids[tri[k] as usize];
+        let uv = tri_uvs[k];
+        let corner_idx = face
+            .vertices
+            .iter()
+            .enumerate()
+            .find(|&(ci, &v)| v == vid && face.corner_uvs.get(ci) == Some(&uv))
+            .map(|(ci, _)| ci)
+            .or_else(|| face.vertices.iter().position(|&v| v == vid));
+        out[k] = corner_idx
+            .and_then(|ci| face_colors.get(ci).copied())
+            .unwrap_or([1.0; 4]);
+    }
+    Some(out)
 }
 
 #[inline]
@@ -1357,6 +1758,8 @@ impl ClipPlane {
 struct ClipVertex {
     pos: [f32; 3],
     normal: [f32; 3],
+    uv: [f32; 2],
+    color: [f32; 4],
 }
 
 #[inline]
@@ -1371,7 +1774,22 @@ fn lerp_clip_vertex(a: ClipVertex, b: ClipVertex, t: f32) -> ClipVertex {
         a.normal[1] + (b.normal[1] - a.normal[1]) * t,
         a.normal[2] + (b.normal[2] - a.normal[2]) * t,
     ]);
-    ClipVertex { pos, normal }
+    let uv = [
+        a.uv[0] + (b.uv[0] - a.uv[0]) * t,
+        a.uv[1] + (b.uv[1] - a.uv[1]) * t,
+    ];
+    let color = [
+        a.color[0] + (b.color[0] - a.color[0]) * t,
+        a.color[1] + (b.color[1] - a.color[1]) * t,
+        a.color[2] + (b.color[2] - a.color[2]) * t,
+        a.color[3] + (b.color[3] - a.color[3]) * t,
+    ];
+    ClipVertex {
+        pos,
+        normal,
+        uv,
+        color,
+    }
 }
 
 struct ClippedTriangles {
@@ -2353,6 +2771,190 @@ fn shade_surface_rgba(
     ]
 }
 
+#[allow(clippy::too_many_arguments)]
+#[inline]
+fn shade_pbr_pixel(
+    pbr_mat: &PreparedPbrMaterial<'_>,
+    n_interp: [f32; 3],
+    tangent: [f32; 3],
+    bitangent: [f32; 3],
+    view_dir: [f32; 3],
+    u: f32,
+    v: f32,
+    vcol: [f32; 4],
+    has_vertex_colors: bool,
+    has_section: bool,
+    key_dir: [f32; 3],
+    fill_dir: [f32; 3],
+    rim_dir: [f32; 3],
+    half_vec: [f32; 3],
+    basis_up: [f32; 3],
+    lut: &[u8; 16385],
+    srgb_to_lin: &[f32; 256],
+) -> Option<[u8; 4]> {
+    let tex_base = match pbr_mat.base_color_tex {
+        Some(tex) => sample_bilinear_srgb(tex, u, v, srgb_to_lin),
+        None => [1.0, 1.0, 1.0, 1.0],
+    };
+    if pbr_mat.alpha_mask && (tex_base[3] * pbr_mat.base_color[3]) < pbr_mat.alpha_cutoff {
+        return None;
+    }
+
+    let is_back = dot(n_interp, view_dir) < 0.0;
+    if is_back && has_section {
+        return Some(shade_surface_rgba(
+            n_interp,
+            view_dir,
+            CUTAWAY_INTERIOR_LINEAR,
+            ShadingMode::Material,
+            true,
+            key_dir,
+            fill_dir,
+            rim_dir,
+            half_vec,
+            basis_up,
+            lut,
+        ));
+    }
+
+    let mut albedo = [
+        pbr_mat.base_color[0] * tex_base[0],
+        pbr_mat.base_color[1] * tex_base[1],
+        pbr_mat.base_color[2] * tex_base[2],
+    ];
+    if has_vertex_colors {
+        albedo[0] *= vcol[0];
+        albedo[1] *= vcol[1];
+        albedo[2] *= vcol[2];
+    }
+    albedo[0] = albedo[0].clamp(0.0, 1.0);
+    albedo[1] = albedo[1].clamp(0.0, 1.0);
+    albedo[2] = albedo[2].clamp(0.0, 1.0);
+
+    let (roughness, metallic) = if let Some(mr_tex) = pbr_mat.mr_tex {
+        let mr = sample_bilinear(mr_tex, u, v);
+        (
+            (pbr_mat.roughness * mr[1]).clamp(0.04, 1.0),
+            (pbr_mat.metallic * mr[2]).clamp(0.0, 1.0),
+        )
+    } else {
+        (
+            pbr_mat.roughness.clamp(0.04, 1.0),
+            pbr_mat.metallic.clamp(0.0, 1.0),
+        )
+    };
+
+    let ao = if let Some(occ_tex) = pbr_mat.occlusion_tex {
+        let occ = sample_bilinear(occ_tex, u, v)[0];
+        (1.0 + pbr_mat.occlusion_strength * (occ - 1.0)).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+
+    let mut n = n_interp;
+    if let Some(norm_tex) = pbr_mat.normal_tex {
+        let ns = sample_bilinear(norm_tex, u, v);
+        let tx = (ns[0] * 2.0 - 1.0) * pbr_mat.normal_scale;
+        let ty = (ns[1] * 2.0 - 1.0) * pbr_mat.normal_scale;
+        let tz = ns[2] * 2.0 - 1.0;
+        let t_orth = sub(tangent, scale_v3(n, dot(tangent, n)));
+        let (t, b) = if dot(t_orth, t_orth) > 1e-10 {
+            let t_unit = normalize(t_orth);
+            let b_raw = cross(n, t_unit);
+            let sign = if dot(b_raw, bitangent) < 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            (t_unit, scale_v3(b_raw, sign))
+        } else {
+            (tangent, bitangent)
+        };
+        n = normalize([
+            t[0] * tx + b[0] * ty + n[0] * tz,
+            t[1] * tx + b[1] * ty + n[1] * tz,
+            t[2] * tx + b[2] * ty + n[2] * tz,
+        ]);
+    }
+
+    if dot(n, view_dir) < 0.0 {
+        n = scale_v3(n, -1.0);
+    }
+    let back_dim = if is_back && !pbr_mat.double_sided {
+        0.82
+    } else {
+        1.0
+    };
+
+    let ndotv = dot(n, view_dir).clamp(0.001, 1.0);
+    let f0 = [
+        0.04 + (albedo[0] - 0.04) * metallic,
+        0.04 + (albedo[1] - 0.04) * metallic,
+        0.04 + (albedo[2] - 0.04) * metallic,
+    ];
+    let alpha = (roughness * roughness).max(0.002);
+    let alpha2 = alpha * alpha;
+    let k_geo = (roughness + 1.0) * (roughness + 1.0) * 0.125;
+    let g_v = ndotv / (ndotv * (1.0 - k_geo) + k_geo);
+
+    let mut rgb = [0.0f32; 3];
+    let lights = [
+        (key_dir, [2.35f32, 2.30, 2.20]),
+        (fill_dir, [0.72f32, 0.78, 0.90]),
+        (rim_dir, [0.55f32, 0.62, 0.72]),
+    ];
+    for (l_dir, l_rgb) in lights {
+        let ndotl = dot(n, l_dir).max(0.0);
+        if ndotl <= 0.0 {
+            continue;
+        }
+        let h = normalize(add(l_dir, view_dir));
+        let ndoth = dot(n, h).max(0.0);
+        let vdoth = dot(view_dir, h).clamp(0.0, 1.0);
+        let d_denom = ndoth * ndoth * (alpha2 - 1.0) + 1.0;
+        let d_ggx = alpha2 / (std::f32::consts::PI * d_denom * d_denom).max(1e-6);
+        let g_l = ndotl / (ndotl * (1.0 - k_geo) + k_geo);
+        let spec_scalar = (d_ggx * g_v * g_l / (4.0 * ndotv * ndotl).max(1e-4)).min(8.0);
+        let om = 1.0 - vdoth;
+        let om2 = om * om;
+        let f_pow = om2 * om2 * om;
+        for c in 0..3 {
+            let f = f0[c] + (1.0 - f0[c]) * f_pow;
+            let kd = (1.0 - f) * (1.0 - metallic);
+            let diff = kd * albedo[c] * std::f32::consts::FRAC_1_PI;
+            let spec = f * spec_scalar;
+            rgb[c] += (diff + spec) * ndotl * l_rgb[c];
+        }
+    }
+
+    // Studio hemisphere diffuse ambient + glossy/metallic environment reflection modulated by AO.
+    let hemi_t = 0.5 * dot(n, basis_up) + 0.5;
+    let hemi_sky = [
+        0.24 + 0.18 * hemi_t,
+        0.26 + 0.20 * hemi_t,
+        0.30 + 0.24 * hemi_t,
+    ];
+    let refl = sub(scale_v3(n, 2.0 * ndotv), view_dir);
+    let refl_up = 0.5 * dot(refl, basis_up) + 0.5;
+    let env_rgb = [
+        0.16 + 0.34 * refl_up,
+        0.18 + 0.38 * refl_up,
+        0.22 + 0.44 * refl_up,
+    ];
+    let omv = 1.0 - ndotv;
+    let omv2 = omv * omv;
+    let omv5 = omv2 * omv2 * omv;
+    let spec_env_atten = 1.0 - 0.55 * roughness;
+    for c in 0..3 {
+        let amb_diff = albedo[c] * (1.0 - metallic) * hemi_sky[c] * ao;
+        let f_env = f0[c] + ((1.0 - roughness).max(f0[c]) - f0[c]) * omv5;
+        let amb_spec = f_env * env_rgb[c] * spec_env_atten * ao;
+        rgb[c] = (rgb[c] + amb_diff + amb_spec) * back_dim + pbr_mat.emissive_factor[c];
+    }
+
+    Some(linear_rgb_to_srgb_rgba(rgb, lut))
+}
+
 struct ProjectedTri {
     p0: [f32; 4],
     p1: [f32; 4],
@@ -2363,6 +2965,12 @@ struct ProjectedTri {
     wpos0: [f32; 3],
     wpos1: [f32; 3],
     wpos2: [f32; 3],
+    uv: [[f32; 2]; 3],
+    color: [[f32; 4]; 3],
+    has_vertex_colors: bool,
+    tangent: [f32; 3],
+    bitangent: [f32; 3],
+    pbr_mat_idx: Option<usize>,
     base_color: [f32; 3],
     inv_area: f32,
     x0: i32,
@@ -2384,6 +2992,7 @@ fn rasterize_tile_buffer(
     wireframe: bool,
     shading: ShadingMode,
     materials: &BTreeMap<u32, ViewMaterial>,
+    pbr_table: &PreparedPbrTable<'_>,
     margin_scale: f32,
     aa: bool,
     ao: bool,
@@ -2433,6 +3042,7 @@ fn rasterize_tile_buffer(
     ));
     let half_vec = normalize(add(key_dir, basis.fwd));
     let lut = srgb_lut();
+    let srgb_to_lin = srgb_to_linear_lut();
 
     let vp_x_max = tile_w.saturating_sub(1) as i32;
     let vp_y_max = tile_h.saturating_sub(1) as i32;
@@ -2440,6 +3050,7 @@ fn rasterize_tile_buffer(
     let eye_pos = proj.eye_position();
     let near_plane = proj.near_clip_plane();
     let has_section = section_plane.is_some();
+    let need_vcolors = matches!(shading, ShadingMode::Material | ShadingMode::VertexColor);
 
     let mut cut_segments: Vec<([f32; 3], [f32; 3])> = Vec::new();
     let mut projected_tris: Vec<ProjectedTri> =
@@ -2480,20 +3091,65 @@ fn rasterize_tile_buffer(
                 continue;
             }
 
+            let face_id = triangulation.triangle_faces[tri_idx];
+            let mat_id = if shading == ShadingMode::Material {
+                mesh.faces.get(&face_id).map_or(0, |f| f.material)
+            } else {
+                0
+            };
+            let pbr_mat_idx = if shading == ShadingMode::Material {
+                pbr_table.idx_for_slot(mat_id)
+            } else {
+                None
+            };
             let base_color = match shading {
                 ShadingMode::Clay => CLAY_COLOR,
-                ShadingMode::Material => {
-                    let face_id = triangulation.triangle_faces[tri_idx];
-                    let mat_id = mesh.faces.get(&face_id).map_or(0, |f| f.material);
-                    material_color(mat_id, materials)
-                }
-                ShadingMode::Normals => [0.5, 0.5, 0.5],
+                ShadingMode::Material => material_color(mat_id, materials),
+                ShadingMode::Normals | ShadingMode::VertexColor => [0.5, 0.5, 0.5],
             };
 
+            let uv = triangulation.mesh.corner_uvs[tri_idx];
+            let vcol_opt = if need_vcolors {
+                triangle_corner_colors(mesh, triangulation, tri_idx)
+            } else {
+                None
+            };
+            let (color, has_vertex_colors) = match (shading, vcol_opt) {
+                (ShadingMode::VertexColor, Some(c)) => (c, true),
+                (ShadingMode::VertexColor, None) => ([FALLBACK_VERTEX_COLOR; 3], false),
+                (ShadingMode::Material, Some(c)) => (c, true),
+                _ => ([[1.0; 4]; 3], false),
+            };
+
+            let wpos0 = triangulation.mesh.positions[i0];
+            let wpos1 = triangulation.mesh.positions[i1];
+            let wpos2 = triangulation.mesh.positions[i2];
             let [n0, n1, n2] = corner_normals[tri_idx];
+            let (tangent, bitangent) = if pbr_mat_idx.is_some() {
+                let n_avg = [
+                    n0[0] + n1[0] + n2[0],
+                    n0[1] + n1[1] + n2[1],
+                    n0[2] + n1[2] + n2[2],
+                ];
+                compute_triangle_tbn(wpos0, wpos1, wpos2, uv[0], uv[1], uv[2], n_avg)
+            } else {
+                ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+            };
+
             let is_flat = n0 == n1 && n1 == n2;
-            let flat_rgba = if is_flat {
-                Some(shade_surface_rgba(
+            let flat_rgba = match shading {
+                ShadingMode::VertexColor => {
+                    if color[0] == color[1] && color[1] == color[2] {
+                        Some(linear_rgb_to_srgb_rgba(
+                            [color[0][0], color[0][1], color[0][2]],
+                            lut,
+                        ))
+                    } else {
+                        None
+                    }
+                }
+                ShadingMode::Material if pbr_mat_idx.is_some() || has_vertex_colors => None,
+                _ if is_flat => Some(shade_surface_rgba(
                     normalize(n0),
                     basis.fwd,
                     base_color,
@@ -2505,9 +3161,8 @@ fn rasterize_tile_buffer(
                     half_vec,
                     basis.up,
                     lut,
-                ))
-            } else {
-                None
+                )),
+                _ => None,
             };
 
             let max_z = p0[2].max(p1[2]).max(p2[2]);
@@ -2518,9 +3173,15 @@ fn rasterize_tile_buffer(
                 n0,
                 n1,
                 n2,
-                wpos0: triangulation.mesh.positions[i0],
-                wpos1: triangulation.mesh.positions[i1],
-                wpos2: triangulation.mesh.positions[i2],
+                wpos0,
+                wpos1,
+                wpos2,
+                uv,
+                color,
+                has_vertex_colors,
+                tangent,
+                bitangent,
+                pbr_mat_idx,
                 base_color,
                 inv_area,
                 x0,
@@ -2534,18 +3195,36 @@ fn rasterize_tile_buffer(
     } else {
         for (tri_idx, tri) in triangulation.mesh.triangles.iter().enumerate() {
             let [n0_in, n1_in, n2_in] = corner_normals[tri_idx];
+            let uv_in = triangulation.mesh.corner_uvs[tri_idx];
+            let vcol_opt = if need_vcolors {
+                triangle_corner_colors(mesh, triangulation, tri_idx)
+            } else {
+                None
+            };
+            let (color_in, has_vertex_colors) = match (shading, vcol_opt) {
+                (ShadingMode::VertexColor, Some(c)) => (c, true),
+                (ShadingMode::VertexColor, None) => ([FALLBACK_VERTEX_COLOR; 3], false),
+                (ShadingMode::Material, Some(c)) => (c, true),
+                _ => ([[1.0; 4]; 3], false),
+            };
             let src_tri = [
                 ClipVertex {
                     pos: triangulation.mesh.positions[tri[0] as usize],
                     normal: n0_in,
+                    uv: uv_in[0],
+                    color: color_in[0],
                 },
                 ClipVertex {
                     pos: triangulation.mesh.positions[tri[1] as usize],
                     normal: n1_in,
+                    uv: uv_in[1],
+                    color: color_in[1],
                 },
                 ClipVertex {
                     pos: triangulation.mesh.positions[tri[2] as usize],
                     normal: n2_in,
+                    uv: uv_in[2],
+                    color: color_in[2],
                 },
             ];
 
@@ -2564,13 +3243,38 @@ fn rasterize_tile_buffer(
             }
 
             let face_id = triangulation.triangle_faces[tri_idx];
+            let mat_id = if shading == ShadingMode::Material {
+                mesh.faces.get(&face_id).map_or(0, |f| f.material)
+            } else {
+                0
+            };
+            let pbr_mat_idx = if shading == ShadingMode::Material {
+                pbr_table.idx_for_slot(mat_id)
+            } else {
+                None
+            };
             let base_color = match shading {
                 ShadingMode::Clay => CLAY_COLOR,
-                ShadingMode::Material => {
-                    let mat_id = mesh.faces.get(&face_id).map_or(0, |f| f.material);
-                    material_color(mat_id, materials)
-                }
-                ShadingMode::Normals => [0.5, 0.5, 0.5],
+                ShadingMode::Material => material_color(mat_id, materials),
+                ShadingMode::Normals | ShadingMode::VertexColor => [0.5, 0.5, 0.5],
+            };
+            let (tri_tangent, tri_bitangent) = if pbr_mat_idx.is_some() {
+                let n_avg = [
+                    n0_in[0] + n1_in[0] + n2_in[0],
+                    n0_in[1] + n1_in[1] + n2_in[1],
+                    n0_in[2] + n1_in[2] + n2_in[2],
+                ];
+                compute_triangle_tbn(
+                    src_tri[0].pos,
+                    src_tri[1].pos,
+                    src_tri[2].pos,
+                    uv_in[0],
+                    uv_in[1],
+                    uv_in[2],
+                    n_avg,
+                )
+            } else {
+                ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
             };
 
             for sec_tri in &sec_tris[..sec_count] {
@@ -2609,24 +3313,37 @@ fn rasterize_tile_buffer(
                     let n0 = sub_tri[0].normal;
                     let n1 = sub_tri[1].normal;
                     let n2 = sub_tri[2].normal;
+                    let uv = [sub_tri[0].uv, sub_tri[1].uv, sub_tri[2].uv];
+                    let color = [sub_tri[0].color, sub_tri[1].color, sub_tri[2].color];
                     let is_flat = n0 == n1 && n1 == n2;
-                    let flat_rgba = if is_flat && (!perspective || shading == ShadingMode::Normals)
-                    {
-                        Some(shade_surface_rgba(
-                            normalize(n0),
-                            basis.fwd,
-                            base_color,
-                            shading,
-                            has_section,
-                            key_dir,
-                            fill_dir,
-                            rim_dir,
-                            half_vec,
-                            basis.up,
-                            lut,
-                        ))
-                    } else {
-                        None
+                    let flat_rgba = match shading {
+                        ShadingMode::VertexColor => {
+                            if color[0] == color[1] && color[1] == color[2] {
+                                Some(linear_rgb_to_srgb_rgba(
+                                    [color[0][0], color[0][1], color[0][2]],
+                                    lut,
+                                ))
+                            } else {
+                                None
+                            }
+                        }
+                        ShadingMode::Material if pbr_mat_idx.is_some() || has_vertex_colors => None,
+                        _ if is_flat && (!perspective || shading == ShadingMode::Normals) => {
+                            Some(shade_surface_rgba(
+                                normalize(n0),
+                                basis.fwd,
+                                base_color,
+                                shading,
+                                has_section,
+                                key_dir,
+                                fill_dir,
+                                rim_dir,
+                                half_vec,
+                                basis.up,
+                                lut,
+                            ))
+                        }
+                        _ => None,
                     };
 
                     let max_z = p0[2].max(p1[2]).max(p2[2]);
@@ -2640,6 +3357,12 @@ fn rasterize_tile_buffer(
                         wpos0: sub_tri[0].pos,
                         wpos1: sub_tri[1].pos,
                         wpos2: sub_tri[2].pos,
+                        uv,
+                        color,
+                        has_vertex_colors,
+                        tangent: tri_tangent,
+                        bitangent: tri_bitangent,
+                        pbr_mat_idx,
                         base_color,
                         inv_area,
                         x0,
@@ -2782,35 +3505,128 @@ fn rasterize_tile_buffer(
                         if let Some((z, b0, b1, b2)) = depth_bary
                             && z > *depth_slot
                         {
-                            *depth_slot = z;
-                            let n = normalize([
-                                b0 * n0[0] + b1 * n1[0] + b2 * n2[0],
-                                b0 * n0[1] + b1 * n1[1] + b2 * n2[1],
-                                b0 * n0[2] + b1 * n1[2] + b2 * n2[2],
-                            ]);
-                            let view_dir = if let Some(eye) = eye_pos {
-                                let wp = [
-                                    b0 * wpos0[0] + b1 * wpos1[0] + b2 * wpos2[0],
-                                    b0 * wpos0[1] + b1 * wpos1[1] + b2 * wpos2[1],
-                                    b0 * wpos0[2] + b1 * wpos1[2] + b2 * wpos2[2],
-                                ];
-                                normalize(sub(eye, wp))
+                            if shading == ShadingMode::VertexColor {
+                                *depth_slot = z;
+                                let cr = b0 * tri.color[0][0]
+                                    + b1 * tri.color[1][0]
+                                    + b2 * tri.color[2][0];
+                                let cg = b0 * tri.color[0][1]
+                                    + b1 * tri.color[1][1]
+                                    + b2 * tri.color[2][1];
+                                let cb = b0 * tri.color[0][2]
+                                    + b1 * tri.color[1][2]
+                                    + b2 * tri.color[2][2];
+                                *px = linear_rgb_to_srgb_rgba([cr, cg, cb], lut);
+                            } else if shading == ShadingMode::Material
+                                && let Some(pbr_idx) = tri.pbr_mat_idx
+                            {
+                                let n = normalize([
+                                    b0 * n0[0] + b1 * n1[0] + b2 * n2[0],
+                                    b0 * n0[1] + b1 * n1[1] + b2 * n2[1],
+                                    b0 * n0[2] + b1 * n1[2] + b2 * n2[2],
+                                ]);
+                                let view_dir = if let Some(eye) = eye_pos {
+                                    let wp = [
+                                        b0 * wpos0[0] + b1 * wpos1[0] + b2 * wpos2[0],
+                                        b0 * wpos0[1] + b1 * wpos1[1] + b2 * wpos2[1],
+                                        b0 * wpos0[2] + b1 * wpos1[2] + b2 * wpos2[2],
+                                    ];
+                                    normalize(sub(eye, wp))
+                                } else {
+                                    basis.fwd
+                                };
+                                let u = b0 * tri.uv[0][0] + b1 * tri.uv[1][0] + b2 * tri.uv[2][0];
+                                let v = b0 * tri.uv[0][1] + b1 * tri.uv[1][1] + b2 * tri.uv[2][1];
+                                let vcol = if tri.has_vertex_colors {
+                                    [
+                                        b0 * tri.color[0][0]
+                                            + b1 * tri.color[1][0]
+                                            + b2 * tri.color[2][0],
+                                        b0 * tri.color[0][1]
+                                            + b1 * tri.color[1][1]
+                                            + b2 * tri.color[2][1],
+                                        b0 * tri.color[0][2]
+                                            + b1 * tri.color[1][2]
+                                            + b2 * tri.color[2][2],
+                                        b0 * tri.color[0][3]
+                                            + b1 * tri.color[1][3]
+                                            + b2 * tri.color[2][3],
+                                    ]
+                                } else {
+                                    [1.0, 1.0, 1.0, 1.0]
+                                };
+                                if let Some(shaded) = shade_pbr_pixel(
+                                    &pbr_table.materials[pbr_idx],
+                                    n,
+                                    tri.tangent,
+                                    tri.bitangent,
+                                    view_dir,
+                                    u,
+                                    v,
+                                    vcol,
+                                    tri.has_vertex_colors,
+                                    has_section,
+                                    key_dir,
+                                    fill_dir,
+                                    rim_dir,
+                                    half_vec,
+                                    basis.up,
+                                    lut,
+                                    srgb_to_lin,
+                                ) {
+                                    *depth_slot = z;
+                                    *px = shaded;
+                                }
                             } else {
-                                basis.fwd
-                            };
-                            *px = shade_surface_rgba(
-                                n,
-                                view_dir,
-                                tri.base_color,
-                                shading,
-                                has_section,
-                                key_dir,
-                                fill_dir,
-                                rim_dir,
-                                half_vec,
-                                basis.up,
-                                lut,
-                            );
+                                *depth_slot = z;
+                                let n = normalize([
+                                    b0 * n0[0] + b1 * n1[0] + b2 * n2[0],
+                                    b0 * n0[1] + b1 * n1[1] + b2 * n2[1],
+                                    b0 * n0[2] + b1 * n1[2] + b2 * n2[2],
+                                ]);
+                                let view_dir = if let Some(eye) = eye_pos {
+                                    let wp = [
+                                        b0 * wpos0[0] + b1 * wpos1[0] + b2 * wpos2[0],
+                                        b0 * wpos0[1] + b1 * wpos1[1] + b2 * wpos2[1],
+                                        b0 * wpos0[2] + b1 * wpos1[2] + b2 * wpos2[2],
+                                    ];
+                                    normalize(sub(eye, wp))
+                                } else {
+                                    basis.fwd
+                                };
+                                let surf_base =
+                                    if shading == ShadingMode::Material && tri.has_vertex_colors {
+                                        let cr = b0 * tri.color[0][0]
+                                            + b1 * tri.color[1][0]
+                                            + b2 * tri.color[2][0];
+                                        let cg = b0 * tri.color[0][1]
+                                            + b1 * tri.color[1][1]
+                                            + b2 * tri.color[2][1];
+                                        let cb = b0 * tri.color[0][2]
+                                            + b1 * tri.color[1][2]
+                                            + b2 * tri.color[2][2];
+                                        [
+                                            tri.base_color[0] * cr,
+                                            tri.base_color[1] * cg,
+                                            tri.base_color[2] * cb,
+                                        ]
+                                    } else {
+                                        tri.base_color
+                                    };
+                                *px = shade_surface_rgba(
+                                    n,
+                                    view_dir,
+                                    surf_base,
+                                    shading,
+                                    has_section,
+                                    key_dir,
+                                    fill_dir,
+                                    rim_dir,
+                                    half_vec,
+                                    basis.up,
+                                    lut,
+                                );
+                            }
                         }
                     }
                     w0 += dw0_dx;
@@ -2996,8 +3812,8 @@ fn rasterize_tile_buffer(
         (tile_fb, fg_1x)
     };
 
-    // Screen-Space Cavity / Ambient Occlusion pass at 1x resolution (skip for unlit world normals).
-    if ao && shading != ShadingMode::Normals {
+    // Screen-Space Cavity / Ambient Occlusion pass at 1x resolution (skip for unlit world normals and vcolor).
+    if ao && !matches!(shading, ShadingMode::Normals | ShadingMode::VertexColor) {
         apply_ssao(&mut out_fb, &proj_1x, fg_range_1x);
     }
 
@@ -3015,6 +3831,7 @@ fn rasterize_tile(
     wireframe: bool,
     shading: ShadingMode,
     materials: &BTreeMap<u32, ViewMaterial>,
+    pbr_table: &PreparedPbrTable<'_>,
     margin_scale: f32,
     aa: bool,
     ao: bool,
@@ -3032,6 +3849,7 @@ fn rasterize_tile(
         wireframe,
         shading,
         materials,
+        pbr_table,
         margin_scale,
         aa,
         ao,
@@ -3067,6 +3885,16 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
 
     let (triangulation, corner_normals) =
         mesh_model::shading::triangulate_with_corner_normals(mesh)?;
+    let decoded_textures = if opts.shading == ShadingMode::Material {
+        decode_referenced_textures(opts.pbr_materials, opts.embedded_textures)
+    } else {
+        BTreeMap::new()
+    };
+    let pbr_table = if opts.shading == ShadingMode::Material {
+        PreparedPbrTable::build(opts.pbr_materials, &decoded_textures)
+    } else {
+        PreparedPbrTable::empty()
+    };
     let bounds = mesh_bounds(mesh);
     let dim_header = format_bounds_header(bounds);
 
@@ -3133,6 +3961,7 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
         ];
         let tri_ref = &triangulation;
         let norm_ref = &corner_normals;
+        let pbr_ref = &pbr_table;
         let clip_ref = clip_plane.as_ref();
         let render_one = |(sub_view, vp, _show_dims): (CameraView, Viewport, bool)| {
             let tile_has_labels = has_labels && sub_view == CameraView::ThreeQuarter;
@@ -3147,6 +3976,7 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
                 opts.wireframe,
                 opts.shading,
                 opts.materials,
+                pbr_ref,
                 margin_scale,
                 opts.aa,
                 opts.ao,
@@ -3235,6 +4065,7 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
             opts.wireframe,
             opts.shading,
             opts.materials,
+            &pbr_table,
             margin_scale,
             opts.aa,
             opts.ao,
@@ -3362,6 +4193,7 @@ pub(crate) fn render_variant_grid_png(
     let height = rows * ts;
     let mut fb = Framebuffer::new(width, height);
     let empty_materials = BTreeMap::new();
+    let empty_pbr = PreparedPbrTable::empty();
 
     let mut total_tris = 0usize;
     let mut total_verts = 0usize;
@@ -3401,6 +4233,7 @@ pub(crate) fn render_variant_grid_png(
                 tile.wireframe,
                 tile.shading,
                 &empty_materials,
+                &empty_pbr,
                 1.30,
                 false,
                 true,
@@ -3762,6 +4595,7 @@ mod tests {
         };
         let mut fb = Framebuffer::new(vp.w, vp.h);
         let gutter = label_gutter_px(vp, true);
+        let empty_pbr = PreparedPbrTable::empty();
         let proj = rasterize_tile(
             &mut fb,
             &mesh,
@@ -3772,6 +4606,7 @@ mod tests {
             true,
             ShadingMode::Clay,
             &EMPTY_MATERIALS,
+            &empty_pbr,
             1.28,
             true,
             true,
@@ -3930,6 +4765,7 @@ mod tests {
         };
         let mut fb = Framebuffer::new(vp.w, vp.h);
         let gutter = label_gutter_px(vp, true);
+        let empty_pbr = PreparedPbrTable::empty();
         let proj = rasterize_tile(
             &mut fb,
             &mesh,
@@ -3940,6 +4776,7 @@ mod tests {
             true,
             ShadingMode::Clay,
             &EMPTY_MATERIALS,
+            &empty_pbr,
             1.28,
             false,
             false,
@@ -4020,5 +4857,260 @@ mod tests {
         );
         let (w, h, _rgba) = decode_rgba(&out1.png_bytes);
         assert_eq!((w, h), (256, 256));
+    }
+
+    #[test]
+    fn material_shading_samples_embedded_pbr_textures_normal_and_vertex_colors() {
+        assert_eq!(
+            ShadingMode::parse("vcolor").expect("parse vcolor"),
+            ShadingMode::VertexColor
+        );
+        assert_eq!(ShadingMode::VertexColor.as_str(), "vcolor");
+
+        let mut mesh = make_pocketed_box();
+        let all_faces: Vec<mesh_model::FaceId> = mesh.faces.keys().copied().collect();
+        mesh_model::game::smart_unwrap_and_pack(
+            &mut mesh,
+            &all_faces,
+            &mesh_model::game::SmartUvOptions::default(),
+        )
+        .expect("unwrap UVs for PBR synthesis");
+
+        let synth_opts = mesh_model::game::MaterialSynthOptions {
+            preset: mesh_model::game::MaterialPreset::ScifiPanel,
+            resolution: 64,
+            ao_samples: 4,
+            decals: vec![mesh_model::game::DecalSpec {
+                kind: mesh_model::game::DecalKind::WarningStripe,
+                position: [0.0, 0.0, 1.0],
+                normal: [0.0, 0.0, 1.0],
+                radius: 0.85,
+                opacity: 1.0,
+                color: Some([0.95, 0.78, 0.08]),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let maps = mesh_model::game::synthesize_pbr_material(&mesh, &synth_opts)
+            .expect("synthesize 4-PNG PBR maps");
+        let mut pbr_mat = mesh_model::game::export::Material::default();
+        let mut embedded = BTreeMap::new();
+        mesh_model::game::apply_synthesized_maps_to_material(
+            &mut pbr_mat,
+            "panel",
+            &maps,
+            &mut embedded,
+        );
+        let mut pbr_materials = BTreeMap::new();
+        pbr_materials.insert(0u32, pbr_mat);
+
+        let out_pbr = render_png(
+            &mesh,
+            &RenderOptions {
+                size: 160,
+                view: CameraView::ThreeQuarter,
+                shading: ShadingMode::Material,
+                annotate: false,
+                wireframe: false,
+                aa: false,
+                ao: false,
+                pbr_materials: &pbr_materials,
+                embedded_textures: &embedded,
+                ..Default::default()
+            },
+        )
+        .expect("PBR material render");
+        let out_flat = render_png(
+            &mesh,
+            &RenderOptions {
+                size: 160,
+                view: CameraView::ThreeQuarter,
+                shading: ShadingMode::Material,
+                annotate: false,
+                wireframe: false,
+                aa: false,
+                ao: false,
+                ..Default::default()
+            },
+        )
+        .expect("flat material render");
+
+        assert_ne!(
+            out_pbr.png_bytes, out_flat.png_bytes,
+            "PBR-textured render must differ from untextured flat material render"
+        );
+        let (wp, hp, rgba_pbr) = decode_rgba(&out_pbr.png_bytes);
+        let (wf, hf, rgba_flat) = decode_rgba(&out_flat.png_bytes);
+        assert_eq!((wp, hp), (160, 160));
+        assert_eq!((wf, hf), (160, 160));
+        let diff_pixels = rgba_pbr
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(rgba_flat.as_chunks::<4>().0.iter())
+            .filter(|(a, b)| {
+                let d = i32::from(a[0]).abs_diff(i32::from(b[0]))
+                    + i32::from(a[1]).abs_diff(i32::from(b[1]))
+                    + i32::from(a[2]).abs_diff(i32::from(b[2]));
+                d >= 18
+            })
+            .count();
+        assert!(
+            diff_pixels > 500,
+            "expected substantial pixel differences from PBR maps + decals, got {diff_pixels}"
+        );
+
+        // Verify ShadingMode::VertexColor renders neutral fallback without COLOR_0
+        // and distinct non-uniform colors after baking COLOR_0.
+        let out_vcol_fallback = render_png(
+            &mesh,
+            &RenderOptions {
+                size: 128,
+                shading: ShadingMode::VertexColor,
+                annotate: false,
+                aa: false,
+                ao: false,
+                ..Default::default()
+            },
+        )
+        .expect("vcolor fallback render");
+        assert_eq!(&out_vcol_fallback.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+
+        let vcol_report = mesh_model::vcolor::bake_vertex_colors(
+            &mesh,
+            &mesh_model::vcolor::VertexColorOptions {
+                mode: mesh_model::vcolor::VertexColorMode::TerrainSplat,
+                ..Default::default()
+            },
+        )
+        .expect("bake COLOR_0");
+        let out_vcol = render_png(
+            &vcol_report.mesh,
+            &RenderOptions {
+                size: 160,
+                view: CameraView::ThreeQuarter,
+                shading: ShadingMode::VertexColor,
+                annotate: false,
+                aa: false,
+                ao: false,
+                ..Default::default()
+            },
+        )
+        .expect("vcolor render");
+        let (wv, hv, rgba_vcol) = decode_rgba(&out_vcol.png_bytes);
+        assert_eq!((wv, hv), (160, 160));
+        let bg = Framebuffer::new(160, 160);
+        let mut distinct_fg_rgb = BTreeSet::new();
+        for (px, bg_px) in rgba_vcol
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(bg.rgba.as_chunks::<4>().0.iter())
+        {
+            if px != bg_px {
+                distinct_fg_rgb.insert([px[0], px[1], px[2]]);
+            }
+        }
+        assert!(
+            distinct_fg_rgb.len() > 16,
+            "expected non-uniform COLOR_0 vertex colors in vcolor mode, got only {} distinct RGBs",
+            distinct_fg_rgb.len()
+        );
+    }
+
+    #[test]
+    fn material_shading_discards_alpha_mask_cutout_pixels() {
+        let foliage =
+            mesh_model::game::build_foliage_cards(&mesh_model::game::FoliageCardOptions {
+                kind: mesh_model::game::FoliageCardKind::FernCluster,
+                card_count: 1,
+                width: 1.0,
+                height: 1.2,
+                arch: 0.1,
+                texture_resolution: 64,
+                seed: 7,
+                base_color: None,
+            })
+            .expect("build foliage cards");
+
+        let mut pbr_mask = BTreeMap::new();
+        pbr_mask.insert(0u32, foliage.material.clone());
+
+        let mut opaque_mat = foliage.material.clone();
+        opaque_mat.alpha_mode = Some(mesh_model::game::export::AlphaMode::Opaque);
+        let mut pbr_opaque = BTreeMap::new();
+        pbr_opaque.insert(0u32, opaque_mat);
+
+        let out_mask = render_png(
+            &foliage.mesh,
+            &RenderOptions {
+                size: 160,
+                view: CameraView::Front,
+                shading: ShadingMode::Material,
+                annotate: false,
+                wireframe: false,
+                aa: false,
+                ao: false,
+                pbr_materials: &pbr_mask,
+                embedded_textures: &foliage.embedded_textures,
+                ..Default::default()
+            },
+        )
+        .expect("alpha-mask foliage render");
+        let out_opaque = render_png(
+            &foliage.mesh,
+            &RenderOptions {
+                size: 160,
+                view: CameraView::Front,
+                shading: ShadingMode::Material,
+                annotate: false,
+                wireframe: false,
+                aa: false,
+                ao: false,
+                pbr_materials: &pbr_opaque,
+                embedded_textures: &foliage.embedded_textures,
+                ..Default::default()
+            },
+        )
+        .expect("opaque foliage card render");
+
+        let (_, _, rgba_mask) = decode_rgba(&out_mask.png_bytes);
+        let (_, _, rgba_opaque) = decode_rgba(&out_opaque.png_bytes);
+        let bg = Framebuffer::new(160, 160);
+
+        let mut mask_fg = 0usize;
+        let mut opaque_fg = 0usize;
+        let mut cutout_bg_inside_card = 0usize;
+        for ((m, o), b) in rgba_mask
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(rgba_opaque.as_chunks::<4>().0.iter())
+            .zip(bg.rgba.as_chunks::<4>().0.iter())
+        {
+            let m_is_fg = m != b;
+            let o_is_fg = o != b;
+            if m_is_fg {
+                mask_fg += 1;
+            }
+            if o_is_fg {
+                opaque_fg += 1;
+            }
+            if o_is_fg && !m_is_fg {
+                cutout_bg_inside_card += 1;
+            }
+        }
+        assert!(
+            mask_fg > 100,
+            "expected visible opaque fern leaf pixels, got mask_fg={mask_fg}"
+        );
+        assert!(
+            opaque_fg > mask_fg + 100,
+            "expected alpha cutout to discard transparent card area: opaque_fg={opaque_fg}, mask_fg={mask_fg}"
+        );
+        assert!(
+            cutout_bg_inside_card > 100,
+            "expected studio background pixels visible inside card silhouette, got {cutout_bg_inside_card}"
+        );
     }
 }

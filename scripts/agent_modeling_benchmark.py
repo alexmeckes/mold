@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""26-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""27-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
-(PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), procedural PBR material texture synthesis
-(albedo/metallic-roughness/normal/AO + 3D-projected decals embedded in GLB), world-building
-(architecture/catenary cables/foliage/alpha-cutout foliage cards/terrain & spline path carving
-with COLOR_0 vertex colors), parallel variant trade-study, multi-part assembly & clearance
-auditing with single-draw-call texture atlas baking, binary/ASCII STL & 3MF export,
+(PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), zero-parse MOLDPAK1 binary asset packs &
+PBR/decal/alpha-cutout/COLOR_0 software ``render_preview``, procedural PBR material texture
+synthesis (albedo/metallic-roughness/normal/AO + 3D-projected decals embedded in GLB),
+world-building (architecture/catenary cables/foliage/alpha-cutout foliage cards/terrain & spline
+path carving with COLOR_0 vertex colors), parallel variant trade-study, multi-part assembly &
+clearance auditing with single-draw-call texture atlas baking, binary/ASCII STL & 3MF export,
 OBJ/STL/3MF/GLB mesh import & watertight repair, isotropic surface remeshing, rotated-primitive
 exact Booleans, lossless GLB skin/morph/animation/texture roundtrip, automatic
 rigging/skinning/animation & skinned GLB export, instanced multi-asset biome scene composition &
@@ -2752,6 +2753,192 @@ def bench_terrain_carve_vcolor_catenary_and_foliage_cards(
     }
 
 
+def bench_moldpack_and_pbr_vcolor_render_preview(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """27. River terrain + PBR decal + COLOR_0 -> vcolor/material render_preview -> MOLDPAK1 export -> alpha-cutout fern render_preview."""
+    sess.call(
+        "build_terrain",
+        {
+            "kind": "heightfield",
+            "preset": "rolling_hills",
+            "size": [12.0, 12.0],
+            "divisions": [10, 10],
+        },
+    )
+    sess.call(
+        "build_terrain",
+        {
+            "kind": "carve_path",
+            "carve_kind": "river",
+            "path_points": [[-5.0, 0.0], [0.0, 0.5], [5.0, 0.0]],
+            "path_width": 2.0,
+            "bank_falloff": 1.5,
+            "depth": 0.6,
+            "paint_vertex_colors": True,
+        },
+    )
+    synth = sess.call(
+        "synthesize_material",
+        {
+            "preset": "weathered_stone",
+            "material_name": "river_stone",
+            "resolution": 64,
+            "auto_unwrap": True,
+            "embed_in_session": True,
+            "decals": [
+                {
+                    "kind": "carved_rune",
+                    "position": [0.0, 0.0, 0.2],
+                    "normal": [0.0, 0.0, 1.0],
+                    "radius": 2.5,
+                    "depth": -0.6,
+                    "opacity": 1.0,
+                    "color": [0.2, 0.85, 0.95],
+                }
+            ],
+        },
+    )["data"]
+    assert synth.get("status") == "ok", f"synthesize_material failed: {synth}"
+
+    vc_bake = sess.call(
+        "bake_pbr_maps",
+        {
+            "vertex_color_mode": "terrain_splat",
+            "vertex_colors_only": True,
+        },
+    )["data"]
+    assert vc_bake.get("vertex_colors_only") is True, f"bake_pbr_maps vcolor failed: {vc_bake}"
+
+    vcolor_png_path = sess.work_dir / "terrain_vcolor.png"
+    sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "shading": "vcolor",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": False,
+            "path": str(vcolor_png_path),
+        },
+    )
+    vcolor_png = vcolor_png_path.read_bytes()
+    assert len(vcolor_png) > 64 and vcolor_png.startswith(PNG_MAGIC), (
+        "invalid terrain vcolor preview PNG"
+    )
+
+    mat_png_path = sess.work_dir / "terrain_material.png"
+    sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "shading": "material",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": False,
+            "path": str(mat_png_path),
+        },
+    )
+    mat_png = mat_png_path.read_bytes()
+    assert len(mat_png) > 64 and mat_png.startswith(PNG_MAGIC), (
+        "invalid terrain material preview PNG"
+    )
+    assert mat_png != vcolor_png, "expected material and vcolor renders to differ"
+
+    sess.call("generate_lods", {"ratios": [0.5], "method": "qem"})
+    sess.call(
+        "build_collision_hull",
+        {
+            "mode": "compound_convex",
+            "max_parts": 2,
+            "name_prefix": "river_terrain",
+        },
+    )
+
+    pack_path = sess.work_dir / "river_terrain.moldpack"
+    exp = sess.call(
+        "export_mesh",
+        {
+            "action": "export_moldpack",
+            "path": str(pack_path),
+            "asset_name": "river_terrain",
+            "include_lods": True,
+            "include_colliders": True,
+        },
+    )["data"]
+    assert exp.get("status") == "ok", f"export_moldpack failed: {exp}"
+    assert exp.get("format") == "moldpack", f"unexpected export_moldpack format: {exp}"
+    assert int(exp.get("version", 0)) == 1, f"unexpected moldpack version: {exp}"
+    assert exp.get("has_vertex_colors") is True, f"expected has_vertex_colors == True: {exp}"
+    assert int(exp.get("embedded_textures", 0)) >= 4, f"expected >= 4 textures: {exp}"
+    assert int(exp.get("lods", 0)) >= 2, f"expected >= 2 LODs: {exp}"
+    assert int(exp.get("colliders", 0)) >= 1, f"expected >= 1 collider: {exp}"
+
+    pack_bytes = pack_path.read_bytes()
+    assert len(pack_bytes) > 32 and pack_bytes[:8] == b"MOLDPAK1", (
+        "exported .moldpack missing MOLDPAK1 header magic"
+    )
+    hdr_version, hdr_flags, hdr_assets, hdr_scenes, hdr_hash = struct.unpack_from(
+        "<IIIIQ", pack_bytes, 8
+    )
+    assert hdr_version == 1 and hdr_flags == 0, (
+        f"unexpected MOLDPAK1 header version/flags: v={hdr_version} flags={hdr_flags}"
+    )
+    assert hdr_assets == 1 and hdr_scenes == 0, (
+        f"unexpected MOLDPAK1 counts: assets={hdr_assets} scenes={hdr_scenes}"
+    )
+
+    # Reset and render alpha-cutout fern cluster cards in material shading mode.
+    sess.call("undo_redo", {"action": "reset"})
+    sess.call(
+        "build_foliage",
+        {
+            "kind": "foliage_cards",
+            "card_kind": "fern_cluster",
+            "card_count": 4,
+            "texture_resolution": 64,
+        },
+    )
+    fern_png_path = sess.work_dir / "fern_material.png"
+    sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "shading": "material",
+            "view": "front",
+            "size": 160,
+            "annotate": False,
+            "path": str(fern_png_path),
+        },
+    )
+    fern_png = fern_png_path.read_bytes()
+    assert len(fern_png) > 64 and fern_png.startswith(PNG_MAGIC), (
+        "invalid alpha-cutout fern material preview PNG"
+    )
+
+    if sess.preview_dir is not None:
+        sess.preview_dir.mkdir(parents=True, exist_ok=True)
+        (sess.preview_dir / "27_terrain_vcolor.png").write_bytes(vcolor_png)
+        (sess.preview_dir / "27_terrain_material.png").write_bytes(mat_png)
+        (sess.preview_dir / "27_fern_material.png").write_bytes(fern_png)
+
+    metrics = (
+        f"MOLDPAK1=v1({len(pack_bytes)}B,lods={exp['lods']},ucx={exp['colliders']},"
+        f"png={exp['embedded_textures']},COLOR0=1) render=vcolor+pbr+alpha_cutout"
+    )
+    return metrics, {
+        "moldpack_bytes": len(pack_bytes),
+        "moldpack_version": hdr_version,
+        "moldpack_hash": f"{hdr_hash:016x}",
+        "moldpack_lods": int(exp["lods"]),
+        "moldpack_colliders": int(exp["colliders"]),
+        "moldpack_textures": int(exp["embedded_textures"]),
+        "vcolor_png_bytes": len(vcolor_png),
+        "material_png_bytes": len(mat_png),
+        "fern_alpha_png_bytes": len(fern_png),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -2784,6 +2971,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     (
         "terrain_carve_vcolor_catenary_and_foliage_cards",
         bench_terrain_carve_vcolor_catenary_and_foliage_cards,
+    ),
+    (
+        "moldpack_and_pbr_vcolor_render_preview",
+        bench_moldpack_and_pbr_vcolor_render_preview,
     ),
 ]
 
@@ -2877,7 +3068,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 26-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 27-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

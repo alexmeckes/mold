@@ -327,7 +327,8 @@ fn terrain_tool_schema() -> Value {
             "items": { "type": "number" },
             "minItems": 3,
             "maxItems": 3,
-            "default": [0.0, 0.0, 0.0]
+            "default": [0.0, 0.0, 0.0],
+            "description": "Center [x, y, z] of the terrain heightfield (default [0, 0, 0] spans [-width/2..width/2, -depth/2..depth/2])."
         },
         "path": {
             "type": "array",

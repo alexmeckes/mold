@@ -136,6 +136,7 @@ struct WorkingFace {
 struct RawFace {
     vertices: Vec<usize>,
     corner_uvs: Vec<[f32; 2]>,
+    corner_colors: Option<Vec<[f32; 4]>>,
     material: u32,
 }
 
@@ -1451,6 +1452,9 @@ fn build_and_repair_raw_mesh_with_map(
     for rf in raw_faces {
         let fid = FaceId(alloc(&mut raw)?);
         let vertices = rf.vertices.into_iter().map(|i| vids[i]).collect();
+        if let Some(colors) = rf.corner_colors {
+            raw.game_attributes.colors.insert(fid, colors);
+        }
         raw.faces.insert(
             fid,
             PolyFace {
@@ -1625,6 +1629,7 @@ pub fn import_obj(text: &str, options: &ImportOptions) -> Result<ImportReport, M
                 raw_faces.push(RawFace {
                     vertices: verts,
                     corner_uvs: uvs,
+                    corner_colors: None,
                     material: mat_id,
                 });
             }
@@ -1693,6 +1698,7 @@ pub fn import_stl(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
             raw_faces.push(RawFace {
                 vertices: vec![base, base + 1, base + 2],
                 corner_uvs: vec![[0.0, 0.0]; 3],
+                corner_colors: None,
                 material: 0,
             });
         }
@@ -1738,6 +1744,7 @@ pub fn import_stl(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
                     raw_faces.push(RawFace {
                         vertices: std::mem::take(&mut loop_verts),
                         corner_uvs: vec![[0.0, 0.0]; 3],
+                        corner_colors: None,
                         material: 0,
                     });
                 }
@@ -1751,6 +1758,7 @@ pub fn import_stl(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
                 raw_faces.push(RawFace {
                     vertices: std::mem::take(&mut loop_verts),
                     corner_uvs: vec![[0.0, 0.0]; 3],
+                    corner_colors: None,
                     material: 0,
                 });
                 in_loop = false;
@@ -2498,6 +2506,75 @@ fn read_glb_vec2_f32(
     Ok(out)
 }
 
+fn read_glb_color4(
+    doc: &Value,
+    bin: &[u8],
+    accessor_index: usize,
+) -> Result<Vec<[f32; 4]>, ModelError> {
+    let accessors = doc
+        .get("accessors")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("GLB missing accessors array"))?;
+    let acc = accessors
+        .get(accessor_index)
+        .ok_or_else(|| invalid("GLB COLOR_0 accessor out of range"))?;
+    let comp = acc
+        .get("componentType")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| invalid("GLB COLOR_0 accessor missing componentType"))?;
+    let kind = acc
+        .get("type")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("GLB COLOR_0 accessor missing type"))?;
+    let channels = match kind {
+        "VEC3" => 3usize,
+        "VEC4" => 4usize,
+        _ => {
+            return Err(unsupported(format!(
+                "GLB COLOR_0 accessor type '{kind}' is unsupported"
+            )));
+        }
+    };
+    let comp_size = match comp {
+        5121 => 1usize,
+        5123 => 2usize,
+        5126 => 4usize,
+        _ => {
+            return Err(unsupported(format!(
+                "GLB COLOR_0 componentType {comp} is unsupported"
+            )));
+        }
+    };
+    let elem_size = channels * comp_size;
+    let slice = glb_accessor_slice(doc, bin, accessor_index, elem_size)?;
+    let mut out = Vec::with_capacity(slice.count);
+    for i in 0..slice.count {
+        let base = i * slice.stride;
+        let row = &slice.bytes[base..base + elem_size];
+        let mut rgba = [0.0_f32, 0.0, 0.0, 1.0];
+        for (c, dst) in rgba.iter_mut().take(channels).enumerate() {
+            let val = match comp {
+                5121 => f32::from(row[c]) / 255.0,
+                5123 => {
+                    let o = c * 2;
+                    f32::from(u16::from_le_bytes([row[o], row[o + 1]])) / 65535.0
+                }
+                5126 => {
+                    let o = c * 4;
+                    f32::from_le_bytes([row[o], row[o + 1], row[o + 2], row[o + 3]])
+                }
+                _ => unreachable!(),
+            };
+            if !val.is_finite() {
+                return Err(invalid("GLB COLOR_0 contains nonfinite channel"));
+            }
+            *dst = val;
+        }
+        out.push(rgba);
+    }
+    Ok(out)
+}
+
 fn read_glb_indices(
     doc: &Value,
     bin: &[u8],
@@ -3026,6 +3103,17 @@ impl GlbExtractContext<'_> {
                 }
                 None => None,
             };
+            let colors = match attrs.get("COLOR_0").and_then(Value::as_u64) {
+                Some(col_acc) => {
+                    let parsed = read_glb_color4(self.doc, self.bin, col_acc as usize)?;
+                    if parsed.len() == positions.len() {
+                        Some(parsed)
+                    } else {
+                        None
+                    }
+                }
+                None => None,
+            };
             let indices = match prim.get("indices").and_then(Value::as_u64) {
                 Some(idx_acc) => read_glb_indices(self.doc, self.bin, idx_acc as usize)?,
                 None => (0..positions.len()).collect(),
@@ -3188,6 +3276,13 @@ impl GlbExtractContext<'_> {
                     }
                     None => vec![[0.0, 0.0]; 3],
                 };
+                let corner_colors = colors.as_ref().map(|col_buf| {
+                    vec![
+                        col_buf[ordered[0]],
+                        col_buf[ordered[1]],
+                        col_buf[ordered[2]],
+                    ]
+                });
                 self.raw_faces.push(RawFace {
                     vertices: vec![
                         base_vertex + ordered[0],
@@ -3195,6 +3290,7 @@ impl GlbExtractContext<'_> {
                         base_vertex + ordered[2],
                     ],
                     corner_uvs,
+                    corner_colors,
                     material,
                 });
             }
@@ -5180,6 +5276,7 @@ impl ThreeMfEmitContext<'_> {
                 self.raw_faces.push(RawFace {
                     vertices: verts.to_vec(),
                     corner_uvs: vec![[0.0, 0.0]; 3],
+                    corner_colors: None,
                     material,
                 });
             }

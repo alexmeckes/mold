@@ -61,6 +61,7 @@ mod assembly;
 pub mod builder;
 pub mod engine;
 pub mod error;
+pub mod pack;
 mod rig;
 mod scene;
 
@@ -68,6 +69,11 @@ pub use assembly::Assembly;
 pub use builder::Model;
 pub use engine::{ColliderMesh, EngineAsset, EngineMesh, PbrMaterial, SubMesh};
 pub use error::{MoldError, Result};
+pub use pack::{
+    MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC, MOLDPAK_VERSION, MoldPack, MoldPackBuilder,
+    MoldPackHeader, PackAsset, PackBone, PackCollider, PackMesh, PackMorphTarget, PackScene,
+    PackSceneInstance, PackSkin, PackSubMesh, PackTexture, inspect_moldpack, read_moldpack,
+};
 pub use rig::{EngineBone, EngineMorphTarget, SkinnedEngineAsset};
 pub use scene::{EngineInstance, EngineScene, Scene};
 
@@ -152,20 +158,23 @@ pub mod prelude {
         EngineMorphTarget, EngineScene, ExclusionZone, FaceId, FoliageCardAsset, FoliageCardKind,
         FoliageCardOptions, FrondParams, HighToLowBakeOptions, ImportOptions, ImportReport,
         IsotropicRemeshOptions, IsotropicRemeshReport, IsotropicRemeshStats, LeafBladeParams,
-        LeafStation, LeafTip, LeafletArrangement, LodMethod, Material, MaterialPreset,
-        MaterialSynthOptions, Model, MoldError, MorphDelta, MorphPreset, MorphTarget, NamedHole,
-        PbrMaterial, PlantRosetteParams, PolyMesh, Pose, PoseReport, ProfileShape, RepairOptions,
-        RepairReport, RepairStats, Result, RigPreset, RoofFootprint, RoofStyle, RootFlareLobe,
-        RootFlareParams, RosetteBlade, ScatterOptions, Scene, SceneAsset, SceneGlbSummary,
-        SceneGraph, SceneInstance, SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry,
-        SkinnedEngineAsset, SmartUvOptions, SmartUvReport, StairFlightsParams, StairTurn,
-        StairsParams, StlSummary, SubMesh, SynthesizedMaterialMaps, TerrainCorridorParams,
-        TerrainFootprintParams, TerrainGradeParams, TerrainNetworkJunction, TerrainNetworkNode,
-        TerrainNetworkParams, TerrainRoundedTurn, TerrainSectionKnot, TerrainStripParams,
-        TextureReference, ThreeMfSummary, ThreeMfUnit, TopCoatKind, VertexColorMode,
-        VertexColorOptions, VertexColorReport, VertexColorStats, VertexId, WallOpening,
-        WallOpeningPosition, WallPathParams, bake_assembly_atlas, bake_vertex_colors,
-        build_catenary_cable, build_foliage_cards, carve_heightfield_path,
-        frame_from_translation_euler_deg, isotropic_remesh, preset_bones, skin_matrices_for_pose,
+        LeafStation, LeafTip, LeafletArrangement, LodMethod, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
+        MOLDPAK_VERSION, Material, MaterialPreset, MaterialSynthOptions, Model, MoldError,
+        MoldPack, MoldPackBuilder, MoldPackHeader, MorphDelta, MorphPreset, MorphTarget, NamedHole,
+        PackAsset, PackBone, PackCollider, PackMesh, PackMorphTarget, PackScene, PackSceneInstance,
+        PackSkin, PackSubMesh, PackTexture, PbrMaterial, PlantRosetteParams, PolyMesh, Pose,
+        PoseReport, ProfileShape, RepairOptions, RepairReport, RepairStats, Result, RigPreset,
+        RoofFootprint, RoofStyle, RootFlareLobe, RootFlareParams, RosetteBlade, ScatterOptions,
+        Scene, SceneAsset, SceneGlbSummary, SceneGraph, SceneInstance, SculptBrushKind,
+        SculptFalloff, SculptNoiseKind, SculptSymmetry, SkinnedEngineAsset, SmartUvOptions,
+        SmartUvReport, StairFlightsParams, StairTurn, StairsParams, StlSummary, SubMesh,
+        SynthesizedMaterialMaps, TerrainCorridorParams, TerrainFootprintParams, TerrainGradeParams,
+        TerrainNetworkJunction, TerrainNetworkNode, TerrainNetworkParams, TerrainRoundedTurn,
+        TerrainSectionKnot, TerrainStripParams, TextureReference, ThreeMfSummary, ThreeMfUnit,
+        TopCoatKind, VertexColorMode, VertexColorOptions, VertexColorReport, VertexColorStats,
+        VertexId, WallOpening, WallOpeningPosition, WallPathParams, bake_assembly_atlas,
+        bake_vertex_colors, build_catenary_cable, build_foliage_cards, carve_heightfield_path,
+        frame_from_translation_euler_deg, inspect_moldpack, isotropic_remesh, preset_bones,
+        read_moldpack, skin_matrices_for_pose,
     };
 }

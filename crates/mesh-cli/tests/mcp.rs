@@ -6922,3 +6922,354 @@ fn mcp_phase26_vcolor_terrain_carving_catenary_foliage_cards_and_studio3() {
 
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase27_moldpack_export_and_pbr_vcolor_alpha_render_preview() {
+    use std::collections::BTreeSet;
+
+    let png_magic: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+    let decode_rgba = |bytes: &[u8]| -> (u32, u32, Vec<u8>) {
+        let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+        let mut reader = decoder.read_info().expect("valid png header");
+        let mut buf = vec![0u8; reader.output_buffer_size().expect("png buffer size")];
+        let info = reader.next_frame(&mut buf).expect("valid png frame");
+        buf.truncate(info.buffer_size());
+        (info.width, info.height, buf)
+    };
+
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("phase27-moldpack-render");
+
+    // 0. Verify MCP tool surface stays pinned at exactly 50 curated tools.
+    let tools_resp = client.request("tools/list", json!({}));
+    let tools = tools_resp["result"]["tools"]
+        .as_array()
+        .expect("tools/list array");
+    assert_eq!(tools.len(), 50, "expected exactly 50 MCP tools");
+
+    // 1. Create rolling terrain, carve a river channel, and bake terrain_splat COLOR_0 vertex colors.
+    client.call_tool_json(
+        "build_terrain",
+        json!({
+            "kind": "heightfield",
+            "preset": "rolling_hills",
+            "size": [12.0, 12.0],
+            "divisions": [10, 10]
+        }),
+    );
+    client.call_tool_json(
+        "build_terrain",
+        json!({
+            "kind": "carve_path",
+            "carve_kind": "river",
+            "path_points": [[-5.0, 0.0], [0.0, 0.5], [5.0, 0.0]],
+            "path_width": 2.0,
+            "bank_falloff": 1.5,
+            "depth": 0.6,
+            "paint_vertex_colors": true
+        }),
+    );
+    let vc_bake = client.call_tool_json(
+        "bake_pbr_maps",
+        json!({
+            "vertex_color_mode": "terrain_splat",
+            "vertex_colors_only": true
+        }),
+    );
+    assert_eq!(vc_bake["vertex_colors_only"], true, "{vc_bake}");
+
+    // 2. Render shading="vcolor" preview and verify non-empty PNG with chromatic color variation.
+    let vcolor_path = out_dir.join("terrain_vcolor.png");
+    let vcolor_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "vcolor",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "path": vcolor_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        vcolor_resp["isError"], true,
+        "vcolor preview failed: {vcolor_resp}"
+    );
+    let vcolor_bytes = std::fs::read(&vcolor_path).expect("read vcolor preview PNG");
+    assert!(vcolor_bytes.len() > 64 && vcolor_bytes.starts_with(&png_magic));
+    let (vw, vh, vcolor_rgba) = decode_rgba(&vcolor_bytes);
+    assert_eq!((vw, vh), (160, 160));
+    let mut distinct_vcolor_rgb = BTreeSet::<[u8; 3]>::new();
+    let mut chromatic_pixels = 0usize;
+    for y in 0..vh as usize {
+        let row_bg = &vcolor_rgba[(y * vw as usize) * 4..(y * vw as usize) * 4 + 3];
+        for x in 0..vw as usize {
+            let idx = (y * vw as usize + x) * 4;
+            let rgb = [vcolor_rgba[idx], vcolor_rgba[idx + 1], vcolor_rgba[idx + 2]];
+            if rgb != [row_bg[0], row_bg[1], row_bg[2]] {
+                distinct_vcolor_rgb.insert(rgb);
+                if rgb[0].abs_diff(rgb[1]) > 8 || rgb[1].abs_diff(rgb[2]) > 8 {
+                    chromatic_pixels += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        distinct_vcolor_rgb.len() > 20 && chromatic_pixels > 100,
+        "expected varied chromatic COLOR_0 vcolor render (distinct={}, chromatic={chromatic_pixels})",
+        distinct_vcolor_rgb.len()
+    );
+
+    // 3. Synthesize weathered_stone PBR textures + projected 3D decal, preserve COLOR_0, and verify
+    //    shading="material" differs visibly from flat shading="clay".
+    let synth = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "weathered_stone",
+            "material_name": "river_stone",
+            "resolution": 64,
+            "auto_unwrap": true,
+            "embed_in_session": true,
+            "decals": [
+                {
+                    "kind": "carved_rune",
+                    "position": [0.0, 0.0, 0.2],
+                    "normal": [0.0, 0.0, 1.0],
+                    "radius": 2.5,
+                    "depth": -0.6,
+                    "opacity": 1.0,
+                    "color": [0.2, 0.85, 0.95]
+                }
+            ]
+        }),
+    );
+    assert_eq!(synth["status"], "ok", "synthesize_material failed: {synth}");
+    client.call_tool_json(
+        "bake_pbr_maps",
+        json!({
+            "vertex_color_mode": "terrain_splat",
+            "vertex_colors_only": true
+        }),
+    );
+
+    let mat_path = out_dir.join("terrain_material.png");
+    let mat_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "material",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "path": mat_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        mat_resp["isError"], true,
+        "material preview failed: {mat_resp}"
+    );
+    let clay_path = out_dir.join("terrain_clay.png");
+    let clay_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "clay",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "path": clay_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        clay_resp["isError"], true,
+        "clay preview failed: {clay_resp}"
+    );
+    let mat_bytes = std::fs::read(&mat_path).expect("read material preview PNG");
+    let clay_bytes = std::fs::read(&clay_path).expect("read clay preview PNG");
+    assert!(mat_bytes.starts_with(&png_magic) && clay_bytes.starts_with(&png_magic));
+    let (mw, mh, mat_rgba) = decode_rgba(&mat_bytes);
+    let (cw, ch, clay_rgba) = decode_rgba(&clay_bytes);
+    assert_eq!((mw, mh), (160, 160));
+    assert_eq!((cw, ch), (160, 160));
+    let differing_pixels = mat_rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(clay_rgba.as_chunks::<4>().0)
+        .filter(|(a, b)| {
+            a[0].abs_diff(b[0]) > 4 || a[1].abs_diff(b[1]) > 4 || a[2].abs_diff(b[2]) > 4
+        })
+        .count();
+    assert!(
+        differing_pixels > 500,
+        "expected PBR material+decal+vcolor render to differ visibly from clay (diff={differing_pixels})"
+    );
+
+    // 4. Generate LOD1 + compound convex colliders and export MOLDPAK1 via export_mesh(action="export_moldpack").
+    client.call_tool_json(
+        "generate_lods",
+        json!({
+            "ratios": [0.5],
+            "method": "qem"
+        }),
+    );
+    client.call_tool_json(
+        "build_collision_hull",
+        json!({
+            "mode": "compound_convex",
+            "max_parts": 2,
+            "name_prefix": "river_terrain"
+        }),
+    );
+
+    let pack_path = out_dir.join("river_terrain.moldpack");
+    let exported = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_moldpack",
+            "path": pack_path.to_str().unwrap(),
+            "asset_name": "river_terrain",
+            "include_lods": true,
+            "include_colliders": true
+        }),
+    );
+    assert_eq!(exported["status"], "ok", "{exported}");
+    assert_eq!(exported["format"], "moldpack", "{exported}");
+    assert_eq!(exported["version"].as_u64(), Some(1), "{exported}");
+    assert_eq!(exported["asset_name"], "river_terrain", "{exported}");
+    assert_eq!(exported["has_vertex_colors"], true, "{exported}");
+    assert!(
+        exported["embedded_textures"].as_u64().unwrap_or(0) >= 4,
+        "expected >= 4 embedded textures in moldpack: {exported}"
+    );
+    assert!(
+        exported["lods"].as_u64().unwrap_or(0) >= 2,
+        "expected >= 2 LODs in moldpack: {exported}"
+    );
+    assert!(
+        exported["colliders"].as_u64().unwrap_or(0) >= 1,
+        "expected >= 1 collider in moldpack: {exported}"
+    );
+    assert!(
+        exported["bytes"].as_u64().unwrap_or(0) > 32,
+        "expected non-empty moldpack bytes: {exported}"
+    );
+
+    let pack_bytes = std::fs::read(&pack_path).expect("read exported .moldpack");
+    assert!(
+        pack_bytes.starts_with(b"MOLDPAK1"),
+        "exported .moldpack must begin with MOLDPAK1 magic"
+    );
+    let pack = mesh_model::moldpack::MoldPack::from_bytes(&pack_bytes)
+        .expect("MoldPack::from_bytes must decode exported .moldpack");
+    assert_eq!(pack.assets.len(), 1);
+    assert_eq!(pack.assets[0].name, "river_terrain");
+    assert!(pack.assets[0].lods.len() >= 2);
+    assert!(!pack.assets[0].lods[0].colors.is_empty());
+    assert_eq!(
+        pack.assets[0].lods[0].colors.len(),
+        pack.assets[0].lods[0].positions.len()
+    );
+    assert!(pack.assets[0].textures.len() >= 4);
+    assert!(!pack.assets[0].colliders.is_empty());
+
+    // 5. Build alpha-cutout fern cards and verify shading="material" discards transparent pixels
+    //    so background shows through gaps compared to opaque clay cards.
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_foliage",
+        json!({
+            "kind": "foliage_cards",
+            "card_kind": "fern_cluster",
+            "card_count": 4,
+            "texture_resolution": 64
+        }),
+    );
+
+    let fern_mat_path = out_dir.join("fern_material.png");
+    let fern_mat_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "material",
+            "view": "front",
+            "size": 160,
+            "annotate": false,
+            "aa": false,
+            "ao": false,
+            "path": fern_mat_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        fern_mat_resp["isError"], true,
+        "fern material preview failed: {fern_mat_resp}"
+    );
+    let fern_clay_path = out_dir.join("fern_clay.png");
+    let fern_clay_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "clay",
+            "view": "front",
+            "size": 160,
+            "annotate": false,
+            "aa": false,
+            "ao": false,
+            "path": fern_clay_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        fern_clay_resp["isError"], true,
+        "fern clay preview failed: {fern_clay_resp}"
+    );
+
+    let fern_mat_bytes = std::fs::read(&fern_mat_path).expect("read fern material PNG");
+    let fern_clay_bytes = std::fs::read(&fern_clay_path).expect("read fern clay PNG");
+    assert!(fern_mat_bytes.starts_with(&png_magic) && fern_clay_bytes.starts_with(&png_magic));
+    let (fw, fh, fern_mat_rgba) = decode_rgba(&fern_mat_bytes);
+    let (_, _, fern_clay_rgba) = decode_rgba(&fern_clay_bytes);
+    let mut fern_mat_fg = 0usize;
+    let mut fern_clay_fg = 0usize;
+    let mut cutout_bg_inside_cards = 0usize;
+    for y in 0..fh as usize {
+        let row_offset = (y * fw as usize) * 4;
+        let bg_mat = [
+            fern_mat_rgba[row_offset],
+            fern_mat_rgba[row_offset + 1],
+            fern_mat_rgba[row_offset + 2],
+        ];
+        let bg_clay = [
+            fern_clay_rgba[row_offset],
+            fern_clay_rgba[row_offset + 1],
+            fern_clay_rgba[row_offset + 2],
+        ];
+        for x in 0..fw as usize {
+            let idx = (y * fw as usize + x) * 4;
+            let is_mat_fg = [
+                fern_mat_rgba[idx],
+                fern_mat_rgba[idx + 1],
+                fern_mat_rgba[idx + 2],
+            ] != bg_mat;
+            let is_clay_fg = [
+                fern_clay_rgba[idx],
+                fern_clay_rgba[idx + 1],
+                fern_clay_rgba[idx + 2],
+            ] != bg_clay;
+            if is_mat_fg {
+                fern_mat_fg += 1;
+            }
+            if is_clay_fg {
+                fern_clay_fg += 1;
+            }
+            if is_clay_fg && !is_mat_fg {
+                cutout_bg_inside_cards += 1;
+            }
+        }
+    }
+    assert!(
+        fern_mat_fg > 200 && fern_mat_fg < fern_clay_fg && cutout_bg_inside_cards > 100,
+        "expected alpha-cutout fern_cluster cards to let background show through gaps (mat_fg={fern_mat_fg}, clay_fg={fern_clay_fg}, cutout={cutout_bg_inside_cards})"
+    );
+
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

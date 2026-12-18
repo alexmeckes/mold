@@ -490,6 +490,12 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
             let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
             session.materials.entry(target_slot).or_insert(mat);
         }
+        if !imported_textures.is_empty() {
+            embedded_textures_imported = imported_textures.len();
+            for (tex_name, bytes) in imported_textures {
+                session.embedded_textures.entry(tex_name).or_insert(bytes);
+            }
+        }
         for (mat_name, old_slot) in report.material_names {
             let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
             let final_name = if session.material_names.contains_key(&mat_name) {

@@ -580,7 +580,9 @@ fn bake_pbr_maps_schema() -> Value {
         },
         "snow_height": {
             "type": "number",
-            "description": "Optional elevation threshold for snow splat weight in vertex_color_mode='terrain_splat'."
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "Optional normalized elevation fraction in 0.0..=1.0 for snow splat weight in vertex_color_mode='terrain_splat'."
         },
         "rock_slope_threshold": {
             "type": "number",
