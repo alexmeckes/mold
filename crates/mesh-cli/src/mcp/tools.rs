@@ -450,7 +450,7 @@ pub(crate) fn definitions() -> Value {
                     "units": { "type": "string", "enum": ["model", "metres"], "default": "model" },
                     "metres_per_model_unit": { "type": "number", "default": 1.0 },
                     "options": { "type": "object", "description": "Format-specific export/import options." },
-                    "asset_name": { "type": "string", "default": "asset", "description": "Root node and LOD/collider prefix name for bundled GLB export (e.g. 'sci_fi_crate' -> 'sci_fi_crate_LOD0', 'UCX_sci_fi_crate_0'), or solid/object name for STL/3MF export." },
+                    "asset_name": { "type": "string", "default": "asset", "description": "Root node name for single-mesh or bundled GLB export (and LOD/collider prefix for bundled GLB, e.g. 'sci_fi_crate' -> 'sci_fi_crate_LOD0', 'UCX_sci_fi_crate_0'), or solid/object name for STL/3MF export." },
                     "include_lods": { "type": "boolean", "description": "Include generated session LODs in bundled GLB export (defaults to true when fresh LODs exist for the current revision)." },
                     "include_colliders": { "type": "boolean", "description": "Include generated session collision hulls in bundled GLB export (defaults to true when fresh colliders exist for the current revision)." },
                     "texture_files": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Optional mapping of logical texture URI -> local PNG file path to embed in GLB." },
@@ -2276,9 +2276,12 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
                 merged_textures.extend(crate::export_textures::load(&file_map)?);
             }
             let asset_name = optional_str(args, "asset_name")?.unwrap_or("asset");
-            if asset_name.is_empty() || asset_name.chars().any(char::is_control) {
+            if asset_name.is_empty()
+                || asset_name.chars().count() > 128
+                || asset_name.chars().any(char::is_control)
+            {
                 return Err(
-                    "field \"asset_name\" must be a non-empty string without control characters"
+                    "field \"asset_name\" must be a non-empty string of at most 128 characters without control characters"
                         .into(),
                 );
             }
@@ -2397,31 +2400,47 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
                 })
             } else if !filtered_textures.is_empty() {
                 let bytes = session.with_validated_mesh_reuse(|| {
-                    Ok(mesh_model::game::export::glb_with_textures(
+                    Ok(mesh_model::game::export::glb_with_textures_named(
                         session.document.mesh(),
                         &options,
                         &filtered_textures,
+                        asset_name,
                     )?)
                 })?;
                 write_bytes_atomic(&path, &bytes)?;
-                let (_nodes, material_count) = glb_chunk_summary(&bytes);
+                let (nodes, material_count) = glb_chunk_summary(&bytes);
                 json!({
                     "path": path,
                     "format": "glb",
                     "byte_length": bytes.len(),
+                    "asset_name": asset_name,
                     "bundled": false,
                     "material_count": material_count,
                     "embedded_textures": embedded_texture_count,
                     "has_tangents": true,
+                    "nodes": nodes,
                 })
             } else {
-                drop(selected_lods);
-                drop(selected_colliders);
-                let mut res = exec_req(session, Request::ExportGlb { path, options })?;
-                if let Some(obj) = res.as_object_mut() {
-                    obj.insert("embedded_textures".into(), json!(0));
-                }
-                res
+                let bytes = session.with_validated_mesh_reuse(|| {
+                    Ok(mesh_model::game::export::glb_named(
+                        session.document.mesh(),
+                        &options,
+                        asset_name,
+                    )?)
+                })?;
+                write_bytes_atomic(&path, &bytes)?;
+                let (nodes, material_count) = glb_chunk_summary(&bytes);
+                json!({
+                    "path": path,
+                    "format": "glb",
+                    "byte_length": bytes.len(),
+                    "asset_name": asset_name,
+                    "bundled": false,
+                    "material_count": material_count,
+                    "embedded_textures": 0,
+                    "has_tangents": true,
+                    "nodes": nodes,
+                })
             }
         }
         ("ordinary", "export_stl") => {
@@ -2431,9 +2450,12 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
             }
             let ascii = optional_bool(args, "ascii", false)?;
             let asset_name = optional_str(args, "asset_name")?.unwrap_or("asset");
-            if asset_name.is_empty() || asset_name.chars().any(char::is_control) {
+            if asset_name.is_empty()
+                || asset_name.chars().count() > 128
+                || asset_name.chars().any(char::is_control)
+            {
                 return Err(
-                    "field \"asset_name\" must be a non-empty string without control characters"
+                    "field \"asset_name\" must be a non-empty string of at most 128 characters without control characters"
                         .into(),
                 );
             }
@@ -2475,9 +2497,12 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
             }
             let unit = parse_threemf_unit(optional_str(args, "unit")?)?;
             let asset_name = optional_str(args, "asset_name")?.unwrap_or("asset");
-            if asset_name.is_empty() || asset_name.chars().any(char::is_control) {
+            if asset_name.is_empty()
+                || asset_name.chars().count() > 128
+                || asset_name.chars().any(char::is_control)
+            {
                 return Err(
-                    "field \"asset_name\" must be a non-empty string without control characters"
+                    "field \"asset_name\" must be a non-empty string of at most 128 characters without control characters"
                         .into(),
                 );
             }
@@ -2566,6 +2591,169 @@ fn tool_kernel_raw(
     Ok(ToolSuccess::Json(exec_req(session, request)?))
 }
 
+const MAX_MCP_ERROR_BYTES: usize = 1024;
+const TRUNCATED_SUFFIX: &str = "... [truncated]";
+
+pub(crate) fn truncate_mcp_error_message(msg: &str, max_bytes: usize) -> String {
+    if msg.len() <= max_bytes {
+        return msg.to_owned();
+    }
+    let keep = max_bytes.saturating_sub(TRUNCATED_SUFFIX.len());
+    let mut end = keep.min(msg.len());
+    while end > 0 && !msg.is_char_boundary(end) {
+        end -= 1;
+    }
+    let mut out = String::with_capacity(end + TRUNCATED_SUFFIX.len());
+    out.push_str(&msg[..end]);
+    out.push_str(TRUNCATED_SUFFIX);
+    out
+}
+
+fn operation_oversized_summary(op: &Operation) -> Option<String> {
+    match op {
+        Operation::BooleanSolid { kind, operand, .. } => Some(format!(
+            "boolean_solid({kind:?}, operand_vertices={}, operand_faces={})",
+            operand.vertices.len(),
+            operand.faces.len()
+        )),
+        Operation::AttributedBooleanSolid { kind, operand, .. } => Some(format!(
+            "attributed_boolean_solid({kind:?}, operand_vertices={}, operand_faces={})",
+            operand.vertices.len(),
+            operand.faces.len()
+        )),
+        Operation::Boolean { kind, operand } => Some(format!(
+            "boolean({kind:?}, operand_vertices={}, operand_faces={})",
+            operand.vertices.len(),
+            operand.faces.len()
+        )),
+        Operation::ConformSurface { target, .. } => Some(format!(
+            "conform_surface(target_vertices={}, target_faces={})",
+            target.vertices.len(),
+            target.faces.len()
+        )),
+        Operation::Conform { target, .. } => Some(format!(
+            "conform(target_vertices={}, target_faces={})",
+            target.vertices.len(),
+            target.faces.len()
+        )),
+        _ => {
+            if serde_json::to_vec(op).is_ok_and(|b| b.len() > MAX_MCP_ERROR_BYTES) {
+                Some("oversized_operation".to_owned())
+            } else {
+                None
+            }
+        }
+    }
+}
+
+fn sanitize_model_error(err: mesh_model::ModelError) -> mesh_model::ModelError {
+    match err {
+        mesh_model::ModelError::Invalid(msg) => {
+            mesh_model::ModelError::Invalid(truncate_mcp_error_message(&msg, MAX_MCP_ERROR_BYTES))
+        }
+        mesh_model::ModelError::Unsupported(msg) => mesh_model::ModelError::Unsupported(
+            truncate_mcp_error_message(&msg, MAX_MCP_ERROR_BYTES),
+        ),
+        other => other,
+    }
+}
+
+fn sanitize_document_error(err: mesh_document::DocumentError) -> mesh_document::DocumentError {
+    use mesh_document::DocumentError;
+    use mesh_model::ModelError;
+    match err {
+        DocumentError::Operation {
+            index,
+            operation,
+            source,
+        } => {
+            if let Some(summary) = operation_oversized_summary(&operation) {
+                // Avoid serializing multi-KB embedded operand PolyMesh JSON into
+                // protocol::diagnostic's `operation` field while preserving structured
+                // ModelError codes, intersections, and concise operation context.
+                let compact_source = match source {
+                    ModelError::Invalid(msg) => ModelError::Invalid(truncate_mcp_error_message(
+                        &format!("operation {index} ({summary}): {msg}"),
+                        MAX_MCP_ERROR_BYTES,
+                    )),
+                    ModelError::Unsupported(msg) => {
+                        ModelError::Unsupported(truncate_mcp_error_message(
+                            &format!("operation {index} ({summary}): {msg}"),
+                            MAX_MCP_ERROR_BYTES,
+                        ))
+                    }
+                    other => other,
+                };
+                DocumentError::Model(compact_source)
+            } else {
+                DocumentError::Operation {
+                    index,
+                    operation,
+                    source: sanitize_model_error(source),
+                }
+            }
+        }
+        DocumentError::Model(source) => DocumentError::Model(sanitize_model_error(source)),
+        DocumentError::Execution { backend, reason } => DocumentError::Execution {
+            backend,
+            reason: truncate_mcp_error_message(&reason, MAX_MCP_ERROR_BYTES),
+        },
+        DocumentError::Invalid(msg) => {
+            DocumentError::Invalid(truncate_mcp_error_message(&msg, MAX_MCP_ERROR_BYTES))
+        }
+        DocumentError::Program {
+            step,
+            condition,
+            candidates,
+            candidate_count,
+            source,
+        } => DocumentError::Program {
+            step,
+            condition: truncate_mcp_error_message(&condition, MAX_MCP_ERROR_BYTES),
+            candidates,
+            candidate_count,
+            source: source.map(|s| Box::new(sanitize_document_error(*s))),
+        },
+        other => other,
+    }
+}
+
+pub(crate) fn sanitize_mcp_error(err: Box<dyn std::error::Error>) -> Box<dyn std::error::Error> {
+    let err = match err.downcast::<mesh_document::DocumentError>() {
+        Ok(doc_err) => return Box::new(sanitize_document_error(*doc_err)),
+        Err(other) => other,
+    };
+    let err = match err.downcast::<mesh_document::local_parts::AssetError>() {
+        Ok(asset_err) => {
+            let sanitized = match *asset_err {
+                mesh_document::local_parts::AssetError::Part { part, source } => {
+                    mesh_document::local_parts::AssetError::Part {
+                        part,
+                        source: sanitize_document_error(source),
+                    }
+                }
+                mesh_document::local_parts::AssetError::Document(source) => {
+                    mesh_document::local_parts::AssetError::Document(sanitize_document_error(
+                        source,
+                    ))
+                }
+            };
+            return Box::new(sanitized);
+        }
+        Err(other) => other,
+    };
+    let err = match err.downcast::<mesh_model::ModelError>() {
+        Ok(model_err) => return Box::new(sanitize_model_error(*model_err)),
+        Err(other) => other,
+    };
+    let msg = err.to_string();
+    if msg.len() > MAX_MCP_ERROR_BYTES {
+        truncate_mcp_error_message(&msg, MAX_MCP_ERROR_BYTES).into()
+    } else {
+        err
+    }
+}
+
 #[inline(never)]
 pub(crate) fn call(
     session: &mut Session,
@@ -2600,5 +2788,78 @@ pub(crate) fn call(
         "kernel_raw" => tool_kernel_raw(session, args, raw_line),
         other if modeling::is_modeling_tool(other) => modeling::call(session, other, args),
         other => Err(format!("unknown MCP tool {other:?}").into()),
+    }
+    .map_err(sanitize_mcp_error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn truncate_mcp_error_message_preserves_short_and_caps_utf8_cleanly() {
+        assert_eq!(
+            truncate_mcp_error_message("degenerate polygon", MAX_MCP_ERROR_BYTES),
+            "degenerate polygon"
+        );
+        let multi_byte = "λ".repeat(700); // 1400 bytes
+        let capped = truncate_mcp_error_message(&multi_byte, MAX_MCP_ERROR_BYTES);
+        assert!(capped.len() <= MAX_MCP_ERROR_BYTES);
+        assert!(capped.ends_with(TRUNCATED_SUFFIX));
+    }
+
+    #[test]
+    fn sanitize_mcp_error_strips_boolean_polymesh_json_dump() {
+        let (_, cyl) = mesh_model::plan_and_evaluate(
+            &PolyMesh::default(),
+            &Operation::Primitive(Primitive::Cylinder {
+                radius: 0.5,
+                height: 2.0,
+                segments: 24,
+            }),
+        )
+        .unwrap();
+        let raw_err: Box<dyn std::error::Error> =
+            Box::new(mesh_document::DocumentError::Operation {
+                index: 0,
+                operation: Box::new(Operation::BooleanSolid {
+                    kind: mesh_model::BooleanKind::Difference,
+                    operand: Box::new(cyl),
+                    operand_roles: BTreeMap::new(),
+                }),
+                source: mesh_model::ModelError::Invalid("degenerate polygon".into()),
+            });
+
+        let sanitized = sanitize_mcp_error(raw_err);
+        let diag = crate::protocol::diagnostic(sanitized.as_ref());
+        let serialized = serde_json::to_string(&diag).unwrap();
+        assert_eq!(diag["code"], json!("invalid_geometry"));
+        assert!(
+            diag["condition"]
+                .as_str()
+                .unwrap()
+                .contains("degenerate polygon")
+        );
+        assert!(diag.get("operation").is_none());
+        assert!(
+            serialized.len() <= MAX_MCP_ERROR_BYTES,
+            "sanitized diagnostic should be compact, got {} bytes: {serialized}",
+            serialized.len()
+        );
+    }
+
+    #[test]
+    fn sanitize_mcp_error_leaves_concise_errors_untouched() {
+        let stale: Box<dyn std::error::Error> = Box::new(mesh_document::DocumentError::Stale);
+        let sanitized = sanitize_mcp_error(stale);
+        let diag = crate::protocol::diagnostic(sanitized.as_ref());
+        assert_eq!(diag["code"], json!("stale_revision"));
+
+        let oversized_plain: Box<dyn std::error::Error> =
+            format!("{{\"vertices\":{}}}", "x".repeat(4096)).into();
+        let capped = sanitize_mcp_error(oversized_plain);
+        let msg = capped.to_string();
+        assert!(msg.len() <= MAX_MCP_ERROR_BYTES);
+        assert!(msg.ends_with(TRUNCATED_SUFFIX));
     }
 }

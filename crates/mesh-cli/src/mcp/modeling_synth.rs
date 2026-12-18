@@ -3,14 +3,96 @@ use super::*;
 use mesh_model::game::{
     Edit as GameEdit, GameOperation,
     synth::{
-        MaterialPreset, MaterialSynthOptions, TopCoatKind, apply_synthesized_maps_to_material,
-        synthesize_pbr_material,
+        DecalSpec, MaterialPreset, MaterialSynthOptions, TopCoatKind,
+        apply_synthesized_maps_to_material, synthesize_pbr_material,
     },
 };
 use std::path::PathBuf;
 
 pub(super) fn is_synth_tool(name: &str) -> bool {
     name == "synthesize_material"
+}
+
+fn decal_item_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "kind": {
+                "type": "string",
+                "enum": [
+                    "bolt_ring",
+                    "vent_grille",
+                    "warning_stripe",
+                    "crack_impact",
+                    "scorch_mark",
+                    "carved_rune",
+                    "panel_seam"
+                ],
+                "description": "Procedural 3D-projected PBR decal stamp style."
+            },
+            "position": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Object-space [x, y, z] projection center of the decal."
+            },
+            "normal": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Object-space [nx, ny, nz] outward projection direction (non-zero)."
+            },
+            "radius": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000.0,
+                "default": 0.25,
+                "description": "Projected decal radius in object units (0.0 < radius <= 10000.0, default 0.25)."
+            },
+            "rotation_deg": {
+                "type": "number",
+                "default": 0.0,
+                "description": "In-plane rotation around the decal normal in degrees (default 0.0)."
+            },
+            "depth": {
+                "type": "number",
+                "minimum": -1.0,
+                "maximum": 1.0,
+                "default": 0.5,
+                "description": "Relief depth multiplier in -1.0..=1.0 (default 0.5)."
+            },
+            "opacity": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "default": 1.0,
+                "description": "Decal blend opacity in 0.0..=1.0 (default 1.0)."
+            },
+            "color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Optional linear [r, g, b] color override in 0..=1."
+            },
+            "metallic": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "Optional metallic override in 0..=1."
+            },
+            "roughness": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "Optional roughness override in 0..=1."
+            }
+        },
+        "required": ["kind", "position", "normal"],
+        "additionalProperties": false
+    })
 }
 
 pub(super) fn definitions() -> Vec<Value> {
@@ -136,6 +218,12 @@ pub(super) fn definitions() -> Vec<Value> {
                     "default": 0.45,
                     "description": "Directional normal threshold for top-coat accumulation in -1..=1 (default 0.45)."
                 },
+                "decals": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "description": "Optional list of up to 32 3D-projected PBR decals stamped onto the synthesized material in object space.",
+                    "items": decal_item_schema()
+                },
                 "auto_unwrap": {
                     "type": "boolean",
                     "default": true,
@@ -222,6 +310,110 @@ fn parse_range_f32(
         );
     }
     Ok(val as f32)
+}
+
+fn parse_decals(args: &Map<String, Value>) -> Result<Vec<DecalSpec>> {
+    let Some(raw) = args.get("decals") else {
+        return Ok(Vec::new());
+    };
+    if raw.is_null() {
+        return Ok(Vec::new());
+    }
+    let items = raw
+        .as_array()
+        .ok_or("synthesize_material 'decals' must be an array of decal objects")?;
+    if items.len() > 32 {
+        return Err(format!(
+            "synthesize_material 'decals' supports at most 32 entries (got {})",
+            items.len()
+        )
+        .into());
+    }
+    let mut decals = Vec::with_capacity(items.len());
+    for (idx, item) in items.iter().enumerate() {
+        let obj = item
+            .as_object()
+            .ok_or_else(|| format!("synthesize_material decals[{idx}] must be an object"))?;
+        for req in ["kind", "position", "normal"] {
+            if !obj.contains_key(req) {
+                return Err(format!(
+                    "synthesize_material decals[{idx}] missing required field {req:?}"
+                )
+                .into());
+            }
+        }
+        let decal: DecalSpec = serde_json::from_value(item.clone())
+            .map_err(|e| format!("invalid synthesize_material decals[{idx}]: {e}"))?;
+        if decal.position.iter().any(|v| !v.is_finite()) {
+            return Err(
+                format!("synthesize_material decals[{idx}].position must be finite").into(),
+            );
+        }
+        if decal.normal.iter().any(|v| !v.is_finite()) {
+            return Err(format!("synthesize_material decals[{idx}].normal must be finite").into());
+        }
+        let n_len = (f64::from(decal.normal[0]).powi(2)
+            + f64::from(decal.normal[1]).powi(2)
+            + f64::from(decal.normal[2]).powi(2))
+        .sqrt();
+        if !n_len.is_finite() || n_len <= 1e-6 {
+            return Err(format!(
+                "synthesize_material decals[{idx}].normal must have length > 1e-6"
+            )
+            .into());
+        }
+        if !decal.radius.is_finite() || decal.radius <= 0.0 || decal.radius > 1e4 {
+            return Err(format!(
+                "synthesize_material decals[{idx}].radius must be finite in (0.0, 10000.0]"
+            )
+            .into());
+        }
+        if !decal.rotation_deg.is_finite() {
+            return Err(
+                format!("synthesize_material decals[{idx}].rotation_deg must be finite").into(),
+            );
+        }
+        if !decal.depth.is_finite() || !(-1.0..=1.0).contains(&decal.depth) {
+            return Err(format!(
+                "synthesize_material decals[{idx}].depth must be finite in -1.0..=1.0"
+            )
+            .into());
+        }
+        if !decal.opacity.is_finite() || !(0.0..=1.0).contains(&decal.opacity) {
+            return Err(format!(
+                "synthesize_material decals[{idx}].opacity must be finite in 0.0..=1.0"
+            )
+            .into());
+        }
+        if let Some(color) = decal.color
+            && color
+                .iter()
+                .any(|c| !c.is_finite() || !(0.0..=1.0).contains(c))
+        {
+            return Err(format!(
+                "synthesize_material decals[{idx}].color components must be finite in 0.0..=1.0"
+            )
+            .into());
+        }
+        if let Some(m) = decal.metallic
+            && (!m.is_finite() || !(0.0..=1.0).contains(&m))
+        {
+            return Err(format!(
+                "synthesize_material decals[{idx}].metallic must be finite in 0.0..=1.0"
+            )
+            .into());
+        }
+        if let Some(r) = decal.roughness
+            && (!r.is_finite() || !(0.0..=1.0).contains(&r))
+        {
+            return Err(format!(
+                "synthesize_material decals[{idx}].roughness must be finite in 0.0..=1.0"
+            )
+            .into());
+        }
+        decals.push(decal);
+    }
+    Ok(decals)
 }
 
 fn has_non_zero_uvs(mesh: &PolyMesh) -> bool {
@@ -472,6 +664,7 @@ fn call_synthesize_material(
     let top_coat = top_coat_str.map(parse_top_coat).transpose()?;
     let top_coat_amount = parse_range_f32(args, "top_coat_amount", 0.0, 1.0, 0.5)?;
     let top_coat_threshold = parse_range_f32(args, "top_coat_threshold", -1.0, 1.0, 0.45)?;
+    let decals = parse_decals(args)?;
 
     let auto_unwrap = optional_bool(args, "auto_unwrap", true)?;
     let embed_in_session = optional_bool(args, "embed_in_session", true)?;
@@ -506,6 +699,7 @@ fn call_synthesize_material(
         top_coat,
         top_coat_amount,
         top_coat_threshold,
+        decals,
     };
 
     let mut auto_unwrapped = false;
@@ -640,6 +834,7 @@ fn call_synthesize_material(
         "status": "ok",
         "preset": preset_str,
         "top_coat": top_coat_str,
+        "decal_count": options.decals.len(),
         "material_name": material_name,
         "material_id": material_id,
         "resolution": maps.resolution,

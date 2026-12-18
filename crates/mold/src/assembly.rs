@@ -9,7 +9,7 @@ use mesh_model::{
     assembly::{Frame, Instance, Output, Placement, ResolvedPart, resolve_parts},
     assembly_clearance::{self, MAX_PAIRS, Pair, Params, Report},
     game::{
-        assembly_export,
+        assembly_export::{self, AssemblyAtlasOptions, AssemblyAtlasReport},
         export::{Material, Options as ExportOptions},
     },
     threemf::{ThreeMfUnit, to_3mf_assembly},
@@ -221,6 +221,25 @@ impl Assembly {
         let bytes = self.to_3mf_bytes(unit)?;
         std::fs::write(path.as_ref(), &bytes)?;
         Ok(bytes.len())
+    }
+
+    /// Resolve and bake all placed instances into a single-draw-call merged `.glb` with a shared
+    /// non-overlapping UV0 texture atlas and one 4-PNG PBR material (`albedo`, `mr`, `normal`, `ao`).
+    pub fn bake_atlas(&self, options: &AssemblyAtlasOptions) -> Result<AssemblyAtlasReport> {
+        let output = self.resolve()?;
+        Ok(assembly_export::bake_assembly_atlas(&output, options)?)
+    }
+
+    /// Bake a single-draw-call texture-atlased `.glb` assembly, write it to `path`, and return the
+    /// [`AssemblyAtlasReport`].
+    pub fn write_atlas_glb(
+        &self,
+        path: impl AsRef<Path>,
+        options: &AssemblyAtlasOptions,
+    ) -> Result<AssemblyAtlasReport> {
+        let report = self.bake_atlas(options)?;
+        std::fs::write(path.as_ref(), &report.glb_bytes)?;
+        Ok(report)
     }
 
     // --- Internal helpers ---

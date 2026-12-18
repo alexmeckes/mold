@@ -6420,3 +6420,254 @@ fn mcp_phase24_glb_roundtrip_skin_textures_and_remesh_mesh() {
 
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase25_rotated_cylinder_boolean_decals_asset_name_and_assembly_atlas() {
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("phase25");
+
+    // 1. Rotated-cylinder Boolean union and difference on a [2.0, 2.0, 1.5] box with 0 intersections.
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [2.0, 2.0, 1.5], "output_prefix": "housing" }),
+    );
+    let unioned = client.call_tool_json(
+        "boolean_op",
+        json!({
+            "operation": "union",
+            "tool": {
+                "kind": "cylinder",
+                "radius": 0.25,
+                "height": 1.6,
+                "segments": 16,
+                "center": [0.9, 0.0, 0.3],
+                "rotation_deg": [0.0, 22.0, 0.0]
+            },
+            "output_prefix": "angled_boss"
+        }),
+    );
+    assert_eq!(unioned["operation"], "union", "union failed: {unioned}");
+
+    let ix_union = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+    assert_eq!(
+        ix_union["intersections"].as_array().unwrap().len(),
+        0,
+        "expected 0 self-intersections after rotated-cylinder union: {ix_union}"
+    );
+
+    let diffed = client.call_tool_json(
+        "boolean_op",
+        json!({
+            "operation": "difference",
+            "tool": {
+                "kind": "cylinder",
+                "radius": 0.22,
+                "height": 1.6,
+                "segments": 16,
+                "center": [-0.85, 0.0, 0.15],
+                "rotation_deg": [0.0, -20.0, 0.0]
+            },
+            "output_prefix": "angled_bore"
+        }),
+    );
+    assert_eq!(
+        diffed["operation"], "difference",
+        "difference failed: {diffed}"
+    );
+
+    let ix_diff = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+    assert_eq!(
+        ix_diff["intersections"].as_array().unwrap().len(),
+        0,
+        "expected 0 self-intersections after rotated-cylinder difference: {ix_diff}"
+    );
+
+    // 2. Synthesize scifi_panel material with 3 projected 3D PBR decals at 128px.
+    let synth = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "scifi_panel",
+            "material_name": "housing_panel",
+            "resolution": 128,
+            "auto_unwrap": true,
+            "embed_in_session": true,
+            "decals": [
+                {
+                    "kind": "bolt_ring",
+                    "position": [0.0, 1.0, 0.0],
+                    "normal": [0.0, 1.0, 0.0],
+                    "radius": 0.38,
+                    "depth": 0.65,
+                    "opacity": 1.0
+                },
+                {
+                    "kind": "warning_stripe",
+                    "position": [0.0, -1.0, 0.0],
+                    "normal": [0.0, -1.0, 0.0],
+                    "radius": 0.42,
+                    "depth": 0.55,
+                    "opacity": 1.0
+                },
+                {
+                    "kind": "vent_grille",
+                    "position": [0.0, 0.0, 0.75],
+                    "normal": [0.0, 0.0, 1.0],
+                    "radius": 0.40,
+                    "depth": 0.65,
+                    "opacity": 1.0
+                }
+            ]
+        }),
+    );
+    assert_eq!(synth["status"], "ok", "synthesize_material failed: {synth}");
+    assert_eq!(
+        synth["decal_count"].as_u64(),
+        Some(3),
+        "expected decal_count == 3: {synth}"
+    );
+
+    // 3. Export single-mesh GLB with custom asset_name and verify nodes[0]["name"].
+    let housing_glb = out_dir.join("angled_housing.glb");
+    let exported = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": housing_glb.to_str().unwrap(),
+            "asset_name": "angled_housing"
+        }),
+    );
+    assert_eq!(
+        exported["asset_name"], "angled_housing",
+        "expected asset_name == 'angled_housing': {exported}"
+    );
+    assert_eq!(
+        exported["embedded_textures"].as_u64(),
+        Some(4),
+        "expected 4 embedded PBR textures on housing GLB: {exported}"
+    );
+
+    let housing_bytes = std::fs::read(&housing_glb).expect("read exported housing GLB");
+    assert!(housing_bytes.len() >= 20 && &housing_bytes[0..4] == b"glTF");
+    let housing_json_len = u32::from_le_bytes(housing_bytes[12..16].try_into().unwrap()) as usize;
+    let housing_gltf: Value = serde_json::from_slice(&housing_bytes[20..20 + housing_json_len])
+        .expect("parse housing GLB JSON chunk");
+    assert_eq!(
+        housing_gltf["nodes"][0]["name"], "angled_housing",
+        "expected nodes[0].name == 'angled_housing' (not 'asset'): {housing_gltf}"
+    );
+    assert_eq!(
+        housing_gltf["images"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 embedded PNG images in housing GLB: {housing_gltf}"
+    );
+
+    // 4. Bake a 3-part assembly into a single-draw-call texture-atlased GLB via assemble_parts.
+    let atlas_glb = out_dir.join("housing_assembly_atlas.glb");
+    let assembled = client.call_tool_json(
+        "assemble_parts",
+        json!({
+            "parts": [
+                {
+                    "name": "base",
+                    "source": "primitive",
+                    "primitive": { "kind": "box", "size": [2.0, 2.0, 0.8] },
+                    "material_preset": "concrete"
+                },
+                {
+                    "name": "collar",
+                    "source": "primitive",
+                    "primitive": { "kind": "cylinder", "radius": 0.65, "height": 0.35, "segments": 16 },
+                    "material_preset": "brushed_metal"
+                },
+                {
+                    "name": "cap",
+                    "source": "primitive",
+                    "primitive": { "kind": "box", "size": [1.2, 1.2, 0.25] },
+                    "material_preset": "painted_metal"
+                }
+            ],
+            "instances": [
+                {
+                    "name": "base_0",
+                    "part": "base",
+                    "translation": [0.0, 0.0, 0.0]
+                },
+                {
+                    "name": "collar_0",
+                    "part": "collar",
+                    "mate_above": { "target": "base_0", "gap": 0.05 }
+                },
+                {
+                    "name": "cap_0",
+                    "part": "cap",
+                    "mate_above": { "target": "collar_0", "gap": 0.05 }
+                }
+            ],
+            "minimum_clearance": 0.01,
+            "export_atlas_glb_path": atlas_glb.to_str().unwrap(),
+            "atlas_resolution": 128,
+            "atlas_material_name": "housing_atlas"
+        }),
+    );
+    assert_eq!(assembled["all_clear"], true, "{assembled}");
+    assert_eq!(
+        assembled["atlas"]["draw_calls"].as_u64(),
+        Some(1),
+        "{assembled}"
+    );
+    assert_eq!(
+        assembled["atlas"]["material_count"].as_u64(),
+        Some(1),
+        "{assembled}"
+    );
+    assert_eq!(
+        assembled["atlas"]["embedded_textures"].as_u64(),
+        Some(4),
+        "{assembled}"
+    );
+    assert_eq!(
+        assembled["atlas"]["uv_overlaps"].as_u64(),
+        Some(0),
+        "{assembled}"
+    );
+
+    let atlas_bytes = std::fs::read(&atlas_glb).expect("read exported atlas GLB");
+    assert!(atlas_bytes.len() >= 20 && &atlas_bytes[0..4] == b"glTF");
+    let atlas_json_len = u32::from_le_bytes(atlas_bytes[12..16].try_into().unwrap()) as usize;
+    let atlas_gltf: Value = serde_json::from_slice(&atlas_bytes[20..20 + atlas_json_len])
+        .expect("parse atlas GLB JSON chunk");
+    let atlas_meshes = atlas_gltf["meshes"]
+        .as_array()
+        .expect("atlas GLB missing meshes");
+    assert_eq!(
+        atlas_meshes.len(),
+        1,
+        "expected 1 mesh in atlas GLB: {atlas_gltf}"
+    );
+    assert_eq!(
+        atlas_meshes[0]["primitives"].as_array().map(Vec::len),
+        Some(1),
+        "expected 1 primitive in atlas GLB: {atlas_gltf}"
+    );
+    assert_eq!(
+        atlas_gltf["materials"].as_array().map(Vec::len),
+        Some(1),
+        "expected 1 material in atlas GLB: {atlas_gltf}"
+    );
+    let atlas_images = atlas_gltf["images"]
+        .as_array()
+        .expect("atlas GLB missing images");
+    assert_eq!(
+        atlas_images.len(),
+        4,
+        "expected 4 embedded PNG images in atlas GLB: {atlas_gltf}"
+    );
+    for img in atlas_images {
+        assert_eq!(
+            img["mimeType"], "image/png",
+            "expected image/png mimeType in atlas GLB: {img}"
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

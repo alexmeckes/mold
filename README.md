@@ -6,7 +6,7 @@
 
 | Benchmark | Latency | Notes |
 | --- | ---: | --- |
-| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 24-part suite adding PBR/UV/LOD (with localized exact QEM simplification), world-building, sculpting, assemblies, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips & embedded PNG textures), watertight repair & isotropic surface remeshing (`remesh_mesh`), automatic rigging/skinning/morph targets/procedural animation clips with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` export, and procedural PBR texture synthesis embedded in `.glb` export |
+| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 25-part suite adding PBR/UV/LOD (with localized exact QEM simplification), world-building, sculpting, assemblies (with single-draw-call texture atlas baking), rotated-primitive exact Booleans, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips & embedded PNG textures), watertight repair & isotropic surface remeshing (`remesh_mesh`), automatic rigging/skinning/morph targets/procedural animation clips with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` export, and procedural PBR texture synthesis with 3D-projected decals embedded in `.glb` export |
 | Exact solid Booleans (`box − 24-seg cyl ∪ box`) | **17.25 ms** | Exact rational/i128 BSP + `0` self-intersections |
 | 4-hole drilled flange (`boolean_op` + `bevel_edges` all) | **26.2 ms** | Single-pass batched difference (`9.05 ms`) + chamfer (`17.15 ms`) |
 | 4-view `quad_sheet` PNG (256px, 2× SSAA + 8-dir SSAO + callouts) | **4.48 ms** | Pure-Rust multi-threaded software rasterizer (`13.21 ms` at 512px) |
@@ -82,11 +82,11 @@ target/release/mold run --reference < docs/examples/modeling.jsonl
 For direct LLM / agent integration, `mold mcp` starts a zero-dependency stdio JSON-RPC 2.0
 MCP server exposing **50 curated tools** — including **33 flat modeling, isotropic remeshing, procedural PBR material synthesis, import/repair, rigging/skinning, game-asset, sculpting, world-building, scene-scatter & assembly verbs**
 (`select_geometry`, `extrude_faces`, `inset_faces` with optional chained `depth` pocket/boss,
-`bevel_edges` supporting holed/drilled solids, single-pass batched `boolean_op(tools=[...])`,
+`bevel_edges` supporting holed/drilled solids, single-pass batched and rotated-primitive hardened `boolean_op(tools=[...])`,
 `sketch_extrude` with holes, `revolve_profile`, `loft_sections`, `sweep_profile`, `shell_solid`,
 `plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`, `deform_mesh`, `set_auto_smooth`,
 `assign_material`, `synthesize_material` with multi-core `std::thread::scope` parallel synthesis across 6 zero-dep procedural PBR presets (`painted_metal`,
-`brushed_metal`, `weathered_stone`, `wood_grain`, `concrete`, `scifi_panel`) and optional directional `top_coat` layering (`snow`, `moss`, `dust`, `rust_streaks`) outputting embedded
+`brushed_metal`, `weathered_stone`, `wood_grain`, `concrete`, `scifi_panel`), optional directional `top_coat` layering (`snow`, `moss`, `dust`, `rust_streaks`), and 3D-projected PBR `decals` (`bolt_ring`, `vent_grille`, `warning_stripe`, `crack_impact`, `scorch_mark`, `carved_rune`, `panel_seam`) outputting embedded
 albedo, glTF metallic-roughness, tangent-space normal, and AO PNGs, `unwrap_and_pack_uvs`,
 `bake_pbr_maps` with multi-core `std::thread::scope` parallel high-poly → low-poly tangent-space
 normal & AO baking, `generate_lods` (using localized exact QEM vertex-pair contraction for faster
@@ -94,7 +94,7 @@ high-poly simplification), `build_collision_hull`, `sculpt_stroke`, `sculpt_nois
 `reshape_arap`, `build_architecture`, `build_foliage`, `build_terrain`, `build_scene` for
 instanced multi-asset worlds with heightfield grounding, Bridson Poisson-disk slope/height/exclusion
 scatter, and deduplicated instanced `.glb` export, `assemble_parts` for
-multi-part mating, exact clearance audits, and multi-node `.glb`/`.3mf` export, `import_mesh` for
+multi-part mating, exact clearance audits, multi-node `.glb`/`.3mf` export, and single-draw-call texture-atlased `.glb` baking (`export_atlas_glb_path`), `import_mesh` for
 OBJ, binary/ASCII STL, stored & DEFLATE-compressed 3MF (PrusaSlicer, Bambu Studio, Blender), and
 lossless glTF 2.0 `.glb` roundtrip ingestion (full 4-format `OBJ / STL / 3MF / GLB` roundtrip
 preserving PBR materials, embedded PNG textures, skeletal skins, animation clips, and morph targets)
@@ -183,7 +183,7 @@ Rust game engines (such as **Kiln**) and CAD/3D-printing pipelines can embed Mol
 `mold` library crate (`crates/mold`) to author procedural game assets with multi-core
 `std::thread::scope` parallel PBR baking and zero-dependency procedural PBR texture synthesis
 (`Model::synthesize_material` with optional directional `top_coat` layering — `snow`, `moss`,
-`dust`, `rust_streaks` — for albedo + glTF metallic-roughness +
+`dust`, `rust_streaks` — and 3D-projected PBR decals via `DecalKind`/`DecalSpec` for albedo + glTF metallic-roughness +
 tangent normal + AO PNGs), auto-rigged/skinned animated
 characters with morph targets and procedural looping clips (`Model::auto_rig`,
 `Model::add_procedural_clip` with `AnimationPreset`, `Model::add_procedural_morph_target` with
@@ -191,7 +191,7 @@ characters with morph targets and procedural looping clips (`Model::auto_rig`,
 `Model::to_skinned_glb_bytes`, and `mold::SkinnedEngineAsset` + `mold::EngineMorphTarget`),
 instanced multi-asset worlds (`mold::Scene` with heightfield grounding, Bridson Poisson-disk
 slope/height/exclusion scatter, `mold::EngineScene`, and deduplicated instanced `.glb` export), and
-multi-part assemblies (`Model` and `mold::Assembly` with part mating and exact clearance audits) or
+multi-part assemblies (`Model` and `mold::Assembly` with part mating, exact clearance audits, and single-draw-call `Assembly::bake_atlas`/`write_atlas_glb` texture atlas baking) or
 ingest, repair, and isotropically remesh external or authored meshes in-process across the full
 4-format `OBJ / STL / 3MF / GLB` roundtrip (`Model::import_bytes`/`import_file`, `Model::from_obj_*`,
 `Model::from_stl_*`, stored & DEFLATE-compressed `Model::from_3mf_*` supporting PrusaSlicer, Bambu
@@ -250,10 +250,11 @@ fn build_crate_asset() -> mold::Result<EngineAsset> {
 }
 ```
 
-Run the end-to-end **Kiln / Primitive** zero-parse biome example (256×256 procedural PBR crate + convex hull, 4-bone rigged animated totem, and 38-instance 30×30 biome scene in **`180.4 ms`** release):
+Run the end-to-end **Kiln / Primitive** zero-parse examples — either the biome showcase (256×256 procedural PBR crate + convex hull, 4-bone rigged animated totem, and 38-instance 30×30 biome scene in **`180.4 ms`** release) or the complete asset pack demo (rigged+morphed+2-clip `guardian.glb`, decaled+snow+LOD+`UCX_` `rune_monolith.glb`, single-draw-call 3-part `relic_pedestal_atlas.glb`, and `manifest.json`):
 
 ```sh
 cargo run --locked --release -p mold --example primitive_biome -- artifacts/local/primitive_biome
+cargo run --locked --release -p mold --example primitive_pack -- artifacts/local/primitive_pack
 ```
 
 ## Model from Python
@@ -417,7 +418,7 @@ checks bounded native BMesh behavior, without claiming Blender parity.
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material`, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`add_procedural_clip`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh`, `ColliderMesh`, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
+| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material` with `DecalKind`/`DecalSpec` projected decals, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`add_procedural_clip`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly` with `bake_atlas`/`write_atlas_glb`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh`, `ColliderMesh`, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
 | [`mesh-model`](crates/mesh-model/README.md) | Logical polygons, geometry planning, queries, validation, OBJ and CPU recipe oracle |
 | [`mesh-document`](crates/mesh-document/README.md) | Selections, transactions, parameters, replay, history and persistence |
 | [`mesh-cli`](crates/mesh-cli/src/protocol.rs) | GPU-default JSONL interface, inspection, exports and demo |

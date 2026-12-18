@@ -769,6 +769,78 @@ fn parse_profile_shape(obj: &Map<String, Value>) -> Result<mesh_model::ProfileSh
     }
 }
 
+fn quantize_dyadic(v: f64, q: f64) -> f64 {
+    (v / q).round() * q
+}
+
+/// Transform a rotated `Box`, `Cylinder`, or `Cone` onto an exact dyadic grid in `f32`
+/// so every polygon face (all 6 box quads, cylinder side quads and n-gon caps, cone base cap)
+/// remains 100% mathematically coplanar in exact `BigRational` BSP arithmetic with zero f32 twist.
+fn apply_exact_planar_rotation(
+    mesh: &mut PolyMesh,
+    primitive: &Primitive,
+    rot: &[[f64; 3]; 3],
+    center: [f64; 3],
+) -> Result<bool> {
+    let (sx, sy, sz, is_radial) = match *primitive {
+        Primitive::Box { size } => (
+            f64::from(size[0]),
+            f64::from(size[1]),
+            f64::from(size[2]),
+            false,
+        ),
+        Primitive::Cylinder { radius, height, .. } | Primitive::Cone { radius, height, .. } => (
+            f64::from(radius),
+            f64::from(radius),
+            f64::from(height),
+            true,
+        ),
+        _ => return Ok(false),
+    };
+    if sx <= 0.0 || sy <= 0.0 || sz <= 0.0 {
+        return Ok(false);
+    }
+
+    let max_mag = center
+        .iter()
+        .map(|c| c.abs())
+        .fold(sx.max(sy).max(sz).max(1.0), f64::max);
+    let exp = max_mag.log2().ceil() as i32;
+    // 11-bit basis vectors * 9-bit trig (1/512) + 2-bit sum headroom = 22 <= 24 f32 mantissa bits.
+    let q = 2.0_f64.powi(exp - 11);
+
+    let u = [rot[0][0], rot[1][0], rot[2][0]];
+    let v = [rot[0][1], rot[1][1], rot[2][1]];
+    let w = [rot[0][2], rot[1][2], rot[2][2]];
+
+    let cq = center.map(|c| quantize_dyadic(c, q));
+    let uq = u.map(|a| quantize_dyadic(sx * a, q));
+    let vq = v.map(|a| quantize_dyadic(sy * a, q));
+    let wq = w.map(|a| quantize_dyadic(sz * a, q));
+
+    for pos in mesh.vertices.values_mut() {
+        let p = [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])];
+        let (fu, fv, fw) = if is_radial {
+            let ck = ((p[0] / sx) * 512.0).round() / 512.0;
+            let sk = ((p[1] / sy) * 512.0).round() / 512.0;
+            let zk = ((p[2] / sz) * 2.0).round() * 0.5;
+            (ck, sk, zk)
+        } else {
+            let fx = ((p[0] / sx) * 2.0).round() * 0.5;
+            let fy = ((p[1] / sy) * 2.0).round() * 0.5;
+            let fz = ((p[2] / sz) * 2.0).round() * 0.5;
+            (fx, fy, fz)
+        };
+        let moved = [
+            cq[0] + fu * uq[0] + fv * vq[0] + fw * wq[0],
+            cq[1] + fu * uq[1] + fv * vq[1] + fw * wq[1],
+            cq[2] + fu * uq[2] + fv * vq[2] + fw * wq[2],
+        ];
+        *pos = to_f32_vec3(moved, "boolean tool vertex")?;
+    }
+    Ok(true)
+}
+
 fn build_boolean_tool_mesh(tool: &Map<String, Value>) -> Result<PolyMesh> {
     let kind = require_str(tool, "kind")?;
     let primitive = match kind {
@@ -806,10 +878,15 @@ fn build_boolean_tool_mesh(tool: &Map<String, Value>) -> Result<PolyMesh> {
     let center = optional_vec3_f64(tool, "center")?.unwrap_or([0.0, 0.0, 0.0]);
     let rotation_deg = optional_vec3_f64(tool, "rotation_deg")?.unwrap_or([0.0, 0.0, 0.0]);
 
-    let (_plan, mut mesh) =
-        mesh_model::plan_and_evaluate(&PolyMesh::default(), &Operation::Primitive(primitive))?;
+    let (_plan, mut mesh) = mesh_model::plan_and_evaluate(
+        &PolyMesh::default(),
+        &Operation::Primitive(primitive.clone()),
+    )?;
 
-    let has_rot = rotation_deg.iter().any(|&a| a != 0.0);
+    // Spheres are rotationally symmetric; skipping redundant Euler rotation preserves exact
+    // planar latitude-band quads and avoids f32 diagonal twist in exact BSP.
+    let has_rot =
+        rotation_deg.iter().any(|&a| a != 0.0) && !matches!(primitive, Primitive::Sphere { .. });
     let has_trans = center.iter().any(|&c| c != 0.0);
     if has_rot || has_trans {
         let rot = if has_rot {
@@ -817,11 +894,18 @@ fn build_boolean_tool_mesh(tool: &Map<String, Value>) -> Result<PolyMesh> {
         } else {
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
         };
-        for pos in mesh.vertices.values_mut() {
-            let p = [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])];
-            let r = if has_rot { mat_mul_vec3(&rot, p) } else { p };
-            let moved = [r[0] + center[0], r[1] + center[1], r[2] + center[2]];
-            *pos = to_f32_vec3(moved, "boolean tool vertex")?;
+        let handled = if has_rot {
+            apply_exact_planar_rotation(&mut mesh, &primitive, &rot, center)?
+        } else {
+            false
+        };
+        if !handled {
+            for pos in mesh.vertices.values_mut() {
+                let p = [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])];
+                let r = if has_rot { mat_mul_vec3(&rot, p) } else { p };
+                let moved = [r[0] + center[0], r[1] + center[1], r[2] + center[2]];
+                *pos = to_f32_vec3(moved, "boolean tool vertex")?;
+            }
         }
         mesh_model::validate(&mesh)?;
     }
@@ -3287,7 +3371,9 @@ fn execute_compiled_verb(
             }
         };
 
-        let mut res = session.execute(req)?;
+        let mut res = session
+            .execute(req)
+            .map_err(crate::mcp::tools::sanitize_mcp_error)?;
         if let Some(obj) = res.as_object_mut() {
             for (k, v) in compiled.extra_metadata {
                 obj.entry(k).or_insert(v);
@@ -3330,5 +3416,98 @@ pub(crate) fn call(
         }
         other if world::is_world_tool(other) => execute_compiled_verb(session, other, args),
         other => Err(format!("unknown modeling tool {other:?}").into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rotated_boolean_tool_primitives_triangulate_and_subtract_cleanly() {
+        let (_, base_box) = mesh_model::plan_and_evaluate(
+            &PolyMesh::default(),
+            &Operation::Primitive(Primitive::Box {
+                size: [4.0, 4.0, 4.0],
+            }),
+        )
+        .unwrap();
+
+        let tools = [
+            json!({
+                "kind": "cylinder",
+                "radius": 0.45,
+                "height": 6.0,
+                "segments": 24,
+                "center": [0.25, -0.15, 0.1],
+                "rotation_deg": [37.0, 23.0, 14.0]
+            }),
+            json!({
+                "kind": "cone",
+                "radius": 0.55,
+                "height": 5.0,
+                "segments": 24,
+                "center": [-0.3, 0.2, 0.0],
+                "rotation_deg": [45.0, 30.0, 15.0]
+            }),
+            json!({
+                "kind": "sphere",
+                "radius": 0.65,
+                "segments": 12,
+                "rings": 8,
+                "center": [1.8, 0.0, 0.0],
+                "rotation_deg": [25.0, 60.0, 10.0]
+            }),
+            json!({
+                "kind": "box",
+                "size": [1.2, 1.2, 5.0],
+                "center": [0.0, 0.3, 0.0],
+                "rotation_deg": [30.0, 45.0, 60.0]
+            }),
+        ];
+
+        for tool_val in tools {
+            let tool_map = tool_val.as_object().unwrap();
+            let operand = build_boolean_tool_mesh(tool_map).expect("rotated tool builds cleanly");
+            let (_, result) = mesh_model::plan_and_evaluate(
+                &base_box,
+                &Operation::BooleanSolid {
+                    kind: BooleanKind::Difference,
+                    operand: Box::new(operand),
+                    operand_roles: BTreeMap::new(),
+                },
+            )
+            .unwrap_or_else(|e| panic!("rotated boolean difference failed for {tool_val}: {e}"));
+            assert!(result.faces.len() > base_box.faces.len());
+        }
+
+        // Also verify Blind H2H #4's exact angled cylinder union case.
+        let (_, housing) = mesh_model::plan_and_evaluate(
+            &PolyMesh::default(),
+            &Operation::Primitive(Primitive::Box {
+                size: [2.0, 2.0, 1.5],
+            }),
+        )
+        .unwrap();
+        let angled_arm = json!({
+            "kind": "cylinder",
+            "radius": 0.25,
+            "height": 1.6,
+            "segments": 16,
+            "center": [0.9, 0.0, 0.3],
+            "rotation_deg": [0.0, 22.0, 0.0]
+        });
+        let arm_operand =
+            build_boolean_tool_mesh(angled_arm.as_object().unwrap()).expect("angled arm builds");
+        let (_, united) = mesh_model::plan_and_evaluate(
+            &housing,
+            &Operation::BooleanSolid {
+                kind: BooleanKind::Union,
+                operand: Box::new(arm_operand),
+                operand_roles: BTreeMap::new(),
+            },
+        )
+        .expect("rotated cylinder union must succeed with zero self-intersections");
+        assert!(united.faces.len() > housing.faces.len());
     }
 }

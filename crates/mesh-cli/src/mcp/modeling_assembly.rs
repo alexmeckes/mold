@@ -3,7 +3,11 @@ use super::*;
 use mesh_model::{
     assembly::{self, Frame, Instance, Placement, ResolvedPart},
     assembly_clearance,
-    game::{assembly_export, export},
+    game::{
+        assembly_export::{self, AssemblyAtlasOptions},
+        export,
+        synth::{MaterialPreset, MaterialSynthOptions, TopCoatKind},
+    },
     threemf::to_3mf_assembly,
 };
 use std::path::Path;
@@ -35,7 +39,7 @@ pub(super) fn definitions() -> Vec<Value> {
 
     vec![tool_def(
         "assemble_parts",
-        "Assemble 1..=32 named parts (from the current active mesh, GEOMBIN1 .gbin checkpoints, or primitives) into 1..=64 placed instances with optional translation, XYZ Euler rotation, or mate_above/mate_below stacking; run exact pairwise assembly clearance verification; and optionally export multi-node GLB and/or multi-object 3MF.",
+        "Assemble 1..=32 named parts (from the current active mesh, GEOMBIN1 .gbin checkpoints, or primitives) into 1..=64 placed instances with optional translation, XYZ Euler rotation, or mate_above/mate_below stacking; run exact pairwise assembly clearance verification; and optionally export multi-node GLB, multi-object 3MF, and/or a single-draw-call texture-atlased GLB.",
         json!({
             "type": "object",
             "properties": {
@@ -73,6 +77,30 @@ pub(super) fn definitions() -> Vec<Value> {
                                 },
                                 "required": ["kind"],
                                 "additionalProperties": false
+                            },
+                            "material_preset": {
+                                "type": "string",
+                                "enum": [
+                                    "painted_metal",
+                                    "brushed_metal",
+                                    "weathered_stone",
+                                    "wood_grain",
+                                    "concrete",
+                                    "scifi_panel"
+                                ],
+                                "description": "Optional procedural PBR material preset for this part when baking a single-draw-call texture atlas."
+                            },
+                            "top_coat": {
+                                "type": "string",
+                                "enum": ["snow", "moss", "dust", "rust_streaks"],
+                                "description": "Optional directional weathering top-coat layer for this part when baking a single-draw-call texture atlas."
+                            },
+                            "top_coat_amount": {
+                                "type": "number",
+                                "minimum": 0.0,
+                                "maximum": 1.0,
+                                "default": 0.5,
+                                "description": "Optional top-coat blend intensity in 0..=1 for this part (default 0.5)."
                             }
                         },
                         "required": ["name", "source"],
@@ -139,6 +167,40 @@ pub(super) fn definitions() -> Vec<Value> {
                     "type": "string",
                     "description": "Optional file path to export a verified multi-node GLB assembly."
                 },
+                "export_atlas_glb_path": {
+                    "type": "string",
+                    "description": "Optional file path to bake and export a single-draw-call merged GLB with one shared 4-PNG PBR texture atlas."
+                },
+                "atlas_resolution": {
+                    "type": "integer",
+                    "minimum": 64,
+                    "maximum": 1024,
+                    "default": 256,
+                    "description": "Square texture atlas resolution in pixels for export_atlas_glb_path (64..=1024, default 256)."
+                },
+                "atlas_material_name": {
+                    "type": "string",
+                    "default": "assembly_atlas",
+                    "description": "Single merged glTF material name for export_atlas_glb_path (default 'assembly_atlas')."
+                },
+                "atlas_default_preset": {
+                    "type": "string",
+                    "enum": [
+                        "painted_metal",
+                        "brushed_metal",
+                        "weathered_stone",
+                        "wood_grain",
+                        "concrete",
+                        "scifi_panel"
+                    ],
+                    "default": "painted_metal",
+                    "description": "Default procedural PBR material preset for parts without an explicit material_preset (default 'painted_metal')."
+                },
+                "atlas_default_top_coat": {
+                    "type": "string",
+                    "enum": ["snow", "moss", "dust", "rust_streaks"],
+                    "description": "Optional default directional weathering top-coat layer for parts without explicit per-part overrides."
+                },
                 "export_3mf_path": {
                     "type": "string",
                     "description": "Optional file path to export a multi-object 3MF assembly."
@@ -155,6 +217,34 @@ pub(super) fn definitions() -> Vec<Value> {
         }),
         false,
     )]
+}
+
+fn parse_assembly_material_preset(raw: &str) -> Result<MaterialPreset> {
+    match raw {
+        "painted_metal" => Ok(MaterialPreset::PaintedMetal),
+        "brushed_metal" => Ok(MaterialPreset::BrushedMetal),
+        "weathered_stone" => Ok(MaterialPreset::WeatheredStone),
+        "wood_grain" => Ok(MaterialPreset::WoodGrain),
+        "concrete" => Ok(MaterialPreset::Concrete),
+        "scifi_panel" => Ok(MaterialPreset::ScifiPanel),
+        other => Err(format!(
+            "invalid assemble_parts material preset {other:?}; expected painted_metal, brushed_metal, weathered_stone, wood_grain, concrete, or scifi_panel"
+        )
+        .into()),
+    }
+}
+
+fn parse_assembly_top_coat(raw: &str) -> Result<TopCoatKind> {
+    match raw {
+        "snow" => Ok(TopCoatKind::Snow),
+        "moss" => Ok(TopCoatKind::Moss),
+        "dust" => Ok(TopCoatKind::Dust),
+        "rust_streaks" => Ok(TopCoatKind::RustStreaks),
+        other => Err(format!(
+            "invalid assemble_parts top_coat {other:?}; expected snow, moss, dust, or rust_streaks"
+        )
+        .into()),
+    }
 }
 
 fn validate_assembly_name(name: &str, label: &str) -> Result<()> {
@@ -291,7 +381,26 @@ pub(super) fn call_assembly_tool(
         .into());
     }
 
+    let atlas_resolution = optional_u32(args, "atlas_resolution")?.unwrap_or(256);
+    if !(64..=1024).contains(&atlas_resolution) {
+        return Err(format!(
+            "assemble_parts 'atlas_resolution' must be in 64..=1024 (got {atlas_resolution})"
+        )
+        .into());
+    }
+    let atlas_material_name = optional_str(args, "atlas_material_name")?
+        .unwrap_or("assembly_atlas")
+        .to_owned();
+    let atlas_default_preset = optional_str(args, "atlas_default_preset")?
+        .map(parse_assembly_material_preset)
+        .transpose()?
+        .unwrap_or(MaterialPreset::PaintedMetal);
+    let atlas_default_top_coat = optional_str(args, "atlas_default_top_coat")?
+        .map(parse_assembly_top_coat)
+        .transpose()?;
+
     let mut parts_map: BTreeMap<String, ResolvedPart> = BTreeMap::new();
+    let mut part_presets: BTreeMap<String, MaterialSynthOptions> = BTreeMap::new();
     for (idx, item) in parts_arr.iter().enumerate() {
         let obj = item
             .as_object()
@@ -300,6 +409,36 @@ pub(super) fn call_assembly_tool(
         validate_assembly_name(part_name, "part name")?;
         if parts_map.contains_key(part_name) {
             return Err(format!("assemble_parts duplicate part name {part_name:?}").into());
+        }
+        let part_preset = optional_str(obj, "material_preset")?
+            .map(parse_assembly_material_preset)
+            .transpose()?;
+        let part_top_coat = optional_str(obj, "top_coat")?
+            .map(parse_assembly_top_coat)
+            .transpose()?;
+        let part_top_coat_amount = match optional_f64(obj, "top_coat_amount")? {
+            Some(v) => {
+                if !(0.0..=1.0).contains(&v) {
+                    return Err(format!(
+                        "assemble_parts part {part_name:?} 'top_coat_amount' must be in 0.0..=1.0 (got {v})"
+                    )
+                    .into());
+                }
+                Some(v as f32)
+            }
+            None => None,
+        };
+        if part_preset.is_some() || part_top_coat.is_some() || part_top_coat_amount.is_some() {
+            part_presets.insert(
+                part_name.to_owned(),
+                MaterialSynthOptions {
+                    preset: part_preset.unwrap_or(atlas_default_preset),
+                    resolution: atlas_resolution,
+                    top_coat: part_top_coat.or(atlas_default_top_coat),
+                    top_coat_amount: part_top_coat_amount.unwrap_or(0.5),
+                    ..MaterialSynthOptions::default()
+                },
+            );
         }
         let source = require_str(obj, "source")?;
         let mesh = match source {
@@ -601,7 +740,47 @@ pub(super) fn call_assembly_tool(
         exports.insert("threemf_bytes".into(), json!(threemf_bytes.len()));
     }
 
-    Ok(ToolSuccess::Json(json!({
+    let mut atlas_json: Option<Value> = None;
+    if let Some(atlas_path) = optional_str(args, "export_atlas_glb_path")? {
+        let atlas_path = atlas_path.trim();
+        if atlas_path.is_empty() {
+            return Err("assemble_parts 'export_atlas_glb_path' must be non-empty".into());
+        }
+        let atlas_opts = AssemblyAtlasOptions {
+            resolution: atlas_resolution,
+            material_name: atlas_material_name,
+            default_preset: atlas_default_preset,
+            default_top_coat: atlas_default_top_coat,
+            part_presets,
+            ..AssemblyAtlasOptions::default()
+        };
+        let report = assembly_export::bake_assembly_atlas(&output, &atlas_opts)?;
+        let check = mesh_model::export_checks::check_glb_bytes(&report.glb_bytes)
+            .map_err(|err| format!("assembly atlas GLB verification failed: {err}"))?;
+        if check.get("ok").and_then(Value::as_bool) != Some(true) {
+            return Err(format!(
+                "assembly atlas GLB verification reported issues: {}",
+                check.get("issues").unwrap_or(&Value::Null)
+            )
+            .into());
+        }
+        crate::mcp::tools::write_bytes_atomic(Path::new(atlas_path), &report.glb_bytes)?;
+        exports.insert("atlas_glb_path".into(), json!(atlas_path));
+        exports.insert("atlas_glb_bytes".into(), json!(report.glb_bytes.len()));
+        atlas_json = Some(json!({
+            "path": atlas_path,
+            "bytes": report.glb_bytes.len(),
+            "resolution": report.resolution,
+            "total_triangles": report.total_triangles,
+            "uv_coverage": report.uv_coverage,
+            "uv_overlaps": report.uv_overlaps,
+            "material_count": 1,
+            "embedded_textures": report.embedded_textures.len(),
+            "draw_calls": 1,
+        }));
+    }
+
+    let mut response = json!({
         "part_count": output.parts.len(),
         "instance_count": output.instances.len(),
         "all_clear": all_clear,
@@ -613,5 +792,10 @@ pub(super) fn call_assembly_tool(
         "instances": instance_reports,
         "clearances": clearances_json,
         "exports": Value::Object(exports),
-    })))
+    });
+    if let Some(atlas) = atlas_json {
+        response["atlas"] = atlas;
+    }
+
+    Ok(ToolSuccess::Json(response))
 }
