@@ -31,6 +31,7 @@ pub mod frond;
 pub mod indexed_surface;
 pub mod leaf_blade;
 pub mod mirror_weld;
+pub mod moldpack;
 pub mod parting_cut;
 pub mod path_deform;
 pub mod perforated_region_extrude;

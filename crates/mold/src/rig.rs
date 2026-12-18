@@ -118,11 +118,12 @@ pub(crate) fn build_skinned_engine_asset(
     }
 
     // Mirror `crate::engine::build_engine_mesh` exact material-grouped traversal and per-group
-    // `(position, normal, uv, tangent)` bit-key deduplication so every vertex aligns 1:1 with
-    // `asset.lod0.positions`.
+    // `(position, normal, uv, tangent, color)` bit-key deduplication so every vertex aligns 1:1
+    // with `asset.lod0.positions`.
     mesh_model::validate(mesh)?;
     let (normals, face_tris) = mesh_model::shading::corner_normals_with_face_triangles(mesh)?;
     let tri_tangents = mesh_model::game::export::tangents(mesh)?;
+    let has_colors = !mesh.game_attributes.colors.is_empty();
 
     let mut groups: BTreeMap<u32, Vec<(usize, FaceId, [usize; 3])>> = BTreeMap::new();
     for (tri_idx, (face_id, corners)) in face_tris.into_iter().enumerate() {
@@ -133,7 +134,7 @@ pub(crate) fn build_skinned_engine_asset(
             .push((tri_idx, face_id, corners));
     }
 
-    type VertexKey = ([u32; 3], [u32; 3], [u32; 2], [u32; 4]);
+    type VertexKey = ([u32; 3], [u32; 3], [u32; 2], [u32; 4], [u32; 4]);
 
     let expected_len = asset.lod0.positions.len();
     let mut joints = Vec::with_capacity(expected_len);
@@ -185,18 +186,35 @@ pub(crate) fn build_skinned_engine_asset(
         let mut seen: HashSet<VertexKey> = HashSet::with_capacity(tris.len() * 2);
         for (tri_idx, face_id, corners) in tris {
             let face = &mesh.faces[&face_id];
+            let face_colors = if has_colors {
+                mesh.game_attributes.colors.get(&face_id)
+            } else {
+                None
+            };
             for (k, corner) in corners.into_iter().enumerate() {
                 let vid = face.vertices[corner];
                 let pos = mesh.vertices[&vid];
                 let norm = normals[tri_idx][k];
                 let uv = face.corner_uvs[corner];
                 let tan = tri_tangents[tri_idx][k];
+                let color = if has_colors {
+                    face_colors
+                        .and_then(|v| v.get(corner).copied())
+                        .unwrap_or([1.0, 1.0, 1.0, 1.0])
+                } else {
+                    [0.0; 4]
+                };
 
                 let key: VertexKey = (
                     pos.map(f32::to_bits),
                     norm.map(f32::to_bits),
                     uv.map(f32::to_bits),
                     tan.map(f32::to_bits),
+                    if has_colors {
+                        color.map(f32::to_bits)
+                    } else {
+                        [0u32; 4]
+                    },
                 );
                 if seen.insert(key) {
                     let out_idx = joints.len();

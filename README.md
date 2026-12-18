@@ -6,7 +6,7 @@
 
 | Benchmark | Latency | Notes |
 | --- | ---: | --- |
-| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 26-part suite adding PBR/UV/LOD (with localized exact QEM simplification), world-building (including spline road/river/plateau terrain carving with `COLOR_0` vertex color splatting, catenary cables/chains, and alpha-cutout RGBA PNG foliage cards), sculpting, assemblies (with single-draw-call texture atlas baking), rotated-primitive exact Booleans, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips & embedded PNG textures), watertight repair & isotropic surface remeshing (`remesh_mesh`), automatic rigging/skinning/morph targets/procedural animation clips with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` export, and procedural PBR texture synthesis with 3D-projected decals embedded in `.glb` export |
+| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 27-part suite adding PBR/UV/LOD (with localized exact QEM simplification), world-building (including spline road/river/plateau terrain carving with `COLOR_0` vertex color splatting, catenary cables/chains, and alpha-cutout RGBA PNG foliage cards), zero-parse `MOLDPAK1` binary asset packs (`export_moldpack`) & PBR/decal/alpha-cutout/`COLOR_0` software `render_preview` (`shading="material"` / `"vcolor"`), sculpting, assemblies (with single-draw-call texture atlas baking), rotated-primitive exact Booleans, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips & embedded PNG textures), watertight repair & isotropic surface remeshing (`remesh_mesh`), automatic rigging/skinning/morph targets/procedural animation clips with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` export, and procedural PBR texture synthesis with 3D-projected decals embedded in `.glb` export |
 | Exact solid Booleans (`box − 24-seg cyl ∪ box`) | **17.25 ms** | Exact rational/i128 BSP + `0` self-intersections |
 | 4-hole drilled flange (`boolean_op` + `bevel_edges` all) | **26.2 ms** | Single-pass batched difference (`9.05 ms`) + chamfer (`17.15 ms`) |
 | 4-view `quad_sheet` PNG (256px, 2× SSAA + 8-dir SSAO + callouts) | **4.48 ms** | Pure-Rust multi-threaded software rasterizer (`13.21 ms` at 512px) |
@@ -16,7 +16,9 @@
 | Skinned character clip validation & `.glb` export (3,072-tri SubD-4 biped + morph) | **21.8 ms / 28.2 ms** | Shared `DeformContext` + parallel clip/morph verification (**11.1× / 13.0× faster**, bit-exact) |
 | High-poly exact QEM LODs (2,208-tri sphere `0.5 → 0.25`) & smart UV unwrap (3,072-tri) | **220.6 ms / 34.7 ms** | Uniform 3D `SpatialGrid` + stack 2D UV overlap grid (**3.1× / 3.0× faster**, bit-exact) |
 | 512px procedural PBR synthesis + snow top-coat (4 embedded PNGs) | **173.5 ms** | Batched 5-point noise/Voronoi + frontier dilation + 4-thread PNG encode (**1.75× faster**, bit-exact) |
+| Zero-parse `MOLDPAK1` biome pack load (`examples/kiln_loader.rs`: 5 assets, 13 PNGs, 3 LODs, `COLOR_0`, 13-bone skin + 2 morphs + 2 clips, 12-instance scene, `509.8 KiB`) | **0.996 ms** | Pure little-endian `MoldPack::from_bytes` decode + FNV-1a64 integrity verification (`160.24 ms` full procedural build + pack) |
 | Blind Head-to-Head #4 vs. Blender 4.0.2 (3-GLB Relic & Guardian Pack: rigged+morphed+2-clip character, 256px snow PBR+LOD+`UCX_` monolith, remeshed Boolean bracket) | **0.382 s** (`0.293 s` warm) | **11.6× faster** wall-clock (**7.5×** warm) than Blender 4.0.2 (`4.444 s` / `2.205 s`), **2.74× shorter** script (`240` vs `658` LOC), **3/3 PASS** independent glTF 2.0 grading |
+| Blind Head-to-Head #5 vs. Blender 4.0.2 (5-GLB Playable Primitive Biome Pack: carved river `COLOR_0` terrain, alpha-cutout `MASK` fern cards, catenary chain, 1-draw-call 512px PBR atlas pedestal, rigged+3-morph+3-clip Guardian) | **1.229 s** (`0.904 s` warm) | **3.13× faster** wall-clock (**1.60×** warm) than Blender 4.0.2 (`3.844 s` / `1.447 s`) while generating 2.1× more PBR textures (`17` vs `8` PNGs), **3.49× shorter** script (`340` vs `1,186` LOC), **5/5 PASS** independent glTF 2.0 grading |
 
 For a first editable part, use the [Python housing builder](sdk/python/intent.md).
 It turns a box, a wall thickness, corner radii and a hole pattern into one
@@ -114,10 +116,13 @@ procedural looping animation clips (`AnimationPreset`: `idle_breathe`, `walk_cyc
 `define_or_edit_program`, `manage_asset_or_precise` (with `auto_bake` and `quantize_to_standard`),
 `render_preview` (CAD-grade 2× SSAA + SSAO cavity shading, perspective/orthographic cameras,
 coral cross-section `section_plane` cutaways, margin-routed semantic role callout pins, 2×2 quad
-sheets, `lod_level` inspection, and clay/normals/PBR material shading), `explore_variants`
+sheets, `lod_level` inspection, and `clay`/`normals`/`material`/`vcolor` shading — including
+embedded PBR albedo/metallic-roughness/normal/AO PNG texture sampling, 3D-projected decals,
+alpha-cutout `AlphaMode::Mask` foliage cards, and `COLOR_0` vertex colors), `explore_variants`
 (one-call parallel variant grids with flat `steps` and commit-ready tokens), `export_mesh`
 (engine-ready bundled `.glb` with deduplicated PBR materials, MikkTSpace tangents, named LODs,
-and `UCX_` collision hulls, binary/ASCII `.stl` and `.3mf` manufacturing exports, plus
+and `UCX_` collision hulls, zero-parse `MOLDPAK1` `.moldpack` binary asset packs via
+`action="export_moldpack"`, binary/ASCII `.stl` and `.3mf` manufacturing exports, plus
 deduplicated `GEOMBIN1` binary checkpoints), and `kernel_raw` —
 plus 5 live session resources and optional `--live-preview PATH` auto-refreshing HTML viewport or
 `--live-port PORT` zero-dependency camera-preserving HTTP/SSE live WebGL server:
@@ -202,10 +207,12 @@ Studio, and Blender, `Model::from_glb_*` preserving PBR materials, embedded PNG 
 skins, animation clips, and morph targets, `Model::repair` for welding, degenerate/duplicate cleanup,
 outward winding, and hole capping, and `Model::remesh` / `Model::remesh_with_report` for uniform
 feature-preserving isotropic surface remeshing), consuming either **zero-parse GPU-ready buffers** (`EngineAsset` with per-LOD
-`EngineMesh` vertex/index/tangent arrays, `PbrMaterial` definitions, and `ColliderMesh` hulls,
+`EngineMesh` vertex/normal/UV/tangent/`COLOR_0` color/index arrays, `PbrMaterial` definitions, and `ColliderMesh` hulls,
 `SkinnedEngineAsset` with bone hierarchies, vertex weights, dense `EngineMorphTarget` deltas, and
 animation clips, or `EngineScene`
-with deduplicated prototype meshes and per-instance transforms), bundled glTF 2.0
+with deduplicated prototype meshes and per-instance transforms), zero-parse little-endian `MOLDPAK1`
+binary asset & scene packs (`MoldPackBuilder`, `MoldPack`, `read_moldpack`, `inspect_moldpack` with
+FNV-1a64 payload checksum verification), bundled glTF 2.0
 `.glb` / skinned `.glb` / instanced scene `.glb` bytes, or binary/ASCII `.stl` and `.3mf` manufacturing exports:
 
 ```toml
@@ -253,11 +260,12 @@ fn build_crate_asset() -> mold::Result<EngineAsset> {
 }
 ```
 
-Run the end-to-end **Kiln / Primitive** zero-parse examples — either the biome showcase (256×256 procedural PBR crate + convex hull, 4-bone rigged animated totem, and 38-instance 30×30 biome scene in **`180.4 ms`** release) or the complete asset pack demo (rigged+morphed+2-clip `guardian.glb`, decaled+snow+LOD+`UCX_` `rune_monolith.glb`, single-draw-call 3-part `relic_pedestal_atlas.glb`, and `manifest.json`):
+Run the end-to-end **Kiln / Primitive** zero-parse examples — the biome showcase (256×256 procedural PBR crate + convex hull, 4-bone rigged animated totem, and 38-instance 30×30 biome scene in **`180.4 ms`** release), the GLB asset pack demo (rigged+morphed+2-clip `guardian.glb`, decaled+snow+LOD+`UCX_` `rune_monolith.glb`, single-draw-call 3-part `relic_pedestal_atlas.glb`, and `manifest.json`), or the zero-parse `MOLDPAK1` runtime loader demo (5 biome assets + instanced `EngineScene` packed into one `.moldpack` binary with timed header inspection and checksum-verified buffer decode):
 
 ```sh
 cargo run --locked --release -p mold --example primitive_biome -- artifacts/local/primitive_biome
 cargo run --locked --release -p mold --example primitive_pack -- artifacts/local/primitive_pack
+cargo run --locked --release -p mold --example kiln_loader -- artifacts/local/primitive_biome.moldpack
 ```
 
 ## Model from Python
@@ -421,7 +429,7 @@ checks bounded native BMesh behavior, without claiming Blender parity.
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material` with `DecalKind`/`DecalSpec` projected decals, `Model::bake_vertex_colors`, `Model::carve_terrain_path`, `Model::catenary_cable`, `Model::foliage_cards`, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`add_procedural_clip`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly` with `bake_atlas`/`write_atlas_glb`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh`, `ColliderMesh`, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
+| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material` with `DecalKind`/`DecalSpec` projected decals, `Model::bake_vertex_colors`, `Model::carve_terrain_path`, `Model::catenary_cable`, `Model::foliage_cards`, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`add_procedural_clip`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly` with `bake_atlas`/`write_atlas_glb`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh` with `COLOR_0`, `ColliderMesh`, `MoldPackBuilder`/`MoldPack`/`read_moldpack`/`inspect_moldpack` `MOLDPAK1` binary packs, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
 | [`mesh-model`](crates/mesh-model/README.md) | Logical polygons, geometry planning, queries, validation, OBJ and CPU recipe oracle |
 | [`mesh-document`](crates/mesh-document/README.md) | Selections, transactions, parameters, replay, history and persistence |
 | [`mesh-cli`](crates/mesh-cli/src/protocol.rs) | GPU-default JSONL interface, inspection, exports and demo |

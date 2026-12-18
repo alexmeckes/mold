@@ -321,7 +321,7 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "render_preview",
-            "Render a visual preview of the published mesh or a prepared preview token. format='png' returns a native MCP image/png content block with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material shading; format='html' writes an interactive standalone HTML viewer.",
+            "Render a visual preview of the published mesh or a prepared preview token. format='png' returns a native MCP image/png content block with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material/vcolor shading (including embedded PBR albedo/MR/normal/AO textures, decals, alpha-cutout foliage cards, and COLOR_0 vertex colors); format='html' writes an interactive standalone HTML viewer.",
             json!({
                 "type": "object",
                 "properties": {
@@ -336,7 +336,7 @@ pub(crate) fn definitions() -> Value {
                     "annotate": { "type": "boolean", "default": true, "description": "Draw view title badge, WxDxH dimension header, and bottom-left RGB axis triad." },
                     "labels": { "type": "boolean", "default": false, "description": "Project named face output role centroids onto the image as non-overlapping callout pins." },
                     "label_roles": { "type": "array", "items": { "type": "string" }, "description": "Optional subset of role/selection names to label (auto-enables labels)." },
-                    "shading": { "type": "string", "enum": ["clay", "normals", "material"], "default": "clay", "description": "Surface shading mode: warm studio clay, unlit RGB world normals, or material-tinted." },
+                    "shading": { "type": "string", "enum": ["clay", "normals", "material", "vcolor"], "default": "clay", "description": "Surface shading mode: warm studio clay, unlit RGB world normals, PBR material (embedded albedo/metallic-roughness/normal/AO maps, decals, alpha-cutout cards, and COLOR_0 tinting), or unlit COLOR_0 vertex colors." },
                     "aa": { "type": "boolean", "default": true, "description": "Enable 2x2 supersampled anti-aliasing." },
                     "ao": { "type": "boolean", "default": true, "description": "Enable screen-space ambient occlusion in crevices." },
                     "perspective": { "type": "boolean", "default": false, "description": "Use perspective projection instead of orthographic." },
@@ -438,11 +438,11 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "export_mesh",
-            "Export OBJ, GLB, STL (binary or ASCII), or 3MF, save or load native JSON/binary checkpoints, or import OBJ (auto-routed across ordinary, asset, and precise sessions).",
+            "Export OBJ, GLB, STL (binary or ASCII), 3MF, or MOLDPAK1 zero-parse Kiln binary asset bundles (export_moldpack), save or load native JSON/binary checkpoints, or import OBJ (auto-routed across ordinary, asset, and precise sessions).",
             json!({
                 "type": "object",
                 "properties": {
-                    "action": { "type": "string", "enum": ["export_obj", "export_glb", "export_stl", "export_3mf", "save", "save_compact", "save_current", "save_binary", "load", "load_binary", "import_obj"] },
+                    "action": { "type": "string", "enum": ["export_obj", "export_glb", "export_stl", "export_3mf", "export_moldpack", "save", "save_compact", "save_current", "save_binary", "load", "load_binary", "import_obj"] },
                     "path": { "type": "string" },
                     "triangulated": { "type": "boolean", "default": false },
                     "ascii": { "type": "boolean", "default": false, "description": "When true with action='export_stl', write ASCII STL instead of compact binary STL." },
@@ -2125,6 +2125,8 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 perspective,
                 section_plane,
                 materials: &materials,
+                pbr_materials: &session.materials,
+                embedded_textures: &session.embedded_textures,
                 role_labels: &role_labels,
             };
             let rendered = render_png(mesh.as_ref(), &opts)?;
@@ -2524,6 +2526,100 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
                 "byte_length": bytes.len(),
                 "triangle_count": summary.triangle_count,
                 "bounds": bounds.map(|(lo, hi)| json!({ "min": lo, "max": hi })),
+            })
+        }
+        ("ordinary", "export_moldpack") => {
+            if path.as_os_str().is_empty() || path.to_str().is_some_and(|s| s.trim().is_empty()) {
+                return Err("export_moldpack requires a non-empty \"path\"".into());
+            }
+            let mesh = session.document.mesh();
+            if mesh.faces.is_empty() || mesh.vertices.is_empty() {
+                return Err("export_moldpack requires a non-empty mesh".into());
+            }
+            let asset_name = optional_str(args, "asset_name")?.unwrap_or("asset");
+            if asset_name.is_empty()
+                || asset_name.chars().count() > 128
+                || asset_name.chars().any(char::is_control)
+            {
+                return Err(
+                    "field \"asset_name\" must be a non-empty string of at most 128 characters without control characters"
+                        .into(),
+                );
+            }
+            let include_lods = optional_bool(args, "include_lods", true)?;
+            let include_colliders = optional_bool(args, "include_colliders", true)?;
+            let lod_entries: Vec<(usize, PolyMesh, f32, f32)> = if include_lods {
+                session
+                    .lods
+                    .iter()
+                    .map(|lod| {
+                        (
+                            lod.level,
+                            lod.mesh.clone(),
+                            lod.max_distance_error,
+                            lod.max_normal_error_deg,
+                        )
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let collider_entries: Vec<(String, String, PolyMesh)> = if include_colliders {
+                session
+                    .colliders
+                    .iter()
+                    .map(|col| (col.name.clone(), col.kind.clone(), col.mesh.clone()))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let has_vertex_colors = !mesh.game_attributes.colors.is_empty();
+            let has_skin = session.character_skin.is_some();
+            let morph_targets = session
+                .character_skin
+                .as_ref()
+                .map_or(0, |s| s.morph_targets.len());
+            let clips = session.character_skin.as_ref().map_or(0, |s| s.clips.len());
+            let material_count = session.materials.len();
+            let embedded_texture_count = session.embedded_textures.len();
+            let lod_count = 1 + lod_entries.len();
+            let collider_count = collider_entries.len();
+
+            let asset = session.with_validated_mesh_reuse(|| {
+                Ok(mesh_model::moldpack::pack_asset_from_mesh(
+                    asset_name,
+                    session.document.mesh(),
+                    &lod_entries,
+                    &collider_entries,
+                    &session.materials,
+                    &session.embedded_textures,
+                    session.character_skin.as_ref(),
+                )?)
+            })?;
+            let pack = mesh_model::moldpack::MoldPack {
+                assets: vec![asset],
+                scenes: Vec::new(),
+            };
+            let bytes = pack.to_bytes()?;
+            let hdr = mesh_model::moldpack::MoldPack::inspect_header(&bytes)?;
+            write_bytes_atomic(&path, &bytes)?;
+            json!({
+                "status": "ok",
+                "action": "export_moldpack",
+                "format": "moldpack",
+                "version": hdr.version,
+                "path": path,
+                "asset_name": asset_name,
+                "bytes": bytes.len(),
+                "content_hash": format!("{:016x}", hdr.content_hash),
+                "lods": lod_count,
+                "colliders": collider_count,
+                "materials": material_count,
+                "embedded_textures": embedded_texture_count,
+                "has_skin": has_skin,
+                "morph_targets": morph_targets,
+                "clips": clips,
+                "has_vertex_colors": has_vertex_colors,
             })
         }
         ("ordinary", "save") => exec_req(session, Request::Save { path })?,

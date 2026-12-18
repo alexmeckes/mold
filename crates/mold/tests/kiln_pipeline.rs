@@ -8,6 +8,16 @@ fn assert_valid_engine_mesh(mesh: &EngineMesh, material_count: usize) {
     assert_eq!(mesh.positions.len(), mesh.normals.len());
     assert_eq!(mesh.positions.len(), mesh.uvs.len());
     assert_eq!(mesh.positions.len(), mesh.tangents.len());
+    assert!(
+        mesh.colors.is_empty() || mesh.colors.len() == mesh.positions.len(),
+        "{}: colors len ({}) must be 0 or match positions len ({})",
+        mesh.name,
+        mesh.colors.len(),
+        mesh.positions.len()
+    );
+    for c in &mesh.colors {
+        assert!(c.iter().all(|v| v.is_finite()));
+    }
     assert_eq!(mesh.indices.len(), mesh.triangle_count * 3);
     assert!(mesh.triangle_count > 0);
 
@@ -2255,6 +2265,266 @@ fn phase26_vertex_colors_terrain_carving_catenary_and_foliage_cards() -> Result<
         fern_doc["images"].as_array().map(Vec::len),
         Some(1),
         "expected 1 embedded RGBA PNG image in foliage cards GLB: {fern_doc}"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn phase27_moldpack_roundtrip_vcolor_skinned_and_scene() -> Result<()> {
+    // 1. Verify `EngineMesh::colors` is empty on uncolored assets and 1:1 on vertex-colored terrain.
+    let uncolored = Model::box_solid([1.0, 1.0, 1.0])?.to_engine_asset("plain_box")?;
+    assert_valid_engine_mesh(&uncolored.lod0, uncolored.materials.len());
+    assert!(
+        uncolored.lod0.colors.is_empty(),
+        "uncolored EngineMesh must keep colors empty"
+    );
+
+    let nx = 10usize;
+    let ny = 10usize;
+    let mut heights = Vec::with_capacity((nx + 1) * (ny + 1));
+    for y in 0..=ny {
+        let v = y as f64 / ny as f64;
+        for x in 0..=nx {
+            let u = x as f64 / nx as f64;
+            let h = 1.0
+                * (0.55 * (u * std::f64::consts::TAU).sin() * (v * std::f64::consts::PI).sin()
+                    + 0.25 * (v * std::f64::consts::TAU).cos());
+            heights.push(h as f32);
+        }
+    }
+
+    let river_path = vec![[-5.0_f32, 0.0], [0.0, 0.6], [5.0, -0.2]];
+    let mut terrain_model =
+        Model::heightfield([12.0, 12.0], [nx as u32, ny as u32], heights, Some(-2.0))?;
+    terrain_model.carve_terrain_path(&CarvePathOptions {
+        kind: CarveKind::River,
+        points: river_path.clone(),
+        width: 2.0,
+        bank_falloff: 1.4,
+        depth: 0.6,
+        target_elevation: None,
+        paint_vertex_colors: true,
+    })?;
+    terrain_model.bake_vertex_colors(&VertexColorOptions {
+        mode: VertexColorMode::TerrainSplat,
+        path_points: river_path,
+        path_half_width: 1.0,
+        path_falloff: 1.4,
+        ..VertexColorOptions::default()
+    })?;
+    let river_terrain = terrain_model.to_engine_asset("river_terrain")?;
+    assert_valid_engine_mesh(&river_terrain.lod0, river_terrain.materials.len());
+    assert_eq!(
+        river_terrain.lod0.colors.len(),
+        river_terrain.lod0.positions.len(),
+        "terrain EngineMesh must populate 1:1 COLOR_0 vertex colors"
+    );
+    assert!(
+        river_terrain
+            .lod0
+            .colors
+            .iter()
+            .any(|c| (c[0] - c[1]).abs() > 1e-3 || (c[1] - c[2]).abs() > 1e-3),
+        "terrain COLOR_0 splat must contain varied channel weights"
+    );
+
+    // 2. 4-PNG PBR decal monolith with LODs & convex collider.
+    let monolith_model = Model::box_solid([1.4, 1.0, 2.6])?
+        .chamfer_outer_caps(0.08)?
+        .auto_smooth(35.0)?
+        .smart_uv_unwrap(SmartUvOptions::default())?
+        .synthesize_material(
+            "monolith_stone",
+            MaterialSynthOptions {
+                preset: MaterialPreset::WeatheredStone,
+                resolution: 64,
+                top_coat: Some(TopCoatKind::Snow),
+                decals: vec![DecalSpec {
+                    kind: DecalKind::CarvedRune,
+                    position: [0.0, 0.5, 0.0],
+                    normal: [0.0, 1.0, 0.0],
+                    radius: 0.4,
+                    depth: 0.6,
+                    opacity: 1.0,
+                    color: Some([0.2, 0.85, 0.95]),
+                    ..DecalSpec::default()
+                }],
+                ..MaterialSynthOptions::default()
+            },
+        )?
+        .generate_lods(&[0.5, 0.25], LodMethod::Qem)?
+        .fit_collision(AutoCollisionMode::ConvexHull, 1, 32, "monolith")?;
+    let monolith = monolith_model.to_engine_asset("ruin_monolith")?;
+    assert_eq!(monolith.embedded_textures.len(), 4);
+    assert_eq!(monolith.lods.len(), 2);
+    assert_eq!(monolith.colliders.len(), 1);
+    assert!(monolith.lod0.colors.is_empty());
+
+    // 3. Alpha-cutout foliage cards.
+    let fern_model = Model::foliage_cards(&FoliageCardOptions {
+        kind: FoliageCardKind::FernCluster,
+        card_count: 4,
+        texture_resolution: 64,
+        ..FoliageCardOptions::default()
+    })?;
+    let fern = fern_model.to_engine_asset("fern_cards")?;
+    assert_eq!(fern.embedded_textures.len(), 1);
+
+    // 4. Rigged + morphed + animated Guardian character.
+    let mut guardian_model = Model::box_solid([1.2, 0.8, 2.0])?
+        .subdivide(2)?
+        .auto_rig_preset(RigPreset::Biped, None, AutoSkinOptions::default())?;
+    guardian_model
+        .add_procedural_morph_target(MorphPreset::Inflate, "swell", 0.2)?
+        .add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.8, None)?
+        .add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.6, None)?;
+    let guardian = guardian_model.to_skinned_engine_asset("guardian")?;
+
+    // 5. Instanced EngineScene referencing terrain, monolith, and fern prototypes.
+    let engine_scene = Scene::new("primitive_biome_test")
+        .set_terrain("river_terrain", &terrain_model)?
+        .add_asset("ruin_monolith", &monolith_model)?
+        .add_asset("fern_cards", &fern_model)?
+        .place_on_terrain(
+            "monolith_0",
+            "ruin_monolith",
+            "landmarks",
+            [0.0, 3.0],
+            [0.0, 0.0, 20.0],
+            [1.0, 1.0, 1.0],
+            0.05,
+        )?
+        .scatter_on_terrain(
+            "foliage",
+            "fern_cards",
+            ScatterOptions {
+                seed: 27,
+                min_spacing: 2.0,
+                max_instances: 6,
+                align_to_normal: 0.3,
+                sink_offset: 0.02,
+                ..ScatterOptions::default()
+            },
+        )?
+        .to_engine_scene()?;
+
+    // 6. Build deterministic MOLDPAK1 buffer twice and verify byte-for-byte identity.
+    let mut builder = MoldPackBuilder::new();
+    builder
+        .add_asset(&river_terrain)
+        .add_asset(&monolith)
+        .add_asset(&fern)
+        .add_skinned_asset(&guardian)
+        .add_scene(&engine_scene);
+
+    let built = builder.build();
+    let bytes_a = builder.to_bytes()?;
+    let bytes_b = builder.to_bytes()?;
+    assert_eq!(
+        bytes_a, bytes_b,
+        "MOLDPAK1 encoding must be deterministically reproducible byte-for-byte"
+    );
+    assert!(bytes_a.len() > MOLDPAK_HEADER_BYTES);
+    assert_eq!(&bytes_a[0..8], MOLDPAK_MAGIC);
+
+    let header = MoldPack::inspect_header(&bytes_a)?;
+    assert_eq!(header.version, MOLDPAK_VERSION);
+    assert_eq!(header.flags, 0);
+    assert_eq!(header.asset_count, 4);
+    assert_eq!(header.scene_count, 1);
+
+    let decoded = MoldPack::from_bytes(&bytes_a)?;
+    assert_eq!(
+        decoded, built,
+        "MOLDPAK1 decode must roundtrip bit-exactly to the built MoldPack"
+    );
+
+    // Explicit buffer checks on decoded assets and scene.
+    let dec_terrain = decoded
+        .assets
+        .iter()
+        .find(|a| a.name == "river_terrain")
+        .expect("missing river_terrain");
+    assert_eq!(
+        dec_terrain.lods[0].positions.len(),
+        river_terrain.lod0.positions.len()
+    );
+    assert_eq!(dec_terrain.lods[0].colors, river_terrain.lod0.colors);
+
+    let dec_monolith = decoded
+        .assets
+        .iter()
+        .find(|a| a.name == "ruin_monolith")
+        .expect("missing ruin_monolith");
+    assert_eq!(dec_monolith.lods.len(), 3);
+    assert_eq!(dec_monolith.colliders.len(), 1);
+    assert_eq!(dec_monolith.textures.len(), 4);
+    assert!(dec_monolith.lods[0].colors.is_empty());
+
+    let dec_guardian = decoded
+        .assets
+        .iter()
+        .find(|a| a.name == "guardian")
+        .expect("missing guardian");
+    let dec_skin = dec_guardian
+        .skin
+        .as_ref()
+        .expect("guardian skin must roundtrip");
+    assert_eq!(dec_skin.bones.len(), guardian.bones.len());
+    assert_eq!(dec_skin.joints, guardian.joints);
+    assert_eq!(dec_skin.weights, guardian.weights);
+    assert_eq!(dec_skin.morph_targets.len(), 1);
+    assert_eq!(dec_skin.clips.len(), 2);
+
+    assert_eq!(decoded.scenes.len(), 1);
+    assert_eq!(
+        decoded.scenes[0].instances.len(),
+        engine_scene.instances.len()
+    );
+
+    // 7. File helper roundtrip (`write_file`, `inspect_moldpack`, `read_moldpack`).
+    let tmp_path = std::env::temp_dir().join(format!(
+        "mold_phase27_roundtrip_{}.moldpack",
+        std::process::id()
+    ));
+    let written = builder.write_file(&tmp_path)?;
+    assert_eq!(written, bytes_a.len());
+    assert_eq!(inspect_moldpack(&tmp_path)?, header);
+    assert_eq!(read_moldpack(&tmp_path)?, decoded);
+    let _ = std::fs::remove_file(&tmp_path);
+
+    // 8. Corruption rejection (payload bit-flip, bad magic, truncated header).
+    let mut flipped = bytes_a.clone();
+    let mid = MOLDPAK_HEADER_BYTES + (flipped.len() - MOLDPAK_HEADER_BYTES) / 2;
+    flipped[mid] ^= 0xFF;
+    assert!(
+        MoldPack::from_bytes(&flipped).is_err(),
+        "corrupted MOLDPAK1 payload must be rejected by FNV-1a64 checksum"
+    );
+
+    let mut bad_magic = bytes_a.clone();
+    bad_magic[0] = b'X';
+    assert!(MoldPack::inspect_header(&bad_magic).is_err());
+    assert!(MoldPack::from_bytes(&bad_magic).is_err());
+    assert!(MoldPack::from_bytes(&bytes_a[..16]).is_err());
+
+    // 9. Lossless GLB COLOR_0 roundtrip (export terrain GLB -> import_glb_bytes -> EngineMesh::colors).
+    let terrain_glb = terrain_model.to_glb_bytes("river_terrain")?;
+    let reimported_terrain = Model::from_glb_bytes(&terrain_glb, ImportOptions::default())?;
+    let reimported_asset = reimported_terrain.to_engine_asset("river_terrain_rt")?;
+    assert_eq!(
+        reimported_asset.lod0.colors.len(),
+        reimported_asset.lod0.positions.len(),
+        "GLB roundtrip must preserve 1:1 COLOR_0 vertex colors"
+    );
+    assert!(
+        reimported_asset
+            .lod0
+            .colors
+            .iter()
+            .any(|c| (c[0] - c[1]).abs() > 1e-3 || (c[1] - c[2]).abs() > 1e-3),
+        "re-imported GLB COLOR_0 splat must preserve varied channel weights"
     );
 
     Ok(())

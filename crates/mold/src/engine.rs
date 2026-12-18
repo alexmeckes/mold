@@ -259,6 +259,9 @@ pub struct EngineMesh {
     pub uvs: Vec<[f32; 2]>,
     /// Unit tangent vectors with bitangent handedness in `w` (`+1.0` or `-1.0`).
     pub tangents: Vec<[f32; 4]>,
+    /// Optional per-vertex linear RGBA vertex colors (`COLOR_0`), aligned 1:1 with `positions`
+    /// when present and empty when no vertex colors were authored.
+    pub colors: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
     pub submeshes: Vec<SubMesh>,
     pub triangle_count: usize,
@@ -441,17 +444,23 @@ pub(crate) fn build_engine_mesh(
             .push((tri_idx, face_id, corners));
     }
 
+    let has_colors = !mesh.game_attributes.colors.is_empty();
     let mut positions = Vec::with_capacity(triangle_count * 2);
     let mut out_normals = Vec::with_capacity(triangle_count * 2);
     let mut uvs = Vec::with_capacity(triangle_count * 2);
     let mut tangents = Vec::with_capacity(triangle_count * 2);
+    let mut colors = if has_colors {
+        Vec::with_capacity(triangle_count * 2)
+    } else {
+        Vec::new()
+    };
     let mut indices = Vec::with_capacity(triangle_count * 3);
     let mut submeshes = Vec::with_capacity(groups.len());
 
     let mut min_b = [f32::INFINITY; 3];
     let mut max_b = [f32::NEG_INFINITY; 3];
 
-    type VertexKey = ([u32; 3], [u32; 3], [u32; 2], [u32; 4]);
+    type VertexKey = ([u32; 3], [u32; 3], [u32; 2], [u32; 4], [u32; 4]);
 
     for (material_slot, tris) in groups {
         let material_index = *slot_to_index.get(&material_slot).ok_or_else(|| {
@@ -465,11 +474,23 @@ pub(crate) fn build_engine_mesh(
 
         for (tri_idx, face_id, corners) in tris {
             let face = &mesh.faces[&face_id];
+            let face_colors = if has_colors {
+                mesh.game_attributes.colors.get(&face_id)
+            } else {
+                None
+            };
             for (k, corner) in corners.into_iter().enumerate() {
                 let pos = mesh.vertices[&face.vertices[corner]];
                 let norm = normals[tri_idx][k];
                 let uv = face.corner_uvs[corner];
                 let tan = tri_tangents[tri_idx][k];
+                let color = if has_colors {
+                    face_colors
+                        .and_then(|v| v.get(corner).copied())
+                        .unwrap_or([1.0, 1.0, 1.0, 1.0])
+                } else {
+                    [0.0; 4]
+                };
 
                 min_b = std::array::from_fn(|k| min_b[k].min(pos[k]));
                 max_b = std::array::from_fn(|k| max_b[k].max(pos[k]));
@@ -479,6 +500,11 @@ pub(crate) fn build_engine_mesh(
                     norm.map(f32::to_bits),
                     uv.map(f32::to_bits),
                     tan.map(f32::to_bits),
+                    if has_colors {
+                        color.map(f32::to_bits)
+                    } else {
+                        [0u32; 4]
+                    },
                 );
                 let vert_idx = if let Some(&existing) = vertex_map.get(&key) {
                     existing
@@ -490,6 +516,9 @@ pub(crate) fn build_engine_mesh(
                     out_normals.push(norm);
                     uvs.push(uv);
                     tangents.push(tan);
+                    if has_colors {
+                        colors.push(color);
+                    }
                     vertex_map.insert(key, next);
                     next
                 };
@@ -514,6 +543,7 @@ pub(crate) fn build_engine_mesh(
         normals: out_normals,
         uvs,
         tangents,
+        colors,
         indices,
         submeshes,
         triangle_count,
