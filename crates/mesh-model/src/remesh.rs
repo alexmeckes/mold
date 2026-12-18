@@ -936,6 +936,7 @@ struct PreparedInput {
     ref_bvh: RefBvh,
     feature_bvh: FeatureSegBvh,
     target_edge_length: f64,
+    bbox_diag: f64,
     input_triangles: usize,
 }
 
@@ -1113,6 +1114,7 @@ fn prepare_input(
         ref_bvh,
         feature_bvh,
         target_edge_length,
+        bbox_diag: diag,
         input_triangles,
     })
 }
@@ -1289,399 +1291,453 @@ fn collapse_short_edges(
     feature_bvh: &FeatureSegBvh,
     lo: f64,
     hi: f64,
+    sliver_len: f64,
     min_cross_len: f64,
     cos_feature: f64,
     check_dihedral: bool,
     project_to_surface: bool,
 ) -> usize {
+    const MAX_SLIVER_SUBPASSES: usize = 4;
     let lo2 = lo * lo;
     let hi2 = hi * hi;
-
-    let edges = mesh.collect_alive_edges();
-    let mut short_edges: Vec<(f64, usize, usize)> = Vec::new();
-    for (u, v) in edges {
-        let l2 = dist2(mesh.verts[u].pos, mesh.verts[v].pos);
-        if l2 < lo2 {
-            short_edges.push((l2, u, v));
-        }
-    }
-    // Sort ascending by length, deterministic tie-break by (u, v).
-    short_edges.sort_unstable_by(|a, b| {
-        a.0.total_cmp(&b.0)
-            .then_with(|| a.1.cmp(&b.1))
-            .then_with(|| a.2.cmp(&b.2))
-    });
+    let sliver_len2 = sliver_len * sliver_len;
 
     let mut collapses = 0usize;
 
-    for (_, u, v) in short_edges {
-        if !mesh.verts[u].alive || !mesh.verts[v].alive {
-            continue;
+    for subpass in 0..MAX_SLIVER_SUBPASSES {
+        let limit2 = if subpass == 0 { lo2 } else { sliver_len2 };
+        let edges = mesh.collect_alive_edges();
+        let mut short_edges: Vec<(f64, usize, usize)> = Vec::new();
+        for (u, v) in edges {
+            let l2 = dist2(mesh.verts[u].pos, mesh.verts[v].pos);
+            if l2 < limit2 {
+                short_edges.push((l2, u, v));
+            }
         }
-        let pu = mesh.verts[u].pos;
-        let pv = mesh.verts[v].pos;
-        if dist2(pu, pv) >= lo2 {
-            continue;
+        if short_edges.is_empty() {
+            break;
         }
-        let inc = mesh.edge_tris(u, v);
-        if inc.is_empty() || inc.len() > 2 {
-            continue;
-        }
-        // Prevent collapsing the entire mesh down below a valid surface.
-        if mesh.alive_tri_count <= inc.len() + 2 {
-            continue;
-        }
+        // Sort ascending by length, deterministic tie-break by (u, v).
+        short_edges.sort_unstable_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then_with(|| a.1.cmp(&b.1))
+                .then_with(|| a.2.cmp(&b.2))
+        });
 
-        let ek = edge_key(u, v);
-        let is_feature = mesh.feature_edges.contains(&ek) || inc.len() == 1;
-        let ku = mesh.verts[u].kind;
-        let kv = mesh.verts[v].kind;
+        let mut pass_sliver_collapses = 0usize;
 
-        // Enforce vertex constraint hierarchy.
-        if ku == VertKind::Corner && kv == VertKind::Corner {
-            continue;
-        }
-        let (keep, drop, candidate_pos, uv_blend_t) = if !is_feature {
-            if ku != VertKind::Interior && kv != VertKind::Interior {
-                // Never pinch two separate feature/boundary chains together.
+        for (_, u, v) in short_edges {
+            if !mesh.verts[u].alive || !mesh.verts[v].alive {
                 continue;
             }
-            if ku != VertKind::Interior {
-                (u, v, pu, 0.0f32)
-            } else if kv != VertKind::Interior {
-                (v, u, pv, 1.0f32)
-            } else {
-                let raw = mid3(pu, pv);
-                let pos = if project_to_surface {
-                    let mut avg_n = [0.0; 3];
-                    for &tid in &inc {
-                        if let Some(n) = mesh.tri_unit_normal(tid) {
-                            avg_n = add3(avg_n, n);
-                        }
-                    }
-                    ref_bvh.closest_point(raw, normalize3(avg_n))
-                } else {
-                    raw
-                };
-                (u, v, pos, 0.5f32)
+            let pu = mesh.verts[u].pos;
+            let pv = mesh.verts[v].pos;
+            let cur_l2 = dist2(pu, pv);
+            if cur_l2 >= limit2 {
+                continue;
             }
-        } else {
-            // Feature / boundary / material-seam edge collapse.
-            let edge_is_boundary = inc.len() == 1;
-            let edge_mats = if inc.len() == 2 {
-                let m0 = mesh.tris[inc[0]].mat;
-                let m1 = mesh.tris[inc[1]].mat;
-                (m0.min(m1), m0.max(m1))
-            } else {
-                (mesh.tris[inc[0]].mat, u32::MAX)
-            };
+            let inc = mesh.edge_tris(u, v);
+            if inc.is_empty() || inc.len() > 2 {
+                continue;
+            }
+            // Prevent collapsing the entire mesh down below a valid surface.
+            if mesh.alive_tri_count <= inc.len() + 2 {
+                continue;
+            }
 
-            let same_feature_type = |a: usize, b: usize| -> bool {
-                let other_inc = mesh.edge_tris(a, b);
-                let other_boundary = other_inc.len() == 1;
-                if other_boundary != edge_is_boundary || other_inc.is_empty() || other_inc.len() > 2
-                {
-                    return false;
-                }
-                let other_mats = if other_inc.len() == 2 {
-                    let m0 = mesh.tris[other_inc[0]].mat;
-                    let m1 = mesh.tris[other_inc[1]].mat;
-                    (m0.min(m1), m0.max(m1))
+            let ek = edge_key(u, v);
+            let is_feature = mesh.feature_edges.contains(&ek) || inc.len() == 1;
+            let is_sliver = cur_l2 < sliver_len2;
+            let ku = mesh.verts[u].kind;
+            let kv = mesh.verts[v].kind;
+
+            // Enforce vertex constraint hierarchy (micro-slivers < sliver_len are
+            // allowed to collapse onto the more constrained endpoint to eliminate
+            // boolean-seam artifacts without moving sharp silhouettes).
+            if !is_sliver && ku == VertKind::Corner && kv == VertKind::Corner {
+                continue;
+            }
+            let (mut keep, mut drop, candidate_pos, mut uv_blend_t) = if is_sliver {
+                if ku > kv {
+                    (u, v, pu, 0.0f32)
+                } else if kv > ku {
+                    (v, u, pv, 1.0f32)
                 } else {
-                    (mesh.tris[other_inc[0]].mat, u32::MAX)
-                };
-                other_mats == edge_mats
-            };
-
-            if ku == VertKind::Corner {
-                if kv != VertKind::Crease {
-                    continue;
-                }
-                let f_nbrs = mesh.feature_neighbors(v);
-                if f_nbrs.len() != 2 {
-                    continue;
-                }
-                let other = if f_nbrs[0] == u { f_nbrs[1] } else { f_nbrs[0] };
-                if !same_feature_type(v, other) {
-                    continue;
-                }
-                (u, v, pu, 0.0f32)
-            } else if kv == VertKind::Corner {
-                if ku != VertKind::Crease {
-                    continue;
-                }
-                let f_nbrs = mesh.feature_neighbors(u);
-                if f_nbrs.len() != 2 {
-                    continue;
-                }
-                let other = if f_nbrs[0] == v { f_nbrs[1] } else { f_nbrs[0] };
-                if !same_feature_type(u, other) {
-                    continue;
-                }
-                (v, u, pv, 1.0f32)
-            } else {
-                // Both endpoints are Crease vertices.
-                let fu = mesh.feature_neighbors(u);
-                let fv = mesh.feature_neighbors(v);
-                if fu.len() != 2 || fv.len() != 2 {
-                    continue;
-                }
-                let u_other = if fu[0] == v { fu[1] } else { fu[0] };
-                let v_other = if fv[0] == u { fv[1] } else { fv[0] };
-                if u_other == v_other
-                    || !same_feature_type(u, u_other)
-                    || !same_feature_type(v, v_other)
-                {
-                    continue;
-                }
-                let raw = mid3(pu, pv);
-                let pos = if project_to_surface {
-                    if let Some(proj) = feature_bvh.closest_point(raw)
-                        && dist2(proj, raw) <= dist2(pu, raw) + 1e-12
-                    {
-                        proj
+                    let deg_u = mesh.feature_neighbors(u).len();
+                    let deg_v = mesh.feature_neighbors(v).len();
+                    if deg_v > deg_u {
+                        (v, u, pv, 1.0f32)
                     } else {
-                        raw
+                        (u, v, pu, 0.0f32)
                     }
+                }
+            } else if !is_feature {
+                if ku != VertKind::Interior && kv != VertKind::Interior {
+                    // Never pinch two separate feature/boundary chains together.
+                    continue;
+                }
+                if ku != VertKind::Interior {
+                    (u, v, pu, 0.0f32)
+                } else if kv != VertKind::Interior {
+                    (v, u, pv, 1.0f32)
                 } else {
-                    raw
-                };
-                // Keep curved creases from introducing a sharp kink exceeding feature_angle_deg.
-                if check_dihedral {
-                    let d1 = normalize3(sub3(pos, mesh.verts[u_other].pos));
-                    let d2 = normalize3(sub3(mesh.verts[v_other].pos, pos));
-                    match (d1, d2) {
-                        (Some(a), Some(b)) => {
-                            if options_bend_exceeds(a, b, cos_feature) {
-                                continue;
+                    let raw = mid3(pu, pv);
+                    let pos = if project_to_surface {
+                        let mut avg_n = [0.0; 3];
+                        for &tid in &inc {
+                            if let Some(n) = mesh.tri_unit_normal(tid) {
+                                avg_n = add3(avg_n, n);
                             }
                         }
-                        _ => continue,
+                        ref_bvh.closest_point(raw, normalize3(avg_n))
+                    } else {
+                        raw
+                    };
+                    (u, v, pos, 0.5f32)
+                }
+            } else {
+                // Feature / boundary / material-seam edge collapse.
+                let edge_is_boundary = inc.len() == 1;
+                let edge_mats = if inc.len() == 2 {
+                    let m0 = mesh.tris[inc[0]].mat;
+                    let m1 = mesh.tris[inc[1]].mat;
+                    (m0.min(m1), m0.max(m1))
+                } else {
+                    (mesh.tris[inc[0]].mat, u32::MAX)
+                };
+
+                let same_feature_type = |a: usize, b: usize| -> bool {
+                    let other_inc = mesh.edge_tris(a, b);
+                    let other_boundary = other_inc.len() == 1;
+                    if other_boundary != edge_is_boundary
+                        || other_inc.is_empty()
+                        || other_inc.len() > 2
+                    {
+                        return false;
+                    }
+                    let other_mats = if other_inc.len() == 2 {
+                        let m0 = mesh.tris[other_inc[0]].mat;
+                        let m1 = mesh.tris[other_inc[1]].mat;
+                        (m0.min(m1), m0.max(m1))
+                    } else {
+                        (mesh.tris[other_inc[0]].mat, u32::MAX)
+                    };
+                    other_mats == edge_mats
+                };
+
+                if ku == VertKind::Corner {
+                    if kv != VertKind::Crease {
+                        continue;
+                    }
+                    let f_nbrs = mesh.feature_neighbors(v);
+                    if f_nbrs.len() != 2 {
+                        continue;
+                    }
+                    let other = if f_nbrs[0] == u { f_nbrs[1] } else { f_nbrs[0] };
+                    if !same_feature_type(v, other) {
+                        continue;
+                    }
+                    (u, v, pu, 0.0f32)
+                } else if kv == VertKind::Corner {
+                    if ku != VertKind::Crease {
+                        continue;
+                    }
+                    let f_nbrs = mesh.feature_neighbors(u);
+                    if f_nbrs.len() != 2 {
+                        continue;
+                    }
+                    let other = if f_nbrs[0] == v { f_nbrs[1] } else { f_nbrs[0] };
+                    if !same_feature_type(u, other) {
+                        continue;
+                    }
+                    (v, u, pv, 1.0f32)
+                } else {
+                    // Both endpoints are Crease vertices.
+                    let fu = mesh.feature_neighbors(u);
+                    let fv = mesh.feature_neighbors(v);
+                    if fu.len() != 2 || fv.len() != 2 {
+                        continue;
+                    }
+                    let u_other = if fu[0] == v { fu[1] } else { fu[0] };
+                    let v_other = if fv[0] == u { fv[1] } else { fv[0] };
+                    if u_other == v_other
+                        || !same_feature_type(u, u_other)
+                        || !same_feature_type(v, v_other)
+                    {
+                        continue;
+                    }
+                    let raw = mid3(pu, pv);
+                    let pos = if project_to_surface {
+                        if let Some(proj) = feature_bvh.closest_point(raw)
+                            && dist2(proj, raw) <= dist2(pu, raw) + 1e-12
+                        {
+                            proj
+                        } else {
+                            raw
+                        }
+                    } else {
+                        raw
+                    };
+                    // Keep curved creases from introducing a sharp kink exceeding feature_angle_deg.
+                    if check_dihedral {
+                        let d1 = normalize3(sub3(pos, mesh.verts[u_other].pos));
+                        let d2 = normalize3(sub3(mesh.verts[v_other].pos, pos));
+                        match (d1, d2) {
+                            (Some(a), Some(b)) => {
+                                if options_bend_exceeds(a, b, cos_feature) {
+                                    continue;
+                                }
+                            }
+                            _ => continue,
+                        }
+                    }
+                    (u, v, pos, 0.5f32)
+                }
+            };
+
+            // Strict manifold link condition: common_neighbors(u, v) == exact opposite vertices of `inc`.
+            let nbrs_u = mesh.vertex_neighbors(u);
+            let nbrs_v = mesh.vertex_neighbors(v);
+            let mut common = Vec::with_capacity(4);
+            let (mut i, mut j) = (0usize, 0usize);
+            while i < nbrs_u.len() && j < nbrs_v.len() {
+                match nbrs_u[i].cmp(&nbrs_v[j]) {
+                    std::cmp::Ordering::Less => i += 1,
+                    std::cmp::Ordering::Greater => j += 1,
+                    std::cmp::Ordering::Equal => {
+                        common.push(nbrs_u[i]);
+                        i += 1;
+                        j += 1;
                     }
                 }
-                (u, v, pos, 0.5f32)
             }
-        };
+            let mut opposites = Vec::with_capacity(inc.len());
+            for &tid in &inc {
+                let tv = mesh.tris[tid].v;
+                let opp = tv.iter().copied().find(|&x| x != u && x != v).unwrap();
+                opposites.push(opp);
+            }
+            opposites.sort_unstable();
+            opposites.dedup();
+            if common != opposites || opposites.len() != inc.len() {
+                continue;
+            }
 
-        // Strict manifold link condition: common_neighbors(u, v) == exact opposite vertices of `inc`.
-        let nbrs_u = mesh.vertex_neighbors(u);
-        let nbrs_v = mesh.vertex_neighbors(v);
-        let mut common = Vec::with_capacity(4);
-        let (mut i, mut j) = (0usize, 0usize);
-        while i < nbrs_u.len() && j < nbrs_v.len() {
-            match nbrs_u[i].cmp(&nbrs_v[j]) {
-                std::cmp::Ordering::Less => i += 1,
-                std::cmp::Ordering::Greater => j += 1,
-                std::cmp::Ordering::Equal => {
-                    common.push(nbrs_u[i]);
-                    i += 1;
-                    j += 1;
+            // Reject collapsing a dangling ear whose other edges are both boundary, or
+            // collapsing across a feature edge incident to `drop` and an opposite vertex
+            // (micro-slivers < sliver_len are permitted to transfer that feature edge).
+            let mut opp_ok = true;
+            for &opp in &opposites {
+                if mesh.edge_tris(u, opp).len() + mesh.edge_tris(v, opp).len() < 3 {
+                    opp_ok = false;
+                    break;
+                }
+                if !is_sliver && mesh.feature_edges.contains(&edge_key(drop, opp)) {
+                    opp_ok = false;
+                    break;
+                }
+                // Ensure `opp` keeps at least one surviving triangle.
+                if mesh.verts[opp].tris.len() <= inc.len()
+                    && mesh.verts[opp].tris.iter().all(|t| inc.contains(t))
+                {
+                    opp_ok = false;
+                    break;
                 }
             }
-        }
-        let mut opposites = Vec::with_capacity(inc.len());
-        for &tid in &inc {
-            let tv = mesh.tris[tid].v;
-            let opp = tv.iter().copied().find(|&x| x != u && x != v).unwrap();
-            opposites.push(opp);
-        }
-        opposites.sort_unstable();
-        opposites.dedup();
-        if common != opposites || opposites.len() != inc.len() {
-            continue;
-        }
+            if !opp_ok {
+                continue;
+            }
 
-        // Reject collapsing a dangling ear whose other edges are both boundary, or
-        // collapsing across a feature edge incident to `drop` and an opposite vertex.
-        let mut opp_ok = true;
-        for &opp in &opposites {
-            if mesh.edge_tris(u, opp).len() + mesh.edge_tris(v, opp).len() < 3 {
-                opp_ok = false;
-                break;
+            // Gather all surviving triangles incident to u or v.
+            let mut affected_tris: Vec<usize> =
+                Vec::with_capacity(mesh.verts[u].tris.len() + mesh.verts[v].tris.len());
+            for &tid in mesh.verts[u].tris.iter().chain(mesh.verts[v].tris.iter()) {
+                if !inc.contains(&tid) {
+                    affected_tris.push(tid);
+                }
             }
-            if mesh.feature_edges.contains(&edge_key(drop, opp)) {
-                opp_ok = false;
-                break;
+            affected_tris.sort_unstable();
+            affected_tris.dedup();
+            if affected_tris.is_empty() {
+                continue;
             }
-            // Ensure `opp` keeps at least one surviving triangle.
-            if mesh.verts[opp].tris.len() <= inc.len()
-                && mesh.verts[opp].tris.iter().all(|t| inc.contains(t))
-            {
-                opp_ok = false;
-                break;
-            }
-        }
-        if !opp_ok {
-            continue;
-        }
 
-        // Gather all surviving triangles incident to u or v.
-        let mut affected_tris: Vec<usize> =
-            Vec::with_capacity(mesh.verts[u].tris.len() + mesh.verts[v].tris.len());
-        for &tid in mesh.verts[u].tris.iter().chain(mesh.verts[v].tris.iter()) {
-            if !inc.contains(&tid) {
-                affected_tris.push(tid);
-            }
-        }
-        affected_tris.sort_unstable();
-        affected_tris.dedup();
-        if affected_tris.is_empty() {
-            continue;
-        }
+            // Validate candidate position (with fallback to unprojected midpoint for interior-interior,
+            // or opposite endpoint for equal-kind micro-slivers).
+            let validate_collapse_pos = |pos: [f64; 3]| -> bool {
+                if pos.iter().any(|x| !x.is_finite()) {
+                    return false;
+                }
+                let pos_f32 = to_f32(pos);
+                // Check no resulting edge exceeds `hi` (for normal collapses) or collapses to zero in f32.
+                for &w in nbrs_u.iter().chain(nbrs_v.iter()) {
+                    if w == u || w == v {
+                        continue;
+                    }
+                    if !is_sliver && dist2(pos, mesh.verts[w].pos) > hi2 {
+                        return false;
+                    }
+                    if to_f32(mesh.verts[w].pos) == pos_f32 {
+                        return false;
+                    }
+                }
+                // Check no surviving incident triangle flips normal or degenerates.
+                for &tid in &affected_tris {
+                    let tv = mesh.tris[tid].v;
+                    let p_old = [
+                        mesh.verts[tv[0]].pos,
+                        mesh.verts[tv[1]].pos,
+                        mesh.verts[tv[2]].pos,
+                    ];
+                    let Some(old_n) =
+                        normalize3(cross3(sub3(p_old[1], p_old[0]), sub3(p_old[2], p_old[0])))
+                    else {
+                        return false;
+                    };
+                    let mut p_new = p_old;
+                    for k in 0..3 {
+                        if tv[k] == u || tv[k] == v {
+                            p_new[k] = pos;
+                        }
+                    }
+                    let new_cr = cross3(sub3(p_new[1], p_new[0]), sub3(p_new[2], p_new[0]));
+                    let new_len = norm3(new_cr);
+                    if !new_len.is_finite() || new_len <= min_cross_len {
+                        return false;
+                    }
+                    if dot3(old_n, scale3(new_cr, 1.0 / new_len)) <= 0.25 {
+                        return false;
+                    }
+                    if !tri_valid_f32(p_new[0], p_new[1], p_new[2]) {
+                        return false;
+                    }
+                }
+                true
+            };
 
-        // Validate candidate position (with fallback to unprojected midpoint for interior-interior).
-        let validate_collapse_pos = |pos: [f64; 3]| -> bool {
-            if pos.iter().any(|x| !x.is_finite()) {
-                return false;
-            }
-            let pos_f32 = to_f32(pos);
-            // Check no resulting edge exceeds `hi` or collapses to zero in f32.
-            for &w in nbrs_u.iter().chain(nbrs_v.iter()) {
-                if w == u || w == v {
+            let final_pos = if validate_collapse_pos(candidate_pos) {
+                candidate_pos
+            } else if is_sliver && ku == kv {
+                let alt_pos = mesh.verts[drop].pos;
+                if validate_collapse_pos(alt_pos) {
+                    std::mem::swap(&mut keep, &mut drop);
+                    uv_blend_t = if keep == u { 0.0f32 } else { 1.0f32 };
+                    alt_pos
+                } else {
                     continue;
                 }
-                if dist2(pos, mesh.verts[w].pos) > hi2 {
-                    return false;
+            } else if !is_sliver
+                && ku == VertKind::Interior
+                && kv == VertKind::Interior
+                && project_to_surface
+            {
+                let raw = mid3(pu, pv);
+                if validate_collapse_pos(raw) {
+                    raw
+                } else {
+                    continue;
                 }
-                if to_f32(mesh.verts[w].pos) == pos_f32 {
-                    return false;
-                }
-            }
-            // Check no surviving incident triangle flips normal or degenerates.
-            for &tid in &affected_tris {
-                let tv = mesh.tris[tid].v;
-                let p_old = [
-                    mesh.verts[tv[0]].pos,
-                    mesh.verts[tv[1]].pos,
-                    mesh.verts[tv[2]].pos,
-                ];
-                let Some(old_n) =
-                    normalize3(cross3(sub3(p_old[1], p_old[0]), sub3(p_old[2], p_old[0])))
-                else {
-                    return false;
-                };
-                let mut p_new = p_old;
-                for k in 0..3 {
-                    if tv[k] == u || tv[k] == v {
-                        p_new[k] = pos;
-                    }
-                }
-                let new_cr = cross3(sub3(p_new[1], p_new[0]), sub3(p_new[2], p_new[0]));
-                let new_len = norm3(new_cr);
-                if !new_len.is_finite() || new_len <= min_cross_len {
-                    return false;
-                }
-                if dot3(old_n, scale3(new_cr, 1.0 / new_len)) <= 0.25 {
-                    return false;
-                }
-                if !tri_valid_f32(p_new[0], p_new[1], p_new[2]) {
-                    return false;
-                }
-            }
-            true
-        };
-
-        let final_pos = if validate_collapse_pos(candidate_pos) {
-            candidate_pos
-        } else if ku == VertKind::Interior && kv == VertKind::Interior && project_to_surface {
-            let raw = mid3(pu, pv);
-            if validate_collapse_pos(raw) {
-                raw
             } else {
                 continue;
+            };
+
+            // Compute optional blended UV reference from the first incident triangle.
+            let ref_uv_pair = {
+                let t0 = &mesh.tris[inc[0]];
+                let iu = t0.v.iter().position(|&x| x == u).unwrap();
+                let iv = t0.v.iter().position(|&x| x == v).unwrap();
+                let uv_u = t0.uv[iu];
+                let uv_v = t0.uv[iv];
+                let uv_new = [
+                    uv_u[0] * (1.0 - uv_blend_t) + uv_v[0] * uv_blend_t,
+                    uv_u[1] * (1.0 - uv_blend_t) + uv_v[1] * uv_blend_t,
+                ];
+                (uv_u, uv_v, uv_new)
+            };
+
+            // Commit collapse: kill incident triangles, transfer drop -> keep.
+            for &tid in &inc {
+                mesh.kill_tri(tid);
             }
-        } else {
-            continue;
-        };
+            mesh.feature_edges.remove(&ek);
+            mesh.verts[keep].pos = final_pos;
+            mesh.verts[keep].kind = ku.max(kv);
 
-        // Compute optional blended UV reference from the first incident triangle.
-        let ref_uv_pair = {
-            let t0 = &mesh.tris[inc[0]];
-            let iu = t0.v.iter().position(|&x| x == u).unwrap();
-            let iv = t0.v.iter().position(|&x| x == v).unwrap();
-            let uv_u = t0.uv[iu];
-            let uv_v = t0.uv[iv];
-            let uv_new = [
-                uv_u[0] * (1.0 - uv_blend_t) + uv_v[0] * uv_blend_t,
-                uv_u[1] * (1.0 - uv_blend_t) + uv_v[1] * uv_blend_t,
-            ];
-            (uv_u, uv_v, uv_new)
-        };
-
-        // Commit collapse: kill incident triangles, transfer drop -> keep.
-        for &tid in &inc {
-            mesh.kill_tri(tid);
-        }
-        mesh.feature_edges.remove(&ek);
-        mesh.verts[keep].pos = final_pos;
-
-        // Transfer feature edges incident to `drop` over to `keep`.
-        let drop_nbrs = if drop == u { &nbrs_u } else { &nbrs_v };
-        let drop_feat_nbrs: Vec<usize> = drop_nbrs
-            .iter()
-            .copied()
-            .filter(|&w| w != keep && mesh.feature_edges.contains(&edge_key(drop, w)))
-            .collect();
-        for w in drop_feat_nbrs {
-            mesh.feature_edges.remove(&edge_key(drop, w));
-            mesh.feature_edges.insert(edge_key(keep, w));
-        }
-
-        // Update surviving triangles referencing `drop` (and blend UVs when continuous).
-        let drop_tris = std::mem::take(&mut mesh.verts[drop].tris);
-        for tid in drop_tris {
-            if !mesh.tris[tid].alive {
-                continue;
+            // Transfer feature edges incident to `drop` over to `keep`.
+            let drop_nbrs = if drop == u { &nbrs_u } else { &nbrs_v };
+            let drop_feat_nbrs: Vec<usize> = drop_nbrs
+                .iter()
+                .copied()
+                .filter(|&w| w != keep && mesh.feature_edges.contains(&edge_key(drop, w)))
+                .collect();
+            for w in drop_feat_nbrs {
+                mesh.feature_edges.remove(&edge_key(drop, w));
+                mesh.feature_edges.insert(edge_key(keep, w));
             }
-            let mut corner_idx = None;
-            for k in 0..3 {
-                if mesh.tris[tid].v[k] == drop {
-                    mesh.tris[tid].v[k] = keep;
-                    corner_idx = Some(k);
+
+            // Update surviving triangles referencing `drop` (and blend UVs when continuous).
+            let drop_tris = std::mem::take(&mut mesh.verts[drop].tris);
+            for tid in drop_tris {
+                if !mesh.tris[tid].alive {
+                    continue;
                 }
+                let mut corner_idx = None;
+                for k in 0..3 {
+                    if mesh.tris[tid].v[k] == drop {
+                        mesh.tris[tid].v[k] = keep;
+                        corner_idx = Some(k);
+                    }
+                }
+                if let Some(k) = corner_idx {
+                    let ref_uv_drop = if drop == u {
+                        ref_uv_pair.0
+                    } else {
+                        ref_uv_pair.1
+                    };
+                    let cur = mesh.tris[tid].uv[k];
+                    let du = cur[0] - ref_uv_drop[0];
+                    let dv = cur[1] - ref_uv_drop[1];
+                    if du * du + dv * dv <= 1e-6 {
+                        mesh.tris[tid].uv[k] = ref_uv_pair.2;
+                    }
+                }
+                mesh.verts[keep].tris.push(tid);
             }
-            if let Some(k) = corner_idx {
-                let ref_uv_drop = if drop == u {
+            // Also update UV at `keep` corners when collapsing to midpoint.
+            if (uv_blend_t - 0.5).abs() < 1e-6 {
+                let ref_uv_keep = if keep == u {
                     ref_uv_pair.0
                 } else {
                     ref_uv_pair.1
                 };
-                let cur = mesh.tris[tid].uv[k];
-                let du = cur[0] - ref_uv_drop[0];
-                let dv = cur[1] - ref_uv_drop[1];
-                if du * du + dv * dv <= 1e-6 {
-                    mesh.tris[tid].uv[k] = ref_uv_pair.2;
-                }
-            }
-            mesh.verts[keep].tris.push(tid);
-        }
-        // Also update UV at `keep` corners when collapsing to midpoint.
-        if (uv_blend_t - 0.5).abs() < 1e-6 {
-            let ref_uv_keep = if keep == u {
-                ref_uv_pair.0
-            } else {
-                ref_uv_pair.1
-            };
-            for &tid in &mesh.verts[keep].tris {
-                if !mesh.tris[tid].alive {
-                    continue;
-                }
-                for k in 0..3 {
-                    if mesh.tris[tid].v[k] == keep {
-                        let cur = mesh.tris[tid].uv[k];
-                        let du = cur[0] - ref_uv_keep[0];
-                        let dv = cur[1] - ref_uv_keep[1];
-                        if du * du + dv * dv <= 1e-6 {
-                            mesh.tris[tid].uv[k] = ref_uv_pair.2;
+                for &tid in &mesh.verts[keep].tris {
+                    if !mesh.tris[tid].alive {
+                        continue;
+                    }
+                    for k in 0..3 {
+                        if mesh.tris[tid].v[k] == keep {
+                            let cur = mesh.tris[tid].uv[k];
+                            let du = cur[0] - ref_uv_keep[0];
+                            let dv = cur[1] - ref_uv_keep[1];
+                            if du * du + dv * dv <= 1e-6 {
+                                mesh.tris[tid].uv[k] = ref_uv_pair.2;
+                            }
                         }
                     }
                 }
             }
+            mesh.verts[keep].tris.sort_unstable();
+            mesh.verts[keep].tris.dedup();
+            mesh.verts[drop].alive = false;
+            collapses += 1;
+            if is_sliver {
+                pass_sliver_collapses += 1;
+            }
         }
-        mesh.verts[keep].tris.sort_unstable();
-        mesh.verts[keep].tris.dedup();
-        mesh.verts[drop].alive = false;
-        collapses += 1;
+
+        if pass_sliver_collapses == 0 {
+            break;
+        }
     }
 
     collapses
@@ -2083,10 +2139,12 @@ fn run_remesh_loop(
     ref_bvh: &RefBvh,
     feature_bvh: &FeatureSegBvh,
     target: f64,
+    bbox_diag: f64,
     options: &IsotropicRemeshOptions,
 ) -> (usize, usize, usize, Vec<[f64; 3]>) {
     let hi = (4.0 / 3.0) * target;
     let lo = (4.0 / 5.0) * target;
+    let sliver_len = (target * 0.05).max(bbox_diag * 1e-4);
     let min_cross_len = (2e-12 * target * target).max(1e-18);
     let cos_feature = f64::from(options.feature_angle_deg).to_radians().cos();
     let check_dihedral = options.feature_angle_deg < 180.0;
@@ -2112,6 +2170,7 @@ fn run_remesh_loop(
             feature_bvh,
             lo,
             hi,
+            sliver_len,
             min_cross_len,
             cos_feature,
             check_dihedral,
@@ -2153,6 +2212,7 @@ pub fn isotropic_remesh(
         &prepared.ref_bvh,
         &prepared.feature_bvh,
         target,
+        prepared.bbox_diag,
         options,
     );
 
@@ -2212,6 +2272,7 @@ pub fn isotropic_remesh(
                 &prepared.ref_bvh,
                 &prepared.feature_bvh,
                 target,
+                prepared.bbox_diag,
                 &safe_opts,
             );
             let (candidate, _) = build_polymesh(&retry_mesh, &safe_opts)?;
@@ -2472,6 +2533,163 @@ mod tests {
         ];
         for opts in bad_cases {
             assert!(isotropic_remesh(&box_mesh, &opts).is_err(), "{opts:?}");
+        }
+    }
+
+    fn min_edge_length(m: &PolyMesh) -> f64 {
+        m.edges
+            .values()
+            .map(|e| {
+                let a = m.vertices[&e.vertices[0]].map(f64::from);
+                let b = m.vertices[&e.vertices[1]].map(f64::from);
+                norm3(sub3(b, a))
+            })
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    #[test]
+    fn isotropic_remesh_collapses_microscopic_boolean_seam_sliver_on_sharp_crease() {
+        // Construct a watertight triangulated box with an injected microscopic (1.5e-5)
+        // boolean-seam sliver edge directly on a 90-degree vertical crease next to a corner.
+        let base_box = make_primitive(Primitive::Box {
+            size: [0.8, 0.8, 2.0],
+        });
+        let tri = triangulate(&base_box).unwrap();
+        let mut sliver_mesh = PolyMesh::default();
+        let mut vids = Vec::with_capacity(tri.mesh.positions.len());
+        for &p in &tri.mesh.positions {
+            vids.push(add_vertex(&mut sliver_mesh, p).unwrap());
+        }
+
+        // Locate the vertical 90-degree crease edge at (x=+0.4, y=+0.4, z=-1.0..+1.0).
+        let bot_idx = tri
+            .mesh
+            .positions
+            .iter()
+            .position(|p| {
+                (p[0] - 0.4).abs() < 1e-5 && (p[1] - 0.4).abs() < 1e-5 && (p[2] + 1.0).abs() < 1e-5
+            })
+            .expect("bottom crease corner");
+        let top_idx = tri
+            .mesh
+            .positions
+            .iter()
+            .position(|p| {
+                (p[0] - 0.4).abs() < 1e-5 && (p[1] - 0.4).abs() < 1e-5 && (p[2] - 1.0).abs() < 1e-5
+            })
+            .expect("top crease corner");
+        let v_bot = vids[bot_idx];
+        let v_top = vids[top_idx];
+        let v_sliver = add_vertex(&mut sliver_mesh, [0.4, 0.4, 1.0 - 1.5e-5]).unwrap();
+
+        let mut split_count = 0usize;
+        for (ti, &t) in tri.mesh.triangles.iter().enumerate() {
+            let tv = [
+                vids[t[0] as usize],
+                vids[t[1] as usize],
+                vids[t[2] as usize],
+            ];
+            let uv = tri.mesh.corner_uvs[ti];
+            let has_bot = tv.iter().position(|&v| v == v_bot);
+            let has_top = tv.iter().position(|&v| v == v_top);
+            if let (Some(ib), Some(it)) = (has_bot, has_top) {
+                let io = 3 - ib - it;
+                let uv_s = uv[it];
+                let sliver_mat = if split_count == 0 { 1 } else { 0 };
+                if (ib + 1) % 3 == it {
+                    add_face(
+                        &mut sliver_mesh,
+                        vec![tv[ib], v_sliver, tv[io]],
+                        vec![uv[ib], uv_s, uv[io]],
+                        0,
+                    )
+                    .unwrap();
+                    add_face(
+                        &mut sliver_mesh,
+                        vec![v_sliver, tv[it], tv[io]],
+                        vec![uv_s, uv[it], uv[io]],
+                        sliver_mat,
+                    )
+                    .unwrap();
+                } else {
+                    add_face(
+                        &mut sliver_mesh,
+                        vec![tv[it], v_sliver, tv[io]],
+                        vec![uv[it], uv_s, uv[io]],
+                        sliver_mat,
+                    )
+                    .unwrap();
+                    add_face(
+                        &mut sliver_mesh,
+                        vec![v_sliver, tv[ib], tv[io]],
+                        vec![uv_s, uv[ib], uv[io]],
+                        0,
+                    )
+                    .unwrap();
+                }
+                split_count += 1;
+            } else {
+                add_face(&mut sliver_mesh, tv.to_vec(), uv.to_vec(), 0).unwrap();
+            }
+        }
+        assert_eq!(
+            split_count, 2,
+            "expected 2 triangles sharing the 90-degree crease edge"
+        );
+        rebuild_edges_with_boundary(&mut sliver_mesh).unwrap();
+        validate(&sliver_mesh).unwrap();
+        assert!(
+            min_edge_length(&sliver_mesh) < 2.0e-5,
+            "input mesh must contain the injected microscopic sliver edge"
+        );
+
+        let (in_lo, in_hi) = mesh_bounds(&sliver_mesh);
+        let opts = IsotropicRemeshOptions::default(); // feature_angle_deg: 35.0
+        let report = isotropic_remesh(&sliver_mesh, &opts).unwrap();
+
+        validate(&report.mesh).unwrap();
+        assert_eq!(boundary_edge_count(&report.mesh), 0);
+        assert_eq!(euler_characteristic(&report.mesh), 2);
+        let out_min_edge = min_edge_length(&report.mesh);
+        assert!(
+            out_min_edge > 1e-2,
+            "microscopic 90-degree crease sliver must collapse cleanly; got min_edge_length={out_min_edge}"
+        );
+        let (out_lo, out_hi) = mesh_bounds(&report.mesh);
+        for k in 0..3 {
+            assert!(
+                (in_lo[k] - out_lo[k]).abs() < 1e-3 && (in_hi[k] - out_hi[k]).abs() < 1e-3,
+                "sharp silhouette bounds drifted on axis {k}"
+            );
+        }
+
+        // Verify character skinning & animation deformation succeed without hitting the
+        // minimum-rest-edge-relative f32 rounding bound.
+        let bones = crate::character_skin::preset_bones(
+            &report.mesh,
+            crate::character_skin::RigPreset::SpineChain,
+            Some(3),
+        )
+        .unwrap();
+        let def = crate::character_skin::auto_bind(
+            &report.mesh,
+            1,
+            bones,
+            &crate::character_skin::AutoSkinOptions::default(),
+        )
+        .unwrap()
+        .definition;
+        let clip = crate::character_skin::procedural_clip(
+            &def,
+            crate::character_skin::AnimationPreset::WindSway,
+            1.2,
+            0.8,
+            Some("sway"),
+        )
+        .unwrap();
+        for key in &clip.keys {
+            let deformed = crate::character_skin::deform(&report.mesh, 1, &def, &key.pose).unwrap();
+            assert!(deformed.report.geometry_valid);
         }
     }
 }

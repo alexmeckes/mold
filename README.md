@@ -6,7 +6,7 @@
 
 | Benchmark | Latency | Notes |
 | --- | ---: | --- |
-| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 27-part suite adding PBR/UV/LOD (with localized exact QEM simplification), world-building (including spline road/river/plateau terrain carving with `COLOR_0` vertex color splatting, catenary cables/chains, and alpha-cutout RGBA PNG foliage cards), zero-parse `MOLDPAK1` binary asset packs (`export_moldpack`) & PBR/decal/alpha-cutout/`COLOR_0` software `render_preview` (`shading="material"` / `"vcolor"`), sculpting, assemblies (with single-draw-call texture atlas baking), rotated-primitive exact Booleans, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips & embedded PNG textures), watertight repair & isotropic surface remeshing (`remesh_mesh`), automatic rigging/skinning/morph targets/procedural animation clips with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` export, and procedural PBR texture synthesis with 3D-projected decals embedded in `.glb` export |
+| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 28-part suite adding auto-published `$top`/`$side` primitive cardinal roles, PBR/UV/LOD (with localized exact QEM simplification), world-building (including spline road/river/plateau terrain carving with `COLOR_0` vertex color splatting, catenary cables/chains, and alpha-cutout RGBA PNG foliage cards), streaming indexed `MOLDPAK1` binary asset/assembly/scene packs (`export_moldpack`, `assemble_parts`/`build_scene` `export_moldpack_path`) & PBR/decal/alpha-cutout/`COLOR_0`/assembly/scene software `render_preview` (`source="active"|"assembly"|"scene"`, `shading="material"` / `"vcolor"`), sculpting, assemblies (with flush `gap=0.0` single-draw-call texture atlas baking), rotated-primitive exact Booleans, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips, embedded PNG textures & crossed-card double-sided `MASK` foliage roundtrip), watertight repair & sliver-safe isotropic surface remeshing (`remesh_mesh`), automatic rigging/skinning/morph targets/procedural animation clips with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` & `.moldpack` export, and procedural PBR texture synthesis with 3D-projected decals embedded in `.glb` export |
 | Exact solid Booleans (`box − 24-seg cyl ∪ box`) | **17.25 ms** | Exact rational/i128 BSP + `0` self-intersections |
 | 4-hole drilled flange (`boolean_op` + `bevel_edges` all) | **26.2 ms** | Single-pass batched difference (`9.05 ms`) + chamfer (`17.15 ms`) |
 | 4-view `quad_sheet` PNG (256px, 2× SSAA + 8-dir SSAO + callouts) | **4.48 ms** | Pure-Rust multi-threaded software rasterizer (`13.21 ms` at 512px) |
@@ -95,14 +95,15 @@ normal & AO baking plus per-corner `COLOR_0` vertex color baking (`ambient_occlu
 high-poly simplification), `build_collision_hull`, `sculpt_stroke`, `sculpt_noise`,
 `reshape_arap`, `build_architecture` (including gravity-sagging `catenary_cable` tubes & interlocking chains), `build_foliage` (including alpha-cutout `foliage_cards` with embedded RGBA PNG + `MASK` double-sided material), `build_terrain` (including spline `carve_path` road/river/plateau carving with optional `COLOR_0` terrain splat painting), `build_scene` for
 instanced multi-asset worlds with heightfield grounding, Bridson Poisson-disk slope/height/exclusion
-scatter, and deduplicated instanced `.glb` export, `assemble_parts` for
-multi-part mating, exact clearance audits, multi-node `.glb`/`.3mf` export, and single-draw-call texture-atlased `.glb` baking (`export_atlas_glb_path`), `import_mesh` for
+scatter, and deduplicated instanced `.glb` & indexed `MOLDPAK1` export (`export_moldpack_path`), `assemble_parts` for
+multi-part mating (including flush `gap=0.0`), exact clearance audits, multi-node `.glb`/`.3mf`/indexed `MOLDPAK1` export (`export_moldpack_path`), and flush-safe single-draw-call texture-atlased `.glb` baking (`export_atlas_glb_path`), `import_mesh` for
 OBJ, binary/ASCII STL, stored & DEFLATE-compressed 3MF (PrusaSlicer, Bambu Studio, Blender), and
 lossless glTF 2.0 `.glb` roundtrip ingestion (full 4-format `OBJ / STL / 3MF / GLB` roundtrip
-preserving PBR materials, embedded PNG textures, skeletal skins, animation clips, and morph targets)
+preserving PBR materials, embedded PNG textures, skeletal skins, animation clips, morph targets,
+and auto-allowed double-sided `MASK` crossed-card foliage GLBs)
 with automatic watertight repair, `repair_mesh` for vertex welding, degenerate/duplicate face
 removal, consistent outward winding orientation, and planar hole capping with dry-run & undo
-support, `remesh_mesh` for deterministic Botsch-Kobbelt isotropic surface remeshing (edge split,
+support, `remesh_mesh` for deterministic sliver-safe Botsch-Kobbelt isotropic surface remeshing (edge split,
 collapse, valence-6 flip, tangential smoothing & surface re-projection with sharp feature-crease
 preservation and undo/redo),
 and `rig_and_skin` for automatic Laplacian bone weighting with `biped`/`spine_chain`/`hinge`
@@ -111,24 +112,27 @@ procedural looping animation clips (`AnimationPreset`: `idle_breathe`, `walk_cyc
 `hinge_swing`, `attack_swing`), procedural or sparse morph targets / blend shapes (`MorphPreset`,
 `action="add_morph_target"`), and glTF 2.0 `skins` + `JOINTS_0`/`WEIGHTS_0` + `targets` + animated
 `weights` skinned `.glb` export), plus `discover_operations`,
-`describe_tool_contract`, `inspect_scene`, `measure_geometry`, `check_quality`, `build_primitive`,
+`describe_tool_contract`, `inspect_scene`, `measure_geometry`, `check_quality`, `build_primitive`
+(auto-publishing `$top`/`$bottom`/`$front`/`$back`/`$right`/`$left` on boxes and `$top`/`$bottom`/`$side` on cylinders/cones),
 `apply_operations`, `prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo` (with instant `action="reset"` for multi-asset sessions without server restart),
 `define_or_edit_program`, `manage_asset_or_precise` (with `auto_bake` and `quantize_to_standard`),
-`render_preview` (CAD-grade 2× SSAA + SSAO cavity shading, perspective/orthographic cameras,
+`render_preview` (`source="active"|"assembly"|"scene"`, CAD-grade 2× SSAA + SSAO cavity shading, perspective/orthographic cameras,
 coral cross-section `section_plane` cutaways, margin-routed semantic role callout pins, 2×2 quad
 sheets, `lod_level` inspection, and `clay`/`normals`/`material`/`vcolor` shading — including
 embedded PBR albedo/metallic-roughness/normal/AO PNG texture sampling, 3D-projected decals,
 alpha-cutout `AlphaMode::Mask` foliage cards, and `COLOR_0` vertex colors), `explore_variants`
 (one-call parallel variant grids with flat `steps` and commit-ready tokens), `export_mesh`
 (engine-ready bundled `.glb` with deduplicated PBR materials, MikkTSpace tangents, named LODs,
-and `UCX_` collision hulls, zero-parse `MOLDPAK1` `.moldpack` binary asset packs via
+and `UCX_` collision hulls, zero-parse streaming indexed `MOLDPAK1` `.moldpack` binary asset packs via
 `action="export_moldpack"`, binary/ASCII `.stl` and `.3mf` manufacturing exports, plus
 deduplicated `GEOMBIN1` binary checkpoints), and `kernel_raw` —
-plus 5 live session resources and optional `--live-preview PATH` auto-refreshing HTML viewport or
+plus 5 live session resources, standalone `mold preview <file.moldpack|.glb>` interactive pack/asset
+inspection, and optional `--live-preview PATH` auto-refreshing HTML viewport or
 `--live-port PORT` zero-dependency camera-preserving HTTP/SSE live WebGL server:
 
 ```sh
 target/release/mold mcp --reference --live-port 8765
+target/release/mold preview artifacts/local/primitive_biome.moldpack
 ```
 
 **Mold • Studio 3.0 (`--live-port`):** streams edits over zero-disk-I/O HTTP/SSE while
@@ -210,9 +214,11 @@ feature-preserving isotropic surface remeshing), consuming either **zero-parse G
 `EngineMesh` vertex/normal/UV/tangent/`COLOR_0` color/index arrays, `PbrMaterial` definitions, and `ColliderMesh` hulls,
 `SkinnedEngineAsset` with bone hierarchies, vertex weights, dense `EngineMorphTarget` deltas, and
 animation clips, or `EngineScene`
-with deduplicated prototype meshes and per-instance transforms), zero-parse little-endian `MOLDPAK1`
-binary asset & scene packs (`MoldPackBuilder`, `MoldPack`, `read_moldpack`, `inspect_moldpack` with
-FNV-1a64 payload checksum verification), bundled glTF 2.0
+with deduplicated prototype meshes and per-instance transforms), zero-parse little-endian streaming
+indexed `MOLDPAK1` binary asset & scene packs (`MoldPackBuilder`, `MoldPack`, `MoldPackIndex`,
+`PackEntryRef`, `MOLDPAK_FLAG_INDEXED`, `read_moldpack`, `inspect_moldpack`,
+`inspect_moldpack_index`, `load_moldpack_asset`, `load_moldpack_scene` with FNV-1a64 payload
+checksum verification and zero-decode lazy asset streaming), bundled glTF 2.0
 `.glb` / skinned `.glb` / instanced scene `.glb` bytes, or binary/ASCII `.stl` and `.3mf` manufacturing exports:
 
 ```toml
@@ -429,7 +435,7 @@ checks bounded native BMesh behavior, without claiming Blender parity.
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material` with `DecalKind`/`DecalSpec` projected decals, `Model::bake_vertex_colors`, `Model::carve_terrain_path`, `Model::catenary_cable`, `Model::foliage_cards`, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`add_procedural_clip`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly` with `bake_atlas`/`write_atlas_glb`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh` with `COLOR_0`, `ColliderMesh`, `MoldPackBuilder`/`MoldPack`/`read_moldpack`/`inspect_moldpack` `MOLDPAK1` binary packs, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
+| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material` with `DecalKind`/`DecalSpec` projected decals, `Model::bake_vertex_colors`, `Model::carve_terrain_path`, `Model::catenary_cable`, `Model::foliage_cards`, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture & crossed-card roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`add_procedural_clip`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly` with flush `gap=0.0` `bake_atlas`/`write_atlas_glb`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh` with `COLOR_0`, `ColliderMesh`, `MoldPackBuilder`/`MoldPack`/`MoldPackIndex`/`read_moldpack`/`inspect_moldpack`/`inspect_moldpack_index`/`load_moldpack_asset`/`load_moldpack_scene` streaming `MOLDPAK1` binary packs, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
 | [`mesh-model`](crates/mesh-model/README.md) | Logical polygons, geometry planning, queries, validation, OBJ and CPU recipe oracle |
 | [`mesh-document`](crates/mesh-document/README.md) | Selections, transactions, parameters, replay, history and persistence |
 | [`mesh-cli`](crates/mesh-cli/src/protocol.rs) | GPU-default JSONL interface, inspection, exports and demo |

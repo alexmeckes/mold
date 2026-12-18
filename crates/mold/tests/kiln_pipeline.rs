@@ -2430,7 +2430,7 @@ fn phase27_moldpack_roundtrip_vcolor_skinned_and_scene() -> Result<()> {
 
     let header = MoldPack::inspect_header(&bytes_a)?;
     assert_eq!(header.version, MOLDPAK_VERSION);
-    assert_eq!(header.flags, 0);
+    assert_eq!(header.flags, MOLDPAK_FLAG_INDEXED);
     assert_eq!(header.asset_count, 4);
     assert_eq!(header.scene_count, 1);
 
@@ -2525,6 +2525,212 @@ fn phase27_moldpack_roundtrip_vcolor_skinned_and_scene() -> Result<()> {
             .iter()
             .any(|c| (c[0] - c[1]).abs() > 1e-3 || (c[1] - c[2]).abs() > 1e-3),
         "re-imported GLB COLOR_0 splat must preserve varied channel weights"
+    );
+
+    Ok(())
+}
+
+#[test]
+fn phase28_streaming_index_flush_atlas_sliver_remesh_and_foliage_roundtrip() -> mold::Result<()> {
+    // 1. Streaming MOLDPAK1 index + lazy asset/scene file helpers + legacy unindexed decode.
+    let nx = 8usize;
+    let ny = 8usize;
+    let mut heights = Vec::with_capacity((nx + 1) * (ny + 1));
+    for y in 0..=ny {
+        let v = y as f64 / ny as f64;
+        for x in 0..=nx {
+            let u = x as f64 / nx as f64;
+            let h = 0.8 * (u * std::f64::consts::TAU).sin() * (v * std::f64::consts::PI).sin();
+            heights.push(h as f32);
+        }
+    }
+    let river_path = vec![[-4.0_f32, 0.0], [0.0, 0.5], [4.0, -0.2]];
+    let mut terrain_model =
+        Model::heightfield([10.0, 10.0], [nx as u32, ny as u32], heights, Some(-1.5))?;
+    terrain_model.carve_terrain_path(&CarvePathOptions {
+        kind: CarveKind::River,
+        points: river_path.clone(),
+        width: 1.8,
+        bank_falloff: 1.2,
+        depth: 0.5,
+        target_elevation: None,
+        paint_vertex_colors: true,
+    })?;
+    terrain_model.bake_vertex_colors(&VertexColorOptions {
+        mode: VertexColorMode::TerrainSplat,
+        path_points: river_path,
+        path_half_width: 0.9,
+        path_falloff: 1.2,
+        ..VertexColorOptions::default()
+    })?;
+    let river_terrain = terrain_model.to_engine_asset("river_terrain")?;
+
+    let fern_model = Model::foliage_cards(&FoliageCardOptions {
+        kind: FoliageCardKind::FernCluster,
+        card_count: 4,
+        texture_resolution: 64,
+        ..FoliageCardOptions::default()
+    })?;
+    let fern_cards = fern_model.to_engine_asset("fern_cards")?;
+
+    let mut guardian_model = Model::box_solid([1.0, 0.7, 1.8])?
+        .subdivide(2)?
+        .auto_rig_preset(RigPreset::Biped, None, AutoSkinOptions::default())?;
+    guardian_model
+        .add_procedural_morph_target(MorphPreset::Inflate, "swell", 0.18)?
+        .add_procedural_clip(AnimationPreset::IdleBreathe, 1.8, 0.7, None)?;
+    let guardian = guardian_model.to_skinned_engine_asset("guardian")?;
+
+    let engine_scene = Scene::new("primitive_glade")
+        .set_terrain("river_terrain", &terrain_model)?
+        .add_asset("fern_cards", &fern_model)?
+        .place_on_terrain(
+            "fern_0",
+            "fern_cards",
+            "foliage",
+            [1.5, 1.5],
+            [0.0, 0.0, 30.0],
+            [1.0, 1.0, 1.0],
+            0.02,
+        )?
+        .to_engine_scene()?;
+
+    let mut pack_builder = MoldPackBuilder::new();
+    pack_builder
+        .add_asset(&river_terrain)
+        .add_asset(&fern_cards)
+        .add_skinned_asset(&guardian)
+        .add_scene(&engine_scene);
+    let built_pack = pack_builder.build();
+
+    let tmp_path = std::env::temp_dir().join(format!(
+        "mold_phase28_streaming_{}.moldpack",
+        std::process::id()
+    ));
+    let written = pack_builder.write_file(&tmp_path)?;
+    assert!(written > MOLDPAK_HEADER_BYTES);
+
+    let full_pack = read_moldpack(&tmp_path)?;
+    assert_eq!(full_pack, built_pack);
+
+    let idx = inspect_moldpack_index(&tmp_path)?;
+    assert_eq!(idx.header.version, MOLDPAK_VERSION);
+    assert_eq!(idx.header.flags, MOLDPAK_FLAG_INDEXED);
+    assert_eq!(idx.assets.len(), 3);
+    assert_eq!(idx.scenes.len(), 1);
+    assert_eq!(idx.scenes[0].name, "primitive_glade");
+    for entry in idx.assets.iter().chain(idx.scenes.iter()) {
+        assert!(entry.byte_offset as usize >= MOLDPAK_HEADER_BYTES);
+        assert!(entry.byte_len > 0);
+        assert!((entry.byte_offset + entry.byte_len) as usize <= written);
+    }
+
+    let lazy_terrain = load_moldpack_asset(&tmp_path, "river_terrain")?;
+    let lazy_guardian = load_moldpack_asset(&tmp_path, "guardian")?;
+    let lazy_scene = load_moldpack_scene(&tmp_path, "primitive_glade")?;
+    let _ = std::fs::remove_file(&tmp_path);
+
+    let full_terrain = full_pack
+        .assets
+        .iter()
+        .find(|a| a.name == "river_terrain")
+        .expect("river_terrain in full pack");
+    let full_guardian = full_pack
+        .assets
+        .iter()
+        .find(|a| a.name == "guardian")
+        .expect("guardian in full pack");
+    assert_eq!(&lazy_terrain, full_terrain);
+    assert_eq!(&lazy_guardian, full_guardian);
+    assert_eq!(&lazy_scene, &full_pack.scenes[0]);
+
+    // Legacy unindexed v1 (`flags == 0`) still decodes identically.
+    let unindexed_bytes = built_pack.to_bytes_unindexed()?;
+    let unindexed_hdr = MoldPack::inspect_header(&unindexed_bytes)?;
+    assert_eq!(unindexed_hdr.version, MOLDPAK_VERSION);
+    assert_eq!(unindexed_hdr.flags, 0);
+    assert_eq!(MoldPack::from_bytes(&unindexed_bytes)?, built_pack);
+
+    // 2. Exact flush `gap = 0.0` assembly mating + single-draw-call texture atlas bake.
+    let base_box = Model::box_solid([2.0, 2.0, 0.8])?;
+    let top_box = Model::box_solid([1.2, 1.2, 0.6])?;
+    let mut assembly = Assembly::new();
+    assembly
+        .add_part("base", &base_box)?
+        .add_part("cap", &top_box)?
+        .place("base_0", "base", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0])?
+        .place_above("cap_0", "cap", "base_0", 0.0)?;
+
+    let atlas_report = assembly.bake_atlas(&AssemblyAtlasOptions {
+        resolution: 128,
+        material_name: "phase28_flush_atlas".into(),
+        ..AssemblyAtlasOptions::default()
+    })?;
+    assert_eq!(atlas_report.part_count, 2);
+    assert_eq!(atlas_report.instance_count, 2);
+    assert_eq!(atlas_report.uv_overlaps, 0);
+    assert_eq!(atlas_report.embedded_textures.len(), 4);
+
+    let atlas_check = mesh_model::export_checks::check_glb_bytes(&atlas_report.glb_bytes)
+        .expect("check_glb_bytes must parse flush atlas GLB");
+    assert_eq!(atlas_check["ok"], serde_json::json!(true), "{atlas_check}");
+    let atlas_json_len =
+        u32::from_le_bytes(atlas_report.glb_bytes[12..16].try_into().unwrap()) as usize;
+    let atlas_doc: serde_json::Value =
+        serde_json::from_slice(&atlas_report.glb_bytes[20..20 + atlas_json_len])
+            .expect("flush atlas GLB JSON chunk must parse");
+    assert_eq!(atlas_doc["materials"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        atlas_doc["meshes"][0]["primitives"]
+            .as_array()
+            .map(Vec::len),
+        Some(1),
+        "expected 1 draw call in flush atlas GLB: {atlas_doc}"
+    );
+
+    // 3. Sliver-safe isotropic remeshing on a stretched chamfered box.
+    let mut remesh_model = Model::box_solid([2.4, 0.25, 0.25])?.chamfer_outer_caps(0.04)?;
+    let remesh_stats = remesh_model.remesh_with_report(IsotropicRemeshOptions {
+        target_edge_length: Some(0.18),
+        iterations: 4,
+        feature_angle_deg: 35.0,
+        ..IsotropicRemeshOptions::default()
+    })?;
+    assert!(remesh_stats.output_triangles > 0);
+    assert!(
+        mesh_model::validate(remesh_model.mesh()).is_ok(),
+        "sliver-safe remeshed solid must remain valid"
+    );
+
+    // 4. Alpha-cutout foliage cards `.glb` roundtrip via `Model::from_glb_bytes`.
+    let fern_glb = fern_model.to_glb_bytes("fern_cluster")?;
+    let reimported_fern = Model::from_glb_bytes(
+        &fern_glb,
+        ImportOptions {
+            allow_self_intersections: true,
+            ..ImportOptions::default()
+        },
+    )?;
+    let reimported_fern_asset = reimported_fern.to_engine_asset("fern_cluster_rt")?;
+    assert_valid_engine_mesh(
+        &reimported_fern_asset.lod0,
+        reimported_fern_asset.materials.len(),
+    );
+    assert_eq!(reimported_fern_asset.materials.len(), 1);
+    assert_eq!(
+        reimported_fern_asset.materials[0].alpha_mode,
+        Some(AlphaMode::Mask)
+    );
+    assert!(reimported_fern_asset.materials[0].double_sided);
+    assert_eq!(reimported_fern_asset.embedded_textures.len(), 1);
+    let png_bytes = reimported_fern_asset
+        .embedded_textures
+        .values()
+        .next()
+        .expect("embedded fern PNG");
+    assert!(
+        png_bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "expected valid PNG header on re-imported foliage card texture"
     );
 
     Ok(())

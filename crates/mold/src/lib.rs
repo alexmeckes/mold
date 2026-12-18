@@ -70,9 +70,11 @@ pub use builder::Model;
 pub use engine::{ColliderMesh, EngineAsset, EngineMesh, PbrMaterial, SubMesh};
 pub use error::{MoldError, Result};
 pub use pack::{
-    MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC, MOLDPAK_VERSION, MoldPack, MoldPackBuilder,
-    MoldPackHeader, PackAsset, PackBone, PackCollider, PackMesh, PackMorphTarget, PackScene,
-    PackSceneInstance, PackSkin, PackSubMesh, PackTexture, inspect_moldpack, read_moldpack,
+    MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC, MOLDPAK_VERSION, MoldPack,
+    MoldPackBuilder, MoldPackHeader, MoldPackIndex, PackAsset, PackBone, PackCollider,
+    PackEntryRef, PackMesh, PackMorphTarget, PackScene, PackSceneInstance, PackSkin, PackSubMesh,
+    PackTexture, inspect_moldpack, inspect_moldpack_index, load_moldpack_asset,
+    load_moldpack_scene, read_moldpack,
 };
 pub use rig::{EngineBone, EngineMorphTarget, SkinnedEngineAsset};
 pub use scene::{EngineInstance, EngineScene, Scene};
@@ -158,10 +160,11 @@ pub mod prelude {
         EngineMorphTarget, EngineScene, ExclusionZone, FaceId, FoliageCardAsset, FoliageCardKind,
         FoliageCardOptions, FrondParams, HighToLowBakeOptions, ImportOptions, ImportReport,
         IsotropicRemeshOptions, IsotropicRemeshReport, IsotropicRemeshStats, LeafBladeParams,
-        LeafStation, LeafTip, LeafletArrangement, LodMethod, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
-        MOLDPAK_VERSION, Material, MaterialPreset, MaterialSynthOptions, Model, MoldError,
-        MoldPack, MoldPackBuilder, MoldPackHeader, MorphDelta, MorphPreset, MorphTarget, NamedHole,
-        PackAsset, PackBone, PackCollider, PackMesh, PackMorphTarget, PackScene, PackSceneInstance,
+        LeafStation, LeafTip, LeafletArrangement, LodMethod, MOLDPAK_FLAG_INDEXED,
+        MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC, MOLDPAK_VERSION, Material, MaterialPreset,
+        MaterialSynthOptions, Model, MoldError, MoldPack, MoldPackBuilder, MoldPackHeader,
+        MoldPackIndex, MorphDelta, MorphPreset, MorphTarget, NamedHole, PackAsset, PackBone,
+        PackCollider, PackEntryRef, PackMesh, PackMorphTarget, PackScene, PackSceneInstance,
         PackSkin, PackSubMesh, PackTexture, PbrMaterial, PlantRosetteParams, PolyMesh, Pose,
         PoseReport, ProfileShape, RepairOptions, RepairReport, RepairStats, Result, RigPreset,
         RoofFootprint, RoofStyle, RootFlareLobe, RootFlareParams, RosetteBlade, ScatterOptions,
@@ -174,7 +177,8 @@ pub mod prelude {
         TopCoatKind, VertexColorMode, VertexColorOptions, VertexColorReport, VertexColorStats,
         VertexId, WallOpening, WallOpeningPosition, WallPathParams, bake_assembly_atlas,
         bake_vertex_colors, build_catenary_cable, build_foliage_cards, carve_heightfield_path,
-        frame_from_translation_euler_deg, inspect_moldpack, isotropic_remesh, preset_bones,
-        read_moldpack, skin_matrices_for_pose,
+        frame_from_translation_euler_deg, inspect_moldpack, inspect_moldpack_index,
+        isotropic_remesh, load_moldpack_asset, load_moldpack_scene, preset_bones, read_moldpack,
+        skin_matrices_for_pose,
     };
 }

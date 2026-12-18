@@ -911,6 +911,413 @@ fn atlas_dilate_four_maps(
     }
 }
 
+fn aabb_strictly_overlaps(
+    lo_a: [f64; 3],
+    hi_a: [f64; 3],
+    lo_b: [f64; 3],
+    hi_b: [f64; 3],
+    eps: f64,
+) -> bool {
+    (0..3).all(|k| hi_a[k] > lo_b[k] + eps && hi_b[k] > lo_a[k] + eps)
+}
+
+fn triangle_plane_interval(
+    tri: [[f64; 3]; 3],
+    d: [f64; 3],
+    dir: [f64; 3],
+    eps: f64,
+) -> Option<(f64, f64)> {
+    let mut lo = f64::INFINITY;
+    let mut hi = f64::NEG_INFINITY;
+    let mut any = false;
+    for i in 0..3 {
+        let j = (i + 1) % 3;
+        if d[i].abs() <= eps {
+            let t = dot(tri[i], dir);
+            lo = lo.min(t);
+            hi = hi.max(t);
+            any = true;
+        }
+        if (d[i] < 0.0 && d[j] > 0.0) || (d[i] > 0.0 && d[j] < 0.0) {
+            let s = d[i] / (d[i] - d[j]);
+            let p = [
+                tri[i][0] + (tri[j][0] - tri[i][0]) * s,
+                tri[i][1] + (tri[j][1] - tri[i][1]) * s,
+                tri[i][2] + (tri[j][2] - tri[i][2]) * s,
+            ];
+            let t = dot(p, dir);
+            lo = lo.min(t);
+            hi = hi.max(t);
+            any = true;
+        }
+    }
+    if any { Some((lo, hi)) } else { None }
+}
+
+fn coplanar_triangles_overlap_area(t1: [[f64; 3]; 3], t2: [[f64; 3]; 3], n: [f64; 3]) -> f64 {
+    let ref_axis = if n[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let u_raw = cross(n, ref_axis);
+    let u_len = dot(u_raw, u_raw).sqrt();
+    if !u_len.is_finite() || u_len <= 1e-18 {
+        return 0.0;
+    }
+    let u = [u_raw[0] / u_len, u_raw[1] / u_len, u_raw[2] / u_len];
+    let v = cross(n, u);
+    let origin = t1[0];
+    let proj = |p: [f64; 3]| -> [f64; 2] {
+        let d = [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]];
+        [dot(d, u), dot(d, v)]
+    };
+    let mut poly: Vec<[f64; 2]> = t1.into_iter().map(proj).collect();
+    let clip = t2.map(proj);
+    // Ensure clip triangle is CCW in (u, v).
+    let clip_area2 = (clip[1][0] - clip[0][0]) * (clip[2][1] - clip[0][1])
+        - (clip[1][1] - clip[0][1]) * (clip[2][0] - clip[0][0]);
+    let clip_ccw = if clip_area2 >= 0.0 {
+        clip
+    } else {
+        [clip[0], clip[2], clip[1]]
+    };
+
+    for i in 0..3 {
+        if poly.is_empty() {
+            return 0.0;
+        }
+        let a = clip_ccw[i];
+        let b = clip_ccw[(i + 1) % 3];
+        let ex = b[0] - a[0];
+        let ey = b[1] - a[1];
+        let side = |p: [f64; 2]| ex * (p[1] - a[1]) - ey * (p[0] - a[0]);
+
+        let mut next = Vec::with_capacity(poly.len() + 1);
+        for k in 0..poly.len() {
+            let cur = poly[k];
+            let nxt = poly[(k + 1) % poly.len()];
+            let sc = side(cur);
+            let sn = side(nxt);
+            if sc >= 0.0 {
+                next.push(cur);
+                if sn < 0.0 {
+                    let t = sc / (sc - sn);
+                    next.push([
+                        cur[0] + (nxt[0] - cur[0]) * t,
+                        cur[1] + (nxt[1] - cur[1]) * t,
+                    ]);
+                }
+            } else if sn >= 0.0 {
+                let t = sc / (sc - sn);
+                next.push([
+                    cur[0] + (nxt[0] - cur[0]) * t,
+                    cur[1] + (nxt[1] - cur[1]) * t,
+                ]);
+            }
+        }
+        poly = next;
+    }
+
+    if poly.len() < 3 {
+        return 0.0;
+    }
+    let mut area2 = 0.0_f64;
+    for k in 0..poly.len() {
+        let p0 = poly[k];
+        let p1 = poly[(k + 1) % poly.len()];
+        area2 += p0[0] * p1[1] - p1[0] * p0[1];
+    }
+    0.5 * area2.abs()
+}
+
+fn triangles_strictly_penetrate(
+    t1: [[f64; 3]; 3],
+    n1: [f64; 3],
+    t2: [[f64; 3]; 3],
+    n2: [f64; 3],
+    eps: f64,
+) -> bool {
+    let d2 = [
+        dot(
+            [
+                t2[0][0] - t1[0][0],
+                t2[0][1] - t1[0][1],
+                t2[0][2] - t1[0][2],
+            ],
+            n1,
+        ),
+        dot(
+            [
+                t2[1][0] - t1[0][0],
+                t2[1][1] - t1[0][1],
+                t2[1][2] - t1[0][2],
+            ],
+            n1,
+        ),
+        dot(
+            [
+                t2[2][0] - t1[0][0],
+                t2[2][1] - t1[0][1],
+                t2[2][2] - t1[0][2],
+            ],
+            n1,
+        ),
+    ];
+    let d2_min = d2[0].min(d2[1]).min(d2[2]);
+    let d2_max = d2[0].max(d2[1]).max(d2[2]);
+
+    // Same-orientation coplanar triangles with positive 2D area overlap indicate overlapping solids
+    // (whereas flush exterior mating faces have opposite outward normals, dot(n1, n2) < 0).
+    if d2_min.abs() <= eps && d2_max.abs() <= eps && dot(n1, n2) > 0.999 {
+        return coplanar_triangles_overlap_area(t1, t2, n1) > eps * eps;
+    }
+
+    if d2_min >= -eps || d2_max <= eps {
+        return false;
+    }
+
+    let d1 = [
+        dot(
+            [
+                t1[0][0] - t2[0][0],
+                t1[0][1] - t2[0][1],
+                t1[0][2] - t2[0][2],
+            ],
+            n2,
+        ),
+        dot(
+            [
+                t1[1][0] - t2[0][0],
+                t1[1][1] - t2[0][1],
+                t1[1][2] - t2[0][2],
+            ],
+            n2,
+        ),
+        dot(
+            [
+                t1[2][0] - t2[0][0],
+                t1[2][1] - t2[0][1],
+                t1[2][2] - t2[0][2],
+            ],
+            n2,
+        ),
+    ];
+    let d1_min = d1[0].min(d1[1]).min(d1[2]);
+    let d1_max = d1[0].max(d1[1]).max(d1[2]);
+    if d1_min >= -eps || d1_max <= eps {
+        return false;
+    }
+
+    let raw_dir = cross(n1, n2);
+    let dir_len = dot(raw_dir, raw_dir).sqrt();
+    if !dir_len.is_finite() || dir_len <= 1e-12 {
+        return false;
+    }
+    let dir = [
+        raw_dir[0] / dir_len,
+        raw_dir[1] / dir_len,
+        raw_dir[2] / dir_len,
+    ];
+    let Some((a0, a1)) = triangle_plane_interval(t1, d1, dir, eps) else {
+        return false;
+    };
+    let Some((b0, b1)) = triangle_plane_interval(t2, d2, dir, eps) else {
+        return false;
+    };
+    a0.max(b0) + eps < a1.min(b1)
+}
+
+fn face_unit_normal(mesh: &PolyMesh, fid: FaceId) -> Option<[f64; 3]> {
+    let face = mesh.faces.get(&fid)?;
+    let tris = face_triangles(mesh, face).ok()?;
+    let mut sum = [0.0_f64; 3];
+    for t in tris {
+        let a = *mesh.vertices.get(&face.vertices[t[0]])?;
+        let b = *mesh.vertices.get(&face.vertices[t[1]])?;
+        let c = *mesh.vertices.get(&face.vertices[t[2]])?;
+        let cr = cross(sub(b, a), sub(c, a));
+        sum[0] += cr[0];
+        sum[1] += cr[1];
+        sum[2] += cr[2];
+    }
+    let len = dot(sum, sum).sqrt();
+    if len.is_finite() && len > 1e-18 {
+        Some([sum[0] / len, sum[1] / len, sum[2] / len])
+    } else {
+        None
+    }
+}
+
+#[derive(Clone)]
+struct InstanceTri {
+    pts: [[f64; 3]; 3],
+    normal: [f64; 3],
+    lo: [f64; 3],
+    hi: [f64; 3],
+}
+
+fn check_cross_instance_penetrations(
+    merged_mesh: &PolyMesh,
+    face_instance: &BTreeMap<FaceId, usize>,
+    instance_count: usize,
+) -> Result<(), ModelError> {
+    let tri = triangulate(merged_mesh)?;
+    let mut inst_tris: Vec<Vec<InstanceTri>> = vec![Vec::new(); instance_count];
+    let mut inst_lo = vec![[f64::INFINITY; 3]; instance_count];
+    let mut inst_hi = vec![[f64::NEG_INFINITY; 3]; instance_count];
+    let mut max_coord = 1.0_f64;
+
+    for (ti, t) in tri.mesh.triangles.iter().enumerate() {
+        let Some(&inst_idx) = face_instance.get(&tri.triangle_faces[ti]) else {
+            continue;
+        };
+        let pts = [
+            tri.mesh.positions[t[0] as usize].map(f64::from),
+            tri.mesh.positions[t[1] as usize].map(f64::from),
+            tri.mesh.positions[t[2] as usize].map(f64::from),
+        ];
+        let e1 = [
+            pts[1][0] - pts[0][0],
+            pts[1][1] - pts[0][1],
+            pts[1][2] - pts[0][2],
+        ];
+        let e2 = [
+            pts[2][0] - pts[0][0],
+            pts[2][1] - pts[0][1],
+            pts[2][2] - pts[0][2],
+        ];
+        let cr = cross(e1, e2);
+        let len = dot(cr, cr).sqrt();
+        if !len.is_finite() || len <= 1e-18 {
+            continue;
+        }
+        let normal = [cr[0] / len, cr[1] / len, cr[2] / len];
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        for p in &pts {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+                inst_lo[inst_idx][k] = inst_lo[inst_idx][k].min(p[k]);
+                inst_hi[inst_idx][k] = inst_hi[inst_idx][k].max(p[k]);
+                max_coord = max_coord.max(p[k].abs());
+            }
+        }
+        inst_tris[inst_idx].push(InstanceTri {
+            pts,
+            normal,
+            lo,
+            hi,
+        });
+    }
+
+    let eps = (max_coord * 1e-5).max(1e-6);
+    for i in 0..instance_count {
+        if inst_tris[i].is_empty() {
+            continue;
+        }
+        for j in (i + 1)..instance_count {
+            if inst_tris[j].is_empty() {
+                continue;
+            }
+            if !aabb_strictly_overlaps(inst_lo[i], inst_hi[i], inst_lo[j], inst_hi[j], eps) {
+                continue;
+            }
+            for t1 in &inst_tris[i] {
+                for t2 in &inst_tris[j] {
+                    if aabb_strictly_overlaps(t1.lo, t1.hi, t2.lo, t2.hi, -eps)
+                        && triangles_strictly_penetrate(t1.pts, t1.normal, t2.pts, t2.normal, eps)
+                    {
+                        return Err(invalid(
+                            "assembly instances penetrate each other; flush contact (gap=0.0) is allowed but inter-part penetration is rejected",
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn embed_textures_into_glb(
+    raw_glb: &[u8],
+    embedded_textures: &export::EmbeddedTextures,
+) -> Result<Vec<u8>, ModelError> {
+    if raw_glb.len() < 28 {
+        return Err(invalid("assembly atlas GLB container too short"));
+    }
+    let json_len = u32::from_le_bytes(raw_glb[12..16].try_into().unwrap()) as usize;
+    let bin_header = 20 + json_len;
+    if bin_header + 8 > raw_glb.len() {
+        return Err(invalid("assembly atlas GLB JSON chunk out of bounds"));
+    }
+    let bin_len =
+        u32::from_le_bytes(raw_glb[bin_header..bin_header + 4].try_into().unwrap()) as usize;
+    let bin_start = bin_header + 8;
+    let bin_end = bin_start
+        .checked_add(bin_len)
+        .filter(|&e| e <= raw_glb.len())
+        .ok_or_else(|| invalid("assembly atlas GLB BIN chunk out of bounds"))?;
+
+    let mut root: Value = serde_json::from_slice(&raw_glb[20..20 + json_len])
+        .map_err(|e| invalid(format!("assembly atlas GLB JSON parse failed: {e}")))?;
+    let mut data = raw_glb[bin_start..bin_end].to_vec();
+
+    let mut new_views = Vec::new();
+    let base_view_count = root["bufferViews"].as_array().map_or(0, Vec::len);
+    if let Some(images) = root.get_mut("images").and_then(Value::as_array_mut) {
+        for image in images.iter_mut() {
+            if let Some(uri) = image.get("uri").and_then(Value::as_str)
+                && let Some(png_bytes) = embedded_textures.get(uri)
+            {
+                while !data.len().is_multiple_of(4) {
+                    data.push(0);
+                }
+                let view_idx = base_view_count + new_views.len();
+                new_views.push(json!({
+                    "buffer": 0,
+                    "byteOffset": data.len(),
+                    "byteLength": png_bytes.len()
+                }));
+                data.extend_from_slice(png_bytes);
+                while !data.len().is_multiple_of(4) {
+                    data.push(0);
+                }
+                *image = json!({
+                    "bufferView": view_idx,
+                    "mimeType": "image/png"
+                });
+            }
+        }
+    }
+    if !new_views.is_empty() {
+        let views = root["bufferViews"]
+            .as_array_mut()
+            .ok_or_else(|| invalid("assembly atlas GLB missing bufferViews array"))?;
+        views.extend(new_views);
+        root["buffers"][0]["byteLength"] = json!(data.len());
+    }
+
+    let mut json_bytes = serde_json::to_vec(&root).map_err(|e| invalid(e.to_string()))?;
+    while !json_bytes.len().is_multiple_of(4) {
+        json_bytes.push(b' ');
+    }
+    let size = u32::try_from(28 + json_bytes.len() + data.len())
+        .map_err(|_| unsupported("assembly atlas GLB exceeds u32 length"))?;
+    let mut out = Vec::with_capacity(size as usize);
+    out.extend(b"glTF");
+    out.extend(2u32.to_le_bytes());
+    out.extend(size.to_le_bytes());
+    out.extend((json_bytes.len() as u32).to_le_bytes());
+    out.extend(0x4e4f_534au32.to_le_bytes());
+    out.extend(json_bytes);
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend(0x004e_4942u32.to_le_bytes());
+    out.extend(data);
+    Ok(out)
+}
+
 /// Merge all placed instances of a multi-part assembly into one single-material
 /// `PolyMesh`, pack every part into one non-overlapping `[0, 1]^2` UV0 atlas,
 /// synthesize and composite one shared 4-PNG PBR texture set respecting per-part
@@ -930,8 +1337,9 @@ pub fn bake_assembly_atlas(
 
     let mut merged_mesh = PolyMesh::default();
     let mut face_part: BTreeMap<FaceId, String> = BTreeMap::new();
+    let mut face_instance: BTreeMap<FaceId, usize> = BTreeMap::new();
 
-    for instance in &output.instances {
+    for (inst_idx, instance) in output.instances.iter().enumerate() {
         instance.frame.validate()?;
         let part = output
             .parts
@@ -961,11 +1369,45 @@ pub fn bake_assembly_atlas(
             cloned.material = 0;
             merged_mesh.faces.insert(new_fid, cloned);
             face_part.insert(new_fid, instance.part.clone());
+            face_instance.insert(new_fid, inst_idx);
         }
     }
 
     rebuild_edges_with_boundary(&mut merged_mesh)?;
-    validate(&merged_mesh)?;
+    validate_topology(&merged_mesh)?;
+    let has_flush_contact = match validate(&merged_mesh) {
+        Ok(()) => false,
+        Err(ModelError::Intersection { diagnostics, .. }) => {
+            for diag in &diagnostics {
+                let i0 = face_instance.get(&diag.faces[0]).copied();
+                let i1 = face_instance.get(&diag.faces[1]).copied();
+                if i0 == i1 {
+                    return Err(ModelError::Intersection {
+                        diagnostics,
+                        candidate_next_id: merged_mesh.next_id,
+                    });
+                }
+                if diag.kind == spatial::IntersectionKind::DuplicateTriangle
+                    && let (Some(n0), Some(n1)) = (
+                        face_unit_normal(&merged_mesh, diag.faces[0]),
+                        face_unit_normal(&merged_mesh, diag.faces[1]),
+                    )
+                    && dot(n0, n1) > 0.5
+                {
+                    return Err(invalid(
+                        "assembly contains coincident overlapping instances",
+                    ));
+                }
+            }
+            check_cross_instance_penetrations(
+                &merged_mesh,
+                &face_instance,
+                output.instances.len(),
+            )?;
+            true
+        }
+        Err(err) => return Err(err),
+    };
 
     let all_faces: Vec<FaceId> = merged_mesh.faces.keys().copied().collect();
     let uv_report = smart_unwrap_and_pack(
@@ -990,23 +1432,46 @@ pub fn bake_assembly_atlas(
     };
 
     let mut groups: Vec<(MaterialSynthOptions, Vec<FaceId>)> = Vec::new();
-    for (&fid, part_name) in &face_part {
-        let effective = match options.part_presets.get(part_name) {
-            Some(part_opts) => {
-                let mut opts = part_opts.clone();
-                opts.resolution = options.resolution;
-                opts
+    if !has_flush_contact {
+        for (&fid, part_name) in &face_part {
+            let effective = match options.part_presets.get(part_name) {
+                Some(part_opts) => {
+                    let mut opts = part_opts.clone();
+                    opts.resolution = options.resolution;
+                    opts
+                }
+                None => default_synth_opts.clone(),
+            };
+            if let Some(pos) = groups.iter().position(|(o, _)| o == &effective) {
+                groups[pos].1.push(fid);
+            } else {
+                groups.push((effective, vec![fid]));
             }
-            None => default_synth_opts.clone(),
-        };
-        if let Some(pos) = groups.iter().position(|(o, _)| o == &effective) {
-            groups[pos].1.push(fid);
-        } else {
-            groups.push((effective, vec![fid]));
         }
+    } else {
+        // Synthesize per instance so flush-touching instances each validate cleanly on their own.
+        let mut per_instance: BTreeMap<usize, (MaterialSynthOptions, Vec<FaceId>)> =
+            BTreeMap::new();
+        for (&fid, part_name) in &face_part {
+            let inst_idx = face_instance[&fid];
+            let effective = match options.part_presets.get(part_name) {
+                Some(part_opts) => {
+                    let mut opts = part_opts.clone();
+                    opts.resolution = options.resolution;
+                    opts
+                }
+                None => default_synth_opts.clone(),
+            };
+            per_instance
+                .entry(inst_idx)
+                .or_insert_with(|| (effective, Vec::new()))
+                .1
+                .push(fid);
+        }
+        groups.extend(per_instance.into_values());
     }
 
-    let maps = if groups.len() == 1 {
+    let maps = if !has_flush_contact && groups.len() == 1 {
         synthesize_pbr_material(&merged_mesh, &groups[0].0)?
     } else {
         let res = options.resolution as usize;
@@ -1111,7 +1576,13 @@ pub fn bake_assembly_atlas(
         materials: BTreeMap::from([(0, material.clone())]),
         pivot: [0.0; 3],
     };
-    let glb_bytes = export::glb_with_textures(&merged_mesh, &export_opts, &embedded_textures)?;
+    let glb_bytes = if !has_flush_contact {
+        export::glb_with_textures(&merged_mesh, &export_opts, &embedded_textures)?
+    } else {
+        export::validate_embedded_textures(&merged_mesh, &export_opts, &embedded_textures)?;
+        let raw_glb = export::glb_validated(&merged_mesh, &export_opts)?;
+        embed_textures_into_glb(&raw_glb, &embedded_textures)?
+    };
 
     Ok(AssemblyAtlasReport {
         merged_mesh,
@@ -1277,5 +1748,92 @@ mod tests {
             report.uv_coverage
         );
         assert_eq!(report.embedded_textures.len(), 4);
+    }
+
+    #[test]
+    fn bake_assembly_atlas_allows_flush_zero_gap_mate_above_and_rejects_penetration() {
+        let mut parts = BTreeMap::new();
+        parts.insert(
+            "pedestal".to_owned(),
+            primitive_part(Primitive::Box {
+                size: [2.0, 2.0, 1.0],
+            }),
+        );
+        parts.insert(
+            "plinth".to_owned(),
+            primitive_part(Primitive::Box {
+                size: [1.4, 1.4, 0.6],
+            }),
+        );
+
+        // Exact flush mate_above(gap = 0.0): pedestal top z = +0.5 touches plinth bottom z = +0.5.
+        let flush_instances = vec![
+            Instance {
+                name: "pedestal_0".into(),
+                part: "pedestal".into(),
+                placement: Placement::Frame {
+                    frame: Frame::default(),
+                },
+            },
+            Instance {
+                name: "plinth_0".into(),
+                part: "plinth".into(),
+                placement: Placement::Frame {
+                    frame: Frame {
+                        translation: [0.0, 0.0, 0.8],
+                        ..Frame::default()
+                    },
+                },
+            },
+        ];
+        let flush_output = resolve_parts(parts.clone(), &flush_instances).unwrap();
+
+        let opts = AssemblyAtlasOptions {
+            resolution: 128,
+            material_name: "flush_stack_atlas".into(),
+            ..AssemblyAtlasOptions::default()
+        };
+        let report = bake_assembly_atlas(&flush_output, &opts).unwrap();
+        let check = crate::export_checks::check_glb_bytes(&report.glb_bytes).unwrap();
+        assert_eq!(check["ok"], json!(true), "{check}");
+
+        let json_len = u32::from_le_bytes(report.glb_bytes[12..16].try_into().unwrap()) as usize;
+        let doc: Value = serde_json::from_slice(&report.glb_bytes[20..20 + json_len]).unwrap();
+        assert_eq!(doc["meshes"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            doc["meshes"][0]["primitives"].as_array().unwrap().len(),
+            1,
+            "flush stacked assembly must still export as 1 draw call"
+        );
+        assert_eq!(doc["materials"].as_array().unwrap().len(), 1);
+        assert_eq!(doc["images"].as_array().unwrap().len(), 4);
+        assert_eq!(report.uv_overlaps, 0);
+        assert_eq!(report.embedded_textures.len(), 4);
+
+        // Penetrating stack (gap = -0.15) must still be rejected.
+        let penetrating_instances = vec![
+            Instance {
+                name: "pedestal_0".into(),
+                part: "pedestal".into(),
+                placement: Placement::Frame {
+                    frame: Frame::default(),
+                },
+            },
+            Instance {
+                name: "plinth_0".into(),
+                part: "plinth".into(),
+                placement: Placement::Frame {
+                    frame: Frame {
+                        translation: [0.0, 0.0, 0.65],
+                        ..Frame::default()
+                    },
+                },
+            },
+        ];
+        let penetrating_output = resolve_parts(parts, &penetrating_instances).unwrap();
+        assert!(
+            bake_assembly_atlas(&penetrating_output, &opts).is_err(),
+            "inter-part penetration must be rejected by bake_assembly_atlas"
+        );
     }
 }

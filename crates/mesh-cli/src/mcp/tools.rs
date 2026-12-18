@@ -26,6 +26,81 @@ pub(crate) enum ToolSuccess {
     ImageAndText { png_base64: String, metadata: Value },
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct CachedScenePrototype {
+    pub mesh: PolyMesh,
+    pub materials: BTreeMap<u32, mesh_model::game::export::Material>,
+    pub embedded_textures: BTreeMap<String, Vec<u8>>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct CachedScene {
+    pub prototypes: BTreeMap<String, CachedScenePrototype>,
+    pub instances: Vec<mesh_model::scene::SceneInstance>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct CachedAssembly {
+    pub output: mesh_model::assembly::Output,
+    pub part_materials: BTreeMap<String, BTreeMap<u32, mesh_model::game::export::Material>>,
+    pub part_textures: BTreeMap<String, BTreeMap<String, Vec<u8>>>,
+}
+
+#[derive(Default)]
+struct SessionCompositionCache {
+    scene: Option<CachedScene>,
+    assembly: Option<CachedAssembly>,
+}
+
+static SESSION_COMPOSITIONS: std::sync::OnceLock<
+    std::sync::Mutex<BTreeMap<String, SessionCompositionCache>>,
+> = std::sync::OnceLock::new();
+
+fn composition_cache() -> &'static std::sync::Mutex<BTreeMap<String, SessionCompositionCache>> {
+    SESSION_COMPOSITIONS.get_or_init(|| std::sync::Mutex::new(BTreeMap::new()))
+}
+
+pub(crate) fn store_session_scene(session: &Session, scene: CachedScene) {
+    let mut map = composition_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    map.entry(session.asset_token_namespace.clone())
+        .or_default()
+        .scene = Some(scene);
+}
+
+pub(crate) fn store_session_assembly(session: &Session, assembly: CachedAssembly) {
+    let mut map = composition_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    map.entry(session.asset_token_namespace.clone())
+        .or_default()
+        .assembly = Some(assembly);
+}
+
+fn load_session_scene(session: &Session) -> Option<CachedScene> {
+    let map = composition_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    map.get(&session.asset_token_namespace)
+        .and_then(|entry| entry.scene.clone())
+}
+
+fn load_session_assembly(session: &Session) -> Option<CachedAssembly> {
+    let map = composition_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    map.get(&session.asset_token_namespace)
+        .and_then(|entry| entry.assembly.clone())
+}
+
+fn clear_session_compositions(session: &Session) {
+    let mut map = composition_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    map.remove(&session.asset_token_namespace);
+}
+
 pub(crate) fn is_known_tool(name: &str) -> bool {
     modeling::is_modeling_tool(name)
         || matches!(
@@ -177,7 +252,7 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "build_primitive",
-            "Create a starting 3D primitive (box, cylinder, sphere, cone, frustum, torus, capsule, plane, or profile) in an empty ordinary document.",
+            "Create a starting 3D primitive (box, cylinder, sphere, cone, frustum, torus, capsule, plane, or profile) in an empty ordinary document. Auto-publishes cardinal face selections for immediate use without select_geometry: $top, $bottom, $front, $back, $right, $left for box; $top, $bottom, $side (when present) for cylinder and cone.",
             json!({
                 "type": "object",
                 "properties": {
@@ -321,10 +396,16 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "render_preview",
-            "Render a visual preview of the published mesh or a prepared preview token. format='png' returns a native MCP image/png content block with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material/vcolor shading (including embedded PBR albedo/MR/normal/AO textures, decals, alpha-cutout foliage cards, and COLOR_0 vertex colors); format='html' writes an interactive standalone HTML viewer.",
+            "Render a visual preview of the published mesh, a prepared preview token, or the latest build_scene/assemble_parts composition (source='active'|'scene'|'assembly'). format='png' returns a native MCP image/png content block with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material/vcolor shading (including embedded PBR albedo/MR/normal/AO textures, decals, alpha-cutout foliage cards, and COLOR_0 vertex colors); format='html' writes an interactive standalone HTML viewer.",
             json!({
                 "type": "object",
                 "properties": {
+                    "source": {
+                        "type": "string",
+                        "enum": ["active", "scene", "assembly"],
+                        "default": "active",
+                        "description": "Geometry source to render: 'active' (default active mesh/token/LOD), 'scene' (latest build_scene instanced world), or 'assembly' (latest assemble_parts mated assembly)."
+                    },
                     "format": { "type": "string", "enum": ["png", "html"], "default": "png" },
                     "view": {
                         "type": "string",
@@ -1439,6 +1520,100 @@ fn tool_check_quality(
     Ok(ToolSuccess::Json(res))
 }
 
+fn primitive_face_normal_f64(mesh: &PolyMesh, face_id: mesh_model::FaceId) -> Option<[f64; 3]> {
+    let face = mesh.faces.get(&face_id)?;
+    let outer_end = face
+        .hole_starts
+        .first()
+        .map_or(face.vertices.len(), |&n| n as usize);
+    let outer = &face.vertices[..outer_end];
+    if outer.len() < 3 {
+        return None;
+    }
+    let mut n = [0.0f64; 3];
+    for i in 0..outer.len() {
+        let a = mesh.vertices.get(&outer[i])?;
+        let b = mesh.vertices.get(&outer[(i + 1) % outer.len()])?;
+        let (ax, ay, az) = (f64::from(a[0]), f64::from(a[1]), f64::from(a[2]));
+        let (bx, by, bz) = (f64::from(b[0]), f64::from(b[1]), f64::from(b[2]));
+        n[0] += (ay - by) * (az + bz);
+        n[1] += (az - bz) * (ax + bx);
+        n[2] += (ax - bx) * (ay + by);
+    }
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if !len.is_finite() || len <= 1e-12 {
+        return None;
+    }
+    Some([n[0] / len, n[1] / len, n[2] / len])
+}
+
+fn cardinal_selection_commands(
+    session: &Session,
+    primitive: &Primitive,
+) -> (Vec<DocumentCommand>, Vec<&'static str>) {
+    let mut commands = Vec::new();
+    let mut roles = Vec::new();
+    match primitive {
+        Primitive::Box { .. } => {
+            for (role, normal) in [
+                ("top", [0.0, 0.0, 1.0]),
+                ("bottom", [0.0, 0.0, -1.0]),
+                ("front", [0.0, 1.0, 0.0]),
+                ("back", [0.0, -1.0, 0.0]),
+                ("right", [1.0, 0.0, 0.0]),
+                ("left", [-1.0, 0.0, 0.0]),
+            ] {
+                commands.push(DocumentCommand::SelectNormal {
+                    name: role.to_owned(),
+                    normal,
+                    min_dot: 0.9,
+                });
+                roles.push(role);
+            }
+        }
+        Primitive::Cylinder { .. } | Primitive::Cone { .. } => {
+            if session.session_mode() == "ordinary"
+                && session.document.mesh().faces.is_empty()
+                && session.document.mesh().vertices.is_empty()
+                && let Ok((_plan, preview_mesh)) = mesh_model::plan_and_evaluate(
+                    session.document.mesh(),
+                    &Operation::Primitive(primitive.clone()),
+                )
+            {
+                let mut top_faces = Vec::new();
+                let mut bottom_faces = Vec::new();
+                let mut side_faces = Vec::new();
+                for &fid in preview_mesh.faces.keys() {
+                    if let Some(n) = primitive_face_normal_f64(&preview_mesh, fid) {
+                        if n[2] > 0.9 {
+                            top_faces.push(fid);
+                        } else if n[2] < -0.9 {
+                            bottom_faces.push(fid);
+                        } else if n[2].abs() < 0.7 {
+                            side_faces.push(fid);
+                        }
+                    }
+                }
+                for (role, faces) in [
+                    ("top", top_faces),
+                    ("bottom", bottom_faces),
+                    ("side", side_faces),
+                ] {
+                    if !faces.is_empty() {
+                        commands.push(DocumentCommand::SetSelection {
+                            name: role.to_owned(),
+                            selection: mesh_document::Selection::faces(faces),
+                        });
+                        roles.push(role);
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    (commands, roles)
+}
+
 #[inline(never)]
 fn tool_build_primitive(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
     let primitive = build_primitive_from_args(args)?;
@@ -1450,10 +1625,13 @@ fn tool_build_primitive(session: &mut Session, args: &Map<String, Value>) -> Res
         .map(str::to_owned)
         .unwrap_or_else(|| session.next_mcp_request_id("primitive"));
     let detail = parse_response_detail(args, ResponseDetail::Compact)?;
-    let commands = vec![DocumentCommand::Operation {
+    let (cardinal_cmds, cardinal_roles) = cardinal_selection_commands(session, &primitive);
+    let mut commands = Vec::with_capacity(1 + cardinal_cmds.len());
+    commands.push(DocumentCommand::Operation {
         operation: Operation::Primitive(primitive),
         output_prefix,
-    }];
+    });
+    commands.extend(cardinal_cmds);
     let req = if prepare_only {
         Request::Prepare {
             detail,
@@ -1469,7 +1647,13 @@ fn tool_build_primitive(session: &mut Session, args: &Map<String, Value>) -> Res
             commands,
         }
     };
-    Ok(ToolSuccess::Json(exec_req(session, req)?))
+    let mut res = exec_req(session, req)?;
+    if !cardinal_roles.is_empty()
+        && let Some(obj) = res.as_object_mut()
+    {
+        obj.insert("cardinal_roles".into(), json!(cardinal_roles));
+    }
+    Ok(ToolSuccess::Json(res))
 }
 
 #[inline(never)]
@@ -1640,6 +1824,7 @@ fn tool_undo_redo(session: &mut Session, args: &Map<String, Value>) -> Result<To
             session.precise_pending.clear();
             session.pending.clear();
             session.reset_game_asset_state();
+            clear_session_compositions(session);
             let mut status = crate::compact_response::status(&session.document);
             if let Some(obj) = status.as_object_mut() {
                 obj.insert("reset".to_owned(), json!(true));
@@ -1991,8 +2176,291 @@ fn lookup_session_lod(session: &Session, level: u32) -> Result<&crate::SessionLo
         })
 }
 
+struct MergedComposition {
+    mesh: PolyMesh,
+    pbr_materials: BTreeMap<u32, mesh_model::game::export::Material>,
+    embedded_textures: BTreeMap<String, Vec<u8>>,
+}
+
+fn view_materials_from_pbr(
+    pbr: &BTreeMap<u32, mesh_model::game::export::Material>,
+) -> BTreeMap<u32, ViewMaterial> {
+    pbr.iter()
+        .map(|(&slot, mat)| {
+            (
+                slot,
+                ViewMaterial {
+                    base_color: Some(vec![
+                        f64::from(mat.base_color[0]),
+                        f64::from(mat.base_color[1]),
+                        f64::from(mat.base_color[2]),
+                    ]),
+                    metallic: Some(f64::from(mat.metallic)),
+                    roughness: Some(f64::from(mat.roughness)),
+                    base_color_texture: None,
+                },
+            )
+        })
+        .collect()
+}
+
+fn remap_texture_ref(
+    tex: &mut Option<mesh_model::game::export::TextureReference>,
+    uri_map: &BTreeMap<String, String>,
+) {
+    if let Some(t) = tex
+        && let Some(mapped) = uri_map.get(&t.uri)
+    {
+        t.uri = mapped.clone();
+    }
+}
+
+fn register_prototype_materials(
+    proto_idx: usize,
+    mesh: &PolyMesh,
+    proto_materials: &BTreeMap<u32, mesh_model::game::export::Material>,
+    proto_textures: &BTreeMap<String, Vec<u8>>,
+    next_slot: &mut u32,
+    merged_pbr: &mut BTreeMap<u32, mesh_model::game::export::Material>,
+    merged_textures: &mut BTreeMap<String, Vec<u8>>,
+) -> Result<BTreeMap<u32, u32>> {
+    let mut uri_map: BTreeMap<String, String> = BTreeMap::new();
+    for (uri, png_bytes) in proto_textures {
+        let final_uri = match merged_textures.get(uri) {
+            None => {
+                merged_textures.insert(uri.clone(), png_bytes.clone());
+                uri.clone()
+            }
+            Some(existing) if existing == png_bytes => uri.clone(),
+            Some(_) => {
+                let mut candidate = format!("proto{proto_idx}_{uri}");
+                let mut suffix = 2u32;
+                while merged_textures
+                    .get(&candidate)
+                    .is_some_and(|existing| existing != png_bytes)
+                {
+                    candidate = format!("proto{proto_idx}_{suffix}_{uri}");
+                    suffix = suffix.saturating_add(1);
+                }
+                merged_textures
+                    .entry(candidate.clone())
+                    .or_insert_with(|| png_bytes.clone());
+                candidate
+            }
+        };
+        uri_map.insert(uri.clone(), final_uri);
+    }
+
+    let used_slots: BTreeSet<u32> = mesh.faces.values().map(|f| f.material).collect();
+    let mut slot_map = BTreeMap::new();
+    for old_slot in used_slots {
+        let new_slot = *next_slot;
+        *next_slot = next_slot
+            .checked_add(1)
+            .ok_or("render_preview material slot counter overflow")?;
+        if let Some(mat) = proto_materials.get(&old_slot) {
+            let mut cloned = mat.clone();
+            remap_texture_ref(&mut cloned.base_color_texture, &uri_map);
+            remap_texture_ref(&mut cloned.metallic_roughness_texture, &uri_map);
+            remap_texture_ref(&mut cloned.normal_texture, &uri_map);
+            remap_texture_ref(&mut cloned.occlusion_texture, &uri_map);
+            merged_pbr.insert(new_slot, cloned);
+        }
+        slot_map.insert(old_slot, new_slot);
+    }
+    Ok(slot_map)
+}
+
+fn append_transformed_mesh(
+    combined: &mut PolyMesh,
+    next_vid: &mut u64,
+    next_eid: &mut u64,
+    next_fid: &mut u64,
+    source: &PolyMesh,
+    slot_map: &BTreeMap<u32, u32>,
+    transform: impl Fn([f32; 3]) -> [f32; 3],
+) {
+    let mut vmap = BTreeMap::new();
+    for (&old_vid, &pos) in &source.vertices {
+        let new_vid = mesh_model::VertexId(*next_vid);
+        *next_vid += 1;
+        vmap.insert(old_vid, new_vid);
+        combined.vertices.insert(new_vid, transform(pos));
+    }
+    for edge in source.edges.values() {
+        let new_eid = mesh_model::EdgeId(*next_eid);
+        *next_eid += 1;
+        let mut cloned = edge.clone();
+        cloned.vertices = [vmap[&edge.vertices[0]], vmap[&edge.vertices[1]]];
+        combined.edges.insert(new_eid, cloned);
+    }
+    for (&old_fid, face) in &source.faces {
+        let new_fid = mesh_model::FaceId(*next_fid);
+        *next_fid += 1;
+        let mut cloned = face.clone();
+        cloned.vertices = face.vertices.iter().map(|v| vmap[v]).collect();
+        if let Some(&mapped_slot) = slot_map.get(&face.material) {
+            cloned.material = mapped_slot;
+        }
+        combined.faces.insert(new_fid, cloned);
+        if let Some(colors) = source.game_attributes.colors.get(&old_fid) {
+            combined
+                .game_attributes
+                .colors
+                .insert(new_fid, colors.clone());
+        }
+        if let Some(uv1) = source.game_attributes.uv1.get(&old_fid) {
+            combined.game_attributes.uv1.insert(new_fid, uv1.clone());
+        }
+    }
+}
+
+fn merge_scene_for_render(scene: &CachedScene) -> Result<MergedComposition> {
+    if scene.instances.is_empty() {
+        return Err("render_preview(source='scene') has no placed instances to render".into());
+    }
+    let referenced: BTreeSet<&str> = scene.instances.iter().map(|i| i.asset.as_str()).collect();
+    let mut merged_pbr = BTreeMap::new();
+    let mut merged_textures = BTreeMap::new();
+    let mut next_slot = 0u32;
+    let mut proto_slot_maps: BTreeMap<&str, BTreeMap<u32, u32>> = BTreeMap::new();
+
+    for (proto_idx, (proto_name, proto)) in scene.prototypes.iter().enumerate() {
+        if !referenced.contains(proto_name.as_str()) {
+            continue;
+        }
+        let slot_map = register_prototype_materials(
+            proto_idx,
+            &proto.mesh,
+            &proto.materials,
+            &proto.embedded_textures,
+            &mut next_slot,
+            &mut merged_pbr,
+            &mut merged_textures,
+        )?;
+        proto_slot_maps.insert(proto_name.as_str(), slot_map);
+    }
+
+    let mut combined = PolyMesh::default();
+    let mut next_vid = 1u64;
+    let mut next_eid = 1u64;
+    let mut next_fid = 1u64;
+    for inst in &scene.instances {
+        let Some(proto) = scene.prototypes.get(&inst.asset) else {
+            continue;
+        };
+        let slot_map = &proto_slot_maps[inst.asset.as_str()];
+        let m = mesh_model::scene::quat_to_matrix_col_major(
+            inst.translation,
+            inst.rotation_quat,
+            inst.scale,
+        );
+        append_transformed_mesh(
+            &mut combined,
+            &mut next_vid,
+            &mut next_eid,
+            &mut next_fid,
+            &proto.mesh,
+            slot_map,
+            |p| {
+                [
+                    m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+                    m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+                    m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+                ]
+            },
+        );
+    }
+    combined.next_id = next_vid.max(next_eid).max(next_fid);
+    if combined.vertices.is_empty() || combined.faces.is_empty() {
+        return Err("render_preview(source='scene') has no geometry to render".into());
+    }
+    Ok(MergedComposition {
+        mesh: combined,
+        pbr_materials: merged_pbr,
+        embedded_textures: merged_textures,
+    })
+}
+
+fn merge_assembly_for_render(assembly: &CachedAssembly) -> Result<MergedComposition> {
+    if assembly.output.instances.is_empty() {
+        return Err("render_preview(source='assembly') has no placed instances to render".into());
+    }
+    let referenced: BTreeSet<&str> = assembly
+        .output
+        .instances
+        .iter()
+        .map(|i| i.part.as_str())
+        .collect();
+    let empty_mats = BTreeMap::new();
+    let empty_tex = BTreeMap::new();
+    let mut merged_pbr = BTreeMap::new();
+    let mut merged_textures = BTreeMap::new();
+    let mut next_slot = 0u32;
+    let mut part_slot_maps: BTreeMap<&str, BTreeMap<u32, u32>> = BTreeMap::new();
+
+    for (part_idx, (part_name, part)) in assembly.output.parts.iter().enumerate() {
+        if !referenced.contains(part_name.as_str()) {
+            continue;
+        }
+        let mats = assembly
+            .part_materials
+            .get(part_name)
+            .unwrap_or(&empty_mats);
+        let texs = assembly.part_textures.get(part_name).unwrap_or(&empty_tex);
+        let slot_map = register_prototype_materials(
+            part_idx,
+            &part.mesh,
+            mats,
+            texs,
+            &mut next_slot,
+            &mut merged_pbr,
+            &mut merged_textures,
+        )?;
+        part_slot_maps.insert(part_name.as_str(), slot_map);
+    }
+
+    let mut combined = PolyMesh::default();
+    let mut next_vid = 1u64;
+    let mut next_eid = 1u64;
+    let mut next_fid = 1u64;
+    for inst in &assembly.output.instances {
+        let Some(part) = assembly.output.parts.get(&inst.part) else {
+            continue;
+        };
+        let slot_map = &part_slot_maps[inst.part.as_str()];
+        let pivot = part.pivot;
+        let frame = &inst.frame;
+        append_transformed_mesh(
+            &mut combined,
+            &mut next_vid,
+            &mut next_eid,
+            &mut next_fid,
+            &part.mesh,
+            slot_map,
+            |p| frame.transform_point([p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]]),
+        );
+    }
+    combined.next_id = next_vid.max(next_eid).max(next_fid);
+    if combined.vertices.is_empty() || combined.faces.is_empty() {
+        return Err("render_preview(source='assembly') has no geometry to render".into());
+    }
+    Ok(MergedComposition {
+        mesh: combined,
+        pbr_materials: merged_pbr,
+        embedded_textures: merged_textures,
+    })
+}
+
 #[inline(never)]
 fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let source = optional_str(args, "source")?.unwrap_or("active");
+    if !matches!(source, "active" | "scene" | "assembly") {
+        return Err(format!(
+            "invalid render_preview source {source:?}; expected \"active\", \"scene\", or \"assembly\""
+        )
+        .into());
+    }
     let format = optional_str(args, "format")?.unwrap_or("png");
     let token = optional_str(args, "token")?.map(str::to_owned);
     let lod_level = optional_u32(args, "lod_level")?;
@@ -2001,16 +2469,81 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
     {
         return Err("field \"lod_level\" must be in 0..=8".into());
     }
-    let mut materials = if !session.materials.is_empty() {
+
+    let override_materials = parse_materials(args)?;
+    let composition = match source {
+        "active" => None,
+        "scene" => {
+            if token.is_some() || lod_level.is_some_and(|l| l >= 1) {
+                return Err(
+                    "render_preview(source='scene') cannot be combined with token or lod_level >= 1"
+                        .into(),
+                );
+            }
+            let cached = load_session_scene(session).ok_or(
+                "render_preview(source='scene') requires an active scene; call build_scene first",
+            )?;
+            Some(merge_scene_for_render(&cached)?)
+        }
+        "assembly" => {
+            if token.is_some() || lod_level.is_some_and(|l| l >= 1) {
+                return Err(
+                    "render_preview(source='assembly') cannot be combined with token or lod_level >= 1"
+                        .into(),
+                );
+            }
+            let cached = if let Some(cached) = load_session_assembly(session) {
+                cached
+            } else if let Some(asset) = &session.asset {
+                CachedAssembly {
+                    output: asset.resolve()?,
+                    part_materials: BTreeMap::new(),
+                    part_textures: BTreeMap::new(),
+                }
+            } else {
+                return Err(
+                    "render_preview(source='assembly') requires an active assembly; call assemble_parts first"
+                        .into(),
+                );
+            };
+            Some(merge_assembly_for_render(&cached)?)
+        }
+        _ => unreachable!(),
+    };
+
+    let mut materials = if let Some(comp) = &composition {
+        view_materials_from_pbr(&comp.pbr_materials)
+    } else if !session.materials.is_empty() {
         view_materials_from_session(session)
     } else {
         BTreeMap::new()
     };
-    materials.extend(parse_materials(args)?);
+    materials.extend(override_materials);
+
     match format {
         "html" => {
             let path = PathBuf::from(require_str(args, "path")?);
-            let res = if let Some(lvl) = lod_level
+            let res = if let Some(comp) = &composition {
+                crate::inspect::write_mesh_view(
+                    &comp.mesh,
+                    session.document.id(),
+                    session.document.revision(),
+                    mesh_document::Executor::backend_name(&session.backend),
+                    &path,
+                    None,
+                    crate::inspect::ViewOptions {
+                        materials: &materials,
+                        compact_normals: false,
+                    },
+                )?;
+                json!({
+                    "viewer": path,
+                    "source": source,
+                    "revision": session.document.revision(),
+                    "vertex_count": comp.mesh.vertices.len(),
+                    "face_count": comp.mesh.faces.len(),
+                })
+            } else if let Some(lvl) = lod_level
                 && lvl >= 1
             {
                 if token.is_some() {
@@ -2100,36 +2633,57 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 }
             };
 
-            let (mesh, entity_scope, role_labels) = if let Some(lvl) = lod_level
-                && lvl >= 1
-            {
-                if token.is_some() {
-                    return Err(
-                        "render_preview with lod_level >= 1 cannot be combined with token".into(),
-                    );
-                }
-                let lod = lookup_session_lod(session, lvl)?;
-                (Cow::Borrowed(&lod.mesh), "lod", Vec::new())
+            let (rendered, entity_scope, role_labels) = if let Some(comp) = &composition {
+                let opts = RenderOptions {
+                    view,
+                    size,
+                    wireframe,
+                    annotate,
+                    labels: false,
+                    shading,
+                    aa,
+                    ao,
+                    perspective,
+                    section_plane,
+                    materials: &materials,
+                    pbr_materials: &comp.pbr_materials,
+                    embedded_textures: &comp.embedded_textures,
+                    role_labels: &[],
+                };
+                (render_png(&comp.mesh, &opts)?, source, Vec::new())
             } else {
-                preview_polymesh(session, token.as_deref(), labels, label_roles.as_deref())?
+                let (mesh, entity_scope, role_labels) = if let Some(lvl) = lod_level
+                    && lvl >= 1
+                {
+                    if token.is_some() {
+                        return Err(
+                            "render_preview with lod_level >= 1 cannot be combined with token"
+                                .into(),
+                        );
+                    }
+                    let lod = lookup_session_lod(session, lvl)?;
+                    (Cow::Borrowed(&lod.mesh), "lod", Vec::new())
+                } else {
+                    preview_polymesh(session, token.as_deref(), labels, label_roles.as_deref())?
+                };
+                let opts = RenderOptions {
+                    view,
+                    size,
+                    wireframe,
+                    annotate,
+                    labels,
+                    shading,
+                    aa,
+                    ao,
+                    perspective,
+                    section_plane,
+                    materials: &materials,
+                    pbr_materials: &session.materials,
+                    embedded_textures: &session.embedded_textures,
+                    role_labels: &role_labels,
+                };
+                (render_png(mesh.as_ref(), &opts)?, entity_scope, role_labels)
             };
-            let opts = RenderOptions {
-                view,
-                size,
-                wireframe,
-                annotate,
-                labels,
-                shading,
-                aa,
-                ao,
-                perspective,
-                section_plane,
-                materials: &materials,
-                pbr_materials: &session.materials,
-                embedded_textures: &session.embedded_textures,
-                role_labels: &role_labels,
-            };
-            let rendered = render_png(mesh.as_ref(), &opts)?;
             let saved_path = if let Some(path_str) = optional_str(args, "path")? {
                 std::fs::write(path_str, &rendered.png_bytes)?;
                 Some(path_str.to_owned())
@@ -2139,13 +2693,14 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
             let png_base64 = STANDARD.encode(&rendered.png_bytes);
             let labeled_roles: Vec<&str> = role_labels.iter().map(|r| r.name.as_str()).collect();
             let metadata = json!({
+                "source": source,
                 "format": "png",
                 "view": rendered.view,
                 "width": rendered.width,
                 "height": rendered.height,
                 "wireframe": wireframe,
                 "annotate": annotate,
-                "labels": labels,
+                "labels": labels && composition.is_none(),
                 "labeled_roles": labeled_roles,
                 "shading": shading.as_str(),
                 "aa": aa,
@@ -2602,12 +3157,14 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
             };
             let bytes = pack.to_bytes()?;
             let hdr = mesh_model::moldpack::MoldPack::inspect_header(&bytes)?;
+            let indexed = (hdr.flags & mesh_model::moldpack::MOLDPAK_FLAG_INDEXED) != 0;
             write_bytes_atomic(&path, &bytes)?;
             json!({
                 "status": "ok",
                 "action": "export_moldpack",
                 "format": "moldpack",
                 "version": hdr.version,
+                "indexed": indexed,
                 "path": path,
                 "asset_name": asset_name,
                 "bytes": bytes.len(),

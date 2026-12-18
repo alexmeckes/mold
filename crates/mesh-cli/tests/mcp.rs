@@ -7273,3 +7273,457 @@ fn mcp_phase27_moldpack_export_and_pbr_vcolor_alpha_render_preview() {
 
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase28_cardinal_roles_scene_moldpack_scene_render_and_preview_cli() {
+    use std::{io::Read, net::TcpStream, time::Duration};
+
+    let png_magic: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
+    let decode_rgba = |bytes: &[u8]| -> (u32, u32, Vec<u8>) {
+        let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+        let mut reader = decoder.read_info().expect("valid png header");
+        let mut buf = vec![0u8; reader.output_buffer_size().expect("png buffer size")];
+        let info = reader.next_frame(&mut buf).expect("valid png frame");
+        buf.truncate(info.buffer_size());
+        (info.width, info.height, buf)
+    };
+    let http_get = |port: u16, path: &str| -> (String, String) {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect preview server");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("set read timeout");
+        let req =
+            format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+        stream.write_all(req.as_bytes()).expect("write HTTP GET");
+        let mut buf = Vec::new();
+        stream.read_to_end(&mut buf).expect("read HTTP response");
+        let text = String::from_utf8_lossy(&buf).into_owned();
+        let (head, body) = text.split_once("\r\n\r\n").expect("split HTTP response");
+        (
+            head.lines().next().unwrap_or("").to_owned(),
+            body.to_owned(),
+        )
+    };
+
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("phase28-cardinal-scene-preview");
+
+    // 1. Verify tools/list remains pinned at exactly 50 curated tools.
+    let tools_resp = client.request("tools/list", json!({}));
+    let tools = tools_resp["result"]["tools"]
+        .as_array()
+        .expect("tools/list array");
+    assert_eq!(tools.len(), 50, "expected exactly 50 MCP tools");
+
+    // 2. Auto-published primitive cardinal roles ($top on box, $side on cylinder) with ZERO select_geometry calls.
+    let box_res = client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [2.0, 2.0, 1.0]
+        }),
+    );
+    let box_roles = box_res["cardinal_roles"]
+        .as_array()
+        .expect("box build_primitive must publish cardinal_roles");
+    assert!(
+        box_roles.contains(&json!("top")),
+        "expected 'top' in box cardinal_roles: {box_res}"
+    );
+    let inset_res = client.call_tool_json(
+        "inset_faces",
+        json!({
+            "target": "$top",
+            "distance": 0.2,
+            "depth": -0.2
+        }),
+    );
+    assert!(
+        inset_res["current_revision"].as_u64().unwrap_or(0) >= 2,
+        "expected inset_faces(target='$top') to commit cleanly: {inset_res}"
+    );
+
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let cyl_res = client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "cylinder",
+            "radius": 0.6,
+            "height": 1.5,
+            "segments": 16
+        }),
+    );
+    let cyl_roles = cyl_res["cardinal_roles"]
+        .as_array()
+        .expect("cylinder build_primitive must publish cardinal_roles");
+    assert!(
+        cyl_roles.contains(&json!("side")),
+        "expected 'side' in cylinder cardinal_roles: {cyl_res}"
+    );
+    let side_mat = client.call_tool_json(
+        "assign_material",
+        json!({
+            "target": "$side",
+            "name": "cylinder_wall",
+            "base_color": [0.85, 0.30, 0.15, 1.0],
+            "metallic": 0.25,
+            "roughness": 0.40
+        }),
+    );
+    assert!(
+        side_mat["assigned_faces"].as_u64().unwrap_or(0) >= 16,
+        "expected assign_material(target='$side') to assign cylinder walls: {side_mat}"
+    );
+
+    // 3. Flush gap=0.0 assemble_parts with atlas + MOLDPAK1 export + render_preview(source="assembly").
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let asm_atlas_path = out_dir.join("flush_assembly_atlas.glb");
+    let asm_pack_path = out_dir.join("flush_assembly.moldpack");
+    let asm_res = client.call_tool_json(
+        "assemble_parts",
+        json!({
+            "parts": [
+                {
+                    "name": "pedestal_base",
+                    "source": "primitive",
+                    "primitive": { "kind": "box", "size": [2.0, 2.0, 0.8] },
+                    "material_preset": "weathered_stone"
+                },
+                {
+                    "name": "pedestal_cap",
+                    "source": "primitive",
+                    "primitive": { "kind": "box", "size": [1.2, 1.2, 0.6] },
+                    "material_preset": "brushed_metal"
+                }
+            ],
+            "instances": [
+                {
+                    "name": "base_0",
+                    "part": "pedestal_base",
+                    "translation": [0.0, 0.0, 0.0]
+                },
+                {
+                    "name": "cap_0",
+                    "part": "pedestal_cap",
+                    "mate_above": { "target": "base_0", "gap": 0.0 }
+                }
+            ],
+            "atlas_resolution": 128,
+            "export_atlas_glb_path": asm_atlas_path.to_str().unwrap(),
+            "export_moldpack_path": asm_pack_path.to_str().unwrap()
+        }),
+    );
+    assert!(asm_atlas_path.exists(), "expected flush assembly atlas GLB");
+    assert!(asm_pack_path.exists(), "expected flush assembly .moldpack");
+    assert_eq!(asm_res["atlas"]["draw_calls"], json!(1), "{asm_res}");
+    assert_eq!(asm_res["atlas"]["material_count"], json!(1), "{asm_res}");
+    assert_eq!(asm_res["atlas"]["uv_overlaps"], json!(0), "{asm_res}");
+    assert_eq!(asm_res["moldpack"]["indexed"], json!(true), "{asm_res}");
+
+    let asm_pack_bytes = std::fs::read(&asm_pack_path).expect("read assembly .moldpack");
+    assert!(asm_pack_bytes.starts_with(b"MOLDPAK1"));
+    let asm_idx = mesh_model::moldpack::MoldPack::inspect_index(&asm_pack_bytes)
+        .expect("inspect assembly moldpack index");
+    assert_eq!(asm_idx.assets.len(), 2);
+    assert_eq!(asm_idx.scenes.len(), 1);
+    let asm_decoded = mesh_model::moldpack::MoldPack::from_bytes(&asm_pack_bytes)
+        .expect("decode assembly moldpack");
+    assert_eq!(asm_decoded.assets.len(), 2);
+    assert_eq!(asm_decoded.scenes.len(), 1);
+
+    let asm_png_path = out_dir.join("assembly_material.png");
+    let asm_preview = client.call_tool(
+        "render_preview",
+        json!({
+            "source": "assembly",
+            "format": "png",
+            "shading": "material",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "path": asm_png_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        asm_preview["isError"], true,
+        "assembly render_preview failed: {asm_preview}"
+    );
+    let asm_png = std::fs::read(&asm_png_path).expect("read assembly preview PNG");
+    assert!(asm_png.len() > 64 && asm_png.starts_with(&png_magic));
+    let (aw, ah, _) = decode_rgba(&asm_png);
+    assert_eq!((aw, ah), (160, 160));
+
+    // 4. Carved river COLOR_0 terrain + fern_cards -> build_scene(export_moldpack_path) + render_preview(source="scene").
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_terrain",
+        json!({
+            "kind": "heightfield",
+            "preset": "rolling_hills",
+            "size": [12.0, 12.0],
+            "divisions": [10, 10]
+        }),
+    );
+    client.call_tool_json(
+        "build_terrain",
+        json!({
+            "kind": "carve_path",
+            "carve_kind": "river",
+            "path_points": [[-5.0, 0.0], [0.0, 0.6], [5.0, -0.2]],
+            "path_width": 2.0,
+            "bank_falloff": 1.4,
+            "depth": 0.55,
+            "paint_vertex_colors": true
+        }),
+    );
+    client.call_tool_json(
+        "bake_pbr_maps",
+        json!({
+            "vertex_color_mode": "terrain_splat",
+            "vertex_colors_only": true
+        }),
+    );
+    let terrain_gbin = out_dir.join("river_terrain.gbin");
+    client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "save_binary",
+            "path": terrain_gbin.to_str().unwrap()
+        }),
+    );
+
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_foliage",
+        json!({
+            "kind": "foliage_cards",
+            "card_kind": "fern_cluster",
+            "card_count": 4,
+            "texture_resolution": 64
+        }),
+    );
+
+    let scene_pack_path = out_dir.join("primitive_glade.moldpack");
+    let scene_res = client.call_tool_json(
+        "build_scene",
+        json!({
+            "scene_name": "primitive_glade",
+            "terrain_asset": "river_terrain",
+            "assets": [
+                {
+                    "name": "river_terrain",
+                    "source": "checkpoint",
+                    "checkpoint_path": terrain_gbin.to_str().unwrap()
+                },
+                {
+                    "name": "fern_cards",
+                    "source": "current"
+                }
+            ],
+            "placements": [
+                {
+                    "name": "fern_hero",
+                    "asset": "fern_cards",
+                    "layer": "foliage",
+                    "drop_on_terrain_xy": [2.0, 2.0],
+                    "sink_offset": 0.02
+                }
+            ],
+            "scatters": [
+                {
+                    "layer": "ferns",
+                    "asset": "fern_cards",
+                    "seed": 28,
+                    "min_spacing": 2.4,
+                    "max_instances": 4,
+                    "sink_offset": 0.02
+                }
+            ],
+            "export_moldpack_path": scene_pack_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(scene_res["moldpack"]["indexed"], json!(true), "{scene_res}");
+    assert_eq!(
+        scene_res["moldpack"]["scene_count"],
+        json!(1),
+        "{scene_res}"
+    );
+
+    let scene_pack_bytes = std::fs::read(&scene_pack_path).expect("read scene .moldpack");
+    assert!(scene_pack_bytes.starts_with(b"MOLDPAK1"));
+    let scene_idx = mesh_model::moldpack::MoldPack::inspect_index(&scene_pack_bytes)
+        .expect("inspect scene moldpack index");
+    assert_eq!(
+        scene_idx.header.flags,
+        mesh_model::moldpack::MOLDPAK_FLAG_INDEXED
+    );
+    assert_eq!(scene_idx.scenes.len(), 1);
+    assert_eq!(scene_idx.scenes[0].name, "primitive_glade");
+    let full_scene_pack = mesh_model::moldpack::MoldPack::from_bytes(&scene_pack_bytes)
+        .expect("decode scene moldpack");
+    let lazy_terrain =
+        mesh_model::moldpack::MoldPack::load_asset_by_name(&scene_pack_bytes, "river_terrain")
+            .expect("lazy load river_terrain");
+    let lazy_ferns =
+        mesh_model::moldpack::MoldPack::load_asset_by_name(&scene_pack_bytes, "fern_cards")
+            .expect("lazy load fern_cards");
+    let lazy_scene =
+        mesh_model::moldpack::MoldPack::load_scene_by_name(&scene_pack_bytes, "primitive_glade")
+            .expect("lazy load primitive_glade");
+    assert_eq!(
+        &lazy_terrain,
+        full_scene_pack
+            .assets
+            .iter()
+            .find(|a| a.name == "river_terrain")
+            .expect("river_terrain in full scene pack")
+    );
+    assert_eq!(
+        &lazy_ferns,
+        full_scene_pack
+            .assets
+            .iter()
+            .find(|a| a.name == "fern_cards")
+            .expect("fern_cards in full scene pack")
+    );
+    assert_eq!(&lazy_scene, &full_scene_pack.scenes[0]);
+
+    let scene_png_path = out_dir.join("scene_material.png");
+    let scene_preview = client.call_tool(
+        "render_preview",
+        json!({
+            "source": "scene",
+            "format": "png",
+            "shading": "material",
+            "view": "three_quarter",
+            "size": 160,
+            "annotate": false,
+            "path": scene_png_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        scene_preview["isError"], true,
+        "scene render_preview failed: {scene_preview}"
+    );
+    let scene_png = std::fs::read(&scene_png_path).expect("read scene preview PNG");
+    assert!(scene_png.len() > 64 && scene_png.starts_with(&png_magic));
+    let (sw, sh, _) = decode_rgba(&scene_png);
+    assert_eq!((sw, sh), (160, 160));
+
+    // 5. Export fern_cards.glb, reset, and import_mesh WITHOUT passing allow_self_intersections.
+    let fern_glb_path = out_dir.join("fern_cards.glb");
+    client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": fern_glb_path.to_str().unwrap(),
+            "asset_name": "fern_cards"
+        }),
+    );
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let imported_fern = client.call_tool_json(
+        "import_mesh",
+        json!({
+            "path": fern_glb_path.to_str().unwrap(),
+            "replace": true
+        }),
+    );
+    assert_eq!(imported_fern["status"], json!("ok"), "{imported_fern}");
+    assert_eq!(
+        imported_fern["allow_self_intersections"],
+        json!(true),
+        "expected double-sided MASK GLB to auto-enable allow_self_intersections: {imported_fern}"
+    );
+    assert!(
+        imported_fern["embedded_textures_imported"]
+            .as_u64()
+            .unwrap_or(0)
+            >= 1,
+        "expected embedded fern PNG texture to be preserved on import: {imported_fern}"
+    );
+    assert!(
+        imported_fern["counts"]["faces"].as_u64().unwrap_or(0) > 0,
+        "expected non-empty imported fern mesh: {imported_fern}"
+    );
+
+    // 6. Exercise mesh_cli::build_preview_payload_from_file, HTTP pack viewer endpoints, and `mold preview --dump-summary`.
+    let payload = mesh_cli::build_preview_payload_from_file(&scene_pack_path)
+        .expect("build_preview_payload_from_file");
+    assert_eq!(payload.format, "moldpack");
+    assert_eq!(payload.assets[0].name, "[Scene] primitive_glade");
+
+    let server = payload
+        .start_server("127.0.0.1", 0)
+        .expect("start pack preview server");
+    let port = server.port();
+
+    let (st_pack, body_pack) = http_get(port, "/pack.json");
+    assert!(
+        st_pack.contains("200 OK"),
+        "unexpected /pack.json status: {st_pack}"
+    );
+    let manifest: Value = serde_json::from_str(&body_pack).expect("parse /pack.json");
+    assert_eq!(manifest["pack_mode"], json!(true), "{manifest}");
+    assert_eq!(
+        manifest["assets"][0]["name"],
+        json!("[Scene] primitive_glade"),
+        "{manifest}"
+    );
+
+    let (st_a0, body_a0) = http_get(port, "/pack/asset/0.json");
+    assert!(
+        st_a0.contains("200 OK"),
+        "unexpected /pack/asset/0.json status: {st_a0}"
+    );
+    let snap0: Value = serde_json::from_str(&body_a0).expect("parse /pack/asset/0.json");
+    assert_eq!(snap0["viewer"]["selection_mode"], json!("assembly"));
+    assert!(
+        snap0["triangles"]
+            .as_array()
+            .is_some_and(|tris| !tris.is_empty()),
+        "expected non-empty triangles in scene Studio 3.0 snapshot"
+    );
+
+    let (st_root, body_root) = http_get(port, "/");
+    assert!(st_root.contains("200 OK"), "unexpected / status: {st_root}");
+    assert!(
+        body_root.contains(r#"id="pack-asset-select""#),
+        "expected #pack-asset-select in Studio 3.0 preview HTML"
+    );
+    drop(server);
+
+    let preview_out = Command::new(env!("CARGO_BIN_EXE_mold"))
+        .args([
+            "preview",
+            scene_pack_path.to_str().unwrap(),
+            "--dump-summary",
+        ])
+        .output()
+        .expect("run mold preview --dump-summary");
+    assert!(
+        preview_out.status.success(),
+        "mold preview --dump-summary failed: {}",
+        String::from_utf8_lossy(&preview_out.stderr)
+    );
+    let summary: Value = serde_json::from_slice(&preview_out.stdout)
+        .expect("parse mold preview --dump-summary JSON");
+    assert_eq!(summary["format"], json!("moldpack"), "{summary}");
+    assert_eq!(
+        summary["assets"][0]["name"],
+        json!("[Scene] primitive_glade"),
+        "{summary}"
+    );
+    assert_eq!(
+        summary["scenes"][0]["name"],
+        json!("primitive_glade"),
+        "{summary}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

@@ -12,9 +12,9 @@ use crate::{
 use std::{collections::BTreeMap, fs::File, io::Read, path::Path};
 
 pub use mesh_model::moldpack::{
-    MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC, MOLDPAK_VERSION, MoldPack, MoldPackHeader, PackAsset,
-    PackBone, PackCollider, PackMesh, PackMorphTarget, PackScene, PackSceneInstance, PackSkin,
-    PackSubMesh, PackTexture,
+    MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC, MOLDPAK_VERSION, MoldPack,
+    MoldPackHeader, MoldPackIndex, PackAsset, PackBone, PackCollider, PackEntryRef, PackMesh,
+    PackMorphTarget, PackScene, PackSceneInstance, PackSkin, PackSubMesh, PackTexture,
 };
 
 fn engine_mesh_to_pack(mesh: &EngineMesh) -> PackMesh {
@@ -228,4 +228,25 @@ pub fn inspect_moldpack(path: impl AsRef<Path>) -> Result<MoldPackHeader> {
         filled += n;
     }
     Ok(MoldPack::inspect_header(&header_buf[..filled])?)
+}
+
+/// Read and decode only the `MOLDPAK1` header and streaming byte-offset directory table of a
+/// `.moldpack` file on disk without decoding any mesh buffers or PNG textures.
+pub fn inspect_moldpack_index(path: impl AsRef<Path>) -> Result<MoldPackIndex> {
+    let bytes = std::fs::read(path.as_ref())?;
+    Ok(MoldPack::inspect_index(&bytes)?)
+}
+
+/// Lazily load a single named [`PackAsset`] from an indexed `.moldpack` file on disk using its
+/// streaming directory offset without decoding other assets or scenes.
+pub fn load_moldpack_asset(path: impl AsRef<Path>, name: &str) -> Result<PackAsset> {
+    let bytes = std::fs::read(path.as_ref())?;
+    Ok(MoldPack::load_asset_by_name(&bytes, name)?)
+}
+
+/// Lazily load a single named [`PackScene`] from an indexed `.moldpack` file on disk using its
+/// streaming directory offset without decoding asset geometry or PNG textures.
+pub fn load_moldpack_scene(path: impl AsRef<Path>, name: &str) -> Result<PackScene> {
+    let bytes = std::fs::read(path.as_ref())?;
+    Ok(MoldPack::load_scene_by_name(&bytes, name)?)
 }
