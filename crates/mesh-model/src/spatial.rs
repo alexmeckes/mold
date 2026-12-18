@@ -1242,6 +1242,7 @@ pub(crate) fn segment_distance64(
     }
 }
 /// Exact parity rays; None means all bounded directions were ambiguous.
+#[allow(dead_code)]
 pub(crate) fn inside64(
     point: [f64; 3],
     triangles: &[[[f64; 3]; 3]],

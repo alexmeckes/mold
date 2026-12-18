@@ -117,14 +117,42 @@ fn valid_name(s: &str) -> Result<(), ModelError> {
     }
     Ok(())
 }
-fn fingerprint(bytes: &[u8]) -> String {
-    // Deterministic FNV-1a, an identity guard rather than a cryptographic digest.
-    let hash = bytes.iter().fold(0xcbf29ce484222325u64, |h, b| {
-        (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
-    });
-    format!("fnv1a64:{hash:016x}")
+struct Fnv1a64(u64);
+impl Fnv1a64 {
+    #[inline]
+    fn new() -> Self {
+        Self(0xcbf29ce484222325)
+    }
+    #[inline]
+    fn write_bytes(&mut self, bytes: &[u8]) {
+        let mut h = self.0;
+        for &b in bytes {
+            h = (h ^ u64::from(b)).wrapping_mul(0x100000001b3);
+        }
+        self.0 = h;
+    }
+    fn finish(self) -> String {
+        format!("fnv1a64:{:016x}", self.0)
+    }
+}
+impl std::io::Write for Fnv1a64 {
+    #[inline]
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.write_bytes(buf);
+        Ok(buf.len())
+    }
+    #[inline]
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 fn binding(source: &PolyMesh, revision: u64) -> Result<Binding, ModelError> {
+    binding_with_triangulation(source, revision).map(|(b, _)| b)
+}
+fn binding_with_triangulation(
+    source: &PolyMesh,
+    revision: u64,
+) -> Result<(Binding, Triangulation), ModelError> {
     if source.vertices.is_empty()
         || source.vertices.len() > 100_000
         || source.faces.is_empty()
@@ -178,34 +206,36 @@ fn binding(source: &PolyMesh, revision: u64) -> Result<Binding, ModelError> {
     if t.mesh.triangles.len() > 200_000 {
         return Err(unsupported("character triangle budget 200000"));
     }
-    let mut bytes = vec![];
+    let mut topo = Fnv1a64::new();
     for v in source.vertices.keys() {
-        bytes.extend(v.0.to_le_bytes());
+        topo.write_bytes(&v.0.to_le_bytes());
     }
     for (id, f) in &source.faces {
-        bytes.extend(id.0.to_le_bytes());
-        bytes.extend((f.vertices.len() as u64).to_le_bytes());
+        topo.write_bytes(&id.0.to_le_bytes());
+        topo.write_bytes(&(f.vertices.len() as u64).to_le_bytes());
         for v in &f.vertices {
-            bytes.extend(v.0.to_le_bytes());
+            topo.write_bytes(&v.0.to_le_bytes());
         }
-        bytes.extend((f.hole_starts.len() as u64).to_le_bytes());
+        topo.write_bytes(&(f.hole_starts.len() as u64).to_le_bytes());
         for s in &f.hole_starts {
-            bytes.extend(s.to_le_bytes());
+            topo.write_bytes(&s.to_le_bytes());
         }
     }
     for tri in &t.mesh.triangles {
         for v in tri {
-            bytes.extend(v.to_le_bytes());
+            topo.write_bytes(&v.to_le_bytes());
         }
     }
-    let topology_fingerprint = fingerprint(&bytes);
-    let content = serde_json::to_vec(source).map_err(|e| invalid(e.to_string()))?;
-    Ok(Binding {
+    let topology_fingerprint = topo.finish();
+    let mut content = Fnv1a64::new();
+    serde_json::to_writer(&mut content, source).map_err(|e| invalid(e.to_string()))?;
+    let b = Binding {
         source_revision: revision,
         vertex_count: source.vertices.len(),
         topology_fingerprint,
-        rest_fingerprint: fingerprint(&content),
-    })
+        rest_fingerprint: content.finish(),
+    };
+    Ok((b, t))
 }
 fn normalize(values: &[Influence], bones: usize) -> Result<Vec<Influence>, ModelError> {
     if values.is_empty() || values.len() > MAX_BONES {
@@ -243,9 +273,10 @@ pub fn bind(
     weights: Vec<Vec<Influence>>,
 ) -> Result<Definition, ModelError> {
     let count = bones.len();
+    let computed_binding = binding(source, revision)?;
     let d = Definition {
         version: 1,
-        binding: binding(source, revision)?,
+        binding: computed_binding.clone(),
         bones,
         weights: weights
             .iter()
@@ -254,7 +285,7 @@ pub fn bind(
         morph_targets: vec![],
         clips: vec![],
     };
-    validate(source, revision, &d)?;
+    validate_definition_with_binding(&computed_binding, &d)?;
     Ok(d)
 }
 /// Explicitly rebinds unchanged vertex correspondence after rest/revision edits.
@@ -273,8 +304,8 @@ pub fn rebind(
         ));
     }
     let mut d = definition.clone();
-    d.binding = b;
-    validate(source, revision, &d)?;
+    d.binding = b.clone();
+    validate_definition_with_binding(&b, &d)?;
     Ok(d)
 }
 pub(crate) fn validate_pose(d: &Definition, p: &Pose) -> Result<(), ModelError> {
@@ -294,19 +325,39 @@ pub(crate) fn validate_pose(d: &Definition, p: &Pose) -> Result<(), ModelError> 
     Ok(())
 }
 pub fn validate(source: &PolyMesh, revision: u64, d: &Definition) -> Result<(), ModelError> {
+    validate_and_triangulate(source, revision, d).map(|_| ())
+}
+pub(crate) fn validate_and_triangulate(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+) -> Result<(Binding, Triangulation), ModelError> {
     if d.version != 1 {
         return Err(invalid(
             "unsupported character definition version; expected 1",
         ));
     }
-    if binding(source, revision)? != d.binding {
+    let (computed_binding, t) = binding_with_triangulation(source, revision)?;
+    validate_definition_with_binding(&computed_binding, d)?;
+    Ok((computed_binding, t))
+}
+fn validate_definition_with_binding(
+    computed_binding: &Binding,
+    d: &Definition,
+) -> Result<(), ModelError> {
+    if d.version != 1 {
+        return Err(invalid(
+            "unsupported character definition version; expected 1",
+        ));
+    }
+    if computed_binding != &d.binding {
         return Err(invalid(
             "stale character source revision, topology or rest content; explicitly rebind or transfer",
         ));
     }
     if d.bones.is_empty()
         || d.bones.len() > MAX_BONES
-        || d.weights.len() != source.vertices.len()
+        || d.weights.len() != computed_binding.vertex_count
         || d.morph_targets.len() > MAX_MORPHS
         || d.clips.len() > 32
     {
@@ -323,38 +374,65 @@ pub fn validate(source: &PolyMesh, revision: u64, d: &Definition) -> Result<(), 
         }
     }
     for w in &d.weights {
-        let norm = normalize(w, d.bones.len())?;
-        if norm.len() != w.len()
-            || w.windows(2).any(|p| p[0].bone >= p[1].bone)
-            || w.iter().any(|v| v.weight <= 0.)
-            || (w.iter().map(|v| f64::from(v.weight)).sum::<f64>() - 1.).abs() > 1e-6
-        {
-            return Err(invalid(
-                "stored influences must be unique sorted positive normalized sets of 1..4",
-            ));
+        let fast_valid = !w.is_empty() && w.len() <= MAX_INFLUENCES && {
+            let mut prev_bone: Option<u32> = None;
+            let mut sum = 0.0f64;
+            let mut ok = true;
+            for inf in w {
+                if inf.bone as usize >= d.bones.len()
+                    || !inf.weight.is_finite()
+                    || inf.weight <= 0.0
+                    || prev_bone.is_some_and(|p| p >= inf.bone)
+                {
+                    ok = false;
+                    break;
+                }
+                prev_bone = Some(inf.bone);
+                sum += f64::from(inf.weight);
+            }
+            ok && (sum - 1.0).abs() <= 1e-6
+        };
+        if !fast_valid {
+            let norm = normalize(w, d.bones.len())?;
+            if norm.len() != w.len()
+                || w.windows(2).any(|p| p[0].bone >= p[1].bone)
+                || w.iter().any(|v| v.weight <= 0.)
+                || (w.iter().map(|v| f64::from(v.weight)).sum::<f64>() - 1.).abs() > 1e-6
+            {
+                return Err(invalid(
+                    "stored influences must be unique sorted positive normalized sets of 1..4",
+                ));
+            }
         }
     }
     names.clear();
     let mut delta_count = 0usize;
-    for m in &d.morph_targets {
+    let mut seen_stamp = if d.morph_targets.is_empty() {
+        Vec::new()
+    } else {
+        vec![0u32; d.weights.len()]
+    };
+    for (mi, m) in d.morph_targets.iter().enumerate() {
         valid_name(&m.name)?;
         if !names.insert(&m.name) {
             return Err(invalid("duplicate morph name"));
         }
-        let mut vertices = BTreeSet::new();
+        let stamp = (mi as u32) + 1;
         delta_count += m.deltas.len();
         if delta_count > 1_000_000 {
             return Err(unsupported("total sparse morph delta budget 1000000"));
         }
         for v in &m.deltas {
-            if v.vertex as usize >= d.weights.len()
-                || !vertices.insert(v.vertex)
+            let vi = v.vertex as usize;
+            if vi >= d.weights.len()
+                || seen_stamp[vi] == stamp
                 || v.offset.iter().any(|x| !x.is_finite() || x.abs() > 1e6)
             {
                 return Err(invalid(
                     "morph deltas require unique live ordered-vertex indices and finite offsets",
                 ));
             }
+            seen_stamp[vi] = stamp;
         }
     }
     names.clear();
@@ -383,7 +461,7 @@ pub fn edit_weights(
     d: &Definition,
     edits: &[WeightEdit],
 ) -> Result<Definition, ModelError> {
-    validate(source, revision, d)?;
+    let (computed_binding, _) = validate_and_triangulate(source, revision, d)?;
     if edits.is_empty() || edits.len() > d.weights.len() {
         return Err(invalid("weight edits require 1..vertex_count entries"));
     }
@@ -397,7 +475,7 @@ pub fn edit_weights(
         }
         out.weights[e.vertex as usize] = normalize(&e.influences, d.bones.len())?;
     }
-    validate(source, revision, &out)?;
+    validate_definition_with_binding(&computed_binding, &out)?;
     Ok(out)
 }
 /// Replace/add one sparse target while retaining the editable source cage.
@@ -407,14 +485,14 @@ pub fn set_morph(
     d: &Definition,
     target: MorphTarget,
 ) -> Result<Definition, ModelError> {
-    validate(source, revision, d)?;
+    let (computed_binding, _) = validate_and_triangulate(source, revision, d)?;
     let mut out = d.clone();
     if let Some(m) = out.morph_targets.iter_mut().find(|m| m.name == target.name) {
         *m = target;
     } else {
         out.morph_targets.push(target);
     }
-    validate(source, revision, &out)?;
+    validate_definition_with_binding(&computed_binding, &out)?;
     Ok(out)
 }
 fn validate_frame(f: &Frame) -> Result<(), ModelError> {
@@ -499,9 +577,11 @@ impl DFrame {
     fn identity() -> Self {
         Self::from(&Frame::default())
     }
+    #[inline]
     fn vector(&self, p: [f64; 3]) -> [f64; 3] {
         std::array::from_fn(|i| (0..3).map(|j| self.rotation[i][j] * p[j]).sum())
     }
+    #[inline]
     fn point(&self, p: [f64; 3]) -> [f64; 3] {
         let r = self.vector(p);
         std::array::from_fn(|i| r[i] + self.translation[i])
@@ -557,65 +637,82 @@ pub(crate) fn skin_frames(d: &Definition, p: &Pose) -> Vec<DFrame> {
         })
         .collect()
 }
-fn triangle_mesh(source: &PolyMesh, positions: &[[f32; 3]]) -> Result<PolyMesh, ModelError> {
-    let ids = source.vertices.keys().copied().collect::<Vec<_>>();
-    let indices = ids
-        .iter()
-        .enumerate()
-        .map(|(i, v)| (*v, i))
-        .collect::<BTreeMap<_, _>>();
+fn triangle_mesh_from_triangulation(
+    source: &PolyMesh,
+    t: &Triangulation,
+) -> Result<PolyMesh, ModelError> {
     let mut m = PolyMesh {
-        vertices: source
-            .vertices
-            .iter()
-            .map(|(&id, _)| (id, positions[indices[&id]]))
-            .collect(),
+        vertices: source.vertices.clone(),
         next_id: source.next_id,
         ..PolyMesh::default()
     };
-    for (id, f) in &source.faces {
-        for t in face_triangles(source, f)? {
-            let face = FaceId(m.next_id);
-            m.next_id = m
-                .next_id
-                .checked_add(1)
-                .ok_or_else(|| invalid("ID overflow in triangle snapshot"))?;
-            m.faces.insert(
+    let has_colors = !source.game_attributes.colors.is_empty();
+    let has_uv1 = !source.game_attributes.uv1.is_empty();
+    let mut cached_face: Option<(FaceId, &PolyFace)> = None;
+    for (ti, (&face_id, &tri)) in t.triangle_faces.iter().zip(&t.mesh.triangles).enumerate() {
+        let f = match cached_face {
+            Some((cid, cf)) if cid == face_id => cf,
+            _ => {
+                let cf = &source.faces[&face_id];
+                cached_face = Some((face_id, cf));
+                cf
+            }
+        };
+        let face = FaceId(m.next_id);
+        m.next_id = m
+            .next_id
+            .checked_add(1)
+            .ok_or_else(|| invalid("ID overflow in triangle snapshot"))?;
+        let tri_vids = tri.map(|idx| t.vertex_ids[idx as usize]);
+        m.faces.insert(
+            face,
+            PolyFace {
+                vertices: tri_vids.to_vec(),
+                corner_uvs: t.mesh.corner_uvs[ti].to_vec(),
+                material: f.material,
+                shading: f.shading,
+                quad_diagonal: None,
+                hole_starts: vec![],
+                hole_names: vec![],
+            },
+        );
+        if has_colors && let Some(c) = source.game_attributes.colors.get(&face_id) {
+            m.game_attributes.colors.insert(
                 face,
-                PolyFace {
-                    vertices: t.map(|i| f.vertices[i]).to_vec(),
-                    corner_uvs: t.map(|i| f.corner_uvs[i]).to_vec(),
-                    material: f.material,
-                    shading: f.shading,
-                    quad_diagonal: None,
-                    hole_starts: vec![],
-                    hole_names: vec![],
-                },
+                tri_vids
+                    .map(|vid| {
+                        let corner = f.vertices.iter().position(|&fv| fv == vid).unwrap();
+                        c[corner]
+                    })
+                    .to_vec(),
             );
-            if let Some(c) = source.game_attributes.colors.get(id) {
-                m.game_attributes
-                    .colors
-                    .insert(face, t.map(|i| c[i]).to_vec());
-            }
-            if let Some(c) = source.game_attributes.uv1.get(id) {
-                m.game_attributes.uv1.insert(face, t.map(|i| c[i]).to_vec());
-            }
+        }
+        if has_uv1 && let Some(c) = source.game_attributes.uv1.get(&face_id) {
+            m.game_attributes.uv1.insert(
+                face,
+                tri_vids
+                    .map(|vid| {
+                        let corner = f.vertices.iter().position(|&fv| fv == vid).unwrap();
+                        c[corner]
+                    })
+                    .to_vec(),
+            );
         }
     }
     rebuild_edges(&mut m)?;
-    let source_edges = source
-        .edges
-        .values()
-        .map(|e| (key(e.vertices), e))
-        .collect::<BTreeMap<_, _>>();
+    let mut source_edges = fast_hash::map_with_capacity(source.edges.len());
+    for e in source.edges.values() {
+        source_edges.insert(key(e.vertices), (e.crease, e.seam));
+    }
     for edge in m.edges.values_mut() {
-        if let Some(old) = source_edges.get(&key(edge.vertices)) {
-            edge.crease = old.crease;
-            edge.seam = old.seam;
+        if let Some(&(crease, seam)) = source_edges.get(&key(edge.vertices)) {
+            edge.crease = crease;
+            edge.seam = seam;
         }
     }
     Ok(m)
 }
+#[inline]
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|k| a[k] - b[k])
 }
@@ -629,15 +726,728 @@ fn volume(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> f64 {
         .sum()
 }
 fn closed(triangles: &[[u32; 3]]) -> bool {
-    let mut edges = BTreeMap::<[u32; 2], Vec<bool>>::new();
+    let mut edges = fast_hash::map_with_capacity::<[u32; 2], (u8, u8)>(triangles.len() * 3 / 2 + 1);
     for t in triangles {
         for i in 0..3 {
             let a = t[i];
             let b = t[(i + 1) % 3];
-            edges.entry([a.min(b), a.max(b)]).or_default().push(a < b);
+            let entry = edges.entry([a.min(b), a.max(b)]).or_insert((0, 0));
+            if a < b {
+                entry.0 = entry.0.saturating_add(1);
+            } else {
+                entry.1 = entry.1.saturating_add(1);
+            }
         }
     }
-    edges.values().all(|v| v.len() == 2 && v[0] != v[1])
+    edges.values().all(|&(fwd, rev)| fwd == 1 && rev == 1)
+}
+pub(crate) fn poses_bit_eq(a: &Pose, b: &Pose) -> bool {
+    if a.local_transforms.len() != b.local_transforms.len()
+        || a.morph_weights.len() != b.morph_weights.len()
+    {
+        return false;
+    }
+    for (fa, fb) in a.local_transforms.iter().zip(&b.local_transforms) {
+        for k in 0..3 {
+            if fa.translation[k].to_bits() != fb.translation[k].to_bits() {
+                return false;
+            }
+            for j in 0..3 {
+                if fa.rotation[k][j].to_bits() != fb.rotation[k][j].to_bits() {
+                    return false;
+                }
+            }
+        }
+    }
+    for ((ka, va), (kb, vb)) in a.morph_weights.iter().zip(&b.morph_weights) {
+        if ka != kb || va.to_bits() != vb.to_bits() {
+            return false;
+        }
+    }
+    true
+}
+fn pose_bit_hash(pose: &Pose) -> u64 {
+    let mut h = Fnv1a64::new();
+    h.write_bytes(&(pose.local_transforms.len() as u64).to_le_bytes());
+    for f in &pose.local_transforms {
+        for &t in &f.translation {
+            h.write_bytes(&t.to_bits().to_le_bytes());
+        }
+        for row in &f.rotation {
+            for &r in row {
+                h.write_bytes(&r.to_bits().to_le_bytes());
+            }
+        }
+    }
+    h.write_bytes(&(pose.morph_weights.len() as u64).to_le_bytes());
+    for (k, v) in &pose.morph_weights {
+        h.write_bytes(k.as_bytes());
+        h.write_bytes(&[0xff]);
+        h.write_bytes(&v.to_bits().to_le_bytes());
+    }
+    h.0
+}
+pub(crate) fn deduplicate_poses<'a>(poses: &[&'a Pose]) -> (Vec<&'a Pose>, Vec<usize>) {
+    let mut unique: Vec<&'a Pose> = Vec::with_capacity(poses.len());
+    let mut mapping: Vec<usize> = Vec::with_capacity(poses.len());
+    let mut buckets = fast_hash::map_with_capacity::<u64, Vec<usize>>(poses.len());
+    for &pose in poses {
+        let hash = pose_bit_hash(pose);
+        let bucket = buckets.entry(hash).or_default();
+        if let Some(&existing) = bucket.iter().find(|&&u| poses_bit_eq(unique[u], pose)) {
+            mapping.push(existing);
+        } else {
+            let idx = unique.len();
+            unique.push(pose);
+            bucket.push(idx);
+            mapping.push(idx);
+        }
+    }
+    (unique, mapping)
+}
+/// Precomputed rest-geometry and inverse-bind context for evaluating one or many poses
+/// on a validated `(source, revision, definition)` without repeating source validation,
+/// triangulation, or snapshot-topology construction.
+pub struct DeformContext {
+    binding: Binding,
+    triangulation: Triangulation,
+    rest_positions_f64: Vec<[f64; 3]>,
+    rest_tri_normals: Vec<[f64; 3]>,
+    rest_tri_normal_lens: Vec<f64>,
+    rest_tri_edge_lens: Vec<[f64; 3]>,
+    minimum_edge: f64,
+    closed_oriented_topology: bool,
+    rest_signed_volume: f64,
+    rest_worlds: Vec<DFrame>,
+    rest_worlds_inv: Vec<DFrame>,
+    snapshot_template: PolyMesh,
+}
+impl DeformContext {
+    pub fn new(source: &PolyMesh, revision: u64, d: &Definition) -> Result<Self, ModelError> {
+        let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
+        Self::from_validated(source, computed_binding, triangulation, d)
+    }
+    pub(crate) fn from_validated(
+        source: &PolyMesh,
+        binding: Binding,
+        triangulation: Triangulation,
+        d: &Definition,
+    ) -> Result<Self, ModelError> {
+        let rest_positions_f64: Vec<[f64; 3]> = triangulation
+            .mesh
+            .positions
+            .iter()
+            .map(|p| p.map(f64::from))
+            .collect();
+        let tri_count = triangulation.mesh.triangles.len();
+        let mut rest_tri_normals = Vec::with_capacity(tri_count);
+        let mut rest_tri_normal_lens = Vec::with_capacity(tri_count);
+        let mut rest_tri_edge_lens = Vec::with_capacity(tri_count);
+        let mut minimum_edge = f64::INFINITY;
+        let mut rest_signed_volume = 0.0f64;
+        for tri in &triangulation.mesh.triangles {
+            let p0 = rest_positions_f64[tri[0] as usize];
+            let p1 = rest_positions_f64[tri[1] as usize];
+            let p2 = rest_positions_f64[tri[2] as usize];
+            rest_signed_volume += dot(p0, cross(p1, p2)) / 6.;
+            let rn = cross(sub(p1, p0), sub(p2, p0));
+            let rlen = dot(rn, rn).sqrt();
+            rest_tri_normals.push(rn);
+            rest_tri_normal_lens.push(rlen);
+            let e0 = sub(p0, p1);
+            let e1 = sub(p1, p2);
+            let e2 = sub(p2, p0);
+            let l0 = dot(e0, e0).sqrt();
+            let l1 = dot(e1, e1).sqrt();
+            let l2 = dot(e2, e2).sqrt();
+            minimum_edge = minimum_edge.min(l0).min(l1).min(l2);
+            rest_tri_edge_lens.push([l0, l1, l2]);
+        }
+        let closed_oriented_topology = closed(&triangulation.mesh.triangles);
+        let rest_worlds = world64(d, &Pose::default());
+        let rest_worlds_inv = rest_worlds.iter().map(DFrame::inverse).collect();
+        let snapshot_template = triangle_mesh_from_triangulation(source, &triangulation)?;
+        Ok(Self {
+            binding,
+            triangulation,
+            rest_positions_f64,
+            rest_tri_normals,
+            rest_tri_normal_lens,
+            rest_tri_edge_lens,
+            minimum_edge,
+            closed_oriented_topology,
+            rest_signed_volume,
+            rest_worlds,
+            rest_worlds_inv,
+            snapshot_template,
+        })
+    }
+    /// Validates a derived definition (e.g., after adding clips or morph targets)
+    /// against the binding already certified for this immutable `(source, revision)`.
+    pub fn validate_definition(&self, d: &Definition) -> Result<(), ModelError> {
+        validate_definition_with_binding(&self.binding, d)
+    }
+    pub(crate) fn triangulation(&self) -> &Triangulation {
+        &self.triangulation
+    }
+    pub(crate) fn rest_positions_f64(&self) -> &[[f64; 3]] {
+        &self.rest_positions_f64
+    }
+    pub(crate) fn minimum_edge(&self) -> f64 {
+        self.minimum_edge
+    }
+    pub(crate) fn rest_worlds_inv(&self) -> &[DFrame] {
+        &self.rest_worlds_inv
+    }
+    fn world64_for_pose(&self, d: &Definition, p: &Pose) -> Vec<DFrame> {
+        if p.local_transforms.is_empty() {
+            return self.rest_worlds.clone();
+        }
+        world64(d, p)
+    }
+    fn skin_frames_from_posed(&self, posed: &[DFrame]) -> Vec<DFrame> {
+        posed
+            .iter()
+            .zip(self.rest_worlds.iter().zip(&self.rest_worlds_inv))
+            .map(|(a, (b, b_inv))| {
+                if a.rotation == b.rotation && a.translation == b.translation {
+                    DFrame::identity()
+                } else {
+                    a.compose(b_inv)
+                }
+            })
+            .collect()
+    }
+    fn compute_positions(
+        &self,
+        d: &Definition,
+        p: &Pose,
+        frames: &[DFrame],
+    ) -> Result<Vec<[f32; 3]>, ModelError> {
+        let v_count = self.rest_positions_f64.len();
+        let mut has_active_morph = false;
+        let mut morph_displacements = Vec::new();
+        if !p.morph_weights.is_empty() && !d.morph_targets.is_empty() {
+            morph_displacements.resize(v_count, [0f64; 3]);
+            for m in &d.morph_targets {
+                let weight = f64::from(p.morph_weights.get(&m.name).copied().unwrap_or(0.));
+                if weight == 0.0 {
+                    continue;
+                }
+                has_active_morph = true;
+                for delta in &m.deltas {
+                    let dst = &mut morph_displacements[delta.vertex as usize];
+                    dst[0] += f64::from(delta.offset[0]) * weight;
+                    dst[1] += f64::from(delta.offset[1]) * weight;
+                    dst[2] += f64::from(delta.offset[2]) * weight;
+                }
+            }
+        }
+        let mut positions = Vec::with_capacity(v_count);
+        let max_round_err = self.minimum_edge * 2e-6;
+        if !has_active_morph {
+            for (i, &rest_p) in self.rest_positions_f64.iter().enumerate() {
+                let point = [rest_p[0] + 0.0, rest_p[1] + 0.0, rest_p[2] + 0.0];
+                let mut accum = [0f64; 3];
+                for influence in &d.weights[i] {
+                    let frame = &frames[influence.bone as usize];
+                    let transformed = frame.point(point);
+                    let w = f64::from(influence.weight);
+                    accum[0] += w * transformed[0];
+                    accum[1] += w * transformed[1];
+                    accum[2] += w * transformed[2];
+                }
+                let position = accum.map(|x| x as f32);
+                if position.iter().any(|x| !x.is_finite() || x.abs() > 1e6) {
+                    return Err(unsupported(
+                        "posed character coordinates exceed finite 1e6 bound",
+                    ));
+                }
+                if accum
+                    .iter()
+                    .zip(position)
+                    .any(|(a, b)| (*a - f64::from(b)).abs() > max_round_err)
+                {
+                    return Err(unsupported(
+                        "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6",
+                    ));
+                }
+                positions.push(position);
+            }
+        } else {
+            for (i, &rest_p) in self.rest_positions_f64.iter().enumerate() {
+                let disp = morph_displacements[i];
+                let point = [
+                    rest_p[0] + disp[0],
+                    rest_p[1] + disp[1],
+                    rest_p[2] + disp[2],
+                ];
+                let mut accum = [0f64; 3];
+                if disp == [0.0, 0.0, 0.0] {
+                    for influence in &d.weights[i] {
+                        let frame = &frames[influence.bone as usize];
+                        let transformed = frame.point(point);
+                        let w = f64::from(influence.weight);
+                        accum[0] += w * transformed[0];
+                        accum[1] += w * transformed[1];
+                        accum[2] += w * transformed[2];
+                    }
+                    let position = accum.map(|x| x as f32);
+                    if position.iter().any(|x| !x.is_finite() || x.abs() > 1e6) {
+                        return Err(unsupported(
+                            "posed character coordinates exceed finite 1e6 bound",
+                        ));
+                    }
+                    if accum
+                        .iter()
+                        .zip(position)
+                        .any(|(a, b)| (*a - f64::from(b)).abs() > max_round_err)
+                    {
+                        return Err(unsupported(
+                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6",
+                        ));
+                    }
+                    positions.push(position);
+                } else {
+                    let mut base = [0f64; 3];
+                    let mut movement = [0f64; 3];
+                    for influence in &d.weights[i] {
+                        let frame = &frames[influence.bone as usize];
+                        let transformed = frame.point(point);
+                        let original = frame.point(rest_p);
+                        let delta = frame.vector(disp);
+                        let w = f64::from(influence.weight);
+                        for k in 0..3 {
+                            accum[k] += w * transformed[k];
+                            base[k] += w * original[k];
+                            movement[k] += w * delta[k];
+                        }
+                    }
+                    let position = accum.map(|x| x as f32);
+                    if position.iter().any(|x| !x.is_finite() || x.abs() > 1e6) {
+                        return Err(unsupported(
+                            "posed character coordinates exceed finite 1e6 bound",
+                        ));
+                    }
+                    if accum
+                        .iter()
+                        .zip(position)
+                        .any(|(a, b)| (*a - f64::from(b)).abs() > max_round_err)
+                    {
+                        return Err(unsupported(
+                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6",
+                        ));
+                    }
+                    for k in 0..3 {
+                        if movement[k] != 0. && position[k] == base[k] as f32 {
+                            return Err(unsupported(
+                                "active morph displacement is unresolved in represented f32 pose",
+                            ));
+                        }
+                    }
+                    positions.push(position);
+                }
+            }
+        }
+        Ok(positions)
+    }
+    pub(crate) fn deform_positions_only(
+        &self,
+        d: &Definition,
+        p: &Pose,
+    ) -> Result<(Vec<[f32; 3]>, Vec<DFrame>), ModelError> {
+        validate_pose(d, p)?;
+        let posed = self.world64_for_pose(d, p);
+        let frames = self.skin_frames_from_posed(&posed);
+        let positions = self.compute_positions(d, p, &frames)?;
+        Ok((positions, posed))
+    }
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn evaluate_pose_core(
+        &self,
+        d: &Definition,
+        p: &Pose,
+        need_normals: bool,
+    ) -> Result<(Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>, PoseReport, Vec<DFrame>), ModelError> {
+        validate_pose(d, p)?;
+        let posed = self.world64_for_pose(d, p);
+        let frames = self.skin_frames_from_posed(&posed);
+        let positions = self.compute_positions(d, p, &frames)?;
+        let (mut report, mut corner_normals) =
+            self.evaluate_triangles(d, &frames, &positions, need_normals);
+        if report.collapsed_triangles.is_empty() {
+            let mut snapshot = self.snapshot_template.clone();
+            for ((_, dst), &pos) in snapshot.vertices.iter_mut().zip(&positions) {
+                *dst = pos;
+            }
+            match spatial::check_intersections(&snapshot) {
+                Ok(v) => report.intersections = v,
+                Err(e) => report.intersection_check_error = Some(e.to_string()),
+            }
+            if need_normals && let Ok(ns) = shading::corner_normals(&snapshot) {
+                corner_normals = ns;
+            }
+        } else {
+            report.intersection_check_error =
+                Some("intersection audit unavailable for collapsed triangles".into());
+        }
+        report.geometry_valid = report.collapsed_triangles.is_empty()
+            && report.reversed_triangles.is_empty()
+            && report.undefined_orientation_triangles.is_empty()
+            && report.intersections.is_empty()
+            && report.intersection_check_error.is_none();
+        Ok((positions, corner_normals, report, posed))
+    }
+    fn evaluate_triangles(
+        &self,
+        d: &Definition,
+        frames: &[DFrame],
+        positions: &[[f32; 3]],
+        need_normals: bool,
+    ) -> (PoseReport, Vec<[[f32; 3]; 3]>) {
+        let tri_count = self.triangulation.mesh.triangles.len();
+        let mut report = PoseReport {
+            triangle_count: tri_count,
+            collapsed_triangles: vec![],
+            reversed_triangles: vec![],
+            undefined_orientation_triangles: vec![],
+            max_edge_stretch: Some(1.),
+            closed_oriented_topology: self.closed_oriented_topology,
+            rest_signed_volume: self.rest_signed_volume,
+            posed_signed_volume: volume(positions, &self.triangulation.mesh.triangles),
+            intersections: vec![],
+            intersection_check_error: None,
+            geometry_valid: false,
+        };
+        let mut corner_normals = if need_normals {
+            Vec::with_capacity(tri_count)
+        } else {
+            Vec::new()
+        };
+        for (ti, tri) in self.triangulation.mesh.triangles.iter().enumerate() {
+            let pos = tri.map(|i| positions[i as usize].map(f64::from));
+            let rn = self.rest_tri_normals[ti];
+            let rlen = self.rest_tri_normal_lens[ti];
+            let rest_edges = self.rest_tri_edge_lens[ti];
+            let pn = cross(sub(pos[1], pos[0]), sub(pos[2], pos[0]));
+            let plen = dot(pn, pn).sqrt();
+            let mut expected = [0.; 3];
+            for &i in tri {
+                for w in &d.weights[i as usize] {
+                    let r = &frames[w.bone as usize].rotation;
+                    let weight = f64::from(w.weight);
+                    for k in 0..3 {
+                        expected[k] += weight * (0..3).map(|j| r[k][j] * rn[j]).sum::<f64>() / 3.;
+                    }
+                }
+            }
+            let elen = dot(expected, expected).sqrt();
+            if plen <= rlen * 1e-10 {
+                report.collapsed_triangles.push(ti);
+            } else if elen <= rlen * 1e-10 || dot(pn, expected).abs() <= plen * elen * 1e-10 {
+                report.undefined_orientation_triangles.push(ti);
+            } else if dot(pn, expected) < 0. {
+                report.reversed_triangles.push(ti);
+            }
+            if need_normals {
+                let n = if plen > 0. {
+                    pn.map(|x| (x / plen) as f32)
+                } else {
+                    [0.; 3]
+                };
+                corner_normals.push([n; 3]);
+            }
+            for k in 0..3 {
+                let a = rest_edges[k];
+                let d_edge = sub(pos[k], pos[(k + 1) % 3]);
+                let b = dot(d_edge, d_edge).sqrt();
+                if b == 0. {
+                    report.max_edge_stretch = None;
+                } else if let Some(v) = &mut report.max_edge_stretch {
+                    *v = v.max((a / b).max(b / a));
+                }
+            }
+        }
+        (report, corner_normals)
+    }
+    #[allow(clippy::type_complexity)]
+    fn collect_corner_attributes(
+        &self,
+        source: &PolyMesh,
+    ) -> (Vec<[[f32; 2]; 3]>, Vec<[[f32; 4]; 3]>, Vec<u32>) {
+        let tri_count = self.triangulation.mesh.triangles.len();
+        let has_uv1 = !source.game_attributes.uv1.is_empty();
+        let has_colors = !source.game_attributes.colors.is_empty();
+        let mut corner_uv1 = if has_uv1 {
+            Vec::with_capacity(tri_count)
+        } else {
+            vec![[[0.; 2]; 3]; tri_count]
+        };
+        let mut corner_colors = if has_colors {
+            Vec::with_capacity(tri_count)
+        } else {
+            vec![[[1.; 4]; 3]; tri_count]
+        };
+        let mut materials = Vec::with_capacity(tri_count);
+        let mut cached_face: Option<(FaceId, &PolyFace)> = None;
+        for (&face_id, &tri) in self
+            .triangulation
+            .triangle_faces
+            .iter()
+            .zip(&self.triangulation.mesh.triangles)
+        {
+            let f = match cached_face {
+                Some((cid, cf)) if cid == face_id => cf,
+                _ => {
+                    let cf = &source.faces[&face_id];
+                    cached_face = Some((face_id, cf));
+                    cf
+                }
+            };
+            materials.push(f.material);
+            if has_uv1 {
+                let uv1 = source.game_attributes.uv1.get(&face_id);
+                corner_uv1.push(tri.map(|vi| {
+                    uv1.map_or([0.; 2], |v| {
+                        let vid = self.triangulation.vertex_ids[vi as usize];
+                        let corner = f.vertices.iter().position(|&fv| fv == vid).unwrap();
+                        v[corner]
+                    })
+                }));
+            }
+            if has_colors {
+                let colors = source.game_attributes.colors.get(&face_id);
+                corner_colors.push(tri.map(|vi| {
+                    colors.map_or([1.; 4], |v| {
+                        let vid = self.triangulation.vertex_ids[vi as usize];
+                        let corner = f.vertices.iter().position(|&fv| fv == vid).unwrap();
+                        v[corner]
+                    })
+                }));
+            }
+        }
+        (corner_uv1, corner_colors, materials)
+    }
+    pub fn deform_pose(
+        &self,
+        source: &PolyMesh,
+        d: &Definition,
+        p: &Pose,
+    ) -> Result<Deformed, ModelError> {
+        let (positions, corner_normals, report, _) = self.evaluate_pose_core(d, p, true)?;
+        let (corner_uv1, corner_colors, materials) = self.collect_corner_attributes(source);
+        Ok(Deformed {
+            positions,
+            triangles: self.triangulation.mesh.triangles.clone(),
+            corner_normals,
+            corner_uvs: self.triangulation.mesh.corner_uvs.clone(),
+            corner_uv1,
+            corner_colors,
+            materials,
+            report,
+        })
+    }
+    fn deform_pose_owned(
+        mut self,
+        source: &PolyMesh,
+        d: &Definition,
+        p: &Pose,
+    ) -> Result<Deformed, ModelError> {
+        validate_pose(d, p)?;
+        let posed = self.world64_for_pose(d, p);
+        let frames = self.skin_frames_from_posed(&posed);
+        let positions = self.compute_positions(d, p, &frames)?;
+        let (mut report, mut corner_normals) =
+            self.evaluate_triangles(d, &frames, &positions, true);
+        if report.collapsed_triangles.is_empty() {
+            for ((_, dst), &pos) in self.snapshot_template.vertices.iter_mut().zip(&positions) {
+                *dst = pos;
+            }
+            match spatial::check_intersections(&self.snapshot_template) {
+                Ok(v) => report.intersections = v,
+                Err(e) => report.intersection_check_error = Some(e.to_string()),
+            }
+            if let Ok(ns) = shading::corner_normals(&self.snapshot_template) {
+                corner_normals = ns;
+            }
+        } else {
+            report.intersection_check_error =
+                Some("intersection audit unavailable for collapsed triangles".into());
+        }
+        report.geometry_valid = report.collapsed_triangles.is_empty()
+            && report.reversed_triangles.is_empty()
+            && report.undefined_orientation_triangles.is_empty()
+            && report.intersections.is_empty()
+            && report.intersection_check_error.is_none();
+        let (corner_uv1, corner_colors, materials) = self.collect_corner_attributes(source);
+        Ok(Deformed {
+            positions,
+            triangles: self.triangulation.mesh.triangles,
+            corner_normals,
+            corner_uvs: self.triangulation.mesh.corner_uvs,
+            corner_uv1,
+            corner_colors,
+            materials,
+            report,
+        })
+    }
+    pub fn deform_pose_report(&self, d: &Definition, p: &Pose) -> Result<PoseReport, ModelError> {
+        let (_, _, report, _) = self.evaluate_pose_core(d, p, false)?;
+        Ok(report)
+    }
+    pub fn deform_pose_report_and_positions(
+        &self,
+        d: &Definition,
+        p: &Pose,
+    ) -> Result<(Vec<[f32; 3]>, PoseReport), ModelError> {
+        let (positions, _, report, _) = self.evaluate_pose_core(d, p, false)?;
+        Ok((positions, report))
+    }
+    pub fn validate_poses_parallel(
+        &self,
+        d: &Definition,
+        poses: &[&Pose],
+    ) -> Result<Vec<PoseReport>, ModelError> {
+        if poses.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (unique_poses, mapping) = deduplicate_poses(poses);
+        let threads = spatial::cached_parallelism();
+        let worker_count = threads.min(unique_poses.len());
+        let unique_reports: Vec<PoseReport> = if worker_count <= 1 {
+            unique_poses
+                .iter()
+                .map(|pose| self.deform_pose_report(d, pose))
+                .collect::<Result<Vec<_>, _>>()?
+        } else {
+            let next_idx = std::sync::atomic::AtomicUsize::new(0);
+            let worker_results: Vec<Vec<(usize, Result<PoseReport, ModelError>)>> =
+                std::thread::scope(|scope| {
+                    let next_ref = &next_idx;
+                    let unique_ref = &unique_poses;
+                    let mut handles = Vec::with_capacity(worker_count - 1);
+                    for _ in 1..worker_count {
+                        handles.push(scope.spawn(move || {
+                            let mut local = Vec::new();
+                            loop {
+                                let u = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                if u >= unique_ref.len() {
+                                    break;
+                                }
+                                local.push((u, self.deform_pose_report(d, unique_ref[u])));
+                            }
+                            local
+                        }));
+                    }
+                    let mut main_local = Vec::new();
+                    loop {
+                        let u = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if u >= unique_ref.len() {
+                            break;
+                        }
+                        main_local.push((u, self.deform_pose_report(d, unique_ref[u])));
+                    }
+                    let mut all = Vec::with_capacity(worker_count);
+                    all.push(main_local);
+                    for h in handles {
+                        all.push(h.join().expect("character skinning pose worker panicked"));
+                    }
+                    all
+                });
+            let mut slots: Vec<Option<Result<PoseReport, ModelError>>> =
+                (0..unique_poses.len()).map(|_| None).collect();
+            for chunk in worker_results {
+                for (u, res) in chunk {
+                    slots[u] = Some(res);
+                }
+            }
+            let mut reports = Vec::with_capacity(unique_poses.len());
+            for slot in slots {
+                reports.push(slot.expect("missing pose validation slot")?);
+            }
+            reports
+        };
+        Ok(mapping
+            .into_iter()
+            .map(|u| unique_reports[u].clone())
+            .collect())
+    }
+    /// Validates and atomically adds or replaces a [`MorphTarget`] on `def` using this
+    /// precomputed context, avoiding redundant source validation and triangulation.
+    pub fn add_or_replace_morph_target(
+        &self,
+        def: &mut Definition,
+        target: MorphTarget,
+    ) -> Result<PoseReport, ModelError> {
+        valid_name(&target.name)?;
+        if target.deltas.is_empty() {
+            return Err(invalid("morph target requires at least one delta"));
+        }
+        let v_count = self.binding.vertex_count;
+        let mut seen = vec![false; v_count];
+        for delta in &target.deltas {
+            let vi = delta.vertex as usize;
+            if vi >= v_count
+                || seen[vi]
+                || delta.offset.iter().any(|x| !x.is_finite() || x.abs() > 1e6)
+            {
+                return Err(invalid(
+                    "morph target deltas require unique in-bounds vertex indices and finite offsets",
+                ));
+            }
+            seen[vi] = true;
+        }
+        let target_name = target.name.clone();
+        let mut candidate = def.clone();
+        if let Some(existing) = candidate
+            .morph_targets
+            .iter_mut()
+            .find(|m| m.name == target_name)
+        {
+            *existing = target;
+        } else {
+            if candidate.morph_targets.len() >= MAX_MORPHS {
+                return Err(invalid(format!(
+                    "morph target count exceeds MAX_MORPHS ({MAX_MORPHS})"
+                )));
+            }
+            candidate.morph_targets.push(target);
+        }
+        self.validate_definition(&candidate)?;
+        let unit_pose = Pose {
+            morph_weights: BTreeMap::from([(target_name, 1.0)]),
+            ..Pose::default()
+        };
+        let report = self.deform_pose_report(&candidate, &unit_pose)?;
+        if !report.geometry_valid {
+            return Err(invalid(
+                "morph target failed unit-weight geometry validation",
+            ));
+        }
+        def.morph_targets = candidate.morph_targets;
+        Ok(report)
+    }
+}
+/// Batch-validates a list of poses in parallel using a single precomputed [`DeformContext`].
+/// Deduplicates bit-identical poses and returns the first error in deterministic index order.
+pub fn validate_poses_parallel(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+    poses: &[&Pose],
+) -> Result<Vec<PoseReport>, ModelError> {
+    let ctx = DeformContext::new(source, revision, d)?;
+    ctx.validate_poses_parallel(d, poses)
+}
+/// Batch-validates all keyframes of `clip` in parallel using a single [`DeformContext`].
+pub fn validate_clip_poses(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+    clip: &Clip,
+) -> Result<Vec<PoseReport>, ModelError> {
+    let poses: Vec<&Pose> = clip.keys.iter().map(|k| &k.pose).collect();
+    validate_poses_parallel(source, revision, d, &poses)
 }
 /// Morph in bind space, then linear-blend skin. Invalid finite poses return an
 /// inspectable report; a collapsed normal is represented by [0,0,0].
@@ -647,190 +1457,10 @@ pub fn deform(
     d: &Definition,
     p: &Pose,
 ) -> Result<Deformed, ModelError> {
-    validate(source, revision, d)?;
+    let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
     validate_pose(d, p)?;
-    let t = triangulate(source)?;
-    let frames = skin_frames(d, p);
-    let mut morphed = t
-        .mesh
-        .positions
-        .iter()
-        .map(|p| p.map(f64::from))
-        .collect::<Vec<_>>();
-    let mut morph_displacements = vec![[0f64; 3]; morphed.len()];
-    for m in &d.morph_targets {
-        let weight = f64::from(p.morph_weights.get(&m.name).copied().unwrap_or(0.));
-        for delta in &m.deltas {
-            for (coordinate, offset) in morph_displacements[delta.vertex as usize]
-                .iter_mut()
-                .zip(delta.offset)
-            {
-                *coordinate += f64::from(offset) * weight;
-            }
-        }
-    }
-    for (point, delta) in morphed.iter_mut().zip(&morph_displacements) {
-        for k in 0..3 {
-            point[k] += delta[k];
-        }
-    }
-    let minimum_edge = t
-        .mesh
-        .triangles
-        .iter()
-        .flat_map(|tri| (0..3).map(move |k| (tri[k], tri[(k + 1) % 3])))
-        .map(|(a, b)| {
-            let delta = sub(
-                t.mesh.positions[a as usize].map(f64::from),
-                t.mesh.positions[b as usize].map(f64::from),
-            );
-            dot(delta, delta).sqrt()
-        })
-        .fold(f64::INFINITY, f64::min);
-    let mut positions = vec![];
-    for (i, point) in morphed.iter().enumerate() {
-        let mut accum = [0f64; 3];
-        let mut base = [0f64; 3];
-        let mut movement = [0f64; 3];
-        for influence in &d.weights[i] {
-            let frame = &frames[influence.bone as usize];
-            let transformed = frame.point(*point);
-            let original = frame.point(t.mesh.positions[i].map(f64::from));
-            let delta = frame.vector(morph_displacements[i]);
-            for k in 0..3 {
-                accum[k] += f64::from(influence.weight) * transformed[k];
-                base[k] += f64::from(influence.weight) * original[k];
-                movement[k] += f64::from(influence.weight) * delta[k];
-            }
-        }
-        let position = accum.map(|x| x as f32);
-        if position.iter().any(|x| !x.is_finite() || x.abs() > 1e6) {
-            return Err(unsupported(
-                "posed character coordinates exceed finite 1e6 bound",
-            ));
-        }
-        if accum
-            .iter()
-            .zip(position)
-            .any(|(a, b)| (*a - f64::from(b)).abs() > minimum_edge * 2e-6)
-        {
-            return Err(unsupported(
-                "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6",
-            ));
-        }
-        for k in 0..3 {
-            if movement[k] != 0. && position[k] == base[k] as f32 {
-                return Err(unsupported(
-                    "active morph displacement is unresolved in represented f32 pose",
-                ));
-            }
-        }
-        positions.push(position);
-    }
-    let mut report = PoseReport {
-        triangle_count: t.mesh.triangles.len(),
-        collapsed_triangles: vec![],
-        reversed_triangles: vec![],
-        undefined_orientation_triangles: vec![],
-        max_edge_stretch: Some(1.),
-        closed_oriented_topology: closed(&t.mesh.triangles),
-        rest_signed_volume: volume(&t.mesh.positions, &t.mesh.triangles),
-        posed_signed_volume: volume(&positions, &t.mesh.triangles),
-        intersections: vec![],
-        intersection_check_error: None,
-        geometry_valid: false,
-    };
-    let mut corner_normals = vec![];
-    for (ti, tri) in t.mesh.triangles.iter().enumerate() {
-        let rest = tri.map(|i| t.mesh.positions[i as usize].map(f64::from));
-        let pos = tri.map(|i| positions[i as usize].map(f64::from));
-        let rn = cross(sub(rest[1], rest[0]), sub(rest[2], rest[0]));
-        let pn = cross(sub(pos[1], pos[0]), sub(pos[2], pos[0]));
-        let plen = dot(pn, pn).sqrt();
-        let rlen = dot(rn, rn).sqrt();
-        let mut expected = [0.; 3];
-        for i in tri {
-            for w in &d.weights[*i as usize] {
-                let r = &frames[w.bone as usize].rotation;
-                for k in 0..3 {
-                    expected[k] +=
-                        f64::from(w.weight) * (0..3).map(|j| r[k][j] * rn[j]).sum::<f64>() / 3.;
-                }
-            }
-        }
-        let elen = dot(expected, expected).sqrt();
-        if plen <= rlen * 1e-10 {
-            report.collapsed_triangles.push(ti);
-        } else if elen <= rlen * 1e-10 || dot(pn, expected).abs() <= plen * elen * 1e-10 {
-            report.undefined_orientation_triangles.push(ti);
-        } else if dot(pn, expected) < 0. {
-            report.reversed_triangles.push(ti);
-        }
-        let n = if plen > 0. {
-            pn.map(|x| (x / plen) as f32)
-        } else {
-            [0.; 3]
-        };
-        corner_normals.push([n; 3]);
-        for k in 0..3 {
-            let a = dot(
-                sub(rest[k], rest[(k + 1) % 3]),
-                sub(rest[k], rest[(k + 1) % 3]),
-            )
-            .sqrt();
-            let b = dot(sub(pos[k], pos[(k + 1) % 3]), sub(pos[k], pos[(k + 1) % 3])).sqrt();
-            if b == 0. {
-                report.max_edge_stretch = None;
-            } else if let Some(v) = &mut report.max_edge_stretch {
-                *v = v.max((a / b).max(b / a));
-            }
-        }
-    }
-    let snapshot = triangle_mesh(source, &positions)?;
-    if report.collapsed_triangles.is_empty() {
-        match spatial::check_intersections(&snapshot) {
-            Ok(v) => report.intersections = v,
-            Err(e) => report.intersection_check_error = Some(e.to_string()),
-        }
-        if let Ok(ns) = shading::corner_normals(&snapshot) {
-            corner_normals = ns;
-        }
-    } else {
-        report.intersection_check_error =
-            Some("intersection audit unavailable for collapsed triangles".into());
-    }
-    report.geometry_valid = report.collapsed_triangles.is_empty()
-        && report.reversed_triangles.is_empty()
-        && report.undefined_orientation_triangles.is_empty()
-        && report.intersections.is_empty()
-        && report.intersection_check_error.is_none();
-    let mut corner_uv1 = vec![];
-    let mut corner_colors = vec![];
-    let mut materials = vec![];
-    for (id, f) in &source.faces {
-        for tri in face_triangles(source, f)? {
-            corner_uv1
-                .push(tri.map(|i| source.game_attributes.uv1.get(id).map_or([0.; 2], |v| v[i])));
-            corner_colors.push(tri.map(|i| {
-                source
-                    .game_attributes
-                    .colors
-                    .get(id)
-                    .map_or([1.; 4], |v| v[i])
-            }));
-            materials.push(f.material);
-        }
-    }
-    Ok(Deformed {
-        positions,
-        triangles: t.mesh.triangles,
-        corner_normals,
-        corner_uvs: t.mesh.corner_uvs,
-        corner_uv1,
-        corner_colors,
-        materials,
-        report,
-    })
+    let ctx = DeformContext::from_validated(source, computed_binding, triangulation, d)?;
+    ctx.deform_pose_owned(source, d, p)
 }
 /// STEP sampling, clamped to the first/last key. Samples the same full poses
 /// exported as glTF animation keys; no interpolation-time contact guarantee.
@@ -841,7 +1471,7 @@ pub fn sample_clip(
     name: &str,
     time: f32,
 ) -> Result<Deformed, ModelError> {
-    validate(source, revision, d)?;
+    let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
     if !time.is_finite() {
         return Err(invalid("clip time must be finite"));
     }
@@ -856,7 +1486,9 @@ pub fn sample_clip(
         .rev()
         .find(|k| k.time <= time)
         .unwrap_or(&c.keys[0]);
-    deform(source, revision, d, &key.pose)
+    validate_pose(d, &key.pose)?;
+    let ctx = DeformContext::from_validated(source, computed_binding, triangulation, d)?;
+    ctx.deform_pose_owned(source, d, &key.pose)
 }
 /// Nearest represented source-triangle interpolation, not nearest vertex or
 /// infinite plane interpolation. Rejects out-of-distance and >4-bone blends.

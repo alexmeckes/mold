@@ -12,6 +12,10 @@
 | 4-view `quad_sheet` PNG (256px, 2× SSAA + 8-dir SSAO + callouts) | **4.48 ms** | Pure-Rust multi-threaded software rasterizer (`13.21 ms` at 512px) |
 | Streaming `get_mesh` JSONL (2,048 faces / 4,096 tris) | **1.98 ms** | Zero-DOM byte-exact serializer |
 | `GEOMBIN1` deduplicated binary checkpoints | **5.4× faster** | `5.83 MB` vs `32.84 MB` JSON on multi-revision history |
+| Exact multi-part assembly clearance (`assemble_parts`, 480-tri base + lid + boss) | **22.1 ms** | Dual-BVH best-first + certified `f64`/`i128` + `BigInt` fallback (**9.7× faster** than 214.5 ms, bit-exact) |
+| Skinned character clip validation & `.glb` export (3,072-tri SubD-4 biped + morph) | **21.8 ms / 28.2 ms** | Shared `DeformContext` + parallel clip/morph verification (**11.1× / 13.0× faster**, bit-exact) |
+| High-poly exact QEM LODs (2,208-tri sphere `0.5 → 0.25`) & smart UV unwrap (3,072-tri) | **220.6 ms / 34.7 ms** | Uniform 3D `SpatialGrid` + stack 2D UV overlap grid (**3.1× / 3.0× faster**, bit-exact) |
+| 512px procedural PBR synthesis + snow top-coat (4 embedded PNGs) | **173.5 ms** | Batched 5-point noise/Voronoi + frontier dilation + 4-thread PNG encode (**1.75× faster**, bit-exact) |
 
 For a first editable part, use the [Python housing builder](sdk/python/intent.md).
 It turns a box, a wall thickness, corner radii and a hole pattern into one

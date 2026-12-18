@@ -209,11 +209,7 @@ fn fade(t: f64) -> f64 {
 }
 
 #[inline]
-fn hash3_u32(ix: i32, iy: i32, iz: i32, seed: u32) -> u32 {
-    let mut h = (ix as u32).wrapping_mul(0x9E37_79B1)
-        ^ (iy as u32).wrapping_mul(0x85EB_CA77)
-        ^ (iz as u32).wrapping_mul(0xC2B2_AE3D)
-        ^ seed.wrapping_mul(0x27D4_EB2F);
+fn mix_hash(mut h: u32) -> u32 {
     h ^= h >> 15;
     h = h.wrapping_mul(0x85EB_CA6B);
     h ^= h >> 13;
@@ -223,40 +219,73 @@ fn hash3_u32(ix: i32, iy: i32, iz: i32, seed: u32) -> u32 {
 }
 
 #[inline]
+fn hash3_u32(ix: i32, iy: i32, iz: i32, seed: u32) -> u32 {
+    mix_hash(
+        (ix as u32).wrapping_mul(0x9E37_79B1)
+            ^ (iy as u32).wrapping_mul(0x85EB_CA77)
+            ^ (iz as u32).wrapping_mul(0xC2B2_AE3D)
+            ^ seed.wrapping_mul(0x27D4_EB2F),
+    )
+}
+
+#[inline]
 fn hash3_f64(ix: i32, iy: i32, iz: i32, seed: u32) -> f64 {
     f64::from(hash3_u32(ix, iy, iz, seed)) * (1.0 / 4_294_967_296.0)
 }
 
 #[inline]
-fn grad_dot(cell: [i32; 3], delta: [f64; 3], seed: u32) -> f64 {
-    let g = GRAD3[(hash3_u32(cell[0], cell[1], cell[2], seed) & 15) as usize];
-    g[0] * delta[0] + g[1] * delta[1] + g[2] * delta[2]
+fn dot_grad(g: [f64; 3], dx: f64, dy: f64, dz: f64) -> f64 {
+    g[0] * dx + g[1] * dy + g[2] * dz
 }
 
-/// Deterministic 3D gradient noise in `[0.0, 1.0]`.
-fn noise3(p: [f64; 3], seed: u32) -> f64 {
-    let x0 = p[0].floor() as i32;
-    let y0 = p[1].floor() as i32;
-    let z0 = p[2].floor() as i32;
-    let fx = p[0] - f64::from(x0);
-    let fy = p[1] - f64::from(y0);
-    let fz = p[2] - f64::from(z0);
-    let u = fade(fx);
-    let v = fade(fy);
-    let w = fade(fz);
-
+#[inline]
+fn noise3_cell_grads(x0: i32, y0: i32, z0: i32, seed: u32) -> [[f64; 3]; 8] {
     let x1 = x0.wrapping_add(1);
     let y1 = y0.wrapping_add(1);
     let z1 = z0.wrapping_add(1);
 
-    let n000 = grad_dot([x0, y0, z0], [fx, fy, fz], seed);
-    let n100 = grad_dot([x1, y0, z0], [fx - 1.0, fy, fz], seed);
-    let n010 = grad_dot([x0, y1, z0], [fx, fy - 1.0, fz], seed);
-    let n110 = grad_dot([x1, y1, z0], [fx - 1.0, fy - 1.0, fz], seed);
-    let n001 = grad_dot([x0, y0, z1], [fx, fy, fz - 1.0], seed);
-    let n101 = grad_dot([x1, y0, z1], [fx - 1.0, fy, fz - 1.0], seed);
-    let n011 = grad_dot([x0, y1, z1], [fx, fy - 1.0, fz - 1.0], seed);
-    let n111 = grad_dot([x1, y1, z1], [fx - 1.0, fy - 1.0, fz - 1.0], seed);
+    let hs = seed.wrapping_mul(0x27D4_EB2F);
+    let hx0 = (x0 as u32).wrapping_mul(0x9E37_79B1) ^ hs;
+    let hx1 = (x1 as u32).wrapping_mul(0x9E37_79B1) ^ hs;
+    let hy0 = (y0 as u32).wrapping_mul(0x85EB_CA77);
+    let hy1 = (y1 as u32).wrapping_mul(0x85EB_CA77);
+    let hz0 = (z0 as u32).wrapping_mul(0xC2B2_AE3D);
+    let hz1 = (z1 as u32).wrapping_mul(0xC2B2_AE3D);
+
+    let hy0z0 = hy0 ^ hz0;
+    let hy1z0 = hy1 ^ hz0;
+    let hy0z1 = hy0 ^ hz1;
+    let hy1z1 = hy1 ^ hz1;
+
+    [
+        GRAD3[(mix_hash(hx0 ^ hy0z0) & 15) as usize],
+        GRAD3[(mix_hash(hx1 ^ hy0z0) & 15) as usize],
+        GRAD3[(mix_hash(hx0 ^ hy1z0) & 15) as usize],
+        GRAD3[(mix_hash(hx1 ^ hy1z0) & 15) as usize],
+        GRAD3[(mix_hash(hx0 ^ hy0z1) & 15) as usize],
+        GRAD3[(mix_hash(hx1 ^ hy0z1) & 15) as usize],
+        GRAD3[(mix_hash(hx0 ^ hy1z1) & 15) as usize],
+        GRAD3[(mix_hash(hx1 ^ hy1z1) & 15) as usize],
+    ]
+}
+
+#[inline]
+fn eval_noise3_with_grads(fx: f64, fy: f64, fz: f64, g: &[[f64; 3]; 8]) -> f64 {
+    let u = fade(fx);
+    let v = fade(fy);
+    let w = fade(fz);
+    let fx1 = fx - 1.0;
+    let fy1 = fy - 1.0;
+    let fz1 = fz - 1.0;
+
+    let n000 = dot_grad(g[0], fx, fy, fz);
+    let n100 = dot_grad(g[1], fx1, fy, fz);
+    let n010 = dot_grad(g[2], fx, fy1, fz);
+    let n110 = dot_grad(g[3], fx1, fy1, fz);
+    let n001 = dot_grad(g[4], fx, fy, fz1);
+    let n101 = dot_grad(g[5], fx1, fy, fz1);
+    let n011 = dot_grad(g[6], fx, fy1, fz1);
+    let n111 = dot_grad(g[7], fx1, fy1, fz1);
 
     let nx00 = lerp(n000, n100, u);
     let nx10 = lerp(n010, n110, u);
@@ -270,13 +299,59 @@ fn noise3(p: [f64; 3], seed: u32) -> f64 {
     (0.5 + 0.7 * raw).clamp(0.0, 1.0)
 }
 
+/// Deterministic 3D gradient noise in `[0.0, 1.0]`.
+#[inline]
+fn noise3(p: [f64; 3], seed: u32) -> f64 {
+    let x0 = p[0].floor() as i32;
+    let y0 = p[1].floor() as i32;
+    let z0 = p[2].floor() as i32;
+    let fx = p[0] - f64::from(x0);
+    let fy = p[1] - f64::from(y0);
+    let fz = p[2] - f64::from(z0);
+    let grads = noise3_cell_grads(x0, y0, z0, seed);
+    eval_noise3_with_grads(fx, fy, fz, &grads)
+}
+
+/// Batched 5-point 3D gradient noise sharing corner gradient hashes across points in the same cell.
+#[inline]
+fn noise3_5(pts: &[[f64; 3]; 5], seed: u32) -> [f64; 5] {
+    let x0 = pts[0][0].floor() as i32;
+    let y0 = pts[0][1].floor() as i32;
+    let z0 = pts[0][2].floor() as i32;
+    let grads = noise3_cell_grads(x0, y0, z0, seed);
+    let mut out = [0.0_f64; 5];
+    out[0] = eval_noise3_with_grads(
+        pts[0][0] - f64::from(x0),
+        pts[0][1] - f64::from(y0),
+        pts[0][2] - f64::from(z0),
+        &grads,
+    );
+    for (slot, &p) in out[1..].iter_mut().zip(&pts[1..]) {
+        let ix = p[0].floor() as i32;
+        let iy = p[1].floor() as i32;
+        let iz = p[2].floor() as i32;
+        if ix == x0 && iy == y0 && iz == z0 {
+            *slot = eval_noise3_with_grads(
+                p[0] - f64::from(ix),
+                p[1] - f64::from(iy),
+                p[2] - f64::from(iz),
+                &grads,
+            );
+        } else {
+            *slot = noise3(p, seed);
+        }
+    }
+    out
+}
+
 /// Multi-octave 3D fractional Brownian motion in `[0.0, 1.0]`.
-fn fbm3(p: [f64; 3], seed: u32, octaves: u32) -> f64 {
+#[inline]
+fn fbm3<const OCTAVES: u32>(p: [f64; 3], seed: u32) -> f64 {
     let mut sum = 0.0;
     let mut amp = 0.5;
     let mut norm = 0.0;
     let mut freq = 1.0;
-    for oct in 0..octaves {
+    for oct in 0..OCTAVES {
         let q = [p[0] * freq, p[1] * freq, p[2] * freq];
         let oct_seed = seed.wrapping_add(oct.wrapping_mul(0x9E37_79B9));
         sum += amp * noise3(q, oct_seed);
@@ -291,41 +366,239 @@ fn fbm3(p: [f64; 3], seed: u32, octaves: u32) -> f64 {
     }
 }
 
-/// Deterministic 3D Worley/Voronoi cellular distances `(f1, f2 - f1)`.
+/// Batched 5-point multi-octave 3D fractional Brownian motion in `[0.0, 1.0]`.
+#[inline]
+fn fbm3_5<const OCTAVES: u32>(pts: &[[f64; 3]; 5], seed: u32) -> [f64; 5] {
+    let mut sum = [0.0_f64; 5];
+    let mut amp = 0.5;
+    let mut norm = 0.0;
+    let mut freq = 1.0;
+    for oct in 0..OCTAVES {
+        let q = [
+            [pts[0][0] * freq, pts[0][1] * freq, pts[0][2] * freq],
+            [pts[1][0] * freq, pts[1][1] * freq, pts[1][2] * freq],
+            [pts[2][0] * freq, pts[2][1] * freq, pts[2][2] * freq],
+            [pts[3][0] * freq, pts[3][1] * freq, pts[3][2] * freq],
+            [pts[4][0] * freq, pts[4][1] * freq, pts[4][2] * freq],
+        ];
+        let oct_seed = seed.wrapping_add(oct.wrapping_mul(0x9E37_79B9));
+        let n = noise3_5(&q, oct_seed);
+        for (s, ni) in sum.iter_mut().zip(n) {
+            *s += amp * ni;
+        }
+        norm += amp;
+        freq *= 2.03;
+        amp *= 0.5;
+    }
+    if norm > 0.0 {
+        [
+            (sum[0] / norm).clamp(0.0, 1.0),
+            (sum[1] / norm).clamp(0.0, 1.0),
+            (sum[2] / norm).clamp(0.0, 1.0),
+            (sum[3] / norm).clamp(0.0, 1.0),
+            (sum[4] / norm).clamp(0.0, 1.0),
+        ]
+    } else {
+        [0.5; 5]
+    }
+}
+
+/// All 27 neighbor cell offsets sorted by L1 distance (center, 6 faces, 12 edges, 8 corners)
+/// so early cell bounds shrink `f1_sq`/`f2_sq` immediately and prune far cells bit-exactly.
+const VORONOI_OFFSETS: [(i32, i32, i32); 27] = [
+    (0, 0, 0),
+    (-1, 0, 0),
+    (1, 0, 0),
+    (0, -1, 0),
+    (0, 1, 0),
+    (0, 0, -1),
+    (0, 0, 1),
+    (-1, -1, 0),
+    (1, -1, 0),
+    (-1, 1, 0),
+    (1, 1, 0),
+    (-1, 0, -1),
+    (1, 0, -1),
+    (-1, 0, 1),
+    (1, 0, 1),
+    (0, -1, -1),
+    (0, 1, -1),
+    (0, -1, 1),
+    (0, 1, 1),
+    (-1, -1, -1),
+    (1, -1, -1),
+    (-1, 1, -1),
+    (1, 1, -1),
+    (-1, -1, 1),
+    (1, -1, 1),
+    (-1, 1, 1),
+    (1, 1, 1),
+];
+
+/// Deterministic 3D Worley/Voronoi cellular distances `(f1, f2 - f1)` with exact lower-bound pruning.
 fn voronoi3(p: [f64; 3], seed: u32) -> (f64, f64) {
     let ix = p[0].floor() as i32;
     let iy = p[1].floor() as i32;
     let iz = p[2].floor() as i32;
+
+    let seed_x = seed.wrapping_mul(0x27D4_EB2F);
+    let seed_y = seed.wrapping_add(0x632B_E59B).wrapping_mul(0x27D4_EB2F);
+    let seed_z = seed.wrapping_add(0x8CB9_2BA7).wrapping_mul(0x27D4_EB2F);
+
+    let cx_arr = [ix.wrapping_sub(1), ix, ix.wrapping_add(1)];
+    let cy_arr = [iy.wrapping_sub(1), iy, iy.wrapping_add(1)];
+    let cz_arr = [iz.wrapping_sub(1), iz, iz.wrapping_add(1)];
+
+    let hx_arr = cx_arr.map(|c| (c as u32).wrapping_mul(0x9E37_79B1));
+    let hy_arr = cy_arr.map(|c| (c as u32).wrapping_mul(0x85EB_CA77));
+    let hz_arr = cz_arr.map(|c| (c as u32).wrapping_mul(0xC2B2_AE3D));
+
+    let bx_arr = cx_arr.map(|c| f64::from(c) + 0.1);
+    let by_arr = cy_arr.map(|c| f64::from(c) + 0.1);
+    let bz_arr = cz_arr.map(|c| f64::from(c) + 0.1);
+
+    let dx_m = (p[0] - (f64::from(cx_arr[0]) + 0.9) - 1e-9).max(0.0);
+    let dx_p = (bx_arr[2] - p[0] - 1e-9).max(0.0);
+    let dy_m = (p[1] - (f64::from(cy_arr[0]) + 0.9) - 1e-9).max(0.0);
+    let dy_p = (by_arr[2] - p[1] - 1e-9).max(0.0);
+    let dz_m = (p[2] - (f64::from(cz_arr[0]) + 0.9) - 1e-9).max(0.0);
+    let dz_p = (bz_arr[2] - p[2] - 1e-9).max(0.0);
+
+    let min_dx_sq = [dx_m * dx_m, 0.0, dx_p * dx_p];
+    let min_dy_sq = [dy_m * dy_m, 0.0, dy_p * dy_p];
+    let min_dz_sq = [dz_m * dz_m, 0.0, dz_p * dz_p];
+
     let mut f1_sq = f64::INFINITY;
     let mut f2_sq = f64::INFINITY;
-    for dz in -1..=1 {
-        let cz = iz.wrapping_add(dz);
-        for dy in -1..=1 {
-            let cy = iy.wrapping_add(dy);
-            for dx in -1..=1 {
-                let cx = ix.wrapping_add(dx);
-                let jx = hash3_f64(cx, cy, cz, seed);
-                let jy = hash3_f64(cx, cy, cz, seed.wrapping_add(0x632B_E59B));
-                let jz = hash3_f64(cx, cy, cz, seed.wrapping_add(0x8CB9_2BA7));
-                let px = f64::from(cx) + 0.1 + 0.8 * jx;
-                let py = f64::from(cy) + 0.1 + 0.8 * jy;
-                let pz = f64::from(cz) + 0.1 + 0.8 * jz;
-                let ddx = px - p[0];
-                let ddy = py - p[1];
-                let ddz = pz - p[2];
-                let d2 = ddx * ddx + ddy * ddy + ddz * ddz;
-                if d2 < f1_sq {
-                    f2_sq = f1_sq;
-                    f1_sq = d2;
-                } else if d2 < f2_sq {
-                    f2_sq = d2;
-                }
-            }
+    for &(dx, dy, dz) in &VORONOI_OFFSETS {
+        let xi = (dx + 1) as usize;
+        let yi = (dy + 1) as usize;
+        let zi = (dz + 1) as usize;
+        if min_dx_sq[xi] + min_dy_sq[yi] + min_dz_sq[zi] >= f2_sq {
+            continue;
+        }
+        let h_xyz = hx_arr[xi] ^ hy_arr[yi] ^ hz_arr[zi];
+        let jx = f64::from(mix_hash(h_xyz ^ seed_x)) * (1.0 / 4_294_967_296.0);
+        let jy = f64::from(mix_hash(h_xyz ^ seed_y)) * (1.0 / 4_294_967_296.0);
+        let jz = f64::from(mix_hash(h_xyz ^ seed_z)) * (1.0 / 4_294_967_296.0);
+        let px = bx_arr[xi] + 0.8 * jx;
+        let py = by_arr[yi] + 0.8 * jy;
+        let pz = bz_arr[zi] + 0.8 * jz;
+        let ddx = px - p[0];
+        let ddy = py - p[1];
+        let ddz = pz - p[2];
+        let d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+        if d2 < f1_sq {
+            f2_sq = f1_sq;
+            f1_sq = d2;
+        } else if d2 < f2_sq {
+            f2_sq = d2;
         }
     }
     let f1 = f1_sq.sqrt();
     let f2 = f2_sq.sqrt();
     (f1, (f2 - f1).max(0.0))
+}
+
+/// Batched 5-point 3D Voronoi sharing hashed cell points and lower-bound pruning across points
+/// that lie in the same integer cell.
+fn voronoi3_5(pts: &[[f64; 3]; 5], seed: u32, need_f2: bool) -> [(f64, f64); 5] {
+    let ix = pts[0][0].floor() as i32;
+    let iy = pts[0][1].floor() as i32;
+    let iz = pts[0][2].floor() as i32;
+
+    let mut same_indices = [0usize; 5];
+    let mut same_len = 1usize;
+    let mut out = [(0.0_f64, 0.0_f64); 5];
+    let mut p_min = pts[0];
+    let mut p_max = pts[0];
+
+    for (i, &p) in pts.iter().enumerate().skip(1) {
+        if p[0].floor() as i32 == ix && p[1].floor() as i32 == iy && p[2].floor() as i32 == iz {
+            same_indices[same_len] = i;
+            same_len += 1;
+            p_min = [p_min[0].min(p[0]), p_min[1].min(p[1]), p_min[2].min(p[2])];
+            p_max = [p_max[0].max(p[0]), p_max[1].max(p[1]), p_max[2].max(p[2])];
+        } else {
+            out[i] = voronoi3(p, seed);
+        }
+    }
+
+    let seed_x = seed.wrapping_mul(0x27D4_EB2F);
+    let seed_y = seed.wrapping_add(0x632B_E59B).wrapping_mul(0x27D4_EB2F);
+    let seed_z = seed.wrapping_add(0x8CB9_2BA7).wrapping_mul(0x27D4_EB2F);
+
+    let cx_arr = [ix.wrapping_sub(1), ix, ix.wrapping_add(1)];
+    let cy_arr = [iy.wrapping_sub(1), iy, iy.wrapping_add(1)];
+    let cz_arr = [iz.wrapping_sub(1), iz, iz.wrapping_add(1)];
+
+    let hx_arr = cx_arr.map(|c| (c as u32).wrapping_mul(0x9E37_79B1));
+    let hy_arr = cy_arr.map(|c| (c as u32).wrapping_mul(0x85EB_CA77));
+    let hz_arr = cz_arr.map(|c| (c as u32).wrapping_mul(0xC2B2_AE3D));
+
+    let bx_arr = cx_arr.map(|c| f64::from(c) + 0.1);
+    let by_arr = cy_arr.map(|c| f64::from(c) + 0.1);
+    let bz_arr = cz_arr.map(|c| f64::from(c) + 0.1);
+
+    let dx_m = (p_min[0] - (f64::from(cx_arr[0]) + 0.9) - 1e-9).max(0.0);
+    let dx_p = (bx_arr[2] - p_max[0] - 1e-9).max(0.0);
+    let dy_m = (p_min[1] - (f64::from(cy_arr[0]) + 0.9) - 1e-9).max(0.0);
+    let dy_p = (by_arr[2] - p_max[1] - 1e-9).max(0.0);
+    let dz_m = (p_min[2] - (f64::from(cz_arr[0]) + 0.9) - 1e-9).max(0.0);
+    let dz_p = (bz_arr[2] - p_max[2] - 1e-9).max(0.0);
+
+    let min_dx_sq = [dx_m * dx_m, 0.0, dx_p * dx_p];
+    let min_dy_sq = [dy_m * dy_m, 0.0, dy_p * dy_p];
+    let min_dz_sq = [dz_m * dz_m, 0.0, dz_p * dz_p];
+
+    let mut f1_sq = [f64::INFINITY; 5];
+    let mut f2_sq = [f64::INFINITY; 5];
+    let mut prune_bound = f64::INFINITY;
+
+    for &(dx, dy, dz) in &VORONOI_OFFSETS {
+        let xi = (dx + 1) as usize;
+        let yi = (dy + 1) as usize;
+        let zi = (dz + 1) as usize;
+        if min_dx_sq[xi] + min_dy_sq[yi] + min_dz_sq[zi] >= prune_bound {
+            continue;
+        }
+        let h_xyz = hx_arr[xi] ^ hy_arr[yi] ^ hz_arr[zi];
+        let jx = f64::from(mix_hash(h_xyz ^ seed_x)) * (1.0 / 4_294_967_296.0);
+        let jy = f64::from(mix_hash(h_xyz ^ seed_y)) * (1.0 / 4_294_967_296.0);
+        let jz = f64::from(mix_hash(h_xyz ^ seed_z)) * (1.0 / 4_294_967_296.0);
+        let px = bx_arr[xi] + 0.8 * jx;
+        let py = by_arr[yi] + 0.8 * jy;
+        let pz = bz_arr[zi] + 0.8 * jz;
+
+        let mut next_bound = 0.0_f64;
+        for &idx in &same_indices[..same_len] {
+            let p = pts[idx];
+            let ddx = px - p[0];
+            let ddy = py - p[1];
+            let ddz = pz - p[2];
+            let d2 = ddx * ddx + ddy * ddy + ddz * ddz;
+            if d2 < f1_sq[idx] {
+                f2_sq[idx] = f1_sq[idx];
+                f1_sq[idx] = d2;
+            } else if d2 < f2_sq[idx] {
+                f2_sq[idx] = d2;
+            }
+            let b = if need_f2 { f2_sq[idx] } else { f1_sq[idx] };
+            next_bound = next_bound.max(b);
+        }
+        prune_bound = next_bound;
+    }
+
+    for &idx in &same_indices[..same_len] {
+        let f1 = f1_sq[idx].sqrt();
+        let edge = if need_f2 {
+            (f2_sq[idx].sqrt() - f1).max(0.0)
+        } else {
+            0.0
+        };
+        out[idx] = (f1, edge);
+    }
+    out
 }
 
 #[inline]
@@ -389,7 +662,21 @@ struct SynthTriData {
 }
 
 #[derive(Clone, Copy)]
-struct BvhTri {
+struct RasterTri {
+    uv0: [f64; 2],
+    du1: f64,
+    dv1: f64,
+    du2: f64,
+    dv2: f64,
+    inv_denom: f64,
+    x_min: usize,
+    x_max: usize,
+    y_min: usize,
+    y_max: usize,
+}
+
+#[derive(Clone, Copy)]
+struct BuildTri {
     p0: [f64; 3],
     e1: [f64; 3],
     e2: [f64; 3],
@@ -397,6 +684,13 @@ struct BvhTri {
     max: [f64; 3],
     centroid: [f64; 3],
     orig_idx: u32,
+}
+
+#[derive(Clone, Copy)]
+struct BvhTri {
+    p0: [f64; 3],
+    e1: [f64; 3],
+    e2: [f64; 3],
 }
 
 struct BvhNode {
@@ -413,18 +707,26 @@ struct Bvh {
 }
 
 impl Bvh {
-    fn build(mut tris: Vec<BvhTri>) -> Self {
-        let mut nodes = Vec::with_capacity(tris.len().saturating_mul(2).max(1));
-        if !tris.is_empty() {
-            let len = tris.len();
-            Self::build_node(&mut nodes, &mut tris, 0, len, 0);
+    fn build(mut build_tris: Vec<BuildTri>) -> Self {
+        let mut nodes = Vec::with_capacity(build_tris.len().saturating_mul(2).max(1));
+        if !build_tris.is_empty() {
+            let len = build_tris.len();
+            Self::build_node(&mut nodes, &mut build_tris, 0, len, 0);
         }
+        let tris = build_tris
+            .into_iter()
+            .map(|t| BvhTri {
+                p0: t.p0,
+                e1: t.e1,
+                e2: t.e2,
+            })
+            .collect();
         Self { nodes, tris }
     }
 
     fn build_node(
         nodes: &mut Vec<BvhNode>,
-        tris: &mut [BvhTri],
+        tris: &mut [BuildTri],
         start: usize,
         len: usize,
         depth: u32,
@@ -485,17 +787,35 @@ impl Bvh {
         if self.nodes.is_empty() {
             return None;
         }
+        let par = [
+            dir[0].abs() <= 1e-15,
+            dir[1].abs() <= 1e-15,
+            dir[2].abs() <= 1e-15,
+        ];
+        let inv_dir = [
+            if par[0] { 0.0 } else { 1.0 / dir[0] },
+            if par[1] { 0.0 } else { 1.0 / dir[1] },
+            if par[2] { 0.0 } else { 1.0 / dir[2] },
+        ];
+        let neg = [inv_dir[0] < 0.0, inv_dir[1] < 0.0, inv_dir[2] < 0.0];
+        let any_par = par[0] || par[1] || par[2];
+
+        let root = &self.nodes[0];
+        let root_hit = if any_par {
+            aabb_hit_par(root.min, root.max, origin, inv_dir, par, neg, t_min, t_max)
+        } else {
+            aabb_hit_fast(root.min, root.max, origin, inv_dir, neg, t_min, t_max)
+        };
+        root_hit?;
+
         let mut best_t = t_max;
         let mut hit_any = false;
-        let mut stack = [0u32; 64];
-        let mut sp = 1usize;
-        stack[0] = 0;
-        while sp > 0 {
-            sp -= 1;
-            let node = &self.nodes[stack[sp] as usize];
-            if !aabb_hit(node.min, node.max, origin, dir, t_min, best_t) {
-                continue;
-            }
+        let mut stack = [(0u32, 0.0_f64); 64];
+        let mut sp = 0usize;
+        let mut curr = 0u32;
+
+        loop {
+            let node = &self.nodes[curr as usize];
             if node.is_leaf {
                 let start = node.left_or_first as usize;
                 let end = start + node.right_or_count as usize;
@@ -507,47 +827,148 @@ impl Bvh {
                         hit_any = true;
                     }
                 }
-            } else if sp + 2 <= stack.len() {
-                stack[sp] = node.right_or_count;
-                stack[sp + 1] = node.left_or_first;
-                sp += 2;
+            } else {
+                let l_idx = node.left_or_first;
+                let r_idx = node.right_or_count;
+                let l_node = &self.nodes[l_idx as usize];
+                let r_node = &self.nodes[r_idx as usize];
+                let (l_hit, r_hit) = if any_par {
+                    (
+                        aabb_hit_par(
+                            l_node.min, l_node.max, origin, inv_dir, par, neg, t_min, best_t,
+                        ),
+                        aabb_hit_par(
+                            r_node.min, r_node.max, origin, inv_dir, par, neg, t_min, best_t,
+                        ),
+                    )
+                } else {
+                    (
+                        aabb_hit_fast(l_node.min, l_node.max, origin, inv_dir, neg, t_min, best_t),
+                        aabb_hit_fast(r_node.min, r_node.max, origin, inv_dir, neg, t_min, best_t),
+                    )
+                };
+                match (l_hit, r_hit) {
+                    (Some(lt), Some(rt)) => {
+                        if lt <= rt {
+                            if sp < stack.len() {
+                                stack[sp] = (r_idx, rt);
+                                sp += 1;
+                            }
+                            curr = l_idx;
+                            continue;
+                        } else {
+                            if sp < stack.len() {
+                                stack[sp] = (l_idx, lt);
+                                sp += 1;
+                            }
+                            curr = r_idx;
+                            continue;
+                        }
+                    }
+                    (Some(_), None) => {
+                        curr = l_idx;
+                        continue;
+                    }
+                    (None, Some(_)) => {
+                        curr = r_idx;
+                        continue;
+                    }
+                    (None, None) => {}
+                }
+            }
+            loop {
+                if sp == 0 {
+                    return hit_any.then_some(best_t);
+                }
+                sp -= 1;
+                let (next_idx, next_t) = stack[sp];
+                if next_t <= best_t {
+                    curr = next_idx;
+                    break;
+                }
             }
         }
-        hit_any.then_some(best_t)
     }
 }
 
 #[inline]
-fn aabb_hit(
+fn aabb_hit_fast(
     min: [f64; 3],
     max: [f64; 3],
     origin: [f64; 3],
-    dir: [f64; 3],
+    inv_dir: [f64; 3],
+    neg: [bool; 3],
     t_min: f64,
     t_max: f64,
-) -> bool {
+) -> Option<f64> {
+    let mut lo = t_min;
+    let mut hi = t_max;
+
+    let (b0_min, b0_max) = if neg[0] {
+        (max[0], min[0])
+    } else {
+        (min[0], max[0])
+    };
+    lo = lo.max((b0_min - origin[0]) * inv_dir[0]);
+    hi = hi.min((b0_max - origin[0]) * inv_dir[0]);
+    if lo > hi {
+        return None;
+    }
+
+    let (b1_min, b1_max) = if neg[1] {
+        (max[1], min[1])
+    } else {
+        (min[1], max[1])
+    };
+    lo = lo.max((b1_min - origin[1]) * inv_dir[1]);
+    hi = hi.min((b1_max - origin[1]) * inv_dir[1]);
+    if lo > hi {
+        return None;
+    }
+
+    let (b2_min, b2_max) = if neg[2] {
+        (max[2], min[2])
+    } else {
+        (min[2], max[2])
+    };
+    lo = lo.max((b2_min - origin[2]) * inv_dir[2]);
+    hi = hi.min((b2_max - origin[2]) * inv_dir[2]);
+    (lo <= hi).then_some(lo)
+}
+
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn aabb_hit_par(
+    min: [f64; 3],
+    max: [f64; 3],
+    origin: [f64; 3],
+    inv_dir: [f64; 3],
+    par: [bool; 3],
+    neg: [bool; 3],
+    t_min: f64,
+    t_max: f64,
+) -> Option<f64> {
     let mut lo = t_min;
     let mut hi = t_max;
     for k in 0..3 {
-        if dir[k].abs() <= 1e-15 {
+        if par[k] {
             if origin[k] < min[k] || origin[k] > max[k] {
-                return false;
+                return None;
             }
         } else {
-            let inv = 1.0 / dir[k];
-            let mut t0 = (min[k] - origin[k]) * inv;
-            let mut t1 = (max[k] - origin[k]) * inv;
-            if t0 > t1 {
-                std::mem::swap(&mut t0, &mut t1);
-            }
-            lo = lo.max(t0);
-            hi = hi.min(t1);
+            let (b_min, b_max) = if neg[k] {
+                (max[k], min[k])
+            } else {
+                (min[k], max[k])
+            };
+            lo = lo.max((b_min - origin[k]) * inv_dir[k]);
+            hi = hi.min((b_max - origin[k]) * inv_dir[k]);
             if lo > hi {
-                return false;
+                return None;
             }
         }
     }
-    true
+    Some(lo)
 }
 
 #[inline]
@@ -606,7 +1027,7 @@ fn build_mesh_bvh(triangulation: &Triangulation) -> Bvh {
             (p0[1] + p1[1] + p2[1]) / 3.0,
             (p0[2] + p1[2] + p2[2]) / 3.0,
         ];
-        bvh_tris.push(BvhTri {
+        bvh_tris.push(BuildTri {
             p0,
             e1,
             e2,
@@ -635,6 +1056,56 @@ fn cosine_hemisphere_samples(count: u32) -> Vec<[f64; 3]> {
     dirs
 }
 
+enum TriVertexLookup {
+    Flat { min_id: u64, table: Vec<u32> },
+    Map(crate::fast_hash::FastHashMap<VertexId, u32>),
+}
+
+impl TriVertexLookup {
+    fn from_ids(vertex_ids: &[VertexId]) -> Self {
+        let count = vertex_ids.len();
+        if count == 0 {
+            return Self::Flat {
+                min_id: 0,
+                table: Vec::new(),
+            };
+        }
+        let mut min_id = u64::MAX;
+        let mut max_id = 0u64;
+        for &vid in vertex_ids {
+            min_id = min_id.min(vid.0);
+            max_id = max_id.max(vid.0);
+        }
+        let span = max_id - min_id;
+        let limit = (count.max(64) as u64).saturating_mul(4);
+        if span <= limit && (count as u64) < u64::from(u32::MAX) {
+            let mut table = vec![u32::MAX; (span as usize) + 1];
+            for (i, &vid) in vertex_ids.iter().enumerate() {
+                table[(vid.0 - min_id) as usize] = i as u32;
+            }
+            Self::Flat { min_id, table }
+        } else {
+            let mut map = crate::fast_hash::map_with_capacity(count);
+            for (i, &vid) in vertex_ids.iter().enumerate() {
+                map.insert(vid, i as u32);
+            }
+            Self::Map(map)
+        }
+    }
+
+    #[inline]
+    fn get(&self, id: VertexId) -> Option<u32> {
+        match self {
+            Self::Flat { min_id, table } => {
+                let offset = id.0.checked_sub(*min_id)?;
+                let idx = *table.get(offset as usize)?;
+                (idx != u32::MAX).then_some(idx)
+            }
+            Self::Map(map) => map.get(&id).copied(),
+        }
+    }
+}
+
 fn compute_vertex_curvatures(
     mesh: &PolyMesh,
     triangulation: &Triangulation,
@@ -654,37 +1125,41 @@ fn compute_vertex_curvatures(
         }
     }
 
-    let vid_to_idx: BTreeMap<VertexId, usize> = triangulation
-        .vertex_ids
-        .iter()
-        .enumerate()
-        .map(|(i, &vid)| (vid, i))
-        .collect();
-    let mut neighbors = vec![BTreeSet::<usize>::new(); num_verts];
+    let vid_to_idx = TriVertexLookup::from_ids(&triangulation.vertex_ids);
+    let mut directed_edges = Vec::<(u32, u32)>::with_capacity(mesh.edges.len().saturating_mul(2));
     for face in mesh.faces.values() {
         face.for_each_boundary_edge(|[va, vb]| {
-            if let (Some(&ia), Some(&ib)) = (vid_to_idx.get(&va), vid_to_idx.get(&vb))
+            if let (Some(ia), Some(ib)) = (vid_to_idx.get(va), vid_to_idx.get(vb))
                 && ia != ib
             {
-                neighbors[ia].insert(ib);
-                neighbors[ib].insert(ia);
+                directed_edges.push((ia, ib));
+                directed_edges.push((ib, ia));
             }
         })?;
     }
+    directed_edges.sort_unstable();
+    directed_edges.dedup();
 
     let mut curvatures = vec![0.0_f64; num_verts];
-    for vi in 0..num_verts {
+    let mut edge_pos = 0usize;
+    while edge_pos < directed_edges.len() {
+        let vi_u32 = directed_edges[edge_pos].0;
+        let start = edge_pos;
+        while edge_pos < directed_edges.len() && directed_edges[edge_pos].0 == vi_u32 {
+            edge_pos += 1;
+        }
+        let vi = vi_u32 as usize;
         let Some(n_v) = normalize64(v_normals[vi]) else {
             continue;
         };
-        if neighbors[vi].is_empty() {
-            continue;
-        }
         let v_pos = triangulation.mesh.positions[vi].map(f64::from);
         let mut offset_sum = [0.0_f64; 3];
         let mut edge_len_sum = 0.0_f64;
-        for &ni in &neighbors[vi] {
-            let diff = sub64(triangulation.mesh.positions[ni].map(f64::from), v_pos);
+        for &(_, ni_u32) in &directed_edges[start..edge_pos] {
+            let diff = sub64(
+                triangulation.mesh.positions[ni_u32 as usize].map(f64::from),
+                v_pos,
+            );
             offset_sum[0] += diff[0];
             offset_sum[1] += diff[1];
             offset_sum[2] += diff[2];
@@ -718,6 +1193,17 @@ fn mesh_bbox(positions: &[[f32; 3]]) -> ([f64; 3], f64) {
     (center, diag)
 }
 
+#[inline]
+fn scale5(pts: [[f64; 3]; 5], s: f64) -> [[f64; 3]; 5] {
+    [
+        scale64(pts[0], s),
+        scale64(pts[1], s),
+        scale64(pts[2], s),
+        scale64(pts[3], s),
+        scale64(pts[4], s),
+    ]
+}
+
 fn evaluate_preset(
     pos_obj: [f64; 3],
     normal: [f64; 3],
@@ -735,9 +1221,9 @@ fn evaluate_preset(
         MaterialPreset::PaintedMetal => {
             let base = ctx.base_color.unwrap_or([0.20, 0.34, 0.48]);
             let secondary = ctx.secondary_color.unwrap_or([0.76, 0.78, 0.80]);
-            let chip_fbm = fbm3(scale64(p, 1.4), seed, 4);
+            let chip_fbm = fbm3::<4>(scale64(p, 1.4), seed);
             let (vf1, vedge) = voronoi3(scale64(p, 2.2), seed ^ 0x1111_2222);
-            let micro = fbm3(scale64(p, 6.5), seed ^ 0x3333_4444, 3);
+            let micro = fbm3::<3>(scale64(p, 6.5), seed ^ 0x3333_4444);
 
             let flake_edge = 1.0 - smoothstep(0.0, 0.28, vedge);
             let wear_signal = convex * 0.85 + (chip_fbm - 0.35) * 0.55 + flake_edge * 0.25;
@@ -774,12 +1260,8 @@ fn evaluate_preset(
             let base = ctx.base_color.unwrap_or([0.72, 0.75, 0.78]);
             let secondary = ctx.secondary_color.unwrap_or([0.52, 0.56, 0.60]);
             let p_brush = [p[0] * 0.35, p[1] * 6.0, p[2] * 6.0];
-            let streaks = fbm3(p_brush, seed, 4);
-            let fine = fbm3(
-                [p[0] * 0.70, p[1] * 14.0, p[2] * 14.0],
-                seed ^ 0x5555_6666,
-                2,
-            );
+            let streaks = fbm3::<4>(p_brush, seed);
+            let fine = fbm3::<2>([p[0] * 0.70, p[1] * 14.0, p[2] * 14.0], seed ^ 0x5555_6666);
 
             let edge_polish = (smoothstep(0.25, 0.75, convex) * ctx.wear_amount).clamp(0.0, 1.0);
             let cavity = occlusion + concave * 0.40;
@@ -806,8 +1288,8 @@ fn evaluate_preset(
         MaterialPreset::WeatheredStone => {
             let base = ctx.base_color.unwrap_or([0.48, 0.46, 0.42]);
             let secondary = ctx.secondary_color.unwrap_or([0.26, 0.36, 0.22]);
-            let macro_n = fbm3(scale64(p, 0.85), seed, 4);
-            let detail_n = fbm3(scale64(p, 3.2), seed ^ 0x7777_8888, 3);
+            let macro_n = fbm3::<4>(scale64(p, 0.85), seed);
+            let detail_n = fbm3::<3>(scale64(p, 3.2), seed ^ 0x7777_8888);
             let (vf1, vedge) = voronoi3(scale64(p, 1.6), seed ^ 0x2222_9999);
 
             let crack_mask = 1.0 - smoothstep(0.02, 0.14, vedge);
@@ -846,11 +1328,11 @@ fn evaluate_preset(
         MaterialPreset::WoodGrain => {
             let base = ctx.base_color.unwrap_or([0.52, 0.34, 0.18]);
             let secondary = ctx.secondary_color.unwrap_or([0.28, 0.16, 0.08]);
-            let warp = (fbm3(scale64(p, 1.1), seed, 3) - 0.5) * 0.85;
+            let warp = (fbm3::<3>(scale64(p, 1.1), seed) - 0.5) * 0.85;
             let radial = p[0].hypot(p[1]) + warp;
             let ring_wave = (radial * 18.0).sin() * 0.5 + 0.5;
             let rings = smoothstep(0.15, 0.88, ring_wave);
-            let fiber = fbm3([p[0] * 8.0, p[1] * 8.0, p[2] * 0.65], seed ^ 0x4444_AAAA, 3);
+            let fiber = fbm3::<3>([p[0] * 8.0, p[1] * 8.0, p[2] * 0.65], seed ^ 0x4444_AAAA);
 
             let edge_wear = (smoothstep(0.25, 0.75, convex) * ctx.wear_amount).clamp(0.0, 1.0);
             let cavity = occlusion + concave * 0.40;
@@ -884,8 +1366,8 @@ fn evaluate_preset(
         MaterialPreset::Concrete => {
             let base = ctx.base_color.unwrap_or([0.58, 0.57, 0.54]);
             let secondary = ctx.secondary_color.unwrap_or([0.38, 0.37, 0.35]);
-            let blotch = fbm3(scale64(p, 0.75), seed, 4);
-            let speckle = fbm3(scale64(p, 11.0), seed ^ 0x9999_1111, 3);
+            let blotch = fbm3::<4>(scale64(p, 0.75), seed);
+            let speckle = fbm3::<3>(scale64(p, 11.0), seed ^ 0x9999_1111);
             let (vf1, _vedge) = voronoi3(scale64(p, 4.5), seed ^ 0xBBBB_3333);
 
             let pore = 1.0 - smoothstep(0.0, 0.22, vf1);
@@ -939,7 +1421,7 @@ fn evaluate_preset(
                 gp[2].floor() as i32,
                 seed ^ 0xC0DE_1234,
             );
-            let micro = fbm3(scale64(p, 5.0), seed, 3);
+            let micro = fbm3::<3>(scale64(p, 5.0), seed);
 
             let edge_signal =
                 convex * 0.90 + (bevel - seam).max(0.0) * 0.35 + (micro - 0.40) * 0.35;
@@ -982,6 +1464,358 @@ fn evaluate_preset(
     apply_top_coat(base_sample, p, normal, ao, curv, ctx)
 }
 
+/// Evaluate the center PBR sample plus the 4 finite-difference neighbor heights in one batched
+/// pass, sharing noise lattice hashes and Voronoi cells across the 5 nearby sample points while
+/// skipping non-height shading channels for the 4 neighbors.
+fn evaluate_preset_with_fd_heights(
+    pos_objs: [[f64; 3]; 5],
+    normal: [f64; 3],
+    ao: f64,
+    curv: f64,
+    ctx: &EvalContext,
+) -> (PbrSample, [f64; 4]) {
+    let p = scale5(pos_objs, ctx.scale);
+    let seed = ctx.seed;
+    let convex = curv.clamp(0.0, 1.0);
+    let concave = (-curv).clamp(0.0, 1.0);
+    let occlusion = (1.0 - ao).clamp(0.0, 1.0);
+
+    let (base_sample, fd_heights) = match ctx.preset {
+        MaterialPreset::PaintedMetal => {
+            let base = ctx.base_color.unwrap_or([0.20, 0.34, 0.48]);
+            let secondary = ctx.secondary_color.unwrap_or([0.76, 0.78, 0.80]);
+            let chip_fbm = fbm3_5::<4>(&scale5(p, 1.4), seed);
+            let vor = voronoi3_5(&scale5(p, 2.2), seed ^ 0x1111_2222, true);
+            let micro = fbm3_5::<3>(&scale5(p, 6.5), seed ^ 0x3333_4444);
+
+            let cavity = occlusion + concave * 0.45;
+            let cavity_s = smoothstep(0.10, 0.65, cavity);
+
+            let flake_edge0 = 1.0 - smoothstep(0.0, 0.28, vor[0].1);
+            let wear_signal0 = convex * 0.85 + (chip_fbm[0] - 0.35) * 0.55 + flake_edge0 * 0.25;
+            let wear_mask0 =
+                (smoothstep(0.42, 0.72, wear_signal0) * ctx.wear_amount).clamp(0.0, 1.0);
+            let grime0 =
+                (cavity_s * (0.65 + 0.35 * chip_fbm[0]) * ctx.grime_amount).clamp(0.0, 1.0);
+
+            let paint_col = scale_rgb(base, 0.92 + 0.16 * micro[0]);
+            let metal_col = scale_rgb(secondary, 0.94 + 0.12 * vor[0].0.min(1.0));
+            let albedo = lerp_rgb(
+                lerp_rgb(paint_col, metal_col, wear_mask0),
+                [0.08, 0.07, 0.06],
+                grime0 * 0.75,
+            );
+            let metallic = (lerp(0.15, 0.92, wear_mask0) * (1.0 - grime0 * 0.65)).clamp(0.0, 1.0);
+            let roughness = (lerp(0.38, 0.22, wear_mask0)
+                + (micro[0] - 0.5) * 0.06
+                + grime0 * 0.42
+                + ctx.roughness_bias)
+                .clamp(0.04, 1.0);
+            let height0 = (1.0 - wear_mask0) * 0.35
+                + (micro[0] - 0.5) * 0.08 * (1.0 - wear_mask0 * 0.5)
+                - grime0 * 0.04;
+
+            let heights = std::array::from_fn(|k| {
+                let i = k + 1;
+                let flake_edge = 1.0 - smoothstep(0.0, 0.28, vor[i].1);
+                let wear_signal = convex * 0.85 + (chip_fbm[i] - 0.35) * 0.55 + flake_edge * 0.25;
+                let wear_mask =
+                    (smoothstep(0.42, 0.72, wear_signal) * ctx.wear_amount).clamp(0.0, 1.0);
+                let grime =
+                    (cavity_s * (0.65 + 0.35 * chip_fbm[i]) * ctx.grime_amount).clamp(0.0, 1.0);
+                (1.0 - wear_mask) * 0.35 + (micro[i] - 0.5) * 0.08 * (1.0 - wear_mask * 0.5)
+                    - grime * 0.04
+            });
+            (
+                PbrSample {
+                    albedo,
+                    roughness,
+                    metallic,
+                    height: height0,
+                },
+                heights,
+            )
+        }
+        MaterialPreset::BrushedMetal => {
+            let base = ctx.base_color.unwrap_or([0.72, 0.75, 0.78]);
+            let secondary = ctx.secondary_color.unwrap_or([0.52, 0.56, 0.60]);
+            let p_brush = std::array::from_fn(|i| [p[i][0] * 0.35, p[i][1] * 6.0, p[i][2] * 6.0]);
+            let streaks = fbm3_5::<4>(&p_brush, seed);
+            let p_fine = std::array::from_fn(|i| [p[i][0] * 0.70, p[i][1] * 14.0, p[i][2] * 14.0]);
+            let fine = fbm3_5::<2>(&p_fine, seed ^ 0x5555_6666);
+
+            let edge_polish = (smoothstep(0.25, 0.75, convex) * ctx.wear_amount).clamp(0.0, 1.0);
+            let cavity = occlusion + concave * 0.40;
+            let grime = (smoothstep(0.12, 0.70, cavity) * ctx.grime_amount).clamp(0.0, 1.0);
+
+            let mut albedo = lerp_rgb(secondary, base, (0.35 + 0.65 * streaks[0]).clamp(0.0, 1.0));
+            albedo = lerp_rgb(albedo, [0.90, 0.92, 0.95], edge_polish * 0.25);
+            albedo = lerp_rgb(albedo, [0.12, 0.12, 0.11], grime * 0.65);
+
+            let metallic = (lerp(0.90, 0.96, streaks[0]) - grime * 0.12).clamp(0.0, 1.0);
+            let roughness = (lerp(0.20, 0.38, 1.0 - streaks[0]) + (fine[0] - 0.5) * 0.06
+                - edge_polish * 0.06
+                + grime * 0.35
+                + ctx.roughness_bias)
+                .clamp(0.04, 1.0);
+            let height0 = streaks[0] * 0.18 + fine[0] * 0.08;
+            let heights = std::array::from_fn(|i| streaks[i + 1] * 0.18 + fine[i + 1] * 0.08);
+            (
+                PbrSample {
+                    albedo,
+                    roughness,
+                    metallic,
+                    height: height0,
+                },
+                heights,
+            )
+        }
+        MaterialPreset::WeatheredStone => {
+            let base = ctx.base_color.unwrap_or([0.48, 0.46, 0.42]);
+            let secondary = ctx.secondary_color.unwrap_or([0.26, 0.36, 0.22]);
+            let macro_n = fbm3_5::<4>(&scale5(p, 0.85), seed);
+            let detail_n = fbm3_5::<3>(&scale5(p, 3.2), seed ^ 0x7777_8888);
+            let vor = voronoi3_5(&scale5(p, 1.6), seed ^ 0x2222_9999, true);
+
+            let crack_mask0 = 1.0 - smoothstep(0.02, 0.14, vor[0].1);
+            let edge_wear = (smoothstep(0.20, 0.70, convex) * ctx.wear_amount).clamp(0.0, 1.0);
+            let cavity = occlusion * 0.80 + concave * 0.50 + crack_mask0 * 0.35;
+            let moss_mask = (smoothstep(0.18, 0.68, cavity + (macro_n[0] - 0.45) * 0.45)
+                * ctx.grime_amount)
+                .clamp(0.0, 1.0);
+
+            let mut stone_col = scale_rgb(base, 0.78 + 0.32 * macro_n[0] + 0.14 * detail_n[0]);
+            stone_col = lerp_rgb(stone_col, scale_rgb(base, 1.32), edge_wear * 0.55);
+            stone_col = scale_rgb(stone_col, 1.0 - crack_mask0 * 0.45);
+            let albedo = lerp_rgb(
+                stone_col,
+                scale_rgb(secondary, 0.85 + 0.30 * detail_n[0]),
+                moss_mask * 0.82,
+            );
+
+            let metallic = 0.0;
+            let roughness = (lerp(
+                0.78,
+                0.96,
+                (0.50 * detail_n[0] + 0.30 * crack_mask0 + 0.20 * moss_mask).clamp(0.0, 1.0),
+            ) - edge_wear * 0.05
+                + ctx.roughness_bias)
+                .clamp(0.04, 1.0);
+            let height0 = macro_n[0] * 0.45 + detail_n[0] * 0.22 + (1.0 - vor[0].0.min(1.0)) * 0.12
+                - crack_mask0 * 0.35;
+
+            let heights = std::array::from_fn(|k| {
+                let i = k + 1;
+                let crack_mask = 1.0 - smoothstep(0.02, 0.14, vor[i].1);
+                macro_n[i] * 0.45 + detail_n[i] * 0.22 + (1.0 - vor[i].0.min(1.0)) * 0.12
+                    - crack_mask * 0.35
+            });
+            (
+                PbrSample {
+                    albedo,
+                    roughness,
+                    metallic,
+                    height: height0,
+                },
+                heights,
+            )
+        }
+        MaterialPreset::WoodGrain => {
+            let base = ctx.base_color.unwrap_or([0.52, 0.34, 0.18]);
+            let secondary = ctx.secondary_color.unwrap_or([0.28, 0.16, 0.08]);
+            let warp_fbm = fbm3_5::<3>(&scale5(p, 1.1), seed);
+            let p_fiber = std::array::from_fn(|i| [p[i][0] * 8.0, p[i][1] * 8.0, p[i][2] * 0.65]);
+            let fiber = fbm3_5::<3>(&p_fiber, seed ^ 0x4444_AAAA);
+
+            let warp0 = (warp_fbm[0] - 0.5) * 0.85;
+            let radial0 = p[0][0].hypot(p[0][1]) + warp0;
+            let ring_wave0 = (radial0 * 18.0).sin() * 0.5 + 0.5;
+            let rings0 = smoothstep(0.15, 0.88, ring_wave0);
+
+            let edge_wear = (smoothstep(0.25, 0.75, convex) * ctx.wear_amount).clamp(0.0, 1.0);
+            let cavity = occlusion + concave * 0.40;
+            let grime = (smoothstep(0.15, 0.70, cavity) * ctx.grime_amount).clamp(0.0, 1.0);
+
+            let mut wood = lerp_rgb(
+                secondary,
+                base,
+                (rings0 * 0.72 + fiber[0] * 0.28).clamp(0.0, 1.0),
+            );
+            wood = lerp_rgb(wood, scale_rgb(base, 1.20), edge_wear * 0.30);
+            let albedo = lerp_rgb(wood, [0.10, 0.07, 0.05], grime * 0.65);
+
+            let metallic = 0.0;
+            let roughness = (lerp(
+                0.52,
+                0.78,
+                (1.0 - rings0 * 0.55 + (fiber[0] - 0.5) * 0.30).clamp(0.0, 1.0),
+            ) - edge_wear * 0.08
+                + grime * 0.20
+                + ctx.roughness_bias)
+                .clamp(0.04, 1.0);
+            let height0 = rings0 * 0.22 + fiber[0] * 0.14;
+
+            let heights = std::array::from_fn(|k| {
+                let i = k + 1;
+                let warp = (warp_fbm[i] - 0.5) * 0.85;
+                let radial = p[i][0].hypot(p[i][1]) + warp;
+                let ring_wave = (radial * 18.0).sin() * 0.5 + 0.5;
+                let rings = smoothstep(0.15, 0.88, ring_wave);
+                rings * 0.22 + fiber[i] * 0.14
+            });
+            (
+                PbrSample {
+                    albedo,
+                    roughness,
+                    metallic,
+                    height: height0,
+                },
+                heights,
+            )
+        }
+        MaterialPreset::Concrete => {
+            let base = ctx.base_color.unwrap_or([0.58, 0.57, 0.54]);
+            let secondary = ctx.secondary_color.unwrap_or([0.38, 0.37, 0.35]);
+            let blotch = fbm3_5::<4>(&scale5(p, 0.75), seed);
+            let speckle = fbm3_5::<3>(&scale5(p, 11.0), seed ^ 0x9999_1111);
+            let vor = voronoi3_5(&scale5(p, 4.5), seed ^ 0xBBBB_3333, false);
+
+            let pore0 = 1.0 - smoothstep(0.0, 0.22, vor[0].0);
+            let edge_wear = (smoothstep(0.25, 0.75, convex) * ctx.wear_amount).clamp(0.0, 1.0);
+            let cavity = occlusion + concave * 0.45;
+            let grime = (smoothstep(0.12, 0.68, cavity + (1.0 - blotch[0]) * 0.25)
+                * ctx.grime_amount)
+                .clamp(0.0, 1.0);
+
+            let mut col = lerp_rgb(
+                secondary,
+                base,
+                (0.30 + 0.55 * blotch[0] + 0.25 * (speckle[0] - 0.5)).clamp(0.0, 1.0),
+            );
+            col = lerp_rgb(col, scale_rgb(base, 1.18), edge_wear * 0.40);
+            col = scale_rgb(col, 1.0 - pore0 * 0.35);
+            let albedo = lerp_rgb(col, [0.16, 0.16, 0.15], grime * 0.55);
+
+            let metallic = 0.0;
+            let roughness = (lerp(
+                0.80,
+                0.98,
+                (0.45 * speckle[0] + 0.35 * pore0 + 0.20 * grime).clamp(0.0, 1.0),
+            ) + ctx.roughness_bias)
+                .clamp(0.04, 1.0);
+            let height0 = blotch[0] * 0.18 + speckle[0] * 0.14 - pore0 * 0.32;
+
+            let heights = std::array::from_fn(|k| {
+                let i = k + 1;
+                let pore = 1.0 - smoothstep(0.0, 0.22, vor[i].0);
+                blotch[i] * 0.18 + speckle[i] * 0.14 - pore * 0.32
+            });
+            (
+                PbrSample {
+                    albedo,
+                    roughness,
+                    metallic,
+                    height: height0,
+                },
+                heights,
+            )
+        }
+        MaterialPreset::ScifiPanel => {
+            let base = ctx.base_color.unwrap_or([0.24, 0.28, 0.33]);
+            let secondary = ctx.secondary_color.unwrap_or([0.70, 0.74, 0.78]);
+            let axis_vis = [
+                1.0 - smoothstep(0.68, 0.94, normal[0].abs()),
+                1.0 - smoothstep(0.68, 0.94, normal[1].abs()),
+                1.0 - smoothstep(0.68, 0.94, normal[2].abs()),
+            ];
+            let micro = fbm3_5::<3>(&scale5(p, 5.0), seed);
+
+            let gp0 = [
+                p[0][0] * 1.25 + 0.37,
+                p[0][1] * 1.25 + 0.37,
+                p[0][2] * 1.25 + 0.37,
+            ];
+            let mut seam0 = 0.0_f64;
+            let mut bevel0 = 0.0_f64;
+            for k in 0..3 {
+                let f = gp0[k].rem_euclid(1.0);
+                let d = f.min(1.0 - f);
+                let s = (1.0 - smoothstep(0.018, 0.042, d)) * axis_vis[k];
+                let b = (1.0 - smoothstep(0.042, 0.085, d)) * axis_vis[k];
+                seam0 = seam0.max(s);
+                bevel0 = bevel0.max(b);
+            }
+            let panel_val = hash3_f64(
+                gp0[0].floor() as i32,
+                gp0[1].floor() as i32,
+                gp0[2].floor() as i32,
+                seed ^ 0xC0DE_1234,
+            );
+
+            let edge_signal =
+                convex * 0.90 + (bevel0 - seam0).max(0.0) * 0.35 + (micro[0] - 0.40) * 0.35;
+            let wear_mask = (smoothstep(0.32, 0.68, edge_signal) * ctx.wear_amount).clamp(0.0, 1.0);
+            let cavity = occlusion + concave * 0.40 + seam0 * 0.70;
+            let grime = (smoothstep(0.12, 0.72, cavity) * ctx.grime_amount).clamp(0.0, 1.0);
+
+            let panel_col = scale_rgb(base, 0.92 + 0.16 * panel_val + 0.08 * (micro[0] - 0.5));
+            let mut col = lerp_rgb(panel_col, secondary, wear_mask);
+            col = scale_rgb(col, 1.0 - seam0 * 0.62);
+            let albedo = lerp_rgb(col, [0.06, 0.07, 0.08], grime * 0.60);
+
+            let metallic = (lerp(
+                0.72,
+                0.92,
+                (wear_mask * 0.65 + (1.0 - seam0) * 0.35).clamp(0.0, 1.0),
+            ) * (1.0 - grime * 0.25))
+                .clamp(0.0, 1.0);
+            let roughness = (lerp(
+                0.26,
+                0.52,
+                ((1.0 - wear_mask) * 0.55 + seam0 * 0.35 + (micro[0] - 0.5) * 0.15).clamp(0.0, 1.0),
+            ) + grime * 0.22
+                + ctx.roughness_bias)
+                .clamp(0.04, 1.0);
+            let height0 = (1.0 - bevel0 * 0.25 - seam0 * 0.55) * 0.50 + (micro[0] - 0.5) * 0.05;
+
+            let heights = std::array::from_fn(|idx| {
+                let i = idx + 1;
+                let gp = [
+                    p[i][0] * 1.25 + 0.37,
+                    p[i][1] * 1.25 + 0.37,
+                    p[i][2] * 1.25 + 0.37,
+                ];
+                let mut seam = 0.0_f64;
+                let mut bevel = 0.0_f64;
+                for k in 0..3 {
+                    let f = gp[k].rem_euclid(1.0);
+                    let d = f.min(1.0 - f);
+                    let s = (1.0 - smoothstep(0.018, 0.042, d)) * axis_vis[k];
+                    let b = (1.0 - smoothstep(0.042, 0.085, d)) * axis_vis[k];
+                    seam = seam.max(s);
+                    bevel = bevel.max(b);
+                }
+                (1.0 - bevel * 0.25 - seam * 0.55) * 0.50 + (micro[i] - 0.5) * 0.05
+            });
+            (
+                PbrSample {
+                    albedo,
+                    roughness,
+                    metallic,
+                    height: height0,
+                },
+                heights,
+            )
+        }
+    };
+
+    if ctx.top_coat.is_none() || ctx.top_coat_amount <= 0.0 {
+        return (base_sample, fd_heights);
+    }
+
+    apply_top_coat_5(base_sample, fd_heights, p, normal, ao, curv, ctx)
+}
+
 fn apply_top_coat(
     base: PbrSample,
     p: [f64; 3],
@@ -1002,14 +1836,20 @@ fn apply_top_coat(
 
     let (mask, coat_albedo, coat_roughness, coat_metallic, height_delta) = match coat {
         TopCoatKind::Snow => {
-            let fbm = fbm3(scale64(p, 1.35), seed.wrapping_add(37), 4);
-            let micro = fbm3(scale64(p, 6.0), seed.wrapping_add(53), 3);
+            if n[2] + 0.125 < threshold - 0.12 - 1e-9 {
+                return base;
+            }
+            let fbm = fbm3::<4>(scale64(p, 1.35), seed.wrapping_add(37));
             let mask = (smoothstep(
                 threshold - 0.12,
                 threshold + 0.18,
                 n[2] + (fbm - 0.5) * 0.25,
             ) * amount)
                 .clamp(0.0, 1.0);
+            if mask == 0.0 {
+                return base;
+            }
+            let micro = fbm3::<3>(scale64(p, 6.0), seed.wrapping_add(53));
             (
                 mask,
                 [0.92, 0.95, 0.98],
@@ -1019,14 +1859,21 @@ fn apply_top_coat(
             )
         }
         TopCoatKind::Moss => {
-            let fbm = fbm3(scale64(p, 1.35), seed.wrapping_add(37), 4);
-            let micro = fbm3(scale64(p, 6.0), seed.wrapping_add(53), 3);
+            let n_ao = n[2] + (1.0 - ao) * 0.35;
+            if n_ao + 0.175 < threshold - 0.18 - 1e-9 {
+                return base;
+            }
+            let fbm = fbm3::<4>(scale64(p, 1.35), seed.wrapping_add(37));
             let mask = (smoothstep(
                 threshold - 0.18,
                 threshold + 0.22,
-                n[2] + (1.0 - ao) * 0.35 + (fbm - 0.5) * 0.35,
+                n_ao + (fbm - 0.5) * 0.35,
             ) * amount)
                 .clamp(0.0, 1.0);
+            if mask == 0.0 {
+                return base;
+            }
+            let micro = fbm3::<3>(scale64(p, 6.0), seed.wrapping_add(53));
             (
                 mask,
                 [
@@ -1040,13 +1887,17 @@ fn apply_top_coat(
             )
         }
         TopCoatKind::Dust => {
-            let fbm = fbm3(scale64(p, 1.35), seed.wrapping_add(37), 4);
-            let mask = (smoothstep(
-                threshold - 0.2,
-                threshold + 0.25,
-                n[2] * 0.8 + (1.0 - ao) * 0.35 + (fbm - 0.5) * 0.2,
-            ) * amount)
+            let n_ao = n[2] * 0.8 + (1.0 - ao) * 0.35;
+            if n_ao + 0.1 < threshold - 0.2 - 1e-9 {
+                return base;
+            }
+            let fbm = fbm3::<4>(scale64(p, 1.35), seed.wrapping_add(37));
+            let mask = (smoothstep(threshold - 0.2, threshold + 0.25, n_ao + (fbm - 0.5) * 0.2)
+                * amount)
                 .clamp(0.0, 1.0);
+            if mask == 0.0 {
+                return base;
+            }
             (
                 mask,
                 [0.66, 0.61, 0.53],
@@ -1056,15 +1907,19 @@ fn apply_top_coat(
             )
         }
         TopCoatKind::RustStreaks => {
-            let fbm = fbm3(
-                [p[0] * 3.5, p[1] * 3.5, p[2] * 0.55],
-                seed.wrapping_add(71),
-                4,
-            );
             let side_upper_bias = 1.0 - (-n[2]).max(0.0) * 0.5;
-            let signal = (fbm + curv.max(0.0) * 0.45 + (1.0 - ao) * 0.45) * side_upper_bias;
+            let curv_term = curv.max(0.0) * 0.45;
+            let ao_term = (1.0 - ao) * 0.45;
+            if ((1.0 + curv_term) + ao_term) * side_upper_bias < threshold - 0.15 - 1e-9 {
+                return base;
+            }
+            let fbm = fbm3::<4>([p[0] * 3.5, p[1] * 3.5, p[2] * 0.55], seed.wrapping_add(71));
+            let signal = (fbm + curv_term + ao_term) * side_upper_bias;
             let mask =
                 (smoothstep(threshold - 0.15, threshold + 0.25, signal) * amount).clamp(0.0, 1.0);
+            if mask == 0.0 {
+                return base;
+            }
             (
                 mask,
                 [
@@ -1087,80 +1942,314 @@ fn apply_top_coat(
     }
 }
 
+fn apply_top_coat_5(
+    base: PbrSample,
+    mut fd_heights: [f64; 4],
+    p: [[f64; 3]; 5],
+    n: [f64; 3],
+    ao: f64,
+    curv: f64,
+    ctx: &EvalContext,
+) -> (PbrSample, [f64; 4]) {
+    let Some(coat) = ctx.top_coat else {
+        return (base, fd_heights);
+    };
+    let amount = ctx.top_coat_amount;
+    if amount <= 0.0 {
+        return (base, fd_heights);
+    }
+    let threshold = ctx.top_coat_threshold;
+    let seed = ctx.seed;
+
+    let (mask0, coat_albedo, coat_roughness, coat_metallic, height_delta0) = match coat {
+        TopCoatKind::Snow => {
+            if n[2] + 0.125 < threshold - 0.12 - 1e-9 {
+                return (base, fd_heights);
+            }
+            let fbm = fbm3_5::<4>(&scale5(p, 1.35), seed.wrapping_add(37));
+            let masks = std::array::from_fn::<f64, 5, _>(|i| {
+                (smoothstep(
+                    threshold - 0.12,
+                    threshold + 0.18,
+                    n[2] + (fbm[i] - 0.5) * 0.25,
+                ) * amount)
+                    .clamp(0.0, 1.0)
+            });
+            if masks.iter().all(|&m| m == 0.0) {
+                return (base, fd_heights);
+            }
+            let micro = fbm3_5::<3>(&scale5(p, 6.0), seed.wrapping_add(53));
+            for (h, (&m, &mi)) in fd_heights
+                .iter_mut()
+                .zip(masks[1..].iter().zip(&micro[1..]))
+            {
+                if m > 0.0 {
+                    *h += (0.18 + 0.08 * (mi - 0.5)) * m;
+                }
+            }
+            if masks[0] == 0.0 {
+                return (base, fd_heights);
+            }
+            (
+                masks[0],
+                [0.92, 0.95, 0.98],
+                0.66 + 0.12 * micro[0],
+                0.0,
+                (0.18 + 0.08 * (micro[0] - 0.5)) * masks[0],
+            )
+        }
+        TopCoatKind::Moss => {
+            let n_ao = n[2] + (1.0 - ao) * 0.35;
+            if n_ao + 0.175 < threshold - 0.18 - 1e-9 {
+                return (base, fd_heights);
+            }
+            let fbm = fbm3_5::<4>(&scale5(p, 1.35), seed.wrapping_add(37));
+            let masks = std::array::from_fn::<f64, 5, _>(|i| {
+                (smoothstep(
+                    threshold - 0.18,
+                    threshold + 0.22,
+                    n_ao + (fbm[i] - 0.5) * 0.35,
+                ) * amount)
+                    .clamp(0.0, 1.0)
+            });
+            if masks.iter().all(|&m| m == 0.0) {
+                return (base, fd_heights);
+            }
+            let micro = fbm3_5::<3>(&scale5(p, 6.0), seed.wrapping_add(53));
+            for (h, (&m, &mi)) in fd_heights
+                .iter_mut()
+                .zip(masks[1..].iter().zip(&micro[1..]))
+            {
+                if m > 0.0 {
+                    *h += (0.10 + 0.06 * (mi - 0.5)) * m;
+                }
+            }
+            if masks[0] == 0.0 {
+                return (base, fd_heights);
+            }
+            (
+                masks[0],
+                [
+                    (0.15 + 0.10 * fbm[0]).clamp(0.0, 1.0),
+                    (0.33 + 0.10 * micro[0]).clamp(0.0, 1.0),
+                    0.12,
+                ],
+                0.86 + 0.08 * micro[0],
+                0.0,
+                (0.10 + 0.06 * (micro[0] - 0.5)) * masks[0],
+            )
+        }
+        TopCoatKind::Dust => {
+            let n_ao = n[2] * 0.8 + (1.0 - ao) * 0.35;
+            if n_ao + 0.1 < threshold - 0.2 - 1e-9 {
+                return (base, fd_heights);
+            }
+            let fbm = fbm3_5::<4>(&scale5(p, 1.35), seed.wrapping_add(37));
+            let masks = std::array::from_fn::<f64, 5, _>(|i| {
+                (smoothstep(
+                    threshold - 0.2,
+                    threshold + 0.25,
+                    n_ao + (fbm[i] - 0.5) * 0.2,
+                ) * amount)
+                    .clamp(0.0, 1.0)
+            });
+            for (h, (&m, &f)) in fd_heights.iter_mut().zip(masks[1..].iter().zip(&fbm[1..])) {
+                if m > 0.0 {
+                    *h += (0.04 + 0.03 * (f - 0.5)) * m;
+                }
+            }
+            if masks[0] == 0.0 {
+                return (base, fd_heights);
+            }
+            (
+                masks[0],
+                [0.66, 0.61, 0.53],
+                0.90,
+                0.0,
+                (0.04 + 0.03 * (fbm[0] - 0.5)) * masks[0],
+            )
+        }
+        TopCoatKind::RustStreaks => {
+            let side_upper_bias = 1.0 - (-n[2]).max(0.0) * 0.5;
+            let curv_term = curv.max(0.0) * 0.45;
+            let ao_term = (1.0 - ao) * 0.45;
+            if ((1.0 + curv_term) + ao_term) * side_upper_bias < threshold - 0.15 - 1e-9 {
+                return (base, fd_heights);
+            }
+            let p_rust = std::array::from_fn(|i| [p[i][0] * 3.5, p[i][1] * 3.5, p[i][2] * 0.55]);
+            let fbm = fbm3_5::<4>(&p_rust, seed.wrapping_add(71));
+            let masks = std::array::from_fn::<f64, 5, _>(|i| {
+                let signal = (fbm[i] + curv_term + ao_term) * side_upper_bias;
+                (smoothstep(threshold - 0.15, threshold + 0.25, signal) * amount).clamp(0.0, 1.0)
+            });
+            for (h, &m) in fd_heights.iter_mut().zip(&masks[1..]) {
+                if m > 0.0 {
+                    *h += -0.05 * m;
+                }
+            }
+            if masks[0] == 0.0 {
+                return (base, fd_heights);
+            }
+            (
+                masks[0],
+                [
+                    (0.42 + 0.14 * fbm[0]).clamp(0.0, 1.0),
+                    (0.17 + 0.09 * fbm[0]).clamp(0.0, 1.0),
+                    0.07,
+                ],
+                0.84,
+                0.08,
+                -0.05 * masks[0],
+            )
+        }
+    };
+
+    (
+        PbrSample {
+            albedo: lerp_rgb(base.albedo, coat_albedo, mask0),
+            roughness: lerp(base.roughness, coat_roughness, mask0).clamp(0.04, 1.0),
+            metallic: lerp(base.metallic, coat_metallic, mask0).clamp(0.0, 1.0),
+            height: base.height + height_delta0,
+        },
+        fd_heights,
+    )
+}
+
+#[inline]
+fn average_four_neighbors(
+    res: usize,
+    x: usize,
+    y: usize,
+    filled: &[bool],
+    buffers: &[&mut [u8]; 4],
+) -> Option<[[u8; 3]; 4]> {
+    let y_lo = y.saturating_sub(1);
+    let y_hi = (y + 1).min(res - 1);
+    let x_lo = x.saturating_sub(1);
+    let x_hi = (x + 1).min(res - 1);
+    let mut count = 0u32;
+    let mut acc = [[0u32; 3]; 4];
+
+    for ny in y_lo..=y_hi {
+        let row = ny * res;
+        for nx in x_lo..=x_hi {
+            if nx == x && ny == y {
+                continue;
+            }
+            let nidx = row + nx;
+            if !filled[nidx] {
+                continue;
+            }
+            count += 1;
+            let off = nidx * 3;
+            for (b_acc, buf) in acc.iter_mut().zip(buffers.iter()) {
+                b_acc[0] += u32::from(buf[off]);
+                b_acc[1] += u32::from(buf[off + 1]);
+                b_acc[2] += u32::from(buf[off + 2]);
+            }
+        }
+    }
+    if count == 0 {
+        return None;
+    }
+    let half = count / 2;
+    Some(std::array::from_fn(|i| {
+        [
+            ((acc[i][0] + half) / count) as u8,
+            ((acc[i][1] + half) / count) as u8,
+            ((acc[i][2] + half) / count) as u8,
+        ]
+    }))
+}
+
 fn dilate_four_maps(res: usize, passes: u32, filled: &mut [bool], mut buffers: [&mut [u8]; 4]) {
-    if passes == 0 {
+    if passes == 0 || res == 0 {
         return;
     }
     let total = res * res;
-    let mut next_filled = vec![false; total];
-    let mut next_bufs: [Vec<u8>; 4] = std::array::from_fn(|i| buffers[i].to_vec());
+    let mut updates: Vec<(usize, [[u8; 3]; 4])> = Vec::with_capacity(res.saturating_mul(16));
 
-    for _ in 0..passes {
-        next_filled.copy_from_slice(filled);
-        for (next_buf, buf) in next_bufs.iter_mut().zip(&buffers) {
-            next_buf.copy_from_slice(buf);
+    // Pass 0: single sequential scan over unfilled pixels touching the UV seam boundary.
+    for y in 0..res {
+        let row = y * res;
+        for x in 0..res {
+            let idx = row + x;
+            if filled[idx] {
+                continue;
+            }
+            if let Some(vals) = average_four_neighbors(res, x, y, filled, &buffers) {
+                updates.push((idx, vals));
+            }
         }
+    }
+    if updates.is_empty() {
+        return;
+    }
+    for &(idx, vals) in &updates {
+        filled[idx] = true;
+        let off = idx * 3;
+        for (buf, px) in buffers.iter_mut().zip(vals) {
+            buf[off] = px[0];
+            buf[off + 1] = px[1];
+            buf[off + 2] = px[2];
+        }
+    }
+    if passes == 1 {
+        return;
+    }
 
-        let mut any_changed = false;
-        for y in 0..res {
+    // Subsequent passes: expand strictly along the newly filled frontier ring (bit-exact).
+    let mut queued = vec![false; total];
+    let mut candidates = Vec::<usize>::with_capacity(updates.len().saturating_mul(2));
+    for _ in 1..passes {
+        candidates.clear();
+        for &(idx, _) in &updates {
+            let y = idx / res;
+            let x = idx - y * res;
             let y_lo = y.saturating_sub(1);
             let y_hi = (y + 1).min(res - 1);
-            for x in 0..res {
-                let idx = y * res + x;
-                if filled[idx] {
-                    continue;
-                }
-                let x_lo = x.saturating_sub(1);
-                let x_hi = (x + 1).min(res - 1);
-                let mut count = 0u32;
-                let mut acc = [[0u32; 3]; 4];
-
-                for ny in y_lo..=y_hi {
-                    let row = ny * res;
-                    for nx in x_lo..=x_hi {
-                        if nx == x && ny == y {
-                            continue;
-                        }
-                        let nidx = row + nx;
-                        if !filled[nidx] {
-                            continue;
-                        }
-                        count += 1;
-                        let off = nidx * 3;
-                        for (b_acc, buf) in acc.iter_mut().zip(&buffers) {
-                            b_acc[0] += u32::from(buf[off]);
-                            b_acc[1] += u32::from(buf[off + 1]);
-                            b_acc[2] += u32::from(buf[off + 2]);
-                        }
+            let x_lo = x.saturating_sub(1);
+            let x_hi = (x + 1).min(res - 1);
+            for ny in y_lo..=y_hi {
+                let row = ny * res;
+                for nx in x_lo..=x_hi {
+                    let nidx = row + nx;
+                    if !filled[nidx] && !queued[nidx] {
+                        queued[nidx] = true;
+                        candidates.push(nidx);
                     }
-                }
-                if count == 0 {
-                    continue;
-                }
-                any_changed = true;
-                next_filled[idx] = true;
-                let off = idx * 3;
-                let half = count / 2;
-                for (b_acc, next_buf) in acc.iter().zip(&mut next_bufs) {
-                    next_buf[off] = ((b_acc[0] + half) / count) as u8;
-                    next_buf[off + 1] = ((b_acc[1] + half) / count) as u8;
-                    next_buf[off + 2] = ((b_acc[2] + half) / count) as u8;
                 }
             }
         }
-
-        filled.copy_from_slice(&next_filled);
-        for (buf, next_buf) in buffers.iter_mut().zip(&next_bufs) {
-            buf.copy_from_slice(next_buf);
-        }
-        if !any_changed {
+        if candidates.is_empty() {
             break;
+        }
+        updates.clear();
+        for &idx in &candidates {
+            queued[idx] = false;
+            let y = idx / res;
+            let x = idx - y * res;
+            if let Some(vals) = average_four_neighbors(res, x, y, filled, &buffers) {
+                updates.push((idx, vals));
+            }
+        }
+        if updates.is_empty() {
+            break;
+        }
+        for &(idx, vals) in &updates {
+            filled[idx] = true;
+            let off = idx * 3;
+            for (buf, px) in buffers.iter_mut().zip(vals) {
+                buf[off] = px[0];
+                buf[off + 1] = px[1];
+                buf[off + 2] = px[2];
+            }
         }
     }
 }
 
 fn encode_rgb_png(resolution: u32, rgb: &[u8]) -> Result<Vec<u8>, ModelError> {
-    let mut bytes = Vec::new();
+    let mut bytes = Vec::with_capacity((rgb.len() / 4).max(256));
     {
         let mut encoder = png::Encoder::new(&mut bytes, resolution, resolution);
         encoder.set_color(png::ColorType::Rgb);
@@ -1273,8 +2362,20 @@ fn synthesize_pbr_material_with_workers(
     let eps_norm = 0.004_f64;
     let eps_world = eps_norm * safe_diag;
 
-    let bvh = build_mesh_bvh(&triangulation);
-    let vertex_curvatures = compute_vertex_curvatures(mesh, &triangulation)?;
+    let workers = workers.clamp(1, 16);
+    let (bvh, vertex_curvatures) = if workers > 1 {
+        std::thread::scope(|scope| {
+            let curv_handle = scope.spawn(|| compute_vertex_curvatures(mesh, &triangulation));
+            let bvh = build_mesh_bvh(&triangulation);
+            let curv = curv_handle.join().expect("curvature worker panicked");
+            curv.map(|c| (bvh, c))
+        })?
+    } else {
+        (
+            build_mesh_bvh(&triangulation),
+            compute_vertex_curvatures(mesh, &triangulation)?,
+        )
+    };
     let hemi_dirs = cosine_hemisphere_samples(options.ao_samples);
 
     let ctx = EvalContext {
@@ -1291,31 +2392,20 @@ fn synthesize_pbr_material_with_workers(
         top_coat_threshold: f64::from(options.top_coat_threshold),
     };
     let bump_strength = f64::from(options.bump_strength);
+    let inv_two_eps = 1.0 / (2.0 * eps_norm);
 
     let res = options.resolution as usize;
     let res_f = f64::from(options.resolution);
     let total_texels = res * res;
-    let mut filled = vec![false; total_texels];
-    let mut texel_hits = vec![TexelHit::EMPTY; total_texels];
-    let mut tri_data = Vec::with_capacity(tri_count);
-    let mut albedo_buf = vec![128u8; total_texels * 3];
-    let mut mr_buf = vec![0u8; total_texels * 3];
-    for px in mr_buf.as_chunks_mut::<3>().0 {
-        px[0] = 255;
-        px[1] = 180;
-        px[2] = 0;
-    }
-    let mut norm_buf = vec![0u8; total_texels * 3];
-    for px in norm_buf.as_chunks_mut::<3>().0 {
-        px[0] = 128;
-        px[1] = 128;
-        px[2] = 255;
-    }
-    let mut ao_buf = vec![255u8; total_texels * 3];
+    let rows_per_worker = res.div_ceil(workers);
+    let band_count = res.div_ceil(rows_per_worker);
 
-    // Pass 1 (single-threaded): deterministic UV triangle rasterization with exact f64 barycentrics.
-    let mut rasterized_texels = 0usize;
+    let texel_coords: Vec<f64> = (0..res).map(|i| (i as f64 + 0.5) / res_f).collect();
     let res_i = res as i64;
+    let mut raster_tris = Vec::with_capacity(tri_count);
+    let mut tri_data = Vec::with_capacity(tri_count);
+    let mut band_bins: Vec<Vec<u32>> = vec![Vec::new(); band_count];
+
     for (ti, tri) in triangulation.mesh.triangles.iter().enumerate() {
         let idx0 = tri[0] as usize;
         let idx1 = tri[1] as usize;
@@ -1357,292 +2447,352 @@ fn synthesize_pbr_material_with_workers(
         let y_min = ((min_v * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
         let y_max = ((max_v * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
 
-        let mut data_idx: Option<u32> = None;
-        for y in y_min..=y_max {
-            let pv = (y as f64 + 0.5) / res_f;
-            let dv = pv - uv0[1];
-            let row = y * res;
-            for x in x_min..=x_max {
-                let texel_idx = row + x;
-                if filled[texel_idx] {
-                    continue;
-                }
-                let pu = (x as f64 + 0.5) / res_f;
-                let du = pu - uv0[0];
-                let w1 = (du * dv2 - dv * du2) * inv_denom;
-                let w2 = (du1 * dv - dv1 * du) * inv_denom;
-                let w0 = 1.0 - w1 - w2;
-                if w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4 {
-                    continue;
-                }
-                let c0 = w0.max(0.0);
-                let c1 = w1.max(0.0);
-                let c2 = w2.max(0.0);
-                let w_sum = c0 + c1 + c2;
-                let (b0, b1, b2) = if w_sum > 0.0 {
-                    (c0 / w_sum, c1 / w_sum, c2 / w_sum)
-                } else {
-                    (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
-                };
+        let (basis_u, basis_v) = orthonormal_basis(n_g);
+        let dp_du = [
+            (e1[0] * dv2 - e2[0] * dv1) * inv_denom,
+            (e1[1] * dv2 - e2[1] * dv1) * inv_denom,
+            (e1[2] * dv2 - e2[2] * dv1) * inv_denom,
+        ];
+        let dp_dv = [
+            (e2[0] * du1 - e1[0] * du2) * inv_denom,
+            (e2[1] * du1 - e1[1] * du2) * inv_denom,
+            (e2[2] * du1 - e1[2] * du2) * inv_denom,
+        ];
+        let proj_g = dot(dp_du, n_g);
+        let tri_t_orth = [
+            dp_du[0] - n_g[0] * proj_g,
+            dp_du[1] - n_g[1] * proj_g,
+            dp_du[2] - n_g[2] * proj_g,
+        ];
+        let tri_t = normalize64(tri_t_orth).unwrap_or(basis_u);
+        let tri_sign = if dot(cross(n_g, tri_t), dp_dv) < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
 
-                let tri_idx = *data_idx.get_or_insert_with(|| {
-                    let idx = tri_data.len() as u32;
-                    let (basis_u, basis_v) = orthonormal_basis(n_g);
-                    let dp_du = [
-                        (e1[0] * dv2 - e2[0] * dv1) * inv_denom,
-                        (e1[1] * dv2 - e2[1] * dv1) * inv_denom,
-                        (e1[2] * dv2 - e2[2] * dv1) * inv_denom,
-                    ];
-                    let dp_dv = [
-                        (e2[0] * du1 - e1[0] * du2) * inv_denom,
-                        (e2[1] * du1 - e1[1] * du2) * inv_denom,
-                        (e2[2] * du1 - e1[2] * du2) * inv_denom,
-                    ];
-                    let proj_g = dot(dp_du, n_g);
-                    let tri_t_orth = [
-                        dp_du[0] - n_g[0] * proj_g,
-                        dp_du[1] - n_g[1] * proj_g,
-                        dp_du[2] - n_g[2] * proj_g,
-                    ];
-                    let tri_t = normalize64(tri_t_orth).unwrap_or(basis_u);
-                    let tri_sign = if dot(cross(n_g, tri_t), dp_dv) < 0.0 {
-                        -1.0
-                    } else {
-                        1.0
-                    };
-                    tri_data.push(SynthTriData {
-                        p0,
-                        p1,
-                        p2,
-                        n_g,
-                        basis_u,
-                        basis_v,
-                        ns0: corner_normals[ti][0].map(f64::from),
-                        ns1: corner_normals[ti][1].map(f64::from),
-                        ns2: corner_normals[ti][2].map(f64::from),
-                        k: [
-                            vertex_curvatures[idx0],
-                            vertex_curvatures[idx1],
-                            vertex_curvatures[idx2],
-                        ],
-                        tri_t,
-                        tri_sign,
-                    });
-                    idx
-                });
+        let slot = raster_tris.len() as u32;
+        raster_tris.push(RasterTri {
+            uv0,
+            du1,
+            dv1,
+            du2,
+            dv2,
+            inv_denom,
+            x_min,
+            x_max,
+            y_min,
+            y_max,
+        });
+        tri_data.push(SynthTriData {
+            p0,
+            p1,
+            p2,
+            n_g,
+            basis_u,
+            basis_v,
+            ns0: corner_normals[ti][0].map(f64::from),
+            ns1: corner_normals[ti][1].map(f64::from),
+            ns2: corner_normals[ti][2].map(f64::from),
+            k: [
+                vertex_curvatures[idx0],
+                vertex_curvatures[idx1],
+                vertex_curvatures[idx2],
+            ],
+            tri_t,
+            tri_sign,
+        });
 
-                filled[texel_idx] = true;
-                rasterized_texels += 1;
-                texel_hits[texel_idx] = TexelHit {
-                    tri: tri_idx,
-                    b0,
-                    b1,
-                    b2,
-                };
-            }
+        let band_lo = y_min / rows_per_worker;
+        let band_hi = y_max / rows_per_worker;
+        for bin in &mut band_bins[band_lo..=band_hi] {
+            bin.push(slot);
         }
     }
 
+    let mut filled = vec![false; total_texels];
+    let mut albedo_buf = vec![0u8; total_texels * 3];
+    let mut mr_buf = vec![0u8; total_texels * 3];
+    let mut norm_buf = vec![0u8; total_texels * 3];
+    let mut ao_buf = vec![0u8; total_texels * 3];
+    let mut row_sums = vec![[0.0_f64; 3]; res];
+    let mut band_texel_counts = vec![0usize; band_count];
+
+    // Fused multi-core Pass 1 (deterministic UV rasterization per band) + Pass 2 (AO, 3D PBR, FD normals).
+    let bvh_ref = &bvh;
+    let hemi_dirs = hemi_dirs.as_slice();
+    let raster_tris = raster_tris.as_slice();
+    let tri_data = tri_data.as_slice();
+    let texel_coords = texel_coords.as_slice();
+    let row_texels = rows_per_worker * res;
+    let row_bytes = row_texels * 3;
+
+    #[allow(clippy::too_many_arguments)]
+    let process_band = |y_start: usize,
+                        band_tris: &[u32],
+                        filled_slice: &mut [bool],
+                        sums_chunk: &mut [[f64; 3]],
+                        albedo_slice: &mut [u8],
+                        mr_slice: &mut [u8],
+                        norm_slice: &mut [u8],
+                        ao_slice: &mut [u8]|
+     -> usize {
+        let band_rows = sums_chunk.len();
+        let y_end = y_start + band_rows;
+        let mut band_hits = vec![TexelHit::EMPTY; band_rows * res];
+        let mut band_rasterized = 0usize;
+
+        for &slot in band_tris {
+            let rt = &raster_tris[slot as usize];
+            let y_lo = rt.y_min.max(y_start);
+            let y_hi = rt.y_max.min(y_end - 1);
+            for y in y_lo..=y_hi {
+                let pv = texel_coords[y];
+                let dv = pv - rt.uv0[1];
+                let dv_du2 = dv * rt.du2;
+                let du1_dv = rt.du1 * dv;
+                let local_row = (y - y_start) * res;
+                for (x, &pu) in texel_coords
+                    .iter()
+                    .enumerate()
+                    .take(rt.x_max + 1)
+                    .skip(rt.x_min)
+                {
+                    let local_idx = local_row + x;
+                    if filled_slice[local_idx] {
+                        continue;
+                    }
+                    let du = pu - rt.uv0[0];
+                    let w1 = (du * rt.dv2 - dv_du2) * rt.inv_denom;
+                    let w2 = (du1_dv - rt.dv1 * du) * rt.inv_denom;
+                    let w0 = 1.0 - w1 - w2;
+                    if w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4 {
+                        continue;
+                    }
+                    let c0 = w0.max(0.0);
+                    let c1 = w1.max(0.0);
+                    let c2 = w2.max(0.0);
+                    let w_sum = c0 + c1 + c2;
+                    let (b0, b1, b2) = if w_sum > 0.0 {
+                        (c0 / w_sum, c1 / w_sum, c2 / w_sum)
+                    } else {
+                        (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+                    };
+                    filled_slice[local_idx] = true;
+                    band_rasterized += 1;
+                    band_hits[local_idx] = TexelHit {
+                        tri: slot,
+                        b0,
+                        b1,
+                        b2,
+                    };
+                }
+            }
+        }
+
+        for (local_y, row_sum_slot) in sums_chunk.iter_mut().enumerate() {
+            let y = y_start + local_y;
+            let local_row = local_y * res;
+            let mut row_ao = 0.0_f64;
+            let mut row_rough = 0.0_f64;
+            let mut row_metal = 0.0_f64;
+
+            for x in 0..res {
+                let local_idx = local_row + x;
+                let local_off = local_idx * 3;
+                let hit = band_hits[local_idx];
+                if hit.tri == u32::MAX {
+                    albedo_slice[local_off] = 128;
+                    albedo_slice[local_off + 1] = 128;
+                    albedo_slice[local_off + 2] = 128;
+                    mr_slice[local_off] = 255;
+                    mr_slice[local_off + 1] = 180;
+                    mr_slice[local_off + 2] = 0;
+                    norm_slice[local_off] = 128;
+                    norm_slice[local_off + 1] = 128;
+                    norm_slice[local_off + 2] = 255;
+                    ao_slice[local_off] = 255;
+                    ao_slice[local_off + 1] = 255;
+                    ao_slice[local_off + 2] = 255;
+                    continue;
+                }
+                let td = &tri_data[hit.tri as usize];
+                let (b0, b1, b2) = (hit.b0, hit.b1, hit.b2);
+
+                let pos = [
+                    b0 * td.p0[0] + b1 * td.p1[0] + b2 * td.p2[0],
+                    b0 * td.p0[1] + b1 * td.p1[1] + b2 * td.p2[1],
+                    b0 * td.p0[2] + b1 * td.p1[2] + b2 * td.p2[2],
+                ];
+                let n_s = normalize64([
+                    b0 * td.ns0[0] + b1 * td.ns1[0] + b2 * td.ns2[0],
+                    b0 * td.ns0[1] + b1 * td.ns1[1] + b2 * td.ns2[1],
+                    b0 * td.ns0[2] + b1 * td.ns1[2] + b2 * td.ns2[2],
+                ])
+                .unwrap_or(td.n_g);
+                let curv = (b0 * td.k[0] + b1 * td.k[1] + b2 * td.k[2]).clamp(-1.0, 1.0);
+
+                // Exact cosine-weighted hemisphere AO via BVH.
+                let origin = add64(pos, scale64(td.n_g, ray_eps));
+                let (sin_a, cos_a) = texel_angle(x as u32, y as u32, ctx.seed).sin_cos();
+                let u_rot = [
+                    td.basis_u[0] * cos_a + td.basis_v[0] * sin_a,
+                    td.basis_u[1] * cos_a + td.basis_v[1] * sin_a,
+                    td.basis_u[2] * cos_a + td.basis_v[2] * sin_a,
+                ];
+                let v_rot = [
+                    -td.basis_u[0] * sin_a + td.basis_v[0] * cos_a,
+                    -td.basis_u[1] * sin_a + td.basis_v[1] * cos_a,
+                    -td.basis_u[2] * sin_a + td.basis_v[2] * cos_a,
+                ];
+                let mut vis_sum = 0.0_f64;
+                for &[lx, ly, lz] in hemi_dirs {
+                    let dir = [
+                        u_rot[0] * lx + v_rot[0] * ly + td.n_g[0] * lz,
+                        u_rot[1] * lx + v_rot[1] * ly + td.n_g[1] * lz,
+                        u_rot[2] * lx + v_rot[2] * ly + td.n_g[2] * lz,
+                    ];
+                    if let Some(hit_t) = bvh_ref.closest_hit(origin, dir, 1e-9, ao_radius) {
+                        let atten = (1.0 - hit_t / ao_radius).clamp(0.0, 1.0);
+                        vis_sum += 1.0 - atten;
+                    } else {
+                        vis_sum += 1.0;
+                    }
+                }
+                let ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
+
+                let pos_norm = to_norm_pos(pos, bbox_center, inv_diag);
+                let (sample, ts_n) = if bump_strength > 0.0 {
+                    // Orthonormal tangent basis (t, b, n_s) with degenerate fallback.
+                    let proj_s = dot(td.tri_t, n_s);
+                    let t_orth = [
+                        td.tri_t[0] - n_s[0] * proj_s,
+                        td.tri_t[1] - n_s[1] * proj_s,
+                        td.tri_t[2] - n_s[2] * proj_s,
+                    ];
+                    let t_vec = normalize64(t_orth).unwrap_or_else(|| orthonormal_basis(n_s).0);
+                    let b_vec = scale64(cross(n_s, t_vec), td.tri_sign);
+                    let dt = scale64(t_vec, eps_world);
+                    let db = scale64(b_vec, eps_world);
+                    let pos_norms = [
+                        pos_norm,
+                        to_norm_pos(add64(pos, dt), bbox_center, inv_diag),
+                        to_norm_pos(sub64(pos, dt), bbox_center, inv_diag),
+                        to_norm_pos(add64(pos, db), bbox_center, inv_diag),
+                        to_norm_pos(sub64(pos, db), bbox_center, inv_diag),
+                    ];
+                    let (sample, [h_tp, h_tm, h_bp, h_bm]) =
+                        evaluate_preset_with_fd_heights(pos_norms, n_s, ao, curv, &ctx);
+                    let dh_dt = (h_tp - h_tm) * inv_two_eps;
+                    let dh_db = (h_bp - h_bm) * inv_two_eps;
+                    let ts_n = normalize64([-dh_dt * bump_strength, -dh_db * bump_strength, 1.0])
+                        .unwrap_or([0.0, 0.0, 1.0]);
+                    (sample, ts_n)
+                } else {
+                    (
+                        evaluate_preset(pos_norm, n_s, ao, curv, &ctx),
+                        [0.0, 0.0, 1.0],
+                    )
+                };
+
+                let ao_u8 = float_to_u8(ao);
+                let rough_u8 = float_to_u8(sample.roughness);
+                let metal_u8 = float_to_u8(sample.metallic);
+
+                albedo_slice[local_off] = float_to_u8(sample.albedo[0]);
+                albedo_slice[local_off + 1] = float_to_u8(sample.albedo[1]);
+                albedo_slice[local_off + 2] = float_to_u8(sample.albedo[2]);
+
+                // glTF 2.0 metallicRoughnessTexture: R = occlusion, G = roughness, B = metallic.
+                mr_slice[local_off] = ao_u8;
+                mr_slice[local_off + 1] = rough_u8;
+                mr_slice[local_off + 2] = metal_u8;
+
+                norm_slice[local_off] = float_to_u8(ts_n[0] * 0.5 + 0.5);
+                norm_slice[local_off + 1] = float_to_u8(ts_n[1] * 0.5 + 0.5);
+                norm_slice[local_off + 2] = float_to_u8(ts_n[2] * 0.5 + 0.5);
+
+                ao_slice[local_off] = ao_u8;
+                ao_slice[local_off + 1] = ao_u8;
+                ao_slice[local_off + 2] = ao_u8;
+
+                row_ao += ao;
+                row_rough += sample.roughness;
+                row_metal += sample.metallic;
+            }
+
+            *row_sum_slot = [row_ao, row_rough, row_metal];
+        }
+
+        band_rasterized
+    };
+
+    if band_count <= 1 {
+        band_texel_counts[0] = process_band(
+            0,
+            &band_bins[0],
+            &mut filled,
+            &mut row_sums,
+            &mut albedo_buf,
+            &mut mr_buf,
+            &mut norm_buf,
+            &mut ao_buf,
+        );
+    } else {
+        let process_band_ref = &process_band;
+        let mut albedo_chunks = albedo_buf.chunks_mut(row_bytes);
+        let mut mr_chunks = mr_buf.chunks_mut(row_bytes);
+        let mut norm_chunks = norm_buf.chunks_mut(row_bytes);
+        let mut ao_chunks = ao_buf.chunks_mut(row_bytes);
+        let mut filled_chunks = filled.chunks_mut(row_texels);
+
+        std::thread::scope(|scope| {
+            for (chunk_idx, ((sums_chunk, count_slot), band_tris)) in row_sums
+                .chunks_mut(rows_per_worker)
+                .zip(band_texel_counts.iter_mut())
+                .zip(band_bins.iter())
+                .enumerate()
+            {
+                let y_start = chunk_idx * rows_per_worker;
+                let (
+                    Some(filled_slice),
+                    Some(albedo_slice),
+                    Some(mr_slice),
+                    Some(norm_slice),
+                    Some(ao_slice),
+                ) = (
+                    filled_chunks.next(),
+                    albedo_chunks.next(),
+                    mr_chunks.next(),
+                    norm_chunks.next(),
+                    ao_chunks.next(),
+                )
+                else {
+                    continue;
+                };
+                let band_tris = band_tris.as_slice();
+                scope.spawn(move || {
+                    *count_slot = process_band_ref(
+                        y_start,
+                        band_tris,
+                        filled_slice,
+                        sums_chunk,
+                        albedo_slice,
+                        mr_slice,
+                        norm_slice,
+                        ao_slice,
+                    );
+                });
+            }
+        });
+    }
+
+    let rasterized_texels: usize = band_texel_counts.into_iter().sum();
     if rasterized_texels == 0 {
         return Err(invalid(
             "material synthesis requires non-degenerate UV0 coverage",
         ));
     }
-
-    // Pass 2 (multi-core): evaluate AO, 3D procedural PBR, and finite-difference normals in parallel.
-    let workers = workers.clamp(1, 16);
-    let rows_per_worker = res.div_ceil(workers);
-    let row_bytes = rows_per_worker * res * 3;
-    let mut row_sums = vec![[0.0_f64; 3]; res];
-
-    let bvh_ref = &bvh;
-    let hemi_dirs = hemi_dirs.as_slice();
-    let tri_data = tri_data.as_slice();
-
-    let mut albedo_chunks = albedo_buf.chunks_mut(row_bytes);
-    let mut mr_chunks = mr_buf.chunks_mut(row_bytes);
-    let mut norm_chunks = norm_buf.chunks_mut(row_bytes);
-    let mut ao_chunks = ao_buf.chunks_mut(row_bytes);
-
-    std::thread::scope(|scope| {
-        for (chunk_idx, (hits_chunk, sums_chunk)) in texel_hits
-            .chunks(rows_per_worker * res)
-            .zip(row_sums.chunks_mut(rows_per_worker))
-            .enumerate()
-        {
-            let y_start = chunk_idx * rows_per_worker;
-            let (Some(albedo_slice), Some(mr_slice), Some(norm_slice), Some(ao_slice)) = (
-                albedo_chunks.next(),
-                mr_chunks.next(),
-                norm_chunks.next(),
-                ao_chunks.next(),
-            ) else {
-                continue;
-            };
-
-            scope.spawn(move || {
-                for (local_y, row_sum_slot) in sums_chunk.iter_mut().enumerate() {
-                    let y = y_start + local_y;
-                    let local_row = local_y * res;
-                    let mut row_ao = 0.0_f64;
-                    let mut row_rough = 0.0_f64;
-                    let mut row_metal = 0.0_f64;
-
-                    for x in 0..res {
-                        let local_idx = local_row + x;
-                        let hit = hits_chunk[local_idx];
-                        if hit.tri == u32::MAX {
-                            continue;
-                        }
-                        let td = &tri_data[hit.tri as usize];
-                        let (b0, b1, b2) = (hit.b0, hit.b1, hit.b2);
-                        let local_off = local_idx * 3;
-
-                        let pos = [
-                            b0 * td.p0[0] + b1 * td.p1[0] + b2 * td.p2[0],
-                            b0 * td.p0[1] + b1 * td.p1[1] + b2 * td.p2[1],
-                            b0 * td.p0[2] + b1 * td.p1[2] + b2 * td.p2[2],
-                        ];
-                        let n_s = normalize64([
-                            b0 * td.ns0[0] + b1 * td.ns1[0] + b2 * td.ns2[0],
-                            b0 * td.ns0[1] + b1 * td.ns1[1] + b2 * td.ns2[1],
-                            b0 * td.ns0[2] + b1 * td.ns1[2] + b2 * td.ns2[2],
-                        ])
-                        .unwrap_or(td.n_g);
-                        let curv = (b0 * td.k[0] + b1 * td.k[1] + b2 * td.k[2]).clamp(-1.0, 1.0);
-
-                        // Exact cosine-weighted hemisphere AO via BVH.
-                        let origin = add64(pos, scale64(td.n_g, ray_eps));
-                        let (sin_a, cos_a) = texel_angle(x as u32, y as u32, ctx.seed).sin_cos();
-                        let u_rot = [
-                            td.basis_u[0] * cos_a + td.basis_v[0] * sin_a,
-                            td.basis_u[1] * cos_a + td.basis_v[1] * sin_a,
-                            td.basis_u[2] * cos_a + td.basis_v[2] * sin_a,
-                        ];
-                        let v_rot = [
-                            -td.basis_u[0] * sin_a + td.basis_v[0] * cos_a,
-                            -td.basis_u[1] * sin_a + td.basis_v[1] * cos_a,
-                            -td.basis_u[2] * sin_a + td.basis_v[2] * cos_a,
-                        ];
-                        let mut vis_sum = 0.0_f64;
-                        for &[lx, ly, lz] in hemi_dirs {
-                            let dir = [
-                                u_rot[0] * lx + v_rot[0] * ly + td.n_g[0] * lz,
-                                u_rot[1] * lx + v_rot[1] * ly + td.n_g[1] * lz,
-                                u_rot[2] * lx + v_rot[2] * ly + td.n_g[2] * lz,
-                            ];
-                            if let Some(hit_t) = bvh_ref.closest_hit(origin, dir, 1e-9, ao_radius) {
-                                let atten = (1.0 - hit_t / ao_radius).clamp(0.0, 1.0);
-                                vis_sum += 1.0 - atten;
-                            } else {
-                                vis_sum += 1.0;
-                            }
-                        }
-                        let ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
-
-                        // Orthonormal tangent basis (t, b, n_s) with degenerate fallback.
-                        let proj_s = dot(td.tri_t, n_s);
-                        let t_orth = [
-                            td.tri_t[0] - n_s[0] * proj_s,
-                            td.tri_t[1] - n_s[1] * proj_s,
-                            td.tri_t[2] - n_s[2] * proj_s,
-                        ];
-                        let t_vec = normalize64(t_orth).unwrap_or_else(|| orthonormal_basis(n_s).0);
-                        let b_vec = scale64(cross(n_s, t_vec), td.tri_sign);
-
-                        let pos_norm = to_norm_pos(pos, bbox_center, inv_diag);
-                        let sample = evaluate_preset(pos_norm, n_s, ao, curv, &ctx);
-
-                        // Central finite differences of procedural height along t and b.
-                        let ts_n = if bump_strength > 0.0 {
-                            let h_tp = evaluate_preset(
-                                to_norm_pos(
-                                    add64(pos, scale64(t_vec, eps_world)),
-                                    bbox_center,
-                                    inv_diag,
-                                ),
-                                n_s,
-                                ao,
-                                curv,
-                                &ctx,
-                            )
-                            .height;
-                            let h_tm = evaluate_preset(
-                                to_norm_pos(
-                                    sub64(pos, scale64(t_vec, eps_world)),
-                                    bbox_center,
-                                    inv_diag,
-                                ),
-                                n_s,
-                                ao,
-                                curv,
-                                &ctx,
-                            )
-                            .height;
-                            let h_bp = evaluate_preset(
-                                to_norm_pos(
-                                    add64(pos, scale64(b_vec, eps_world)),
-                                    bbox_center,
-                                    inv_diag,
-                                ),
-                                n_s,
-                                ao,
-                                curv,
-                                &ctx,
-                            )
-                            .height;
-                            let h_bm = evaluate_preset(
-                                to_norm_pos(
-                                    sub64(pos, scale64(b_vec, eps_world)),
-                                    bbox_center,
-                                    inv_diag,
-                                ),
-                                n_s,
-                                ao,
-                                curv,
-                                &ctx,
-                            )
-                            .height;
-                            let inv_two_eps = 1.0 / (2.0 * eps_norm);
-                            let dh_dt = (h_tp - h_tm) * inv_two_eps;
-                            let dh_db = (h_bp - h_bm) * inv_two_eps;
-                            normalize64([-dh_dt * bump_strength, -dh_db * bump_strength, 1.0])
-                                .unwrap_or([0.0, 0.0, 1.0])
-                        } else {
-                            [0.0, 0.0, 1.0]
-                        };
-
-                        let ao_u8 = float_to_u8(ao);
-                        let rough_u8 = float_to_u8(sample.roughness);
-                        let metal_u8 = float_to_u8(sample.metallic);
-
-                        albedo_slice[local_off] = float_to_u8(sample.albedo[0]);
-                        albedo_slice[local_off + 1] = float_to_u8(sample.albedo[1]);
-                        albedo_slice[local_off + 2] = float_to_u8(sample.albedo[2]);
-
-                        // glTF 2.0 metallicRoughnessTexture: R = occlusion, G = roughness, B = metallic.
-                        mr_slice[local_off] = ao_u8;
-                        mr_slice[local_off + 1] = rough_u8;
-                        mr_slice[local_off + 2] = metal_u8;
-
-                        norm_slice[local_off] = float_to_u8(ts_n[0] * 0.5 + 0.5);
-                        norm_slice[local_off + 1] = float_to_u8(ts_n[1] * 0.5 + 0.5);
-                        norm_slice[local_off + 2] = float_to_u8(ts_n[2] * 0.5 + 0.5);
-
-                        ao_slice[local_off] = ao_u8;
-                        ao_slice[local_off + 1] = ao_u8;
-                        ao_slice[local_off + 2] = ao_u8;
-
-                        row_ao += ao;
-                        row_rough += sample.roughness;
-                        row_metal += sample.metallic;
-                    }
-
-                    *row_sum_slot = [row_ao, row_rough, row_metal];
-                }
-            });
-        }
-    });
 
     let mut ao_sum = 0.0_f64;
     let mut roughness_sum = 0.0_f64;
@@ -1660,10 +2810,26 @@ fn synthesize_pbr_material_with_workers(
         [&mut albedo_buf, &mut mr_buf, &mut norm_buf, &mut ao_buf],
     );
 
-    let albedo_png = encode_rgb_png(options.resolution, &albedo_buf)?;
-    let metallic_roughness_png = encode_rgb_png(options.resolution, &mr_buf)?;
-    let normal_png = encode_rgb_png(options.resolution, &norm_buf)?;
-    let ao_png = encode_rgb_png(options.resolution, &ao_buf)?;
+    let (albedo_png, metallic_roughness_png, normal_png, ao_png) = if workers > 1 {
+        let resolution = options.resolution;
+        std::thread::scope(|scope| {
+            let h_mr = scope.spawn(|| encode_rgb_png(resolution, &mr_buf));
+            let h_norm = scope.spawn(|| encode_rgb_png(resolution, &norm_buf));
+            let h_ao = scope.spawn(|| encode_rgb_png(resolution, &ao_buf));
+            let albedo_res = encode_rgb_png(resolution, &albedo_buf);
+            let mr_res = h_mr.join().expect("mr PNG encoder panicked");
+            let norm_res = h_norm.join().expect("normal PNG encoder panicked");
+            let ao_res = h_ao.join().expect("ao PNG encoder panicked");
+            Ok::<_, ModelError>((albedo_res?, mr_res?, norm_res?, ao_res?))
+        })?
+    } else {
+        (
+            encode_rgb_png(options.resolution, &albedo_buf)?,
+            encode_rgb_png(options.resolution, &mr_buf)?,
+            encode_rgb_png(options.resolution, &norm_buf)?,
+            encode_rgb_png(options.resolution, &ao_buf)?,
+        )
+    };
 
     let denom = rasterized_texels as f64;
     Ok(SynthesizedMaterialMaps {
