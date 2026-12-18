@@ -2060,3 +2060,202 @@ fn phase25_projected_decals_and_single_draw_call_assembly_atlas() -> Result<()> 
 
     Ok(())
 }
+
+#[test]
+fn phase26_vertex_colors_terrain_carving_catenary_and_foliage_cards() -> Result<()> {
+    // 1. Rolling terrain heightfield -> carve a river channel with vertex color splatting ->
+    //    verify CarvePathStats, undo/redo, and COLOR_0 attribute in exported GLB.
+    let nx = 10usize;
+    let ny = 10usize;
+    let mut heights = Vec::with_capacity((nx + 1) * (ny + 1));
+    for y in 0..=ny {
+        let v = y as f64 / ny as f64;
+        for x in 0..=nx {
+            let u = x as f64 / nx as f64;
+            let h = 1.2
+                * (0.55 * (u * std::f64::consts::TAU).sin() * (v * std::f64::consts::PI).sin()
+                    + 0.30 * ((2.0 * u + v) * std::f64::consts::PI).cos()
+                    + 0.15 * (v * std::f64::consts::TAU).cos());
+            heights.push(h as f32);
+        }
+    }
+
+    let mut terrain = Model::heightfield([12.0, 12.0], [nx as u32, ny as u32], heights, None)?;
+    let carve_stats = terrain.carve_terrain_path_with_report(&CarvePathOptions {
+        kind: CarveKind::River,
+        points: vec![[-5.0, 0.0], [0.0, 0.5], [5.0, 0.0]],
+        width: 2.0,
+        bank_falloff: 1.5,
+        depth: 0.6,
+        target_elevation: None,
+        paint_vertex_colors: true,
+    })?;
+    assert!(
+        carve_stats.modified_vertices > 0,
+        "expected modified_vertices > 0, got {carve_stats:?}"
+    );
+    assert!(
+        carve_stats.min_delta_z < -0.1,
+        "expected river carve min_delta_z < -0.1, got {}",
+        carve_stats.min_delta_z
+    );
+    assert!(
+        carve_stats.painted_vertex_colors,
+        "expected painted_vertex_colors == true"
+    );
+    assert_eq!(terrain.self_intersections()?, 0);
+
+    let terrain_glb = terrain.to_glb_bytes("carved_river_terrain")?;
+    assert_eq!(&terrain_glb[0..4], b"glTF");
+    let terrain_check = mesh_model::export_checks::check_glb_bytes(&terrain_glb)
+        .expect("check_glb_bytes must parse carved terrain GLB");
+    assert_eq!(
+        terrain_check["ok"],
+        serde_json::json!(true),
+        "{terrain_check}"
+    );
+    let terrain_json_len = u32::from_le_bytes(terrain_glb[12..16].try_into().unwrap()) as usize;
+    let terrain_doc: serde_json::Value =
+        serde_json::from_slice(&terrain_glb[20..20 + terrain_json_len])
+            .expect("carved terrain GLB JSON chunk must parse");
+    assert!(
+        terrain_doc["meshes"][0]["primitives"][0]["attributes"]
+            .get("COLOR_0")
+            .and_then(serde_json::Value::as_u64)
+            .is_some(),
+        "expected COLOR_0 attribute in carved terrain GLB: {terrain_doc}"
+    );
+
+    // Verify undo/redo on carve_terrain_path and material/texture preservation on bake_vertex_colors.
+    assert!(terrain.undo()?);
+    assert!(terrain.mesh().game_attributes.colors.is_empty());
+    assert!(terrain.redo()?);
+    assert!(!terrain.mesh().game_attributes.colors.is_empty());
+
+    let mut beveled = Model::box_solid([2.0, 1.6, 1.2])?
+        .chamfer_outer_caps(0.12)?
+        .synthesize_material(
+            "vcolor_hull",
+            MaterialSynthOptions {
+                preset: MaterialPreset::BrushedMetal,
+                resolution: 64,
+                ..MaterialSynthOptions::default()
+            },
+        )?;
+    assert_eq!(beveled.embedded_textures().len(), 4);
+    let vc_stats = beveled.bake_vertex_colors_with_report(&VertexColorOptions {
+        mode: VertexColorMode::PackedUtility,
+        ..VertexColorOptions::default()
+    })?;
+    assert!(vc_stats.colored_faces > 0);
+    assert!(vc_stats.colored_vertices > 0);
+    assert_eq!(
+        beveled.embedded_textures().len(),
+        4,
+        "bake_vertex_colors must preserve embedded textures"
+    );
+    let vc_glb = beveled.to_glb_bytes("vcolor_box")?;
+    let vc_check = mesh_model::export_checks::check_glb_bytes(&vc_glb)
+        .expect("check_glb_bytes must parse vertex-colored GLB");
+    assert_eq!(vc_check["ok"], serde_json::json!(true), "{vc_check}");
+    let vc_json_len = u32::from_le_bytes(vc_glb[12..16].try_into().unwrap()) as usize;
+    let vc_doc: serde_json::Value = serde_json::from_slice(&vc_glb[20..20 + vc_json_len])
+        .expect("vertex-colored GLB JSON must parse");
+    assert!(
+        vc_doc["meshes"][0]["primitives"][0]["attributes"]
+            .get("COLOR_0")
+            .and_then(serde_json::Value::as_u64)
+            .is_some(),
+        "expected COLOR_0 attribute in vertex-colored box GLB: {vc_doc}"
+    );
+    assert_eq!(
+        vc_doc["images"].as_array().map(Vec::len),
+        Some(4),
+        "expected preserved 4 embedded PNG textures after bake_vertex_colors: {vc_doc}"
+    );
+
+    // 2. Catenary cables (`SmoothTube` and `ChainLinks`) -> valid closed meshes & GLB PASS.
+    for (label, style) in [
+        ("catenary_smooth_tube", CableStyle::SmoothTube),
+        ("catenary_chain_links", CableStyle::ChainLinks),
+    ] {
+        let cable = Model::catenary_cable(&CatenaryCableOptions {
+            start: [-2.0, 0.0, 2.0],
+            end: [2.0, 0.0, 2.0],
+            sag: 0.6,
+            style,
+            ..CatenaryCableOptions::default()
+        })?;
+        assert!(cable.triangle_count()? > 0, "{label}: expected triangles");
+        assert_eq!(
+            cable.self_intersections()?,
+            0,
+            "{label}: expected 0 self-intersections"
+        );
+        assert!(
+            cable.signed_volume()? > 0.0,
+            "{label}: expected positive closed solid volume"
+        );
+        let mut edge_incidence = std::collections::BTreeMap::<[VertexId; 2], usize>::new();
+        for face in cable.mesh().faces.values() {
+            for (i, j) in face.boundary_corner_pairs()? {
+                let a = face.vertices[i];
+                let b = face.vertices[j];
+                let key = if a < b { [a, b] } else { [b, a] };
+                *edge_incidence.entry(key).or_insert(0) += 1;
+            }
+        }
+        let boundary_edges = edge_incidence.values().filter(|&&c| c == 1).count();
+        assert_eq!(
+            boundary_edges, 0,
+            "{label}: expected closed manifold with 0 boundary edges"
+        );
+
+        let cable_glb = cable.to_glb_bytes(label)?;
+        assert_eq!(&cable_glb[0..4], b"glTF");
+        let cable_check = mesh_model::export_checks::check_glb_bytes(&cable_glb)
+            .expect("check_glb_bytes must parse catenary cable GLB");
+        assert_eq!(
+            cable_check["ok"],
+            serde_json::json!(true),
+            "{label}: {cable_check}"
+        );
+    }
+
+    // 3. Alpha-cutout foliage cards (`FernCluster`, 128px) -> embedded RGBA PNG + MASK doubleSided GLB.
+    let fern = Model::foliage_cards(&FoliageCardOptions {
+        kind: FoliageCardKind::FernCluster,
+        texture_resolution: 128,
+        ..FoliageCardOptions::default()
+    })?;
+    assert!(fern.triangle_count()? > 0);
+    assert_eq!(fern.self_intersections()?, 0);
+    assert_eq!(fern.embedded_textures().len(), 1);
+
+    let fern_glb = fern.to_glb_bytes("fern_cluster")?;
+    assert_eq!(&fern_glb[0..4], b"glTF");
+    let fern_check = mesh_model::export_checks::check_glb_bytes(&fern_glb)
+        .expect("check_glb_bytes must parse foliage cards GLB");
+    assert_eq!(fern_check["ok"], serde_json::json!(true), "{fern_check}");
+
+    let fern_json_len = u32::from_le_bytes(fern_glb[12..16].try_into().unwrap()) as usize;
+    let fern_doc: serde_json::Value = serde_json::from_slice(&fern_glb[20..20 + fern_json_len])
+        .expect("foliage cards GLB JSON chunk must parse");
+    assert_eq!(
+        fern_doc["materials"][0]["alphaMode"],
+        serde_json::json!("MASK"),
+        "expected materials[0].alphaMode == 'MASK': {fern_doc}"
+    );
+    assert_eq!(
+        fern_doc["materials"][0]["doubleSided"],
+        serde_json::json!(true),
+        "expected materials[0].doubleSided == true: {fern_doc}"
+    );
+    assert_eq!(
+        fern_doc["images"].as_array().map(Vec::len),
+        Some(1),
+        "expected 1 embedded RGBA PNG image in foliage cards GLB: {fern_doc}"
+    );
+
+    Ok(())
+}

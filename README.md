@@ -6,7 +6,7 @@
 
 | Benchmark | Latency | Notes |
 | --- | ---: | --- |
-| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 25-part suite adding PBR/UV/LOD (with localized exact QEM simplification), world-building, sculpting, assemblies (with single-draw-call texture atlas baking), rotated-primitive exact Booleans, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips & embedded PNG textures), watertight repair & isotropic surface remeshing (`remesh_mesh`), automatic rigging/skinning/morph targets/procedural animation clips with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` export, and procedural PBR texture synthesis with 3D-projected decals embedded in `.glb` export |
+| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 26-part suite adding PBR/UV/LOD (with localized exact QEM simplification), world-building (including spline road/river/plateau terrain carving with `COLOR_0` vertex color splatting, catenary cables/chains, and alpha-cutout RGBA PNG foliage cards), sculpting, assemblies (with single-draw-call texture atlas baking), rotated-primitive exact Booleans, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips & embedded PNG textures), watertight repair & isotropic surface remeshing (`remesh_mesh`), automatic rigging/skinning/morph targets/procedural animation clips with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` export, and procedural PBR texture synthesis with 3D-projected decals embedded in `.glb` export |
 | Exact solid Booleans (`box − 24-seg cyl ∪ box`) | **17.25 ms** | Exact rational/i128 BSP + `0` self-intersections |
 | 4-hole drilled flange (`boolean_op` + `bevel_edges` all) | **26.2 ms** | Single-pass batched difference (`9.05 ms`) + chamfer (`17.15 ms`) |
 | 4-view `quad_sheet` PNG (256px, 2× SSAA + 8-dir SSAO + callouts) | **4.48 ms** | Pure-Rust multi-threaded software rasterizer (`13.21 ms` at 512px) |
@@ -89,9 +89,9 @@ MCP server exposing **50 curated tools** — including **33 flat modeling, isotr
 `brushed_metal`, `weathered_stone`, `wood_grain`, `concrete`, `scifi_panel`), optional directional `top_coat` layering (`snow`, `moss`, `dust`, `rust_streaks`), and 3D-projected PBR `decals` (`bolt_ring`, `vent_grille`, `warning_stripe`, `crack_impact`, `scorch_mark`, `carved_rune`, `panel_seam`) outputting embedded
 albedo, glTF metallic-roughness, tangent-space normal, and AO PNGs, `unwrap_and_pack_uvs`,
 `bake_pbr_maps` with multi-core `std::thread::scope` parallel high-poly → low-poly tangent-space
-normal & AO baking, `generate_lods` (using localized exact QEM vertex-pair contraction for faster
+normal & AO baking plus per-corner `COLOR_0` vertex color baking (`ambient_occlusion`, `curvature`, `terrain_splat`, `packed_utility`), `generate_lods` (using localized exact QEM vertex-pair contraction for faster
 high-poly simplification), `build_collision_hull`, `sculpt_stroke`, `sculpt_noise`,
-`reshape_arap`, `build_architecture`, `build_foliage`, `build_terrain`, `build_scene` for
+`reshape_arap`, `build_architecture` (including gravity-sagging `catenary_cable` tubes & interlocking chains), `build_foliage` (including alpha-cutout `foliage_cards` with embedded RGBA PNG + `MASK` double-sided material), `build_terrain` (including spline `carve_path` road/river/plateau carving with optional `COLOR_0` terrain splat painting), `build_scene` for
 instanced multi-asset worlds with heightfield grounding, Bridson Poisson-disk slope/height/exclusion
 scatter, and deduplicated instanced `.glb` export, `assemble_parts` for
 multi-part mating, exact clearance audits, multi-node `.glb`/`.3mf` export, and single-draw-call texture-atlased `.glb` baking (`export_atlas_glb_path`), `import_mesh` for
@@ -126,15 +126,16 @@ plus 5 live session resources and optional `--live-preview PATH` auto-refreshing
 target/release/mold mcp --reference --live-port 8765
 ```
 
-**Mold • Studio 2.0+ (`--live-port`):** streams edits over zero-disk-I/O HTTP/SSE while
+**Mold • Studio 3.0 (`--live-port`):** streams edits over zero-disk-I/O HTTP/SSE while
 preserving camera orbit and adds interactive Studio controls — a GPU section-plane cutaway
 (X/Y/Z axis + slider), live LOD switcher (`LOD0..LODn`), `UCX_*` collider wireframe overlay,
 real-time WebGL 2 GPU linear-blend mesh skinning (`GPU Skinning` / `#skin-deform`) with skeleton
 overlay (`Bones` toggle + live Play/Pause clip playback via `clip_tracks` + `skin_matrices`),
 interactive live morph target sliders (`#morph-panel`) with animated clip weight playback,
 synthesized PBR texture swatches, live albedo preview & solo
-PBR channel inspection (`Lit`, `Albedo`, `Roughness`, `Metallic`, `Normal`, `AO`) from
-`embedded_textures`, PBR metallic/roughness & emissive shading,
+PBR/diagnostic channel inspection (`Lit PBR`, `Albedo`, `Roughness`, `Metallic`, `Normal`, `AO`,
+`Vertex Color` for `COLOR_0`, and `UV Checker`) from `embedded_textures` & `corner_colors`,
+selectable Studio IBL lighting presets (`Studio`, `Outdoor Sun`, `Dusk Rim`), PBR metallic/roughness & emissive shading,
 click-to-copy `$role` semantic face tags, and a live revision timeline scrubber (`/revisions.json`,
 `/snapshot/{seq}.json`, and live-lock).
 
@@ -184,7 +185,9 @@ Rust game engines (such as **Kiln**) and CAD/3D-printing pipelines can embed Mol
 `std::thread::scope` parallel PBR baking and zero-dependency procedural PBR texture synthesis
 (`Model::synthesize_material` with optional directional `top_coat` layering — `snow`, `moss`,
 `dust`, `rust_streaks` — and 3D-projected PBR decals via `DecalKind`/`DecalSpec` for albedo + glTF metallic-roughness +
-tangent normal + AO PNGs), auto-rigged/skinned animated
+tangent normal + AO PNGs), procedural `COLOR_0` vertex color baking (`Model::bake_vertex_colors`),
+spline terrain path carving (`Model::carve_terrain_path`), gravity-sagging catenary cables/chains (`Model::catenary_cable`),
+and alpha-cutout RGBA PNG foliage cards (`Model::foliage_cards`), auto-rigged/skinned animated
 characters with morph targets and procedural looping clips (`Model::auto_rig`,
 `Model::add_procedural_clip` with `AnimationPreset`, `Model::add_procedural_morph_target` with
 `MorphPreset`, `Model::add_morph_target_from_mesh` / `morph_target_from_meshes`,
@@ -418,7 +421,7 @@ checks bounded native BMesh behavior, without claiming Blender parity.
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material` with `DecalKind`/`DecalSpec` projected decals, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`add_procedural_clip`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly` with `bake_atlas`/`write_atlas_glb`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh`, `ColliderMesh`, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
+| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material` with `DecalKind`/`DecalSpec` projected decals, `Model::bake_vertex_colors`, `Model::carve_terrain_path`, `Model::catenary_cable`, `Model::foliage_cards`, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`add_procedural_clip`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly` with `bake_atlas`/`write_atlas_glb`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh`, `ColliderMesh`, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
 | [`mesh-model`](crates/mesh-model/README.md) | Logical polygons, geometry planning, queries, validation, OBJ and CPU recipe oracle |
 | [`mesh-document`](crates/mesh-document/README.md) | Selections, transactions, parameters, replay, history and persistence |
 | [`mesh-cli`](crates/mesh-cli/src/protocol.rs) | GPU-default JSONL interface, inspection, exports and demo |

@@ -87,7 +87,8 @@ button:disabled{opacity:.45;cursor:default}
 <label class="toggle is-disabled" title="Toggle collider wireframe (C)"><input type="checkbox" id="colliders-toggle" disabled> Colliders</label>
 <button type="button" id="bones-toggle" aria-pressed="false" title="Toggle skeleton overlay (B)" disabled>Bones</button>
 <button type="button" id="tex-toggle" aria-pressed="false" title="Toggle PBR albedo texture (T)" disabled>Tex</button>
-<div class="control-group"><label class="control-label" for="channel-select">Channel</label><select id="channel-select" aria-label="PBR channel inspector"><option value="lit">Lit PBR</option><option value="albedo">Albedo</option><option value="roughness">Roughness</option><option value="metallic">Metallic</option><option value="normal">Normal</option><option value="ao">AO</option></select></div>
+<div class="control-group"><label class="control-label" for="channel-select">Channel</label><select id="channel-select" aria-label="PBR channel inspector"><option value="lit">Lit PBR</option><option value="albedo">Albedo</option><option value="roughness">Roughness</option><option value="metallic">Metallic</option><option value="normal">Normal</option><option value="ao">AO</option><option value="vcolor">Vertex Color</option><option value="uv_checker">UV Checker</option></select></div>
+<div class="control-group"><label class="control-label" for="lighting-preset">Lighting</label><select id="lighting-preset" aria-label="Studio IBL lighting preset"><option value="studio">Studio</option><option value="outdoor">Outdoor Sun</option><option value="dusk">Dusk Rim</option></select></div>
 </div>
 <div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, B bones, T tex, X/Y/Z section</div></div>
 </section>
@@ -211,12 +212,14 @@ in vec3 emissive;
 in vec2 uv;
 layout(location = 6) in vec4 aJoints;
 layout(location = 7) in vec4 aWeights;
+layout(location = 8) in vec4 aColor;
 uniform mat4 mvp;
 uniform int uSkinEnabled;
 uniform mat4 uBoneMats[64];
 out vec3 vPosition;
 out vec3 vNormal;
-out vec3 vColor;
+out vec3 vBaseColor;
+out vec4 vColor;
 out vec3 vMaterial;
 out vec3 vEmissive;
 out vec2 vUV;
@@ -237,7 +240,8 @@ void main() {
     gl_Position = mvp * vec4(pos, 1.0);
     vPosition = pos;
     vNormal = nrm;
-    vColor = color;
+    vBaseColor = color;
+    vColor = aColor;
     vMaterial = materialResponse;
     vEmissive = emissive;
     vUV = uv;
@@ -247,7 +251,8 @@ gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `#version 300 es
 precision highp float;
 in vec3 vPosition;
 in vec3 vNormal;
-in vec3 vColor;
+in vec3 vBaseColor;
+in vec4 vColor;
 in vec3 vMaterial;
 in vec3 vEmissive;
 in vec2 vUV;
@@ -259,6 +264,7 @@ uniform bool textured;
 uniform bool hasMrTex;
 uniform bool hasNormalTex;
 uniform bool hasAoTex;
+uniform int uHasVertexColors;
 uniform int channelMode;
 uniform bool uvMode;
 uniform bool normalMode;
@@ -267,8 +273,15 @@ uniform bool clipEnabled;
 uniform vec3 clipNormal;
 uniform float clipOffset;
 uniform vec3 eye;
-uniform vec3 cameraRight;
 uniform vec3 cameraUp;
+uniform vec3 uKeyDir;
+uniform vec3 uFillDir;
+uniform vec3 uRimDir;
+uniform vec3 uKeyColor;
+uniform vec3 uFillColor;
+uniform vec3 uRimColor;
+uniform vec3 uSkyColor;
+uniform vec3 uGroundColor;
 uniform mat4 shadowMatrix;
 uniform sampler2D shadowDepth;
 uniform bool shadowEnabled;
@@ -294,7 +307,7 @@ vec3 displayColor(vec3 c) {
 }
 void main() {
     if (clipEnabled && dot(vPosition, clipNormal) > clipOffset) discard;
-    if (lines) { outColor = vec4(vColor, 1.0); return; }
+    if (lines) { outColor = vec4(vBaseColor, 1.0); return; }
     vec3 n = normalize(vNormal);
     // Authored world normals: +X red, +Y green, +Z blue; never face-flipped.
     if (normalMode) { outColor = vec4(n * 0.5 + 0.5, 1.0); return; }
@@ -302,7 +315,7 @@ void main() {
     if (channelMode > 0) {
         if (cutawayBack) { outColor = vec4(displayColor(vec3(0.68, 0.34, 0.28)), 1.0); return; }
         if (channelMode == 1) {
-            vec3 alb = textured ? texture(baseTexture, vUV).rgb : vColor;
+            vec3 alb = textured ? texture(baseTexture, vUV).rgb : vBaseColor;
             outColor = vec4(displayColor(alb), 1.0);
             return;
         }
@@ -326,29 +339,55 @@ void main() {
             outColor = vec4(vec3(ao), 1.0);
             return;
         }
+        if (channelMode == 6) {
+            vec3 vc = uHasVertexColors != 0 ? displayColor(vColor.rgb) : vec3(0.45, 0.45, 0.45);
+            outColor = vec4(vc, 1.0);
+            return;
+        }
+        if (channelMode == 7) {
+            vec2 uv = vUV;
+            bool outOfTile = uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0;
+            float coarse = mod(floor(uv.x * 8.0) + floor(uv.y * 8.0), 2.0);
+            vec2 fineCell = fract(uv * 32.0);
+            float fineLine = min(step(fineCell.x, 0.06) + step(fineCell.y, 0.06), 1.0);
+            vec2 tileUv = fract(uv);
+            vec3 orientTint = vec3(0.18 * tileUv.x, 0.18 * tileUv.y, 0.04);
+            vec3 darkCell = vec3(0.14, 0.16, 0.19) + orientTint * 0.65;
+            vec3 lightCell = vec3(0.66, 0.69, 0.73) + orientTint;
+            vec3 col = mix(darkCell, lightCell, coarse);
+            col = mix(col, vec3(0.05, 0.06, 0.08), fineLine * 0.42);
+            if (outOfTile) {
+                col = mix(vec3(0.75, 0.08, 0.58), vec3(1.0, 0.22, 0.85), coarse);
+                col = mix(col, vec3(0.28, 0.02, 0.22), fineLine * 0.45);
+            }
+            outColor = vec4(col, 1.0);
+            return;
+        }
     }
     // sRGB texture storage decodes to linear before factors and studio lighting.
-    vec3 baseColor = cutawayBack ? vec3(0.68, 0.34, 0.28) : vColor;
+    vec3 baseColor = cutawayBack ? vec3(0.68, 0.34, 0.28) : vBaseColor;
     if (!cutawayBack && vMaterial.z < 0.5) {
         if (uvMode) baseColor = texture(baseTexture, vUV).rgb;
-        else if (textured) baseColor *= texture(baseTexture, vUV).rgb;
+        else {
+            if (textured) baseColor *= texture(baseTexture, vUV).rgb;
+            if (uHasVertexColors != 0) baseColor *= vColor.rgb;
+        }
     }
     // Keep back-facing open sheets legible without flattening directional light.
     if (!gl_FrontFacing) n = -n;
     vec3 view = normalize(eye - vPosition);
-    vec3 facing = normalize(cross(cameraRight, cameraUp));
-    vec3 key = normalize(cameraRight * -0.65 + cameraUp * 0.85 + facing * 0.75);
-    vec3 fill = normalize(cameraRight * 0.9 + cameraUp * 0.15 + facing * 0.4);
-    vec3 rim = normalize(cameraRight * 0.35 + cameraUp * 0.7 - facing * 0.7);
+    vec3 key = normalize(uKeyDir);
+    vec3 fill = normalize(uFillDir);
+    vec3 rim = normalize(uRimDir);
     float shadow = visibility(vPosition, n, key);
     float diffuse = max(dot(n, key), 0.0) * shadow;
     float fillLight = max(dot(n, fill), 0.0);
     float rimLight = max(dot(n, rim), 0.0);
     float sky = 0.5 + 0.5 * dot(n, cameraUp);
-    vec3 illumination = mix(vec3(0.12, 0.14, 0.17), vec3(0.30, 0.32, 0.35), sky);
-    illumination += vec3(1.0, 0.94, 0.84) * diffuse * 1.15;
-    illumination += vec3(0.70, 0.82, 1.0) * fillLight * 0.28;
-    illumination += vec3(0.82, 0.90, 1.0) * rimLight * 0.38;
+    vec3 illumination = mix(uGroundColor, uSkyColor, sky);
+    illumination += uKeyColor * diffuse * 1.15;
+    illumination += uFillColor * fillLight * 0.28;
+    illumination += uRimColor * rimLight * 0.38;
     float metallic = cutawayBack ? 0.0 : clamp(vMaterial.x, 0.0, 1.0);
     float roughness = cutawayBack ? 0.72 : clamp(vMaterial.y, 0.08, 1.0);
     float ndv = max(dot(n, view), 0.0);
@@ -358,28 +397,31 @@ void main() {
     // between direct lights. Rough surfaces blur their boundaries and contrast.
     vec3 reflected = reflect(-view, n);
     float spread = mix(36.0, 1.2, roughness);
-    vec3 environment = mix(vec3(0.07, 0.085, 0.11), vec3(0.32, 0.36, 0.42),
+    vec3 environment = mix(uGroundColor * 0.62, uSkyColor * 1.12,
         0.5 + 0.5 * dot(reflected, cameraUp));
-    environment += vec3(1.0, 0.94, 0.84) * pow(max(dot(reflected, key), 0.0), spread) * 0.65;
-    environment += vec3(0.70, 0.82, 1.0) * pow(max(dot(reflected, fill), 0.0), spread * 0.6) * 0.45;
-    environment += vec3(0.82, 0.90, 1.0) * pow(max(dot(reflected, rim), 0.0), spread * 0.8) * 0.45;
+    environment += uKeyColor * pow(max(dot(reflected, key), 0.0), spread) * 0.65;
+    environment += uFillColor * pow(max(dot(reflected, fill), 0.0), spread * 0.6) * 0.45;
+    environment += uRimColor * pow(max(dot(reflected, rim), 0.0), spread * 0.8) * 0.45;
     vec3 lit = baseColor * (1.0 - metallic) * (1.0 - fresnel) * illumination;
     lit += environment * fresnel * mix(1.0, 0.65, roughness);
     if (!cutawayBack) {
         if (vMaterial.z < 0.5) lit += vEmissive;
         // Selection/analysis colors keep a readable minimum under any lighting.
-        lit = mix(lit, max(lit, vColor * 0.65), vMaterial.z);
+        lit = mix(lit, max(lit, vBaseColor * 0.65), vMaterial.z);
     }
     outColor = vec4(displayColor(lit), 1.0);
 }`));
 gl.linkProgram(program);
 if (!gl.getProgramParameter(program, gl.LINK_STATUS)) fail(gl.getProgramInfoLog(program));
 gl.useProgram(program);
+gl.vertexAttrib4f(8, 1, 1, 1, 1);
 const uniforms = Object.fromEntries([
-    'mvp', 'lines', 'normalMode', 'eye', 'cameraRight', 'cameraUp',
+    'mvp', 'lines', 'normalMode', 'eye', 'cameraUp',
+    'uKeyDir', 'uFillDir', 'uRimDir', 'uKeyColor', 'uFillColor', 'uRimColor',
+    'uSkyColor', 'uGroundColor',
     'shadowMatrix', 'shadowDepth', 'shadowEnabled', 'baseTexture', 'mrTexture',
     'normalTexture', 'aoTexture', 'textured', 'hasMrTex', 'hasNormalTex',
-    'hasAoTex', 'channelMode', 'uvMode',
+    'hasAoTex', 'uHasVertexColors', 'channelMode', 'uvMode',
     'clipEnabled', 'clipNormal', 'clipOffset',
     'uSkinEnabled',
 ].map(name => [name, gl.getUniformLocation(program, name)]));
@@ -433,7 +475,8 @@ function resetBoneMatsIdentity() {
 resetBoneMatsIdentity();
 let hasSkinData = false, hadSkinData = false;
 let skinDeformEnabled = true, skinDeformActive = false;
-let triPosBuf = null, triNormBuf = null, wirePosBuf = null;
+let triPosBuf = null, triNormBuf = null, triColorBuf = null, wirePosBuf = null;
+let hasVertexColors = false;
 let basePosTriData = new Float32Array(0), triPosData = new Float32Array(0);
 let baseNormData = new Float32Array(0), triNormData = new Float32Array(0);
 let restFaceNormals = new Float32Array(0);
@@ -444,8 +487,56 @@ let morphWeights = new Float32Array(0);
 let manualMorphWeights = new Float32Array(0);
 let clipDrivenMorphs = false;
 let morphSliderEls = [];
-const CHANNEL_MODES = { lit: 0, albedo: 1, roughness: 2, metallic: 3, normal: 4, ao: 5 };
+const CHANNEL_MODES = { lit: 0, albedo: 1, roughness: 2, metallic: 3, normal: 4, ao: 5, vcolor: 6, uv_checker: 7 };
 let soloChannel = 'lit';
+const LIGHTING_PRESETS = {
+    studio: {
+        keyCoeffs: [-0.65, 0.85, 0.75],
+        fillCoeffs: [0.9, 0.15, 0.4],
+        rimCoeffs: [0.35, 0.7, -0.7],
+        keyColor: [1.0, 0.94, 0.84],
+        fillColor: [0.70, 0.82, 1.0],
+        rimColor: [0.82, 0.90, 1.0],
+        skyColor: [0.30, 0.32, 0.35],
+        groundColor: [0.12, 0.14, 0.17],
+        clearColor: [0.063, 0.09, 0.118],
+        stageBg: '#14181e',
+    },
+    outdoor: {
+        keyCoeffs: [-0.50, 1.15, 0.55],
+        fillCoeffs: [0.85, 0.40, 0.35],
+        rimCoeffs: [0.40, 0.55, -0.75],
+        keyColor: [1.18, 1.02, 0.78],
+        fillColor: [0.58, 0.78, 1.08],
+        rimColor: [0.86, 0.92, 1.0],
+        skyColor: [0.28, 0.46, 0.72],
+        groundColor: [0.22, 0.17, 0.12],
+        clearColor: [0.09, 0.145, 0.215],
+        stageBg: 'linear-gradient(180deg,#1b2c42 0%,#16212e 65%,#1d1a16 100%)',
+    },
+    dusk: {
+        keyCoeffs: [-0.70, 0.55, 0.65],
+        fillCoeffs: [0.85, 0.25, 0.45],
+        rimCoeffs: [0.55, 0.60, -0.82],
+        keyColor: [0.64, 0.72, 1.02],
+        fillColor: [0.36, 0.42, 0.72],
+        rimColor: [1.85, 0.96, 0.38],
+        skyColor: [0.16, 0.18, 0.38],
+        groundColor: [0.08, 0.07, 0.14],
+        clearColor: [0.055, 0.055, 0.115],
+        stageBg: 'linear-gradient(180deg,#101228 0%,#15142b 62%,#24191e 100%)',
+    },
+};
+let lightingPreset = 'studio';
+function computeLightingDirs(right, up, preset = LIGHTING_PRESETS[lightingPreset] || LIGHTING_PRESETS.studio) {
+    const facing = unit(cross(right, up));
+    const combine = c => unit(add(add(mul(right, c[0]), mul(up, c[1])), mul(facing, c[2])));
+    return {
+        key: combine(preset.keyCoeffs),
+        fill: combine(preset.fillCoeffs),
+        rim: combine(preset.rimCoeffs),
+    };
+}
 let texEnabled = false, hadTex = false;
 let defaultAlbedoKey = null, defaultMrKey = null, defaultNormalKey = null, defaultAoKey = null;
 let anyMaterialHasBaseColorTex = false, anyMaterialHasMrTex = false;
@@ -784,7 +875,7 @@ shadowUniforms.uBoneMats = gl.getUniformLocation(shadowProgram, 'uBoneMats') || 
 let cachedLight = null, lightMatrix = new Float32Array(16);
 
 function updateShadow(eye, right, up) {
-    const key = unit(add(add(mul(right, -.65), mul(up, .85)), mul(unit(cross(right, up)), .75)));
+    const { key } = computeLightingDirs(right, up);
     if (!shadowsReady || (cachedLight && key.every((v, i) => Math.abs(v - cachedLight[i]) < 1e-7))) return;
     cachedLight = key;
     const lightForward = mul(key, -1);
@@ -866,8 +957,10 @@ function draw() {
     gl.uniform1i(uniforms.hasNormalTex, 0);
     gl.uniform1i(uniforms.hasAoTex, 0);
     gl.uniform1i(uniforms.channelMode, channelModeId);
+    const activePreset = LIGHTING_PRESETS[lightingPreset] || LIGHTING_PRESETS.studio;
+    const lightDirs = computeLightingDirs(r, u, activePreset);
     gl.viewport(0, 0, w, h);
-    gl.clearColor(.063, .09, .118, 1);
+    gl.clearColor(activePreset.clearColor[0], activePreset.clearColor[1], activePreset.clearColor[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     const sy = 1 / Math.tan(halfFov), sx = sy / (w / h);
@@ -881,8 +974,15 @@ function draw() {
     const clip = getClipUniforms();
     gl.uniformMatrix4fv(uniforms.mvp, false, new Float32Array(m));
     gl.uniform3fv(uniforms.eye, eye);
-    gl.uniform3fv(uniforms.cameraRight, r);
     gl.uniform3fv(uniforms.cameraUp, u);
+    gl.uniform3fv(uniforms.uKeyDir, lightDirs.key);
+    gl.uniform3fv(uniforms.uFillDir, lightDirs.fill);
+    gl.uniform3fv(uniforms.uRimDir, lightDirs.rim);
+    gl.uniform3fv(uniforms.uKeyColor, activePreset.keyColor);
+    gl.uniform3fv(uniforms.uFillColor, activePreset.fillColor);
+    gl.uniform3fv(uniforms.uRimColor, activePreset.rimColor);
+    gl.uniform3fv(uniforms.uSkyColor, activePreset.skyColor);
+    gl.uniform3fv(uniforms.uGroundColor, activePreset.groundColor);
     gl.uniform1i(uniforms.normalMode, mode === 'normals' ? 1 : 0);
     gl.uniform1i(uniforms.lines, 0);
     gl.uniform1i(uniforms.clipEnabled, clip.enabled ? 1 : 0);
@@ -895,6 +995,7 @@ function draw() {
     if (activeLodLevel > 0) {
         if (lodVertexCount > 0) {
             gl.uniform1i(uniforms.uSkinEnabled, 0);
+            gl.uniform1i(uniforms.uHasVertexColors, 0);
             gl.bindVertexArray(lodVAO);
             gl.enable(gl.POLYGON_OFFSET_FILL);
             gl.polygonOffset(1, 1);
@@ -908,13 +1009,16 @@ function draw() {
         }
     } else if (vertexCount > 0) {
         gl.uniform1i(uniforms.uSkinEnabled, skinDeformActive ? 1 : 0);
+        gl.uniform1i(uniforms.uHasVertexColors, hasVertexColors ? 1 : 0);
         gl.bindVertexArray(triVAO);
         gl.enable(gl.POLYGON_OFFSET_FILL);
         gl.polygonOffset(1, 1);
         gl.uniform1i(uniforms.baseTexture, 1);
         gl.uniform1i(uniforms.uvMode, channelModeId === 0 && mode === 'uv' && hasUVs ? 1 : 0);
         if (channelModeId > 0) {
-            if (hasUVs && loadedTextures.size > 0) {
+            if (channelModeId === 6 || channelModeId === 7) {
+                gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+            } else if (hasUVs && loadedTextures.size > 0) {
                 for (const run of textureRuns) {
                     gl.activeTexture(gl.TEXTURE1);
                     gl.bindTexture(gl.TEXTURE_2D, run.albedo || checkerTexture);
@@ -1696,6 +1800,9 @@ function renderStats() {
     if (Array.isArray(snapshot.embedded_textures) && snapshot.embedded_textures.length > 0) {
         entries.push(['PBR maps', snapshot.embedded_textures.length]);
     }
+    if (hasVertexColors) {
+        entries.push(['Vertex colors', 'COLOR_0']);
+    }
     for (const [k, v] of entries) {
         const dt = document.createElement('dt'), dd = document.createElement('dd');
         dt.textContent = k;
@@ -2313,6 +2420,19 @@ function setSoloChannel(channel) {
 if (channelSelect) {
     channelSelect.onchange = () => setSoloChannel(channelSelect.value);
 }
+const lightingPresetSelect = document.getElementById('lighting-preset');
+function setLightingPreset(preset) {
+    const next = Object.prototype.hasOwnProperty.call(LIGHTING_PRESETS, preset) ? preset : 'studio';
+    lightingPreset = next;
+    if (lightingPresetSelect) lightingPresetSelect.value = lightingPreset;
+    const stageEl = document.querySelector('.stage');
+    if (stageEl) stageEl.style.background = LIGHTING_PRESETS[lightingPreset].stageBg;
+    cachedLight = null;
+    draw();
+}
+if (lightingPresetSelect) {
+    lightingPresetSelect.onchange = () => setLightingPreset(lightingPresetSelect.value);
+}
 const surfaceMode = document.getElementById('surface-mode');
 const uvOption = surfaceMode?.querySelector('option[value="uv"]');
 if (surfaceMode) surfaceMode.onchange = () => {
@@ -2455,12 +2575,20 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
     triBuffers = [];
     triPosBuf = null;
     triNormBuf = null;
+    triColorBuf = null;
     vertexCount = triangles.length * 3;
     gl.bindVertexArray(triVAO);
     // UVs are optional on older snapshots. Never substitute a generated projection.
     hasUVs = Array.isArray(snapshot.corner_uvs) && snapshot.corner_uvs.length === triangles.length
         && triangles.length > 0 && snapshot.corner_uvs.every(t => Array.isArray(t) && t.length === 3
             && t.every(uv => Array.isArray(uv) && uv.length === 2 && uv.every(Number.isFinite)));
+    const rawCornerColors = Array.isArray(snapshot.corner_colors) ? snapshot.corner_colors : null;
+    hasVertexColors = Boolean(
+        snapshot.has_vertex_colors
+        && triangles.length > 0
+        && rawCornerColors
+        && rawCornerColors.length === triangles.length
+    );
     const rawSkinJoints = Array.isArray(snapshot.skeleton?.skin_joints) ? snapshot.skeleton.skin_joints : null;
     const rawSkinWeights = Array.isArray(snapshot.skeleton?.skin_weights) ? snapshot.skeleton.skin_weights : null;
     hasSkinData = Boolean(
@@ -2478,6 +2606,7 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         const uvs = hasUVs ? new Float32Array(vertexCount * 2) : null;
         const jointsArr = new Float32Array(vertexCount * 4);
         const weightsArr = new Float32Array(vertexCount * 4);
+        const triColorData = new Float32Array(vertexCount * 4);
         restFaceNormals = new Float32Array(triangles.length * 3);
         for (let i = 0; i < triangles.length; i++) {
             const t = triangles[i];
@@ -2505,6 +2634,21 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
                 } else {
                     weightsArr[corner * 4] = 1;
                 }
+                const c4 = hasVertexColors ? rawCornerColors[i]?.[k] : null;
+                const co = corner * 4;
+                if (Array.isArray(c4) && c4.length >= 4
+                    && Number.isFinite(c4[0]) && Number.isFinite(c4[1])
+                    && Number.isFinite(c4[2]) && Number.isFinite(c4[3])) {
+                    triColorData[co] = c4[0];
+                    triColorData[co + 1] = c4[1];
+                    triColorData[co + 2] = c4[2];
+                    triColorData[co + 3] = c4[3];
+                } else {
+                    triColorData[co] = 1;
+                    triColorData[co + 1] = 1;
+                    triColorData[co + 2] = 1;
+                    triColorData[co + 3] = 1;
+                }
             }
         }
         basePosTriData = new Float32Array(coordinates);
@@ -2521,6 +2665,8 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         else if (uvLocation >= 0) gl.disableVertexAttribArray(uvLocation);
         triBuffers.push(buffer(jointsArr, 'aJoints', 4));
         triBuffers.push(buffer(weightsArr, 'aWeights', 4));
+        triColorBuf = buffer(triColorData, 'aColor', 4);
+        triBuffers.push(triColorBuf);
     }
     colorData = new Float32Array(vertexCount * 3);
     materialData = new Float32Array(vertexCount * 3);
@@ -2909,6 +3055,8 @@ window.meshViewer = {
     setBonesVisible,
     setTexEnabled,
     setSoloChannel,
+    setChannelMode: setSoloChannel,
+    setLightingPreset,
     setAnimClip,
     setAnimPlaying,
     setAnimTime,

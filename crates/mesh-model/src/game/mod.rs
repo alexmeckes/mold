@@ -10,6 +10,11 @@ pub use synth::{
     DecalKind, DecalSpec, MaterialPreset, MaterialSynthOptions, SynthesizedMaterialMaps,
     TopCoatKind, apply_synthesized_maps_to_material, synthesize_pbr_material,
 };
+pub mod env_props;
+pub use env_props::{
+    CableStyle, CatenaryCableOptions, FoliageCardAsset, FoliageCardKind, FoliageCardOptions,
+    build_catenary_cable, build_foliage_cards,
+};
 pub mod sculpt;
 pub use sculpt::{SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry};
 mod build;

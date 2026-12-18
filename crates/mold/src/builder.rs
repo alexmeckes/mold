@@ -25,9 +25,10 @@ use mesh_model::{
     deform::Deformation,
     frond::FrondParams,
     game::{
-        BakeOptions, BakedMaps, Edit as GameEdit, GameOperation, HeightfieldDiagonal,
-        HighToLowBakeOptions, SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry,
-        SmartUvOptions, SmartUvReport, Surface, bake_high_to_low, bake_procedural_maps,
+        BakeOptions, BakedMaps, CatenaryCableOptions, Edit as GameEdit, FoliageCardOptions,
+        GameOperation, HeightfieldDiagonal, HighToLowBakeOptions, SculptBrushKind, SculptFalloff,
+        SculptNoiseKind, SculptSymmetry, SmartUvOptions, SmartUvReport, Surface, bake_high_to_low,
+        bake_procedural_maps, build_catenary_cable, build_foliage_cards,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
@@ -54,6 +55,10 @@ use mesh_model::{
     terrain_grade::TerrainGradeParams,
     terrain_strip::TerrainStripParams,
     threemf::ThreeMfUnit,
+    vcolor::{
+        CarvePathOptions, CarvePathStats, VertexColorOptions, VertexColorStats, bake_vertex_colors,
+        carve_heightfield_path,
+    },
     wall_path::WallPathParams,
 };
 use std::{
@@ -444,6 +449,45 @@ impl Model {
                 material: 0,
             }),
         )?;
+        Ok(model)
+    }
+
+    /// Construct a gravity-sagging catenary cable (`SmoothTube`) or interlocking chain
+    /// (`ChainLinks`) between `options.start` and `options.end`.
+    pub fn catenary_cable(options: &CatenaryCableOptions) -> Result<Self> {
+        let mesh = build_catenary_cable(options)?;
+        let mut model = Self::new();
+        model.commit_operation(
+            "catenary_cable",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(mesh),
+                replace: true,
+            }),
+        )?;
+        Ok(model)
+    }
+
+    /// Construct an alpha-cutout botanical foliage card cluster with its `AlphaMode::Mask`
+    /// double-sided PBR material at slot 0 and embedded RGBA PNG texture ready for immediate
+    /// `.glb` export.
+    pub fn foliage_cards(options: &FoliageCardOptions) -> Result<Self> {
+        let asset = build_foliage_cards(options)?;
+        let mut model = Self::new();
+        model.commit_operation(
+            "foliage_cards",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(asset.mesh),
+                replace: true,
+            }),
+        )?;
+        let mat_name = asset
+            .material
+            .name
+            .clone()
+            .unwrap_or_else(|| "foliage_cards".to_owned());
+        model.materials.insert(0, asset.material);
+        model.material_names.insert(mat_name, 0);
+        model.embedded_textures = asset.embedded_textures;
         Ok(model)
     }
 
@@ -1368,6 +1412,36 @@ impl Model {
         Ok(self)
     }
 
+    /// Carve a smooth road, sunken river channel, or flat plateau pad along an XY polyline on
+    /// this terrain/heightfield mesh, optionally painting terrain-splat `COLOR_0` vertex colors,
+    /// and commit atomically with full undo/redo support.
+    pub fn carve_terrain_path_with_report(
+        &mut self,
+        options: &CarvePathOptions,
+    ) -> Result<CarvePathStats> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "carve_terrain_path requires a non-empty terrain mesh".into(),
+            ));
+        }
+        let report = carve_heightfield_path(self.mesh(), options)?;
+        self.commit_operation(
+            "carve_terrain_path",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(report.mesh),
+                replace: true,
+            }),
+        )?;
+        Ok(report.stats)
+    }
+
+    /// Carve a smooth road, sunken river channel, or flat plateau pad along an XY polyline on
+    /// this terrain/heightfield mesh, committing atomically with full undo/redo support.
+    pub fn carve_terrain_path(&mut self, options: &CarvePathOptions) -> Result<&mut Self> {
+        let _stats = self.carve_terrain_path_with_report(options)?;
+        Ok(self)
+    }
+
     /// Apply angle-based auto-smoothing across all faces in one atomic transaction.
     ///
     /// Sets smooth shading on faces with smooth neighbors and marks edges whose dihedral angle
@@ -1524,6 +1598,42 @@ impl Model {
         self.baked_maps = None;
         self.embedded_textures.clear();
         self.rebind_skin_if_present();
+        Ok(self)
+    }
+
+    /// Bake procedural linear RGBA vertex colors (`COLOR_0`) onto every face corner of this
+    /// model, committing atomically with full undo/redo support while preserving registered PBR
+    /// materials and embedded textures.
+    pub fn bake_vertex_colors_with_report(
+        &mut self,
+        options: &VertexColorOptions,
+    ) -> Result<VertexColorStats> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "bake_vertex_colors requires a non-empty mesh".into(),
+            ));
+        }
+        let report = bake_vertex_colors(self.mesh(), options)?;
+        let req_id = self.next_request_id("bake_vertex_colors");
+        let mut exec = ReferenceExecutor;
+        self.document.apply(
+            req_id,
+            vec![Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(report.mesh),
+                replace: true,
+            })],
+            &mut exec,
+        )?;
+        self.lods.clear();
+        self.rebind_skin_if_present();
+        Ok(report.stats)
+    }
+
+    /// Bake procedural linear RGBA vertex colors (`COLOR_0`) onto every face corner of this
+    /// model, committing atomically with full undo/redo support while preserving registered PBR
+    /// materials and embedded textures.
+    pub fn bake_vertex_colors(&mut self, options: &VertexColorOptions) -> Result<&mut Self> {
+        let _stats = self.bake_vertex_colors_with_report(options)?;
         Ok(self)
     }
 

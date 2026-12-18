@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""25-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""26-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), procedural PBR material texture synthesis
 (albedo/metallic-roughness/normal/AO + 3D-projected decals embedded in GLB), world-building
-(architecture/foliage/terrain), parallel variant trade-study, multi-part assembly & clearance
+(architecture/catenary cables/foliage/alpha-cutout foliage cards/terrain & spline path carving
+with COLOR_0 vertex colors), parallel variant trade-study, multi-part assembly & clearance
 auditing with single-draw-call texture atlas baking, binary/ASCII STL & 3MF export,
 OBJ/STL/3MF/GLB mesh import & watertight repair, isotropic surface remeshing, rotated-primitive
 exact Booleans, lossless GLB skin/morph/animation/texture roundtrip, automatic
@@ -2625,6 +2626,132 @@ def bench_rotated_boolean_decals_and_single_draw_call_atlas(
     }
 
 
+def bench_terrain_carve_vcolor_catenary_and_foliage_cards(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """26. Rolling terrain -> river carve + COLOR_0 splat GLB -> catenary cable -> alpha-cutout fern cards GLB."""
+    sess.call(
+        "build_terrain",
+        {
+            "kind": "heightfield",
+            "preset": "rolling_hills",
+            "size": [12.0, 12.0],
+            "divisions": [10, 10],
+        },
+    )
+    carved = sess.call(
+        "build_terrain",
+        {
+            "kind": "carve_path",
+            "carve_kind": "river",
+            "path_points": [[-5.0, 0.0], [0.0, 0.5], [5.0, 0.0]],
+            "path_width": 2.0,
+            "bank_falloff": 1.5,
+            "depth": 0.6,
+            "paint_vertex_colors": True,
+        },
+    )["data"]
+    modified_verts = int(carved.get("modified_vertices", 0))
+    assert modified_verts > 0, f"expected modified_vertices > 0: {carved}"
+    assert carved.get("painted_vertex_colors") is True, (
+        f"expected painted_vertex_colors == True: {carved}"
+    )
+
+    terrain_glb = sess.work_dir / "carved_river_terrain.glb"
+    sess.call(
+        "export_mesh",
+        {
+            "action": "export_glb",
+            "path": str(terrain_glb),
+            "asset_name": "carved_river_terrain",
+        },
+    )
+    terrain_bytes = terrain_glb.read_bytes()
+    assert len(terrain_bytes) >= 20 and terrain_bytes[:4] == b"glTF", "invalid terrain GLB"
+    terrain_json_len = struct.unpack_from("<I", terrain_bytes, 12)[0]
+    terrain_gltf = json.loads(terrain_bytes[20 : 20 + terrain_json_len].decode("utf-8"))
+    terrain_attrs = (
+        ((terrain_gltf.get("meshes") or [{}])[0].get("primitives") or [{}])[0].get("attributes")
+        or {}
+    )
+    assert isinstance(terrain_attrs.get("COLOR_0"), int), (
+        f"expected COLOR_0 attribute in carved terrain GLB: {terrain_gltf}"
+    )
+
+    # Catenary cable (smooth_tube and chain_links) with 0 self-intersections.
+    for style in ("smooth_tube", "chain_links"):
+        cable = sess.call(
+            "build_architecture",
+            {
+                "kind": "catenary_cable",
+                "start": [-2.0, 0.0, 2.0],
+                "end": [2.0, 0.0, 2.0],
+                "sag": 0.6,
+                "style": style,
+                "replace": True,
+            },
+        )["data"]
+        assert cable.get("style") == style, f"expected catenary_cable style={style}: {cable}"
+        ix_cable = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+        assert len(ix_cable.get("intersections") or []) == 0, (
+            f"expected 0 self-intersections for catenary_cable({style}): {ix_cable}"
+        )
+
+    # Alpha-cutout foliage cards (fern_cluster, 128px) -> GLB with MASK, doubleSided, embedded RGBA PNG.
+    cards = sess.call(
+        "build_foliage",
+        {
+            "kind": "foliage_cards",
+            "card_kind": "fern_cluster",
+            "card_count": 4,
+            "texture_resolution": 128,
+        },
+    )["data"]
+    assert cards.get("kind") == "foliage_cards", f"unexpected foliage_cards response: {cards}"
+    assert cards.get("card_kind") == "fern_cluster", f"unexpected card_kind: {cards}"
+    ix_cards = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix_cards.get("intersections") or []) == 0, (
+        f"expected 0 self-intersections for foliage_cards: {ix_cards}"
+    )
+
+    cards_glb = sess.work_dir / "fern_cluster_cards.glb"
+    sess.call(
+        "export_mesh",
+        {
+            "action": "export_glb",
+            "path": str(cards_glb),
+            "asset_name": "fern_cluster_cards",
+        },
+    )
+    cards_bytes = cards_glb.read_bytes()
+    assert len(cards_bytes) >= 20 and cards_bytes[:4] == b"glTF", "invalid foliage cards GLB"
+    cards_json_len = struct.unpack_from("<I", cards_bytes, 12)[0]
+    cards_gltf = json.loads(cards_bytes[20 : 20 + cards_json_len].decode("utf-8"))
+    mat0 = (cards_gltf.get("materials") or [{}])[0]
+    assert mat0.get("alphaMode") == "MASK", f"expected materials[0].alphaMode == 'MASK': {mat0}"
+    assert mat0.get("doubleSided") is True, f"expected materials[0].doubleSided == True: {mat0}"
+    images = cards_gltf.get("images") or []
+    assert len(images) == 1, f"expected 1 embedded RGBA PNG image: {cards_gltf}"
+    assert images[0].get("mimeType") == "image/png", f"expected image/png mimeType: {images[0]}"
+    assert PNG_MAGIC in cards_bytes, "expected embedded PNG header inside foliage cards GLB"
+
+    metrics = (
+        f"river_carve={modified_verts}v COLOR_0=1 catenary=tube+chain ix=0 "
+        f"fern_cards=MASK/2sided/1png ({len(cards_bytes)}B)"
+    )
+    return metrics, {
+        "carved_modified_vertices": modified_verts,
+        "terrain_has_color_0": True,
+        "terrain_glb_bytes": len(terrain_bytes),
+        "catenary_styles_clean": ["smooth_tube", "chain_links"],
+        "foliage_card_kind": "fern_cluster",
+        "foliage_alpha_mode": mat0.get("alphaMode"),
+        "foliage_double_sided": mat0.get("doubleSided"),
+        "foliage_embedded_images": len(images),
+        "foliage_glb_bytes": len(cards_bytes),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -2653,6 +2780,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     (
         "rotated_boolean_decals_and_single_draw_call_atlas",
         bench_rotated_boolean_decals_and_single_draw_call_atlas,
+    ),
+    (
+        "terrain_carve_vcolor_catenary_and_foliage_cards",
+        bench_terrain_carve_vcolor_catenary_and_foliage_cards,
     ),
 ]
 
@@ -2746,7 +2877,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 25-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 26-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

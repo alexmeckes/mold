@@ -431,6 +431,21 @@ fn compute_live_fingerprint(session: &Session) -> LiveFingerprint {
             (0, 0, 0)
         };
 
+    fnv1a_update(&mut hash, b"|vcolors|");
+    if session.session_mode() == "ordinary" {
+        let colors = &session.document.mesh().game_attributes.colors;
+        fnv1a_update(&mut hash, &(colors.len() as u64).to_le_bytes());
+        for (face_id, corners) in colors {
+            fnv1a_update(&mut hash, &face_id.0.to_le_bytes());
+            fnv1a_update(&mut hash, &(corners.len() as u64).to_le_bytes());
+            for rgba in corners {
+                for ch in rgba {
+                    fnv1a_update(&mut hash, &ch.to_bits().to_le_bytes());
+                }
+            }
+        }
+    }
+
     LiveFingerprint {
         document_id: session.active_document_id(),
         revision: session.active_revision(),
