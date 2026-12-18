@@ -26,6 +26,52 @@ pub enum TopCoatKind {
     RustStreaks,
 }
 
+/// Procedural 3D-projected PBR decal stamp styles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DecalKind {
+    BoltRing,
+    VentGrille,
+    WarningStripe,
+    CrackImpact,
+    ScorchMark,
+    CarvedRune,
+    PanelSeam,
+}
+
+/// Parameters describing a single 3D-projected PBR decal stamp in object space.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct DecalSpec {
+    pub kind: DecalKind,
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    pub radius: f32,
+    pub rotation_deg: f32,
+    pub depth: f32,
+    pub opacity: f32,
+    pub color: Option<[f32; 3]>,
+    pub metallic: Option<f32>,
+    pub roughness: Option<f32>,
+}
+
+impl Default for DecalSpec {
+    fn default() -> Self {
+        Self {
+            kind: DecalKind::BoltRing,
+            position: [0.0, 0.0, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            radius: 0.25,
+            rotation_deg: 0.0,
+            depth: 0.5,
+            opacity: 1.0,
+            color: None,
+            metallic: None,
+            roughness: None,
+        }
+    }
+}
+
 /// Parameters controlling deterministic procedural PBR texture synthesis in UV0 space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields, default)]
@@ -45,6 +91,8 @@ pub struct MaterialSynthOptions {
     pub top_coat: Option<TopCoatKind>,
     pub top_coat_amount: f32,
     pub top_coat_threshold: f32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decals: Vec<DecalSpec>,
 }
 
 impl Default for MaterialSynthOptions {
@@ -65,6 +113,7 @@ impl Default for MaterialSynthOptions {
             top_coat: None,
             top_coat_amount: 0.5,
             top_coat_threshold: 0.45,
+            decals: Vec::new(),
         }
     }
 }
@@ -2115,6 +2164,579 @@ fn apply_top_coat_5(
     )
 }
 
+#[derive(Clone, Copy)]
+struct PreparedDecal {
+    kind: DecalKind,
+    position: [f64; 3],
+    normal: [f64; 3],
+    right: [f64; 3],
+    up: [f64; 3],
+    inv_radius: f64,
+    max_depth_dist: f64,
+    depth: f64,
+    opacity: f64,
+    color: Option<[f64; 3]>,
+    metallic: Option<f64>,
+    roughness: Option<f64>,
+    is_square: bool,
+    seed: u32,
+}
+
+#[derive(Clone, Copy)]
+struct DecalSample {
+    mask: f64,
+    albedo: [f64; 3],
+    roughness: f64,
+    metallic: f64,
+    ao_factor: f64,
+    height: f64,
+}
+
+fn prepare_decals(decals: &[DecalSpec], base_seed: u32) -> Vec<PreparedDecal> {
+    decals
+        .iter()
+        .enumerate()
+        .map(|(idx, decal)| {
+            let n_raw = decal.normal.map(f64::from);
+            let normal = normalize64(n_raw).unwrap_or([0.0, 0.0, 1.0]);
+            let ref_up = if normal[2].abs() > 0.99 {
+                [1.0, 0.0, 0.0]
+            } else {
+                [0.0, 0.0, 1.0]
+            };
+            let base_right = normalize64(cross(ref_up, normal)).unwrap_or([1.0, 0.0, 0.0]);
+            let base_up = normalize64(cross(normal, base_right)).unwrap_or([0.0, 1.0, 0.0]);
+            let (sin_r, cos_r) = f64::from(decal.rotation_deg).to_radians().sin_cos();
+            let right = [
+                base_right[0] * cos_r + base_up[0] * sin_r,
+                base_right[1] * cos_r + base_up[1] * sin_r,
+                base_right[2] * cos_r + base_up[2] * sin_r,
+            ];
+            let up = [
+                -base_right[0] * sin_r + base_up[0] * cos_r,
+                -base_right[1] * sin_r + base_up[1] * cos_r,
+                -base_right[2] * sin_r + base_up[2] * cos_r,
+            ];
+            let radius = f64::from(decal.radius);
+            PreparedDecal {
+                kind: decal.kind,
+                position: decal.position.map(f64::from),
+                normal,
+                right,
+                up,
+                inv_radius: 1.0 / radius,
+                max_depth_dist: radius * 1.25,
+                depth: f64::from(decal.depth),
+                opacity: f64::from(decal.opacity),
+                color: decal.color.map(|c| c.map(f64::from)),
+                metallic: decal.metallic.map(f64::from),
+                roughness: decal.roughness.map(f64::from),
+                is_square: matches!(
+                    decal.kind,
+                    DecalKind::VentGrille | DecalKind::WarningStripe | DecalKind::PanelSeam
+                ),
+                seed: base_seed.wrapping_add((idx as u32).wrapping_mul(0x9E37_79B9)),
+            }
+        })
+        .collect()
+}
+
+#[inline]
+fn hash2_f64(ix: i32, iy: i32, seed: u32) -> f64 {
+    let h = mix_hash(
+        (ix as u32).wrapping_mul(0x9E37_79B1)
+            ^ (iy as u32).wrapping_mul(0x85EB_CA77)
+            ^ seed.wrapping_mul(0x27D4_EB2F),
+    );
+    f64::from(h) * (1.0 / 4_294_967_296.0)
+}
+
+#[inline]
+fn noise2(x: f64, y: f64, seed: u32) -> f64 {
+    let ix = x.floor() as i32;
+    let iy = y.floor() as i32;
+    let fx = fade(x - f64::from(ix));
+    let fy = fade(y - f64::from(iy));
+    let n00 = hash2_f64(ix, iy, seed);
+    let n10 = hash2_f64(ix.wrapping_add(1), iy, seed);
+    let n01 = hash2_f64(ix, iy.wrapping_add(1), seed);
+    let n11 = hash2_f64(ix.wrapping_add(1), iy.wrapping_add(1), seed);
+    lerp(lerp(n00, n10, fx), lerp(n01, n11, fx), fy)
+}
+
+#[inline]
+fn fbm2<const OCTAVES: u32>(x: f64, y: f64, seed: u32) -> f64 {
+    let mut sum = 0.0;
+    let mut amp = 0.5;
+    let mut norm = 0.0;
+    let mut freq = 1.0;
+    for oct in 0..OCTAVES {
+        let oct_seed = seed.wrapping_add(oct.wrapping_mul(0x9E37_79B9));
+        sum += amp * noise2(x * freq, y * freq, oct_seed);
+        norm += amp;
+        freq *= 2.07;
+        amp *= 0.5;
+    }
+    if norm > 0.0 { sum / norm } else { 0.5 }
+}
+
+#[inline]
+fn sd_rounded_box(u: f64, v: f64, bx: f64, by: f64, r: f64) -> f64 {
+    let qx = u.abs() - (bx - r);
+    let qy = v.abs() - (by - r);
+    qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - r
+}
+
+#[inline]
+fn sd_segment(px: f64, py: f64, ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
+    let pax = px - ax;
+    let pay = py - ay;
+    let bax = bx - ax;
+    let bay = by - ay;
+    let denom = bax * bax + bay * bay;
+    let h = if denom > 1e-12 {
+        ((pax * bax + pay * bay) / denom).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (pax - bax * h).hypot(pay - bay * h)
+}
+
+#[inline]
+fn sd_hex(u: f64, v: f64, r: f64) -> f64 {
+    const KX: f64 = -0.866_025_403_784_438_6;
+    const KY: f64 = 0.5;
+    const KZ: f64 = 0.577_350_269_189_625_7;
+    let mut px = u.abs();
+    let mut py = v.abs();
+    let d = 2.0 * (KX * px + KY * py).min(0.0);
+    px -= d * KX;
+    py -= d * KY;
+    px -= px.clamp(-KZ * r, KZ * r);
+    py -= r;
+    px.hypot(py) * py.signum()
+}
+
+#[inline]
+fn project_decal_point(
+    decal: &PreparedDecal,
+    p: [f64; 3],
+    normal_fade: f64,
+) -> Option<(f64, f64, f64)> {
+    let d = sub64(p, decal.position);
+    let dist_n = dot(d, decal.normal).abs();
+    if dist_n >= decal.max_depth_dist {
+        return None;
+    }
+    let u = dot(d, decal.right) * decal.inv_radius;
+    let v = dot(d, decal.up) * decal.inv_radius;
+    if decal.is_square {
+        if u.abs() > 1.0 || v.abs() > 1.0 {
+            return None;
+        }
+    } else if u * u + v * v > 1.25 {
+        return None;
+    }
+    let depth_fade = 1.0 - smoothstep(decal.max_depth_dist * 0.7, decal.max_depth_dist, dist_n);
+    Some((u, v, normal_fade * depth_fade))
+}
+
+#[inline]
+fn bolt_ring_fields(u: f64, v: f64) -> (f64, f64, f64, f64, f64, f64) {
+    let r = u.hypot(v);
+    let plate_mask = 1.0 - smoothstep(0.88, 0.94, r);
+    let bevel = 1.0 - smoothstep(0.82, 0.92, r);
+    let groove = 1.0 - smoothstep(0.025, 0.065, (r - 0.44).abs());
+    let inner_hub = 1.0 - smoothstep(0.36, 0.41, r);
+
+    let sector = std::f64::consts::FRAC_PI_3;
+    let theta = v.atan2(u);
+    let nearest = (theta / sector).round() * sector;
+    let (sb, cb) = nearest.sin_cos();
+    let bu = (u * cb + v * sb) - 0.68;
+    let bv = -u * sb + v * cb;
+    let d_hex = sd_hex(bu, bv, 0.095);
+    let bolt_head = 1.0 - smoothstep(-0.015, 0.02, d_hex);
+    let bolt_bevel = 1.0 - smoothstep(-0.04, 0.02, d_hex);
+    let bolt_cavity = (1.0 - smoothstep(0.0, 0.065, d_hex)) * (1.0 - bolt_head);
+    let rim_cavity = (1.0 - smoothstep(0.0, 0.055, (r - 0.92).abs())) * (1.0 - bevel);
+
+    let height =
+        bevel * 0.14 - groove * 0.30 + inner_hub * 0.06 + bolt_bevel * 0.34 + bolt_head * 0.10;
+    (
+        plate_mask,
+        groove,
+        bolt_head,
+        bolt_cavity,
+        rim_cavity,
+        height,
+    )
+}
+
+#[inline]
+fn vent_grille_fields(u: f64, v: f64) -> (f64, f64, f64, f64, f64) {
+    let d_outer = sd_rounded_box(u, v, 0.88, 0.72, 0.10);
+    let d_inner = sd_rounded_box(u, v, 0.76, 0.60, 0.06);
+    let outer_mask = 1.0 - smoothstep(-0.02, 0.025, d_outer);
+    let inner_mask = 1.0 - smoothstep(-0.02, 0.02, d_inner);
+    let frame_bevel_h = outer_mask * (1.0 - smoothstep(-0.06, 0.015, d_outer)) * 0.18;
+
+    let t = (v + 0.60) * (6.0 / 1.20);
+    let frac = t.rem_euclid(1.0);
+    let slat_ramp = smoothstep(0.15, 0.25, frac) * (1.0 - smoothstep(0.84, 0.94, frac));
+    let slat_h = -0.22 + (frac - 0.5) * 0.36;
+    let interior_h = lerp(-0.58, slat_h, slat_ramp);
+    let height = frame_bevel_h * (1.0 - inner_mask) + interior_h * inner_mask;
+    (outer_mask, inner_mask, slat_ramp, frac, height)
+}
+
+#[inline]
+fn warning_stripe_fields(u: f64, v: f64, seed: u32) -> (f64, f64, f64, f64) {
+    let d_box = sd_rounded_box(u, v, 0.92, 0.42, 0.03);
+    let wear_n = fbm2::<3>(u * 6.5 + 11.3, v * 6.5 - 7.1, seed);
+    let edge_factor = smoothstep(-0.14, 0.0, d_box);
+    let chip_mask = smoothstep(0.58, 0.76, wear_n + edge_factor * 0.22) * edge_factor * 0.65;
+    let base_mask = 1.0 - smoothstep(-0.015, 0.015, d_box);
+    let mask = (base_mask * (1.0 - chip_mask)).clamp(0.0, 1.0);
+    let diag = (u + v) * 3.8;
+    let stripe_wave = (diag * std::f64::consts::PI).sin();
+    let is_yellow = smoothstep(-0.08, 0.08, stripe_wave);
+    let border = smoothstep(0.33, 0.36, v.abs());
+    let yellow_mix = is_yellow * (1.0 - border);
+    let height = mask * (0.06 + 0.05 * yellow_mix + 0.02 * (wear_n - 0.5));
+    (mask, wear_n, yellow_mix, height)
+}
+
+#[inline]
+fn crack_impact_fields(u: f64, v: f64, seed: u32) -> (f64, f64, f64) {
+    let r = u.hypot(v);
+    let theta = v.atan2(u);
+    let rim_j = (fbm2::<3>(u * 5.0 + 3.1, v * 5.0 - 2.7, seed) - 0.5) * 0.08;
+    let pit = 1.0 - smoothstep(0.14, 0.24, r + rim_j);
+    let lip = smoothstep(0.18, 0.25, r + rim_j) * (1.0 - smoothstep(0.26, 0.38, r + rim_j)) * 0.25;
+
+    let mut crack = 0.0_f64;
+    for k in 0u32..6 {
+        let h0 = f64::from(mix_hash(seed ^ k.wrapping_mul(0x9E37_79B1))) * (1.0 / 4_294_967_296.0);
+        let h1 = f64::from(mix_hash(seed ^ k.wrapping_mul(0x85EB_CA77) ^ 0x1357_9BDF))
+            * (1.0 / 4_294_967_296.0);
+        let base_ang = f64::from(k) * (std::f64::consts::TAU / 6.0) + (h0 - 0.5) * 0.38;
+        let ray_len = 0.68 + 0.28 * h1;
+        let ang_diff = (theta - base_ang + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+            - std::f64::consts::PI;
+        let jag = (fbm2::<3>(
+            r * 5.5 + f64::from(k) * 7.3,
+            f64::from(k) * 3.1 + 1.7,
+            seed ^ 0x5A5A_1234,
+        ) - 0.5)
+            * 0.26
+            * r.min(0.85);
+        let perp = (ang_diff * r + jag * 0.35).abs();
+        let half_w = (0.042 * (1.0 - r / ray_len).max(0.0)).max(0.008);
+        let len_env = 1.0 - smoothstep(ray_len * 0.78, ray_len, r);
+        let c_k = (1.0 - smoothstep(half_w * 0.4, half_w + 0.022, perp))
+            * len_env
+            * smoothstep(0.08, 0.18, r);
+        crack = crack.max(c_k);
+    }
+
+    let fracture = pit.max(crack);
+    let height = -0.60 * pit - 0.45 * crack * (1.0 - pit * 0.5) + lip * 0.14;
+    (fracture, lip, height)
+}
+
+#[inline]
+fn scorch_mark_fields(u: f64, v: f64, seed: u32) -> (f64, f64, f64, f64) {
+    let r = u.hypot(v);
+    let fbm_n = fbm2::<4>(u * 3.8 + 4.2, v * 3.8 - 6.1, seed);
+    let fine_n = fbm2::<3>(u * 10.0 - 1.9, v * 10.0 + 3.4, seed ^ 0xBEEF_4242);
+    let warped_r = r + (fbm_n - 0.5) * 0.42 + (fine_n - 0.5) * 0.12;
+    let radial_cap = 1.0 - smoothstep(0.85, 1.08, r);
+    let soot_mask = ((1.0 - smoothstep(0.18, 0.95, warped_r)) * radial_cap).clamp(0.0, 1.0);
+    let core_mask = ((1.0 - smoothstep(0.05, 0.42, warped_r)) * radial_cap).clamp(0.0, 1.0);
+    let height = -core_mask * (0.14 + 0.10 * fine_n);
+    (soot_mask, core_mask, fine_n, height)
+}
+
+#[inline]
+fn carved_rune_fields(u: f64, v: f64) -> (f64, f64, f64) {
+    let d_diamond = ((u.abs() + v.abs()) * std::f64::consts::FRAC_1_SQRT_2 - 0.62).abs();
+    let d_square = (u.abs().max(v.abs()) - 0.62).abs();
+    let d_border = d_diamond.min(d_square);
+    let d_staff = sd_segment(u, v, 0.0, -0.58, 0.0, 0.58);
+    let d_bar1 = sd_segment(u, v, -0.32, 0.24, 0.32, 0.24);
+    let d_bar2 = sd_segment(u, v, -0.24, -0.18, 0.24, -0.18);
+    let d_diag1 = sd_segment(u, v, 0.0, 0.52, 0.26, 0.24);
+    let d_diag2 = sd_segment(u, v, 0.0, -0.52, -0.26, -0.18);
+    let d_rune = d_border
+        .min(d_staff)
+        .min(d_bar1)
+        .min(d_bar2)
+        .min(d_diag1)
+        .min(d_diag2);
+    let stroke = 1.0 - smoothstep(0.022, 0.055, d_rune);
+    let bevel = (1.0 - smoothstep(0.045, 0.085, d_rune) - stroke).max(0.0);
+    let height = -0.55 * stroke - 0.12 * bevel;
+    (stroke, bevel, height)
+}
+
+#[inline]
+fn panel_seam_fields(u: f64, v: f64) -> (f64, f64, f64, f64, f64) {
+    let max_uv = u.abs().max(v.abs());
+    let edge_d = (max_uv - 0.85).abs();
+    let border_seam = 1.0 - smoothstep(0.018, 0.048, edge_d);
+    let border_bevel = (1.0 - smoothstep(0.048, 0.090, edge_d)) * (1.0 - border_seam);
+
+    let inside_plate = 1.0 - smoothstep(0.83, 0.86, max_uv);
+    let cross_d = u.abs().min(v.abs());
+    let cross_seam = (1.0 - smoothstep(0.014, 0.040, cross_d)) * inside_plate;
+    let cross_bevel = (1.0 - smoothstep(0.040, 0.075, cross_d)) * inside_plate * (1.0 - cross_seam);
+
+    let seam = border_seam.max(cross_seam);
+    let bevel = border_bevel.max(cross_bevel);
+
+    let rivet_d = (u.abs() - 0.68).hypot(v.abs() - 0.68);
+    let rivet = 1.0 - smoothstep(0.045, 0.075, rivet_d);
+    let rivet_cavity = (1.0 - smoothstep(0.070, 0.115, rivet_d)) * (1.0 - rivet);
+
+    let height = -0.42 * seam - 0.10 * bevel + 0.32 * rivet;
+    (seam, bevel, rivet, rivet_cavity, height)
+}
+
+#[inline]
+fn eval_decal(decal: &PreparedDecal, u: f64, v: f64) -> DecalSample {
+    match decal.kind {
+        DecalKind::BoltRing => {
+            let (plate_mask, groove, bolt_head, bolt_cavity, rim_cavity, height) =
+                bolt_ring_fields(u, v);
+            let base_col = decal.color.unwrap_or([0.56, 0.59, 0.63]);
+            let bolt_col = scale_rgb(base_col, 1.18);
+            let groove_col = scale_rgb(base_col, 0.40);
+            let albedo = lerp_rgb(lerp_rgb(base_col, groove_col, groove), bolt_col, bolt_head);
+            let metallic = decal
+                .metallic
+                .unwrap_or((0.85 + 0.07 * bolt_head - 0.30 * groove).clamp(0.0, 1.0));
+            let roughness = decal
+                .roughness
+                .unwrap_or((0.32 - 0.06 * bolt_head + 0.28 * groove).clamp(0.04, 1.0));
+            let cavity = (groove * 0.70 + bolt_cavity * 0.65 + rim_cavity * 0.45).clamp(0.0, 1.0);
+            DecalSample {
+                mask: plate_mask.max(bolt_head),
+                albedo,
+                roughness,
+                metallic,
+                ao_factor: 1.0 - cavity * 0.65,
+                height,
+            }
+        }
+        DecalKind::VentGrille => {
+            let (outer_mask, inner_mask, slat_ramp, frac, height) = vent_grille_fields(u, v);
+            let frame_col = decal.color.unwrap_or([0.34, 0.36, 0.39]);
+            let slat_col = scale_rgb(frame_col, 0.62 + 0.28 * frac);
+            let interior_col = lerp_rgb([0.04, 0.045, 0.05], slat_col, slat_ramp);
+            let albedo = lerp_rgb(frame_col, interior_col, inner_mask);
+            let metallic =
+                decal
+                    .metallic
+                    .unwrap_or(lerp(0.75, 0.35, inner_mask * (1.0 - slat_ramp * 0.5)));
+            let roughness =
+                decal
+                    .roughness
+                    .unwrap_or(lerp(0.38, 0.78, inner_mask * (1.0 - slat_ramp * 0.6)));
+            let ao_interior = lerp(0.24, 0.58, slat_ramp * (0.4 + 0.6 * frac));
+            let ao_factor = lerp(1.0, ao_interior, inner_mask);
+            DecalSample {
+                mask: outer_mask,
+                albedo,
+                roughness,
+                metallic,
+                ao_factor,
+                height,
+            }
+        }
+        DecalKind::WarningStripe => {
+            let (mask, wear_n, yellow_mix, height) = warning_stripe_fields(u, v, decal.seed);
+            let yellow = decal.color.unwrap_or([0.88, 0.68, 0.08]);
+            let charcoal = [0.08, 0.08, 0.09];
+            let albedo = scale_rgb(lerp_rgb(charcoal, yellow, yellow_mix), 0.94 + 0.12 * wear_n);
+            let metallic = decal.metallic.unwrap_or(0.04);
+            let roughness = decal
+                .roughness
+                .unwrap_or((0.42 + 0.18 * wear_n).clamp(0.04, 1.0));
+            DecalSample {
+                mask,
+                albedo,
+                roughness,
+                metallic,
+                ao_factor: 1.0 - mask * 0.06,
+                height,
+            }
+        }
+        DecalKind::CrackImpact => {
+            let (fracture, lip, height) = crack_impact_fields(u, v, decal.seed);
+            let crack_col = decal.color.unwrap_or([0.11, 0.10, 0.10]);
+            let lip_col = scale_rgb(crack_col, 2.2);
+            let albedo = lerp_rgb(lip_col, crack_col, smoothstep(0.1, 0.5, fracture));
+            let metallic = decal.metallic.unwrap_or(0.05);
+            let roughness = decal.roughness.unwrap_or(0.85);
+            DecalSample {
+                mask: fracture.max(lip * 0.55),
+                albedo,
+                roughness,
+                metallic,
+                ao_factor: 1.0 - fracture * 0.70,
+                height,
+            }
+        }
+        DecalKind::ScorchMark => {
+            let (soot_mask, core_mask, fine_n, height) = scorch_mark_fields(u, v, decal.seed);
+            let core_col = decal.color.unwrap_or([0.06, 0.055, 0.05]);
+            let fringe_col = [0.14, 0.11, 0.08];
+            let albedo = lerp_rgb(fringe_col, core_col, core_mask);
+            let metallic = decal.metallic.unwrap_or(0.0);
+            let roughness = decal.roughness.unwrap_or(
+                (0.94 - 0.04 * (1.0 - core_mask) + (fine_n - 0.5) * 0.04).clamp(0.04, 1.0),
+            );
+            DecalSample {
+                mask: soot_mask,
+                albedo,
+                roughness,
+                metallic,
+                ao_factor: 1.0 - core_mask * 0.35 - soot_mask * 0.15,
+                height,
+            }
+        }
+        DecalKind::CarvedRune => {
+            let (stroke, bevel, height) = carved_rune_fields(u, v);
+            let albedo = decal.color.unwrap_or([0.12, 0.11, 0.11]);
+            let metallic =
+                decal
+                    .metallic
+                    .unwrap_or(if decal.color.is_some() { 0.65 } else { 0.15 });
+            let roughness =
+                decal
+                    .roughness
+                    .unwrap_or(if decal.color.is_some() { 0.35 } else { 0.78 });
+            DecalSample {
+                mask: stroke.max(bevel * 0.35),
+                albedo,
+                roughness,
+                metallic,
+                ao_factor: 1.0 - stroke * 0.65 - bevel * 0.25,
+                height,
+            }
+        }
+        DecalKind::PanelSeam => {
+            let (seam, bevel, rivet, rivet_cavity, height) = panel_seam_fields(u, v);
+            let seam_col = [0.07, 0.075, 0.08];
+            let rivet_col = decal.color.unwrap_or([0.74, 0.77, 0.80]);
+            let bevel_col = scale_rgb(rivet_col, 0.85);
+            let albedo = lerp_rgb(lerp_rgb(bevel_col, seam_col, seam), rivet_col, rivet);
+            let metallic = decal
+                .metallic
+                .unwrap_or(lerp(lerp(0.70, 0.20, seam), 0.88, rivet));
+            let roughness = decal
+                .roughness
+                .unwrap_or(lerp(lerp(0.38, 0.78, seam), 0.28, rivet));
+            let ao_factor =
+                1.0 - (seam * 0.68 + bevel * 0.20 + rivet_cavity * 0.50).clamp(0.0, 0.75);
+            DecalSample {
+                mask: seam.max(rivet).max(bevel * 0.35),
+                albedo,
+                roughness,
+                metallic,
+                ao_factor,
+                height,
+            }
+        }
+    }
+}
+
+#[inline]
+fn eval_decal_height(decal: &PreparedDecal, u: f64, v: f64) -> f64 {
+    match decal.kind {
+        DecalKind::BoltRing => bolt_ring_fields(u, v).5,
+        DecalKind::VentGrille => vent_grille_fields(u, v).4,
+        DecalKind::WarningStripe => warning_stripe_fields(u, v, decal.seed).3,
+        DecalKind::CrackImpact => crack_impact_fields(u, v, decal.seed).2,
+        DecalKind::ScorchMark => scorch_mark_fields(u, v, decal.seed).3,
+        DecalKind::CarvedRune => carved_rune_fields(u, v).2,
+        DecalKind::PanelSeam => panel_seam_fields(u, v).4,
+    }
+}
+
+fn apply_decals(
+    sample: &mut PbrSample,
+    ao: &mut f64,
+    pos: [f64; 3],
+    n: [f64; 3],
+    decals: &[PreparedDecal],
+) {
+    for decal in decals {
+        if decal.opacity <= 0.0 {
+            continue;
+        }
+        let ndotl = dot(n, decal.normal);
+        if ndotl <= 0.25 {
+            continue;
+        }
+        let normal_fade = smoothstep(0.25, 0.55, ndotl);
+        let Some((u, v, fade)) = project_decal_point(decal, pos, normal_fade) else {
+            continue;
+        };
+        let ds = eval_decal(decal, u, v);
+        let weight = (fade * decal.opacity).clamp(0.0, 1.0);
+        let blend = (ds.mask * weight).clamp(0.0, 1.0);
+        if blend > 0.0 {
+            sample.albedo = lerp_rgb(sample.albedo, ds.albedo, blend);
+            sample.roughness = lerp(sample.roughness, ds.roughness, blend).clamp(0.04, 1.0);
+            sample.metallic = lerp(sample.metallic, ds.metallic, blend).clamp(0.0, 1.0);
+        }
+        *ao = lerp(*ao, *ao * ds.ao_factor, weight).clamp(0.0, 1.0);
+        sample.height += ds.height * decal.depth * weight;
+    }
+}
+
+fn apply_decals_with_fd_heights(
+    sample: &mut PbrSample,
+    ao: &mut f64,
+    fd_heights: &mut [f64; 4],
+    pts: [[f64; 3]; 5],
+    n: [f64; 3],
+    decals: &[PreparedDecal],
+) {
+    for decal in decals {
+        if decal.opacity <= 0.0 {
+            continue;
+        }
+        let ndotl = dot(n, decal.normal);
+        if ndotl <= 0.25 {
+            continue;
+        }
+        let normal_fade = smoothstep(0.25, 0.55, ndotl);
+        if let Some((u, v, fade)) = project_decal_point(decal, pts[0], normal_fade) {
+            let ds = eval_decal(decal, u, v);
+            let weight = (fade * decal.opacity).clamp(0.0, 1.0);
+            let blend = (ds.mask * weight).clamp(0.0, 1.0);
+            if blend > 0.0 {
+                sample.albedo = lerp_rgb(sample.albedo, ds.albedo, blend);
+                sample.roughness = lerp(sample.roughness, ds.roughness, blend).clamp(0.04, 1.0);
+                sample.metallic = lerp(sample.metallic, ds.metallic, blend).clamp(0.0, 1.0);
+            }
+            *ao = lerp(*ao, *ao * ds.ao_factor, weight).clamp(0.0, 1.0);
+            sample.height += ds.height * decal.depth * weight;
+        }
+        if decal.depth != 0.0 {
+            for (h_slot, &p) in fd_heights.iter_mut().zip(&pts[1..]) {
+                if let Some((u, v, fade)) = project_decal_point(decal, p, normal_fade) {
+                    let weight = (fade * decal.opacity).clamp(0.0, 1.0);
+                    *h_slot += eval_decal_height(decal, u, v) * decal.depth * weight;
+                }
+            }
+        }
+    }
+}
+
 #[inline]
 fn average_four_neighbors(
     res: usize,
@@ -2323,6 +2945,63 @@ fn validate_synth_options(options: &MaterialSynthOptions) -> Result<(), ModelErr
     }
     validate_color_opt(options.base_color, "base_color")?;
     validate_color_opt(options.secondary_color, "secondary_color")?;
+    if options.decals.len() > 32 {
+        return Err(invalid("material synth decals supports at most 32 entries"));
+    }
+    for (idx, decal) in options.decals.iter().enumerate() {
+        if decal.position.iter().any(|v| !v.is_finite()) {
+            return Err(invalid(format!(
+                "material synth decals[{idx}].position must be finite"
+            )));
+        }
+        if decal.normal.iter().any(|v| !v.is_finite()) {
+            return Err(invalid(format!(
+                "material synth decals[{idx}].normal must be finite"
+            )));
+        }
+        let n64 = decal.normal.map(f64::from);
+        let n_len = dot(n64, n64).sqrt();
+        if !n_len.is_finite() || n_len <= 1e-6 {
+            return Err(invalid(format!(
+                "material synth decals[{idx}].normal must have length > 1e-6"
+            )));
+        }
+        if !decal.radius.is_finite() || decal.radius <= 0.0 || decal.radius > 1e4 {
+            return Err(invalid(format!(
+                "material synth decals[{idx}].radius must be finite in (0.0, 1e4]"
+            )));
+        }
+        if !decal.rotation_deg.is_finite() {
+            return Err(invalid(format!(
+                "material synth decals[{idx}].rotation_deg must be finite"
+            )));
+        }
+        if !decal.depth.is_finite() || !(-1.0..=1.0).contains(&decal.depth) {
+            return Err(invalid(format!(
+                "material synth decals[{idx}].depth must be finite in -1.0..=1.0"
+            )));
+        }
+        if !decal.opacity.is_finite() || !(0.0..=1.0).contains(&decal.opacity) {
+            return Err(invalid(format!(
+                "material synth decals[{idx}].opacity must be finite in 0.0..=1.0"
+            )));
+        }
+        validate_color_opt(decal.color, &format!("decals[{idx}].color"))?;
+        if let Some(m) = decal.metallic
+            && (!m.is_finite() || !(0.0..=1.0).contains(&m))
+        {
+            return Err(invalid(format!(
+                "material synth decals[{idx}].metallic must be finite in 0.0..=1.0"
+            )));
+        }
+        if let Some(r) = decal.roughness
+            && (!r.is_finite() || !(0.0..=1.0).contains(&r))
+        {
+            return Err(invalid(format!(
+                "material synth decals[{idx}].roughness must be finite in 0.0..=1.0"
+            )));
+        }
+    }
     Ok(())
 }
 
@@ -2391,6 +3070,7 @@ fn synthesize_pbr_material_with_workers(
         top_coat_amount: f64::from(options.top_coat_amount),
         top_coat_threshold: f64::from(options.top_coat_threshold),
     };
+    let prepared_decals = prepare_decals(&options.decals, options.seed);
     let bump_strength = f64::from(options.bump_strength);
     let inv_two_eps = 1.0 / (2.0 * eps_norm);
 
@@ -2521,6 +3201,7 @@ fn synthesize_pbr_material_with_workers(
     // Fused multi-core Pass 1 (deterministic UV rasterization per band) + Pass 2 (AO, 3D PBR, FD normals).
     let bvh_ref = &bvh;
     let hemi_dirs = hemi_dirs.as_slice();
+    let prepared_decals = prepared_decals.as_slice();
     let raster_tris = raster_tris.as_slice();
     let tri_data = tri_data.as_slice();
     let texel_coords = texel_coords.as_slice();
@@ -2659,7 +3340,7 @@ fn synthesize_pbr_material_with_workers(
                         vis_sum += 1.0;
                     }
                 }
-                let ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
+                let mut ao = (vis_sum / hemi_dirs.len() as f64).clamp(0.0, 1.0);
 
                 let pos_norm = to_norm_pos(pos, bbox_center, inv_diag);
                 let (sample, ts_n) = if bump_strength > 0.0 {
@@ -2674,25 +3355,41 @@ fn synthesize_pbr_material_with_workers(
                     let b_vec = scale64(cross(n_s, t_vec), td.tri_sign);
                     let dt = scale64(t_vec, eps_world);
                     let db = scale64(b_vec, eps_world);
+                    let p_tp = add64(pos, dt);
+                    let p_tm = sub64(pos, dt);
+                    let p_bp = add64(pos, db);
+                    let p_bm = sub64(pos, db);
                     let pos_norms = [
                         pos_norm,
-                        to_norm_pos(add64(pos, dt), bbox_center, inv_diag),
-                        to_norm_pos(sub64(pos, dt), bbox_center, inv_diag),
-                        to_norm_pos(add64(pos, db), bbox_center, inv_diag),
-                        to_norm_pos(sub64(pos, db), bbox_center, inv_diag),
+                        to_norm_pos(p_tp, bbox_center, inv_diag),
+                        to_norm_pos(p_tm, bbox_center, inv_diag),
+                        to_norm_pos(p_bp, bbox_center, inv_diag),
+                        to_norm_pos(p_bm, bbox_center, inv_diag),
                     ];
-                    let (sample, [h_tp, h_tm, h_bp, h_bm]) =
+                    let (mut sample, mut fd_heights) =
                         evaluate_preset_with_fd_heights(pos_norms, n_s, ao, curv, &ctx);
+                    if !prepared_decals.is_empty() {
+                        apply_decals_with_fd_heights(
+                            &mut sample,
+                            &mut ao,
+                            &mut fd_heights,
+                            [pos, p_tp, p_tm, p_bp, p_bm],
+                            n_s,
+                            prepared_decals,
+                        );
+                    }
+                    let [h_tp, h_tm, h_bp, h_bm] = fd_heights;
                     let dh_dt = (h_tp - h_tm) * inv_two_eps;
                     let dh_db = (h_bp - h_bm) * inv_two_eps;
                     let ts_n = normalize64([-dh_dt * bump_strength, -dh_db * bump_strength, 1.0])
                         .unwrap_or([0.0, 0.0, 1.0]);
                     (sample, ts_n)
                 } else {
-                    (
-                        evaluate_preset(pos_norm, n_s, ao, curv, &ctx),
-                        [0.0, 0.0, 1.0],
-                    )
+                    let mut sample = evaluate_preset(pos_norm, n_s, ao, curv, &ctx);
+                    if !prepared_decals.is_empty() {
+                        apply_decals(&mut sample, &mut ao, pos, n_s, prepared_decals);
+                    }
+                    (sample, [0.0, 0.0, 1.0])
                 };
 
                 let ao_u8 = float_to_u8(ao);
@@ -3236,5 +3933,321 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn decode_rgb_png(bytes: &[u8]) -> Vec<u8> {
+        let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+        let mut reader = decoder.read_info().unwrap();
+        let mut buf = vec![0u8; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut buf).unwrap();
+        buf.truncate(info.buffer_size());
+        buf
+    }
+
+    fn count_changed_rgb_pixels(a: &[u8], b: &[u8], min_channel_delta: u8) -> usize {
+        assert_eq!(a.len(), b.len());
+        a.as_chunks::<3>()
+            .0
+            .iter()
+            .zip(b.as_chunks::<3>().0.iter())
+            .filter(|(pa, pb)| {
+                pa[0].abs_diff(pb[0]) >= min_channel_delta
+                    || pa[1].abs_diff(pb[1]) >= min_channel_delta
+                    || pa[2].abs_diff(pb[2]) >= min_channel_delta
+            })
+            .count()
+    }
+
+    #[test]
+    fn synthesize_projected_decals_stamp_all_seven_kinds_and_preserve_empty_bit_exact() {
+        let mesh = beveled_unwrapped_box();
+        let base_opts = MaterialSynthOptions {
+            preset: MaterialPreset::PaintedMetal,
+            resolution: 128,
+            ao_samples: 8,
+            ..MaterialSynthOptions::default()
+        };
+        let base_maps = synthesize_pbr_material(&mesh, &base_opts).unwrap();
+
+        // Empty decals list must preserve 100% bit-exact output.
+        let empty_opts = MaterialSynthOptions {
+            decals: Vec::new(),
+            ..base_opts.clone()
+        };
+        let empty_maps = synthesize_pbr_material(&mesh, &empty_opts).unwrap();
+        assert_eq!(
+            empty_maps, base_maps,
+            "decals: vec![] must preserve bit-exact output"
+        );
+
+        // Serde compatibility: empty decals omitted and defaults preserved.
+        let serialized = serde_json::to_value(&empty_opts).unwrap();
+        assert!(serialized.get("decals").is_none());
+        let parsed_decal: DecalSpec = serde_json::from_value(json!({
+            "kind": "warning_stripe",
+            "position": [0.0, 1.5, 0.0],
+            "normal": [0.0, 1.0, 0.0]
+        }))
+        .unwrap();
+        assert_eq!(parsed_decal.kind, DecalKind::WarningStripe);
+        assert!((parsed_decal.radius - 0.25).abs() < 1e-6);
+        assert!((parsed_decal.depth - 0.5).abs() < 1e-6);
+        assert!((parsed_decal.opacity - 1.0).abs() < 1e-6);
+
+        // Validation rejects > 32 decals and invalid fields.
+        let too_many = MaterialSynthOptions {
+            decals: vec![DecalSpec::default(); 33],
+            ..base_opts.clone()
+        };
+        assert!(synthesize_pbr_material(&mesh, &too_many).is_err());
+        for bad_decal in [
+            DecalSpec {
+                normal: [0.0, 0.0, 0.0],
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                position: [f32::NAN, 0.0, 0.0],
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                radius: 0.0,
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                radius: 1.5e4,
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                depth: 1.5,
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                opacity: -0.1,
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                color: Some([1.2, 0.0, 0.0]),
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                metallic: Some(1.1),
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                roughness: Some(-0.05),
+                ..DecalSpec::default()
+            },
+        ] {
+            let bad_opts = MaterialSynthOptions {
+                decals: vec![bad_decal],
+                ..base_opts.clone()
+            };
+            assert!(
+                synthesize_pbr_material(&mesh, &bad_opts).is_err(),
+                "expected invalid decal options to fail"
+            );
+        }
+
+        // Stamp all 7 DecalKinds onto distinct flat regions of the beveled box.
+        let all_seven_decals = vec![
+            DecalSpec {
+                kind: DecalKind::BoltRing,
+                position: [2.0, 0.0, 0.0],
+                normal: [1.0, 0.0, 0.0],
+                radius: 0.45,
+                rotation_deg: 0.0,
+                depth: 0.65,
+                opacity: 1.0,
+                color: None,
+                metallic: None,
+                roughness: None,
+            },
+            DecalSpec {
+                kind: DecalKind::VentGrille,
+                position: [-2.0, 0.0, 0.0],
+                normal: [-1.0, 0.0, 0.0],
+                radius: 0.45,
+                rotation_deg: 0.0,
+                depth: 0.65,
+                opacity: 1.0,
+                color: None,
+                metallic: None,
+                roughness: None,
+            },
+            DecalSpec {
+                kind: DecalKind::WarningStripe,
+                position: [-0.95, 1.5, 0.0],
+                normal: [0.0, 1.0, 0.0],
+                radius: 0.48,
+                rotation_deg: 0.0,
+                depth: 0.5,
+                opacity: 1.0,
+                color: None,
+                metallic: None,
+                roughness: None,
+            },
+            DecalSpec {
+                kind: DecalKind::CrackImpact,
+                position: [0.95, 1.5, 0.0],
+                normal: [0.0, 1.0, 0.0],
+                radius: 0.48,
+                rotation_deg: 20.0,
+                depth: 0.75,
+                opacity: 1.0,
+                color: None,
+                metallic: None,
+                roughness: None,
+            },
+            DecalSpec {
+                kind: DecalKind::ScorchMark,
+                position: [0.0, -1.5, 0.2],
+                normal: [0.0, -1.0, 0.0],
+                radius: 0.48,
+                rotation_deg: 0.0,
+                depth: 0.6,
+                opacity: 1.0,
+                color: None,
+                metallic: None,
+                roughness: None,
+            },
+            DecalSpec {
+                kind: DecalKind::CarvedRune,
+                position: [0.0, 0.2, -1.0],
+                normal: [0.0, 0.0, -1.0],
+                radius: 0.52,
+                rotation_deg: 0.0,
+                depth: 0.75,
+                opacity: 1.0,
+                color: Some([0.92, 0.72, 0.18]),
+                metallic: None,
+                roughness: None,
+            },
+            DecalSpec {
+                kind: DecalKind::PanelSeam,
+                position: [0.0, 0.0, 0.2],
+                normal: [0.0, 0.0, 1.0],
+                radius: 0.55,
+                rotation_deg: 15.0,
+                depth: 0.65,
+                opacity: 1.0,
+                color: None,
+                metallic: None,
+                roughness: None,
+            },
+        ];
+
+        let decaled_opts = MaterialSynthOptions {
+            decals: all_seven_decals.clone(),
+            ..base_opts.clone()
+        };
+        let decaled_maps = synthesize_pbr_material(&mesh, &decaled_opts).unwrap();
+        let decaled_again = synthesize_pbr_material(&mesh, &decaled_opts).unwrap();
+        assert_eq!(
+            decaled_maps, decaled_again,
+            "projected decal synthesis must be bit-exact deterministic"
+        );
+        let decaled_single = synthesize_pbr_material_with_workers(&mesh, &decaled_opts, 1).unwrap();
+        assert_eq!(
+            decaled_maps, decaled_single,
+            "projected decal synthesis must match single-threaded output bit-exact"
+        );
+
+        for (label, png_bytes) in [
+            ("albedo", &decaled_maps.albedo_png),
+            ("metallic_roughness", &decaled_maps.metallic_roughness_png),
+            ("normal", &decaled_maps.normal_png),
+            ("ao", &decaled_maps.ao_png),
+        ] {
+            assert!(
+                png_bytes.starts_with(PNG_SIG),
+                "decaled {label} PNG missing valid signature"
+            );
+        }
+
+        let base_albedo_px = decode_rgb_png(&base_maps.albedo_png);
+        let decaled_albedo_px = decode_rgb_png(&decaled_maps.albedo_png);
+        let base_normal_px = decode_rgb_png(&base_maps.normal_png);
+        let decaled_normal_px = decode_rgb_png(&decaled_maps.normal_png);
+        let base_ao_px = decode_rgb_png(&base_maps.ao_png);
+        let decaled_ao_px = decode_rgb_png(&decaled_maps.ao_png);
+
+        let albedo_delta = count_changed_rgb_pixels(&base_albedo_px, &decaled_albedo_px, 8);
+        let normal_delta = count_changed_rgb_pixels(&base_normal_px, &decaled_normal_px, 8);
+        let ao_delta = count_changed_rgb_pixels(&base_ao_px, &decaled_ao_px, 8);
+        assert!(
+            albedo_delta > 200,
+            "expected visible albedo pixel delta from 7 decals (got {albedo_delta})"
+        );
+        assert!(
+            normal_delta > 200,
+            "expected visible normal map relief delta from 7 decals (got {normal_delta})"
+        );
+        assert!(
+            ao_delta > 100,
+            "expected visible AO cavity delta from 7 decals (got {ao_delta})"
+        );
+
+        // Verify each individual DecalKind stamps visible albedo and normal deltas on its own.
+        let quick_base_opts = MaterialSynthOptions {
+            resolution: 96,
+            ao_samples: 4,
+            ..base_opts
+        };
+        let quick_base = synthesize_pbr_material(&mesh, &quick_base_opts).unwrap();
+        let quick_base_albedo = decode_rgb_png(&quick_base.albedo_png);
+        let quick_base_normal = decode_rgb_png(&quick_base.normal_png);
+        for spec in &all_seven_decals {
+            let one_maps = synthesize_pbr_material(
+                &mesh,
+                &MaterialSynthOptions {
+                    decals: vec![spec.clone()],
+                    ..quick_base_opts.clone()
+                },
+            )
+            .unwrap();
+            let a_diff = count_changed_rgb_pixels(
+                &quick_base_albedo,
+                &decode_rgb_png(&one_maps.albedo_png),
+                6,
+            );
+            let n_diff = count_changed_rgb_pixels(
+                &quick_base_normal,
+                &decode_rgb_png(&one_maps.normal_png),
+                6,
+            );
+            assert!(
+                a_diff > 10 && n_diff > 10,
+                "decal {:?} must stamp visible albedo ({a_diff}) and normal ({n_diff}) deltas",
+                spec.kind
+            );
+        }
+
+        // Embed all 4 synthesized PNGs into a valid GLB bundle and validate via export_checks.
+        let mut material = Material {
+            name: Some("decaled_box".into()),
+            ..Default::default()
+        };
+        let mut embedded = EmbeddedTextures::new();
+        apply_synthesized_maps_to_material(
+            &mut material,
+            "decaled_box",
+            &decaled_maps,
+            &mut embedded,
+        );
+        assert_eq!(embedded.len(), 4);
+
+        let mut export_options = Options::default();
+        export_options.materials.insert(0, material);
+        validate_embedded_textures(&mesh, &export_options, &embedded).unwrap();
+
+        let bundle = AssetBundle {
+            asset_name: "decaled_box",
+            lod0: &mesh,
+            lods: &[],
+            colliders: &[],
+        };
+        let glb = glb_bundle(&bundle, &export_options, &embedded).unwrap();
+        let check = crate::export_checks::check_glb_bytes(&glb).unwrap();
+        assert_eq!(check["ok"], json!(true), "{check}");
     }
 }

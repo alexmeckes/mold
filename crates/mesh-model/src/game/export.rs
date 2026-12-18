@@ -369,8 +369,27 @@ fn bundle_tangent_frames(
     }
     Ok((g.output, all_mikk))
 }
+fn validate_asset_name(asset_name: &str) -> Result<(), ModelError> {
+    if asset_name.is_empty()
+        || asset_name.chars().count() > 128
+        || asset_name.chars().any(char::is_control)
+    {
+        return Err(invalid("asset_name must be nonempty and bounded"));
+    }
+    Ok(())
+}
 pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
-    glb_with_textures(m, options, &EmbeddedTextures::new())
+    glb_named(m, options, "asset")
+}
+/// Export a single-mesh glTF 2.0 binary with an explicit root node name
+/// (1..=128 non-control characters). `asset_name == "asset"` produces bytes
+/// identical to [`glb`].
+pub fn glb_named(
+    mesh: &PolyMesh,
+    options: &Options,
+    asset_name: &str,
+) -> Result<Vec<u8>, ModelError> {
+    glb_with_textures_named(mesh, options, &EmbeddedTextures::new(), asset_name)
 }
 /// Export explicit, bounded PNG assets without accessing the filesystem or network.
 /// An empty map retains the external-URI behavior of [`glb`].
@@ -379,14 +398,25 @@ pub fn glb_with_textures(
     options: &Options,
     textures: &EmbeddedTextures,
 ) -> Result<Vec<u8>, ModelError> {
+    glb_with_textures_named(m, options, textures, "asset")
+}
+/// Export a single-mesh glTF 2.0 binary with explicit embedded PNG assets and
+/// root node name (1..=128 non-control characters).
+pub fn glb_with_textures_named(
+    m: &PolyMesh,
+    options: &Options,
+    textures: &EmbeddedTextures,
+    asset_name: &str,
+) -> Result<Vec<u8>, ModelError> {
+    validate_asset_name(asset_name)?;
     validate(m)?;
     validate_embedded_textures(m, options, textures)?;
-    glb_encoded(m, options, textures)
+    glb_encoded(m, options, textures, asset_name)
 }
 /// Same-call reuse after an assembly exporter has validated its immutable part
 /// meshes. Public entry points always validate arbitrary caller-owned meshes.
 pub(super) fn glb_validated(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
-    glb_encoded(m, options, &EmbeddedTextures::new())
+    glb_encoded(m, options, &EmbeddedTextures::new(), "asset")
 }
 /// Shared authored option guards for encoding and independent saved-file checks.
 pub(crate) fn validate_options(m: &PolyMesh, options: &Options) -> Result<(), ModelError> {
@@ -798,6 +828,7 @@ fn glb_encoded(
     m: &PolyMesh,
     options: &Options,
     embedded: &EmbeddedTextures,
+    asset_name: &str,
 ) -> Result<Vec<u8>, ModelError> {
     validate_options(m, options)?;
     let (normals, face_tris) = shading::corner_normals_with_face_triangles(m)?;
@@ -871,7 +902,7 @@ fn glb_encoded(
         "scenes": [{"nodes": [0]}],
         "nodes": [{
             "mesh": 0,
-            "name": "asset",
+            "name": asset_name,
             "rotation": [-std::f64::consts::FRAC_1_SQRT_2, 0., 0., std::f64::consts::FRAC_1_SQRT_2]
         }],
         "meshes": [{"primitives": primitives}],
@@ -1359,5 +1390,40 @@ mod tests {
         let fidelity =
             crate::export_checks::check_owned_glb_fidelity(&single_bytes, &lod0, &options).unwrap();
         assert!(fidelity.passed, "{fidelity:?}");
+    }
+
+    #[test]
+    fn glb_named_preserves_default_bytes_and_honors_custom_asset_name() {
+        let mesh = two_material_box([2.0, 1.5, 1.0]);
+        let options = Options::default();
+
+        let default_glb = glb(&mesh, &options).unwrap();
+        let default_named = glb_named(&mesh, &options, "asset").unwrap();
+        assert_eq!(
+            default_named, default_glb,
+            "glb_named(..., \"asset\") must be byte-for-byte identical to glb(...)"
+        );
+
+        let named = glb_named(&mesh, &options, "drilled_bracket").unwrap();
+        let check = crate::export_checks::check_glb_bytes(&named).unwrap();
+        assert_eq!(check["ok"], json!(true), "{check}");
+
+        let json_len = u32::from_le_bytes(named[12..16].try_into().unwrap()) as usize;
+        let doc: Value = serde_json::from_slice(&named[20..20 + json_len]).unwrap();
+        assert_eq!(doc["nodes"][0]["name"], json!("drilled_bracket"));
+        assert!(doc["meshes"][0].get("name").is_none());
+
+        assert!(matches!(
+            glb_named(&mesh, &options, ""),
+            Err(ModelError::Invalid(_))
+        ));
+        assert!(matches!(
+            glb_named(&mesh, &options, &"a".repeat(129)),
+            Err(ModelError::Invalid(_))
+        ));
+        assert!(matches!(
+            glb_named(&mesh, &options, "bad\nname"),
+            Err(ModelError::Invalid(_))
+        ));
     }
 }

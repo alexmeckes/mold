@@ -483,3 +483,799 @@ pub fn glb_articulated(
     out.extend(data);
     Ok(out)
 }
+
+/// Configuration for baking a multi-part assembly into one single-draw-call GLB
+/// with a shared UV0 texture atlas and one 4-map PBR material (`albedo`, `mr`,
+/// `normal`, `ao`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct AssemblyAtlasOptions {
+    pub resolution: u32,
+    pub margin: f32,
+    pub angle_limit_deg: f32,
+    pub material_name: String,
+    pub default_preset: crate::game::synth::MaterialPreset,
+    pub default_top_coat: Option<crate::game::synth::TopCoatKind>,
+    pub default_top_coat_amount: f32,
+    pub part_presets: BTreeMap<String, crate::game::synth::MaterialSynthOptions>,
+}
+
+impl Default for AssemblyAtlasOptions {
+    fn default() -> Self {
+        Self {
+            resolution: 256,
+            margin: 0.02,
+            angle_limit_deg: 45.0,
+            material_name: "assembly_atlas".into(),
+            default_preset: crate::game::synth::MaterialPreset::PaintedMetal,
+            default_top_coat: None,
+            default_top_coat_amount: 0.5,
+            part_presets: BTreeMap::new(),
+        }
+    }
+}
+
+/// Output artifact and telemetry from [`bake_assembly_atlas`].
+#[derive(Clone, Debug)]
+pub struct AssemblyAtlasReport {
+    pub merged_mesh: PolyMesh,
+    pub material: export::Material,
+    pub embedded_textures: export::EmbeddedTextures,
+    pub glb_bytes: Vec<u8>,
+    pub part_count: usize,
+    pub instance_count: usize,
+    pub total_triangles: usize,
+    pub resolution: u32,
+    pub uv_coverage: f32,
+    pub uv_overlaps: usize,
+}
+
+fn validate_atlas_options(
+    output: &assembly::Output,
+    options: &AssemblyAtlasOptions,
+) -> Result<(), ModelError> {
+    if output.instances.is_empty() {
+        return Err(invalid(
+            "assembly atlas requires at least one placed instance",
+        ));
+    }
+    if !(64..=1024).contains(&options.resolution) {
+        return Err(invalid("assembly atlas resolution must be in 64..=1024"));
+    }
+    if !options.margin.is_finite() || !(0.0..=0.1).contains(&options.margin) {
+        return Err(invalid("assembly atlas margin must be finite in 0.0..=0.1"));
+    }
+    if !options.angle_limit_deg.is_finite() || !(1.0..=89.0).contains(&options.angle_limit_deg) {
+        return Err(invalid(
+            "assembly atlas angle_limit_deg must be finite in 1.0..=89.0",
+        ));
+    }
+    if options.material_name.is_empty()
+        || options.material_name.len() > 256
+        || options.material_name.chars().any(char::is_control)
+    {
+        return Err(invalid(
+            "assembly atlas material_name must be 1..=256 non-control characters",
+        ));
+    }
+    if !options.default_top_coat_amount.is_finite()
+        || !(0.0..=1.0).contains(&options.default_top_coat_amount)
+    {
+        return Err(invalid(
+            "assembly atlas default_top_coat_amount must be finite in 0.0..=1.0",
+        ));
+    }
+    for part_name in options.part_presets.keys() {
+        if !output.parts.contains_key(part_name) {
+            return Err(invalid(format!(
+                "assembly atlas part_presets references unknown part {part_name:?}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn sanitize_atlas_prefix(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut prev_underscore = false;
+    for ch in name.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
+            out.push(ch.to_ascii_lowercase());
+            prev_underscore = false;
+        } else if !prev_underscore && !out.is_empty() {
+            out.push('_');
+            prev_underscore = true;
+        }
+    }
+    while out.ends_with('_') {
+        out.pop();
+    }
+    if out.is_empty() {
+        "assembly_atlas".to_owned()
+    } else {
+        out
+    }
+}
+
+fn transform_point_f64(frame: &assembly::Frame, p: [f32; 3]) -> Result<[f32; 3], ModelError> {
+    let r = frame.rotation;
+    let t = frame.translation;
+    let px = f64::from(p[0]);
+    let py = f64::from(p[1]);
+    let pz = f64::from(p[2]);
+    let world = [
+        (f64::from(r[0][0]) * px
+            + f64::from(r[0][1]) * py
+            + f64::from(r[0][2]) * pz
+            + f64::from(t[0])) as f32,
+        (f64::from(r[1][0]) * px
+            + f64::from(r[1][1]) * py
+            + f64::from(r[1][2]) * pz
+            + f64::from(t[1])) as f32,
+        (f64::from(r[2][0]) * px
+            + f64::from(r[2][1]) * py
+            + f64::from(r[2][2]) * pz
+            + f64::from(t[2])) as f32,
+    ];
+    if world.iter().any(|x| !x.is_finite()) {
+        return Err(invalid(
+            "assembly atlas vertex transform produced nonfinite coordinate",
+        ));
+    }
+    Ok(world)
+}
+
+fn extract_face_subset(mesh: &PolyMesh, faces: &[FaceId]) -> Result<PolyMesh, ModelError> {
+    let mut sub_mesh = PolyMesh {
+        next_id: mesh.next_id,
+        ..PolyMesh::default()
+    };
+    let mut used_edges: BTreeSet<[VertexId; 2]> = BTreeSet::new();
+    for &fid in faces {
+        let face = mesh
+            .faces
+            .get(&fid)
+            .ok_or_else(|| invalid("assembly atlas face subset references missing face"))?;
+        for &vid in &face.vertices {
+            let pos =
+                mesh.vertices.get(&vid).copied().ok_or_else(|| {
+                    invalid("assembly atlas face subset references missing vertex")
+                })?;
+            sub_mesh.vertices.insert(vid, pos);
+        }
+        face.for_each_boundary_edge(|e| {
+            used_edges.insert(key(e));
+        })?;
+        sub_mesh.faces.insert(fid, face.clone());
+    }
+    for (&eid, edge) in &mesh.edges {
+        if used_edges.contains(&key(edge.vertices)) {
+            sub_mesh.edges.insert(eid, edge.clone());
+        }
+    }
+    Ok(sub_mesh)
+}
+
+fn decode_rgb_png(bytes: &[u8], expected_res: u32) -> Result<Vec<u8>, ModelError> {
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let mut reader = decoder
+        .read_info()
+        .map_err(|e| invalid(format!("failed to decode atlas PNG header: {e}")))?;
+    let info = reader.info();
+    if info.width != expected_res
+        || info.height != expected_res
+        || info.color_type != png::ColorType::Rgb
+        || info.bit_depth != png::BitDepth::Eight
+    {
+        return Err(invalid(
+            "synthesized atlas PNG format or resolution mismatch",
+        ));
+    }
+    let expected_len = expected_res as usize * expected_res as usize * 3;
+    let buf_size = reader
+        .output_buffer_size()
+        .ok_or_else(|| invalid("failed to compute atlas PNG decoded buffer size"))?;
+    let mut buf = vec![0u8; buf_size];
+    let frame_info = reader
+        .next_frame(&mut buf)
+        .map_err(|e| invalid(format!("failed to decode atlas PNG pixels: {e}")))?;
+    let byte_len = frame_info.buffer_size();
+    if byte_len != expected_len {
+        return Err(invalid(
+            "synthesized atlas PNG decoded byte length mismatch",
+        ));
+    }
+    buf.truncate(byte_len);
+    Ok(buf)
+}
+
+fn encode_atlas_rgb_png(resolution: u32, rgb: &[u8]) -> Result<Vec<u8>, ModelError> {
+    let mut bytes = Vec::with_capacity((rgb.len() / 4).max(256));
+    {
+        let mut encoder = png::Encoder::new(&mut bytes, resolution, resolution);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|e| invalid(format!("failed to write atlas PNG header: {e}")))?;
+        writer
+            .write_image_data(rgb)
+            .map_err(|e| invalid(format!("failed to encode atlas PNG image: {e}")))?;
+    }
+    Ok(bytes)
+}
+
+fn rasterize_uv_coverage_mask(mesh: &PolyMesh, resolution: u32) -> Result<Vec<bool>, ModelError> {
+    let triangulation = triangulate(mesh)?;
+    let res = resolution as usize;
+    let res_f = f64::from(resolution);
+    let res_i = res as i64;
+    let texel_coords: Vec<f64> = (0..res).map(|i| (i as f64 + 0.5) / res_f).collect();
+    let mut mask = vec![false; res * res];
+
+    for (ti, tri) in triangulation.mesh.triangles.iter().enumerate() {
+        let p0 = triangulation.mesh.positions[tri[0] as usize].map(f64::from);
+        let p1 = triangulation.mesh.positions[tri[1] as usize].map(f64::from);
+        let p2 = triangulation.mesh.positions[tri[2] as usize].map(f64::from);
+        let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+        let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+        let c = cross(e1, e2);
+        let len = dot(c, c).sqrt();
+        if !len.is_finite() || len <= 1e-12 {
+            continue;
+        }
+
+        let uv = triangulation.mesh.corner_uvs[ti];
+        let uv0 = [f64::from(uv[0][0]), f64::from(uv[0][1])];
+        let uv1 = [f64::from(uv[1][0]), f64::from(uv[1][1])];
+        let uv2 = [f64::from(uv[2][0]), f64::from(uv[2][1])];
+        let du1 = uv1[0] - uv0[0];
+        let dv1 = uv1[1] - uv0[1];
+        let du2 = uv2[0] - uv0[0];
+        let dv2 = uv2[1] - uv0[1];
+        let denom = du1 * dv2 - dv1 * du2;
+        if denom.abs() <= 1e-14 {
+            continue;
+        }
+        let inv_denom = 1.0 / denom;
+
+        let min_u = uv0[0].min(uv1[0]).min(uv2[0]);
+        let max_u = uv0[0].max(uv1[0]).max(uv2[0]);
+        let min_v = uv0[1].min(uv1[1]).min(uv2[1]);
+        let max_v = uv0[1].max(uv1[1]).max(uv2[1]);
+        if max_u < 0.0 || min_u > 1.0 || max_v < 0.0 || min_v > 1.0 {
+            continue;
+        }
+
+        let x_min = ((min_u * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
+        let x_max = ((max_u * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
+        let y_min = ((min_v * res_f).floor() as i64 - 1).clamp(0, res_i - 1) as usize;
+        let y_max = ((max_v * res_f).ceil() as i64 + 1).clamp(0, res_i - 1) as usize;
+
+        for (y, &pv) in texel_coords.iter().enumerate().take(y_max + 1).skip(y_min) {
+            let dv = pv - uv0[1];
+            let dv_du2 = dv * du2;
+            let du1_dv = du1 * dv;
+            let row = y * res;
+            for (x, &pu) in texel_coords.iter().enumerate().take(x_max + 1).skip(x_min) {
+                let idx = row + x;
+                if mask[idx] {
+                    continue;
+                }
+                let du = pu - uv0[0];
+                let w1 = (du * dv2 - dv_du2) * inv_denom;
+                let w2 = (du1_dv - dv1 * du) * inv_denom;
+                let w0 = 1.0 - w1 - w2;
+                if w0 >= -1e-4 && w1 >= -1e-4 && w2 >= -1e-4 {
+                    mask[idx] = true;
+                }
+            }
+        }
+    }
+    Ok(mask)
+}
+
+#[inline]
+fn atlas_average_four_neighbors(
+    res: usize,
+    x: usize,
+    y: usize,
+    filled: &[bool],
+    buffers: &[&mut [u8]; 4],
+) -> Option<[[u8; 3]; 4]> {
+    let y_lo = y.saturating_sub(1);
+    let y_hi = (y + 1).min(res - 1);
+    let x_lo = x.saturating_sub(1);
+    let x_hi = (x + 1).min(res - 1);
+    let mut count = 0u32;
+    let mut acc = [[0u32; 3]; 4];
+
+    for ny in y_lo..=y_hi {
+        let row = ny * res;
+        for nx in x_lo..=x_hi {
+            if nx == x && ny == y {
+                continue;
+            }
+            let nidx = row + nx;
+            if !filled[nidx] {
+                continue;
+            }
+            count += 1;
+            let off = nidx * 3;
+            for (b_acc, buf) in acc.iter_mut().zip(buffers.iter()) {
+                b_acc[0] += u32::from(buf[off]);
+                b_acc[1] += u32::from(buf[off + 1]);
+                b_acc[2] += u32::from(buf[off + 2]);
+            }
+        }
+    }
+    if count == 0 {
+        return None;
+    }
+    let half = count / 2;
+    Some(std::array::from_fn(|i| {
+        [
+            ((acc[i][0] + half) / count) as u8,
+            ((acc[i][1] + half) / count) as u8,
+            ((acc[i][2] + half) / count) as u8,
+        ]
+    }))
+}
+
+fn atlas_dilate_four_maps(
+    res: usize,
+    passes: u32,
+    filled: &mut [bool],
+    mut buffers: [&mut [u8]; 4],
+) {
+    if passes == 0 || res == 0 {
+        return;
+    }
+    let total = res * res;
+    let mut updates: Vec<(usize, [[u8; 3]; 4])> = Vec::with_capacity(res.saturating_mul(16));
+
+    for y in 0..res {
+        let row = y * res;
+        for x in 0..res {
+            let idx = row + x;
+            if filled[idx] {
+                continue;
+            }
+            if let Some(vals) = atlas_average_four_neighbors(res, x, y, filled, &buffers) {
+                updates.push((idx, vals));
+            }
+        }
+    }
+    if updates.is_empty() {
+        return;
+    }
+    for &(idx, vals) in &updates {
+        filled[idx] = true;
+        let off = idx * 3;
+        for (buf, px) in buffers.iter_mut().zip(vals) {
+            buf[off] = px[0];
+            buf[off + 1] = px[1];
+            buf[off + 2] = px[2];
+        }
+    }
+    if passes == 1 {
+        return;
+    }
+
+    let mut queued = vec![false; total];
+    let mut candidates = Vec::<usize>::with_capacity(updates.len().saturating_mul(2));
+    for _ in 1..passes {
+        candidates.clear();
+        for &(idx, _) in &updates {
+            let y = idx / res;
+            let x = idx - y * res;
+            let y_lo = y.saturating_sub(1);
+            let y_hi = (y + 1).min(res - 1);
+            let x_lo = x.saturating_sub(1);
+            let x_hi = (x + 1).min(res - 1);
+            for ny in y_lo..=y_hi {
+                let row = ny * res;
+                for nx in x_lo..=x_hi {
+                    let nidx = row + nx;
+                    if !filled[nidx] && !queued[nidx] {
+                        queued[nidx] = true;
+                        candidates.push(nidx);
+                    }
+                }
+            }
+        }
+        if candidates.is_empty() {
+            break;
+        }
+        updates.clear();
+        for &idx in &candidates {
+            queued[idx] = false;
+            let y = idx / res;
+            let x = idx - y * res;
+            if let Some(vals) = atlas_average_four_neighbors(res, x, y, filled, &buffers) {
+                updates.push((idx, vals));
+            }
+        }
+        if updates.is_empty() {
+            break;
+        }
+        for &(idx, vals) in &updates {
+            filled[idx] = true;
+            let off = idx * 3;
+            for (buf, px) in buffers.iter_mut().zip(vals) {
+                buf[off] = px[0];
+                buf[off + 1] = px[1];
+                buf[off + 2] = px[2];
+            }
+        }
+    }
+}
+
+/// Merge all placed instances of a multi-part assembly into one single-material
+/// `PolyMesh`, pack every part into one non-overlapping `[0, 1]^2` UV0 atlas,
+/// synthesize and composite one shared 4-PNG PBR texture set respecting per-part
+/// presets, and export a single-draw-call GLB (`1` mesh, `1` primitive, `1`
+/// material, `4` embedded PNGs).
+pub fn bake_assembly_atlas(
+    output: &assembly::Output,
+    options: &AssemblyAtlasOptions,
+) -> Result<AssemblyAtlasReport, ModelError> {
+    use crate::game::synth::{
+        MaterialSynthOptions, apply_synthesized_maps_to_material, synthesize_pbr_material,
+    };
+    use crate::game::uv::{SmartUvOptions, smart_unwrap_and_pack};
+
+    assembly::validate_output(output)?;
+    validate_atlas_options(output, options)?;
+
+    let mut merged_mesh = PolyMesh::default();
+    let mut face_part: BTreeMap<FaceId, String> = BTreeMap::new();
+
+    for instance in &output.instances {
+        instance.frame.validate()?;
+        let part = output
+            .parts
+            .get(&instance.part)
+            .ok_or_else(|| invalid("assembly instance references missing part"))?;
+        let mut vmap: BTreeMap<VertexId, VertexId> = BTreeMap::new();
+        for (&old_vid, &pos) in &part.mesh.vertices {
+            let world = transform_point_f64(&instance.frame, pos)?;
+            let new_vid = add_vertex(&mut merged_mesh, world)?;
+            vmap.insert(old_vid, new_vid);
+        }
+        for edge in part.mesh.edges.values() {
+            let new_eid = EdgeId(alloc(&mut merged_mesh)?);
+            merged_mesh.edges.insert(
+                new_eid,
+                PolyEdge {
+                    vertices: key([vmap[&edge.vertices[0]], vmap[&edge.vertices[1]]]),
+                    seam: edge.seam,
+                    crease: edge.crease,
+                },
+            );
+        }
+        for face in part.mesh.faces.values() {
+            let new_fid = FaceId(alloc(&mut merged_mesh)?);
+            let mut cloned = face.clone();
+            cloned.vertices = face.vertices.iter().map(|v| vmap[v]).collect();
+            cloned.material = 0;
+            merged_mesh.faces.insert(new_fid, cloned);
+            face_part.insert(new_fid, instance.part.clone());
+        }
+    }
+
+    rebuild_edges_with_boundary(&mut merged_mesh)?;
+    validate(&merged_mesh)?;
+
+    let all_faces: Vec<FaceId> = merged_mesh.faces.keys().copied().collect();
+    let uv_report = smart_unwrap_and_pack(
+        &mut merged_mesh,
+        &all_faces,
+        &SmartUvOptions {
+            angle_limit_deg: options.angle_limit_deg,
+            margin: options.margin,
+            texel_density: None,
+            texture_size: options.resolution,
+        },
+    )?;
+    let uv_overlaps = uv_report.overlap_count;
+    let total_triangles = triangulate(&merged_mesh)?.mesh.triangles.len();
+
+    let default_synth_opts = MaterialSynthOptions {
+        preset: options.default_preset,
+        resolution: options.resolution,
+        top_coat: options.default_top_coat,
+        top_coat_amount: options.default_top_coat_amount,
+        ..MaterialSynthOptions::default()
+    };
+
+    let mut groups: Vec<(MaterialSynthOptions, Vec<FaceId>)> = Vec::new();
+    for (&fid, part_name) in &face_part {
+        let effective = match options.part_presets.get(part_name) {
+            Some(part_opts) => {
+                let mut opts = part_opts.clone();
+                opts.resolution = options.resolution;
+                opts
+            }
+            None => default_synth_opts.clone(),
+        };
+        if let Some(pos) = groups.iter().position(|(o, _)| o == &effective) {
+            groups[pos].1.push(fid);
+        } else {
+            groups.push((effective, vec![fid]));
+        }
+    }
+
+    let maps = if groups.len() == 1 {
+        synthesize_pbr_material(&merged_mesh, &groups[0].0)?
+    } else {
+        let res = options.resolution as usize;
+        let total_texels = res * res;
+        let mut albedo_buf = vec![0u8; total_texels * 3];
+        let mut mr_buf = vec![0u8; total_texels * 3];
+        let mut norm_buf = vec![0u8; total_texels * 3];
+        let mut ao_buf = vec![0u8; total_texels * 3];
+        for idx in 0..total_texels {
+            let off = idx * 3;
+            albedo_buf[off] = 128;
+            albedo_buf[off + 1] = 128;
+            albedo_buf[off + 2] = 128;
+            mr_buf[off] = 255;
+            mr_buf[off + 1] = 180;
+            mr_buf[off + 2] = 0;
+            norm_buf[off] = 128;
+            norm_buf[off + 1] = 128;
+            norm_buf[off + 2] = 255;
+            ao_buf[off] = 255;
+            ao_buf[off + 1] = 255;
+            ao_buf[off + 2] = 255;
+        }
+        let mut composite_filled = vec![false; total_texels];
+        let mut max_dilation_px = 0u32;
+        let mut base_maps = None;
+
+        for (group_opts, group_faces) in &groups {
+            max_dilation_px = max_dilation_px.max(group_opts.dilation_px);
+            let sub_mesh = extract_face_subset(&merged_mesh, group_faces)?;
+            let mut no_dilate_opts = group_opts.clone();
+            no_dilate_opts.dilation_px = 0;
+            let group_maps = synthesize_pbr_material(&sub_mesh, &no_dilate_opts)?;
+            let g_albedo = decode_rgb_png(&group_maps.albedo_png, options.resolution)?;
+            let g_mr = decode_rgb_png(&group_maps.metallic_roughness_png, options.resolution)?;
+            let g_norm = decode_rgb_png(&group_maps.normal_png, options.resolution)?;
+            let g_ao = decode_rgb_png(&group_maps.ao_png, options.resolution)?;
+            let group_mask = rasterize_uv_coverage_mask(&sub_mesh, options.resolution)?;
+            for (idx, &covered) in group_mask.iter().enumerate() {
+                if covered {
+                    composite_filled[idx] = true;
+                    let off = idx * 3;
+                    albedo_buf[off..off + 3].copy_from_slice(&g_albedo[off..off + 3]);
+                    mr_buf[off..off + 3].copy_from_slice(&g_mr[off..off + 3]);
+                    norm_buf[off..off + 3].copy_from_slice(&g_norm[off..off + 3]);
+                    ao_buf[off..off + 3].copy_from_slice(&g_ao[off..off + 3]);
+                }
+            }
+            if base_maps.is_none() {
+                base_maps = Some(group_maps);
+            }
+        }
+
+        let rasterized_texels = composite_filled.iter().filter(|&&f| f).count();
+        if rasterized_texels == 0 {
+            return Err(invalid(
+                "assembly atlas requires non-degenerate UV0 coverage",
+            ));
+        }
+
+        atlas_dilate_four_maps(
+            res,
+            max_dilation_px,
+            &mut composite_filled,
+            [&mut albedo_buf, &mut mr_buf, &mut norm_buf, &mut ao_buf],
+        );
+
+        let resolution = options.resolution;
+        let (albedo_png, metallic_roughness_png, normal_png, ao_png) =
+            std::thread::scope(|scope| {
+                let h_mr = scope.spawn(|| encode_atlas_rgb_png(resolution, &mr_buf));
+                let h_norm = scope.spawn(|| encode_atlas_rgb_png(resolution, &norm_buf));
+                let h_ao = scope.spawn(|| encode_atlas_rgb_png(resolution, &ao_buf));
+                let albedo_res = encode_atlas_rgb_png(resolution, &albedo_buf);
+                let mr_res = h_mr.join().expect("atlas mr PNG encoder panicked");
+                let norm_res = h_norm.join().expect("atlas normal PNG encoder panicked");
+                let ao_res = h_ao.join().expect("atlas ao PNG encoder panicked");
+                Ok::<_, ModelError>((albedo_res?, mr_res?, norm_res?, ao_res?))
+            })?;
+
+        let mut merged_maps = base_maps.expect("at least one preset group");
+        merged_maps.preset = options.default_preset;
+        merged_maps.resolution = options.resolution;
+        merged_maps.albedo_png = albedo_png;
+        merged_maps.metallic_roughness_png = metallic_roughness_png;
+        merged_maps.normal_png = normal_png;
+        merged_maps.ao_png = ao_png;
+        merged_maps.coverage = (rasterized_texels as f64 / total_texels as f64) as f32;
+        merged_maps.rasterized_texels = rasterized_texels;
+        merged_maps
+    };
+
+    let mut material = export::Material {
+        name: Some(options.material_name.clone()),
+        ..Default::default()
+    };
+    let mut embedded_textures = export::EmbeddedTextures::new();
+    let uri_prefix = sanitize_atlas_prefix(&options.material_name);
+    apply_synthesized_maps_to_material(&mut material, &uri_prefix, &maps, &mut embedded_textures);
+
+    let export_opts = export::Options {
+        materials: BTreeMap::from([(0, material.clone())]),
+        pivot: [0.0; 3],
+    };
+    let glb_bytes = export::glb_with_textures(&merged_mesh, &export_opts, &embedded_textures)?;
+
+    Ok(AssemblyAtlasReport {
+        merged_mesh,
+        material,
+        embedded_textures,
+        glb_bytes,
+        part_count: output.parts.len(),
+        instance_count: output.instances.len(),
+        total_triangles,
+        resolution: options.resolution,
+        uv_coverage: maps.coverage,
+        uv_overlaps,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::assembly::{Frame, Instance, Placement, ResolvedPart, resolve_parts};
+    use crate::game::synth::{MaterialPreset, MaterialSynthOptions};
+
+    fn primitive_part(primitive: Primitive) -> ResolvedPart {
+        let mesh = evaluate_reference(
+            &crate::plan(&PolyMesh::default(), &Operation::Primitive(primitive)).unwrap(),
+        )
+        .unwrap();
+        ResolvedPart {
+            mesh,
+            pivot: [0.0; 3],
+            sockets: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn bake_assembly_atlas_packs_multi_part_assembly_into_single_draw_call_glb() {
+        let mut parts = BTreeMap::new();
+        parts.insert(
+            "base".to_owned(),
+            primitive_part(Primitive::Box {
+                size: [2.0, 2.0, 1.0],
+            }),
+        );
+        parts.insert(
+            "lid".to_owned(),
+            primitive_part(Primitive::Box {
+                size: [1.8, 1.8, 0.3],
+            }),
+        );
+        parts.insert(
+            "boss".to_owned(),
+            primitive_part(Primitive::Cylinder {
+                radius: 0.35,
+                height: 0.4,
+                segments: 16,
+            }),
+        );
+
+        let instances = vec![
+            Instance {
+                name: "base_0".into(),
+                part: "base".into(),
+                placement: Placement::Frame {
+                    frame: Frame::default(),
+                },
+            },
+            Instance {
+                name: "lid_0".into(),
+                part: "lid".into(),
+                placement: Placement::Frame {
+                    frame: Frame {
+                        translation: [0.0, 0.0, 0.7],
+                        ..Frame::default()
+                    },
+                },
+            },
+            Instance {
+                name: "boss_0".into(),
+                part: "boss".into(),
+                placement: Placement::Frame {
+                    frame: Frame {
+                        translation: [0.0, 0.0, 1.1],
+                        ..Frame::default()
+                    },
+                },
+            },
+        ];
+
+        let output = resolve_parts(parts, &instances).unwrap();
+
+        let mut part_presets = BTreeMap::new();
+        part_presets.insert(
+            "base".to_owned(),
+            MaterialSynthOptions {
+                preset: MaterialPreset::Concrete,
+                ..MaterialSynthOptions::default()
+            },
+        );
+        part_presets.insert(
+            "lid".to_owned(),
+            MaterialSynthOptions {
+                preset: MaterialPreset::BrushedMetal,
+                ..MaterialSynthOptions::default()
+            },
+        );
+        part_presets.insert(
+            "boss".to_owned(),
+            MaterialSynthOptions {
+                preset: MaterialPreset::PaintedMetal,
+                ..MaterialSynthOptions::default()
+            },
+        );
+
+        let opts = AssemblyAtlasOptions {
+            resolution: 128,
+            material_name: "crate_atlas".into(),
+            part_presets,
+            ..AssemblyAtlasOptions::default()
+        };
+
+        let report = bake_assembly_atlas(&output, &opts).unwrap();
+        let report_again = bake_assembly_atlas(&output, &opts).unwrap();
+        assert_eq!(
+            report.glb_bytes, report_again.glb_bytes,
+            "assembly atlas GLB must be bit-exact deterministic"
+        );
+
+        let check = crate::export_checks::check_glb_bytes(&report.glb_bytes).unwrap();
+        assert_eq!(check["ok"], json!(true), "{check}");
+
+        let json_len = u32::from_le_bytes(report.glb_bytes[12..16].try_into().unwrap()) as usize;
+        let doc: Value = serde_json::from_slice(&report.glb_bytes[20..20 + json_len]).unwrap();
+
+        let meshes = doc["meshes"].as_array().unwrap();
+        assert_eq!(meshes.len(), 1, "expected 1 merged mesh");
+        assert_eq!(
+            meshes[0]["primitives"].as_array().unwrap().len(),
+            1,
+            "expected 1 primitive (single draw call)"
+        );
+        assert_eq!(
+            doc["materials"].as_array().unwrap().len(),
+            1,
+            "expected 1 shared atlas material"
+        );
+        assert_eq!(
+            doc["images"].as_array().unwrap().len(),
+            4,
+            "expected 4 embedded PBR PNG images"
+        );
+        assert_eq!(
+            doc["textures"].as_array().unwrap().len(),
+            4,
+            "expected 4 PBR texture slots"
+        );
+        assert_eq!(report.part_count, 3);
+        assert_eq!(report.instance_count, 3);
+        assert_eq!(report.resolution, 128);
+        assert!(report.total_triangles > 0);
+        assert_eq!(report.uv_overlaps, 0);
+        assert!(
+            report.uv_coverage > 0.2,
+            "expected uv_coverage > 0.2, got {}",
+            report.uv_coverage
+        );
+        assert_eq!(report.embedded_textures.len(), 4);
+    }
+}

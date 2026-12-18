@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""24-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""25-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), procedural PBR material texture synthesis
-(albedo/metallic-roughness/normal/AO embedded in GLB), world-building
+(albedo/metallic-roughness/normal/AO + 3D-projected decals embedded in GLB), world-building
 (architecture/foliage/terrain), parallel variant trade-study, multi-part assembly & clearance
-auditing, binary/ASCII STL & 3MF export, OBJ/STL/3MF/GLB mesh import & watertight repair,
-isotropic surface remeshing, lossless GLB skin/morph/animation/texture roundtrip, automatic
+auditing with single-draw-call texture atlas baking, binary/ASCII STL & 3MF export,
+OBJ/STL/3MF/GLB mesh import & watertight repair, isotropic surface remeshing, rotated-primitive
+exact Booleans, lossless GLB skin/morph/animation/texture roundtrip, automatic
 rigging/skinning/animation & skinned GLB export, instanced multi-asset biome scene composition &
 Poisson-disk scatter with deduplicated GLB export, f64 precision bridge, high-density spatial
 query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
@@ -137,7 +138,7 @@ def _supports_variant_steps(sess: BenchSession) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 23 End-to-End Agent Modeling Workflows
+# 25 End-to-End Agent Modeling Workflows
 # ---------------------------------------------------------------------------
 
 
@@ -2415,6 +2416,215 @@ def bench_remesh_and_glb_skin_texture_roundtrip(
     }
 
 
+def bench_rotated_boolean_decals_and_single_draw_call_atlas(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """25. Rotated-cylinder Boolean union/diff -> 3 projected PBR decals -> custom asset_name GLB -> 1-draw-call assembly atlas."""
+    sess.call(
+        "build_primitive",
+        {
+            "kind": "box",
+            "size": [2.0, 2.0, 1.5],
+            "output_prefix": "housing",
+        },
+    )
+    sess.call(
+        "boolean_op",
+        {
+            "operation": "union",
+            "tool": {
+                "kind": "cylinder",
+                "radius": 0.25,
+                "height": 1.6,
+                "segments": 16,
+                "center": [0.9, 0.0, 0.3],
+                "rotation_deg": [0.0, 22.0, 0.0],
+            },
+            "output_prefix": "angled_boss",
+        },
+    )
+    ix_u = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix_u.get("intersections") or []) == 0, (
+        f"expected 0 self-intersections after rotated-cylinder union: {ix_u}"
+    )
+
+    sess.call(
+        "boolean_op",
+        {
+            "operation": "difference",
+            "tool": {
+                "kind": "cylinder",
+                "radius": 0.22,
+                "height": 1.6,
+                "segments": 16,
+                "center": [-0.85, 0.0, 0.15],
+                "rotation_deg": [0.0, -20.0, 0.0],
+            },
+            "output_prefix": "angled_bore",
+        },
+    )
+    ix_d = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(ix_d.get("intersections") or []) == 0, (
+        f"expected 0 self-intersections after rotated-cylinder difference: {ix_d}"
+    )
+
+    synth = sess.call(
+        "synthesize_material",
+        {
+            "preset": "scifi_panel",
+            "material_name": "decaled_housing",
+            "resolution": 128,
+            "auto_unwrap": True,
+            "embed_in_session": True,
+            "decals": [
+                {
+                    "kind": "bolt_ring",
+                    "position": [0.0, 1.0, 0.0],
+                    "normal": [0.0, 1.0, 0.0],
+                    "radius": 0.38,
+                    "depth": 0.65,
+                    "opacity": 1.0,
+                },
+                {
+                    "kind": "warning_stripe",
+                    "position": [0.0, -1.0, 0.0],
+                    "normal": [0.0, -1.0, 0.0],
+                    "radius": 0.42,
+                    "depth": 0.55,
+                    "opacity": 1.0,
+                },
+                {
+                    "kind": "carved_rune",
+                    "position": [0.0, 0.0, 0.75],
+                    "normal": [0.0, 0.0, 1.0],
+                    "radius": 0.40,
+                    "depth": 0.75,
+                    "opacity": 1.0,
+                    "color": [0.22, 0.85, 0.96],
+                },
+            ],
+        },
+    )["data"]
+    assert synth.get("status") == "ok", f"synthesize_material failed: {synth}"
+    assert int(synth.get("decal_count", 0)) == 3, f"expected decal_count == 3: {synth}"
+
+    housing_glb = sess.work_dir / "angled_housing.glb"
+    exp_housing = sess.call(
+        "export_mesh",
+        {
+            "action": "export_glb",
+            "path": str(housing_glb),
+            "asset_name": "angled_housing",
+        },
+    )["data"]
+    assert exp_housing.get("asset_name") == "angled_housing", (
+        f"expected asset_name == 'angled_housing': {exp_housing}"
+    )
+    assert int(exp_housing.get("embedded_textures", 0)) == 4, (
+        f"expected 4 embedded textures on housing GLB: {exp_housing}"
+    )
+
+    housing_bytes = housing_glb.read_bytes()
+    assert len(housing_bytes) >= 20 and housing_bytes[:4] == b"glTF", "invalid housing GLB"
+    housing_json_len = struct.unpack_from("<I", housing_bytes, 12)[0]
+    housing_gltf = json.loads(housing_bytes[20 : 20 + housing_json_len].decode("utf-8"))
+    nodes = housing_gltf.get("nodes") or []
+    assert nodes and nodes[0].get("name") == "angled_housing", (
+        f"expected nodes[0].name == 'angled_housing': {housing_gltf}"
+    )
+    assert len(housing_gltf.get("images") or []) == 4, (
+        f"expected 4 embedded PNG images in housing GLB: {housing_gltf}"
+    )
+
+    atlas_glb = sess.work_dir / "pedestal_atlas.glb"
+    assembled = sess.call(
+        "assemble_parts",
+        {
+            "parts": [
+                {
+                    "name": "base",
+                    "source": "primitive",
+                    "primitive": {"kind": "box", "size": [2.0, 2.0, 0.8]},
+                    "material_preset": "concrete",
+                },
+                {
+                    "name": "collar",
+                    "source": "primitive",
+                    "primitive": {"kind": "cylinder", "radius": 0.65, "height": 0.35, "segments": 16},
+                    "material_preset": "brushed_metal",
+                },
+                {
+                    "name": "cap",
+                    "source": "primitive",
+                    "primitive": {"kind": "box", "size": [1.2, 1.2, 0.25]},
+                    "material_preset": "painted_metal",
+                },
+            ],
+            "instances": [
+                {
+                    "name": "base_0",
+                    "part": "base",
+                    "translation": [0.0, 0.0, 0.0],
+                },
+                {
+                    "name": "collar_0",
+                    "part": "collar",
+                    "mate_above": {"target": "base_0", "gap": 0.05},
+                },
+                {
+                    "name": "cap_0",
+                    "part": "cap",
+                    "mate_above": {"target": "collar_0", "gap": 0.05},
+                },
+            ],
+            "minimum_clearance": 0.01,
+            "export_atlas_glb_path": str(atlas_glb),
+            "atlas_resolution": 128,
+            "atlas_material_name": "pedestal_atlas",
+        },
+    )["data"]
+    assert assembled.get("all_clear") is True, f"assembly clearance failed: {assembled}"
+    atlas_meta = assembled.get("atlas") or {}
+    assert int(atlas_meta.get("draw_calls", 0)) == 1, f"expected draw_calls == 1: {assembled}"
+    assert int(atlas_meta.get("material_count", 0)) == 1, f"expected material_count == 1: {assembled}"
+    assert int(atlas_meta.get("embedded_textures", 0)) == 4, (
+        f"expected embedded_textures == 4: {assembled}"
+    )
+    assert int(atlas_meta.get("uv_overlaps", -1)) == 0, f"expected uv_overlaps == 0: {assembled}"
+
+    atlas_bytes = atlas_glb.read_bytes()
+    assert len(atlas_bytes) >= 20 and atlas_bytes[:4] == b"glTF", "invalid atlas GLB"
+    atlas_json_len = struct.unpack_from("<I", atlas_bytes, 12)[0]
+    atlas_gltf = json.loads(atlas_bytes[20 : 20 + atlas_json_len].decode("utf-8"))
+    atlas_meshes = atlas_gltf.get("meshes") or []
+    assert len(atlas_meshes) == 1, f"expected 1 mesh in atlas GLB: {atlas_gltf}"
+    assert len(atlas_meshes[0].get("primitives") or []) == 1, (
+        f"expected 1 primitive in atlas GLB: {atlas_gltf}"
+    )
+    assert len(atlas_gltf.get("materials") or []) == 1, (
+        f"expected 1 material in atlas GLB: {atlas_gltf}"
+    )
+    atlas_images = atlas_gltf.get("images") or []
+    assert len(atlas_images) == 4, f"expected 4 embedded PNGs in atlas GLB: {atlas_gltf}"
+    for img in atlas_images:
+        assert img.get("mimeType") == "image/png", f"expected image/png mimeType: {img}"
+
+    metrics = (
+        f"rot_bool=union+diff ix=0 decals=3 node0=angled_housing "
+        f"atlas=1dc/1mat/4png ({len(atlas_bytes)}B)"
+    )
+    return metrics, {
+        "decal_count": 3,
+        "housing_node0": nodes[0]["name"],
+        "housing_glb_bytes": len(housing_bytes),
+        "atlas_draw_calls": 1,
+        "atlas_material_count": 1,
+        "atlas_embedded_textures": 4,
+        "atlas_uv_overlaps": 0,
+        "atlas_glb_bytes": len(atlas_bytes),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -2440,6 +2650,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("instanced_biome_scene_scatter_glb", bench_instanced_biome_scene_scatter_glb),
     ("procedural_pbr_material_synthesis_glb", bench_procedural_pbr_material_synthesis_glb),
     ("remesh_and_glb_skin_texture_roundtrip", bench_remesh_and_glb_skin_texture_roundtrip),
+    (
+        "rotated_boolean_decals_and_single_draw_call_atlas",
+        bench_rotated_boolean_decals_and_single_draw_call_atlas,
+    ),
 ]
 
 
@@ -2532,7 +2746,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 24-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 25-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

@@ -98,9 +98,13 @@ pub use mesh_model::{
     game::{
         BakeOptions, BakedMaps, HighToLowBakeOptions, SculptBrushKind, SculptFalloff,
         SculptNoiseKind, SculptSymmetry, SmartUvOptions, SmartUvReport,
+        assembly_export::{AssemblyAtlasOptions, AssemblyAtlasReport, bake_assembly_atlas},
         derived::LodMethod,
         export::{AlphaMode, EmbeddedTextures, Material, TextureReference},
-        synth::{MaterialPreset, MaterialSynthOptions, SynthesizedMaterialMaps, TopCoatKind},
+        synth::{
+            DecalKind, DecalSpec, MaterialPreset, MaterialSynthOptions, SynthesizedMaterialMaps,
+            TopCoatKind,
+        },
     },
     import::{ImportOptions, ImportReport, RepairOptions, RepairReport, RepairStats},
     leaf_blade::{self, LeafBladeParams, LeafStation, LeafTip},
@@ -130,11 +134,12 @@ pub use mesh_model::{
 /// Convenient glob import for everyday Mold modeling and engine asset pipelines.
 pub mod prelude {
     pub use crate::{
-        AlphaMode, AnimationPreset, Assembly, AutoCollisionMode, AutoRigReport, AutoSkinOptions,
-        BakeOptions, BakedMaps, Bone, BoneSummary, BooleanKind, BranchGraphEdge, BranchGraphNode,
-        BranchGraphNodeKind, BranchGraphParams, BranchGraphStation, BranchNetworkArm,
-        BranchNetworkParams, BranchNetworkStation, BuildingRoofParams, ClearanceClassification,
-        ClearancePairReport, ClearanceReport, Clip, ColliderMesh, CutSide, Deformation, EdgeId,
+        AlphaMode, AnimationPreset, Assembly, AssemblyAtlasOptions, AssemblyAtlasReport,
+        AutoCollisionMode, AutoRigReport, AutoSkinOptions, BakeOptions, BakedMaps, Bone,
+        BoneSummary, BooleanKind, BranchGraphEdge, BranchGraphNode, BranchGraphNodeKind,
+        BranchGraphParams, BranchGraphStation, BranchNetworkArm, BranchNetworkParams,
+        BranchNetworkStation, BuildingRoofParams, ClearanceClassification, ClearancePairReport,
+        ClearanceReport, Clip, ColliderMesh, CutSide, DecalKind, DecalSpec, Deformation, EdgeId,
         EmbeddedTextures, EngineAsset, EngineBone, EngineInstance, EngineMesh, EngineMorphTarget,
         EngineScene, ExclusionZone, FaceId, FrondParams, HighToLowBakeOptions, ImportOptions,
         ImportReport, IsotropicRemeshOptions, IsotropicRemeshReport, IsotropicRemeshStats,
@@ -149,7 +154,7 @@ pub mod prelude {
         TerrainCorridorParams, TerrainFootprintParams, TerrainGradeParams, TerrainNetworkJunction,
         TerrainNetworkNode, TerrainNetworkParams, TerrainRoundedTurn, TerrainSectionKnot,
         TerrainStripParams, TextureReference, ThreeMfSummary, ThreeMfUnit, TopCoatKind, VertexId,
-        WallOpening, WallOpeningPosition, WallPathParams, frame_from_translation_euler_deg,
-        isotropic_remesh, preset_bones, skin_matrices_for_pose,
+        WallOpening, WallOpeningPosition, WallPathParams, bake_assembly_atlas,
+        frame_from_translation_euler_deg, isotropic_remesh, preset_bones, skin_matrices_for_pose,
     };
 }

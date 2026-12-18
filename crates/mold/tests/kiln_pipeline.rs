@@ -1885,3 +1885,178 @@ fn phase24_glb_lossless_roundtrip_and_isotropic_remesh() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn phase25_projected_decals_and_single_draw_call_assembly_atlas() -> Result<()> {
+    // 1. Projected 3D PBR decals on a beveled box vs. undecaled baseline.
+    let beveled = Model::box_solid([2.4, 1.8, 1.4])?
+        .chamfer_outer_caps(0.12)?
+        .auto_smooth(35.0)?
+        .smart_uv_unwrap(SmartUvOptions {
+            angle_limit_deg: 45.0,
+            margin: 0.02,
+            ..SmartUvOptions::default()
+        })?;
+
+    let base_opts = MaterialSynthOptions {
+        preset: MaterialPreset::ScifiPanel,
+        resolution: 128,
+        ..MaterialSynthOptions::default()
+    };
+    let baseline_maps = beveled.synthesize_material_maps(&base_opts)?;
+
+    let decaled_opts = MaterialSynthOptions {
+        decals: vec![
+            DecalSpec {
+                kind: DecalKind::BoltRing,
+                position: [1.2, 0.0, 0.0],
+                normal: [1.0, 0.0, 0.0],
+                radius: 0.42,
+                depth: 0.65,
+                opacity: 1.0,
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                kind: DecalKind::CarvedRune,
+                position: [0.0, 0.9, 0.0],
+                normal: [0.0, 1.0, 0.0],
+                radius: 0.45,
+                depth: 0.75,
+                opacity: 1.0,
+                color: Some([0.20, 0.85, 0.95]),
+                ..DecalSpec::default()
+            },
+            DecalSpec {
+                kind: DecalKind::WarningStripe,
+                position: [0.0, -0.9, 0.0],
+                normal: [0.0, -1.0, 0.0],
+                radius: 0.45,
+                depth: 0.55,
+                opacity: 1.0,
+                ..DecalSpec::default()
+            },
+        ],
+        ..base_opts
+    };
+    let decaled_maps = beveled.synthesize_material_maps(&decaled_opts)?;
+    assert_ne!(
+        decaled_maps.albedo_png, baseline_maps.albedo_png,
+        "projected decals must visibly alter synthesized albedo PNG bytes"
+    );
+    assert_ne!(
+        decaled_maps.normal_png, baseline_maps.normal_png,
+        "projected decals must visibly alter synthesized tangent-space normal PNG bytes"
+    );
+
+    let decaled_model = beveled.synthesize_material("decaled_hull", decaled_opts)?;
+    let decaled_glb = decaled_model.to_glb_bytes("decaled_crate")?;
+    assert_eq!(&decaled_glb[0..4], b"glTF");
+    let decaled_check = mesh_model::export_checks::check_glb_bytes(&decaled_glb)
+        .expect("check_glb_bytes must parse decaled GLB bundle");
+    assert_eq!(
+        decaled_check["ok"],
+        serde_json::json!(true),
+        "{decaled_check}"
+    );
+    let decaled_json_len = u32::from_le_bytes(decaled_glb[12..16].try_into().unwrap()) as usize;
+    let decaled_doc: serde_json::Value =
+        serde_json::from_slice(&decaled_glb[20..20 + decaled_json_len])
+            .expect("decaled GLB JSON chunk must parse");
+    assert_eq!(
+        decaled_doc["images"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 embedded PBR PNGs in decaled GLB: {decaled_doc}"
+    );
+    assert_eq!(
+        decaled_doc["textures"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 textures in decaled GLB: {decaled_doc}"
+    );
+
+    // 2. Single-draw-call 3-part Assembly texture atlas bake (`base`, `lid`, `boss`).
+    let base = Model::box_solid([2.0, 2.0, 1.0])?;
+    let lid = Model::box_solid([1.8, 1.8, 0.3])?;
+    let boss = Model::cylinder(0.35, 0.4, 16)?;
+
+    let mut assembly = Assembly::new();
+    assembly
+        .add_part("base", &base)?
+        .add_part("lid", &lid)?
+        .add_part("boss", &boss)?
+        .place("base_0", "base", [0.0, 0.0, 0.0], [0.0, 0.0, 0.0])?
+        .place_above("lid_0", "lid", "base_0", 0.05)?
+        .place_above("boss_0", "boss", "lid_0", 0.05)?;
+
+    let part_presets = std::collections::BTreeMap::from([
+        (
+            "base".to_owned(),
+            MaterialSynthOptions {
+                preset: MaterialPreset::Concrete,
+                ..MaterialSynthOptions::default()
+            },
+        ),
+        (
+            "lid".to_owned(),
+            MaterialSynthOptions {
+                preset: MaterialPreset::BrushedMetal,
+                ..MaterialSynthOptions::default()
+            },
+        ),
+        (
+            "boss".to_owned(),
+            MaterialSynthOptions {
+                preset: MaterialPreset::PaintedMetal,
+                ..MaterialSynthOptions::default()
+            },
+        ),
+    ]);
+
+    let atlas_opts = AssemblyAtlasOptions {
+        resolution: 128,
+        material_name: "phase25_assembly_atlas".into(),
+        part_presets,
+        ..AssemblyAtlasOptions::default()
+    };
+    let report = assembly.bake_atlas(&atlas_opts)?;
+    assert_eq!(report.part_count, 3);
+    assert_eq!(report.instance_count, 3);
+    assert_eq!(report.resolution, 128);
+    assert_eq!(report.uv_overlaps, 0);
+    assert_eq!(report.embedded_textures.len(), 4);
+    assert!(report.total_triangles > 0);
+    assert!(
+        report.uv_coverage > 0.2,
+        "expected atlas uv_coverage > 0.2, got {}",
+        report.uv_coverage
+    );
+
+    let atlas_check = mesh_model::export_checks::check_glb_bytes(&report.glb_bytes)
+        .expect("check_glb_bytes must parse assembly atlas GLB");
+    assert_eq!(atlas_check["ok"], serde_json::json!(true), "{atlas_check}");
+
+    let atlas_json_len = u32::from_le_bytes(report.glb_bytes[12..16].try_into().unwrap()) as usize;
+    let atlas_doc: serde_json::Value =
+        serde_json::from_slice(&report.glb_bytes[20..20 + atlas_json_len])
+            .expect("atlas GLB JSON chunk must parse");
+    let meshes = atlas_doc["meshes"]
+        .as_array()
+        .expect("atlas GLB missing meshes");
+    assert_eq!(meshes.len(), 1, "expected 1 merged mesh: {atlas_doc}");
+    assert_eq!(
+        meshes[0]["primitives"].as_array().map(Vec::len),
+        Some(1),
+        "expected 1 primitive (single draw call): {atlas_doc}"
+    );
+    assert_eq!(
+        atlas_doc["materials"].as_array().map(Vec::len),
+        Some(1),
+        "expected 1 shared atlas material: {atlas_doc}"
+    );
+    assert_eq!(
+        atlas_doc["images"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 embedded PBR PNG images: {atlas_doc}"
+    );
+
+    Ok(())
+}

@@ -7,8 +7,8 @@ pub use bake::{
 };
 pub mod synth;
 pub use synth::{
-    MaterialPreset, MaterialSynthOptions, SynthesizedMaterialMaps, TopCoatKind,
-    apply_synthesized_maps_to_material, synthesize_pbr_material,
+    DecalKind, DecalSpec, MaterialPreset, MaterialSynthOptions, SynthesizedMaterialMaps,
+    TopCoatKind, apply_synthesized_maps_to_material, synthesize_pbr_material,
 };
 pub mod sculpt;
 pub use sculpt::{SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry};
