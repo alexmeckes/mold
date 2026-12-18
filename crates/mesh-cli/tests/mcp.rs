@@ -168,10 +168,10 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 49 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 50 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 49, "expected 49 MCP tools");
+    assert_eq!(tools.len(), 50, "expected 50 MCP tools");
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -6194,6 +6194,228 @@ fn mcp_phase22_procedural_clips_morph_targets_and_live_gpu_skinning() {
         exit_status.code(),
         Some(0),
         "expected clean exit code 0; stderr={stderr_text}"
+    );
+
+    let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn mcp_phase24_glb_roundtrip_skin_textures_and_remesh_mesh() {
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("phase24");
+
+    // 1. Textured GLB roundtrip: beveled box -> synthesize_material(scifi_panel, 64) ->
+    //    export_glb -> reset -> import_mesh -> verify 4 embedded PNGs & clean re-export!
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [2.0, 1.6, 1.4], "output_prefix": "crate" }),
+    );
+    client.call_tool_json(
+        "bevel_edges",
+        json!({ "target": "all", "width": 0.12, "segments": 1 }),
+    );
+    let synth = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "scifi_panel",
+            "material_name": "scifi_hull",
+            "resolution": 64,
+            "auto_unwrap": true,
+            "embed_in_session": true
+        }),
+    );
+    assert_eq!(synth["status"], "ok", "synthesize_material failed: {synth}");
+
+    let textured_glb = out_dir.join("textured_crate.glb");
+    let exported_tex = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": textured_glb.to_str().unwrap(),
+            "asset_name": "textured_crate"
+        }),
+    );
+    assert_eq!(
+        exported_tex["embedded_textures"].as_u64(),
+        Some(4),
+        "expected 4 embedded textures on initial GLB export: {exported_tex}"
+    );
+
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+
+    let imported_tex = client.call_tool_json(
+        "import_mesh",
+        json!({ "path": textured_glb.to_str().unwrap() }),
+    );
+    assert_eq!(
+        imported_tex["status"], "ok",
+        "import_mesh(textured) failed: {imported_tex}"
+    );
+    assert_eq!(
+        imported_tex["embedded_textures_imported"].as_u64(),
+        Some(4),
+        "expected embedded_textures_imported == 4: {imported_tex}"
+    );
+    assert_eq!(imported_tex["skin_imported"], false);
+
+    let reexported_tex_glb = out_dir.join("textured_crate_reexport.glb");
+    let reexported_tex = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": reexported_tex_glb.to_str().unwrap(),
+            "asset_name": "textured_crate_reexport"
+        }),
+    );
+    assert_eq!(
+        reexported_tex["embedded_textures"].as_u64(),
+        Some(4),
+        "expected 4 embedded textures on re-exported GLB: {reexported_tex}"
+    );
+    let reexported_bytes = std::fs::read(&reexported_tex_glb).expect("read reexported GLB");
+    let tex_json_len = u32::from_le_bytes(reexported_bytes[12..16].try_into().unwrap()) as usize;
+    let tex_gltf: Value =
+        serde_json::from_slice(&reexported_bytes[20..20 + tex_json_len]).expect("parse GLB JSON");
+    assert_eq!(
+        tex_gltf["images"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 images in re-exported GLB: {tex_gltf}"
+    );
+
+    // 2. Skinned + animated + morphed GLB roundtrip:
+    //    subdivided box -> auto_rig + add_procedural_clip(idle_breathe) + add_morph_target(inflate) ->
+    //    export_skinned_glb -> reset -> import_mesh -> rig_and_skin(inspect) + re-export!
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [1.0, 1.0, 3.0], "output_prefix": "char" }),
+    );
+    client.call_tool_json("subdivide_or_smooth", json!({ "levels": 2 }));
+    let rig = client.call_tool_json(
+        "rig_and_skin",
+        json!({ "action": "auto_rig", "preset": "spine_chain", "chain_bones": 4 }),
+    );
+    assert_eq!(rig["status"], "ok", "auto_rig failed: {rig}");
+    let clip = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "idle_breathe",
+            "duration": 2.0,
+            "amplitude": 0.8
+        }),
+    );
+    assert_eq!(clip["status"], "ok", "add_procedural_clip failed: {clip}");
+    let morph = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "inflate_puff",
+            "morph_preset": "inflate",
+            "strength": 0.25
+        }),
+    );
+    assert_eq!(morph["status"], "ok", "add_morph_target failed: {morph}");
+
+    let skinned_glb = out_dir.join("skinned_char.glb");
+    let exp_skin = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": skinned_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(
+        exp_skin["status"], "ok",
+        "export_skinned_glb failed: {exp_skin}"
+    );
+
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+
+    let imp_skin = client.call_tool_json(
+        "import_mesh",
+        json!({ "path": skinned_glb.to_str().unwrap() }),
+    );
+    assert_eq!(
+        imp_skin["status"], "ok",
+        "import_mesh(skinned) failed: {imp_skin}"
+    );
+    assert_eq!(imp_skin["skin_imported"], true, "{imp_skin}");
+    assert!(
+        imp_skin["skin_bones"].as_u64().unwrap_or(0) >= 4,
+        "expected skin_bones >= 4: {imp_skin}"
+    );
+    assert_eq!(
+        imp_skin["skin_morph_targets"].as_u64(),
+        Some(1),
+        "{imp_skin}"
+    );
+    assert_eq!(imp_skin["skin_clips"].as_u64(), Some(1), "{imp_skin}");
+
+    let inspected = client.call_tool_json("rig_and_skin", json!({ "action": "inspect" }));
+    assert_eq!(inspected["has_rig"], true, "{inspected}");
+    assert_eq!(inspected["valid_for_current_revision"], true, "{inspected}");
+    assert_eq!(inspected["bone_count"].as_u64(), Some(4), "{inspected}");
+    assert_eq!(
+        inspected["morph_target_count"].as_u64(),
+        Some(1),
+        "{inspected}"
+    );
+    assert_eq!(inspected["clip_count"].as_u64(), Some(1), "{inspected}");
+
+    let skinned_reexport = out_dir.join("skinned_char_reexport.glb");
+    let reexp_skin = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": skinned_reexport.to_str().unwrap()
+        }),
+    );
+    assert_eq!(
+        reexp_skin["status"], "ok",
+        "re-export skinned GLB failed: {reexp_skin}"
+    );
+    assert_eq!(reexp_skin["bone_count"].as_u64(), Some(4));
+    assert_eq!(reexp_skin["morph_target_count"].as_u64(), Some(1));
+    assert_eq!(reexp_skin["clip_count"].as_u64(), Some(1));
+
+    // 3. Isotropic remesh_mesh on stretched box [4.0, 1.0, 0.5] + intersections check + undo!
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [4.0, 1.0, 0.5], "output_prefix": "bar" }),
+    );
+    let remeshed = client.call_tool_json(
+        "remesh_mesh",
+        json!({
+            "target_edge_length": 0.4,
+            "iterations": 4
+        }),
+    );
+    assert_eq!(remeshed["status"], "ok", "remesh_mesh failed: {remeshed}");
+    let out_tris = remeshed["stats"]["output_triangles"].as_u64().unwrap_or(0);
+    assert!(
+        out_tris > 80,
+        "expected output_triangles > 80, got {out_tris}: {remeshed}"
+    );
+    let min_angle = remeshed["stats"]["min_angle_deg"].as_f64().unwrap_or(0.0);
+    assert!(
+        min_angle > 18.0,
+        "expected min_angle_deg > 18.0, got {min_angle}: {remeshed}"
+    );
+
+    let inter = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+    assert_eq!(
+        inter["intersections"].as_array().unwrap().len(),
+        0,
+        "expected 0 self-intersections after remesh_mesh: {inter}"
+    );
+
+    let undone = client.call_tool_json("undo_redo", json!({ "action": "undo" }));
+    assert_eq!(
+        undone["mesh"]["faces"].as_u64(),
+        Some(6),
+        "expected undo_redo(undo) to restore 6-face box: {undone}"
     );
 
     let _ = std::fs::remove_dir_all(&out_dir);

@@ -1,7 +1,9 @@
 //! Multi-format mesh import (OBJ, binary/ASCII STL, GLB, 3MF) and deterministic
 //! manifold repair pipeline.
 
-use crate::game::export::{AlphaMode, Material};
+use crate::assembly::Frame;
+use crate::character_skin;
+use crate::game::export::{AlphaMode, Material, TextureReference};
 use crate::{
     EdgeId, FaceId, FaceShading, ModelError, PolyEdge, PolyFace, PolyMesh, QuadDiagonal, VertexId,
     add_vertex, alloc, cross, dot, invalid, key, rebuild_edges_with_boundary, sub, unsupported,
@@ -101,6 +103,8 @@ pub struct ImportReport {
     pub mesh: PolyMesh,
     pub materials: BTreeMap<u32, Material>,
     pub material_names: BTreeMap<String, u32>,
+    pub embedded_textures: crate::game::export::EmbeddedTextures,
+    pub skin: Option<crate::character_skin::Definition>,
     pub source_vertices: usize,
     pub source_faces: usize,
     pub stats: RepairStats,
@@ -1058,6 +1062,13 @@ fn split_nonplanar_or_oversized_face(
 }
 
 pub fn repair_mesh(mesh: &PolyMesh, options: &RepairOptions) -> Result<RepairReport, ModelError> {
+    repair_mesh_internal(mesh, options).map(|(report, _)| report)
+}
+
+fn repair_mesh_internal(
+    mesh: &PolyMesh,
+    options: &RepairOptions,
+) -> Result<(RepairReport, Vec<Vec<usize>>), ModelError> {
     if !options.weld_epsilon.is_finite() || options.weld_epsilon < 0.0 {
         return Err(invalid("weld_epsilon must be finite and nonnegative"));
     }
@@ -1067,38 +1078,44 @@ pub fn repair_mesh(mesh: &PolyMesh, options: &RepairOptions) -> Result<RepairRep
         }
     }
     if mesh.faces.is_empty() {
-        return Ok(RepairReport {
-            mesh: PolyMesh::default(),
-            filled_face_ids: Vec::new(),
-            stats: RepairStats {
-                welded_vertices: 0,
-                removed_degenerate_faces: 0,
-                removed_duplicate_faces: 0,
-                flipped_faces: 0,
-                filled_holes: 0,
-                filled_faces: 0,
-                boundary_edges: 0,
-                is_closed_solid: false,
-                euler_characteristic: 0,
-                self_intersections: 0,
+        return Ok((
+            RepairReport {
+                mesh: PolyMesh::default(),
+                filled_face_ids: Vec::new(),
+                stats: RepairStats {
+                    welded_vertices: 0,
+                    removed_degenerate_faces: 0,
+                    removed_duplicate_faces: 0,
+                    flipped_faces: 0,
+                    filled_holes: 0,
+                    filled_faces: 0,
+                    boundary_edges: 0,
+                    is_closed_solid: false,
+                    euler_characteristic: 0,
+                    self_intersections: 0,
+                },
             },
-        });
+            Vec::new(),
+        ));
     }
 
     // Step 1: Deterministic vertex welding in ascending VertexId order.
     let mut positions: Vec<[f32; 3]> = Vec::with_capacity(mesh.vertices.len());
+    let mut weld_sources: Vec<Vec<usize>> = Vec::with_capacity(mesh.vertices.len());
     let mut weld_table: BTreeMap<WeldKey, usize> = BTreeMap::new();
     let mut vertex_remap: BTreeMap<VertexId, usize> = BTreeMap::new();
     let mut welded_vertices = 0usize;
 
-    for (&vid, &pos) in &mesh.vertices {
+    for (input_ord, (&vid, &pos)) in mesh.vertices.iter().enumerate() {
         let wk = weld_key(pos, options.weld_epsilon)?;
         if let Some(&existing_idx) = weld_table.get(&wk) {
             vertex_remap.insert(vid, existing_idx);
+            weld_sources[existing_idx].push(input_ord);
             welded_vertices += 1;
         } else {
             let new_idx = positions.len();
             positions.push(pos);
+            weld_sources.push(vec![input_ord]);
             weld_table.insert(wk, new_idx);
             vertex_remap.insert(vid, new_idx);
         }
@@ -1197,6 +1214,9 @@ pub fn repair_mesh(mesh: &PolyMesh, options: &RepairOptions) -> Result<RepairRep
         }
 
         let normalized = split_nonplanar_or_oversized_face(&mut positions, wf);
+        if positions.len() > weld_sources.len() {
+            weld_sources.resize_with(positions.len(), Vec::new);
+        }
         if normalized.is_empty() && options.remove_degenerates {
             removed_degenerate_faces += 1;
             continue;
@@ -1213,10 +1233,17 @@ pub fn repair_mesh(mesh: &PolyMesh, options: &RepairOptions) -> Result<RepairRep
     }
     let mut compact_remap = vec![usize::MAX; positions.len()];
     let mut compact_positions = Vec::with_capacity(positions.len());
-    for (old_i, (&pos, &used)) in positions.iter().zip(&used_vertices).enumerate() {
+    let mut compact_sources = Vec::with_capacity(positions.len());
+    for (old_i, ((&pos, sources), &used)) in positions
+        .iter()
+        .zip(weld_sources)
+        .zip(&used_vertices)
+        .enumerate()
+    {
         if used {
             compact_remap[old_i] = compact_positions.len();
             compact_positions.push(pos);
+            compact_sources.push(sources);
         }
     }
     positions = compact_positions;
@@ -1253,6 +1280,9 @@ pub fn repair_mesh(mesh: &PolyMesh, options: &RepairOptions) -> Result<RepairRep
     } else {
         (0, 0)
     };
+    if positions.len() > compact_sources.len() {
+        compact_sources.resize_with(positions.len(), Vec::new);
+    }
 
     // Re-run closed-shell signed-volume check if holes closed any shell.
     if filled_holes > 0 && options.fix_winding {
@@ -1328,29 +1358,43 @@ pub fn repair_mesh(mesh: &PolyMesh, options: &RepairOptions) -> Result<RepairRep
     let euler_characteristic =
         out.vertices.len() as i64 - out.edges.len() as i64 + out.faces.len() as i64;
 
-    Ok(RepairReport {
-        mesh: out,
-        filled_face_ids,
-        stats: RepairStats {
-            welded_vertices,
-            removed_degenerate_faces,
-            removed_duplicate_faces,
-            flipped_faces,
-            filled_holes,
-            filled_faces,
-            boundary_edges,
-            is_closed_solid,
-            euler_characteristic,
-            self_intersections,
+    Ok((
+        RepairReport {
+            mesh: out,
+            filled_face_ids,
+            stats: RepairStats {
+                welded_vertices,
+                removed_degenerate_faces,
+                removed_duplicate_faces,
+                flipped_faces,
+                filled_holes,
+                filled_faces,
+                boundary_edges,
+                is_closed_solid,
+                euler_characteristic,
+                self_intersections,
+            },
         },
-    })
+        compact_sources,
+    ))
 }
 
 fn build_and_repair_raw_mesh(
-    mut raw_positions: Vec<[f64; 3]>,
+    raw_positions: Vec<[f64; 3]>,
     raw_faces: Vec<RawFace>,
     options: &ImportOptions,
 ) -> Result<RepairReport, ModelError> {
+    build_and_repair_raw_mesh_with_map(raw_positions, raw_faces, options)
+        .map(|(report, _, _)| report)
+}
+
+type RepairWithVertexMap = (RepairReport, Vec<Vec<usize>>, [f64; 3]);
+
+fn build_and_repair_raw_mesh_with_map(
+    mut raw_positions: Vec<[f64; 3]>,
+    raw_faces: Vec<RawFace>,
+    options: &ImportOptions,
+) -> Result<RepairWithVertexMap, ModelError> {
     if raw_faces.is_empty() {
         return Err(invalid("imported mesh contains no faces"));
     }
@@ -1364,6 +1408,7 @@ fn build_and_repair_raw_mesh(
         }
     }
 
+    let mut center_offset = [0.0_f64; 3];
     if options.center_origin {
         let mut lo = [f64::INFINITY; 3];
         let mut hi = [f64::NEG_INFINITY; 3];
@@ -1384,6 +1429,7 @@ fn build_and_repair_raw_mesh(
                 0.5 * (lo[1] + hi[1]),
                 0.5 * (lo[2] + hi[2]),
             ];
+            center_offset = center;
             for pos in &mut raw_positions {
                 for (coord, center_c) in pos.iter_mut().zip(center) {
                     *coord -= center_c;
@@ -1419,7 +1465,8 @@ fn build_and_repair_raw_mesh(
         );
     }
 
-    repair_mesh(&raw, &options.repair_options())
+    let (report, final_vertex_sources) = repair_mesh_internal(&raw, &options.repair_options())?;
+    Ok((report, final_vertex_sources, center_offset))
 }
 
 fn resolve_obj_index(
@@ -1594,6 +1641,8 @@ pub fn import_obj(text: &str, options: &ImportOptions) -> Result<ImportReport, M
         mesh: report.mesh,
         materials,
         material_names,
+        embedded_textures: BTreeMap::new(),
+        skin: None,
         source_vertices,
         source_faces,
         stats: report.stats,
@@ -1721,6 +1770,8 @@ pub fn import_stl(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
         mesh: report.mesh,
         materials: BTreeMap::new(),
         material_names: BTreeMap::new(),
+        embedded_textures: BTreeMap::new(),
+        skin: None,
         source_vertices,
         source_faces,
         stats: report.stats,
@@ -1866,9 +1917,361 @@ fn is_auxiliary_node(node: &Value, has_lod0: bool) -> bool {
     false
 }
 
+const GLB_MAX_IMAGES: usize = 32;
+const GLB_MAX_IMAGE_BYTES: usize = 16 * 1024 * 1024;
+const GLB_PNG_MAGIC: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
+const GLB_MAX_CLIPS: usize = 32;
+
+const ROT3_IDENTITY: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
+fn mat4_transform_vector(m: Mat4, v: [f64; 3]) -> [f64; 3] {
+    [
+        m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
+        m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
+        m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
+    ]
+}
+
+fn rot3_mul(a: [[f64; 3]; 3], b: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
+    std::array::from_fn(|i| {
+        std::array::from_fn(|j| a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j])
+    })
+}
+
+fn rot3_mul_vec(r: [[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|i| r[i][0] * v[0] + r[i][1] * v[1] + r[i][2] * v[2])
+}
+
+fn quat_to_rot3_f64(mut q: [f64; 4]) -> [[f64; 3]; 3] {
+    let len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    if len.is_finite() && len > 1e-18 {
+        q = q.map(|c| c / len);
+    } else {
+        q = [0.0, 0.0, 0.0, 1.0];
+    }
+    let [x, y, z, w] = q;
+    [
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y - z * w),
+            2.0 * (x * z + y * w),
+        ],
+        [
+            2.0 * (x * y + z * w),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z - x * w),
+        ],
+        [
+            2.0 * (x * z - y * w),
+            2.0 * (y * z + x * w),
+            1.0 - 2.0 * (x * x + y * y),
+        ],
+    ]
+}
+
+fn quat_normalize_f64(q: [f64; 4]) -> [f64; 4] {
+    let len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    if len.is_finite() && len > 1e-18 {
+        q.map(|c| c / len)
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    }
+}
+
+fn quat_slerp_f64(q0: [f64; 4], q1: [f64; 4], alpha: f64) -> [f64; 4] {
+    let a = quat_normalize_f64(q0);
+    let mut b = quat_normalize_f64(q1);
+    let mut d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    if d < 0.0 {
+        d = -d;
+        b = b.map(|c| -c);
+    }
+    if d > 0.9995 {
+        return quat_normalize_f64(std::array::from_fn(|k| (1.0 - alpha) * a[k] + alpha * b[k]));
+    }
+    let theta = d.clamp(-1.0, 1.0).acos();
+    let sin_t = theta.sin();
+    if sin_t.abs() <= 1e-12 {
+        return a;
+    }
+    let w0 = ((1.0 - alpha) * theta).sin() / sin_t;
+    let w1 = (alpha * theta).sin() / sin_t;
+    quat_normalize_f64(std::array::from_fn(|k| w0 * a[k] + w1 * b[k]))
+}
+
+fn mat4_approx_eq(a: Mat4, b: Mat4, linear_eps: f64, trans_eps: f64) -> bool {
+    for (col, (col_a, col_b)) in a.iter().zip(&b).enumerate() {
+        let eps = if col == 3 { trans_eps } else { linear_eps };
+        for (row, (&va, &vb)) in col_a.iter().zip(col_b).enumerate() {
+            let tol = if row == 3 { linear_eps } else { eps };
+            if (va - vb).abs() > tol {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn snap_known_bind_matrix(m: Mat4, trans_scale: f64) -> Mat4 {
+    let trans_eps = 1e-5 * (1.0 + trans_scale);
+    if mat4_approx_eq(m, MAT4_IDENTITY, 1e-5, trans_eps) {
+        MAT4_IDENTITY
+    } else if mat4_approx_eq(m, mat4_gltf_y_up_to_mold_z_up(), 1e-5, trans_eps) {
+        mat4_gltf_y_up_to_mold_z_up()
+    } else {
+        m
+    }
+}
+
+fn snap_near_identity_mat4(m: Mat4, eps: f64) -> Mat4 {
+    if mat4_approx_eq(m, MAT4_IDENTITY, eps, eps) {
+        MAT4_IDENTITY
+    } else {
+        m
+    }
+}
+
+fn decompose_rigid_mat4(m: Mat4) -> ([f64; 3], [[f64; 3]; 3], f64) {
+    let t = [m[3][0], m[3][1], m[3][2]];
+    let c0 = [m[0][0], m[0][1], m[0][2]];
+    let c1 = [m[1][0], m[1][1], m[1][2]];
+    let c2 = [m[2][0], m[2][1], m[2][2]];
+    let s0 = dot(c0, c0).sqrt();
+    let s1 = dot(c1, c1).sqrt();
+    let s2 = dot(c2, c2).sqrt();
+    let raw_scale = (s0 + s1 + s2) / 3.0;
+    let scale = if raw_scale.is_finite() && raw_scale > 1e-18 {
+        raw_scale
+    } else {
+        1.0
+    };
+    let u0 = normalize3(c0).unwrap_or([1.0, 0.0, 0.0]);
+    let proj = dot(c1, u0);
+    let c1_orth = [
+        c1[0] - proj * u0[0],
+        c1[1] - proj * u0[1],
+        c1[2] - proj * u0[2],
+    ];
+    let u1 = normalize3(c1_orth).unwrap_or_else(|| plane_basis(u0).0);
+    let u2 = cross(u0, u1);
+    let rot = [
+        [u0[0], u1[0], u2[0]],
+        [u0[1], u1[1], u2[1]],
+        [u0[2], u1[2], u2[2]],
+    ];
+    (t, rot, scale)
+}
+
+type RigidTrs = ([f64; 3], [[f64; 3]; 3], f64);
+
+fn parse_gltf_node_rest_trs(node: &Value) -> Result<RigidTrs, ModelError> {
+    if node.get("matrix").is_some() {
+        let m = parse_gltf_node_matrix(node)?;
+        return Ok(decompose_rigid_mat4(m));
+    }
+    let t = match node.get("translation") {
+        Some(v) => json_f64_array::<3>(v)?,
+        None => [0.0, 0.0, 0.0],
+    };
+    let r = match node.get("rotation") {
+        Some(v) => quat_to_rot3_f64(json_f64_array::<4>(v)?),
+        None => ROT3_IDENTITY,
+    };
+    let scale = match node.get("scale") {
+        Some(v) => {
+            let s = json_f64_array::<3>(v)?;
+            let avg = (s[0].abs() + s[1].abs() + s[2].abs()) / 3.0;
+            if avg.is_finite() && avg > 1e-18 {
+                avg
+            } else {
+                1.0
+            }
+        }
+        None => 1.0,
+    };
+    Ok((t, r, scale))
+}
+
+fn sanitize_texture_uri(raw: Option<&str>, img_idx: usize, used: &mut BTreeSet<String>) -> String {
+    let mut stem = String::new();
+    if let Some(name) = raw.map(str::trim).filter(|s| !s.is_empty()) {
+        let without_ext = if name.len() >= 4
+            && name.is_char_boundary(name.len() - 4)
+            && name[name.len() - 4..].eq_ignore_ascii_case(".png")
+        {
+            &name[..name.len() - 4]
+        } else {
+            name
+        };
+        for ch in without_ext.chars() {
+            if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' || ch == '.' {
+                stem.push(ch);
+            } else {
+                stem.push('_');
+            }
+            if stem.len() >= 100 {
+                break;
+            }
+        }
+        while stem.contains("..") {
+            stem = stem.replace("..", "_");
+        }
+        stem = stem.trim_matches(|c| c == '.' || c == '_').to_string();
+    }
+    let base_stem = if stem.is_empty() {
+        format!("imported_tex_{img_idx}")
+    } else {
+        stem
+    };
+    let mut candidate = format!("{base_stem}.png");
+    let mut suffix = 1usize;
+    while !used.insert(candidate.clone()) {
+        candidate = format!("{base_stem}_{suffix}.png");
+        suffix += 1;
+    }
+    candidate
+}
+
+fn sanitize_character_name(
+    raw: Option<&str>,
+    fallback: String,
+    used: &mut BTreeSet<String>,
+) -> String {
+    let mut cleaned = String::new();
+    if let Some(name) = raw.map(str::trim) {
+        for ch in name.chars() {
+            if ch.is_control() {
+                continue;
+            }
+            if cleaned.len() + ch.len_utf8() > 118 {
+                break;
+            }
+            cleaned.push(ch);
+        }
+    }
+    let base = if cleaned.is_empty() {
+        fallback
+    } else {
+        cleaned
+    };
+    let mut candidate = base.clone();
+    let mut suffix = 1usize;
+    while !used.insert(candidate.clone()) {
+        candidate = format!("{base}_{suffix}");
+        suffix += 1;
+    }
+    candidate
+}
+
+struct ParsedGltfImages {
+    decoded_images: BTreeMap<usize, (String, Vec<u8>)>,
+    texture_to_image: BTreeMap<usize, usize>,
+}
+
+fn parse_gltf_embedded_pngs(doc: &Value, bin: &[u8]) -> ParsedGltfImages {
+    let mut decoded_images = BTreeMap::new();
+    let mut texture_to_image = BTreeMap::new();
+    let Some(images) = doc.get("images").and_then(Value::as_array) else {
+        return ParsedGltfImages {
+            decoded_images,
+            texture_to_image,
+        };
+    };
+    let views = doc
+        .get("bufferViews")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let mut used_uris = BTreeSet::new();
+
+    for (img_idx, image_val) in images.iter().take(GLB_MAX_IMAGES).enumerate() {
+        let Some(view_idx) = image_val
+            .get("bufferView")
+            .and_then(Value::as_u64)
+            .map(|v| v as usize)
+        else {
+            continue;
+        };
+        if let Some(mime) = image_val.get("mimeType").and_then(Value::as_str)
+            && mime != "image/png"
+        {
+            continue;
+        }
+        let Some(view) = views.get(view_idx) else {
+            continue;
+        };
+        let view_offset = view.get("byteOffset").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let Some(view_length) = view
+            .get("byteLength")
+            .and_then(Value::as_u64)
+            .map(|v| v as usize)
+        else {
+            continue;
+        };
+        if view_length < GLB_PNG_MAGIC.len() || view_length > GLB_MAX_IMAGE_BYTES {
+            continue;
+        }
+        let Some(view_end) = view_offset.checked_add(view_length) else {
+            continue;
+        };
+        let Some(slice) = bin.get(view_offset..view_end) else {
+            continue;
+        };
+        if !slice.starts_with(&GLB_PNG_MAGIC) {
+            continue;
+        }
+        let uri = sanitize_texture_uri(
+            image_val.get("name").and_then(Value::as_str),
+            img_idx,
+            &mut used_uris,
+        );
+        decoded_images.insert(img_idx, (uri, slice.to_vec()));
+    }
+
+    if let Some(textures) = doc.get("textures").and_then(Value::as_array) {
+        for (tex_idx, tex_val) in textures.iter().enumerate() {
+            if let Some(src) = tex_val
+                .get("source")
+                .and_then(Value::as_u64)
+                .map(|v| v as usize)
+                && decoded_images.contains_key(&src)
+            {
+                texture_to_image.insert(tex_idx, src);
+            }
+        }
+    }
+
+    ParsedGltfImages {
+        decoded_images,
+        texture_to_image,
+    }
+}
+
+fn parse_gltf_texture_ref(
+    tex_info: Option<&Value>,
+    images: &ParsedGltfImages,
+) -> Option<TextureReference> {
+    let info = tex_info?;
+    let tex_idx = info.get("index").and_then(Value::as_u64)? as usize;
+    let &img_idx = images.texture_to_image.get(&tex_idx)?;
+    let (uri, _) = images.decoded_images.get(&img_idx)?;
+    let tex_coord = info
+        .get("texCoord")
+        .and_then(Value::as_u64)
+        .and_then(|c| u32::try_from(c).ok())
+        .unwrap_or(0);
+    Some(TextureReference {
+        uri: uri.clone(),
+        tex_coord,
+    })
+}
+
 type ParsedMaterialSet = (BTreeMap<u32, Material>, BTreeMap<String, u32>);
 
-fn parse_gltf_materials(doc: &Value) -> Result<ParsedMaterialSet, ModelError> {
+fn parse_gltf_materials(
+    doc: &Value,
+    images: &ParsedGltfImages,
+) -> Result<ParsedMaterialSet, ModelError> {
     let mut materials = BTreeMap::new();
     let mut material_names = BTreeMap::new();
     let Some(mat_array) = doc.get("materials").and_then(Value::as_array) else {
@@ -1899,6 +2302,9 @@ fn parse_gltf_materials(doc: &Value) -> Result<ParsedMaterialSet, ModelError> {
             {
                 mat.roughness = r as f32;
             }
+            mat.base_color_texture = parse_gltf_texture_ref(pbr.get("baseColorTexture"), images);
+            mat.metallic_roughness_texture =
+                parse_gltf_texture_ref(pbr.get("metallicRoughnessTexture"), images);
         }
         if let Some(ef) = item.get("emissiveFactor") {
             let v = json_f64_array::<3>(ef)?;
@@ -1920,6 +2326,7 @@ fn parse_gltf_materials(doc: &Value) -> Result<ParsedMaterialSet, ModelError> {
         {
             mat.alpha_cutoff = cutoff as f32;
         }
+        mat.normal_texture = parse_gltf_texture_ref(item.get("normalTexture"), images);
         if let Some(scale) = item
             .get("normalTexture")
             .and_then(|nt| nt.get("scale"))
@@ -1928,6 +2335,7 @@ fn parse_gltf_materials(doc: &Value) -> Result<ParsedMaterialSet, ModelError> {
         {
             mat.normal_scale = Some(scale as f32);
         }
+        mat.occlusion_texture = parse_gltf_texture_ref(item.get("occlusionTexture"), images);
         if let Some(strength) = item
             .get("occlusionTexture")
             .and_then(|ot| ot.get("strength"))
@@ -2142,18 +2550,373 @@ fn read_glb_indices(
     Ok(out)
 }
 
+fn read_glb_norm_or_f32(bytes: &[u8], comp: u64) -> f32 {
+    match comp {
+        5126 => f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
+        5120 => (f32::from(bytes[0] as i8) / 127.0).max(-1.0),
+        5121 => f32::from(bytes[0]) / 255.0,
+        5122 => (f32::from(i16::from_le_bytes([bytes[0], bytes[1]])) / 32767.0).max(-1.0),
+        5123 => f32::from(u16::from_le_bytes([bytes[0], bytes[1]])) / 65535.0,
+        _ => 0.0,
+    }
+}
+
+fn glb_norm_or_f32_component_size(comp: u64) -> Option<usize> {
+    match comp {
+        5120 | 5121 => Some(1),
+        5122 | 5123 => Some(2),
+        5126 => Some(4),
+        _ => None,
+    }
+}
+
+fn read_glb_joints(
+    doc: &Value,
+    bin: &[u8],
+    accessor_index: usize,
+) -> Result<Vec<[u16; 4]>, ModelError> {
+    let accessors = doc
+        .get("accessors")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("GLB missing accessors array"))?;
+    let acc = accessors
+        .get(accessor_index)
+        .ok_or_else(|| invalid("GLB JOINTS_0 accessor out of range"))?;
+    let comp = acc
+        .get("componentType")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| invalid("GLB JOINTS_0 accessor missing componentType"))?;
+    let elem_size = match comp {
+        5121 => 4usize,
+        5123 => 8usize,
+        _ => {
+            return Err(unsupported(format!(
+                "GLB JOINTS_0 componentType {comp} is unsupported"
+            )));
+        }
+    };
+    let slice = glb_accessor_slice(doc, bin, accessor_index, elem_size)?;
+    if slice.kind != "VEC4" {
+        return Err(unsupported("GLB JOINTS_0 accessor must have type VEC4"));
+    }
+    let mut out = Vec::with_capacity(slice.count);
+    for i in 0..slice.count {
+        let base = i * slice.stride;
+        let joints = match comp {
+            5121 => [
+                u16::from(slice.bytes[base]),
+                u16::from(slice.bytes[base + 1]),
+                u16::from(slice.bytes[base + 2]),
+                u16::from(slice.bytes[base + 3]),
+            ],
+            5123 => [
+                u16::from_le_bytes([slice.bytes[base], slice.bytes[base + 1]]),
+                u16::from_le_bytes([slice.bytes[base + 2], slice.bytes[base + 3]]),
+                u16::from_le_bytes([slice.bytes[base + 4], slice.bytes[base + 5]]),
+                u16::from_le_bytes([slice.bytes[base + 6], slice.bytes[base + 7]]),
+            ],
+            _ => unreachable!(),
+        };
+        out.push(joints);
+    }
+    Ok(out)
+}
+
+fn read_glb_weights(
+    doc: &Value,
+    bin: &[u8],
+    accessor_index: usize,
+) -> Result<Vec<[f32; 4]>, ModelError> {
+    let accessors = doc
+        .get("accessors")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("GLB missing accessors array"))?;
+    let acc = accessors
+        .get(accessor_index)
+        .ok_or_else(|| invalid("GLB WEIGHTS_0 accessor out of range"))?;
+    let comp = acc
+        .get("componentType")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| invalid("GLB WEIGHTS_0 accessor missing componentType"))?;
+    let comp_size = match comp {
+        5121 => 1usize,
+        5123 => 2usize,
+        5126 => 4usize,
+        _ => {
+            return Err(unsupported(format!(
+                "GLB WEIGHTS_0 componentType {comp} is unsupported"
+            )));
+        }
+    };
+    let slice = glb_accessor_slice(doc, bin, accessor_index, comp_size * 4)?;
+    if slice.kind != "VEC4" {
+        return Err(unsupported("GLB WEIGHTS_0 accessor must have type VEC4"));
+    }
+    let mut out = Vec::with_capacity(slice.count);
+    for i in 0..slice.count {
+        let base = i * slice.stride;
+        let mut w = [0.0_f32; 4];
+        for (k, slot) in w.iter_mut().enumerate() {
+            let v = read_glb_norm_or_f32(&slice.bytes[base + k * comp_size..], comp);
+            if !v.is_finite() {
+                return Err(invalid("GLB WEIGHTS_0 contains nonfinite weight"));
+            }
+            *slot = v.max(0.0);
+        }
+        out.push(w);
+    }
+    Ok(out)
+}
+
+fn read_glb_mat4_f32(
+    doc: &Value,
+    bin: &[u8],
+    accessor_index: usize,
+) -> Result<Vec<Mat4>, ModelError> {
+    let slice = glb_accessor_slice(doc, bin, accessor_index, 64)?;
+    if slice.component_type != 5126 || slice.kind != "MAT4" {
+        return Err(unsupported(
+            "GLB inverseBindMatrices accessor must be MAT4 with f32 componentType 5126",
+        ));
+    }
+    let mut out = Vec::with_capacity(slice.count);
+    for i in 0..slice.count {
+        let base = i * slice.stride;
+        let words = slice.bytes[base..base + 64].as_chunks::<4>().0;
+        let mut m = [[0.0_f64; 4]; 4];
+        for (col, col_slot) in m.iter_mut().enumerate() {
+            for (row, cell) in col_slot.iter_mut().enumerate() {
+                let v = f64::from(f32::from_le_bytes(words[col * 4 + row]));
+                if !v.is_finite() {
+                    return Err(invalid("GLB MAT4 contains nonfinite entry"));
+                }
+                *cell = v;
+            }
+        }
+        out.push(m);
+    }
+    Ok(out)
+}
+
+fn read_glb_scalar_f32(
+    doc: &Value,
+    bin: &[u8],
+    accessor_index: usize,
+) -> Result<Vec<f32>, ModelError> {
+    let accessors = doc
+        .get("accessors")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("GLB missing accessors array"))?;
+    let acc = accessors
+        .get(accessor_index)
+        .ok_or_else(|| invalid("GLB SCALAR accessor out of range"))?;
+    let comp = acc
+        .get("componentType")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| invalid("GLB SCALAR accessor missing componentType"))?;
+    let comp_size = glb_norm_or_f32_component_size(comp)
+        .ok_or_else(|| unsupported(format!("GLB SCALAR componentType {comp} is unsupported")))?;
+    let slice = glb_accessor_slice(doc, bin, accessor_index, comp_size)?;
+    if slice.kind != "SCALAR" {
+        return Err(unsupported("GLB animation accessor must have type SCALAR"));
+    }
+    let mut out = Vec::with_capacity(slice.count);
+    for i in 0..slice.count {
+        let base = i * slice.stride;
+        let v = read_glb_norm_or_f32(&slice.bytes[base..], comp);
+        if !v.is_finite() {
+            return Err(invalid("GLB SCALAR contains nonfinite value"));
+        }
+        out.push(v);
+    }
+    Ok(out)
+}
+
+fn read_glb_vec4_f32(
+    doc: &Value,
+    bin: &[u8],
+    accessor_index: usize,
+) -> Result<Vec<[f32; 4]>, ModelError> {
+    let accessors = doc
+        .get("accessors")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("GLB missing accessors array"))?;
+    let acc = accessors
+        .get(accessor_index)
+        .ok_or_else(|| invalid("GLB VEC4 accessor out of range"))?;
+    let comp = acc
+        .get("componentType")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| invalid("GLB VEC4 accessor missing componentType"))?;
+    let comp_size = glb_norm_or_f32_component_size(comp)
+        .ok_or_else(|| unsupported(format!("GLB VEC4 componentType {comp} is unsupported")))?;
+    let slice = glb_accessor_slice(doc, bin, accessor_index, comp_size * 4)?;
+    if slice.kind != "VEC4" {
+        return Err(unsupported("GLB rotation accessor must have type VEC4"));
+    }
+    let mut out = Vec::with_capacity(slice.count);
+    for i in 0..slice.count {
+        let base = i * slice.stride;
+        let mut q = [0.0_f32; 4];
+        for (k, slot) in q.iter_mut().enumerate() {
+            let v = read_glb_norm_or_f32(&slice.bytes[base + k * comp_size..], comp);
+            if !v.is_finite() {
+                return Err(invalid("GLB VEC4 contains nonfinite coordinate"));
+            }
+            *slot = v;
+        }
+        out.push(q);
+    }
+    Ok(out)
+}
+
+fn build_gltf_node_parents(nodes: &[Value]) -> BTreeMap<usize, usize> {
+    let mut parents = BTreeMap::new();
+    for (parent_idx, node) in nodes.iter().enumerate() {
+        if let Some(children) = node.get("children").and_then(Value::as_array) {
+            for child in children {
+                if let Some(child_idx) = child.as_u64().map(|c| c as usize)
+                    && child_idx < nodes.len()
+                    && child_idx != parent_idx
+                {
+                    parents.entry(child_idx).or_insert(parent_idx);
+                }
+            }
+        }
+    }
+    parents
+}
+
+fn gltf_node_world_matrix(
+    node_idx: usize,
+    nodes: &[Value],
+    node_parent: &BTreeMap<usize, usize>,
+    cache: &mut BTreeMap<usize, Mat4>,
+) -> Result<Mat4, ModelError> {
+    if let Some(&cached) = cache.get(&node_idx) {
+        return Ok(cached);
+    }
+    let mut chain = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut curr = node_idx;
+    while !cache.contains_key(&curr) {
+        if chain.len() > 64 || !seen.insert(curr) {
+            return Err(invalid(
+                "GLB node hierarchy contains cycle or exceeds depth 64",
+            ));
+        }
+        chain.push(curr);
+        match node_parent.get(&curr).copied() {
+            Some(parent) => curr = parent,
+            None => break,
+        }
+    }
+    let mut acc = if let Some(&parent) = chain.last().and_then(|c| node_parent.get(c)) {
+        cache.get(&parent).copied().unwrap_or(MAT4_IDENTITY)
+    } else {
+        MAT4_IDENTITY
+    };
+    for &idx in chain.iter().rev() {
+        let node = nodes
+            .get(idx)
+            .ok_or_else(|| invalid(format!("GLB node index {idx} out of range")))?;
+        let local = parse_gltf_node_matrix(node)?;
+        acc = mat4_mul(acc, local);
+        cache.insert(idx, acc);
+    }
+    Ok(acc)
+}
+
+struct ActiveSkinState {
+    skin_idx: usize,
+    mesh_node_idx: usize,
+    joint_nodes: Vec<usize>,
+    bind_matrices_mold: Vec<Mat4>,
+    morph_target_names: Vec<String>,
+}
+
 struct GlbExtractContext<'a> {
     doc: &'a Value,
     bin: &'a [u8],
     nodes: &'a [Value],
     meshes: &'a [Value],
+    skins: &'a [Value],
+    node_parent: &'a BTreeMap<usize, usize>,
+    world_cache: &'a mut BTreeMap<usize, Mat4>,
     include_auxiliary_nodes: bool,
     has_lod0: bool,
     raw_positions: Vec<[f64; 3]>,
     raw_faces: Vec<RawFace>,
+    active_skin: Option<ActiveSkinState>,
+    raw_joints: Vec<[u16; 4]>,
+    raw_weights: Vec<[f32; 4]>,
+    raw_morph_deltas: Vec<Vec<[f64; 3]>>,
 }
 
 impl GlbExtractContext<'_> {
+    fn ensure_active_skin(&mut self, skin_idx: usize, mesh_node_idx: usize) -> bool {
+        if let Some(existing) = &self.active_skin {
+            return existing.skin_idx == skin_idx;
+        }
+        let Some(skin) = self.skins.get(skin_idx) else {
+            return false;
+        };
+        let Some(joints_arr) = skin.get("joints").and_then(Value::as_array) else {
+            return false;
+        };
+        if joints_arr.is_empty() || joints_arr.len() > character_skin::MAX_BONES {
+            return false;
+        }
+        let mut joint_nodes = Vec::with_capacity(joints_arr.len());
+        let mut seen_nodes = BTreeSet::new();
+        for item in joints_arr {
+            let Some(ni) = item.as_u64().map(|v| v as usize) else {
+                return false;
+            };
+            if ni >= self.nodes.len() || !seen_nodes.insert(ni) {
+                return false;
+            }
+            joint_nodes.push(ni);
+        }
+        let ibms = match skin.get("inverseBindMatrices").and_then(Value::as_u64) {
+            Some(acc_idx) => match read_glb_mat4_f32(self.doc, self.bin, acc_idx as usize) {
+                Ok(mats) if mats.len() >= joint_nodes.len() => mats,
+                _ => return false,
+            },
+            None => vec![MAT4_IDENTITY; joint_nodes.len()],
+        };
+        let y_to_z = mat4_gltf_y_up_to_mold_z_up();
+        let mut bind_matrices_mold = Vec::with_capacity(joint_nodes.len());
+        for (&node_idx, &ibm) in joint_nodes.iter().zip(&ibms) {
+            let Ok(joint_world_gltf) =
+                gltf_node_world_matrix(node_idx, self.nodes, self.node_parent, self.world_cache)
+            else {
+                return false;
+            };
+            let world_pos = [
+                joint_world_gltf[3][0],
+                joint_world_gltf[3][1],
+                joint_world_gltf[3][2],
+            ];
+            let trans_scale = dot(world_pos, world_pos).sqrt();
+            let combined = mat4_mul(y_to_z, mat4_mul(joint_world_gltf, ibm));
+            bind_matrices_mold.push(snap_known_bind_matrix(combined, trans_scale));
+        }
+
+        let existing_verts = self.raw_positions.len();
+        self.raw_joints.resize(existing_verts, [0; 4]);
+        self.raw_weights
+            .resize(existing_verts, [1.0, 0.0, 0.0, 0.0]);
+        self.active_skin = Some(ActiveSkinState {
+            skin_idx,
+            mesh_node_idx,
+            joint_nodes,
+            bind_matrices_mold,
+            morph_target_names: Vec::new(),
+        });
+        true
+    }
+
     fn visit_node(
         &mut self,
         node_index: usize,
@@ -2173,7 +2936,11 @@ impl GlbExtractContext<'_> {
         let local = parse_gltf_node_matrix(node)?;
         let world = mat4_mul(parent_matrix, local);
         if let Some(mesh_idx) = node.get("mesh").and_then(Value::as_u64) {
-            self.extract_mesh(mesh_idx as usize, world)?;
+            let use_skin = match node.get("skin").and_then(Value::as_u64) {
+                Some(skin_idx) => self.ensure_active_skin(skin_idx as usize, node_index),
+                None => false,
+            };
+            self.extract_mesh(mesh_idx as usize, world, use_skin)?;
         }
         if let Some(children) = node.get("children").and_then(Value::as_array) {
             for child in children {
@@ -2187,7 +2954,12 @@ impl GlbExtractContext<'_> {
         Ok(())
     }
 
-    fn extract_mesh(&mut self, mesh_index: usize, world: Mat4) -> Result<(), ModelError> {
+    fn extract_mesh(
+        &mut self,
+        mesh_index: usize,
+        world: Mat4,
+        use_skin: bool,
+    ) -> Result<(), ModelError> {
         let mesh = self
             .meshes
             .get(mesh_index)
@@ -2195,8 +2967,39 @@ impl GlbExtractContext<'_> {
         let Some(primitives) = mesh.get("primitives").and_then(Value::as_array) else {
             return Ok(());
         };
-        let det = mat4_det3(world);
-        let flip_winding = det < 0.0;
+
+        if use_skin
+            && let Some(active) = &mut self.active_skin
+            && active.morph_target_names.is_empty()
+        {
+            let target_count = primitives
+                .iter()
+                .filter_map(|p| p.get("targets").and_then(Value::as_array).map(Vec::len))
+                .max()
+                .unwrap_or(0)
+                .min(character_skin::MAX_MORPHS);
+            if target_count > 0 {
+                let raw_names = mesh
+                    .get("extras")
+                    .and_then(|e| e.get("targetNames"))
+                    .and_then(Value::as_array);
+                let mut used_names = BTreeSet::new();
+                let mut names = Vec::with_capacity(target_count);
+                for t in 0..target_count {
+                    let raw = raw_names.and_then(|arr| arr.get(t)).and_then(Value::as_str);
+                    names.push(sanitize_character_name(
+                        raw,
+                        format!("morph_{t}"),
+                        &mut used_names,
+                    ));
+                }
+                active.morph_target_names = names;
+                self.raw_morph_deltas =
+                    vec![vec![[0.0; 3]; self.raw_positions.len()]; target_count];
+            }
+        }
+
+        let default_flip_winding = mat4_det3(world) < 0.0;
 
         for prim in primitives {
             let mode = prim.get("mode").and_then(Value::as_u64).unwrap_or(4);
@@ -2233,14 +3036,140 @@ impl GlbExtractContext<'_> {
                 .map(|m| u32::try_from(m).unwrap_or(0))
                 .unwrap_or(0);
 
+            let skin_prim_attrs = if use_skin
+                && let Some(j_acc) = attrs.get("JOINTS_0").and_then(Value::as_u64)
+                && let Some(w_acc) = attrs.get("WEIGHTS_0").and_then(Value::as_u64)
+            {
+                let js = read_glb_joints(self.doc, self.bin, j_acc as usize)?;
+                let ws = read_glb_weights(self.doc, self.bin, w_acc as usize)?;
+                if js.len() == positions.len() && ws.len() == positions.len() {
+                    Some((js, ws))
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            let morph_count = self.raw_morph_deltas.len();
+            let prim_morph_positions: Vec<Option<Vec<[f32; 3]>>> = if use_skin && morph_count > 0 {
+                let targets_arr = prim.get("targets").and_then(Value::as_array);
+                (0..morph_count)
+                    .map(|t| {
+                        let acc = targets_arr
+                            .and_then(|arr| arr.get(t))
+                            .and_then(|obj| obj.get("POSITION"))
+                            .and_then(Value::as_u64)?;
+                        read_glb_vec3_f32(self.doc, self.bin, acc as usize)
+                            .ok()
+                            .filter(|v| v.len() == positions.len())
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+
+            let flip_winding = if skin_prim_attrs.is_some()
+                && let Some(active) = &self.active_skin
+                && let Some(&first_bind) = active.bind_matrices_mold.first()
+            {
+                mat4_det3(first_bind) < 0.0
+            } else {
+                default_flip_winding
+            };
+
             let base_vertex = self.raw_positions.len();
             self.raw_positions.reserve(positions.len());
-            for p in &positions {
-                let transformed = mat4_transform_point(world, p.map(f64::from));
-                if transformed.iter().any(|c| !c.is_finite()) {
-                    return Err(invalid("GLB transformed vertex coordinate is nonfinite"));
+
+            if let Some((prim_joints, prim_weights)) = skin_prim_attrs
+                && let Some(active) = &self.active_skin
+            {
+                let bind_mats = &active.bind_matrices_mold;
+                let joint_count = bind_mats.len();
+                self.raw_joints.reserve(positions.len());
+                self.raw_weights.reserve(positions.len());
+                for delta_buf in &mut self.raw_morph_deltas {
+                    delta_buf.reserve(positions.len());
                 }
-                self.raw_positions.push(transformed);
+
+                for (vi, p) in positions.iter().enumerate() {
+                    let js = prim_joints[vi];
+                    let ws = prim_weights[vi];
+                    let p64 = p.map(f64::from);
+                    let mut w_sum = 0.0_f64;
+                    for (&j, &w_f32) in js.iter().zip(&ws) {
+                        let ji = usize::from(j);
+                        let w = f64::from(w_f32);
+                        if ji < joint_count && w.is_finite() && w > 0.0 {
+                            w_sum += w;
+                        }
+                    }
+                    let transformed = if w_sum > 0.0 {
+                        let mut acc = [0.0_f64; 3];
+                        for (&j, &w_f32) in js.iter().zip(&ws) {
+                            let ji = usize::from(j);
+                            let w = f64::from(w_f32);
+                            if ji < joint_count && w.is_finite() && w > 0.0 {
+                                let nw = w / w_sum;
+                                let tp = mat4_transform_point(bind_mats[ji], p64);
+                                acc[0] += nw * tp[0];
+                                acc[1] += nw * tp[1];
+                                acc[2] += nw * tp[2];
+                            }
+                        }
+                        acc
+                    } else {
+                        mat4_transform_point(bind_mats[0], p64)
+                    };
+                    if transformed.iter().any(|c| !c.is_finite()) {
+                        return Err(invalid("GLB transformed vertex coordinate is nonfinite"));
+                    }
+                    self.raw_positions.push(transformed);
+                    self.raw_joints.push(js);
+                    self.raw_weights.push(ws);
+
+                    for (t, delta_buf) in self.raw_morph_deltas.iter_mut().enumerate() {
+                        let d_mold = if let Some(Some(raw_deltas)) = prim_morph_positions.get(t) {
+                            let d64 = raw_deltas[vi].map(f64::from);
+                            if w_sum > 0.0 {
+                                let mut acc = [0.0_f64; 3];
+                                for (&j, &w_f32) in js.iter().zip(&ws) {
+                                    let ji = usize::from(j);
+                                    let w = f64::from(w_f32);
+                                    if ji < joint_count && w.is_finite() && w > 0.0 {
+                                        let nw = w / w_sum;
+                                        let td = mat4_transform_vector(bind_mats[ji], d64);
+                                        acc[0] += nw * td[0];
+                                        acc[1] += nw * td[1];
+                                        acc[2] += nw * td[2];
+                                    }
+                                }
+                                acc
+                            } else {
+                                mat4_transform_vector(bind_mats[0], d64)
+                            }
+                        } else {
+                            [0.0; 3]
+                        };
+                        delta_buf.push(d_mold);
+                    }
+                }
+            } else {
+                for p in &positions {
+                    let transformed = mat4_transform_point(world, p.map(f64::from));
+                    if transformed.iter().any(|c| !c.is_finite()) {
+                        return Err(invalid("GLB transformed vertex coordinate is nonfinite"));
+                    }
+                    self.raw_positions.push(transformed);
+                }
+                if self.active_skin.is_some() {
+                    self.raw_joints.resize(self.raw_positions.len(), [0u16; 4]);
+                    self.raw_weights
+                        .resize(self.raw_positions.len(), [1.0, 0.0, 0.0, 0.0]);
+                    for delta_buf in &mut self.raw_morph_deltas {
+                        delta_buf.resize(self.raw_positions.len(), [0.0; 3]);
+                    }
+                }
             }
 
             for tri in indices.as_chunks::<3>().0 {
@@ -2272,6 +3201,841 @@ impl GlbExtractContext<'_> {
         }
         Ok(())
     }
+}
+
+struct BoneAnimContext {
+    parent_rigid_t: [f64; 3],
+    parent_rigid_r: [[f64; 3]; 3],
+    parent_scale: f64,
+    is_root: bool,
+    rest_local_gltf_t: [f64; 3],
+    rest_local_gltf_r: [[f64; 3]; 3],
+}
+
+fn gltf_local_to_mold_frame(
+    ctx: &BoneAnimContext,
+    t_local: [f64; 3],
+    r_local: [[f64; 3]; 3],
+    import_scale: f64,
+    center_offset: [f64; 3],
+) -> Result<Frame, ModelError> {
+    let scaled_local = t_local.map(|c| c * ctx.parent_scale);
+    let rotated_t = rot3_mul_vec(ctx.parent_rigid_r, scaled_local);
+    let mut t_mold = [
+        (ctx.parent_rigid_t[0] + rotated_t[0]) * import_scale,
+        (ctx.parent_rigid_t[1] + rotated_t[1]) * import_scale,
+        (ctx.parent_rigid_t[2] + rotated_t[2]) * import_scale,
+    ];
+    if ctx.is_root {
+        t_mold[0] -= center_offset[0];
+        t_mold[1] -= center_offset[1];
+        t_mold[2] -= center_offset[2];
+    }
+    let r_mold = rot3_mul(ctx.parent_rigid_r, r_local);
+    let frame = Frame {
+        translation: t_mold.map(|c| c as f32),
+        rotation: r_mold.map(|row| row.map(|c| c as f32)),
+    };
+    frame.validate()?;
+    if frame.translation.iter().any(|x| x.abs() > 1e6) {
+        return Err(invalid("bone translation exceeds 1e6 bound"));
+    }
+    Ok(frame)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GltfInterp {
+    Step,
+    Linear,
+    CubicSpline,
+}
+
+impl GltfInterp {
+    fn from_json(val: Option<&str>) -> Self {
+        match val {
+            Some("STEP") => Self::Step,
+            Some("CUBICSPLINE") => Self::CubicSpline,
+            _ => Self::Linear,
+        }
+    }
+}
+
+struct Vec3Track {
+    times: Vec<f32>,
+    values: Vec<[f32; 3]>,
+    in_tangents: Vec<[f32; 3]>,
+    out_tangents: Vec<[f32; 3]>,
+    interp: GltfInterp,
+}
+
+impl Vec3Track {
+    fn sample(&self, time: f32) -> [f64; 3] {
+        let n = self.times.len();
+        if n == 1 || time <= self.times[0] {
+            return self.values[0].map(f64::from);
+        }
+        if time >= self.times[n - 1] {
+            return self.values[n - 1].map(f64::from);
+        }
+        let idx = self.times.partition_point(|&t| t <= time).saturating_sub(1);
+        if (time - self.times[idx]).abs() <= 1e-7 || self.interp == GltfInterp::Step {
+            return self.values[idx].map(f64::from);
+        }
+        let next = (idx + 1).min(n - 1);
+        let dt = f64::from(self.times[next]) - f64::from(self.times[idx]);
+        if dt <= 1e-12 {
+            return self.values[idx].map(f64::from);
+        }
+        let s = ((f64::from(time) - f64::from(self.times[idx])) / dt).clamp(0.0, 1.0);
+        let v0 = self.values[idx].map(f64::from);
+        let v1 = self.values[next].map(f64::from);
+        match self.interp {
+            GltfInterp::Step => v0,
+            GltfInterp::Linear => std::array::from_fn(|k| (1.0 - s) * v0[k] + s * v1[k]),
+            GltfInterp::CubicSpline => {
+                let s2 = s * s;
+                let s3 = s2 * s;
+                let h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
+                let h10 = s3 - 2.0 * s2 + s;
+                let h01 = -2.0 * s3 + 3.0 * s2;
+                let h11 = s3 - s2;
+                let b0 = self.out_tangents[idx].map(f64::from);
+                let a1 = self.in_tangents[next].map(f64::from);
+                std::array::from_fn(|k| {
+                    h00 * v0[k] + h10 * dt * b0[k] + h01 * v1[k] + h11 * dt * a1[k]
+                })
+            }
+        }
+    }
+}
+
+struct QuatTrack {
+    times: Vec<f32>,
+    values: Vec<[f32; 4]>,
+    in_tangents: Vec<[f32; 4]>,
+    out_tangents: Vec<[f32; 4]>,
+    interp: GltfInterp,
+}
+
+impl QuatTrack {
+    fn sample(&self, time: f32) -> [f64; 4] {
+        let n = self.times.len();
+        if n == 1 || time <= self.times[0] {
+            return quat_normalize_f64(self.values[0].map(f64::from));
+        }
+        if time >= self.times[n - 1] {
+            return quat_normalize_f64(self.values[n - 1].map(f64::from));
+        }
+        let idx = self.times.partition_point(|&t| t <= time).saturating_sub(1);
+        if (time - self.times[idx]).abs() <= 1e-7 || self.interp == GltfInterp::Step {
+            return quat_normalize_f64(self.values[idx].map(f64::from));
+        }
+        let next = (idx + 1).min(n - 1);
+        let dt = f64::from(self.times[next]) - f64::from(self.times[idx]);
+        if dt <= 1e-12 {
+            return quat_normalize_f64(self.values[idx].map(f64::from));
+        }
+        let s = ((f64::from(time) - f64::from(self.times[idx])) / dt).clamp(0.0, 1.0);
+        let q0 = self.values[idx].map(f64::from);
+        let q1 = self.values[next].map(f64::from);
+        match self.interp {
+            GltfInterp::Step => quat_normalize_f64(q0),
+            GltfInterp::Linear => quat_slerp_f64(q0, q1, s),
+            GltfInterp::CubicSpline => {
+                let s2 = s * s;
+                let s3 = s2 * s;
+                let h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
+                let h10 = s3 - 2.0 * s2 + s;
+                let h01 = -2.0 * s3 + 3.0 * s2;
+                let h11 = s3 - s2;
+                let b0 = self.out_tangents[idx].map(f64::from);
+                let a1 = self.in_tangents[next].map(f64::from);
+                quat_normalize_f64(std::array::from_fn(|k| {
+                    h00 * q0[k] + h10 * dt * b0[k] + h01 * q1[k] + h11 * dt * a1[k]
+                }))
+            }
+        }
+    }
+}
+
+struct WeightsTrack {
+    times: Vec<f32>,
+    values: Vec<Vec<f32>>,
+    in_tangents: Vec<Vec<f32>>,
+    out_tangents: Vec<Vec<f32>>,
+    interp: GltfInterp,
+}
+
+impl WeightsTrack {
+    fn sample(&self, time: f32) -> Vec<f32> {
+        let n = self.times.len();
+        if n == 1 || time <= self.times[0] {
+            return self.values[0].clone();
+        }
+        if time >= self.times[n - 1] {
+            return self.values[n - 1].clone();
+        }
+        let idx = self.times.partition_point(|&t| t <= time).saturating_sub(1);
+        if (time - self.times[idx]).abs() <= 1e-7 || self.interp == GltfInterp::Step {
+            return self.values[idx].clone();
+        }
+        let next = (idx + 1).min(n - 1);
+        let dt = f64::from(self.times[next]) - f64::from(self.times[idx]);
+        if dt <= 1e-12 {
+            return self.values[idx].clone();
+        }
+        let s = ((f64::from(time) - f64::from(self.times[idx])) / dt).clamp(0.0, 1.0);
+        let v0 = &self.values[idx];
+        let v1 = &self.values[next];
+        match self.interp {
+            GltfInterp::Step => v0.clone(),
+            GltfInterp::Linear => v0
+                .iter()
+                .zip(v1)
+                .map(|(&a, &b)| ((1.0 - s) * f64::from(a) + s * f64::from(b)) as f32)
+                .collect(),
+            GltfInterp::CubicSpline => {
+                let s2 = s * s;
+                let s3 = s2 * s;
+                let h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
+                let h10 = s3 - 2.0 * s2 + s;
+                let h01 = -2.0 * s3 + 3.0 * s2;
+                let h11 = s3 - s2;
+                let b0 = &self.out_tangents[idx];
+                let a1 = &self.in_tangents[next];
+                (0..v0.len())
+                    .map(|k| {
+                        (h00 * f64::from(v0[k])
+                            + h10 * dt * f64::from(b0[k])
+                            + h01 * f64::from(v1[k])
+                            + h11 * dt * f64::from(a1[k])) as f32
+                    })
+                    .collect()
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn parse_gltf_animation_clips(
+    doc: &Value,
+    bin: &[u8],
+    node_to_new_bone: &BTreeMap<usize, usize>,
+    mesh_node_idx: usize,
+    bones: &[character_skin::Bone],
+    bone_ctxs: &[BoneAnimContext],
+    morph_targets: &[character_skin::MorphTarget],
+    import_scale: f64,
+    center_offset: [f64; 3],
+) -> Vec<character_skin::Clip> {
+    let Some(anims) = doc.get("animations").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut clips = Vec::new();
+    let mut used_clip_names = BTreeSet::new();
+    let mut total_keys = 0usize;
+    let morph_count = morph_targets.len();
+
+    for (anim_idx, anim) in anims.iter().enumerate() {
+        if clips.len() >= GLB_MAX_CLIPS || total_keys >= character_skin::MAX_KEYS {
+            break;
+        }
+        let Some(samplers) = anim.get("samplers").and_then(Value::as_array) else {
+            continue;
+        };
+        let Some(channels) = anim.get("channels").and_then(Value::as_array) else {
+            continue;
+        };
+
+        let mut trans_tracks: BTreeMap<usize, Vec3Track> = BTreeMap::new();
+        let mut rot_tracks: BTreeMap<usize, QuatTrack> = BTreeMap::new();
+        let mut weights_track: Option<WeightsTrack> = None;
+        let mut all_times: Vec<f32> = Vec::new();
+
+        for ch in channels {
+            let Some(sampler_idx) = ch
+                .get("sampler")
+                .and_then(Value::as_u64)
+                .map(|v| v as usize)
+            else {
+                continue;
+            };
+            let Some(sampler) = samplers.get(sampler_idx) else {
+                continue;
+            };
+            let Some(target) = ch.get("target") else {
+                continue;
+            };
+            let Some(target_node) = target
+                .get("node")
+                .and_then(Value::as_u64)
+                .map(|v| v as usize)
+            else {
+                continue;
+            };
+            let Some(path) = target.get("path").and_then(Value::as_str) else {
+                continue;
+            };
+            let Some(input_acc) = sampler
+                .get("input")
+                .and_then(Value::as_u64)
+                .map(|v| v as usize)
+            else {
+                continue;
+            };
+            let Some(output_acc) = sampler
+                .get("output")
+                .and_then(Value::as_u64)
+                .map(|v| v as usize)
+            else {
+                continue;
+            };
+            let interp =
+                GltfInterp::from_json(sampler.get("interpolation").and_then(Value::as_str));
+
+            let Ok(mut times) = read_glb_scalar_f32(doc, bin, input_acc) else {
+                continue;
+            };
+            if times.is_empty() || times.iter().any(|t| !t.is_finite() || *t < 0.0) {
+                continue;
+            }
+            for t in &mut times {
+                if *t == 0.0 {
+                    *t = 0.0;
+                }
+            }
+            if times.windows(2).any(|w| w[0] > w[1]) {
+                continue;
+            }
+
+            match path {
+                "translation" => {
+                    let Some(&bone_idx) = node_to_new_bone.get(&target_node) else {
+                        continue;
+                    };
+                    let Ok(raw) = read_glb_vec3_f32(doc, bin, output_acc) else {
+                        continue;
+                    };
+                    let track = if interp == GltfInterp::CubicSpline {
+                        if raw.len() != times.len() * 3 {
+                            continue;
+                        }
+                        let mut in_t = Vec::with_capacity(times.len());
+                        let mut vals = Vec::with_capacity(times.len());
+                        let mut out_t = Vec::with_capacity(times.len());
+                        for chunk in raw.as_chunks::<3>().0 {
+                            in_t.push(chunk[0]);
+                            vals.push(chunk[1]);
+                            out_t.push(chunk[2]);
+                        }
+                        Vec3Track {
+                            times: times.clone(),
+                            values: vals,
+                            in_tangents: in_t,
+                            out_tangents: out_t,
+                            interp,
+                        }
+                    } else {
+                        if raw.len() != times.len() {
+                            continue;
+                        }
+                        Vec3Track {
+                            times: times.clone(),
+                            values: raw,
+                            in_tangents: Vec::new(),
+                            out_tangents: Vec::new(),
+                            interp,
+                        }
+                    };
+                    all_times.extend(&times);
+                    trans_tracks.insert(bone_idx, track);
+                }
+                "rotation" => {
+                    let Some(&bone_idx) = node_to_new_bone.get(&target_node) else {
+                        continue;
+                    };
+                    let Ok(raw) = read_glb_vec4_f32(doc, bin, output_acc) else {
+                        continue;
+                    };
+                    let track = if interp == GltfInterp::CubicSpline {
+                        if raw.len() != times.len() * 3 {
+                            continue;
+                        }
+                        let mut in_t = Vec::with_capacity(times.len());
+                        let mut vals = Vec::with_capacity(times.len());
+                        let mut out_t = Vec::with_capacity(times.len());
+                        for chunk in raw.as_chunks::<3>().0 {
+                            in_t.push(chunk[0]);
+                            vals.push(chunk[1]);
+                            out_t.push(chunk[2]);
+                        }
+                        QuatTrack {
+                            times: times.clone(),
+                            values: vals,
+                            in_tangents: in_t,
+                            out_tangents: out_t,
+                            interp,
+                        }
+                    } else {
+                        if raw.len() != times.len() {
+                            continue;
+                        }
+                        QuatTrack {
+                            times: times.clone(),
+                            values: raw,
+                            in_tangents: Vec::new(),
+                            out_tangents: Vec::new(),
+                            interp,
+                        }
+                    };
+                    all_times.extend(&times);
+                    rot_tracks.insert(bone_idx, track);
+                }
+                "weights" => {
+                    if target_node != mesh_node_idx || morph_count == 0 {
+                        continue;
+                    }
+                    let Ok(raw) = read_glb_scalar_f32(doc, bin, output_acc) else {
+                        continue;
+                    };
+                    let track = if interp == GltfInterp::CubicSpline {
+                        if raw.len() != times.len() * 3 * morph_count {
+                            continue;
+                        }
+                        let mut in_t = Vec::with_capacity(times.len());
+                        let mut vals = Vec::with_capacity(times.len());
+                        let mut out_t = Vec::with_capacity(times.len());
+                        for chunk in raw.chunks_exact(3 * morph_count) {
+                            in_t.push(chunk[..morph_count].to_vec());
+                            vals.push(chunk[morph_count..2 * morph_count].to_vec());
+                            out_t.push(chunk[2 * morph_count..3 * morph_count].to_vec());
+                        }
+                        WeightsTrack {
+                            times: times.clone(),
+                            values: vals,
+                            in_tangents: in_t,
+                            out_tangents: out_t,
+                            interp,
+                        }
+                    } else {
+                        if raw.len() != times.len() * morph_count {
+                            continue;
+                        }
+                        let vals: Vec<Vec<f32>> =
+                            raw.chunks_exact(morph_count).map(<[f32]>::to_vec).collect();
+                        WeightsTrack {
+                            times: times.clone(),
+                            values: vals,
+                            in_tangents: Vec::new(),
+                            out_tangents: Vec::new(),
+                            interp,
+                        }
+                    };
+                    all_times.extend(&times);
+                    weights_track = Some(track);
+                }
+                _ => {}
+            }
+        }
+
+        if all_times.is_empty() {
+            continue;
+        }
+        all_times.sort_by(f32::total_cmp);
+        let mut unique_times: Vec<f32> = Vec::with_capacity(all_times.len());
+        for t in all_times {
+            if unique_times.last().is_none_or(|&prev| t > prev + 1e-7) {
+                unique_times.push(t);
+            }
+        }
+        let budget = character_skin::MAX_KEYS.saturating_sub(total_keys);
+        if budget == 0 || unique_times.is_empty() {
+            break;
+        }
+        if unique_times.len() > budget {
+            if budget == 1 {
+                unique_times.truncate(1);
+            } else {
+                let last_idx = unique_times.len() - 1;
+                let sampled: Vec<f32> = (0..budget)
+                    .map(|i| unique_times[(i * last_idx) / (budget - 1)])
+                    .collect();
+                unique_times.clear();
+                for t in sampled {
+                    if unique_times.last().is_none_or(|&prev| t > prev) {
+                        unique_times.push(t);
+                    }
+                }
+            }
+        }
+
+        let has_bone_tracks = !trans_tracks.is_empty() || !rot_tracks.is_empty();
+        let mut keys = Vec::with_capacity(unique_times.len());
+        let mut valid_clip = true;
+
+        for time in unique_times {
+            let local_transforms = if has_bone_tracks {
+                let mut frames = Vec::with_capacity(bones.len());
+                for (b_idx, (bone, ctx)) in bones.iter().zip(bone_ctxs).enumerate() {
+                    let t_track = trans_tracks.get(&b_idx);
+                    let r_track = rot_tracks.get(&b_idx);
+                    if t_track.is_none() && r_track.is_none() {
+                        frames.push(bone.rest_local.clone());
+                    } else {
+                        let t_local = t_track
+                            .map(|tr| tr.sample(time))
+                            .unwrap_or(ctx.rest_local_gltf_t);
+                        let r_local = r_track
+                            .map(|tr| quat_to_rot3_f64(tr.sample(time)))
+                            .unwrap_or(ctx.rest_local_gltf_r);
+                        match gltf_local_to_mold_frame(
+                            ctx,
+                            t_local,
+                            r_local,
+                            import_scale,
+                            center_offset,
+                        ) {
+                            Ok(frame) => frames.push(frame),
+                            Err(_) => {
+                                valid_clip = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if !valid_clip {
+                    break;
+                }
+                frames
+            } else {
+                Vec::new()
+            };
+
+            let mut morph_weights = BTreeMap::new();
+            if let Some(track) = &weights_track {
+                let sampled = track.sample(time);
+                for (target, w) in morph_targets.iter().zip(sampled) {
+                    if w.is_finite() {
+                        let clamped = w.clamp(-16.0, 16.0);
+                        if clamped.abs() > 1e-7 {
+                            morph_weights.insert(target.name.clone(), clamped);
+                        }
+                    }
+                }
+            }
+
+            keys.push(character_skin::PoseKey {
+                time,
+                pose: character_skin::Pose {
+                    local_transforms,
+                    morph_weights,
+                },
+            });
+        }
+
+        if !valid_clip || keys.is_empty() {
+            continue;
+        }
+        total_keys += keys.len();
+        let name = sanitize_character_name(
+            anim.get("name").and_then(Value::as_str),
+            format!("clip_{anim_idx}"),
+            &mut used_clip_names,
+        );
+        clips.push(character_skin::Clip { name, keys });
+    }
+
+    clips
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_imported_character_skin(
+    doc: &Value,
+    bin: &[u8],
+    nodes: &[Value],
+    node_parent: &BTreeMap<usize, usize>,
+    world_cache: &mut BTreeMap<usize, Mat4>,
+    active: &ActiveSkinState,
+    raw_joints: &[[u16; 4]],
+    raw_weights: &[[f32; 4]],
+    raw_morph_deltas: &[Vec<[f64; 3]>],
+    mesh: &PolyMesh,
+    final_vertex_sources: &[Vec<usize>],
+    import_scale: f64,
+    center_offset: [f64; 3],
+) -> Option<character_skin::Definition> {
+    let bone_count = active.joint_nodes.len();
+    if bone_count == 0
+        || bone_count > character_skin::MAX_BONES
+        || final_vertex_sources.len() != mesh.vertices.len()
+    {
+        return None;
+    }
+
+    let mut node_to_orig_joint: BTreeMap<usize, usize> = BTreeMap::new();
+    for (orig_j, &node_idx) in active.joint_nodes.iter().enumerate() {
+        node_to_orig_joint.insert(node_idx, orig_j);
+    }
+
+    let mut orig_parent_joint: Vec<Option<usize>> = vec![None; bone_count];
+    let mut children_list: Vec<Vec<usize>> = vec![Vec::new(); bone_count];
+    for (orig_j, &node_idx) in active.joint_nodes.iter().enumerate() {
+        let mut cursor = node_parent.get(&node_idx).copied();
+        let mut steps = 0usize;
+        while let Some(p_node) = cursor {
+            if steps > 64 {
+                return None;
+            }
+            if let Some(&p_orig) = node_to_orig_joint.get(&p_node) {
+                orig_parent_joint[orig_j] = Some(p_orig);
+                children_list[p_orig].push(orig_j);
+                break;
+            }
+            cursor = node_parent.get(&p_node).copied();
+            steps += 1;
+        }
+    }
+
+    // Deterministic topological sort preserving original index order when valid.
+    let mut ready = BTreeSet::new();
+    for (orig_j, parent) in orig_parent_joint.iter().enumerate() {
+        if parent.is_none() {
+            ready.insert(orig_j);
+        }
+    }
+    let mut topo_order = Vec::with_capacity(bone_count);
+    let mut orig_to_new = vec![0usize; bone_count];
+    while let Some(orig_j) = ready.pop_first() {
+        let new_idx = topo_order.len();
+        topo_order.push(orig_j);
+        orig_to_new[orig_j] = new_idx;
+        for &child in &children_list[orig_j] {
+            ready.insert(child);
+        }
+    }
+    if topo_order.len() != bone_count {
+        return None;
+    }
+
+    let mut node_to_new_bone: BTreeMap<usize, usize> = BTreeMap::new();
+    for (new_idx, &orig_j) in topo_order.iter().enumerate() {
+        node_to_new_bone.insert(active.joint_nodes[orig_j], new_idx);
+    }
+
+    let y_to_z = mat4_gltf_y_up_to_mold_z_up();
+    let mut bones = Vec::with_capacity(bone_count);
+    let mut bone_ctxs = Vec::with_capacity(bone_count);
+    let mut bone_world_scales = vec![1.0_f64; bone_count];
+    let mut used_bone_names = BTreeSet::new();
+
+    for (new_idx, &orig_j) in topo_order.iter().enumerate() {
+        let node_idx = active.joint_nodes[orig_j];
+        let node = nodes.get(node_idx)?;
+        let (rest_t, rest_r, local_scale) = parse_gltf_node_rest_trs(node).ok()?;
+        let new_parent = orig_parent_joint[orig_j].map(|p| orig_to_new[p]);
+
+        let (parent_rigid_t, parent_rigid_r, parent_scale, is_root) = match new_parent {
+            None => {
+                let parent_world_gltf = match node_parent.get(&node_idx).copied() {
+                    Some(p_node) => {
+                        gltf_node_world_matrix(p_node, nodes, node_parent, world_cache).ok()?
+                    }
+                    None => MAT4_IDENTITY,
+                };
+                let parent_mold =
+                    snap_near_identity_mat4(mat4_mul(y_to_z, parent_world_gltf), 1e-12);
+                let (pt, pr, ps) = decompose_rigid_mat4(parent_mold);
+                (pt, pr, ps, true)
+            }
+            Some(p_new) => {
+                let p_node_idx = active.joint_nodes[topo_order[p_new]];
+                let p_world_scale = bone_world_scales[p_new];
+                let mut inter_chain = Vec::new();
+                let mut cursor = node_parent.get(&node_idx).copied();
+                while let Some(curr) = cursor {
+                    if curr == p_node_idx {
+                        break;
+                    }
+                    inter_chain.push(curr);
+                    cursor = node_parent.get(&curr).copied();
+                }
+                if inter_chain.is_empty() {
+                    ([0.0; 3], ROT3_IDENTITY, p_world_scale, false)
+                } else {
+                    let mut m_inter = MAT4_IDENTITY;
+                    for &mid_node in inter_chain.iter().rev() {
+                        let local = parse_gltf_node_matrix(nodes.get(mid_node)?).ok()?;
+                        m_inter = mat4_mul(m_inter, local);
+                    }
+                    let (it, ir, is) = decompose_rigid_mat4(m_inter);
+                    (it.map(|c| c * p_world_scale), ir, p_world_scale * is, false)
+                }
+            }
+        };
+
+        bone_world_scales[new_idx] = parent_scale * local_scale;
+        let anim_ctx = BoneAnimContext {
+            parent_rigid_t,
+            parent_rigid_r,
+            parent_scale,
+            is_root,
+            rest_local_gltf_t: rest_t,
+            rest_local_gltf_r: rest_r,
+        };
+        let rest_local =
+            gltf_local_to_mold_frame(&anim_ctx, rest_t, rest_r, import_scale, center_offset)
+                .ok()?;
+        let name = sanitize_character_name(
+            node.get("name").and_then(Value::as_str),
+            format!("bone_{new_idx}"),
+            &mut used_bone_names,
+        );
+        bones.push(character_skin::Bone {
+            name,
+            parent: new_parent.map(|p| p as u32),
+            rest_local,
+        });
+        bone_ctxs.push(anim_ctx);
+    }
+
+    // Merge & normalize skin weights for every final vertex in ascending VertexId order.
+    let mut weights = Vec::with_capacity(final_vertex_sources.len());
+    for sources in final_vertex_sources {
+        let mut accum: BTreeMap<u32, f64> = BTreeMap::new();
+        for &raw_vi in sources {
+            if let (Some(&js), Some(&ws)) = (raw_joints.get(raw_vi), raw_weights.get(raw_vi)) {
+                let mut raw_sum = 0.0_f64;
+                for (&j, &w_f32) in js.iter().zip(&ws) {
+                    let orig_j = usize::from(j);
+                    let w = f64::from(w_f32);
+                    if orig_j < bone_count && w.is_finite() && w > 0.0 {
+                        raw_sum += w;
+                    }
+                }
+                if raw_sum > 0.0 {
+                    for (&j, &w_f32) in js.iter().zip(&ws) {
+                        let orig_j = usize::from(j);
+                        let w = f64::from(w_f32);
+                        if orig_j < bone_count && w.is_finite() && w > 0.0 {
+                            let new_bone = orig_to_new[orig_j] as u32;
+                            *accum.entry(new_bone).or_default() += w / raw_sum;
+                        }
+                    }
+                }
+            }
+        }
+        accum.retain(|_, v| v.is_finite() && *v > 0.0);
+        if accum.is_empty() {
+            weights.push(vec![character_skin::Influence {
+                bone: 0,
+                weight: 1.0,
+            }]);
+            continue;
+        }
+        let mut pairs: Vec<(u32, f64)> = accum.into_iter().collect();
+        if pairs.len() > character_skin::MAX_INFLUENCES {
+            pairs.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            pairs.truncate(character_skin::MAX_INFLUENCES);
+        }
+        pairs.sort_by_key(|&(bone, _)| bone);
+        let total: f64 = pairs.iter().map(|&(_, w)| w).sum();
+        if !total.is_finite() || total <= 0.0 {
+            weights.push(vec![character_skin::Influence {
+                bone: 0,
+                weight: 1.0,
+            }]);
+        } else {
+            weights.push(
+                pairs
+                    .into_iter()
+                    .map(|(bone, w)| character_skin::Influence {
+                        bone,
+                        weight: (w / total) as f32,
+                    })
+                    .collect(),
+            );
+        }
+    }
+
+    // Merge sparse morph target deltas across welded vertices.
+    let final_positions: Vec<[f32; 3]> = mesh.vertices.values().copied().collect();
+    let mut morph_targets = Vec::with_capacity(active.morph_target_names.len());
+    for (t, name) in active.morph_target_names.iter().enumerate() {
+        let Some(raw_deltas) = raw_morph_deltas.get(t) else {
+            continue;
+        };
+        let mut deltas = Vec::new();
+        for (final_ord, sources) in final_vertex_sources.iter().enumerate() {
+            let mut sum = [0.0_f64; 3];
+            let mut count = 0usize;
+            for &raw_vi in sources {
+                if let Some(&d) = raw_deltas.get(raw_vi) {
+                    sum[0] += d[0];
+                    sum[1] += d[1];
+                    sum[2] += d[2];
+                    count += 1;
+                }
+            }
+            if count == 0 {
+                continue;
+            }
+            let inv_c = import_scale / (count as f64);
+            let rest_pos = final_positions[final_ord];
+            let mut offset = [0.0_f32; 3];
+            for ((off_slot, &s), &rest_c) in offset.iter_mut().zip(&sum).zip(&rest_pos) {
+                let val = s * inv_c;
+                if !val.is_finite() || val.abs() > 1e6 {
+                    *off_slot = 0.0;
+                    continue;
+                }
+                let off32 = val as f32;
+                if val.abs() <= 1e-6 || (f64::from(rest_c) + f64::from(off32)) as f32 == rest_c {
+                    *off_slot = 0.0;
+                } else {
+                    *off_slot = off32;
+                }
+            }
+            let mag = (f64::from(offset[0]).powi(2)
+                + f64::from(offset[1]).powi(2)
+                + f64::from(offset[2]).powi(2))
+            .sqrt();
+            if mag > 1e-6
+                && let Ok(vertex) = u32::try_from(final_ord)
+            {
+                deltas.push(character_skin::MorphDelta { vertex, offset });
+            }
+        }
+        morph_targets.push(character_skin::MorphTarget {
+            name: name.clone(),
+            deltas,
+        });
+    }
+
+    let clips = parse_gltf_animation_clips(
+        doc,
+        bin,
+        &node_to_new_bone,
+        active.mesh_node_idx,
+        &bones,
+        &bone_ctxs,
+        &morph_targets,
+        import_scale,
+        center_offset,
+    );
+
+    let mut def = character_skin::bind(mesh, 0, bones, weights).ok()?;
+    def.morph_targets = morph_targets;
+    def.clips = clips;
+    if character_skin::validate(mesh, 0, &def).is_ok() {
+        return Some(def);
+    }
+    def.clips.clear();
+    if character_skin::validate(mesh, 0, &def).is_ok() {
+        return Some(def);
+    }
+    def.morph_targets.clear();
+    character_skin::validate(mesh, 0, &def).ok()?;
+    Some(def)
 }
 
 pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport, ModelError> {
@@ -2335,7 +4099,8 @@ pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
     let doc: Value = serde_json::from_slice(json_bytes)
         .map_err(|e| invalid(format!("GLB JSON chunk parse error: {e}")))?;
 
-    let (materials, material_names) = parse_gltf_materials(&doc)?;
+    let parsed_images = parse_gltf_embedded_pngs(&doc, bin_bytes);
+    let (materials, material_names) = parse_gltf_materials(&doc, &parsed_images)?;
     let nodes = doc
         .get("nodes")
         .and_then(Value::as_array)
@@ -2346,6 +4111,14 @@ pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or(&[]);
+    let skins = doc
+        .get("skins")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+
+    let node_parent = build_gltf_node_parents(nodes);
+    let mut world_cache = BTreeMap::new();
 
     let has_lod0 = nodes.iter().any(|n| {
         n.get("name")
@@ -2393,10 +4166,17 @@ pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
         bin: bin_bytes,
         nodes,
         meshes,
+        skins,
+        node_parent: &node_parent,
+        world_cache: &mut world_cache,
         include_auxiliary_nodes: options.include_auxiliary_nodes,
         has_lod0,
         raw_positions: Vec::new(),
         raw_faces: Vec::new(),
+        active_skin: None,
+        raw_joints: Vec::new(),
+        raw_weights: Vec::new(),
+        raw_morph_deltas: Vec::new(),
     };
     for root in root_nodes {
         ctx.visit_node(root, mat4_gltf_y_up_to_mold_z_up(), 0)?;
@@ -2404,13 +4184,61 @@ pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
 
     let source_vertices = ctx.raw_positions.len();
     let source_faces = ctx.raw_faces.len();
-    let report = build_and_repair_raw_mesh(ctx.raw_positions, ctx.raw_faces, options)?;
+    let active_skin = ctx.active_skin;
+    let raw_joints = ctx.raw_joints;
+    let raw_weights = ctx.raw_weights;
+    let raw_morph_deltas = ctx.raw_morph_deltas;
+    let (report, final_vertex_sources, center_offset) =
+        build_and_repair_raw_mesh_with_map(ctx.raw_positions, ctx.raw_faces, options)?;
+
+    // Collect ONLY embedded PNG assets referenced by materials actually used on faces.
+    let used_materials: BTreeSet<u32> = report.mesh.faces.values().map(|f| f.material).collect();
+    let referenced_uris: BTreeSet<&str> = materials
+        .iter()
+        .filter(|(slot, _)| used_materials.contains(slot))
+        .flat_map(|(_, mat)| {
+            [
+                &mat.base_color_texture,
+                &mat.metallic_roughness_texture,
+                &mat.normal_texture,
+                &mat.occlusion_texture,
+            ]
+        })
+        .flatten()
+        .map(|tex_ref| tex_ref.uri.as_str())
+        .collect();
+    let mut embedded_textures = BTreeMap::new();
+    for (uri, png_bytes) in parsed_images.decoded_images.into_values() {
+        if referenced_uris.contains(uri.as_str()) {
+            embedded_textures.insert(uri, png_bytes);
+        }
+    }
+
+    let skin = active_skin.and_then(|active| {
+        build_imported_character_skin(
+            &doc,
+            bin_bytes,
+            nodes,
+            &node_parent,
+            &mut world_cache,
+            &active,
+            &raw_joints,
+            &raw_weights,
+            &raw_morph_deltas,
+            &report.mesh,
+            &final_vertex_sources,
+            options.scale,
+            center_offset,
+        )
+    });
 
     Ok(ImportReport {
         format: "glb".into(),
         mesh: report.mesh,
         materials,
         material_names,
+        embedded_textures,
+        skin,
         source_vertices,
         source_faces,
         stats: report.stats,
@@ -3637,6 +5465,8 @@ pub fn import_3mf(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
         mesh: report.mesh,
         materials,
         material_names,
+        embedded_textures: BTreeMap::new(),
+        skin: None,
         source_vertices,
         source_faces,
         stats: report.stats,
@@ -4601,5 +6431,190 @@ f -5/-4 -8/-3 -4/-2 -1/-1
             true,
         );
         assert!(import_3mf(&bad_size_zip, &ImportOptions::default()).is_err());
+    }
+
+    #[test]
+    fn glb_import_roundtrips_embedded_pbr_textures_bit_exact() {
+        use crate::game::synth::{
+            MaterialPreset, MaterialSynthOptions, apply_synthesized_maps_to_material,
+            synthesize_pbr_material,
+        };
+        use crate::game::uv::{SmartUvOptions, smart_unwrap_and_pack};
+
+        let base = make_box([2.0, 2.0, 2.0]);
+        let edge = *base.edges.keys().next().unwrap();
+        let mut beveled =
+            evaluate_reference(&plan(&base, &Operation::Bevel { edge, width: 0.25 }).unwrap())
+                .unwrap();
+        let faces: Vec<FaceId> = beveled.faces.keys().copied().collect();
+        smart_unwrap_and_pack(&mut beveled, &faces, &SmartUvOptions::default()).unwrap();
+
+        let maps = synthesize_pbr_material(
+            &beveled,
+            &MaterialSynthOptions {
+                preset: MaterialPreset::PaintedMetal,
+                resolution: 64,
+                ao_samples: 4,
+                dilation_px: 2,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let mut mat = Material {
+            name: Some("painted_box".into()),
+            ..Default::default()
+        };
+        let mut embedded = EmbeddedTextures::new();
+        apply_synthesized_maps_to_material(&mut mat, "painted_box", &maps, &mut embedded);
+
+        let mut export_opts = ExportOptions::default();
+        export_opts.materials.insert(0, mat);
+
+        let bundle = AssetBundle {
+            asset_name: "textured_crate",
+            lod0: &beveled,
+            lods: &[],
+            colliders: &[],
+        };
+        let glb_bytes = glb_bundle(&bundle, &export_opts, &embedded).unwrap();
+
+        let report = import_glb(&glb_bytes, &ImportOptions::default()).unwrap();
+        assert_eq!(report.format, "glb");
+        assert!(report.skin.is_none());
+        assert!(report.stats.is_closed_solid);
+        assert_eq!(report.embedded_textures.len(), 4);
+
+        let imported_mat = &report.materials[&0];
+        let base_ref = imported_mat
+            .base_color_texture
+            .as_ref()
+            .expect("missing base_color_texture");
+        let mr_ref = imported_mat
+            .metallic_roughness_texture
+            .as_ref()
+            .expect("missing metallic_roughness_texture");
+        let norm_ref = imported_mat
+            .normal_texture
+            .as_ref()
+            .expect("missing normal_texture");
+        let occ_ref = imported_mat
+            .occlusion_texture
+            .as_ref()
+            .expect("missing occlusion_texture");
+
+        assert_eq!(imported_mat.normal_scale, Some(1.0));
+        assert_eq!(imported_mat.occlusion_strength, Some(1.0));
+        assert_eq!(report.embedded_textures[&base_ref.uri], maps.albedo_png);
+        assert_eq!(
+            report.embedded_textures[&mr_ref.uri],
+            maps.metallic_roughness_png
+        );
+        assert_eq!(report.embedded_textures[&norm_ref.uri], maps.normal_png);
+        assert_eq!(report.embedded_textures[&occ_ref.uri], maps.ao_png);
+
+        let reexport_opts = ExportOptions {
+            materials: report.materials.clone(),
+            ..Default::default()
+        };
+        let reexport_bundle = AssetBundle {
+            asset_name: "textured_crate_rt",
+            lod0: &report.mesh,
+            lods: &[],
+            colliders: &[],
+        };
+        let reexported =
+            glb_bundle(&reexport_bundle, &reexport_opts, &report.embedded_textures).unwrap();
+        let check = crate::export_checks::check_glb_bytes(&reexported).unwrap();
+        assert_eq!(check["ok"], serde_json::json!(true), "{check}");
+    }
+
+    #[test]
+    fn glb_import_roundtrips_skin_morphs_and_animations() {
+        use crate::character_skin::{
+            AnimationPreset, AutoSkinOptions, MorphPreset, Pose, RigPreset,
+            add_or_replace_morph_target, auto_bind, deform, glb as export_skinned_glb,
+            preset_bones, procedural_clip, procedural_morph_target, verify_skinned_glb,
+        };
+
+        let base = make_box([1.2, 1.0, 2.0]);
+        let faces = base.faces.keys().copied().collect();
+        let mesh = evaluate_reference(
+            &plan(&base, &Operation::SubdivideFaces { faces, segments: 4 }).unwrap(),
+        )
+        .unwrap();
+
+        let bones = preset_bones(&mesh, RigPreset::SpineChain, Some(4)).unwrap();
+        let mut def = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .unwrap()
+            .definition;
+
+        let clip = procedural_clip(&def, AnimationPreset::IdleBreathe, 1.6, 1.0, None).unwrap();
+        def.clips.push(clip);
+
+        let morph = procedural_morph_target(&mesh, MorphPreset::Inflate, "inflate", 0.5).unwrap();
+        let morph_report = add_or_replace_morph_target(&mesh, 1, &mut def, morph).unwrap();
+        assert!(morph_report.geometry_valid);
+
+        let glb_bytes = export_skinned_glb(&mesh, 1, &def, &ExportOptions::default()).unwrap();
+        let report = import_glb(&glb_bytes, &ImportOptions::default()).unwrap();
+
+        assert_eq!(report.format, "glb");
+        assert!(report.embedded_textures.is_empty());
+        assert!(report.stats.is_closed_solid);
+        assert_eq!(report.mesh.vertices.len(), mesh.vertices.len());
+
+        let imported = report
+            .skin
+            .as_ref()
+            .expect("expected skinned GLB import to produce character_skin::Definition");
+
+        let orig_bone_names: Vec<&str> = def.bones.iter().map(|b| b.name.as_str()).collect();
+        let imp_bone_names: Vec<&str> = imported.bones.iter().map(|b| b.name.as_str()).collect();
+        assert_eq!(imp_bone_names, orig_bone_names);
+        let orig_parents: Vec<Option<u32>> = def.bones.iter().map(|b| b.parent).collect();
+        let imp_parents: Vec<Option<u32>> = imported.bones.iter().map(|b| b.parent).collect();
+        assert_eq!(imp_parents, orig_parents);
+
+        let orig_morph_names: Vec<&str> =
+            def.morph_targets.iter().map(|m| m.name.as_str()).collect();
+        let imp_morph_names: Vec<&str> = imported
+            .morph_targets
+            .iter()
+            .map(|m| m.name.as_str())
+            .collect();
+        assert_eq!(imp_morph_names, orig_morph_names);
+        assert!(!imported.morph_targets[0].deltas.is_empty());
+
+        let orig_clip_names: Vec<&str> = def.clips.iter().map(|c| c.name.as_str()).collect();
+        let imp_clip_names: Vec<&str> = imported.clips.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(imp_clip_names, orig_clip_names);
+        assert_eq!(imported.clips[0].keys.len(), def.clips[0].keys.len());
+
+        for key in &imported.clips[0].keys {
+            let deformed = deform(&report.mesh, 0, imported, &key.pose).unwrap();
+            assert!(
+                deformed.report.geometry_valid,
+                "imported clip key t={} failed geometry_valid: {:?}",
+                key.time, deformed.report
+            );
+        }
+
+        let unit_morph_pose = Pose {
+            local_transforms: Vec::new(),
+            morph_weights: BTreeMap::from([("inflate".into(), 1.0)]),
+        };
+        let morphed = deform(&report.mesh, 0, imported, &unit_morph_pose).unwrap();
+        assert!(
+            morphed.report.geometry_valid,
+            "imported unit morph failed geometry_valid: {:?}",
+            morphed.report
+        );
+
+        let reexported =
+            export_skinned_glb(&report.mesh, 0, imported, &ExportOptions::default()).unwrap();
+        let summary = verify_skinned_glb(&reexported).unwrap();
+        assert_eq!(summary.joint_count, def.bones.len());
+        assert_eq!(summary.animation_count, def.clips.len());
     }
 }

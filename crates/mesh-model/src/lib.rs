@@ -231,6 +231,7 @@ pub use profile_tools::offset_profile_loops;
 pub mod region;
 pub use region::RegionAttributePolicy;
 pub mod diagnostics;
+pub mod remesh;
 pub mod repetition;
 pub mod shell_finish;
 mod solid_orientation;

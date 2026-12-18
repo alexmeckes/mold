@@ -1746,3 +1746,142 @@ fn phase22_procedural_clips_morph_targets_and_skinned_engine_asset() -> Result<(
 
     Ok(())
 }
+
+#[test]
+fn phase24_glb_lossless_roundtrip_and_isotropic_remesh() -> Result<()> {
+    // 1. Textured GLB roundtrip: synthesize_material (4 PNGs) -> to_glb_bytes -> Model::import_bytes -> re-export cleanly.
+    let textured = Model::box_solid([2.0, 1.6, 1.4])?
+        .chamfer_outer_caps(0.12)?
+        .auto_smooth(35.0)?
+        .synthesize_material(
+            "hull_panel",
+            MaterialSynthOptions {
+                preset: MaterialPreset::ScifiPanel,
+                resolution: 64,
+                ..Default::default()
+            },
+        )?;
+    let textured_glb = textured.to_glb_bytes("panel_crate")?;
+    let imported_textured =
+        Model::import_bytes(&textured_glb, Some("glb"), ImportOptions::default())?;
+    assert_eq!(
+        imported_textured.embedded_textures().len(),
+        4,
+        "expected 4 embedded PNG textures to survive GLB import"
+    );
+    for (uri, png_bytes) in imported_textured.embedded_textures() {
+        assert!(
+            png_bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+            "embedded texture '{uri}' missing PNG magic header"
+        );
+    }
+    let reexported_textured_glb = imported_textured.to_glb_bytes("panel_crate_roundtrip")?;
+    let reexported_check = mesh_model::export_checks::check_glb_bytes(&reexported_textured_glb)
+        .expect("check_glb_bytes must parse re-exported textured GLB");
+    assert_eq!(
+        reexported_check["ok"],
+        serde_json::json!(true),
+        "{reexported_check}"
+    );
+    let tex_json_len =
+        u32::from_le_bytes(reexported_textured_glb[12..16].try_into().unwrap()) as usize;
+    let tex_doc: serde_json::Value =
+        serde_json::from_slice(&reexported_textured_glb[20..20 + tex_json_len])
+            .expect("re-exported textured GLB JSON chunk must parse");
+    assert_eq!(
+        tex_doc["images"].as_array().map(Vec::len),
+        Some(4),
+        "expected 4 embedded images after GLB roundtrip re-export: {tex_doc}"
+    );
+
+    // 2. Skinned + animated + morphed GLB roundtrip:
+    //    auto_rig + add_procedural_clip + add_procedural_morph_target -> to_skinned_glb_bytes ->
+    //    Model::import_bytes -> to_skinned_engine_asset -> re-export cleanly.
+    let mut rigged = Model::box_solid([1.0, 1.0, 3.0])?
+        .subdivide(2)?
+        .auto_rig_preset(RigPreset::SpineChain, Some(4), AutoSkinOptions::default())?;
+    rigged
+        .add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.8, None)?
+        .add_procedural_morph_target(MorphPreset::Inflate, "breathe_puff", 0.25)?;
+
+    let orig_skinned = rigged.to_skinned_engine_asset("orig_rig")?;
+    let skinned_glb = rigged.to_skinned_glb_bytes()?;
+
+    let imported_rig = Model::import_bytes(&skinned_glb, Some("glb"), ImportOptions::default())?;
+    let imported_def = imported_rig
+        .skin_definition()
+        .expect("imported skinned GLB must attach skin definition");
+    assert_eq!(imported_def.bones.len(), orig_skinned.bones.len());
+    assert_eq!(imported_def.clips.len(), orig_skinned.clips.len());
+    assert_eq!(
+        imported_def.morph_targets.len(),
+        orig_skinned.morph_targets.len()
+    );
+
+    let recovered = imported_rig.to_skinned_engine_asset("recovered_rig")?;
+    assert_valid_engine_mesh(&recovered.asset.lod0, recovered.asset.materials.len());
+    assert_eq!(recovered.bones.len(), orig_skinned.bones.len());
+    for (rec_bone, orig_bone) in recovered.bones.iter().zip(&orig_skinned.bones) {
+        assert_eq!(rec_bone.name, orig_bone.name);
+        assert_eq!(rec_bone.parent, orig_bone.parent);
+    }
+    assert_eq!(recovered.clips.len(), orig_skinned.clips.len());
+    assert_eq!(recovered.clips[0].name, orig_skinned.clips[0].name);
+    assert_eq!(
+        recovered.morph_targets.len(),
+        orig_skinned.morph_targets.len()
+    );
+    assert_eq!(
+        recovered.morph_targets[0].name,
+        orig_skinned.morph_targets[0].name
+    );
+
+    let reexported_skinned_glb = imported_rig.to_skinned_glb_bytes()?;
+    let summary = mesh_model::character_skin::verify_skinned_glb(&reexported_skinned_glb)
+        .expect("verify_skinned_glb must parse re-exported skinned GLB");
+    assert_eq!(summary.joint_count, orig_skinned.bones.len());
+    assert_eq!(summary.animation_count, orig_skinned.clips.len());
+    assert!(summary.vertex_count > 0);
+
+    // 3. Isotropic surface remesher: stretched box [4.0, 1.0, 0.5] -> uniform mesh (>100 tris,
+    //    closed solid, valid GLB export, and undoable back to the 6-face box).
+    let mut bar = Model::box_solid([4.0, 1.0, 0.5])?;
+    let stats = bar.remesh_with_report(IsotropicRemeshOptions {
+        target_edge_length: Some(0.4),
+        iterations: 4,
+        ..IsotropicRemeshOptions::default()
+    })?;
+    assert!(
+        stats.output_triangles > 100,
+        "expected > 100 remeshed triangles, got {} ({stats:?})",
+        stats.output_triangles
+    );
+    assert_eq!(bar.triangle_count()?, stats.output_triangles);
+    assert_eq!(bar.self_intersections()?, 0);
+    assert_eq!(bar.euler_characteristic(), 2);
+    let vol = bar.signed_volume()?;
+    assert!(
+        (vol - 2.0).abs() < 0.1,
+        "expected remeshed closed-solid volume ~2.0, got {vol}"
+    );
+    let remeshed_glb = bar.to_glb_bytes("remeshed_bar")?;
+    let remeshed_check = mesh_model::export_checks::check_glb_bytes(&remeshed_glb)
+        .expect("check_glb_bytes must parse remeshed GLB");
+    assert_eq!(
+        remeshed_check["ok"],
+        serde_json::json!(true),
+        "{remeshed_check}"
+    );
+
+    // Verify fluent `Model::remesh(&mut self, ..)` chaining and full undo back to 6 faces.
+    bar.remesh(IsotropicRemeshOptions {
+        target_edge_length: Some(0.5),
+        iterations: 2,
+        ..IsotropicRemeshOptions::default()
+    })?;
+    assert!(bar.undo()?);
+    assert!(bar.undo()?);
+    assert_eq!(bar.mesh().faces.len(), 6);
+
+    Ok(())
+}
