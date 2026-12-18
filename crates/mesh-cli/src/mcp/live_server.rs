@@ -97,6 +97,8 @@ fn empty_snapshot_value(document: &str, revision: u64, backend: &str) -> Value {
         "faces": [],
         "edge_count": 0,
         "corner_normals": [],
+        "has_vertex_colors": false,
+        "corner_colors": [],
     })
 }
 
@@ -157,6 +159,34 @@ fn build_base_snapshot(
         .values()
         .map(|edge| edge.vertices.map(|id| slots[&id]))
         .collect::<Vec<_>>();
+    let has_vertex_colors = !mesh.game_attributes.colors.is_empty();
+    let corner_colors: Vec<[[f32; 4]; 3]> = if has_vertex_colors {
+        tri.mesh
+            .triangles
+            .iter()
+            .zip(&tri.triangle_faces)
+            .map(|(tri_verts, face_id)| {
+                let Some(face) = mesh.faces.get(face_id) else {
+                    return [[1.0, 1.0, 1.0, 1.0]; 3];
+                };
+                let Some(face_colors) = mesh.game_attributes.colors.get(face_id) else {
+                    return [[1.0, 1.0, 1.0, 1.0]; 3];
+                };
+                tri_verts.map(|v_idx| {
+                    let Some(&vid) = tri.vertex_ids.get(v_idx as usize) else {
+                        return [1.0, 1.0, 1.0, 1.0];
+                    };
+                    face.vertices
+                        .iter()
+                        .position(|&v| v == vid)
+                        .and_then(|corner| face_colors.get(corner).copied())
+                        .unwrap_or([1.0, 1.0, 1.0, 1.0])
+                })
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let snapshot = json!({
         "document": document,
         "revision": revision.to_string(),
@@ -186,6 +216,8 @@ fn build_base_snapshot(
             .collect::<Vec<_>>(),
         "edge_count": mesh.edges.len(),
         "corner_normals": normals,
+        "has_vertex_colors": has_vertex_colors,
+        "corner_colors": corner_colors,
     });
     Ok((snapshot, bounds, tri.vertex_ids))
 }
@@ -1565,5 +1597,87 @@ mod tests {
         assert_eq!(by_uri["baked_ao.png"]["kind"], json!("ao"));
         assert_eq!(by_uri["baked_curvature.png"]["kind"], json!("curvature"));
         assert_eq!(by_uri["custom.png"]["kind"], json!("texture"));
+    }
+
+    #[test]
+    fn build_base_snapshot_emits_vertex_colors_aligned_with_triangles() {
+        use mesh_model::{FaceId, FaceShading, PolyFace};
+
+        let mut mesh = PolyMesh::default();
+        mesh.vertices.insert(VertexId(1), [0.0, 0.0, 0.0]);
+        mesh.vertices.insert(VertexId(2), [1.0, 0.0, 0.0]);
+        mesh.vertices.insert(VertexId(3), [1.0, 1.0, 0.0]);
+        mesh.vertices.insert(VertexId(4), [0.0, 1.0, 0.0]);
+        mesh.faces.insert(
+            FaceId(10),
+            PolyFace {
+                quad_diagonal: None,
+                shading: FaceShading::Flat,
+                vertices: vec![VertexId(1), VertexId(2), VertexId(3), VertexId(4)],
+                corner_uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                material: 0,
+                hole_starts: Vec::new(),
+                hole_names: Vec::new(),
+            },
+        );
+
+        let (without_colors, _, _) =
+            build_base_snapshot(&mesh, "doc", 1, "test").expect("snapshot without colors");
+        assert_eq!(without_colors["has_vertex_colors"], json!(false));
+        assert!(
+            without_colors["corner_colors"]
+                .as_array()
+                .expect("corner_colors array")
+                .is_empty()
+        );
+        assert_eq!(
+            without_colors["triangles"]
+                .as_array()
+                .expect("triangles array")
+                .len(),
+            2
+        );
+
+        let palette = [
+            [1.0_f32, 0.0, 0.0, 1.0],
+            [0.0_f32, 1.0, 0.0, 1.0],
+            [0.0_f32, 0.0, 1.0, 1.0],
+            [1.0_f32, 1.0, 0.0, 0.5],
+        ];
+        mesh.game_attributes
+            .colors
+            .insert(FaceId(10), palette.to_vec());
+
+        let (with_colors, _, _) =
+            build_base_snapshot(&mesh, "doc", 2, "test").expect("snapshot with colors");
+        assert_eq!(with_colors["has_vertex_colors"], json!(true));
+        let tris = with_colors["triangles"]
+            .as_array()
+            .expect("triangles array");
+        let corner_colors = with_colors["corner_colors"]
+            .as_array()
+            .expect("corner_colors array");
+        assert_eq!(corner_colors.len(), tris.len());
+        assert_eq!(tris.len(), 2);
+
+        for (tri, tri_colors) in tris.iter().zip(corner_colors) {
+            let tri_arr = tri.as_array().expect("triangle indices");
+            let col_arr = tri_colors.as_array().expect("triangle corner colors");
+            assert_eq!(col_arr.len(), 3);
+            for k in 0..3 {
+                let v_idx = tri_arr[k].as_u64().expect("vertex index") as usize;
+                let expected = palette[v_idx];
+                let actual = col_arr[k].as_array().expect("rgba color");
+                assert_eq!(actual.len(), 4);
+                for ch in 0..4 {
+                    let v = actual[ch].as_f64().expect("channel f64");
+                    assert!(
+                        (v - f64::from(expected[ch])).abs() < 1e-6,
+                        "mismatch at corner {k} ch {ch}: expected {}, got {v}",
+                        expected[ch]
+                    );
+                }
+            }
+        }
     }
 }

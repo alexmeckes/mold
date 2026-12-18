@@ -128,6 +128,7 @@ mod append_profile;
 pub mod attached_loft;
 pub mod nonplanar_quad_fill;
 pub mod variable_shell;
+pub mod vcolor;
 pub use attached_loft::{Parameters as AttachedLoftParameters, Section as AttachedLoftSection};
 pub use nonplanar_quad_fill::Parameters as NonplanarQuadFillParameters;
 pub mod articulated;

@@ -17,6 +17,7 @@ use mesh_model::{
     },
     shading::auto_smooth_edges,
     shrink_fatten::NormalMode,
+    vcolor::{VertexColorMode, VertexColorOptions, bake_vertex_colors},
 };
 
 pub(super) fn is_game_tool(name: &str) -> bool {
@@ -29,6 +30,7 @@ pub(super) fn is_game_tool(name: &str) -> bool {
             | "deform_mesh"
             | "set_auto_smooth"
             | "bake_pbr_maps"
+            | "build_foliage"
     )
 }
 
@@ -461,105 +463,144 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "bake_pbr_maps",
-            "Bake procedural or high-to-low ambient occlusion (baked_ao.png), curvature (baked_curvature.png), and tangent-space normal (baked_normal.png) PNG maps from UV0 geometry into the session's embedded texture cache, optionally attaching AO and normal maps to session materials and writing PNGs to output_dir. Also supports action='capture_high_poly' / 'clear_high_poly' and high-to-low baking via use_high_poly=true or high_poly_checkpoint.",
-            json!({
-                "type": "object",
-                "properties": {
-                    "action": {
-                        "type": "string",
-                        "enum": ["bake", "capture_high_poly", "clear_high_poly"],
-                        "default": "bake",
-                        "description": "Action to perform: 'bake' PBR maps (default), 'capture_high_poly' to snapshot the current mesh as the session high-poly source (preserved across undo_redo), or 'clear_high_poly' to release it."
-                    },
-                    "use_high_poly": {
-                        "type": "boolean",
-                        "default": false,
-                        "description": "When true (with action='bake'), bake high-to-low normal, AO, and curvature maps from the captured session high-poly mesh onto the active low-poly mesh."
-                    },
-                    "high_poly_checkpoint": {
-                        "type": "string",
-                        "description": "Optional path to a GEOMBIN1 (.gbin) binary checkpoint on disk to use as the high-poly source for high-to-low baking."
-                    },
-                    "cage_distance": {
-                        "type": "number",
-                        "exclusiveMinimum": 0.0,
-                        "description": "Optional outward cage offset distance along low-poly normals for high-to-low ray baking."
-                    },
-                    "max_ray_distance": {
-                        "type": "number",
-                        "exclusiveMinimum": 0.0,
-                        "description": "Optional maximum ray projection distance for high-to-low baking."
-                    },
-                    "resolution": {
-                        "type": "integer",
-                        "minimum": 64,
-                        "maximum": 1024,
-                        "default": 256,
-                        "description": "Square texture map resolution in pixels (64..=1024, default 256)."
-                    },
-                    "ao_samples": {
-                        "type": "integer",
-                        "minimum": 4,
-                        "maximum": 64,
-                        "default": 16,
-                        "description": "Hemisphere ray sample count per texel for ambient occlusion (4..=64, default 16)."
-                    },
-                    "ao_radius": {
-                        "type": "number",
-                        "exclusiveMinimum": 0.0,
-                        "description": "Optional maximum AO occlusion ray distance in model units."
-                    },
-                    "bake_ao": {
-                        "type": "boolean",
-                        "default": true,
-                        "description": "Bake ambient occlusion map ('baked_ao.png')."
-                    },
-                    "bake_curvature": {
-                        "type": "boolean",
-                        "default": true,
-                        "description": "Bake signed mean curvature map ('baked_curvature.png')."
-                    },
-                    "bake_normal": {
-                        "type": "boolean",
-                        "default": true,
-                        "description": "Bake tangent-space normal map ('baked_normal.png')."
-                    },
-                    "dilation_px": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 16,
-                        "default": 4,
-                        "description": "UV island gutter dilation radius in pixels (0..=16, default 4)."
-                    },
-                    "occlusion_strength": {
-                        "type": "number",
-                        "minimum": 0.0,
-                        "maximum": 1.0,
-                        "default": 1.0,
-                        "description": "Occlusion strength factor in 0..=1 when attaching baked_ao.png to materials."
-                    },
-                    "normal_scale": {
-                        "type": "number",
-                        "minimum": 0.0,
-                        "default": 1.0,
-                        "description": "Normal scale factor (>= 0) when attaching baked_normal.png to materials."
-                    },
-                    "attach_to_materials": {
-                        "type": "boolean",
-                        "default": true,
-                        "description": "Automatically attach baked_ao.png and baked_normal.png to all session materials (creating a default_pbr material at slot 0 if none exist)."
-                    },
-                    "output_dir": {
-                        "type": "string",
-                        "description": "Optional directory path to also write baked_ao.png, baked_curvature.png, and baked_normal.png to disk."
-                    },
-                    "expected_revision": { "type": "integer", "minimum": 0 }
-                },
-                "additionalProperties": false
-            }),
+            "Bake procedural or high-to-low ambient occlusion (baked_ao.png), curvature (baked_curvature.png), and tangent-space normal (baked_normal.png) PNG maps from UV0 geometry into the session's embedded texture cache, optionally attaching AO and normal maps to session materials, writing PNGs to output_dir, and/or baking per-corner COLOR_0 vertex colors (ambient_occlusion, curvature, terrain_splat, packed_utility) with optional vertex_colors_only=true. Also supports action='capture_high_poly' / 'clear_high_poly' and high-to-low baking via use_high_poly=true or high_poly_checkpoint.",
+            bake_pbr_maps_schema(),
             false,
         ),
     ]
+}
+
+fn bake_pbr_maps_schema() -> Value {
+    let mut props = Map::new();
+    let part_a = json!({
+        "action": {
+            "type": "string",
+            "enum": ["bake", "capture_high_poly", "clear_high_poly"],
+            "default": "bake",
+            "description": "Action to perform: 'bake' PBR maps (default), 'capture_high_poly' to snapshot the current mesh as the session high-poly source (preserved across undo_redo), or 'clear_high_poly' to release it."
+        },
+        "use_high_poly": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true (with action='bake'), bake high-to-low normal, AO, and curvature maps from the captured session high-poly mesh onto the active low-poly mesh."
+        },
+        "high_poly_checkpoint": {
+            "type": "string",
+            "description": "Optional path to a GEOMBIN1 (.gbin) binary checkpoint on disk to use as the high-poly source for high-to-low baking."
+        },
+        "cage_distance": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "description": "Optional outward cage offset distance along low-poly normals for high-to-low ray baking."
+        },
+        "max_ray_distance": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "description": "Optional maximum ray projection distance for high-to-low baking."
+        },
+        "resolution": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 1024,
+            "default": 256,
+            "description": "Square texture map resolution in pixels (64..=1024, default 256)."
+        },
+        "ao_samples": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 64,
+            "default": 16,
+            "description": "Hemisphere ray sample count per texel/vertex for ambient occlusion (4..=64, default 16)."
+        },
+        "ao_radius": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "description": "Optional maximum AO occlusion ray distance in model units."
+        },
+        "bake_ao": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bake ambient occlusion map ('baked_ao.png')."
+        },
+        "bake_curvature": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bake signed mean curvature map ('baked_curvature.png')."
+        },
+        "bake_normal": {
+            "type": "boolean",
+            "default": true,
+            "description": "Bake tangent-space normal map ('baked_normal.png')."
+        },
+        "dilation_px": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16,
+            "default": 4,
+            "description": "UV island gutter dilation radius in pixels (0..=16, default 4)."
+        }
+    });
+    let part_b = json!({
+        "occlusion_strength": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "default": 1.0,
+            "description": "Occlusion strength factor in 0..=1 when attaching baked_ao.png to materials."
+        },
+        "normal_scale": {
+            "type": "number",
+            "minimum": 0.0,
+            "default": 1.0,
+            "description": "Normal scale factor (>= 0) when attaching baked_normal.png to materials."
+        },
+        "attach_to_materials": {
+            "type": "boolean",
+            "default": true,
+            "description": "Automatically attach baked_ao.png and baked_normal.png to all session materials (creating a default_pbr material at slot 0 if none exist)."
+        },
+        "output_dir": {
+            "type": "string",
+            "description": "Optional directory path to also write baked_ao.png, baked_curvature.png, and baked_normal.png to disk."
+        },
+        "vertex_color_mode": {
+            "type": "string",
+            "enum": ["ambient_occlusion", "curvature", "terrain_splat", "packed_utility"],
+            "description": "Optional per-corner COLOR_0 vertex-color baking mode (ambient_occlusion, curvature, terrain_splat, or packed_utility)."
+        },
+        "vertex_colors_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true alongside vertex_color_mode, bake only COLOR_0 vertex colors without baking 2D UV PNG textures (works even without UV0)."
+        },
+        "curvature_gain": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "description": "Optional curvature contrast gain multiplier for vertex_color_mode='curvature' or 'packed_utility'."
+        },
+        "snow_height": {
+            "type": "number",
+            "description": "Optional elevation threshold for snow splat weight in vertex_color_mode='terrain_splat'."
+        },
+        "rock_slope_threshold": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "Optional slope threshold in 0..=1 for rock splat weight in vertex_color_mode='terrain_splat'."
+        },
+        "expected_revision": { "type": "integer", "minimum": 0 }
+    });
+    if let Value::Object(m) = part_a {
+        props.extend(m);
+    }
+    if let Value::Object(m) = part_b {
+        props.extend(m);
+    }
+    json!({
+        "type": "object",
+        "properties": Value::Object(props),
+        "additionalProperties": false
+    })
 }
 
 pub(super) fn compile_game_verb(
@@ -588,6 +629,7 @@ pub(super) fn call_game_tool(
         "build_collision_hull" => call_build_collision_hull(session, args),
         "deform_mesh" | "set_auto_smooth" => execute_compiled_verb(session, name, args),
         "bake_pbr_maps" => call_bake_pbr_maps(session, args),
+        "build_foliage" => super::world::call_build_foliage(session, args),
         other => Err(format!("unknown game modeling tool {other:?}").into()),
     }
 }
@@ -2212,17 +2254,82 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         );
     }
 
-    let resolution = optional_u32(args, "resolution")?.unwrap_or(256);
-    if !(64..=1024).contains(&resolution) {
-        return Err(
-            format!("bake_pbr_maps 'resolution' must be in 64..=1024 (got {resolution})").into(),
-        );
-    }
-
     let ao_samples = optional_u32(args, "ao_samples")?.unwrap_or(16);
     if !(4..=64).contains(&ao_samples) {
         return Err(
             format!("bake_pbr_maps 'ao_samples' must be in 4..=64 (got {ao_samples})").into(),
+        );
+    }
+
+    let vertex_colors_only = optional_bool(args, "vertex_colors_only", false)?;
+    let vertex_color_cfg = match optional_str(args, "vertex_color_mode")? {
+        None => None,
+        Some(raw) => {
+            let (mode_str, mode) = match raw {
+                "ambient_occlusion" => ("ambient_occlusion", VertexColorMode::AmbientOcclusion),
+                "curvature" => ("curvature", VertexColorMode::Curvature),
+                "terrain_splat" => ("terrain_splat", VertexColorMode::TerrainSplat),
+                "packed_utility" => ("packed_utility", VertexColorMode::PackedUtility),
+                other => {
+                    return Err(format!(
+                        "invalid bake_pbr_maps vertex_color_mode {other:?}; expected ambient_occlusion, curvature, terrain_splat, or packed_utility"
+                    )
+                    .into());
+                }
+            };
+            let mut vc_opts = VertexColorOptions {
+                mode,
+                ..VertexColorOptions::default()
+            };
+            if args.get("ao_samples").is_some_and(|v| !v.is_null()) {
+                vc_opts.ao_samples = ao_samples;
+            }
+            if let Some(gain) = optional_f64(args, "curvature_gain")? {
+                let gf = gain as f32;
+                if !gf.is_finite() || gf <= 0.0 {
+                    return Err("bake_pbr_maps 'curvature_gain' must be finite and positive".into());
+                }
+                vc_opts.curvature_gain = gf;
+            }
+            if let Some(sh) = optional_f64(args, "snow_height")? {
+                let sf = sh as f32;
+                if !sf.is_finite() {
+                    return Err("bake_pbr_maps 'snow_height' exceeds finite f32 range".into());
+                }
+                vc_opts.snow_height = sf;
+            }
+            if let Some(rs) = optional_f64(args, "rock_slope_threshold")? {
+                let rf = rs as f32;
+                if !rf.is_finite() || !(0.0..=1.0).contains(&rf) {
+                    return Err(
+                        "bake_pbr_maps 'rock_slope_threshold' must be finite in 0.0..=1.0".into(),
+                    );
+                }
+                vc_opts.rock_slope_threshold = rf;
+            }
+            Some((mode_str, vc_opts))
+        }
+    };
+    if vertex_colors_only && vertex_color_cfg.is_none() {
+        return Err(
+            "bake_pbr_maps(vertex_colors_only=true) requires 'vertex_color_mode' to be set".into(),
+        );
+    }
+
+    if vertex_colors_only && let Some((mode_str, vc_opts)) = vertex_color_cfg {
+        let vc_stats = apply_vertex_color_bake(session, &vc_opts, mode_str)?;
+        return Ok(ToolSuccess::Json(json!({
+            "vertex_colors_only": true,
+            "vertex_colors": vc_stats,
+            "revision": session.document.revision(),
+            "document_id": session.document.id(),
+        })));
+    }
+
+    let resolution = optional_u32(args, "resolution")?.unwrap_or(256);
+    if !(64..=1024).contains(&resolution) {
+        return Err(
+            format!("bake_pbr_maps 'resolution' must be in 64..=1024 (got {resolution})").into(),
         );
     }
 
@@ -2435,7 +2542,12 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         0
     };
 
-    Ok(ToolSuccess::Json(json!({
+    let vertex_colors_json = match vertex_color_cfg {
+        Some((mode_str, vc_opts)) => Some(apply_vertex_color_bake(session, &vc_opts, mode_str)?),
+        None => None,
+    };
+
+    let mut payload = json!({
         "high_to_low": high_to_low,
         "resolution": maps.resolution,
         "coverage": maps.coverage,
@@ -2450,5 +2562,43 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         "written_files": written_files,
         "revision": session.document.revision(),
         "document_id": session.document.id(),
-    })))
+    });
+    if let (Some(vc), Some(obj)) = (vertex_colors_json, payload.as_object_mut()) {
+        obj.insert("vertex_colors".into(), vc);
+    }
+
+    Ok(ToolSuccess::Json(payload))
+}
+
+fn apply_vertex_color_bake(
+    session: &mut Session,
+    vc_opts: &VertexColorOptions,
+    mode_str: &'static str,
+) -> Result<Value> {
+    let report = bake_vertex_colors(session.document.mesh(), vc_opts)?;
+    let expected_revision = session.document.revision();
+    let request_id = session.next_mcp_request_id("bake_vertex_colors");
+    session
+        .execute(Request::Apply {
+            detail: ResponseDetail::Compact,
+            request_id,
+            expected_revision,
+            commands: vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(report.mesh),
+                    replace: true,
+                }),
+                output_prefix: None,
+            }],
+        })
+        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+    Ok(json!({
+        "mode": mode_str,
+        "colored_faces": report.stats.colored_faces,
+        "colored_vertices": report.stats.colored_vertices,
+        "mean_rgba": report.stats.mean_rgba,
+        "min_ao": report.stats.min_ao,
+        "max_ao": report.stats.max_ao,
+    }))
 }

@@ -6671,3 +6671,254 @@ fn mcp_phase25_rotated_cylinder_boolean_decals_asset_name_and_assembly_atlas() {
 
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase26_vcolor_terrain_carving_catenary_foliage_cards_and_studio3() {
+    use std::time::Duration;
+
+    let out_dir = temp_dir("phase26-vcolor-studio3");
+    let mut client = McpClient::spawn_with_args(&["mcp", "--reference", "--live-port", "0"]);
+
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "phase26-vcolor-studio3", "version": "0.1.0" }
+        }),
+    );
+    let live_url = init["result"]["serverInfo"]["live_url"]
+        .as_str()
+        .expect("serverInfo.live_url")
+        .to_owned();
+    assert!(
+        live_url.starts_with("http://127.0.0.1:") && live_url.ends_with('/'),
+        "unexpected live_url: {live_url}"
+    );
+    client.send_notification("notifications/initialized", json!({}));
+
+    let addr = live_url
+        .strip_prefix("http://")
+        .and_then(|s| s.strip_suffix('/'))
+        .expect("host:port in live_url")
+        .to_owned();
+
+    // 1. Build a rolling_hills terrain heightfield and carve a river with vertex color splatting.
+    client.call_tool_json(
+        "build_terrain",
+        json!({
+            "kind": "heightfield",
+            "preset": "rolling_hills",
+            "size": [12.0, 12.0],
+            "divisions": [10, 10]
+        }),
+    );
+    let carved = client.call_tool_json(
+        "build_terrain",
+        json!({
+            "kind": "carve_path",
+            "carve_kind": "river",
+            "path_points": [[-5.0, 0.0], [0.0, 0.5], [5.0, 0.0]],
+            "path_width": 2.0,
+            "bank_falloff": 1.5,
+            "depth": 0.6,
+            "paint_vertex_colors": true
+        }),
+    );
+    assert!(
+        carved["modified_vertices"].as_u64().unwrap_or(0) > 0,
+        "expected modified_vertices > 0: {carved}"
+    );
+    assert_eq!(
+        carved["painted_vertex_colors"], true,
+        "expected painted_vertex_colors == true: {carved}"
+    );
+
+    // 2. Fetch /snapshot.json and / from the live Studio 3.0 HTTP server.
+    let (snap_status, snap_headers, snap_body) = http_get(&addr, "/snapshot.json");
+    assert!(
+        snap_status.starts_with("HTTP/1.1 200 OK"),
+        "GET /snapshot.json status: {snap_status}"
+    );
+    assert!(
+        snap_headers
+            .to_ascii_lowercase()
+            .contains("application/json"),
+        "GET /snapshot.json headers: {snap_headers}"
+    );
+    let snapshot: Value = serde_json::from_str(&snap_body).expect("valid snapshot JSON");
+    assert_eq!(
+        snapshot["has_vertex_colors"], true,
+        "expected snapshot.has_vertex_colors == true: {snapshot}"
+    );
+    let tri_count = snapshot["triangles"]
+        .as_array()
+        .expect("snapshot.triangles array")
+        .len();
+    let corner_colors_count = snapshot["corner_colors"]
+        .as_array()
+        .expect("snapshot.corner_colors array")
+        .len();
+    assert!(tri_count > 0, "expected non-empty snapshot.triangles");
+    assert_eq!(
+        corner_colors_count, tri_count,
+        "expected snapshot.corner_colors.len() == snapshot.triangles.len()"
+    );
+
+    let (html_status, html_headers, html_body) = http_get(&addr, "/");
+    assert!(
+        html_status.starts_with("HTTP/1.1 200 OK"),
+        "GET / status: {html_status}"
+    );
+    assert!(
+        html_headers.to_ascii_lowercase().contains("text/html"),
+        "GET / headers: {html_headers}"
+    );
+    for token in [
+        r#"id="lighting-preset""#,
+        r#"value="vcolor""#,
+        r#"value="uv_checker""#,
+        "aColor",
+        "uHasVertexColors",
+    ] {
+        assert!(
+            html_body.contains(token),
+            "live Studio 3.0 HTML missing expected token {token:?}"
+        );
+    }
+
+    // 3. Test bake_pbr_maps(vertex_color_mode="packed_utility", vertex_colors_only=true) on a beveled box.
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [2.0, 1.6, 1.2], "output_prefix": "box_vc" }),
+    );
+    client.call_tool_json(
+        "bevel_edges",
+        json!({ "target": "all", "width": 0.12, "segments": 1 }),
+    );
+    let vc_bake = client.call_tool_json(
+        "bake_pbr_maps",
+        json!({
+            "vertex_color_mode": "packed_utility",
+            "vertex_colors_only": true
+        }),
+    );
+    assert_eq!(
+        vc_bake["vertex_colors_only"], true,
+        "expected vertex_colors_only == true: {vc_bake}"
+    );
+    assert!(
+        vc_bake["vertex_colors"]["colored_faces"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0,
+        "expected vertex_colors.colored_faces > 0: {vc_bake}"
+    );
+
+    let vc_glb_path = out_dir.join("packed_utility_box.glb");
+    client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": vc_glb_path.to_str().unwrap(),
+            "asset_name": "packed_utility_box"
+        }),
+    );
+    let vc_glb_bytes = std::fs::read(&vc_glb_path).expect("read packed_utility_box.glb");
+    assert!(vc_glb_bytes.len() >= 20 && &vc_glb_bytes[0..4] == b"glTF");
+    let vc_json_len = u32::from_le_bytes(vc_glb_bytes[12..16].try_into().unwrap()) as usize;
+    let vc_gltf: Value =
+        serde_json::from_slice(&vc_glb_bytes[20..20 + vc_json_len]).expect("parse GLB JSON");
+    assert!(
+        vc_gltf["meshes"][0]["primitives"][0]["attributes"]
+            .get("COLOR_0")
+            .and_then(Value::as_u64)
+            .is_some(),
+        "expected COLOR_0 attribute in packed_utility GLB: {vc_gltf}"
+    );
+
+    // 4. Test build_architecture(kind="catenary_cable") for both smooth_tube and chain_links -> 0 self-intersections.
+    for style in ["smooth_tube", "chain_links"] {
+        let cable = client.call_tool_json(
+            "build_architecture",
+            json!({
+                "kind": "catenary_cable",
+                "start": [-2.0, 0.0, 2.0],
+                "end": [2.0, 0.0, 2.0],
+                "sag": 0.6,
+                "style": style,
+                "replace": true
+            }),
+        );
+        assert_eq!(
+            cable["style"], style,
+            "expected catenary_cable style={style}: {cable}"
+        );
+        let ix = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+        assert_eq!(
+            ix["intersections"].as_array().unwrap().len(),
+            0,
+            "expected 0 self-intersections for catenary_cable({style}): {ix}"
+        );
+    }
+
+    // 5. Test build_foliage(kind="foliage_cards", card_kind="grass_tuft", card_count=4, texture_resolution=128).
+    let cards = client.call_tool_json(
+        "build_foliage",
+        json!({
+            "kind": "foliage_cards",
+            "card_kind": "grass_tuft",
+            "card_count": 4,
+            "texture_resolution": 128
+        }),
+    );
+    assert_eq!(cards["kind"], "foliage_cards", "{cards}");
+    assert_eq!(cards["card_kind"], "grass_tuft", "{cards}");
+    assert_eq!(cards["card_count"].as_u64(), Some(4), "{cards}");
+
+    let cards_ix = client.call_tool_json("measure_geometry", json!({ "mode": "intersections" }));
+    assert_eq!(
+        cards_ix["intersections"].as_array().unwrap().len(),
+        0,
+        "expected 0 self-intersections for foliage_cards: {cards_ix}"
+    );
+
+    let cards_glb_path = out_dir.join("grass_tuft_cards.glb");
+    client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": cards_glb_path.to_str().unwrap(),
+            "asset_name": "grass_tuft_cards"
+        }),
+    );
+    let cards_bytes = std::fs::read(&cards_glb_path).expect("read grass_tuft_cards.glb");
+    assert!(cards_bytes.len() >= 20 && &cards_bytes[0..4] == b"glTF");
+    let cards_json_len = u32::from_le_bytes(cards_bytes[12..16].try_into().unwrap()) as usize;
+    let cards_gltf: Value =
+        serde_json::from_slice(&cards_bytes[20..20 + cards_json_len]).expect("parse cards GLB");
+    assert_eq!(
+        cards_gltf["materials"][0]["alphaMode"], "MASK",
+        "expected materials[0].alphaMode == 'MASK': {cards_gltf}"
+    );
+    assert_eq!(
+        cards_gltf["materials"][0]["doubleSided"], true,
+        "expected materials[0].doubleSided == true: {cards_gltf}"
+    );
+    assert_eq!(
+        cards_gltf["images"].as_array().map(Vec::len),
+        Some(1),
+        "expected 1 embedded RGBA PNG image in foliage cards GLB: {cards_gltf}"
+    );
+
+    // 6. Close MCP stdin and verify clean exit.
+    let (exit_status, stderr_text) = client.close_and_wait(Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

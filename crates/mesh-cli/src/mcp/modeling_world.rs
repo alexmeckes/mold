@@ -4,7 +4,10 @@ use mesh_model::{
     branch_network::{BranchNetworkArm, BranchNetworkParams, BranchNetworkStation},
     building_roof::{BuildingRoofParams, RoofFootprint, RoofStyle},
     frond::{FrondParams, LeafletArrangement},
-    game::{GameOperation, HeightfieldDiagonal, Surface},
+    game::{
+        CableStyle, CatenaryCableOptions, FoliageCardAsset, FoliageCardKind, FoliageCardOptions,
+        GameOperation, HeightfieldDiagonal, Surface, build_catenary_cable, build_foliage_cards,
+    },
     leaf_blade::{LeafBladeParams, LeafStation, LeafTip},
     plant_rosette::{PlantRosetteParams, RosetteBlade},
     root_flare::{RootFlareLobe, RootFlareParams},
@@ -17,6 +20,7 @@ use mesh_model::{
         TerrainNetworkNode, TerrainNetworkParams, TerrainRoundedTurn, TerrainSectionKnot,
     },
     terrain_strip::TerrainStripParams,
+    vcolor::{CarveKind, CarvePathOptions, carve_heightfield_path},
     wall_path::{WallOpening, WallOpeningPosition, WallPathParams},
 };
 use std::f64::consts::{PI, TAU};
@@ -32,320 +36,441 @@ pub(super) fn definitions() -> Vec<Value> {
     vec![
         tool_def(
             "build_architecture",
-            "Build architectural solid geometry: orthogonal 'wall' paths with optional door/window openings, straight 'stairs', two-flight 'stair_flights', or pitched 'roof' solids (gable, shed, hip, or L-shaped joined_wings).",
-            json!({
-                "type": "object",
-                "properties": {
-                    "kind": {
-                        "type": "string",
-                        "enum": ["wall", "stairs", "stair_flights", "roof"],
-                        "description": "Architectural element to construct."
-                    },
-                    "nodes": {
-                        "type": "array",
-                        "minItems": 2,
-                        "maxItems": 16,
-                        "items": {
-                            "type": "array",
-                            "items": { "type": "number" },
-                            "minItems": 2,
-                            "maxItems": 2
-                        },
-                        "description": "Ordered 2D [x, y] wall centerline nodes for kind='wall'."
-                    },
-                    "segments": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 24,
-                        "items": {
-                            "type": "array",
-                            "items": { "type": "integer", "minimum": 0 },
-                            "minItems": 2,
-                            "maxItems": 2
-                        },
-                        "description": "Optional [a, b] node index pairs for kind='wall'; auto-connects sequentially when omitted."
-                    },
-                    "closed": {
-                        "type": "boolean",
-                        "default": false,
-                        "description": "Close the sequential wall loop (n-1 -> 0) when 'segments' is omitted."
-                    },
-                    "thickness": {
-                        "type": "number",
-                        "exclusiveMinimum": 0.0,
-                        "description": "Wall thickness (default 0.3) or roof slab thickness (default 0.25)."
-                    },
-                    "base_elevation": {
-                        "type": "number",
-                        "default": 0.0,
-                        "description": "Wall bottom Z elevation for kind='wall'."
-                    },
-                    "top_elevation": {
-                        "type": "number",
-                        "description": "Wall top Z elevation for kind='wall' (defaults to base_elevation + height)."
-                    },
-                    "height": {
-                        "type": "number",
-                        "exclusiveMinimum": 0.0,
-                        "description": "Wall height (default 3.0) or stair rise (default 2.5) when top/end_elevation is omitted."
-                    },
-                    "openings": {
-                        "type": "array",
-                        "maxItems": 16,
-                        "description": "Optional rectangular door/window openings for kind='wall'.",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "segment": { "type": "integer", "minimum": 0, "default": 0 },
-                                "position_fraction": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
-                                "position_distance": { "type": "number" },
-                                "width": { "type": "number", "exclusiveMinimum": 0.0 },
-                                "sill": { "type": "number", "minimum": 0.0, "default": 0.0 },
-                                "height": { "type": "number", "exclusiveMinimum": 0.0 }
-                            },
-                            "required": ["width", "height"],
-                            "additionalProperties": false
-                        }
-                    },
-                    "origin": {
-                        "type": "array",
-                        "items": { "type": "number" },
-                        "minItems": 2,
-                        "maxItems": 2,
-                        "default": [0.0, 0.0],
-                        "description": "2D [x, y] start origin for stairs or stair_flights."
-                    },
-                    "direction": {
-                        "type": "array",
-                        "items": { "type": "number" },
-                        "minItems": 2,
-                        "maxItems": 2,
-                        "default": [1.0, 0.0],
-                        "description": "2D [dx, dy] run direction for stairs or stair_flights."
-                    },
-                    "start_elevation": { "type": "number", "default": 0.0 },
-                    "end_elevation": { "type": "number", "description": "Upper landing Z elevation (defaults to start_elevation + height)." },
-                    "width": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.5 },
-                    "riser_count": { "type": "integer", "minimum": 1, "maximum": 29, "default": 8 },
-                    "flight_riser_counts": {
-                        "type": "array",
-                        "items": { "type": "integer", "minimum": 1, "maximum": 32 },
-                        "minItems": 2,
-                        "maxItems": 2,
-                        "default": [4, 4],
-                        "description": "Two-flight riser counts [n1, n2] for kind='stair_flights'."
-                    },
-                    "turn": {
-                        "type": "string",
-                        "enum": ["left_quarter", "right_quarter", "left_half", "right_half"],
-                        "default": "left_quarter",
-                        "description": "Landing turn direction for kind='stair_flights'."
-                    },
-                    "tread_depth": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.3 },
-                    "bottom_elevation": { "type": "number", "description": "Solid underside Z elevation (defaults to start_elevation - 0.5)." },
-                    "start_landing": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.8 },
-                    "end_landing": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.8 },
-                    "style": {
-                        "type": "string",
-                        "enum": ["gable", "shed", "hip"],
-                        "default": "gable",
-                        "description": "Roof profile style for kind='roof'."
-                    },
-                    "min": {
-                        "type": "array",
-                        "items": { "type": "number" },
-                        "minItems": 2,
-                        "maxItems": 2,
-                        "default": [0.0, 0.0],
-                        "description": "Footprint minimum XY corner for kind='roof'."
-                    },
-                    "size": {
-                        "type": "array",
-                        "items": { "type": "number", "exclusiveMinimum": 0.0 },
-                        "minItems": 2,
-                        "maxItems": 2,
-                        "default": [8.0, 6.0],
-                        "description": "Rectangular footprint [width, depth] for kind='roof'."
-                    },
-                    "joined_wings": {
-                        "type": "object",
-                        "description": "Optional L-shaped joined gable wings footprint for kind='roof'.",
-                        "properties": {
-                            "main_length": { "type": "number", "exclusiveMinimum": 0.0 },
-                            "main_depth": { "type": "number", "exclusiveMinimum": 0.0 },
-                            "wing_width": { "type": "number", "exclusiveMinimum": 0.0 },
-                            "wing_length": { "type": "number", "exclusiveMinimum": 0.0 }
-                        },
-                        "required": ["main_length", "main_depth", "wing_width", "wing_length"],
-                        "additionalProperties": false
-                    },
-                    "eave_height": { "type": "number", "default": 3.0 },
-                    "pitch": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.5 },
-                    "overhang": { "type": "number", "minimum": 0.0, "default": 0.4 },
-                    "material": { "type": "integer", "minimum": 0, "default": 0 },
-                    "output_prefix": { "type": "string" },
-                    "prepare_only": { "type": "boolean", "default": false },
-                    "expected_revision": { "type": "integer", "minimum": 0 },
-                    "request_id": { "type": "string" },
-                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
-                },
-                "required": ["kind"],
-                "additionalProperties": false
-            }),
+            "Build architectural solid geometry: orthogonal 'wall' paths with optional door/window openings, straight 'stairs', two-flight 'stair_flights', pitched 'roof' solids (gable, shed, hip, or L-shaped joined_wings), or gravity-sagging 'catenary_cable' (smooth_tube or chain_links).",
+            architecture_tool_schema(),
             false,
         ),
         tool_def(
             "build_foliage",
-            "Build procedural botanical geometry: planar 3-arm 'tree_fork' branch network, 'leaf' blade sheet, 'frond' with paired/alternating leaflets, 'rosette' plant cluster, or 'root_flare' buttress.",
+            "Build procedural botanical geometry: planar 3-arm 'tree_fork' branch network, 'leaf' blade sheet, 'frond' with paired/alternating leaflets, 'rosette' plant cluster, 'root_flare' buttress, or alpha-cutout 'foliage_cards' (grass_tuft, fern_cluster, leaf_sprig, bush_cluster) with embedded RGBA PNG texture and MASK material.",
             foliage_tool_schema(),
             false,
         ),
         tool_def(
             "build_terrain",
-            "Create a 'heightfield' terrain mesh (flat, rolling_hills, ridge, valley, or explicit heights) or apply exact terrain site operations ('strip', 'grade', 'corridor', or 'footprint') automatically targeting upward-facing terrain faces.",
-            json!({
-                "type": "object",
-                "properties": {
-                    "kind": {
-                        "type": "string",
-                        "enum": ["heightfield", "strip", "grade", "corridor", "footprint"],
-                        "description": "Terrain creation or site-work operation."
-                    },
-                    "target": {
-                        "type": "string",
-                        "description": "Optional face selection/output role for strip/grade/corridor/footprint; auto-selects upward-facing terrain faces (nz > 0.1) when omitted."
-                    },
-                    "size": {
-                        "type": "array",
-                        "items": { "type": "number", "exclusiveMinimum": 0.0 },
-                        "minItems": 2,
-                        "maxItems": 2,
-                        "default": [16.0, 16.0],
-                        "description": "XY terrain extents [width, depth] for kind='heightfield'."
-                    },
-                    "divisions": {
-                        "type": "array",
-                        "items": { "type": "integer", "minimum": 1, "maximum": 32 },
-                        "minItems": 2,
-                        "maxItems": 2,
-                        "default": [10, 10],
-                        "description": "XY grid cell divisions [nx, ny] (each 1..=32) for kind='heightfield'."
-                    },
-                    "heights": {
-                        "type": "array",
-                        "items": { "type": "number" },
-                        "description": "Optional explicit row-major vertex heights ((nx+1)*(ny+1)) for kind='heightfield'."
-                    },
-                    "preset": {
-                        "type": "string",
-                        "enum": ["flat", "rolling_hills", "ridge", "valley"],
-                        "default": "rolling_hills",
-                        "description": "Procedural elevation preset when 'heights' is omitted."
-                    },
-                    "amplitude": { "type": "number", "default": 1.2 },
-                    "solid": { "type": "boolean", "default": false, "description": "Extrude a closed solid base below the heightfield when 'base' is omitted." },
-                    "base": { "type": "number", "description": "Optional explicit solid base Z elevation below all heightfield vertices." },
-                    "origin": {
-                        "type": "array",
-                        "items": { "type": "number" },
-                        "minItems": 3,
-                        "maxItems": 3,
-                        "default": [0.0, 0.0, 0.0]
-                    },
-                    "path": {
-                        "type": "array",
-                        "minItems": 2,
-                        "items": {
-                            "type": "array",
-                            "items": { "type": "number" },
-                            "minItems": 2,
-                            "maxItems": 2
-                        },
-                        "description": "2D XY polyline points for kind='strip'."
-                    },
-                    "width": { "type": "number", "exclusiveMinimum": 0.0, "description": "Strip width (default 1.0) or corridor width (default 1.2)." },
-                    "thickness": { "type": "number", "exclusiveMinimum": 0.0, "description": "Optional solid thickness for kind='strip' or 'corridor'." },
-                    "vertical_offset": { "type": "number", "description": "Vertical Z offset (default 0.05 for strip, 0.0 for corridor/footprint)." },
-                    "miter_limit": { "type": "number", "minimum": 1.0, "default": 4.0 },
-                    "footprint": {
-                        "type": "array",
-                        "minItems": 3,
-                        "items": {
-                            "type": "array",
-                            "items": { "type": "number" },
-                            "minItems": 2,
-                            "maxItems": 2
-                        },
-                        "description": "CCW 2D polygon vertices for kind='grade' (convex, 3..=16) or kind='footprint' (3..=32)."
-                    },
-                    "transition": {
-                        "type": "array",
-                        "minItems": 3,
-                        "items": {
-                            "type": "array",
-                            "items": { "type": "number" },
-                            "minItems": 2,
-                            "maxItems": 2
-                        },
-                        "description": "Optional outer transition CCW polygon for kind='grade'; auto-scaled around centroid when omitted."
-                    },
-                    "transition_margin": {
-                        "type": "number",
-                        "exclusiveMinimum": 0.0,
-                        "default": 1.5,
-                        "description": "Outward margin used to auto-scale 'footprint' around its centroid when 'transition' is omitted."
-                    },
-                    "elevation": { "type": "number", "description": "Constant target elevation z0 for kind='grade' (shorthand for plane=[z0, 0, 0])." },
-                    "plane": {
-                        "type": "array",
-                        "items": { "type": "number" },
-                        "minItems": 3,
-                        "maxItems": 3,
-                        "description": "Target grading plane [z0, dx, dy] for kind='grade'."
-                    },
-                    "max_displacement": { "type": "number", "exclusiveMinimum": 0.0, "default": 10.0 },
-                    "points": {
-                        "type": "array",
-                        "minItems": 2,
-                        "maxItems": 16,
-                        "items": {
-                            "type": "array",
-                            "items": { "type": "number" },
-                            "minItems": 2,
-                            "maxItems": 2
-                        },
-                        "description": "2D XY centerline points for kind='corridor'."
-                    },
-                    "elevations": {
-                        "type": "array",
-                        "minItems": 2,
-                        "maxItems": 16,
-                        "items": { "type": "number" },
-                        "description": "Absolute centerline Z elevations matching 'points' for kind='corridor'."
-                    },
-                    "turn_radius": { "type": "number", "exclusiveMinimum": 0.0, "description": "Optional rounded turn radius (> width/2) for non-collinear interior corridor bends." },
-                    "turn_segments": { "type": "integer", "minimum": 1, "maximum": 16, "default": 4 },
-                    "top_elevation": { "type": "number", "description": "Constant top Z elevation for kind='footprint' (shorthand for top_plane=[z0, 0, 0])." },
-                    "top_plane": {
-                        "type": "array",
-                        "items": { "type": "number" },
-                        "minItems": 3,
-                        "maxItems": 3,
-                        "description": "Top plane [z0, dx, dy] for kind='footprint'."
-                    },
-                    "material": { "type": "integer", "minimum": 0, "default": 0 },
-                    "output_prefix": { "type": "string" },
-                    "prepare_only": { "type": "boolean", "default": false },
-                    "expected_revision": { "type": "integer", "minimum": 0 },
-                    "request_id": { "type": "string" },
-                    "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
-                },
-                "required": ["kind"],
-                "additionalProperties": false
-            }),
+            "Create a 'heightfield' terrain mesh (flat, rolling_hills, ridge, valley, or explicit heights) or apply terrain site operations ('strip', 'grade', 'corridor', 'footprint', or 'carve_path' for road/river/plateau carving with optional vertex color painting).",
+            terrain_tool_schema(),
             false,
         ),
     ]
+}
+
+fn architecture_tool_schema() -> Value {
+    let mut props = Map::new();
+    let part_a = json!({
+        "kind": {
+            "type": "string",
+            "enum": ["wall", "stairs", "stair_flights", "roof", "catenary_cable"],
+            "description": "Architectural element to construct."
+        },
+        "nodes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 16,
+            "items": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 2,
+                "maxItems": 2
+            },
+            "description": "Ordered 2D [x, y] wall centerline nodes for kind='wall'."
+        },
+        "segments": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 24,
+            "items": {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 0 },
+                "minItems": 2,
+                "maxItems": 2
+            },
+            "description": "Optional [a, b] node index pairs for kind='wall'; auto-connects sequentially when omitted."
+        },
+        "closed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Close the sequential wall loop (n-1 -> 0) when 'segments' is omitted."
+        },
+        "thickness": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "description": "Wall thickness (default 0.3) or roof slab thickness (default 0.25)."
+        },
+        "base_elevation": {
+            "type": "number",
+            "default": 0.0,
+            "description": "Wall bottom Z elevation for kind='wall'."
+        },
+        "top_elevation": {
+            "type": "number",
+            "description": "Wall top Z elevation for kind='wall' (defaults to base_elevation + height)."
+        },
+        "height": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "description": "Wall height (default 3.0) or stair rise (default 2.5) when top/end_elevation is omitted."
+        },
+        "openings": {
+            "type": "array",
+            "maxItems": 16,
+            "description": "Optional rectangular door/window openings for kind='wall'.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "segment": { "type": "integer", "minimum": 0, "default": 0 },
+                    "position_fraction": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                    "position_distance": { "type": "number" },
+                    "width": { "type": "number", "exclusiveMinimum": 0.0 },
+                    "sill": { "type": "number", "minimum": 0.0, "default": 0.0 },
+                    "height": { "type": "number", "exclusiveMinimum": 0.0 }
+                },
+                "required": ["width", "height"],
+                "additionalProperties": false
+            }
+        },
+        "origin": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2,
+            "default": [0.0, 0.0],
+            "description": "2D [x, y] start origin for stairs or stair_flights."
+        },
+        "direction": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2,
+            "default": [1.0, 0.0],
+            "description": "2D [dx, dy] run direction for stairs or stair_flights."
+        },
+        "start_elevation": { "type": "number", "default": 0.0 },
+        "end_elevation": { "type": "number", "description": "Upper landing Z elevation (defaults to start_elevation + height)." },
+        "width": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.5 },
+        "riser_count": { "type": "integer", "minimum": 1, "maximum": 29, "default": 8 },
+        "flight_riser_counts": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 1, "maximum": 32 },
+            "minItems": 2,
+            "maxItems": 2,
+            "default": [4, 4],
+            "description": "Two-flight riser counts [n1, n2] for kind='stair_flights'."
+        },
+        "turn": {
+            "type": "string",
+            "enum": ["left_quarter", "right_quarter", "left_half", "right_half"],
+            "default": "left_quarter",
+            "description": "Landing turn direction for kind='stair_flights'."
+        },
+        "tread_depth": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.3 },
+        "bottom_elevation": { "type": "number", "description": "Solid underside Z elevation (defaults to start_elevation - 0.5)." },
+        "start_landing": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.8 },
+        "end_landing": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.8 }
+    });
+    let part_b = json!({
+        "style": {
+            "type": "string",
+            "enum": ["gable", "shed", "hip", "smooth_tube", "chain_links"],
+            "description": "Roof profile style for kind='roof' (gable, shed, hip; default gable) or cable style for kind='catenary_cable' (smooth_tube, chain_links; default smooth_tube)."
+        },
+        "min": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2,
+            "default": [0.0, 0.0],
+            "description": "Footprint minimum XY corner for kind='roof'."
+        },
+        "size": {
+            "type": "array",
+            "items": { "type": "number", "exclusiveMinimum": 0.0 },
+            "minItems": 2,
+            "maxItems": 2,
+            "default": [8.0, 6.0],
+            "description": "Rectangular footprint [width, depth] for kind='roof'."
+        },
+        "joined_wings": {
+            "type": "object",
+            "description": "Optional L-shaped joined gable wings footprint for kind='roof'.",
+            "properties": {
+                "main_length": { "type": "number", "exclusiveMinimum": 0.0 },
+                "main_depth": { "type": "number", "exclusiveMinimum": 0.0 },
+                "wing_width": { "type": "number", "exclusiveMinimum": 0.0 },
+                "wing_length": { "type": "number", "exclusiveMinimum": 0.0 }
+            },
+            "required": ["main_length", "main_depth", "wing_width", "wing_length"],
+            "additionalProperties": false
+        },
+        "eave_height": { "type": "number", "default": 3.0 },
+        "pitch": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.5 },
+        "overhang": { "type": "number", "minimum": 0.0, "default": 0.4 },
+        "start": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "default": [-2.0, 0.0, 2.0],
+            "description": "3D [x, y, z] start anchor for kind='catenary_cable'."
+        },
+        "end": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "default": [2.0, 0.0, 2.0],
+            "description": "3D [x, y, z] end anchor for kind='catenary_cable'."
+        },
+        "sag": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 50.0,
+            "default": 0.6,
+            "description": "Midpoint gravity sag drop along -Z for kind='catenary_cable'."
+        },
+        "radius": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 5.0,
+            "default": 0.04,
+            "description": "Tube radius or chain link thickness for kind='catenary_cable'."
+        },
+        "cable_segments": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 64,
+            "default": 16,
+            "description": "Longitudinal curve subdivisions or link count (4..=64) for kind='catenary_cable'."
+        },
+        "radial_sides": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 16,
+            "default": 8,
+            "description": "Cross-section radial sides (3..=16) for smooth_tube kind='catenary_cable'."
+        },
+        "capped": {
+            "type": "boolean",
+            "default": true,
+            "description": "Close tube ends with triangle fans for kind='catenary_cable'."
+        },
+        "replace": {
+            "type": "boolean",
+            "default": false,
+            "description": "Replace existing document mesh (true) or append alongside existing geometry (false, default) for kind='catenary_cable'."
+        },
+        "material": { "type": "integer", "minimum": 0, "default": 0 },
+        "output_prefix": { "type": "string" },
+        "prepare_only": { "type": "boolean", "default": false },
+        "expected_revision": { "type": "integer", "minimum": 0 },
+        "request_id": { "type": "string" },
+        "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+    });
+    if let Value::Object(m) = part_a {
+        props.extend(m);
+    }
+    if let Value::Object(m) = part_b {
+        props.extend(m);
+    }
+    json!({
+        "type": "object",
+        "properties": Value::Object(props),
+        "required": ["kind"],
+        "additionalProperties": false
+    })
+}
+
+fn terrain_tool_schema() -> Value {
+    let mut props = Map::new();
+    let part_a = json!({
+        "kind": {
+            "type": "string",
+            "enum": ["heightfield", "strip", "grade", "corridor", "footprint", "carve_path"],
+            "description": "Terrain creation or site-work operation."
+        },
+        "target": {
+            "type": "string",
+            "description": "Optional face selection/output role for strip/grade/corridor/footprint; auto-selects upward-facing terrain faces (nz > 0.1) when omitted."
+        },
+        "size": {
+            "type": "array",
+            "items": { "type": "number", "exclusiveMinimum": 0.0 },
+            "minItems": 2,
+            "maxItems": 2,
+            "default": [16.0, 16.0],
+            "description": "XY terrain extents [width, depth] for kind='heightfield'."
+        },
+        "divisions": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 1, "maximum": 32 },
+            "minItems": 2,
+            "maxItems": 2,
+            "default": [10, 10],
+            "description": "XY grid cell divisions [nx, ny] (each 1..=32) for kind='heightfield'."
+        },
+        "heights": {
+            "type": "array",
+            "items": { "type": "number" },
+            "description": "Optional explicit row-major vertex heights ((nx+1)*(ny+1)) for kind='heightfield'."
+        },
+        "preset": {
+            "type": "string",
+            "enum": ["flat", "rolling_hills", "ridge", "valley"],
+            "default": "rolling_hills",
+            "description": "Procedural elevation preset when 'heights' is omitted."
+        },
+        "amplitude": { "type": "number", "default": 1.2 },
+        "solid": { "type": "boolean", "default": false, "description": "Extrude a closed solid base below the heightfield when 'base' is omitted." },
+        "base": { "type": "number", "description": "Optional explicit solid base Z elevation below all heightfield vertices." },
+        "origin": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "default": [0.0, 0.0, 0.0]
+        },
+        "path": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 2,
+                "maxItems": 2
+            },
+            "description": "2D XY polyline points for kind='strip'."
+        },
+        "width": { "type": "number", "exclusiveMinimum": 0.0, "description": "Strip width (default 1.0) or corridor width (default 1.2)." },
+        "thickness": { "type": "number", "exclusiveMinimum": 0.0, "description": "Optional solid thickness for kind='strip' or 'corridor'." },
+        "vertical_offset": { "type": "number", "description": "Vertical Z offset (default 0.05 for strip, 0.0 for corridor/footprint)." },
+        "miter_limit": { "type": "number", "minimum": 1.0, "default": 4.0 },
+        "footprint": {
+            "type": "array",
+            "minItems": 3,
+            "items": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 2,
+                "maxItems": 2
+            },
+            "description": "CCW 2D polygon vertices for kind='grade' (convex, 3..=16) or kind='footprint' (3..=32)."
+        },
+        "transition": {
+            "type": "array",
+            "minItems": 3,
+            "items": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 2,
+                "maxItems": 2
+            },
+            "description": "Optional outer transition CCW polygon for kind='grade'; auto-scaled around centroid when omitted."
+        },
+        "transition_margin": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "default": 1.5,
+            "description": "Outward margin used to auto-scale 'footprint' around its centroid when 'transition' is omitted."
+        }
+    });
+    let part_b = json!({
+        "elevation": { "type": "number", "description": "Constant target elevation z0 for kind='grade' (shorthand for plane=[z0, 0, 0])." },
+        "plane": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Target grading plane [z0, dx, dy] for kind='grade'."
+        },
+        "max_displacement": { "type": "number", "exclusiveMinimum": 0.0, "default": 10.0 },
+        "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 16,
+            "items": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 2,
+                "maxItems": 2
+            },
+            "description": "2D XY centerline points for kind='corridor'."
+        },
+        "elevations": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 16,
+            "items": { "type": "number" },
+            "description": "Absolute centerline Z elevations matching 'points' for kind='corridor'."
+        },
+        "turn_radius": { "type": "number", "exclusiveMinimum": 0.0, "description": "Optional rounded turn radius (> width/2) for non-collinear interior corridor bends." },
+        "turn_segments": { "type": "integer", "minimum": 1, "maximum": 16, "default": 4 },
+        "top_elevation": { "type": "number", "description": "Constant top Z elevation for kind='footprint' (shorthand for top_plane=[z0, 0, 0])." },
+        "top_plane": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Top plane [z0, dx, dy] for kind='footprint'."
+        },
+        "carve_kind": {
+            "type": "string",
+            "enum": ["road", "river", "plateau"],
+            "default": "road",
+            "description": "Carving profile kind for kind='carve_path'."
+        },
+        "path_points": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 2,
+                "maxItems": 2
+            },
+            "description": "2D XY polyline/center points [[x, y], ...] for kind='carve_path'."
+        },
+        "path_width": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "description": "Carved path/plateau width for kind='carve_path'."
+        },
+        "bank_falloff": {
+            "type": "number",
+            "minimum": 0.0,
+            "description": "Smooth bank transition width outside path_width for kind='carve_path'."
+        },
+        "depth": {
+            "type": "number",
+            "description": "Carve depth for kind='carve_path' (e.g. river channel or road recess depth)."
+        },
+        "target_elevation": {
+            "type": "number",
+            "description": "Optional explicit target Z elevation for kind='carve_path' (e.g. road grade or plateau height)."
+        },
+        "paint_vertex_colors": {
+            "type": "boolean",
+            "default": true,
+            "description": "Paint terrain splat COLOR_0 vertex colors along the carved path for kind='carve_path'."
+        },
+        "material": { "type": "integer", "minimum": 0, "default": 0 },
+        "output_prefix": { "type": "string" },
+        "prepare_only": { "type": "boolean", "default": false },
+        "expected_revision": { "type": "integer", "minimum": 0 },
+        "request_id": { "type": "string" },
+        "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
+    });
+    if let Value::Object(m) = part_a {
+        props.extend(m);
+    }
+    if let Value::Object(m) = part_b {
+        props.extend(m);
+    }
+    json!({
+        "type": "object",
+        "properties": Value::Object(props),
+        "required": ["kind"],
+        "additionalProperties": false
+    })
 }
 
 fn foliage_tool_schema() -> Value {
@@ -353,7 +478,7 @@ fn foliage_tool_schema() -> Value {
     let part_a = json!({
         "kind": {
             "type": "string",
-            "enum": ["tree_fork", "leaf", "frond", "rosette", "root_flare"],
+            "enum": ["tree_fork", "leaf", "frond", "rosette", "root_flare", "foliage_cards"],
             "description": "Botanical structure to construct."
         },
         "origin": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.0, 0.0, 0.0] },
@@ -417,10 +542,65 @@ fn foliage_tool_schema() -> Value {
         "request_id": { "type": "string" },
         "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
     });
+    let part_c = json!({
+        "card_kind": {
+            "type": "string",
+            "enum": ["grass_tuft", "fern_cluster", "leaf_sprig", "bush_cluster"],
+            "default": "grass_tuft",
+            "description": "Alpha-cutout botanical silhouette preset for kind='foliage_cards'."
+        },
+        "card_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "default": 4,
+            "description": "Number of radially fanned curved cards (1..=12) for kind='foliage_cards'."
+        },
+        "card_width": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "default": 0.6,
+            "description": "Radial width of each card for kind='foliage_cards'."
+        },
+        "card_height": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "default": 0.7,
+            "description": "Height of each card for kind='foliage_cards'."
+        },
+        "texture_resolution": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 512,
+            "default": 128,
+            "description": "Square RGBA PNG alpha-mask resolution in pixels (64..=512) for kind='foliage_cards'."
+        },
+        "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 1,
+            "description": "Deterministic procedural variation seed for kind='foliage_cards'."
+        },
+        "base_color": {
+            "type": "array",
+            "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Optional linear [r, g, b] tint override in 0..=1 for kind='foliage_cards'."
+        },
+        "replace": {
+            "type": "boolean",
+            "default": true,
+            "description": "Replace existing document mesh (true, default) or append (false) for kind='foliage_cards'."
+        }
+    });
     if let Value::Object(m) = part_a {
         props.extend(m);
     }
     if let Value::Object(m) = part_b {
+        props.extend(m);
+    }
+    if let Value::Object(m) = part_c {
         props.extend(m);
     }
     json!({
@@ -706,9 +886,84 @@ fn compile_build_architecture(args: &Map<String, Value>) -> Result<CompiledVerb>
                 },
             }
         }
+        "catenary_cable" => {
+            let defaults = CatenaryCableOptions::default();
+            let start = match optional_vec3_f64(args, "start")? {
+                Some(v) => to_f32_vec3(v, "catenary_cable start")?,
+                None => defaults.start,
+            };
+            let end = match optional_vec3_f64(args, "end")? {
+                Some(v) => to_f32_vec3(v, "catenary_cable end")?,
+                None => defaults.end,
+            };
+            let sag = match optional_f64(args, "sag")? {
+                Some(v) => {
+                    let f = v as f32;
+                    if !f.is_finite() {
+                        return Err("catenary_cable 'sag' exceeds finite f32 range".into());
+                    }
+                    f
+                }
+                None => defaults.sag,
+            };
+            let radius = match optional_f64(args, "radius")? {
+                Some(v) => {
+                    let f = v as f32;
+                    if !f.is_finite() {
+                        return Err("catenary_cable 'radius' exceeds finite f32 range".into());
+                    }
+                    f
+                }
+                None => defaults.radius,
+            };
+            let segments = optional_u32(args, "cable_segments")?.unwrap_or(defaults.segments);
+            let radial_sides = optional_u32(args, "radial_sides")?.unwrap_or(defaults.radial_sides);
+            let style_str = optional_str(args, "style")?.unwrap_or("smooth_tube");
+            let style = match style_str {
+                "smooth_tube" => CableStyle::SmoothTube,
+                "chain_links" => CableStyle::ChainLinks,
+                other => {
+                    return Err(format!(
+                        "invalid catenary_cable style {other:?}; expected smooth_tube or chain_links"
+                    )
+                    .into());
+                }
+            };
+            let capped = optional_bool(args, "capped", defaults.capped)?;
+            let replace = optional_bool(args, "replace", false)?;
+
+            let opts = CatenaryCableOptions {
+                start,
+                end,
+                sag,
+                radius,
+                segments,
+                radial_sides,
+                style,
+                capped,
+            };
+            let mut cable_mesh = build_catenary_cable(&opts)?;
+            if material != 0 {
+                for face in cable_mesh.faces.values_mut() {
+                    face.material = material;
+                }
+            }
+
+            extra.insert("style".into(), json!(style_str));
+            extra.insert("cable_segments".into(), json!(segments));
+            extra.insert("radial_sides".into(), json!(radial_sides));
+            extra.insert("sag".into(), json!(sag));
+            extra.insert("radius".into(), json!(radius));
+            extra.insert("capped".into(), json!(capped));
+            extra.insert("replace".into(), json!(replace));
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(cable_mesh),
+                replace,
+            })
+        }
         other => {
             return Err(format!(
-                "invalid build_architecture kind {other:?}; expected wall, stairs, stair_flights, or roof"
+                "invalid build_architecture kind {other:?}; expected wall, stairs, stair_flights, roof, or catenary_cable"
             )
             .into());
         }
@@ -1138,9 +1393,22 @@ fn compile_build_foliage(args: &Map<String, Value>) -> Result<CompiledVerb> {
                 },
             }
         }
+        "foliage_cards" => {
+            let (opts, card_kind_str, replace) = parse_foliage_card_options(args)?;
+            let asset = build_foliage_cards_with_origin(&opts, origin, material)?;
+            extra.insert("card_kind".into(), json!(card_kind_str));
+            extra.insert("card_count".into(), json!(asset.card_count));
+            extra.insert("alpha_coverage".into(), json!(asset.alpha_coverage));
+            extra.insert("texture_resolution".into(), json!(opts.texture_resolution));
+            extra.insert("replace".into(), json!(replace));
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(asset.mesh),
+                replace,
+            })
+        }
         other => {
             return Err(format!(
-                "invalid build_foliage kind {other:?}; expected tree_fork, leaf, frond, rosette, or root_flare"
+                "invalid build_foliage kind {other:?}; expected tree_fork, leaf, frond, rosette, root_flare, or foliage_cards"
             )
             .into());
         }
@@ -1536,9 +1804,103 @@ fn compile_build_terrain(content: &Content, args: &Map<String, Value>) -> Result
                 },
             }
         }
+        "carve_path" => {
+            if content.mesh.faces.is_empty() || content.mesh.vertices.is_empty() {
+                return Err(
+                    "build_terrain(kind='carve_path') requires an existing terrain mesh; create one first with build_terrain(kind='heightfield')"
+                        .into(),
+                );
+            }
+            let carve_kind_str = optional_str(args, "carve_kind")?.unwrap_or("road");
+            let carve_kind = match carve_kind_str {
+                "road" => CarveKind::Road,
+                "river" => CarveKind::River,
+                "plateau" => CarveKind::Plateau,
+                other => {
+                    return Err(format!(
+                        "invalid carve_path carve_kind {other:?}; expected road, river, or plateau"
+                    )
+                    .into());
+                }
+            };
+            let raw_points = parse_points_2d(args, "path_points", 1)?;
+            let mut points = Vec::with_capacity(raw_points.len());
+            for (idx, p) in raw_points.into_iter().enumerate() {
+                let pf = [p[0] as f32, p[1] as f32];
+                if !pf[0].is_finite() || !pf[1].is_finite() {
+                    return Err(
+                        format!("carve_path path_points[{idx}] exceeds finite f32 range").into(),
+                    );
+                }
+                points.push(pf);
+            }
+            let mut opts = CarvePathOptions {
+                kind: carve_kind,
+                points,
+                ..CarvePathOptions::default()
+            };
+            if let Some(w) = optional_f64(args, "path_width")? {
+                let wf = w as f32;
+                if !wf.is_finite() || wf <= 0.0 {
+                    return Err(
+                        "build_terrain(kind='carve_path') 'path_width' must be finite and positive"
+                            .into(),
+                    );
+                }
+                opts.width = wf;
+            }
+            if let Some(b) = optional_f64(args, "bank_falloff")? {
+                let bf = b as f32;
+                if !bf.is_finite() || bf < 0.0 {
+                    return Err(
+                        "build_terrain(kind='carve_path') 'bank_falloff' must be finite and >= 0"
+                            .into(),
+                    );
+                }
+                opts.bank_falloff = bf;
+            }
+            if let Some(d) = optional_f64(args, "depth")? {
+                let df = d as f32;
+                if !df.is_finite() {
+                    return Err(
+                        "build_terrain(kind='carve_path') 'depth' exceeds finite f32 range".into(),
+                    );
+                }
+                opts.depth = df;
+            }
+            if let Some(z) = optional_f64(args, "target_elevation")? {
+                let zf = z as f32;
+                if !zf.is_finite() {
+                    return Err(
+                        "build_terrain(kind='carve_path') 'target_elevation' exceeds finite f32 range"
+                            .into(),
+                    );
+                }
+                opts.target_elevation = Some(zf);
+            }
+            opts.paint_vertex_colors =
+                optional_bool(args, "paint_vertex_colors", opts.paint_vertex_colors)?;
+
+            let report = carve_heightfield_path(&content.mesh, &opts)?;
+            extra.insert("carve_kind".into(), json!(carve_kind_str));
+            extra.insert(
+                "modified_vertices".into(),
+                json!(report.stats.modified_vertices),
+            );
+            extra.insert("min_delta_z".into(), json!(report.stats.min_delta_z));
+            extra.insert("max_delta_z".into(), json!(report.stats.max_delta_z));
+            extra.insert(
+                "painted_vertex_colors".into(),
+                json!(report.stats.painted_vertex_colors),
+            );
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(report.mesh),
+                replace: true,
+            })
+        }
         other => {
             return Err(format!(
-                "invalid build_terrain kind {other:?}; expected heightfield, strip, grade, corridor, or footprint"
+                "invalid build_terrain kind {other:?}; expected heightfield, strip, grade, corridor, footprint, or carve_path"
             )
             .into());
         }
@@ -1551,4 +1913,249 @@ fn compile_build_terrain(content: &Content, args: &Map<String, Value>) -> Result
         }],
         extra_metadata: extra,
     })
+}
+
+fn optional_rgb_f32_world(args: &Map<String, Value>, key: &str) -> Result<Option<[f32; 3]>> {
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => {
+            let arr: [f64; 3] = serde_json::from_value(v.clone())
+                .map_err(|e| format!("field {key:?} must be a [r, g, b] array in 0..=1: {e}"))?;
+            if arr
+                .iter()
+                .any(|x| !x.is_finite() || !(0.0..=1.0).contains(x))
+            {
+                return Err(format!(
+                    "field {key:?} components must be finite numbers in 0.0..=1.0"
+                )
+                .into());
+            }
+            Ok(Some([arr[0] as f32, arr[1] as f32, arr[2] as f32]))
+        }
+    }
+}
+
+fn parse_foliage_card_options(
+    args: &Map<String, Value>,
+) -> Result<(FoliageCardOptions, &'static str, bool)> {
+    let defaults = FoliageCardOptions::default();
+    let card_kind_str = optional_str(args, "card_kind")?.unwrap_or("grass_tuft");
+    let (card_kind, canonical_kind) = match card_kind_str {
+        "grass_tuft" => (FoliageCardKind::GrassTuft, "grass_tuft"),
+        "fern_cluster" => (FoliageCardKind::FernCluster, "fern_cluster"),
+        "leaf_sprig" => (FoliageCardKind::LeafSprig, "leaf_sprig"),
+        "bush_cluster" => (FoliageCardKind::BushCluster, "bush_cluster"),
+        other => {
+            return Err(format!(
+                "invalid foliage_cards card_kind {other:?}; expected grass_tuft, fern_cluster, leaf_sprig, or bush_cluster"
+            )
+            .into());
+        }
+    };
+    let card_count = optional_u32(args, "card_count")?.unwrap_or(defaults.card_count);
+    let width = match optional_f64(args, "card_width")? {
+        Some(v) => {
+            let f = v as f32;
+            if !f.is_finite() || f <= 0.0 {
+                return Err(
+                    "build_foliage(kind='foliage_cards') 'card_width' must be finite and positive"
+                        .into(),
+                );
+            }
+            f
+        }
+        None => defaults.width,
+    };
+    let height = match optional_f64(args, "card_height")? {
+        Some(v) => {
+            let f = v as f32;
+            if !f.is_finite() || f <= 0.0 {
+                return Err(
+                    "build_foliage(kind='foliage_cards') 'card_height' must be finite and positive"
+                        .into(),
+                );
+            }
+            f
+        }
+        None => defaults.height,
+    };
+    let arch = match optional_f64(args, "arch")? {
+        Some(v) => {
+            let f = v as f32;
+            if !f.is_finite() {
+                return Err(
+                    "build_foliage(kind='foliage_cards') 'arch' exceeds finite f32 range".into(),
+                );
+            }
+            f
+        }
+        None => defaults.arch,
+    };
+    let texture_resolution =
+        optional_u32(args, "texture_resolution")?.unwrap_or(defaults.texture_resolution);
+    let seed = optional_u64(args, "seed")?.unwrap_or(defaults.seed);
+    let base_color = optional_rgb_f32_world(args, "base_color")?;
+    let replace = optional_bool(args, "replace", true)?;
+
+    Ok((
+        FoliageCardOptions {
+            kind: card_kind,
+            card_count,
+            width,
+            height,
+            arch,
+            texture_resolution,
+            seed,
+            base_color,
+        },
+        canonical_kind,
+        replace,
+    ))
+}
+
+fn build_foliage_cards_with_origin(
+    opts: &FoliageCardOptions,
+    origin: [f64; 3],
+    material: u32,
+) -> Result<FoliageCardAsset> {
+    let mut asset = build_foliage_cards(opts)?;
+    if origin != [0.0, 0.0, 0.0] {
+        for pos in asset.mesh.vertices.values_mut() {
+            for k in 0..3 {
+                let shifted = (f64::from(pos[k]) + origin[k]) as f32;
+                if !shifted.is_finite() {
+                    return Err(
+                        "build_foliage(kind='foliage_cards') shifted vertex exceeds finite f32"
+                            .into(),
+                    );
+                }
+                pos[k] = shifted;
+            }
+        }
+    }
+    if material != 0 {
+        for face in asset.mesh.faces.values_mut() {
+            face.material = material;
+        }
+    }
+    Ok(asset)
+}
+
+fn prune_unused_world_textures(session: &mut Session) {
+    let used_slots: BTreeSet<u32> = session
+        .document
+        .mesh()
+        .faces
+        .values()
+        .map(|face| face.material)
+        .collect();
+    let referenced_uris: BTreeSet<String> = session
+        .materials
+        .iter()
+        .filter(|(slot, _)| used_slots.contains(slot))
+        .flat_map(|(_, mat)| {
+            [
+                &mat.base_color_texture,
+                &mat.metallic_roughness_texture,
+                &mat.normal_texture,
+                &mat.occlusion_texture,
+            ]
+        })
+        .flatten()
+        .map(|tex| tex.uri.clone())
+        .collect();
+    session
+        .embedded_textures
+        .retain(|uri, _| referenced_uris.contains(uri));
+}
+
+pub(super) fn call_build_foliage(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    let is_cards = optional_str(args, "kind")? == Some("foliage_cards");
+    let prepare_only = optional_bool(args, "prepare_only", false)?;
+    if !is_cards || prepare_only {
+        return execute_compiled_verb(session, "build_foliage", args);
+    }
+
+    require_ordinary_mode(session, "build_foliage")?;
+    let detail = match optional_str(args, "detail")? {
+        None | Some("compact") => ResponseDetail::Compact,
+        Some("full") => ResponseDetail::Full,
+        Some(other) => {
+            return Err(
+                format!("invalid detail {other:?}; expected \"compact\" or \"full\"").into(),
+            );
+        }
+    };
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    session.guard(expected_revision)?;
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("build_foliage"));
+    let origin = optional_vec3_f64(args, "origin")?.unwrap_or([0.0, 0.0, 0.0]);
+    let material = optional_u32(args, "material")?.unwrap_or(0);
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+
+    let (opts, card_kind_str, replace) = parse_foliage_card_options(args)?;
+    let asset = build_foliage_cards_with_origin(&opts, origin, material)?;
+    let card_count = asset.card_count;
+    let alpha_coverage = asset.alpha_coverage;
+    let mat = asset.material;
+    let embedded_textures = asset.embedded_textures;
+    let texture_uris: Vec<String> = embedded_textures.keys().cloned().collect();
+
+    let mut res = session
+        .execute(Request::Apply {
+            detail,
+            request_id,
+            expected_revision,
+            commands: vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(asset.mesh),
+                    replace,
+                }),
+                output_prefix,
+            }],
+        })
+        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+    if replace {
+        session.reset_game_asset_state();
+    } else {
+        session.lods.clear();
+        session.colliders.clear();
+    }
+    let mat_name = mat
+        .name
+        .clone()
+        .unwrap_or_else(|| format!("foliage_{card_kind_str}"));
+    session.materials.insert(material, mat);
+    session.material_names.insert(mat_name.clone(), material);
+    for (uri, bytes) in embedded_textures {
+        session.embedded_textures.insert(uri, bytes);
+    }
+    prune_unused_world_textures(session);
+
+    if let Some(obj) = res.as_object_mut() {
+        obj.entry("kind").or_insert_with(|| json!("foliage_cards"));
+        obj.entry("card_kind")
+            .or_insert_with(|| json!(card_kind_str));
+        obj.entry("card_count").or_insert_with(|| json!(card_count));
+        obj.entry("alpha_coverage")
+            .or_insert_with(|| json!(alpha_coverage));
+        obj.entry("texture_resolution")
+            .or_insert_with(|| json!(opts.texture_resolution));
+        obj.entry("material_slot")
+            .or_insert_with(|| json!(material));
+        obj.entry("material_name")
+            .or_insert_with(|| json!(mat_name));
+        obj.entry("embedded_textures")
+            .or_insert_with(|| json!(texture_uris));
+        obj.entry("replace").or_insert_with(|| json!(replace));
+    }
+
+    Ok(ToolSuccess::Json(res))
 }
