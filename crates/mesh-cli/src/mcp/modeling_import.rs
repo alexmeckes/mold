@@ -1,8 +1,10 @@
-//! Phase 15 flat mesh import & repair MCP verbs (`import_mesh`, `repair_mesh`).
+//! Flat mesh import, repair, and isotropic remeshing MCP verbs (`import_mesh`, `repair_mesh`, `remesh_mesh`).
 use super::*;
 use mesh_model::{
+    character_skin,
     game::GameOperation,
     import::{ImportOptions, RepairOptions, import_bytes, repair_mesh},
+    remesh::{IsotropicRemeshOptions, isotropic_remesh},
 };
 use std::{borrow::Cow, path::Path};
 
@@ -12,16 +14,24 @@ const DEFAULT_MAX_HOLE_EDGES: u32 = 64;
 const MIN_HOLE_EDGES: u32 = 3;
 const MAX_HOLE_EDGES: u32 = 512;
 const ROLE_LIST_LIMIT: usize = 64;
+const DEFAULT_REMESH_ITERATIONS: u32 = 5;
+const MIN_REMESH_ITERATIONS: u32 = 1;
+const MAX_REMESH_ITERATIONS: u32 = 20;
+const DEFAULT_REMESH_FEATURE_ANGLE_DEG: f64 = 35.0;
+const DEFAULT_REMESH_RELAXATION: f64 = 0.5;
+const DEFAULT_REMESH_MAX_TRIANGLES: u64 = 20_000;
+const MIN_REMESH_MAX_TRIANGLES: u64 = 4;
+const MAX_REMESH_MAX_TRIANGLES: u64 = 50_000;
 
 pub(super) fn is_import_tool(name: &str) -> bool {
-    matches!(name, "import_mesh" | "repair_mesh")
+    matches!(name, "import_mesh" | "repair_mesh" | "remesh_mesh")
 }
 
 pub(super) fn definitions() -> Vec<Value> {
     vec![
         tool_def(
             "import_mesh",
-            "Import an external .obj, .stl (binary or ASCII), .3mf, or .glb mesh from disk (path) or inline UTF-8 text (for OBJ / ASCII STL), with optional deterministic welding, winding orientation, hole filling, scaling, and origin centering. Imports glTF/3MF PBR materials into the session and commits through the document transaction log (full undo/redo + live viewport sync).",
+            "Import an external .obj, .stl (binary or ASCII), .3mf, or .glb mesh from disk (path) or inline UTF-8 text (for OBJ / ASCII STL), with optional deterministic welding, winding orientation, hole filling, scaling, and origin centering. For .glb files, losslessly roundtrips PBR materials, embedded PNG textures, skeletal skins (bones + weights), morph targets, and animation clips into the session and commits through the document transaction log (full undo/redo + live viewport sync).",
             json!({
                 "type": "object",
                 "properties": {
@@ -145,6 +155,62 @@ pub(super) fn definitions() -> Vec<Value> {
                         "type": "string",
                         "default": "repaired",
                         "description": "Prefix for the repaired output role (default 'repaired')."
+                    },
+                    "expected_revision": { "type": "integer", "minimum": 0 },
+                    "request_id": { "type": "string" }
+                },
+                "additionalProperties": false
+            }),
+            false,
+        ),
+        tool_def(
+            "remesh_mesh",
+            "Deterministically re-triangulate the active mesh into near-equilateral triangles with uniform target_edge_length (Botsch-Kobbelt split/collapse/flip/tangential-smoothing + surface projection) while preserving sharp feature creases (feature_angle_deg) and material slots. Commits atomically through the document transaction log with full undo/redo support.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "target_edge_length": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional target edge length (> 0). Defaults to automatic bbox_diag / 24."
+                    },
+                    "iterations": {
+                        "type": "integer",
+                        "minimum": MIN_REMESH_ITERATIONS,
+                        "maximum": MAX_REMESH_ITERATIONS,
+                        "default": DEFAULT_REMESH_ITERATIONS,
+                        "description": "Number of split/collapse/flip/relaxation passes (1..=20, default 5)."
+                    },
+                    "feature_angle_deg": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 180.0,
+                        "default": DEFAULT_REMESH_FEATURE_ANGLE_DEG,
+                        "description": "Dihedral angle threshold in degrees above which edges are locked as sharp features (0..=180, default 35.0)."
+                    },
+                    "relaxation": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "default": DEFAULT_REMESH_RELAXATION,
+                        "description": "Tangential smoothing blend factor per iteration (0..=1, default 0.5)."
+                    },
+                    "project_to_surface": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Re-project relaxed vertices back onto the original input surface (default true)."
+                    },
+                    "max_triangles": {
+                        "type": "integer",
+                        "minimum": MIN_REMESH_MAX_TRIANGLES,
+                        "maximum": MAX_REMESH_MAX_TRIANGLES,
+                        "default": DEFAULT_REMESH_MAX_TRIANGLES,
+                        "description": "Hard upper cap on output triangle count (4..=50000, default 20000)."
+                    },
+                    "output_prefix": {
+                        "type": "string",
+                        "default": "remeshed",
+                        "description": "Prefix for the remeshed output role (default 'remeshed')."
                     },
                     "expected_revision": { "type": "integer", "minimum": 0 },
                     "request_id": { "type": "string" }
@@ -339,6 +405,8 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
 
     let mut report = import_bytes(&bytes, format_hint, &options)?;
     let imported_materials = report.materials.len();
+    let imported_textures = report.embedded_textures;
+    let imported_skin = report.skin;
 
     let mut slot_remap: BTreeMap<u32, u32> = BTreeMap::new();
     if !replace && !report.materials.is_empty() {
@@ -392,10 +460,27 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
     })?;
 
     let after_rev = session.document.revision();
+    let mut embedded_textures_imported = 0usize;
+    let mut skin_imported = false;
+    let mut skin_bones = 0usize;
+    let mut skin_morph_targets = 0usize;
+    let mut skin_clips = 0usize;
     if replace {
         session.reset_game_asset_state();
         session.materials = report.materials;
         session.material_names = report.material_names;
+        if !imported_textures.is_empty() {
+            embedded_textures_imported = imported_textures.len();
+            session.embedded_textures = imported_textures;
+        }
+        if let Some(skin) = imported_skin {
+            let rebound = character_skin::rebind(session.document.mesh(), after_rev, &skin)?;
+            skin_bones = rebound.bones.len();
+            skin_morph_targets = rebound.morph_targets.len();
+            skin_clips = rebound.clips.len();
+            skin_imported = true;
+            session.character_skin = Some(rebound);
+        }
     } else {
         if after_rev != before_rev {
             session.lods.clear();
@@ -443,6 +528,11 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         "source_vertices": report.source_vertices,
         "source_faces": report.source_faces,
         "imported_materials": imported_materials,
+        "embedded_textures_imported": embedded_textures_imported,
+        "skin_imported": skin_imported,
+        "skin_bones": skin_bones,
+        "skin_morph_targets": skin_morph_targets,
+        "skin_clips": skin_clips,
         "repair": report.stats,
         "roles": roles,
     })))
@@ -531,6 +621,130 @@ fn call_repair_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
     })))
 }
 
+fn call_remesh_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "remesh_mesh")?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    session.guard(expected_revision)?;
+
+    let active = session.document.mesh();
+    if active.faces.is_empty() || active.vertices.is_empty() {
+        return Err(
+            "remesh_mesh requires a non-empty active mesh; build or import geometry first".into(),
+        );
+    }
+
+    let target_edge_length = match optional_f64(args, "target_edge_length")? {
+        None => None,
+        Some(v) => {
+            if !v.is_finite() || v <= 0.0 {
+                return Err(
+                    format!("remesh_mesh 'target_edge_length' must be > 0 (got {v})").into(),
+                );
+            }
+            let as_f32 = v as f32;
+            if !as_f32.is_finite() || as_f32 <= 0.0 {
+                return Err(
+                    "remesh_mesh 'target_edge_length' exceeds finite positive f32 range".into(),
+                );
+            }
+            Some(as_f32)
+        }
+    };
+    let iterations = optional_u32(args, "iterations")?.unwrap_or(DEFAULT_REMESH_ITERATIONS);
+    if !(MIN_REMESH_ITERATIONS..=MAX_REMESH_ITERATIONS).contains(&iterations) {
+        return Err(format!(
+            "remesh_mesh 'iterations' must be in {MIN_REMESH_ITERATIONS}..={MAX_REMESH_ITERATIONS} (got {iterations})"
+        )
+        .into());
+    }
+    let feature_angle_f64 =
+        optional_f64(args, "feature_angle_deg")?.unwrap_or(DEFAULT_REMESH_FEATURE_ANGLE_DEG);
+    if !feature_angle_f64.is_finite() || !(0.0..=180.0).contains(&feature_angle_f64) {
+        return Err(format!(
+            "remesh_mesh 'feature_angle_deg' must be in 0..=180 (got {feature_angle_f64})"
+        )
+        .into());
+    }
+    let relaxation_f64 = optional_f64(args, "relaxation")?.unwrap_or(DEFAULT_REMESH_RELAXATION);
+    if !relaxation_f64.is_finite() || !(0.0..=1.0).contains(&relaxation_f64) {
+        return Err(
+            format!("remesh_mesh 'relaxation' must be in 0..=1 (got {relaxation_f64})").into(),
+        );
+    }
+    let project_to_surface = optional_bool(args, "project_to_surface", true)?;
+    let max_triangles_u64 =
+        optional_u64(args, "max_triangles")?.unwrap_or(DEFAULT_REMESH_MAX_TRIANGLES);
+    if !(MIN_REMESH_MAX_TRIANGLES..=MAX_REMESH_MAX_TRIANGLES).contains(&max_triangles_u64) {
+        return Err(format!(
+            "remesh_mesh 'max_triangles' must be in {MIN_REMESH_MAX_TRIANGLES}..={MAX_REMESH_MAX_TRIANGLES} (got {max_triangles_u64})"
+        )
+        .into());
+    }
+    let output_prefix = parse_output_prefix(args, "remesh_mesh", "remeshed")?;
+
+    let options = IsotropicRemeshOptions {
+        target_edge_length,
+        iterations,
+        feature_angle_deg: feature_angle_f64 as f32,
+        relaxation: relaxation_f64 as f32,
+        project_to_surface,
+        max_triangles: max_triangles_u64 as usize,
+    };
+
+    let report = isotropic_remesh(session.document.mesh(), &options)?;
+
+    let before_rev = session.document.revision();
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("remesh_mesh"));
+    let commands = vec![DocumentCommand::Operation {
+        operation: Operation::Game(GameOperation::LoadMesh {
+            mesh: Box::new(report.mesh),
+            replace: true,
+        }),
+        output_prefix: Some(output_prefix),
+    }];
+    let apply_res = session.execute(Request::Apply {
+        detail: ResponseDetail::Compact,
+        request_id,
+        expected_revision,
+        commands,
+    })?;
+
+    let after_rev = session.document.revision();
+    if after_rev != before_rev {
+        session.lods.clear();
+        session.colliders.clear();
+        session.character_skin = None;
+    }
+
+    let mesh = session.document.mesh();
+    let roles = apply_res
+        .pointer("/receipt/outputs/roles")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "document_id": session.document.id(),
+        "revision": after_rev,
+        "mesh": mesh_counts_json(mesh),
+        "bounds": mesh_bounds_json(mesh),
+        "stats": {
+            "input_triangles": report.stats.input_triangles,
+            "output_triangles": report.stats.output_triangles,
+            "splits": report.stats.splits,
+            "collapses": report.stats.collapses,
+            "flips": report.stats.flips,
+            "target_edge_length": report.stats.target_edge_length,
+            "mean_edge_length": report.stats.mean_edge_length,
+            "min_angle_deg": report.stats.min_angle_deg,
+        },
+        "output_roles": roles,
+    })))
+}
+
 pub(super) fn call_import_tool(
     session: &mut Session,
     name: &str,
@@ -539,6 +753,7 @@ pub(super) fn call_import_tool(
     match name {
         "import_mesh" => call_import_mesh(session, args),
         "repair_mesh" => call_repair_mesh(session, args),
+        "remesh_mesh" => call_remesh_mesh(session, args),
         other => Err(format!("unknown import modeling tool {other:?}").into()),
     }
 }

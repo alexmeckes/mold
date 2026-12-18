@@ -105,6 +105,9 @@ pub use mesh_model::{
     import::{ImportOptions, ImportReport, RepairOptions, RepairReport, RepairStats},
     leaf_blade::{self, LeafBladeParams, LeafStation, LeafTip},
     plant_rosette::{self, PlantRosetteParams, RosetteBlade},
+    remesh::{
+        IsotropicRemeshOptions, IsotropicRemeshReport, IsotropicRemeshStats, isotropic_remesh,
+    },
     root_flare::{self, RootFlareLobe, RootFlareParams},
     scene::{
         ExclusionZone, ScatterOptions, SceneAsset, SceneGlbSummary, SceneGraph, SceneInstance,
@@ -134,8 +137,9 @@ pub mod prelude {
         ClearancePairReport, ClearanceReport, Clip, ColliderMesh, CutSide, Deformation, EdgeId,
         EmbeddedTextures, EngineAsset, EngineBone, EngineInstance, EngineMesh, EngineMorphTarget,
         EngineScene, ExclusionZone, FaceId, FrondParams, HighToLowBakeOptions, ImportOptions,
-        ImportReport, LeafBladeParams, LeafStation, LeafTip, LeafletArrangement, LodMethod,
-        Material, MaterialPreset, MaterialSynthOptions, Model, MoldError, MorphDelta, MorphPreset,
+        ImportReport, IsotropicRemeshOptions, IsotropicRemeshReport, IsotropicRemeshStats,
+        LeafBladeParams, LeafStation, LeafTip, LeafletArrangement, LodMethod, Material,
+        MaterialPreset, MaterialSynthOptions, Model, MoldError, MorphDelta, MorphPreset,
         MorphTarget, NamedHole, PbrMaterial, PlantRosetteParams, PolyMesh, Pose, PoseReport,
         ProfileShape, RepairOptions, RepairReport, RepairStats, Result, RigPreset, RoofFootprint,
         RoofStyle, RootFlareLobe, RootFlareParams, RosetteBlade, ScatterOptions, Scene, SceneAsset,
@@ -146,6 +150,6 @@ pub mod prelude {
         TerrainNetworkNode, TerrainNetworkParams, TerrainRoundedTurn, TerrainSectionKnot,
         TerrainStripParams, TextureReference, ThreeMfSummary, ThreeMfUnit, TopCoatKind, VertexId,
         WallOpening, WallOpeningPosition, WallPathParams, frame_from_translation_euler_deg,
-        preset_bones, skin_matrices_for_pose,
+        isotropic_remesh, preset_bones, skin_matrices_for_pose,
     };
 }

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""23-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""24-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), procedural PBR material texture synthesis
 (albedo/metallic-roughness/normal/AO embedded in GLB), world-building
 (architecture/foliage/terrain), parallel variant trade-study, multi-part assembly & clearance
-auditing, binary/ASCII STL & 3MF export, OBJ/STL/3MF/GLB mesh import & watertight repair, automatic
+auditing, binary/ASCII STL & 3MF export, OBJ/STL/3MF/GLB mesh import & watertight repair,
+isotropic surface remeshing, lossless GLB skin/morph/animation/texture roundtrip, automatic
 rigging/skinning/animation & skinned GLB export, instanced multi-asset biome scene composition &
 Poisson-disk scatter with deduplicated GLB export, f64 precision bridge, high-density spatial
 query, and deduplicated binary checkpoint workflows through ``geometry_kernel.McpClient``.
@@ -2233,6 +2234,187 @@ def bench_procedural_pbr_material_synthesis_glb(sess: BenchSession) -> tuple[str
     }
 
 
+def bench_remesh_and_glb_skin_texture_roundtrip(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """24. Stretched boolean-cut part -> remesh_mesh + textured GLB & rigged/morphed/animated GLB roundtrip."""
+    sess.call(
+        "build_primitive",
+        {
+            "kind": "box",
+            "size": [4.0, 1.2, 0.6],
+            "output_prefix": "plate",
+        },
+    )
+    sess.call(
+        "boolean_op",
+        {
+            "operation": "difference",
+            "tool": {
+                "kind": "cylinder",
+                "radius": 0.3,
+                "height": 1.2,
+                "segments": 16,
+                "center": [0.0, 0.0, 0.0],
+            },
+            "output_prefix": "drilled",
+        },
+    )
+    remeshed = sess.call(
+        "remesh_mesh",
+        {
+            "target_edge_length": 0.35,
+            "iterations": 4,
+            "feature_angle_deg": 35.0,
+        },
+    )["data"]
+    assert remeshed.get("status") == "ok", f"remesh_mesh failed: {remeshed}"
+    stats = remeshed.get("stats") or {}
+    out_tris = int(stats.get("output_triangles", 0))
+    min_angle = float(stats.get("min_angle_deg", 0.0))
+    assert out_tris > 80, f"expected remeshed output_triangles > 80, got {out_tris}: {remeshed}"
+    assert min_angle > 10.0, f"expected remeshed min_angle_deg > 10.0, got {min_angle}: {remeshed}"
+
+    inter = sess.call("measure_geometry", {"mode": "intersections"})["data"]
+    assert len(inter.get("intersections") or []) == 0, (
+        f"expected 0 self-intersections after remesh_mesh: {inter}"
+    )
+
+    synth = sess.call(
+        "synthesize_material",
+        {
+            "preset": "painted_metal",
+            "material_name": "remeshed_plate",
+            "resolution": 64,
+            "auto_unwrap": True,
+            "embed_in_session": True,
+        },
+    )["data"]
+    assert synth.get("status") == "ok", f"synthesize_material failed: {synth}"
+
+    tex_glb = sess.work_dir / "remeshed_textured.glb"
+    exp_tex = sess.call(
+        "export_mesh",
+        {
+            "action": "export_glb",
+            "path": str(tex_glb),
+            "asset_name": "remeshed_plate",
+        },
+    )["data"]
+    assert int(exp_tex.get("embedded_textures", 0)) == 4, (
+        f"expected 4 embedded textures on GLB export: {exp_tex}"
+    )
+
+    sess.call("undo_redo", {"action": "reset"})
+    imp_tex = sess.call("import_mesh", {"path": str(tex_glb)})["data"]
+    assert imp_tex.get("status") == "ok", f"import_mesh(textured) failed: {imp_tex}"
+    tex_imported = int(imp_tex.get("embedded_textures_imported", 0))
+    assert tex_imported == 4, f"expected embedded_textures_imported == 4: {imp_tex}"
+
+    # Part 2: Rigged + morphed + animated character GLB lossless roundtrip -> re-export skinned GLB.
+    sess.call("undo_redo", {"action": "reset"})
+    sess.call(
+        "build_primitive",
+        {
+            "kind": "box",
+            "size": [1.0, 1.0, 3.0],
+            "output_prefix": "char",
+        },
+    )
+    sess.call("subdivide_or_smooth", {"levels": 2})
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "auto_rig",
+            "preset": "spine_chain",
+            "chain_bones": 4,
+        },
+    )
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_procedural_clip",
+            "anim_preset": "idle_breathe",
+            "duration": 2.0,
+            "amplitude": 0.8,
+        },
+    )
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_morph_target",
+            "morph_name": "inflate_puff",
+            "morph_preset": "inflate",
+            "strength": 0.25,
+        },
+    )
+
+    skin_glb = sess.work_dir / "char_skinned.glb"
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "export_skinned_glb",
+            "path": str(skin_glb),
+        },
+    )
+
+    sess.call("undo_redo", {"action": "reset"})
+    imp_skin = sess.call("import_mesh", {"path": str(skin_glb)})["data"]
+    assert imp_skin.get("status") == "ok", f"import_mesh(skinned) failed: {imp_skin}"
+    assert imp_skin.get("skin_imported") is True, f"expected skin_imported=True: {imp_skin}"
+    assert int(imp_skin.get("skin_bones", 0)) == 4, f"expected skin_bones == 4: {imp_skin}"
+    assert int(imp_skin.get("skin_morph_targets", 0)) == 1, (
+        f"expected skin_morph_targets == 1: {imp_skin}"
+    )
+    assert int(imp_skin.get("skin_clips", 0)) == 1, f"expected skin_clips == 1: {imp_skin}"
+
+    inspected = sess.call("rig_and_skin", {"action": "inspect"})["data"]
+    assert inspected.get("has_rig") is True, f"expected has_rig=True after import: {inspected}"
+    assert inspected.get("valid_for_current_revision") is True, (
+        f"expected valid_for_current_revision=True after import: {inspected}"
+    )
+
+    skin_reexport_glb = sess.work_dir / "char_skinned_reexport.glb"
+    reexp = sess.call(
+        "rig_and_skin",
+        {
+            "action": "export_skinned_glb",
+            "path": str(skin_reexport_glb),
+        },
+    )["data"]
+    assert reexp.get("skinned") is True, f"expected skinned=True on re-export: {reexp}"
+    assert int(reexp.get("bone_count", 0)) == 4, f"expected bone_count == 4: {reexp}"
+    assert int(reexp.get("morph_target_count", 0)) == 1, (
+        f"expected morph_target_count == 1: {reexp}"
+    )
+    assert int(reexp.get("clip_count", 0)) == 1, f"expected clip_count == 1: {reexp}"
+
+    glb_data = skin_reexport_glb.read_bytes()
+    assert len(glb_data) >= 20 and glb_data[:4] == b"glTF", "invalid re-exported skinned GLB"
+    json_len = struct.unpack_from("<I", glb_data, 12)[0]
+    gltf = json.loads(glb_data[20 : 20 + json_len].decode("utf-8"))
+    assert len(gltf.get("skins") or []) == 1, f"expected 1 skin in re-exported GLB: {gltf}"
+    assert len(gltf.get("animations") or []) == 1, (
+        f"expected 1 animation in re-exported GLB: {gltf}"
+    )
+    targets = (((gltf.get("meshes") or [{}])[0].get("primitives") or [{}])[0]).get("targets") or []
+    assert len(targets) == 1, f"expected 1 morph target in re-exported GLB: {gltf}"
+
+    metrics = (
+        f"remesh={out_tris}tri minA={min_angle:.1f}deg ix=0 "
+        f"tex_rt=4 skin_rt=4b/1m/1c GLB={len(glb_data)}B"
+    )
+    return metrics, {
+        "remesh_triangles": out_tris,
+        "remesh_min_angle_deg": round(min_angle, 2),
+        "embedded_textures_imported": tex_imported,
+        "skin_bones": 4,
+        "skin_morph_targets": 1,
+        "skin_clips": 1,
+        "reexported_skinned_glb_bytes": len(glb_data),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -2257,6 +2439,7 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     ("rigged_skinned_animated_character_glb", bench_rigged_skinned_animated_character_glb),
     ("instanced_biome_scene_scatter_glb", bench_instanced_biome_scene_scatter_glb),
     ("procedural_pbr_material_synthesis_glb", bench_procedural_pbr_material_synthesis_glb),
+    ("remesh_and_glb_skin_texture_roundtrip", bench_remesh_and_glb_skin_texture_roundtrip),
 ]
 
 
@@ -2349,7 +2532,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 23-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 24-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

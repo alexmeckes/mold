@@ -969,7 +969,7 @@ impl DeformContext {
                     .any(|(a, b)| (*a - f64::from(b)).abs() > max_round_err)
                 {
                     return Err(unsupported(
-                        "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6",
+                        "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6 (mesh likely contains a microscopic sliver edge; run remesh_mesh or repair_mesh first)",
                     ));
                 }
                 positions.push(position);
@@ -1004,7 +1004,7 @@ impl DeformContext {
                         .any(|(a, b)| (*a - f64::from(b)).abs() > max_round_err)
                     {
                         return Err(unsupported(
-                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6",
+                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6 (mesh likely contains a microscopic sliver edge; run remesh_mesh or repair_mesh first)",
                         ));
                     }
                     positions.push(position);
@@ -1035,7 +1035,7 @@ impl DeformContext {
                         .any(|(a, b)| (*a - f64::from(b)).abs() > max_round_err)
                     {
                         return Err(unsupported(
-                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6",
+                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6 (mesh likely contains a microscopic sliver edge; run remesh_mesh or repair_mesh first)",
                         ));
                     }
                     for k in 0..3 {

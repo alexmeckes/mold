@@ -225,10 +225,30 @@ fn parse_range_f32(
 }
 
 fn has_non_zero_uvs(mesh: &PolyMesh) -> bool {
-    mesh.faces.values().any(|face| {
-        face.corner_uvs
-            .iter()
-            .any(|&[u, v]| u.abs() > 1e-6 || v.abs() > 1e-6)
+    if mesh.faces.is_empty() {
+        return false;
+    }
+    mesh.faces.values().all(|face| {
+        if face.corner_uvs.len() < 3
+            || face
+                .corner_uvs
+                .iter()
+                .any(|&[u, v]| !u.is_finite() || !v.is_finite())
+        {
+            return false;
+        }
+        let u0 = face.corner_uvs[0];
+        let mut area2 = 0.0_f64;
+        for w in face.corner_uvs[1..].windows(2) {
+            let a = w[0];
+            let b = w[1];
+            let du1 = f64::from(a[0]) - f64::from(u0[0]);
+            let dv1 = f64::from(a[1]) - f64::from(u0[1]);
+            let du2 = f64::from(b[0]) - f64::from(u0[0]);
+            let dv2 = f64::from(b[1]) - f64::from(u0[1]);
+            area2 += (du1 * dv2 - dv1 * du2).abs();
+        }
+        area2 > 1e-10
     })
 }
 

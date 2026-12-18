@@ -39,12 +39,13 @@ use mesh_model::{
         uv::{inspect_smart_uv_report, smart_unwrap_and_pack},
     },
     import::{
-        ImportOptions, ImportReport, RepairOptions, RepairStats, import_3mf, import_glb,
-        import_obj, import_stl, repair_mesh,
+        ImportOptions, ImportReport, RepairOptions, RepairStats, import_3mf,
+        import_bytes as import_mesh_bytes, import_glb, import_obj, import_stl, repair_mesh,
     },
     leaf_blade::LeafBladeParams,
     plant_rosette::PlantRosetteParams,
     queries::{BoundsMode, Query},
+    remesh::{IsotropicRemeshOptions, IsotropicRemeshStats, isotropic_remesh},
     root_flare::RootFlareParams,
     shading::auto_smooth_edges,
     stair_flights::StairFlightsParams,
@@ -488,8 +489,31 @@ impl Model {
         Self::from_stl_bytes(&bytes, options)
     }
 
+    /// Import raw mesh bytes (`.obj`, `.stl`, `.3mf`, or `.glb`) with an optional format hint
+    /// (`"obj"`, `"stl"`, `"3mf"`, or `"glb"`; `None` auto-detects from content), preserving PBR
+    /// materials, UV0 coordinates, embedded PNG textures, and glTF 2.0 skinning/morph/animation
+    /// data when present.
+    pub fn import_bytes(
+        bytes: &[u8],
+        format_hint: Option<&str>,
+        options: ImportOptions,
+    ) -> Result<Self> {
+        let report = import_mesh_bytes(bytes, format_hint, &options)?;
+        Self::from_import_report(report)
+    }
+
+    /// Read and import a `.obj`, `.stl`, `.3mf`, or `.glb` file from disk, auto-detecting the
+    /// format from its extension or content.
+    pub fn import_file(path: impl AsRef<Path>, options: ImportOptions) -> Result<Self> {
+        let path = path.as_ref();
+        let bytes = std::fs::read(path)?;
+        let hint = path.extension().and_then(|e| e.to_str());
+        Self::import_bytes(&bytes, hint, options)
+    }
+
     /// Import a glTF 2.0 binary (`.glb`) buffer into a validated [`Model`], preserving named PBR
-    /// material definitions and UV0 coordinates.
+    /// material definitions, UV0 coordinates, embedded PNG textures, skeletal skins, morph targets,
+    /// and animation clips.
     pub fn from_glb_bytes(bytes: &[u8], options: ImportOptions) -> Result<Self> {
         let report = import_glb(bytes, &options)?;
         Self::from_import_report(report)
@@ -529,6 +553,38 @@ impl Model {
     /// Preview mesh repair statistics without mutating this model.
     pub fn inspect_repair(&self, options: &RepairOptions) -> Result<RepairStats> {
         Ok(repair_mesh(self.mesh(), options)?.stats)
+    }
+
+    /// Re-triangulate the active mesh into near-equilateral triangles with uniform target edge
+    /// length while preserving sharp features (`feature_angle_deg`) and material slots.
+    ///
+    /// Commits atomically through the document transaction log with full undo/redo support,
+    /// resetting stale derived caches (LODs, colliders, baked maps, and skin binding).
+    pub fn remesh_with_report(
+        &mut self,
+        options: IsotropicRemeshOptions,
+    ) -> Result<IsotropicRemeshStats> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "remesh requires a non-empty mesh".into(),
+            ));
+        }
+        let report = isotropic_remesh(self.mesh(), &options)?;
+        self.commit_operation(
+            "remesh",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(report.mesh),
+                replace: true,
+            }),
+        )?;
+        Ok(report.stats)
+    }
+
+    /// Re-triangulate the active mesh into near-equilateral triangles with uniform target edge
+    /// length, committing atomically with full undo/redo support.
+    pub fn remesh(&mut self, options: IsotropicRemeshOptions) -> Result<&mut Self> {
+        let _stats = self.remesh_with_report(options)?;
+        Ok(self)
     }
 
     /// Translate all vertices of the model by `offset`.
@@ -2000,6 +2056,12 @@ impl Model {
         self.skin.as_ref()
     }
 
+    /// Borrow the embedded PNG textures stored on this model (e.g. from procedural PBR synthesis,
+    /// texture baking, or lossless `.glb` import).
+    pub fn embedded_textures(&self) -> &EmbeddedTextures {
+        &self.embedded_textures
+    }
+
     /// Borrow the current validated logical [`PolyMesh`].
     pub fn mesh(&self) -> &PolyMesh {
         self.document.mesh()
@@ -2267,6 +2329,11 @@ impl Model {
 
     fn from_import_report(report: ImportReport) -> Result<Self> {
         let document = Document::new(report.mesh)?;
+        let rev = document.revision();
+        let skin = match report.skin {
+            Some(skin) => Some(character_skin::rebind(document.mesh(), rev, &skin)?),
+            None => None,
+        };
         Ok(Self {
             document,
             next_request: 0,
@@ -2277,8 +2344,8 @@ impl Model {
             last_uv_report: None,
             last_containment: None,
             baked_maps: None,
-            embedded_textures: EmbeddedTextures::new(),
-            skin: None,
+            embedded_textures: report.embedded_textures,
+            skin,
         })
     }
 

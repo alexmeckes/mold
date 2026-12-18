@@ -1,4 +1,4 @@
-//! 49-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! 50-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
@@ -164,7 +164,7 @@ pub(crate) fn definitions() -> Value {
                     "reference": { "type": "object", "description": "Optional reference PolyMesh for mesh_quality or required reference PolyMesh for attribute_preservation." },
                     "candidate": { "type": "object", "description": "Optional candidate PolyMesh for attribute_preservation." },
                     "options": { "type": "object", "description": "Mode-specific quality options." },
-                    "selection": { "type": "string", "description": "Named face selection for uv_quality." },
+                    "selection": { "type": "string", "description": "Optional named face selection for uv_quality (omit or pass 'all' to inspect whole-mesh UV0 report)." },
                     "token": { "type": "string", "description": "Optional prepared preview token for uv_quality or attribute_preservation." },
                     "targets": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Decreasing triangle targets for lod_feasibility." },
                     "max_error": { "type": "number", "description": "Optional max vertex displacement error for lod_feasibility." },
@@ -1341,21 +1341,41 @@ fn tool_check_quality(
             )?
         }
         "uv_quality" => {
-            let selection = require_str(args, "selection")?.to_owned();
-            let options_val = args
-                .get("options")
-                .ok_or("check_quality(mode='uv_quality') requires 'options'")?;
-            let options = serde_json::from_value(options_val.clone())?;
+            let selection = optional_str(args, "selection")?.map(str::to_owned);
             let token = optional_str(args, "token")?.map(str::to_owned);
-            exec_req(
-                session,
-                Request::AssessUvQuality {
-                    expected_revision,
-                    token,
-                    selection,
-                    options,
-                },
-            )?
+            match selection {
+                Some(sel) if sel != "all" => {
+                    let options_val = args
+                        .get("options")
+                        .ok_or("check_quality(mode='uv_quality') with a named 'selection' requires 'options'")?;
+                    let options = serde_json::from_value(options_val.clone())?;
+                    exec_req(
+                        session,
+                        Request::AssessUvQuality {
+                            expected_revision,
+                            token,
+                            selection: sel,
+                            options,
+                        },
+                    )?
+                }
+                _ => {
+                    session.guard(expected_revision)?;
+                    let all_faces: Vec<mesh_model::FaceId> =
+                        session.document.mesh().faces.keys().copied().collect();
+                    let report = mesh_model::game::inspect_smart_uv_report(
+                        session.document.mesh(),
+                        &all_faces,
+                        1024,
+                    );
+                    json!({
+                        "mode": "uv_quality",
+                        "selection": "all",
+                        "revision": session.document.revision(),
+                        "uv_report": report,
+                    })
+                }
+            }
         }
         "lod_feasibility" => {
             let targets_val = args
