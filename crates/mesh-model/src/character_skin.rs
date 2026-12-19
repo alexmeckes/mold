@@ -1559,3 +1559,5 @@ mod auto_rig;
 pub use auto_rig::*;
 mod export;
 pub use export::glb;
+mod physics;
+pub use physics::*;

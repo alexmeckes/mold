@@ -133,7 +133,7 @@ pub struct Model {
     last_containment: Option<f32>,
     baked_maps: Option<BakedMaps>,
     embedded_textures: EmbeddedTextures,
-    skin: Option<character_skin::Definition>,
+    pub(crate) skin: Option<character_skin::Definition>,
 }
 
 impl Default for Model {

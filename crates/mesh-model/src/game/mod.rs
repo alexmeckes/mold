@@ -15,6 +15,11 @@ pub use env_props::{
     CableStyle, CatenaryCableOptions, FoliageCardAsset, FoliageCardKind, FoliageCardOptions,
     build_catenary_cable, build_foliage_cards,
 };
+pub mod world_kit;
+pub use world_kit::{
+    ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
+    TiledTerrainOptions, TiledTerrainOutput, build_modular_kit, build_tiled_terrain,
+};
 pub mod sculpt;
 pub use sculpt::{SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry};
 mod build;

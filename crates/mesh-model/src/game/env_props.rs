@@ -154,13 +154,14 @@ fn solve_catenary_k(target: f64) -> f64 {
 }
 
 /// Sample `segments + 1` points along the hyperbolic catenary from `start` to `end` with midpoint
-/// gravity drop `sag` along `-Z`.
-fn sample_catenary_points(
+/// gravity drop `sag` along `-Z`, reusing `pts` storage.
+fn sample_catenary_points_into(
     start: [f64; 3],
     end: [f64; 3],
     sag: f64,
     segments: usize,
-) -> (Vec<[f64; 3]>, f64) {
+    pts: &mut Vec<[f64; 3]>,
+) -> f64 {
     let delta = sub3(end, start);
     let span_xy = delta[0].hypot(delta[1]);
     let chord = norm3(delta);
@@ -173,7 +174,10 @@ fn sample_catenary_points(
     let cosh_k = k.cosh();
     let denom = cosh_k - 1.0;
 
-    let mut pts = Vec::with_capacity(segments + 1);
+    pts.clear();
+    if pts.capacity() < segments + 1 {
+        pts.reserve(segments + 1 - pts.capacity());
+    }
     for i in 0..=segments {
         if i == 0 {
             pts.push(start);
@@ -200,6 +204,19 @@ fn sample_catenary_points(
         }
         pts.push(p);
     }
+    k
+}
+
+/// Sample `segments + 1` points along the hyperbolic catenary from `start` to `end` with midpoint
+/// gravity drop `sag` along `-Z`.
+fn sample_catenary_points(
+    start: [f64; 3],
+    end: [f64; 3],
+    sag: f64,
+    segments: usize,
+) -> (Vec<[f64; 3]>, f64) {
+    let mut pts = Vec::with_capacity(segments + 1);
+    let k = sample_catenary_points_into(start, end, sag, segments, &mut pts);
     (pts, k)
 }
 
@@ -211,6 +228,7 @@ fn catenary_sag_is_safe(
     sag: f64,
     segments: usize,
     bound_r: f64,
+    pts: &mut Vec<[f64; 3]>,
 ) -> bool {
     if sag <= 0.0 {
         return true;
@@ -221,7 +239,7 @@ fn catenary_sag_is_safe(
     if span_xy <= 1e-4 * chord {
         return true;
     }
-    let (pts, k) = sample_catenary_points(start, end, sag, segments);
+    let k = sample_catenary_points_into(start, end, sag, segments, pts);
     let factor = if k < 1e-3 {
         2.0
     } else {
@@ -258,14 +276,18 @@ fn catenary_sag_is_safe(
 /// Clamp `sag` smoothly so both analytic curvature radius (`> 1.5 * radius`) and discrete ring
 /// clearances guarantee zero self-intersections.
 fn clamp_safe_sag(start: [f64; 3], end: [f64; 3], sag: f64, segments: usize, bound_r: f64) -> f64 {
-    if sag <= 0.0 || catenary_sag_is_safe(start, end, sag, segments, bound_r) {
+    if sag <= 0.0 {
+        return sag;
+    }
+    let mut pts_buf = Vec::with_capacity(segments + 1);
+    if catenary_sag_is_safe(start, end, sag, segments, bound_r, &mut pts_buf) {
         return sag;
     }
     let mut lo = 0.0_f64;
     let mut hi = sag;
     for _ in 0..24 {
         let mid = 0.5 * (lo + hi);
-        if catenary_sag_is_safe(start, end, mid, segments, bound_r) {
+        if catenary_sag_is_safe(start, end, mid, segments, bound_r, &mut pts_buf) {
             lo = mid;
         } else {
             hi = mid;
@@ -354,6 +376,40 @@ fn to_f32_point(p: [f64; 3]) -> Result<[f32; 3], ModelError> {
     Ok(out)
 }
 
+const CHAIN_LINK_SIDES: usize = 8;
+
+struct ChainLinkTables {
+    cos: [f64; CHAIN_LINK_SIDES],
+    sin: [f64; CHAIN_LINK_SIDES],
+    cap_uvs: [[f32; 2]; CHAIN_LINK_SIDES],
+    v_coords: [f32; CHAIN_LINK_SIDES + 1],
+}
+
+impl ChainLinkTables {
+    fn new() -> Self {
+        let mut cos = [0.0_f64; CHAIN_LINK_SIDES];
+        let mut sin = [0.0_f64; CHAIN_LINK_SIDES];
+        let mut cap_uvs = [[0.0_f32; 2]; CHAIN_LINK_SIDES];
+        let mut v_coords = [0.0_f32; CHAIN_LINK_SIDES + 1];
+        for j in 0..CHAIN_LINK_SIDES {
+            let a = (j as f64 + 0.5) * TAU / CHAIN_LINK_SIDES as f64;
+            let c = a.cos();
+            let s = a.sin();
+            cos[j] = c;
+            sin[j] = s;
+            cap_uvs[j] = [0.5 + 0.45 * c as f32, 0.5 + 0.45 * s as f32];
+            v_coords[j] = j as f32 / CHAIN_LINK_SIDES as f32;
+        }
+        v_coords[CHAIN_LINK_SIDES] = 1.0_f32;
+        Self {
+            cos,
+            sin,
+            cap_uvs,
+            v_coords,
+        }
+    }
+}
+
 struct ChainLinkSpec {
     center: [f64; 3],
     tangent: [f64; 3],
@@ -366,8 +422,11 @@ struct ChainLinkSpec {
     u1: f32,
 }
 
-fn emit_chain_link(mesh: &mut PolyMesh, spec: &ChainLinkSpec) -> Result<(), ModelError> {
-    const SIDES: usize = 8;
+fn emit_chain_link(
+    mesh: &mut PolyMesh,
+    spec: &ChainLinkSpec,
+    tables: &ChainLinkTables,
+) -> Result<(), ModelError> {
     // Four convex longitudinal stations forming a beveled octagonal stadium link.
     let stations: [(f64, f64, f64, f32); 4] = [
         (
@@ -396,16 +455,15 @@ fn emit_chain_link(mesh: &mut PolyMesh, spec: &ChainLinkSpec) -> Result<(), Mode
         ),
     ];
 
-    let mut rings = [[VertexId(0); SIDES]; 4];
+    let mut rings = [[VertexId(0); CHAIN_LINK_SIDES]; 4];
     for (r, &(s, rx, ry, _)) in stations.iter().enumerate() {
         let base = add3(spec.center, scale3(spec.tangent, s));
         for (j, slot) in rings[r].iter_mut().enumerate() {
-            let a = (j as f64 + 0.5) * TAU / SIDES as f64;
             let p = add3(
                 base,
                 add3(
-                    scale3(spec.wide_axis, rx * a.cos()),
-                    scale3(spec.thin_axis, ry * a.sin()),
+                    scale3(spec.wide_axis, rx * tables.cos[j]),
+                    scale3(spec.thin_axis, ry * tables.sin[j]),
                 ),
             );
             *slot = add_vertex(mesh, to_f32_point(p)?)?;
@@ -415,10 +473,10 @@ fn emit_chain_link(mesh: &mut PolyMesh, spec: &ChainLinkSpec) -> Result<(), Mode
     for r in 0..3 {
         let ua = stations[r].3;
         let ub = stations[r + 1].3;
-        for j in 0..SIDES {
-            let jn = (j + 1) % SIDES;
-            let va = j as f32 / SIDES as f32;
-            let vb = (j + 1) as f32 / SIDES as f32;
+        for j in 0..CHAIN_LINK_SIDES {
+            let jn = (j + 1) % CHAIN_LINK_SIDES;
+            let va = tables.v_coords[j];
+            let vb = tables.v_coords[j + 1];
             let v00 = rings[r][j];
             let v01 = rings[r][jn];
             let v11 = rings[r + 1][jn];
@@ -446,12 +504,10 @@ fn emit_chain_link(mesh: &mut PolyMesh, spec: &ChainLinkSpec) -> Result<(), Mode
         mesh,
         to_f32_point(add3(spec.center, scale3(spec.tangent, spec.half_len)))?,
     )?;
-    for j in 0..SIDES {
-        let jn = (j + 1) % SIDES;
-        let a0 = (j as f64 + 0.5) * TAU / SIDES as f64;
-        let a1 = (jn as f64 + 0.5) * TAU / SIDES as f64;
-        let uv0 = [0.5 + 0.45 * a0.cos() as f32, 0.5 + 0.45 * a0.sin() as f32];
-        let uv1 = [0.5 + 0.45 * a1.cos() as f32, 0.5 + 0.45 * a1.sin() as f32];
+    for j in 0..CHAIN_LINK_SIDES {
+        let jn = (j + 1) % CHAIN_LINK_SIDES;
+        let uv0 = tables.cap_uvs[j];
+        let uv1 = tables.cap_uvs[jn];
         add_face(
             mesh,
             vec![c_start, rings[0][jn], rings[0][j]],
@@ -514,9 +570,11 @@ pub fn build_catenary_cable(options: &CatenaryCableOptions) -> Result<PolyMesh, 
     let frames = compute_bishop_frames(&pts)?;
 
     let mut arc = Vec::with_capacity(segs + 1);
+    let mut seg_lens = Vec::with_capacity(segs);
     arc.push(0.0_f64);
     for i in 0..segs {
         let len = norm3(sub3(pts[i + 1], pts[i]));
+        seg_lens.push(len);
         arc.push(arc[i] + len);
     }
     let total_arc = arc[segs].max(1e-8);
@@ -524,31 +582,41 @@ pub fn build_catenary_cable(options: &CatenaryCableOptions) -> Result<PolyMesh, 
     let mut mesh = PolyMesh::default();
     match options.style {
         CableStyle::SmoothTube => {
-            let mut rings = Vec::with_capacity(segs + 1);
+            // Hoist invariant ring trigonometry, cap UVs, and V coordinates outside the sweep loop.
+            let mut ring_r_trig = [(0.0_f64, 0.0_f64); 16];
+            let mut cap_uvs = [[0.0_f32; 2]; 16];
+            let mut v_coords = [0.0_f32; 17];
+            for j in 0..sides {
+                let phi = j as f64 * TAU / sides as f64;
+                let c = phi.cos();
+                let s = phi.sin();
+                ring_r_trig[j] = (radius * c, radius * s);
+                cap_uvs[j] = [0.5 + 0.45 * c as f32, 0.5 + 0.45 * s as f32];
+                v_coords[j] = j as f32 / sides as f32;
+            }
+            v_coords[sides] = 1.0_f32;
+
+            let mut rings = Vec::with_capacity((segs + 1) * sides);
             for (&p, f) in pts.iter().zip(&frames) {
-                let mut ring = Vec::with_capacity(sides);
-                for j in 0..sides {
-                    let phi = j as f64 * TAU / sides as f64;
-                    let radial = add3(
-                        scale3(f.normal, radius * phi.cos()),
-                        scale3(f.binormal, radius * phi.sin()),
-                    );
-                    ring.push(add_vertex(&mut mesh, to_f32_point(add3(p, radial))?)?);
+                for &(rc, rs) in &ring_r_trig[..sides] {
+                    let radial = add3(scale3(f.normal, rc), scale3(f.binormal, rs));
+                    rings.push(add_vertex(&mut mesh, to_f32_point(add3(p, radial))?)?);
                 }
-                rings.push(ring);
             }
 
             for i in 0..segs {
                 let u0 = (arc[i] / total_arc) as f32;
                 let u1 = (arc[i + 1] / total_arc) as f32;
+                let row0 = i * sides;
+                let row1 = (i + 1) * sides;
                 for j in 0..sides {
                     let jn = (j + 1) % sides;
-                    let v0 = j as f32 / sides as f32;
-                    let v1 = (j + 1) as f32 / sides as f32;
-                    let v00 = rings[i][j];
-                    let v01 = rings[i][jn];
-                    let v11 = rings[i + 1][jn];
-                    let v10 = rings[i + 1][j];
+                    let v0 = v_coords[j];
+                    let v1 = v_coords[j + 1];
+                    let v00 = rings[row0 + j];
+                    let v01 = rings[row0 + jn];
+                    let v11 = rings[row1 + jn];
+                    let v10 = rings[row1 + j];
                     add_face(
                         &mut mesh,
                         vec![v00, v01, v11],
@@ -567,21 +635,20 @@ pub fn build_catenary_cable(options: &CatenaryCableOptions) -> Result<PolyMesh, 
             if options.capped {
                 let c_start = add_vertex(&mut mesh, to_f32_point(pts[0])?)?;
                 let c_end = add_vertex(&mut mesh, to_f32_point(pts[segs])?)?;
+                let end_row = segs * sides;
                 for j in 0..sides {
                     let jn = (j + 1) % sides;
-                    let a0 = j as f64 * TAU / sides as f64;
-                    let a1 = jn as f64 * TAU / sides as f64;
-                    let uv0 = [0.5 + 0.45 * a0.cos() as f32, 0.5 + 0.45 * a0.sin() as f32];
-                    let uv1 = [0.5 + 0.45 * a1.cos() as f32, 0.5 + 0.45 * a1.sin() as f32];
+                    let uv0 = cap_uvs[j];
+                    let uv1 = cap_uvs[jn];
                     add_face(
                         &mut mesh,
-                        vec![c_start, rings[0][jn], rings[0][j]],
+                        vec![c_start, rings[jn], rings[j]],
                         vec![[0.5, 0.5], uv1, uv0],
                         0,
                     )?;
                     add_face(
                         &mut mesh,
-                        vec![c_end, rings[segs][j], rings[segs][jn]],
+                        vec![c_end, rings[end_row + j], rings[end_row + jn]],
                         vec![[0.5, 0.5], uv0, uv1],
                         0,
                     )?;
@@ -591,12 +658,13 @@ pub fn build_catenary_cable(options: &CatenaryCableOptions) -> Result<PolyMesh, 
         CableStyle::ChainLinks => {
             // Compute segment unit directions and interior bend angles for separating-plane clearance.
             let mut seg_dirs = Vec::with_capacity(segs);
-            let mut seg_lens = Vec::with_capacity(segs);
             for i in 0..segs {
                 let d = sub3(pts[i + 1], pts[i]);
-                let len = norm3(d);
-                seg_lens.push(len);
-                seg_dirs.push(normalize3(d)?);
+                let len = seg_lens[i];
+                if !len.is_finite() || len <= 1e-12 {
+                    return Err(invalid("zero or nonfinite direction vector"));
+                }
+                seg_dirs.push([d[0] / len, d[1] / len, d[2] / len]);
             }
             let mut joint_tan = vec![0.0_f64; segs + 1];
             for i in 1..segs {
@@ -604,6 +672,7 @@ pub fn build_catenary_cable(options: &CatenaryCableOptions) -> Result<PolyMesh, 
                 joint_tan[i] = (0.5 * cos_t.acos()).tan();
             }
 
+            let link_tables = ChainLinkTables::new();
             for i in 0..segs {
                 let center = scale3(add3(pts[i], pts[i + 1]), 0.5);
                 let seg_len = seg_lens[i];
@@ -657,6 +726,7 @@ pub fn build_catenary_cable(options: &CatenaryCableOptions) -> Result<PolyMesh, 
                         u0,
                         u1,
                     },
+                    &link_tables,
                 )?;
             }
         }
@@ -823,15 +893,217 @@ struct BushLeafSpec {
     sin_a: f64,
     rx: f64,
     ry: f64,
+    min_r: f64,
     layer: f64,
 }
 
-fn synthesize_foliage_texture(
+#[derive(Clone, Copy, Default)]
+struct GrassRowSample {
+    cx: f64,
+    hw: f64,
+    dy: f64,
+    shade: f64,
+    t: f64,
+}
+
+struct FoliageRasterParams<'a> {
+    kind: FoliageCardKind,
+    res: usize,
+    res_f: f64,
+    aa: f64,
+    seed: u64,
+    stem_sway: f64,
+    dark_col: [f64; 3],
+    light_col: [f64; 3],
+    grass_blades: &'a [GrassBladeSpec],
+    fern_leaflets: &'a [(LeafShapeSpec, f64)],
+    fern_tip: &'a LeafShapeSpec,
+    sprig_leaves: &'a [(LeafShapeSpec, f64)],
+    bush_leaves: &'a [BushLeafSpec],
+}
+
+fn rasterize_foliage_band(
+    y_start: usize,
+    params: &FoliageRasterParams<'_>,
+    band_rgba: &mut [u8],
+) -> usize {
+    let res = params.res;
+    let res_f = params.res_f;
+    let aa = params.aa;
+    let row_stride = res * 4;
+    let mut opaque_pixels = 0usize;
+
+    for (local_y, row_rgba) in band_rgba.chunks_exact_mut(row_stride).enumerate() {
+        let py = y_start + local_y;
+        let h = 1.0 - (py as f64 + 0.5) / res_f; // 0 at bottom of PNG, 1 at top
+
+        let mut grass_row = [GrassRowSample::default(); 9];
+        if params.kind == FoliageCardKind::GrassTuft {
+            for (slot, b) in grass_row.iter_mut().zip(params.grass_blades) {
+                let t_raw = h / b.height;
+                let t = t_raw.clamp(0.0, 1.0);
+                let cx = b.x0 + b.lean * t * (0.42 + 0.58 * t);
+                let hw = b.base_half_w * (1.0 - t).powf(0.82);
+                let dy = (h - t * b.height).abs();
+                *slot = GrassRowSample {
+                    cx,
+                    hw,
+                    dy,
+                    shade: b.shade,
+                    t,
+                };
+            }
+        }
+
+        let fern_stem_x = 0.5 + params.stem_sway * h * h;
+        let fern_stem_t = ((h - 0.02) / 0.90).clamp(0.0, 1.0);
+        let fern_stem_dy = h - (0.02 + fern_stem_t * 0.90);
+        let fern_stem_hw = 0.015 * (1.0 - 0.65 * fern_stem_t);
+
+        let sprig_stem_t = ((h - 0.03) / 0.74).clamp(0.0, 1.0);
+        let sprig_stem_dy = h - (0.03 + sprig_stem_t * 0.74);
+        let sprig_stem_hw = 0.014 * (1.0 - 0.45 * sprig_stem_t);
+
+        let bush_st_t = ((h - 0.02) / 0.26).clamp(0.0, 1.0);
+        let bush_stem_dy = h - (0.02 + bush_st_t * 0.26);
+
+        for (px, dst) in row_rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let x = (px as f64 + 0.5) / res_f;
+            let noise = fbm_2d(x * 10.0, h * 10.0, params.seed);
+            let (sdf, mut rgb) = match params.kind {
+                FoliageCardKind::GrassTuft => {
+                    let mut best_d = 1e9_f64;
+                    let mut best_shade = 1.0_f64;
+                    let mut best_t = h;
+                    for b in &grass_row[..params.grass_blades.len()] {
+                        let dx = x - b.cx;
+                        let d = dx.hypot(b.dy) - b.hw;
+                        if d < best_d {
+                            best_d = d;
+                            best_shade = b.shade;
+                            best_t = b.t;
+                        }
+                    }
+                    let mut c = lerp_rgb(params.dark_col, params.light_col, best_t.powf(0.85));
+                    let m = best_shade * (0.90 + 0.20 * noise);
+                    c = [c[0] * m, c[1] * m, c[2] * m];
+                    (best_d, c)
+                }
+                FoliageCardKind::FernCluster => {
+                    let stem_d = (x - fern_stem_x).hypot(fern_stem_dy) - fern_stem_hw;
+                    let mut best_d = stem_d;
+                    let mut vein_hi = if stem_d < 0.008 { 0.18 } else { 0.0 };
+                    let mut leaf_t = h;
+
+                    for (spec, hk) in params.fern_leaflets {
+                        let (d, t, p) = eval_tapered_leaf(x, h, spec);
+                        if d < best_d {
+                            best_d = d;
+                            leaf_t = 0.35 * *hk + 0.65 * t;
+                            vein_hi = if p.abs() < 0.009 { 0.14 } else { 0.0 };
+                        }
+                    }
+                    // Apical tip leaflet
+                    let (d_tip, t_tip, p_tip) = eval_tapered_leaf(x, h, params.fern_tip);
+                    if d_tip < best_d {
+                        best_d = d_tip;
+                        leaf_t = 0.72 + 0.28 * t_tip;
+                        vein_hi = if p_tip.abs() < 0.008 { 0.12 } else { 0.0 };
+                    }
+                    let mut c = lerp_rgb(params.dark_col, params.light_col, leaf_t.clamp(0.0, 1.0));
+                    let m = 0.88 + 0.24 * noise + vein_hi;
+                    c = [c[0] * m, c[1] * m, c[2] * m];
+                    (best_d, c)
+                }
+                FoliageCardKind::LeafSprig => {
+                    let stem_d = (x - fern_stem_x).hypot(sprig_stem_dy) - sprig_stem_hw;
+                    let mut best_d = stem_d;
+                    let mut is_stem = true;
+                    let mut leaf_t = h;
+                    let mut vein_hi = 0.0_f64;
+
+                    for (spec, hk) in params.sprig_leaves {
+                        let (d, t, p) = eval_tapered_leaf(x, h, spec);
+                        if d < best_d {
+                            best_d = d;
+                            is_stem = false;
+                            leaf_t = 0.30 * *hk + 0.70 * t;
+                            let midrib = (1.0 - smoothstep(0.0, 0.011, p.abs())) * 0.16;
+                            let lateral =
+                                (((t * spec.len - p.abs() * 1.2) * 46.0).sin().max(0.0)) * 0.06;
+                            vein_hi = midrib + lateral;
+                        }
+                    }
+
+                    let c = if is_stem {
+                        let m = 0.85 + 0.25 * noise;
+                        [0.24 * m, 0.28 * m, 0.11 * m]
+                    } else {
+                        let base =
+                            lerp_rgb(params.dark_col, params.light_col, leaf_t.clamp(0.0, 1.0));
+                        let m = 0.88 + 0.22 * noise + vein_hi;
+                        [base[0] * m, base[1] * m, base[2] * m]
+                    };
+                    (best_d, c)
+                }
+                FoliageCardKind::BushCluster => {
+                    // Short woody anchor stem at bottom center.
+                    let stem_d = (x - 0.5).hypot(bush_stem_dy) - 0.022;
+                    let mut best_d = stem_d;
+                    let mut is_stem = true;
+                    let mut best_layer = 0.2_f64;
+
+                    for leaf in params.bush_leaves {
+                        let dx = x - leaf.cx;
+                        let dy = h - leaf.cy;
+                        let lx = dx * leaf.cos_a + dy * leaf.sin_a;
+                        let ly = -dx * leaf.sin_a + dy * leaf.cos_a;
+                        let q = (lx / leaf.rx).hypot(ly / leaf.ry);
+                        let d = (q - 1.0) * leaf.min_r;
+                        if d < best_d {
+                            best_d = d;
+                            is_stem = false;
+                            best_layer = leaf.layer;
+                        }
+                    }
+
+                    let c = if is_stem {
+                        let m = 0.85 + 0.20 * noise;
+                        [0.22 * m, 0.16 * m, 0.09 * m]
+                    } else {
+                        let sunlit = (best_layer * 0.72 + h * 0.28).clamp(0.0, 1.0);
+                        let base = lerp_rgb(params.dark_col, params.light_col, sunlit);
+                        let m = 0.84 + 0.30 * noise;
+                        [base[0] * m, base[1] * m, base[2] * m]
+                    };
+                    (best_d, c)
+                }
+            };
+
+            let alpha_f = smoothstep(aa, -aa, sdf);
+            let alpha_u8 = (alpha_f * 255.0).round().clamp(0.0, 255.0) as u8;
+            if alpha_u8 >= 115 {
+                opaque_pixels += 1;
+            }
+            for ch in &mut rgb {
+                *ch = ch.clamp(0.0, 1.0);
+            }
+            dst[0] = (rgb[0] * 255.0).round() as u8;
+            dst[1] = (rgb[1] * 255.0).round() as u8;
+            dst[2] = (rgb[2] * 255.0).round() as u8;
+            dst[3] = alpha_u8;
+        }
+    }
+    opaque_pixels
+}
+
+fn synthesize_foliage_rgba_with_workers(
     kind: FoliageCardKind,
     resolution: u32,
     seed: u64,
     base_color: Option<[f32; 3]>,
-) -> Result<(Vec<u8>, f32), ModelError> {
+    workers: usize,
+) -> (Vec<u8>, usize) {
     let res = resolution as usize;
     let res_f = f64::from(resolution);
     let aa = 1.25 / res_f;
@@ -884,6 +1156,7 @@ fn synthesize_foliage_texture(
                     sin_a: leaf_ang.sin(),
                     rx,
                     ry,
+                    min_r: rx.min(ry),
                     layer: layer.clamp(0.0, 1.0),
                 }
             })
@@ -908,215 +1181,144 @@ fn synthesize_foliage_texture(
         }
     };
 
-    let mut rgba = vec![0u8; res * res * 4];
-    let mut opaque_pixels = 0usize;
-    let total_pixels = res * res;
+    let mut fern_leaflets = Vec::new();
+    if kind == FoliageCardKind::FernCluster {
+        fern_leaflets.reserve(14);
+        for k in 0..7usize {
+            let kf = k as f64 / 6.0;
+            let hk = 0.13 + kf * 0.65;
+            let ax = 0.5 + stem_sway * hk * hk;
+            let len =
+                0.37 * (1.0 - 0.58 * kf.powf(1.15)) * (0.78 + 0.22 * (PI * (kf + 0.15)).sin());
+            let hw = 0.056 * (1.0 - 0.32 * kf);
+            let ang = 0.34 + 0.12 * kf;
+            let cos_ang = ang.cos();
+            let sin_ang = ang.sin();
+            for side in [-1.0_f64, 1.0_f64] {
+                fern_leaflets.push((
+                    LeafShapeSpec {
+                        ax,
+                        ay: hk,
+                        dx: side * cos_ang,
+                        dy: sin_ang,
+                        len,
+                        max_half_w: hw,
+                        serration: 0.09,
+                    },
+                    hk,
+                ));
+            }
+        }
+    }
+    let tip_inv = 1.0 / (stem_sway * 0.5).hypot(1.0);
+    let fern_tip = LeafShapeSpec {
+        ax: 0.5 + stem_sway * 0.64,
+        ay: 0.78,
+        dx: stem_sway * 0.5 * tip_inv,
+        dy: tip_inv,
+        len: 0.17,
+        max_half_w: 0.048,
+        serration: 0.05,
+    };
 
-    for py in 0..res {
-        let h = 1.0 - (py as f64 + 0.5) / res_f; // 0 at bottom of PNG, 1 at top
-        for px in 0..res {
-            let x = (px as f64 + 0.5) / res_f;
-            let noise = fbm_2d(x * 10.0, h * 10.0, seed);
-            let (sdf, mut rgb) = match kind {
-                FoliageCardKind::GrassTuft => {
-                    let mut best_d = 1e9_f64;
-                    let mut best_shade = 1.0_f64;
-                    let mut best_t = h;
-                    for b in &grass_blades {
-                        let t_raw = h / b.height;
-                        let t = t_raw.clamp(0.0, 1.0);
-                        let cx = b.x0 + b.lean * t * (0.42 + 0.58 * t);
-                        let hw = b.base_half_w * (1.0 - t).powf(0.82);
-                        let dx = x - cx;
-                        let dy = (h - t * b.height).abs();
-                        let d = dx.hypot(dy) - hw;
-                        if d < best_d {
-                            best_d = d;
-                            best_shade = b.shade;
-                            best_t = t;
-                        }
-                    }
-                    let mut c = lerp_rgb(dark_col, light_col, best_t.powf(0.85));
-                    let m = best_shade * (0.90 + 0.20 * noise);
-                    c = [c[0] * m, c[1] * m, c[2] * m];
-                    (best_d, c)
-                }
-                FoliageCardKind::FernCluster => {
-                    let stem_x = 0.5 + stem_sway * h * h;
-                    let stem_t = ((h - 0.02) / 0.90).clamp(0.0, 1.0);
-                    let stem_d = (x - stem_x).hypot(h - (0.02 + stem_t * 0.90))
-                        - (0.015 * (1.0 - 0.65 * stem_t));
-                    let mut best_d = stem_d;
-                    let mut vein_hi = if stem_d < 0.008 { 0.18 } else { 0.0 };
-                    let mut leaf_t = h;
-
-                    for k in 0..7usize {
-                        let kf = k as f64 / 6.0;
-                        let hk = 0.13 + kf * 0.65;
-                        let ax = 0.5 + stem_sway * hk * hk;
-                        let len = 0.37
-                            * (1.0 - 0.58 * kf.powf(1.15))
-                            * (0.78 + 0.22 * (PI * (kf + 0.15)).sin());
-                        let hw = 0.056 * (1.0 - 0.32 * kf);
-                        let ang = 0.34 + 0.12 * kf;
-                        for side in [-1.0_f64, 1.0_f64] {
-                            let dx = side * ang.cos();
-                            let dy = ang.sin();
-                            let (d, t, p) = eval_tapered_leaf(
-                                x,
-                                h,
-                                &LeafShapeSpec {
-                                    ax,
-                                    ay: hk,
-                                    dx,
-                                    dy,
-                                    len,
-                                    max_half_w: hw,
-                                    serration: 0.09,
-                                },
-                            );
-                            if d < best_d {
-                                best_d = d;
-                                leaf_t = 0.35 * hk + 0.65 * t;
-                                vein_hi = if p.abs() < 0.009 { 0.14 } else { 0.0 };
-                            }
-                        }
-                    }
-                    // Apical tip leaflet
-                    let tip_inv = 1.0 / (stem_sway * 0.5).hypot(1.0);
-                    let (d_tip, t_tip, p_tip) = eval_tapered_leaf(
-                        x,
-                        h,
-                        &LeafShapeSpec {
-                            ax: 0.5 + stem_sway * 0.64,
-                            ay: 0.78,
-                            dx: stem_sway * 0.5 * tip_inv,
-                            dy: tip_inv,
-                            len: 0.17,
-                            max_half_w: 0.048,
-                            serration: 0.05,
-                        },
-                    );
-                    if d_tip < best_d {
-                        best_d = d_tip;
-                        leaf_t = 0.72 + 0.28 * t_tip;
-                        vein_hi = if p_tip.abs() < 0.008 { 0.12 } else { 0.0 };
-                    }
-                    let mut c = lerp_rgb(dark_col, light_col, leaf_t.clamp(0.0, 1.0));
-                    let m = 0.88 + 0.24 * noise + vein_hi;
-                    c = [c[0] * m, c[1] * m, c[2] * m];
-                    (best_d, c)
-                }
-                FoliageCardKind::LeafSprig => {
-                    let stem_x = 0.5 + stem_sway * h * h;
-                    let stem_t = ((h - 0.03) / 0.74).clamp(0.0, 1.0);
-                    let stem_d = (x - stem_x).hypot(h - (0.03 + stem_t * 0.74))
-                        - (0.014 * (1.0 - 0.45 * stem_t));
-                    let mut best_d = stem_d;
-                    let mut is_stem = true;
-                    let mut leaf_t = h;
-                    let mut vein_hi = 0.0_f64;
-
-                    let leaves: [(f64, f64, f64, f64, f64); 5] = [
-                        (0.20, -1.0, 0.62, 0.35, 0.105),
-                        (0.35, 1.0, 0.60, 0.36, 0.110),
-                        (0.50, -1.0, 0.54, 0.33, 0.100),
-                        (0.64, 1.0, 0.50, 0.29, 0.090),
-                        (0.73, 0.0, 1.54, 0.24, 0.085),
-                    ];
-                    for &(hk, side, ang, len, hw) in &leaves {
-                        let ax = 0.5 + stem_sway * hk * hk;
-                        let (dx, dy) = if side == 0.0 {
-                            let inv = 1.0 / (stem_sway * 0.6).hypot(1.0);
-                            (stem_sway * 0.6 * inv, inv)
-                        } else {
-                            (side * ang.cos(), ang.sin())
-                        };
-                        let (d, t, p) = eval_tapered_leaf(
-                            x,
-                            h,
-                            &LeafShapeSpec {
-                                ax,
-                                ay: hk,
-                                dx,
-                                dy,
-                                len,
-                                max_half_w: hw,
-                                serration: 0.05,
-                            },
-                        );
-                        if d < best_d {
-                            best_d = d;
-                            is_stem = false;
-                            leaf_t = 0.30 * hk + 0.70 * t;
-                            let midrib = (1.0 - smoothstep(0.0, 0.011, p.abs())) * 0.16;
-                            let lateral =
-                                (((t * len - p.abs() * 1.2) * 46.0).sin().max(0.0)) * 0.06;
-                            vein_hi = midrib + lateral;
-                        }
-                    }
-
-                    let c = if is_stem {
-                        let m = 0.85 + 0.25 * noise;
-                        [0.24 * m, 0.28 * m, 0.11 * m]
-                    } else {
-                        let base = lerp_rgb(dark_col, light_col, leaf_t.clamp(0.0, 1.0));
-                        let m = 0.88 + 0.22 * noise + vein_hi;
-                        [base[0] * m, base[1] * m, base[2] * m]
-                    };
-                    (best_d, c)
-                }
-                FoliageCardKind::BushCluster => {
-                    // Short woody anchor stem at bottom center.
-                    let st_t = ((h - 0.02) / 0.26).clamp(0.0, 1.0);
-                    let stem_d = (x - 0.5).hypot(h - (0.02 + st_t * 0.26)) - 0.022;
-                    let mut best_d = stem_d;
-                    let mut is_stem = true;
-                    let mut best_layer = 0.2_f64;
-
-                    for leaf in &bush_leaves {
-                        let dx = x - leaf.cx;
-                        let dy = h - leaf.cy;
-                        let lx = dx * leaf.cos_a + dy * leaf.sin_a;
-                        let ly = -dx * leaf.sin_a + dy * leaf.cos_a;
-                        let q = (lx / leaf.rx).hypot(ly / leaf.ry);
-                        let d = (q - 1.0) * leaf.rx.min(leaf.ry);
-                        if d < best_d {
-                            best_d = d;
-                            is_stem = false;
-                            best_layer = leaf.layer;
-                        }
-                    }
-
-                    let c = if is_stem {
-                        let m = 0.85 + 0.20 * noise;
-                        [0.22 * m, 0.16 * m, 0.09 * m]
-                    } else {
-                        let sunlit = (best_layer * 0.72 + h * 0.28).clamp(0.0, 1.0);
-                        let base = lerp_rgb(dark_col, light_col, sunlit);
-                        let m = 0.84 + 0.30 * noise;
-                        [base[0] * m, base[1] * m, base[2] * m]
-                    };
-                    (best_d, c)
-                }
+    let mut sprig_leaves = Vec::new();
+    if kind == FoliageCardKind::LeafSprig {
+        sprig_leaves.reserve(5);
+        let leaves: [(f64, f64, f64, f64, f64); 5] = [
+            (0.20, -1.0, 0.62, 0.35, 0.105),
+            (0.35, 1.0, 0.60, 0.36, 0.110),
+            (0.50, -1.0, 0.54, 0.33, 0.100),
+            (0.64, 1.0, 0.50, 0.29, 0.090),
+            (0.73, 0.0, 1.54, 0.24, 0.085),
+        ];
+        for &(hk, side, ang, len, hw) in &leaves {
+            let ax = 0.5 + stem_sway * hk * hk;
+            let (dx, dy) = if side == 0.0 {
+                let inv = 1.0 / (stem_sway * 0.6).hypot(1.0);
+                (stem_sway * 0.6 * inv, inv)
+            } else {
+                (side * ang.cos(), ang.sin())
             };
-
-            let alpha_f = smoothstep(aa, -aa, sdf);
-            let alpha_u8 = (alpha_f * 255.0).round().clamp(0.0, 255.0) as u8;
-            if alpha_u8 >= 115 {
-                opaque_pixels += 1;
-            }
-            for ch in &mut rgb {
-                *ch = ch.clamp(0.0, 1.0);
-            }
-            let idx = (py * res + px) * 4;
-            rgba[idx] = (rgb[0] * 255.0).round() as u8;
-            rgba[idx + 1] = (rgb[1] * 255.0).round() as u8;
-            rgba[idx + 2] = (rgb[2] * 255.0).round() as u8;
-            rgba[idx + 3] = alpha_u8;
+            sprig_leaves.push((
+                LeafShapeSpec {
+                    ax,
+                    ay: hk,
+                    dx,
+                    dy,
+                    len,
+                    max_half_w: hw,
+                    serration: 0.05,
+                },
+                hk,
+            ));
         }
     }
 
+    let params = FoliageRasterParams {
+        kind,
+        res,
+        res_f,
+        aa,
+        seed,
+        stem_sway,
+        dark_col,
+        light_col,
+        grass_blades: &grass_blades,
+        fern_leaflets: &fern_leaflets,
+        fern_tip: &fern_tip,
+        sprig_leaves: &sprig_leaves,
+        bush_leaves: &bush_leaves,
+    };
+
+    let row_stride = res * 4;
+    let mut rgba = vec![0u8; res * row_stride];
+    let opaque_pixels = if workers <= 1 {
+        rasterize_foliage_band(0, &params, &mut rgba)
+    } else {
+        let rows_per_band = res.div_ceil(workers);
+        let band_bytes = rows_per_band * row_stride;
+        let mut bands = rgba.chunks_mut(band_bytes).enumerate();
+        if let Some((_, first_band)) = bands.next() {
+            let params_ref = &params;
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = bands
+                    .map(|(band_idx, band_rgba)| {
+                        let y_start = band_idx * rows_per_band;
+                        scope.spawn(move || rasterize_foliage_band(y_start, params_ref, band_rgba))
+                    })
+                    .collect();
+                let mut total = rasterize_foliage_band(0, params_ref, first_band);
+                for h in handles {
+                    total += h.join().expect("foliage RGBA rasterizer worker panicked");
+                }
+                total
+            })
+        } else {
+            0
+        }
+    };
+
+    (rgba, opaque_pixels)
+}
+
+fn synthesize_foliage_texture(
+    kind: FoliageCardKind,
+    resolution: u32,
+    seed: u64,
+    base_color: Option<[f32; 3]>,
+) -> Result<(Vec<u8>, f32), ModelError> {
+    let res = resolution as usize;
+    let total_pixels = res * res;
+    let workers = if resolution >= 128 {
+        std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(res)
+            .min(8)
+    } else {
+        1
+    };
+    let (rgba, opaque_pixels) =
+        synthesize_foliage_rgba_with_workers(kind, resolution, seed, base_color, workers);
     let png_bytes = encode_rgba_png(resolution, &rgba)?;
     let alpha_coverage = (opaque_pixels as f64 / total_pixels as f64) as f32;
     Ok((png_bytes, alpha_coverage))
@@ -1367,5 +1569,22 @@ mod tests {
         })
         .expect("12-card rosette builds");
         validate(&dense.mesh).expect("12-card rosette validates cleanly");
+    }
+
+    #[test]
+    fn foliage_parallel_rgba_rasterization_matches_sequential_bit_exact() {
+        for kind in [
+            FoliageCardKind::GrassTuft,
+            FoliageCardKind::FernCluster,
+            FoliageCardKind::LeafSprig,
+            FoliageCardKind::BushCluster,
+        ] {
+            let (seq_rgba, seq_opaque) =
+                synthesize_foliage_rgba_with_workers(kind, 128, 13, Some([0.32, 0.58, 0.20]), 1);
+            let (par_rgba, par_opaque) =
+                synthesize_foliage_rgba_with_workers(kind, 128, 13, Some([0.32, 0.58, 0.20]), 4);
+            assert_eq!(par_opaque, seq_opaque, "{kind:?} opaque count mismatch");
+            assert_eq!(par_rgba, seq_rgba, "{kind:?} RGBA pixel bytes mismatch");
+        }
     }
 }

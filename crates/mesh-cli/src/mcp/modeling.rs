@@ -3414,7 +3414,7 @@ pub(crate) fn call(
         other if synth_verb::is_synth_tool(other) => {
             synth_verb::call_synth_tool(session, other, args)
         }
-        other if world::is_world_tool(other) => execute_compiled_verb(session, other, args),
+        other if world::is_world_tool(other) => world::call_world_tool(session, other, args),
         other => Err(format!("unknown modeling tool {other:?}").into()),
     }
 }

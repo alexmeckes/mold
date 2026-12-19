@@ -6,9 +6,12 @@ use mesh_model::{
     frond::{FrondParams, LeafletArrangement},
     game::{
         CableStyle, CatenaryCableOptions, FoliageCardAsset, FoliageCardKind, FoliageCardOptions,
-        GameOperation, HeightfieldDiagonal, Surface, build_catenary_cable, build_foliage_cards,
+        GameOperation, HeightfieldDiagonal, MaterialPreset, ModularKitOptions, ModularPieceKind,
+        Surface, TiledTerrainOptions, TopCoatKind, build_catenary_cable, build_foliage_cards,
+        build_modular_kit, build_tiled_terrain,
     },
     leaf_blade::{LeafBladeParams, LeafStation, LeafTip},
+    moldpack::{MOLDPAK_FLAG_INDEXED, MoldPack},
     plant_rosette::{PlantRosetteParams, RosetteBlade},
     root_flare::{RootFlareLobe, RootFlareParams},
     stair_flights::{StairFlightsParams, StairTurn},
@@ -20,10 +23,11 @@ use mesh_model::{
         TerrainNetworkNode, TerrainNetworkParams, TerrainRoundedTurn, TerrainSectionKnot,
     },
     terrain_strip::TerrainStripParams,
-    vcolor::{CarveKind, CarvePathOptions, carve_heightfield_path},
+    vcolor::{CarveKind, CarvePathOptions, VertexColorMode, carve_heightfield_path},
     wall_path::{WallOpening, WallOpeningPosition, WallPathParams},
 };
 use std::f64::consts::{PI, TAU};
+use std::path::Path;
 
 pub(super) fn is_world_tool(name: &str) -> bool {
     matches!(
@@ -36,7 +40,7 @@ pub(super) fn definitions() -> Vec<Value> {
     vec![
         tool_def(
             "build_architecture",
-            "Build architectural solid geometry: orthogonal 'wall' paths with optional door/window openings, straight 'stairs', two-flight 'stair_flights', pitched 'roof' solids (gable, shed, hip, or L-shaped joined_wings), or gravity-sagging 'catenary_cable' (smooth_tube or chain_links).",
+            "Build architectural solid geometry: orthogonal 'wall' paths with optional door/window openings, straight 'stairs', two-flight 'stair_flights', pitched 'roof' solids (gable, shed, hip, or L-shaped joined_wings), gravity-sagging 'catenary_cable' (smooth_tube or chain_links), or a grid-snapping 1-draw-call 'modular_kit' (wall, archway, doorway, corner, floor_tile, pillar, stairs) sharing synthesized trim-sheet PBR textures with optional indexed MOLDPAK1 & single-draw-call GLB export.",
             architecture_tool_schema(),
             false,
         ),
@@ -48,7 +52,7 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "build_terrain",
-            "Create a 'heightfield' terrain mesh (flat, rolling_hills, ridge, valley, or explicit heights) or apply terrain site operations ('strip', 'grade', 'corridor', 'footprint', or 'carve_path' for road/river/plateau carving with optional vertex color painting).",
+            "Create a 'heightfield' terrain mesh (flat, rolling_hills, ridge, valley, or explicit heights), generate seam-matched N x M streaming 'tiled_heightfield' chunks (shared continuous noise, optional spline carving, continuous border normals & COLOR_0 splat weights, shared PBR textures, LODs/colliders, and optional indexed MOLDPAK1 export), or apply terrain site operations ('strip', 'grade', 'corridor', 'footprint', or 'carve_path' for road/river/plateau carving with optional vertex color painting).",
             terrain_tool_schema(),
             false,
         ),
@@ -60,7 +64,7 @@ fn architecture_tool_schema() -> Value {
     let part_a = json!({
         "kind": {
             "type": "string",
-            "enum": ["wall", "stairs", "stair_flights", "roof", "catenary_cable"],
+            "enum": ["wall", "stairs", "stair_flights", "roof", "catenary_cable", "modular_kit"],
             "description": "Architectural element to construct."
         },
         "nodes": {
@@ -266,10 +270,91 @@ fn architecture_tool_schema() -> Value {
         "request_id": { "type": "string" },
         "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
     });
+    let part_c = json!({
+        "grid_size": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 16.0,
+            "default": 2.0,
+            "description": "Horizontal XY snapping grid size in meters (0.5..=16.0) for kind='modular_kit'."
+        },
+        "wall_height": {
+            "type": "number",
+            "minimum": 1.0,
+            "maximum": 16.0,
+            "default": 3.0,
+            "description": "Wall & archway height in meters (1.0..=16.0) for kind='modular_kit'."
+        },
+        "wall_thickness": {
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 2.0,
+            "default": 0.35,
+            "description": "Wall thickness in meters (0.05..=2.0, < grid_size * 0.45) for kind='modular_kit'."
+        },
+        "pieces": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "items": {
+                "type": "string",
+                "enum": ["wall", "archway", "doorway", "corner", "floor_tile", "pillar", "stairs"]
+            },
+            "description": "Subset of modular piece kinds to generate for kind='modular_kit' (defaults to all 7)."
+        },
+        "material_preset": {
+            "type": "string",
+            "enum": ["painted_metal", "brushed_metal", "weathered_stone", "wood_grain", "concrete", "scifi_panel"],
+            "default": "weathered_stone",
+            "description": "Procedural PBR trim-sheet preset for kind='modular_kit'."
+        },
+        "top_coat": {
+            "description": "Optional directional top-coat weathering layer ('snow', 'moss', 'dust', 'rust_streaks', 'none', or null) for kind='modular_kit'.",
+            "oneOf": [
+                { "type": "string", "enum": ["snow", "moss", "dust", "rust_streaks", "none"] },
+                { "type": "null" }
+            ]
+        },
+        "top_coat_amount": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "default": 0.35,
+            "description": "Top-coat blend intensity (0.0..=1.0) for kind='modular_kit'."
+        },
+        "texture_resolution": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 1024,
+            "default": 128,
+            "description": "Shared trim-sheet PBR texture resolution in pixels (64..=1024) for kind='modular_kit'."
+        },
+        "material_name": {
+            "type": "string",
+            "default": "modular_kit_trim",
+            "description": "Shared slot-0 PBR material name for kind='modular_kit'."
+        },
+        "scene_name": {
+            "type": "string",
+            "default": "modular_kit_layout",
+            "description": "Packed courtyard scene name for kind='modular_kit'."
+        },
+        "export_moldpack_path": {
+            "type": "string",
+            "description": "Optional filesystem path to atomically write an indexed MOLDPAK1 streaming pack for kind='modular_kit'."
+        },
+        "export_glb_path": {
+            "type": "string",
+            "description": "Optional filesystem path to atomically write a 1-draw-call bundled .glb for kind='modular_kit'."
+        }
+    });
     if let Value::Object(m) = part_a {
         props.extend(m);
     }
     if let Value::Object(m) = part_b {
+        props.extend(m);
+    }
+    if let Value::Object(m) = part_c {
         props.extend(m);
     }
     json!({
@@ -285,7 +370,7 @@ fn terrain_tool_schema() -> Value {
     let part_a = json!({
         "kind": {
             "type": "string",
-            "enum": ["heightfield", "strip", "grade", "corridor", "footprint", "carve_path"],
+            "enum": ["heightfield", "tiled_heightfield", "strip", "grade", "corridor", "footprint", "carve_path"],
             "description": "Terrain creation or site-work operation."
         },
         "target": {
@@ -460,10 +545,115 @@ fn terrain_tool_schema() -> Value {
         "request_id": { "type": "string" },
         "detail": { "type": "string", "enum": ["compact", "full"], "default": "compact" }
     });
+    let part_c = json!({
+        "tiles_x": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 2,
+            "description": "Number of streaming terrain tiles along X (1..=16) for kind='tiled_heightfield'."
+        },
+        "tiles_y": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "default": 2,
+            "description": "Number of streaming terrain tiles along Y (1..=16) for kind='tiled_heightfield'."
+        },
+        "tile_size": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": 1024.0,
+            "default": 8.0,
+            "description": "World-space XY width and depth of each square tile in meters for kind='tiled_heightfield'."
+        },
+        "subdivisions_per_tile": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 64,
+            "default": 8,
+            "description": "Grid cell subdivisions per tile edge (2..=64) for kind='tiled_heightfield'."
+        },
+        "height_scale": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1024.0,
+            "default": 1.6,
+            "description": "Procedural fBM + ridge elevation scale in meters for kind='tiled_heightfield'."
+        },
+        "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 42,
+            "description": "Deterministic world-space terrain noise seed for kind='tiled_heightfield'."
+        },
+        "path_depth": {
+            "type": "number",
+            "default": 0.85,
+            "description": "Spline carving depth for kind='tiled_heightfield'."
+        },
+        "path_bank_slope": {
+            "type": "number",
+            "minimum": 0.0,
+            "default": 0.75,
+            "description": "Smooth bank transition slope for spline carving in kind='tiled_heightfield'."
+        },
+        "vertex_color_mode": {
+            "description": "Continuous COLOR_0 vertex color mode across tile borders ('ambient_occlusion', 'curvature', 'terrain_splat', 'packed_utility', 'none', or null; default 'terrain_splat') for kind='tiled_heightfield'.",
+            "oneOf": [
+                { "type": "string", "enum": ["ambient_occlusion", "curvature", "terrain_splat", "packed_utility", "none"] },
+                { "type": "null" }
+            ]
+        },
+        "material_preset": {
+            "type": "string",
+            "enum": ["painted_metal", "brushed_metal", "weathered_stone", "wood_grain", "concrete", "scifi_panel"],
+            "default": "weathered_stone",
+            "description": "Shared tileable procedural PBR material preset for kind='tiled_heightfield'."
+        },
+        "top_coat": {
+            "description": "Optional directional top-coat layer ('snow', 'moss', 'dust', 'rust_streaks', 'none', or null) for kind='tiled_heightfield'.",
+            "oneOf": [
+                { "type": "string", "enum": ["snow", "moss", "dust", "rust_streaks", "none"] },
+                { "type": "null" }
+            ]
+        },
+        "texture_resolution": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 1024,
+            "default": 128,
+            "description": "Shared PBR texture resolution in pixels (64..=1024) for kind='tiled_heightfield'."
+        },
+        "lod_ratios": {
+            "type": "array",
+            "maxItems": 8,
+            "items": { "type": "number", "minimum": 0.05, "exclusiveMaximum": 1.0 },
+            "default": [0.5],
+            "description": "Optional per-tile QEM LOD reduction ratios (each in [0.05, 1.0)) for kind='tiled_heightfield'."
+        },
+        "build_colliders": {
+            "type": "boolean",
+            "default": true,
+            "description": "Generate per-tile UCX convex collision hulls inside the MOLDPAK1 pack for kind='tiled_heightfield'."
+        },
+        "scene_name": {
+            "type": "string",
+            "default": "tiled_terrain",
+            "description": "Streaming PackScene name inside MOLDPAK1 for kind='tiled_heightfield'."
+        },
+        "export_moldpack_path": {
+            "type": "string",
+            "description": "Optional filesystem path to atomically write the indexed MOLDPAK1 streaming terrain pack for kind='tiled_heightfield'."
+        }
+    });
     if let Value::Object(m) = part_a {
         props.extend(m);
     }
     if let Value::Object(m) = part_b {
+        props.extend(m);
+    }
+    if let Value::Object(m) = part_c {
         props.extend(m);
     }
     json!({
@@ -963,9 +1153,22 @@ fn compile_build_architecture(args: &Map<String, Value>) -> Result<CompiledVerb>
                 allow_self_intersections: false,
             })
         }
+        "modular_kit" => {
+            let opts = parse_modular_kit_options(args)?;
+            let output = build_modular_kit(&opts)?;
+            let piece_names: Vec<String> = output.pieces.iter().map(|p| p.name.clone()).collect();
+            extra.insert("grid_size".into(), json!(opts.grid_size));
+            extra.insert("piece_count".into(), json!(output.pieces.len()));
+            extra.insert("piece_names".into(), json!(piece_names));
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(output.showcase_mesh),
+                replace: true,
+                allow_self_intersections: false,
+            })
+        }
         other => {
             return Err(format!(
-                "invalid build_architecture kind {other:?}; expected wall, stairs, stair_flights, roof, or catenary_cable"
+                "invalid build_architecture kind {other:?}; expected wall, stairs, stair_flights, roof, catenary_cable, or modular_kit"
             )
             .into());
         }
@@ -1902,9 +2105,33 @@ fn compile_build_terrain(content: &Content, args: &Map<String, Value>) -> Result
                 allow_self_intersections: false,
             })
         }
+        "tiled_heightfield" => {
+            let opts = parse_tiled_terrain_options(args)?;
+            let output = build_tiled_terrain(&opts)?;
+            let tile_names: Vec<String> = output.tiles.iter().map(|t| t.name.clone()).collect();
+            extra.insert("tiles_x".into(), json!(opts.tiles_x));
+            extra.insert("tiles_y".into(), json!(opts.tiles_y));
+            extra.insert("tile_count".into(), json!(output.tiles.len()));
+            extra.insert("tile_names".into(), json!(tile_names));
+            extra.insert("total_vertices".into(), json!(output.total_vertices));
+            extra.insert("total_triangles".into(), json!(output.total_triangles));
+            extra.insert(
+                "max_seam_pos_error".into(),
+                json!(output.max_seam_pos_error),
+            );
+            extra.insert(
+                "max_seam_color_error".into(),
+                json!(output.max_seam_color_error),
+            );
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(output.combined_preview_mesh),
+                replace: true,
+                allow_self_intersections: false,
+            })
+        }
         other => {
             return Err(format!(
-                "invalid build_terrain kind {other:?}; expected heightfield, strip, grade, corridor, footprint, or carve_path"
+                "invalid build_terrain kind {other:?}; expected heightfield, tiled_heightfield, strip, grade, corridor, footprint, or carve_path"
             )
             .into());
         }
@@ -2163,4 +2390,452 @@ pub(super) fn call_build_foliage(
     }
 
     Ok(ToolSuccess::Json(res))
+}
+
+fn parse_world_material_preset(raw: &str) -> Result<MaterialPreset> {
+    match raw {
+        "painted_metal" => Ok(MaterialPreset::PaintedMetal),
+        "brushed_metal" => Ok(MaterialPreset::BrushedMetal),
+        "weathered_stone" => Ok(MaterialPreset::WeatheredStone),
+        "wood_grain" => Ok(MaterialPreset::WoodGrain),
+        "concrete" => Ok(MaterialPreset::Concrete),
+        "scifi_panel" => Ok(MaterialPreset::ScifiPanel),
+        other => Err(format!(
+            "invalid material_preset {other:?}; expected painted_metal, brushed_metal, weathered_stone, wood_grain, concrete, or scifi_panel"
+        )
+        .into()),
+    }
+}
+
+fn parse_world_top_coat(raw: &str) -> Result<Option<TopCoatKind>> {
+    match raw {
+        "none" => Ok(None),
+        "snow" => Ok(Some(TopCoatKind::Snow)),
+        "moss" => Ok(Some(TopCoatKind::Moss)),
+        "dust" => Ok(Some(TopCoatKind::Dust)),
+        "rust_streaks" => Ok(Some(TopCoatKind::RustStreaks)),
+        other => Err(format!(
+            "invalid top_coat {other:?}; expected snow, moss, dust, rust_streaks, or none"
+        )
+        .into()),
+    }
+}
+
+fn parse_world_vertex_color_mode(raw: &str) -> Result<Option<VertexColorMode>> {
+    match raw {
+        "none" => Ok(None),
+        "ambient_occlusion" => Ok(Some(VertexColorMode::AmbientOcclusion)),
+        "curvature" => Ok(Some(VertexColorMode::Curvature)),
+        "terrain_splat" => Ok(Some(VertexColorMode::TerrainSplat)),
+        "packed_utility" => Ok(Some(VertexColorMode::PackedUtility)),
+        other => Err(format!(
+            "invalid vertex_color_mode {other:?}; expected ambient_occlusion, curvature, terrain_splat, packed_utility, or none"
+        )
+        .into()),
+    }
+}
+
+fn parse_world_carve_kind(raw: &str) -> Result<CarveKind> {
+    match raw {
+        "road" => Ok(CarveKind::Road),
+        "river" => Ok(CarveKind::River),
+        "plateau" => Ok(CarveKind::Plateau),
+        other => {
+            Err(format!("invalid carve_kind {other:?}; expected road, river, or plateau").into())
+        }
+    }
+}
+
+fn parse_modular_piece_kind(raw: &str) -> Result<ModularPieceKind> {
+    match raw {
+        "wall" => Ok(ModularPieceKind::Wall),
+        "archway" => Ok(ModularPieceKind::Archway),
+        "doorway" => Ok(ModularPieceKind::Doorway),
+        "corner" => Ok(ModularPieceKind::Corner),
+        "floor_tile" => Ok(ModularPieceKind::FloorTile),
+        "pillar" => Ok(ModularPieceKind::Pillar),
+        "stairs" => Ok(ModularPieceKind::Stairs),
+        other => Err(format!(
+            "invalid modular_kit piece {other:?}; expected wall, archway, doorway, corner, floor_tile, pillar, or stairs"
+        )
+        .into()),
+    }
+}
+
+fn optional_finite_f32_world(args: &Map<String, Value>, key: &str) -> Result<Option<f32>> {
+    match optional_f64(args, key)? {
+        None => Ok(None),
+        Some(v) => {
+            let f = v as f32;
+            if !f.is_finite() {
+                return Err(format!("field {key:?} exceeds finite f32 range").into());
+            }
+            Ok(Some(f))
+        }
+    }
+}
+
+fn parse_tiled_terrain_options(args: &Map<String, Value>) -> Result<TiledTerrainOptions> {
+    let mut opts = TiledTerrainOptions::default();
+    if let Some(v) = optional_u32(args, "tiles_x")? {
+        opts.tiles_x = v;
+    }
+    if let Some(v) = optional_u32(args, "tiles_y")? {
+        opts.tiles_y = v;
+    }
+    if let Some(v) = optional_finite_f32_world(args, "tile_size")? {
+        opts.tile_size = v;
+    }
+    if let Some(v) = optional_u32(args, "subdivisions_per_tile")? {
+        opts.subdivisions_per_tile = v;
+    }
+    if let Some(v) = optional_finite_f32_world(args, "height_scale")? {
+        opts.height_scale = v;
+    }
+    if let Some(v) = optional_u64(args, "seed")? {
+        opts.seed = v;
+    }
+    if let Some(origin) = optional_vec3_f64(args, "origin")? {
+        opts.origin = to_f32_vec3(origin, "tiled_heightfield origin")?;
+    }
+    if let Some(carve_str) = optional_str(args, "carve_kind")? {
+        opts.carve_kind = Some(parse_world_carve_kind(carve_str)?);
+    }
+    if let Some(raw_pts) = args.get("path_points").filter(|v| !v.is_null()) {
+        let parsed: Vec<[f64; 2]> = serde_json::from_value(raw_pts.clone())
+            .map_err(|e| format!("field \"path_points\" must be an array of [x, y] points: {e}"))?;
+        let mut pts = Vec::with_capacity(parsed.len());
+        for (idx, p) in parsed.into_iter().enumerate() {
+            if !p[0].is_finite() || !p[1].is_finite() {
+                return Err(format!("path_points[{idx}] must contain finite coordinates").into());
+            }
+            let pf = [p[0] as f32, p[1] as f32];
+            if !pf[0].is_finite() || !pf[1].is_finite() {
+                return Err(format!("path_points[{idx}] exceeds finite f32 range").into());
+            }
+            pts.push(pf);
+        }
+        opts.path_points = pts;
+    } else if opts.carve_kind.is_some() {
+        let half_w = 0.5 * (opts.tiles_x as f32) * opts.tile_size;
+        let half_h = 0.5 * (opts.tiles_y as f32) * opts.tile_size;
+        opts.path_points = vec![
+            [opts.origin[0] - half_w * 0.9, opts.origin[1] - half_h * 0.3],
+            [opts.origin[0], opts.origin[1] + half_h * 0.12],
+            [opts.origin[0] + half_w * 0.9, opts.origin[1] + half_h * 0.3],
+        ];
+    }
+    if let Some(v) = optional_finite_f32_world(args, "path_width")? {
+        opts.path_width = v;
+    }
+    if let Some(v) = optional_finite_f32_world(args, "path_depth")? {
+        opts.path_depth = v;
+    }
+    if let Some(v) = optional_finite_f32_world(args, "path_bank_slope")? {
+        opts.path_bank_slope = v;
+    }
+    match args.get("vertex_color_mode") {
+        None => {}
+        Some(Value::Null) => opts.vertex_color_mode = None,
+        Some(_) => {
+            if let Some(mode_str) = optional_str(args, "vertex_color_mode")? {
+                opts.vertex_color_mode = parse_world_vertex_color_mode(mode_str)?;
+            }
+        }
+    }
+    if let Some(preset_str) = optional_str(args, "material_preset")? {
+        opts.material_preset = parse_world_material_preset(preset_str)?;
+    }
+    match args.get("top_coat") {
+        None => {}
+        Some(Value::Null) => opts.top_coat = None,
+        Some(_) => {
+            if let Some(coat_str) = optional_str(args, "top_coat")? {
+                opts.top_coat = parse_world_top_coat(coat_str)?;
+            }
+        }
+    }
+    if let Some(v) = optional_u32(args, "texture_resolution")? {
+        opts.texture_resolution = v;
+    }
+    if let Some(raw_lods) = args.get("lod_ratios").filter(|v| !v.is_null()) {
+        let parsed: Vec<f64> = serde_json::from_value(raw_lods.clone())
+            .map_err(|e| format!("field \"lod_ratios\" must be an array of numbers: {e}"))?;
+        let mut ratios = Vec::with_capacity(parsed.len());
+        for (idx, r) in parsed.into_iter().enumerate() {
+            let rf = r as f32;
+            if !r.is_finite() || !rf.is_finite() {
+                return Err(format!("lod_ratios[{idx}] must be finite").into());
+            }
+            ratios.push(rf);
+        }
+        opts.lod_ratios = ratios;
+    }
+    opts.build_colliders = optional_bool(args, "build_colliders", opts.build_colliders)?;
+    if let Some(name) = optional_str(args, "scene_name")? {
+        opts.scene_name = name.trim().to_owned();
+    }
+    Ok(opts)
+}
+
+fn parse_modular_kit_options(args: &Map<String, Value>) -> Result<ModularKitOptions> {
+    let mut opts = ModularKitOptions::default();
+    if let Some(v) = optional_finite_f32_world(args, "grid_size")? {
+        opts.grid_size = v;
+    }
+    if let Some(v) = optional_finite_f32_world(args, "wall_height")? {
+        opts.wall_height = v;
+    }
+    if let Some(v) = optional_finite_f32_world(args, "wall_thickness")? {
+        opts.wall_thickness = v;
+    }
+    if let Some(raw_pieces) = args.get("pieces").filter(|v| !v.is_null()) {
+        let arr = raw_pieces
+            .as_array()
+            .ok_or("build_architecture(kind='modular_kit') 'pieces' must be an array of strings")?;
+        let mut parsed = Vec::with_capacity(arr.len());
+        for (idx, item) in arr.iter().enumerate() {
+            let s = item
+                .as_str()
+                .ok_or_else(|| format!("pieces[{idx}] must be a piece kind string"))?;
+            parsed.push(parse_modular_piece_kind(s)?);
+        }
+        opts.pieces = parsed;
+    }
+    if let Some(preset_str) = optional_str(args, "material_preset")? {
+        opts.material_preset = parse_world_material_preset(preset_str)?;
+    }
+    match args.get("top_coat") {
+        None => {}
+        Some(Value::Null) => opts.top_coat = None,
+        Some(_) => {
+            if let Some(coat_str) = optional_str(args, "top_coat")? {
+                opts.top_coat = parse_world_top_coat(coat_str)?;
+            }
+        }
+    }
+    if let Some(v) = optional_finite_f32_world(args, "top_coat_amount")? {
+        opts.top_coat_amount = v;
+    }
+    if let Some(v) = optional_u32(args, "texture_resolution")? {
+        opts.texture_resolution = v;
+    }
+    if let Some(name) = optional_str(args, "material_name")? {
+        opts.material_name = name.trim().to_owned();
+    }
+    if let Some(name) = optional_str(args, "scene_name")? {
+        opts.scene_name = name.trim().to_owned();
+    }
+    Ok(opts)
+}
+
+fn parse_world_detail(args: &Map<String, Value>) -> Result<ResponseDetail> {
+    match optional_str(args, "detail")? {
+        None | Some("compact") => Ok(ResponseDetail::Compact),
+        Some("full") => Ok(ResponseDetail::Full),
+        Some(other) => {
+            Err(format!("invalid detail {other:?}; expected \"compact\" or \"full\"").into())
+        }
+    }
+}
+
+fn write_world_moldpack(pack: &MoldPack, path: &str) -> Result<Value> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("export_moldpack_path must be non-empty".into());
+    }
+    let bytes = pack.to_bytes()?;
+    let hdr = MoldPack::inspect_header(&bytes)?;
+    super::super::tools::write_bytes_atomic(Path::new(trimmed), &bytes)?;
+    Ok(json!({
+        "path": trimmed,
+        "bytes": bytes.len(),
+        "indexed": (hdr.flags & MOLDPAK_FLAG_INDEXED) != 0,
+        "content_hash": format!("{:016x}", hdr.content_hash),
+        "asset_count": hdr.asset_count,
+        "scene_count": hdr.scene_count,
+    }))
+}
+
+fn call_build_terrain(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let is_tiled = optional_str(args, "kind")? == Some("tiled_heightfield");
+    let prepare_only = optional_bool(args, "prepare_only", false)?;
+    if !is_tiled || prepare_only {
+        return execute_compiled_verb(session, "build_terrain", args);
+    }
+
+    require_ordinary_mode(session, "build_terrain")?;
+    let detail = parse_world_detail(args)?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    session.guard(expected_revision)?;
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("build_terrain"));
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+
+    let opts = parse_tiled_terrain_options(args)?;
+    let output = build_tiled_terrain(&opts)?;
+
+    let tile_names: Vec<String> = output.tiles.iter().map(|t| t.name.clone()).collect();
+    let tile_count = output.tiles.len();
+    let total_vertices = output.total_vertices;
+    let total_triangles = output.total_triangles;
+    let max_seam_pos_error = output.max_seam_pos_error;
+    let max_seam_color_error = output.max_seam_color_error;
+    let texture_uris: Vec<String> = output.embedded_textures.keys().cloned().collect();
+
+    let moldpack_summary = match optional_str(args, "export_moldpack_path")? {
+        Some(path) => Some(write_world_moldpack(&output.pack, path)?),
+        None => None,
+    };
+
+    let mut res = session
+        .execute(Request::Apply {
+            detail,
+            request_id,
+            expected_revision,
+            commands: vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(output.combined_preview_mesh),
+                    replace: true,
+                    allow_self_intersections: false,
+                }),
+                output_prefix,
+            }],
+        })
+        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+    session.reset_game_asset_state();
+    let mat_name = output
+        .material
+        .name
+        .clone()
+        .unwrap_or_else(|| format!("{}_material", opts.scene_name));
+    session.materials.insert(0, output.material);
+    session.material_names.insert(mat_name, 0);
+    session.embedded_textures = output.embedded_textures;
+
+    if let Some(obj) = res.as_object_mut() {
+        obj.insert("status".into(), json!("ok"));
+        obj.insert("kind".into(), json!("tiled_heightfield"));
+        obj.insert("tiles_x".into(), json!(opts.tiles_x));
+        obj.insert("tiles_y".into(), json!(opts.tiles_y));
+        obj.insert("tile_count".into(), json!(tile_count));
+        obj.insert("tile_names".into(), json!(tile_names));
+        obj.insert("total_vertices".into(), json!(total_vertices));
+        obj.insert("total_triangles".into(), json!(total_triangles));
+        obj.insert("max_seam_pos_error".into(), json!(max_seam_pos_error));
+        obj.insert("max_seam_color_error".into(), json!(max_seam_color_error));
+        obj.insert("embedded_textures".into(), json!(texture_uris));
+        if let Some(mp) = moldpack_summary {
+            obj.insert("moldpack".into(), mp);
+        }
+    }
+
+    Ok(ToolSuccess::Json(res))
+}
+
+fn call_build_architecture(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    let is_kit = optional_str(args, "kind")? == Some("modular_kit");
+    let prepare_only = optional_bool(args, "prepare_only", false)?;
+    if !is_kit || prepare_only {
+        return execute_compiled_verb(session, "build_architecture", args);
+    }
+
+    require_ordinary_mode(session, "build_architecture")?;
+    let detail = parse_world_detail(args)?;
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    session.guard(expected_revision)?;
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("build_architecture"));
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+
+    let opts = parse_modular_kit_options(args)?;
+    let output = build_modular_kit(&opts)?;
+
+    let piece_names: Vec<String> = output.pieces.iter().map(|p| p.name.clone()).collect();
+    let piece_count = output.pieces.len();
+    let texture_uris: Vec<String> = output.embedded_textures.keys().cloned().collect();
+
+    let moldpack_summary = match optional_str(args, "export_moldpack_path")? {
+        Some(path) => Some(write_world_moldpack(&output.pack, path)?),
+        None => None,
+    };
+
+    let glb_bytes = match optional_str(args, "export_glb_path")? {
+        Some(path) => {
+            let trimmed = path.trim();
+            if trimmed.is_empty() {
+                return Err("export_glb_path must be non-empty".into());
+            }
+            super::super::tools::write_bytes_atomic(
+                Path::new(trimmed),
+                &output.single_draw_call_glb,
+            )?;
+            Some(output.single_draw_call_glb.len())
+        }
+        None => None,
+    };
+
+    let mut res = session
+        .execute(Request::Apply {
+            detail,
+            request_id,
+            expected_revision,
+            commands: vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(output.showcase_mesh),
+                    replace: true,
+                    allow_self_intersections: false,
+                }),
+                output_prefix,
+            }],
+        })
+        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+    session.reset_game_asset_state();
+    let mat_name = output
+        .material
+        .name
+        .clone()
+        .unwrap_or_else(|| opts.material_name.clone());
+    session.materials.insert(0, output.material);
+    session.material_names.insert(mat_name, 0);
+    session.embedded_textures = output.embedded_textures;
+
+    if let Some(obj) = res.as_object_mut() {
+        obj.insert("status".into(), json!("ok"));
+        obj.insert("kind".into(), json!("modular_kit"));
+        obj.insert("grid_size".into(), json!(opts.grid_size));
+        obj.insert("piece_count".into(), json!(piece_count));
+        obj.insert("piece_names".into(), json!(piece_names));
+        obj.insert("embedded_textures".into(), json!(texture_uris));
+        if let Some(bytes) = glb_bytes {
+            obj.insert("glb_bytes".into(), json!(bytes));
+        }
+        if let Some(mp) = moldpack_summary {
+            obj.insert("moldpack".into(), mp);
+        }
+    }
+
+    Ok(ToolSuccess::Json(res))
+}
+
+pub(super) fn call_world_tool(
+    session: &mut Session,
+    name: &str,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    match name {
+        "build_architecture" => call_build_architecture(session, args),
+        "build_foliage" => call_build_foliage(session, args),
+        "build_terrain" => call_build_terrain(session, args),
+        other => Err(format!("unknown world modeling tool {other:?}").into()),
+    }
 }

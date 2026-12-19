@@ -1,12 +1,12 @@
 //! Zero-parse GPU skinning buffers for Kiln and Primitive engines.
 
 use crate::{
-    EngineAsset,
+    EngineAsset, Model,
     error::{MoldError, Result},
 };
 use mesh_model::{
     FaceId, PolyMesh, VertexId,
-    character_skin::{self, Clip, Definition, Pose},
+    character_skin::{self, Clip, Definition, Pose, RagdollOptions, RagdollSpec, RootMotionDelta},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -271,6 +271,102 @@ pub(crate) fn build_skinned_engine_asset(
         morph_targets,
         clips: def.clips.clone(),
     })
+}
+
+impl Model {
+    /// Auto-fit tight rest-space ragdoll/hitbox capsules and anatomical joint limits for every bone
+    /// on this rigged model.
+    pub fn fit_ragdoll(&self, options: RagdollOptions) -> Result<RagdollSpec> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "fit_ragdoll requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        character_skin::validate(self.mesh(), self.revision(), def)?;
+        Ok(character_skin::fit_ragdoll_capsules(
+            self.mesh(),
+            def,
+            &options,
+        )?)
+    }
+
+    /// Resample and blend two named animation clips (`clip_a` and `clip_b`) at uniform blend factor
+    /// `alpha` (`0.0..=1.0`) into a new or replaced clip named `out_name` with `sample_count >= 2`
+    /// keyframes.
+    pub fn blend_clips(
+        &mut self,
+        clip_a: &str,
+        clip_b: &str,
+        alpha: f32,
+        out_name: impl Into<String>,
+        sample_count: usize,
+    ) -> Result<&mut Self> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "blend_clips requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        character_skin::validate(self.mesh(), self.revision(), def)?;
+        let a = def.clips.iter().find(|c| c.name == clip_a).ok_or_else(|| {
+            MoldError::InvalidArgument(format!("blend_clips could not find source clip '{clip_a}'"))
+        })?;
+        let b = def.clips.iter().find(|c| c.name == clip_b).ok_or_else(|| {
+            MoldError::InvalidArgument(format!("blend_clips could not find source clip '{clip_b}'"))
+        })?;
+        let out_name = out_name.into();
+        let blended = character_skin::blend_clips_to_clip(
+            &def.bones,
+            a,
+            b,
+            alpha,
+            out_name.clone(),
+            sample_count,
+        )?;
+        let mut next_def = def.clone();
+        if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == out_name) {
+            *existing = blended;
+        } else {
+            next_def.clips.push(blended);
+        }
+        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+        self.skin = Some(next_def);
+        Ok(self)
+    }
+
+    /// Extract root-bone displacement from the named clip, replace it on this model with the
+    /// horizontal-locked in-place clip, and return the extracted [`RootMotionDelta`].
+    pub fn extract_root_motion(
+        &mut self,
+        clip_name: &str,
+        root_bone_index: usize,
+    ) -> Result<RootMotionDelta> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "extract_root_motion requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        character_skin::validate(self.mesh(), self.revision(), def)?;
+        let clip = def
+            .clips
+            .iter()
+            .find(|c| c.name == clip_name)
+            .ok_or_else(|| {
+                MoldError::InvalidArgument(format!(
+                    "extract_root_motion could not find clip '{clip_name}'"
+                ))
+            })?;
+        let extracted = character_skin::extract_root_motion(clip, root_bone_index)?;
+        let mut next_def = def.clone();
+        if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == clip_name) {
+            *existing = extracted.in_place_clip;
+        }
+        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+        self.skin = Some(next_def);
+        Ok(extracted.motion)
+    }
 }
 
 #[cfg(test)]
