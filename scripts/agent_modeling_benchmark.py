@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""28-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""29-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), zero-parse streaming indexed MOLDPAK1 binary
 asset/assembly/scene packs & PBR/decal/alpha-cutout/COLOR_0/assembly/scene software
 ``render_preview``, auto-published primitive cardinal roles (``$top``/``$side``), procedural PBR
 material texture synthesis (albedo/metallic-roughness/normal/AO + 3D-projected decals embedded in
-GLB), world-building (architecture/catenary cables/foliage/alpha-cutout foliage cards/terrain &
-spline path carving with COLOR_0 vertex colors), parallel variant trade-study, multi-part assembly
-& clearance auditing with flush ``gap=0.0`` single-draw-call texture atlas baking, binary/ASCII
-STL & 3MF export, OBJ/STL/3MF/GLB mesh import & watertight repair (including crossed-card foliage
-GLB roundtrip), isotropic surface remeshing, rotated-primitive exact Booleans, lossless GLB
-skin/morph/animation/texture roundtrip, automatic rigging/skinning/animation & skinned GLB export,
-instanced multi-asset biome scene composition & Poisson-disk scatter with deduplicated GLB &
-MOLDPAK1 export, f64 precision bridge, high-density spatial query, and deduplicated binary
-checkpoint workflows through ``geometry_kernel.McpClient``.
+GLB), world-building (architecture/modular 1-draw-call level kits/catenary cables/foliage/
+alpha-cutout foliage cards/terrain, seam-matched N x M streaming tiled terrain & spline path
+carving with COLOR_0 vertex colors), parallel variant trade-study, multi-part assembly & clearance
+auditing with flush ``gap=0.0`` single-draw-call texture atlas baking, binary/ASCII STL & 3MF
+export, OBJ/STL/3MF/GLB mesh import & watertight repair (including crossed-card foliage GLB
+roundtrip), isotropic surface remeshing, rotated-primitive exact Booleans, lossless GLB
+skin/morph/animation/texture roundtrip, automatic rigging/skinning/animation/ragdoll capsule
+fitting/SLERP clip blending/root-motion extraction/2-bone IK & skinned GLB export, instanced
+multi-asset biome scene composition & Poisson-disk scatter with deduplicated GLB & MOLDPAK1 export,
+f64 precision bridge, high-density spatial query, and deduplicated binary checkpoint workflows
+through ``geometry_kernel.McpClient``.
 """
 from __future__ import annotations
 
@@ -3154,6 +3156,179 @@ def bench_phase28_cardinal_roles_scene_moldpack_and_preview(
     }
 
 
+def bench_phase29_tiled_terrain_modular_kit_ragdoll_ik(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """Workflow #29: seam-matched 2x2 streaming terrain, 7-piece 1-draw-call modular kit, ragdoll, clip blend, root-motion & 2-bone IK."""
+    # 1. Seam-matched 2x2 river-carved COLOR_0 tiled streaming terrain -> indexed MOLDPAK1 + vcolor PNG.
+    terrain_pack_path = sess.work_dir / "phase29_tiled_terrain.moldpack"
+    terrain_res = sess.call(
+        "build_terrain",
+        {
+            "kind": "tiled_heightfield",
+            "tiles_x": 2,
+            "tiles_y": 2,
+            "tile_size": 8.0,
+            "subdivisions_per_tile": 6,
+            "carve_kind": "river",
+            "path_points": [[-7.0, -2.0], [0.0, 0.5], [7.0, 2.0]],
+            "texture_resolution": 64,
+            "export_moldpack_path": str(terrain_pack_path),
+        },
+    )["data"]
+    assert terrain_res.get("status") == "ok", f"tiled_heightfield failed: {terrain_res}"
+    assert int(terrain_res.get("tile_count", 0)) == 4, f"expected 4 tiles: {terrain_res}"
+    seam_pos = float(terrain_res.get("max_seam_pos_error", 1.0))
+    seam_col = float(terrain_res.get("max_seam_color_error", 1.0))
+    assert seam_pos < 1e-5 and seam_col < 1e-5, (
+        f"expected zero seam errors, got pos={seam_pos} col={seam_col}: {terrain_res}"
+    )
+    assert terrain_res.get("moldpack", {}).get("indexed") is True, (
+        f"expected indexed terrain MOLDPAK1: {terrain_res}"
+    )
+    terrain_pack_bytes = terrain_pack_path.read_bytes()
+    assert len(terrain_pack_bytes) > 32 and terrain_pack_bytes[:8] == b"MOLDPAK1"
+    t_ver, t_flags, t_assets, t_scenes, _ = struct.unpack_from("<IIIIQ", terrain_pack_bytes, 8)
+    assert t_ver == 1 and t_flags == 1 and t_assets == 4 and t_scenes == 1
+
+    terrain_png_path = sess.work_dir / "phase29_terrain_vcolor.png"
+    sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "shading": "vcolor",
+            "view": "three_quarter",
+            "size": 128,
+            "annotate": False,
+            "path": str(terrain_png_path),
+        },
+    )
+    terrain_png = terrain_png_path.read_bytes()
+    assert len(terrain_png) > 64 and terrain_png.startswith(PNG_MAGIC), "invalid terrain vcolor PNG"
+
+    # 2. 7-piece 1-draw-call modular level kit -> indexed MOLDPAK1 + 4-PNG GLB + material PNG.
+    sess.call("undo_redo", {"action": "reset"})
+    kit_pack_path = sess.work_dir / "phase29_modular_kit.moldpack"
+    kit_glb_path = sess.work_dir / "phase29_modular_kit.glb"
+    kit_res = sess.call(
+        "build_architecture",
+        {
+            "kind": "modular_kit",
+            "grid_size": 2.0,
+            "texture_resolution": 64,
+            "export_moldpack_path": str(kit_pack_path),
+            "export_glb_path": str(kit_glb_path),
+        },
+    )["data"]
+    assert kit_res.get("status") == "ok", f"modular_kit failed: {kit_res}"
+    assert int(kit_res.get("piece_count", 0)) == 7, f"expected 7 pieces: {kit_res}"
+    assert kit_res.get("moldpack", {}).get("indexed") is True, (
+        f"expected indexed modular_kit MOLDPAK1: {kit_res}"
+    )
+    kit_glb_bytes = kit_glb_path.read_bytes()
+    assert len(kit_glb_bytes) > 20 and kit_glb_bytes[:4] == b"glTF"
+    kit_json_len = struct.unpack_from("<I", kit_glb_bytes, 12)[0]
+    kit_doc = json.loads(kit_glb_bytes[20 : 20 + kit_json_len].decode("utf-8"))
+    assert len(kit_doc.get("materials", [])) == 1, f"expected 1 material in kit GLB: {kit_doc}"
+    assert len(kit_doc.get("images", [])) == 4, f"expected 4 PNG images in kit GLB: {kit_doc}"
+    assert len(kit_doc["meshes"][0]["primitives"]) == 1, f"expected 1 draw call in kit GLB: {kit_doc}"
+
+    kit_pack_bytes = kit_pack_path.read_bytes()
+    assert len(kit_pack_bytes) > 32 and kit_pack_bytes[:8] == b"MOLDPAK1"
+    k_ver, k_flags, k_assets, k_scenes, _ = struct.unpack_from("<IIIIQ", kit_pack_bytes, 8)
+    assert k_ver == 1 and k_flags == 1 and k_assets == 7 and k_scenes == 1
+
+    kit_png_path = sess.work_dir / "phase29_kit_material.png"
+    sess.call(
+        "render_preview",
+        {
+            "format": "png",
+            "shading": "material",
+            "view": "three_quarter",
+            "size": 128,
+            "annotate": False,
+            "path": str(kit_png_path),
+        },
+    )
+    kit_png = kit_png_path.read_bytes()
+    assert len(kit_png) > 64 and kit_png.startswith(PNG_MAGIC), "invalid kit material PNG"
+
+    # 3. Rigged biped: fit_ragdoll + blend_clips + extract_root_motion + solve_two_bone_ik.
+    sess.call("undo_redo", {"action": "reset"})
+    sess.call("build_primitive", {"kind": "box", "size": [1.2, 0.8, 2.0]})
+    sess.call("subdivide_or_smooth", {"levels": 2})
+    sess.call("rig_and_skin", {"action": "auto_rig", "preset": "biped"})
+    sess.call(
+        "rig_and_skin",
+        {"action": "add_procedural_clip", "anim_preset": "idle_breathe", "duration": 2.0},
+    )
+    sess.call(
+        "rig_and_skin",
+        {"action": "add_procedural_clip", "anim_preset": "walk_cycle", "duration": 1.2},
+    )
+    ragdoll = sess.call("rig_and_skin", {"action": "fit_ragdoll"})["data"]
+    assert int(ragdoll.get("capsule_count", 0)) == 13, f"expected 13 capsules: {ragdoll}"
+    total_mass = float(ragdoll.get("total_mass_kg", 0.0))
+    assert total_mass > 0.0, f"expected positive ragdoll mass: {ragdoll}"
+
+    blended = sess.call(
+        "rig_and_skin",
+        {
+            "action": "blend_clips",
+            "clip_a": "idle_breathe",
+            "clip_b": "walk_cycle",
+            "alpha": 0.5,
+            "clip_name": "walk_idle_50",
+            "sample_count": 9,
+        },
+    )["data"]
+    assert int(blended.get("key_count", 0)) == 9, f"expected 9 blended keys: {blended}"
+    assert int(blended.get("total_clips", 0)) == 3, f"expected 3 clips: {blended}"
+
+    rm = sess.call(
+        "rig_and_skin",
+        {
+            "action": "extract_root_motion",
+            "clip_name": "walk_cycle",
+            "root_bone_index": 0,
+            "replace_clip": True,
+        },
+    )["data"]
+    assert float(rm.get("motion", {}).get("duration_sec", 0.0)) > 0.0, f"invalid root motion: {rm}"
+
+    ik = sess.call(
+        "rig_and_skin",
+        {
+            "action": "solve_two_bone_ik",
+            "root": [0.0, 0.0, 1.0],
+            "mid": [0.0, 0.05, 0.5],
+            "end": [0.0, 0.0, 0.0],
+            "target": [0.0, 0.15, 0.2],
+            "pole_dir": [0.0, 1.0, 0.0],
+        },
+    )["data"]
+    ik_err = float(ik.get("reach_error", 1.0))
+    assert ik_err < 1e-4 and ik.get("clamped") is False, f"expected exact 2-bone IK: {ik}"
+
+    if sess.preview_dir is not None:
+        sess.preview_dir.mkdir(parents=True, exist_ok=True)
+        (sess.preview_dir / "29_tiled_terrain_vcolor.png").write_bytes(terrain_png)
+        (sess.preview_dir / "29_modular_kit_material.png").write_bytes(kit_png)
+
+    metrics = (
+        f"tiles=4(seam={seam_pos:.1e}) kit=7pc/1dc ragdoll=13cap({total_mass:.1f}kg) "
+        f"blend=3clips ik_err={ik_err:.1e}"
+    )
+    return metrics, {
+        "terrain_moldpack_bytes": len(terrain_pack_bytes),
+        "kit_moldpack_bytes": len(kit_pack_bytes),
+        "kit_glb_bytes": len(kit_glb_bytes),
+        "ragdoll_capsules": int(ragdoll["capsule_count"]),
+        "ragdoll_mass_kg": total_mass,
+        "ik_reach_error": ik_err,
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -3194,6 +3369,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     (
         "phase28_cardinal_roles_scene_moldpack_and_preview",
         bench_phase28_cardinal_roles_scene_moldpack_and_preview,
+    ),
+    (
+        "phase29_tiled_terrain_modular_kit_ragdoll_ik",
+        bench_phase29_tiled_terrain_modular_kit_ragdoll_ik,
     ),
 ]
 
@@ -3287,7 +3466,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 28-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 29-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

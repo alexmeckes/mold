@@ -7727,3 +7727,259 @@ fn mcp_phase28_cardinal_roles_scene_moldpack_scene_render_and_preview_cli() {
     );
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase29_tiled_terrain_modular_kit_ragdoll_and_blend_clips() {
+    let png_magic = [0x89u8, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("phase29-world-kit-ragdoll-ik");
+
+    // 1. Verify tools/list remains pinned at exactly 50 curated tools.
+    let tools_resp = client.request("tools/list", json!({}));
+    let tools = tools_resp["result"]["tools"]
+        .as_array()
+        .expect("tools/list array");
+    assert_eq!(tools.len(), 50, "expected exactly 50 MCP tools");
+
+    // 2. Seam-matched 2x2 river-carved tiled_heightfield -> indexed MOLDPAK1 + vcolor render_preview.
+    let terrain_pack_path = out_dir.join("phase29_tiled_terrain.moldpack");
+    let terrain_res = client.call_tool_json(
+        "build_terrain",
+        json!({
+            "kind": "tiled_heightfield",
+            "tiles_x": 2,
+            "tiles_y": 2,
+            "tile_size": 8.0,
+            "subdivisions_per_tile": 6,
+            "carve_kind": "river",
+            "path_points": [[-7.0, -2.0], [0.0, 0.5], [7.0, 2.0]],
+            "texture_resolution": 64,
+            "export_moldpack_path": terrain_pack_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(terrain_res["status"], json!("ok"), "{terrain_res}");
+    assert_eq!(
+        terrain_res["kind"],
+        json!("tiled_heightfield"),
+        "{terrain_res}"
+    );
+    assert_eq!(terrain_res["tile_count"], json!(4), "{terrain_res}");
+    let seam_pos = terrain_res["max_seam_pos_error"]
+        .as_f64()
+        .expect("max_seam_pos_error");
+    assert!(
+        seam_pos < 1e-5,
+        "expected max_seam_pos_error < 1e-5, got {seam_pos}: {terrain_res}"
+    );
+    assert_eq!(
+        terrain_res["moldpack"]["indexed"],
+        json!(true),
+        "{terrain_res}"
+    );
+    assert_eq!(
+        terrain_res["moldpack"]["asset_count"],
+        json!(4),
+        "{terrain_res}"
+    );
+    assert!(
+        terrain_pack_path.exists(),
+        "expected tiled terrain .moldpack"
+    );
+    let terrain_pack_bytes =
+        std::fs::read(&terrain_pack_path).expect("read tiled terrain .moldpack");
+    assert!(terrain_pack_bytes.starts_with(b"MOLDPAK1"));
+    let lazy_tile =
+        mesh_model::moldpack::MoldPack::load_asset_by_name(&terrain_pack_bytes, "tile_0_1")
+            .expect("lazy load tile_0_1 from tiled terrain .moldpack");
+    assert_eq!(lazy_tile.name, "tile_0_1");
+    assert_eq!(lazy_tile.textures.len(), 4);
+
+    let terrain_png_path = out_dir.join("phase29_terrain_vcolor.png");
+    let terrain_preview = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "vcolor",
+            "view": "three_quarter",
+            "size": 128,
+            "annotate": false,
+            "path": terrain_png_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        terrain_preview["isError"], true,
+        "tiled terrain vcolor render_preview failed: {terrain_preview}"
+    );
+    let terrain_png = std::fs::read(&terrain_png_path).expect("read terrain vcolor PNG");
+    assert!(terrain_png.len() > 64 && terrain_png.starts_with(&png_magic));
+
+    // 3. 7-piece 1-draw-call modular_kit -> indexed MOLDPAK1 + 4-PNG GLB + material render_preview.
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let kit_pack_path = out_dir.join("phase29_modular_kit.moldpack");
+    let kit_glb_path = out_dir.join("phase29_modular_kit.glb");
+    let kit_res = client.call_tool_json(
+        "build_architecture",
+        json!({
+            "kind": "modular_kit",
+            "grid_size": 2.0,
+            "texture_resolution": 64,
+            "export_moldpack_path": kit_pack_path.to_str().unwrap(),
+            "export_glb_path": kit_glb_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(kit_res["status"], json!("ok"), "{kit_res}");
+    assert_eq!(kit_res["kind"], json!("modular_kit"), "{kit_res}");
+    assert_eq!(kit_res["piece_count"], json!(7), "{kit_res}");
+    assert!(
+        kit_res["glb_bytes"].as_u64().unwrap_or(0) > 0,
+        "expected non-zero modular kit GLB bytes: {kit_res}"
+    );
+    assert_eq!(kit_res["moldpack"]["indexed"], json!(true), "{kit_res}");
+    assert_eq!(kit_res["moldpack"]["asset_count"], json!(7), "{kit_res}");
+    assert!(kit_pack_path.exists(), "expected modular kit .moldpack");
+    assert!(kit_glb_path.exists(), "expected modular kit .glb");
+
+    let kit_glb_bytes = std::fs::read(&kit_glb_path).expect("read modular kit .glb");
+    assert_eq!(&kit_glb_bytes[0..4], b"glTF");
+    let kit_json_len = u32::from_le_bytes(kit_glb_bytes[12..16].try_into().unwrap()) as usize;
+    let kit_doc: Value = serde_json::from_slice(&kit_glb_bytes[20..20 + kit_json_len])
+        .expect("parse modular kit GLB JSON chunk");
+    assert_eq!(kit_doc["materials"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        kit_doc["meshes"][0]["primitives"].as_array().map(Vec::len),
+        Some(1)
+    );
+    assert_eq!(kit_doc["images"].as_array().map(Vec::len), Some(4));
+
+    let kit_pack_bytes = std::fs::read(&kit_pack_path).expect("read modular kit .moldpack");
+    let lazy_archway =
+        mesh_model::moldpack::MoldPack::load_asset_by_name(&kit_pack_bytes, "kit_archway")
+            .expect("lazy load kit_archway from modular kit .moldpack");
+    assert_eq!(lazy_archway.name, "kit_archway");
+    assert_eq!(lazy_archway.textures.len(), 4);
+
+    let kit_png_path = out_dir.join("phase29_kit_material.png");
+    let kit_preview = client.call_tool(
+        "render_preview",
+        json!({
+            "format": "png",
+            "shading": "material",
+            "view": "three_quarter",
+            "size": 128,
+            "annotate": false,
+            "path": kit_png_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        kit_preview["isError"], true,
+        "modular kit material render_preview failed: {kit_preview}"
+    );
+    let kit_png = std::fs::read(&kit_png_path).expect("read modular kit material PNG");
+    assert!(kit_png.len() > 64 && kit_png.starts_with(&png_magic));
+
+    // 4. rig_and_skin on biped: auto_rig + idle_breathe + walk_cycle -> fit_ragdoll -> blend_clips ->
+    //    extract_root_motion -> solve_two_bone_ik.
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [1.2, 0.8, 2.0]
+        }),
+    );
+    client.call_tool_json("subdivide_or_smooth", json!({ "levels": 2 }));
+    client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "auto_rig",
+            "preset": "biped"
+        }),
+    );
+    client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "idle_breathe",
+            "duration": 2.0
+        }),
+    );
+    client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2
+        }),
+    );
+
+    let ragdoll_res = client.call_tool_json("rig_and_skin", json!({ "action": "fit_ragdoll" }));
+    assert_eq!(ragdoll_res["status"], json!("ok"), "{ragdoll_res}");
+    assert_eq!(ragdoll_res["capsule_count"], json!(13), "{ragdoll_res}");
+    assert!(
+        ragdoll_res["total_mass_kg"].as_f64().unwrap_or(0.0) > 0.0,
+        "expected positive total_mass_kg: {ragdoll_res}"
+    );
+    assert_eq!(
+        ragdoll_res["capsules"].as_array().map(Vec::len),
+        Some(13),
+        "{ragdoll_res}"
+    );
+
+    let blend_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "blend_clips",
+            "clip_a": "idle_breathe",
+            "clip_b": "walk_cycle",
+            "alpha": 0.5,
+            "clip_name": "walk_idle_50",
+            "sample_count": 9
+        }),
+    );
+    assert_eq!(blend_res["status"], json!("ok"), "{blend_res}");
+    assert_eq!(blend_res["clip_name"], json!("walk_idle_50"), "{blend_res}");
+    assert_eq!(blend_res["key_count"], json!(9), "{blend_res}");
+    assert_eq!(blend_res["total_clips"], json!(3), "{blend_res}");
+
+    let rm_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "extract_root_motion",
+            "clip_name": "walk_cycle",
+            "root_bone_index": 0,
+            "replace_clip": true
+        }),
+    );
+    assert_eq!(rm_res["status"], json!("ok"), "{rm_res}");
+    assert!(
+        rm_res["motion"]["duration_sec"].as_f64().unwrap_or(0.0) > 0.0,
+        "expected positive root motion duration_sec: {rm_res}"
+    );
+
+    let ik_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "solve_two_bone_ik",
+            "root": [0.0, 0.0, 1.0],
+            "mid": [0.0, 0.05, 0.5],
+            "end": [0.0, 0.0, 0.0],
+            "target": [0.0, 0.15, 0.2],
+            "pole_dir": [0.0, 1.0, 0.0]
+        }),
+    );
+    assert_eq!(ik_res["status"], json!("ok"), "{ik_res}");
+    assert_eq!(ik_res["clamped"], json!(false), "{ik_res}");
+    let reach_err = ik_res["reach_error"].as_f64().expect("reach_error");
+    assert!(
+        reach_err < 1e-4,
+        "expected analytic 2-bone IK reach_error < 1e-4, got {reach_err}: {ik_res}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

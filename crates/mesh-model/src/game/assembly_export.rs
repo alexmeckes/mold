@@ -781,7 +781,7 @@ fn atlas_average_four_neighbors(
     x: usize,
     y: usize,
     filled: &[bool],
-    buffers: &[&mut [u8]; 4],
+    buffers: &[&[u8]; 4],
 ) -> Option<[[u8; 3]; 4]> {
     let y_lo = y.saturating_sub(1);
     let y_hi = (y + 1).min(res - 1);
@@ -822,11 +822,34 @@ fn atlas_average_four_neighbors(
     }))
 }
 
-fn atlas_dilate_four_maps(
+fn atlas_dilate_pass0_band(
+    res: usize,
+    y_start: usize,
+    y_end: usize,
+    filled: &[bool],
+    buffers: &[&[u8]; 4],
+    out: &mut Vec<(usize, [[u8; 3]; 4])>,
+) {
+    for y in y_start..y_end {
+        let row = y * res;
+        for x in 0..res {
+            let idx = row + x;
+            if filled[idx] {
+                continue;
+            }
+            if let Some(vals) = atlas_average_four_neighbors(res, x, y, filled, buffers) {
+                out.push((idx, vals));
+            }
+        }
+    }
+}
+
+fn atlas_dilate_four_maps_with_workers(
     res: usize,
     passes: u32,
     filled: &mut [bool],
     mut buffers: [&mut [u8]; 4],
+    workers: usize,
 ) {
     if passes == 0 || res == 0 {
         return;
@@ -834,15 +857,51 @@ fn atlas_dilate_four_maps(
     let total = res * res;
     let mut updates: Vec<(usize, [[u8; 3]; 4])> = Vec::with_capacity(res.saturating_mul(16));
 
-    for y in 0..res {
-        let row = y * res;
-        for x in 0..res {
-            let idx = row + x;
-            if filled[idx] {
-                continue;
-            }
-            if let Some(vals) = atlas_average_four_neighbors(res, x, y, filled, &buffers) {
-                updates.push((idx, vals));
+    {
+        let ro_filled: &[bool] = filled;
+        let ro_buffers: [&[u8]; 4] = [buffers[0], buffers[1], buffers[2], buffers[3]];
+        if workers <= 1 {
+            atlas_dilate_pass0_band(res, 0, res, ro_filled, &ro_buffers, &mut updates);
+        } else {
+            let band_rows = res.div_ceil(workers);
+            let band_count = res.div_ceil(band_rows);
+            let (first_updates, rest_updates) = std::thread::scope(|scope| {
+                let handles: Vec<_> = (1..band_count)
+                    .map(|band| {
+                        let y_start = band * band_rows;
+                        let y_end = (y_start + band_rows).min(res);
+                        scope.spawn(move || {
+                            let mut local = Vec::with_capacity((y_end - y_start).saturating_mul(4));
+                            atlas_dilate_pass0_band(
+                                res,
+                                y_start,
+                                y_end,
+                                ro_filled,
+                                &ro_buffers,
+                                &mut local,
+                            );
+                            local
+                        })
+                    })
+                    .collect();
+                let mut first = Vec::with_capacity(band_rows.saturating_mul(4));
+                atlas_dilate_pass0_band(
+                    res,
+                    0,
+                    band_rows.min(res),
+                    ro_filled,
+                    &ro_buffers,
+                    &mut first,
+                );
+                let rest: Vec<_> = handles
+                    .into_iter()
+                    .map(|h| h.join().expect("atlas dilation pass0 worker panicked"))
+                    .collect();
+                (first, rest)
+            });
+            updates.extend(first_updates);
+            for band_updates in rest_updates {
+                updates.extend(band_updates);
             }
         }
     }
@@ -887,13 +946,69 @@ fn atlas_dilate_four_maps(
         if candidates.is_empty() {
             break;
         }
-        updates.clear();
         for &idx in &candidates {
             queued[idx] = false;
-            let y = idx / res;
-            let x = idx - y * res;
-            if let Some(vals) = atlas_average_four_neighbors(res, x, y, filled, &buffers) {
-                updates.push((idx, vals));
+        }
+        updates.clear();
+        {
+            let ro_filled: &[bool] = filled;
+            let ro_buffers: [&[u8]; 4] = [buffers[0], buffers[1], buffers[2], buffers[3]];
+            if workers <= 1 || candidates.len() < 1024 {
+                for &idx in &candidates {
+                    let y = idx / res;
+                    let x = idx - y * res;
+                    if let Some(vals) =
+                        atlas_average_four_neighbors(res, x, y, ro_filled, &ro_buffers)
+                    {
+                        updates.push((idx, vals));
+                    }
+                }
+            } else {
+                let chunk_size = candidates.len().div_ceil(workers);
+                let mut chunks = candidates.chunks(chunk_size);
+                let first_chunk = chunks.next().unwrap_or(&[]);
+                let (first_updates, rest_updates) = std::thread::scope(|scope| {
+                    let handles: Vec<_> = chunks
+                        .map(|chunk| {
+                            scope.spawn(move || {
+                                let mut local = Vec::with_capacity(chunk.len());
+                                for &idx in chunk {
+                                    let y = idx / res;
+                                    let x = idx - y * res;
+                                    if let Some(vals) = atlas_average_four_neighbors(
+                                        res,
+                                        x,
+                                        y,
+                                        ro_filled,
+                                        &ro_buffers,
+                                    ) {
+                                        local.push((idx, vals));
+                                    }
+                                }
+                                local
+                            })
+                        })
+                        .collect();
+                    let mut first = Vec::with_capacity(first_chunk.len());
+                    for &idx in first_chunk {
+                        let y = idx / res;
+                        let x = idx - y * res;
+                        if let Some(vals) =
+                            atlas_average_four_neighbors(res, x, y, ro_filled, &ro_buffers)
+                        {
+                            first.push((idx, vals));
+                        }
+                    }
+                    let rest: Vec<_> = handles
+                        .into_iter()
+                        .map(|h| h.join().expect("atlas dilation frontier worker panicked"))
+                        .collect();
+                    (first, rest)
+                });
+                updates.extend(first_updates);
+                for chunk_updates in rest_updates {
+                    updates.extend(chunk_updates);
+                }
             }
         }
         if updates.is_empty() {
@@ -909,6 +1024,233 @@ fn atlas_dilate_four_maps(
             }
         }
     }
+}
+
+fn atlas_dilate_four_maps(res: usize, passes: u32, filled: &mut [bool], buffers: [&mut [u8]; 4]) {
+    let workers = if res >= 128 {
+        std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(res)
+            .min(8)
+    } else {
+        1
+    };
+    atlas_dilate_four_maps_with_workers(res, passes, filled, buffers, workers);
+}
+
+struct SynthesizedAtlasGroup {
+    albedo: Vec<u8>,
+    mr: Vec<u8>,
+    norm: Vec<u8>,
+    ao: Vec<u8>,
+    mask: Vec<bool>,
+    base_maps: Option<crate::game::synth::SynthesizedMaterialMaps>,
+}
+
+fn synthesize_atlas_group(
+    merged_mesh: &PolyMesh,
+    group_opts: &crate::game::synth::MaterialSynthOptions,
+    group_faces: &[FaceId],
+    resolution: u32,
+    keep_base_maps: bool,
+) -> Result<SynthesizedAtlasGroup, ModelError> {
+    let sub_mesh = extract_face_subset(merged_mesh, group_faces)?;
+    let mut no_dilate_opts = group_opts.clone();
+    no_dilate_opts.dilation_px = 0;
+    let group_maps = crate::game::synth::synthesize_pbr_material(&sub_mesh, &no_dilate_opts)?;
+    let albedo = decode_rgb_png(&group_maps.albedo_png, resolution)?;
+    let mr = decode_rgb_png(&group_maps.metallic_roughness_png, resolution)?;
+    let norm = decode_rgb_png(&group_maps.normal_png, resolution)?;
+    let ao = decode_rgb_png(&group_maps.ao_png, resolution)?;
+    let mask = rasterize_uv_coverage_mask(&sub_mesh, resolution)?;
+    Ok(SynthesizedAtlasGroup {
+        albedo,
+        mr,
+        norm,
+        ao,
+        mask,
+        base_maps: keep_base_maps.then_some(group_maps),
+    })
+}
+
+type AtlasSynthJob = (crate::game::synth::MaterialSynthOptions, Vec<FaceId>);
+
+fn synthesize_atlas_chunk(
+    merged_mesh: &PolyMesh,
+    start_idx: usize,
+    chunk: &[AtlasSynthJob],
+    resolution: u32,
+) -> Result<Vec<(usize, SynthesizedAtlasGroup)>, ModelError> {
+    let mut local = Vec::with_capacity(chunk.len());
+    for (offset, (group_opts, group_faces)) in chunk.iter().enumerate() {
+        let idx = start_idx + offset;
+        let group =
+            synthesize_atlas_group(merged_mesh, group_opts, group_faces, resolution, idx == 0)?;
+        local.push((idx, group));
+    }
+    Ok(local)
+}
+
+fn synthesize_atlas_groups(
+    merged_mesh: &PolyMesh,
+    groups: &[AtlasSynthJob],
+    resolution: u32,
+) -> Result<Vec<SynthesizedAtlasGroup>, ModelError> {
+    let workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(groups.len())
+        .min(8);
+    if groups.len() < 2 || workers <= 1 {
+        let mut out = Vec::with_capacity(groups.len());
+        for (idx, (group_opts, group_faces)) in groups.iter().enumerate() {
+            out.push(synthesize_atlas_group(
+                merged_mesh,
+                group_opts,
+                group_faces,
+                resolution,
+                idx == 0,
+            )?);
+        }
+        return Ok(out);
+    }
+
+    let chunk_size = groups.len().div_ceil(workers);
+    let mut chunks = groups.chunks(chunk_size).enumerate();
+    let Some((_, first_chunk)) = chunks.next() else {
+        return Ok(Vec::new());
+    };
+
+    let (first_res, rest_results) = std::thread::scope(|scope| {
+        let handles: Vec<_> = chunks
+            .map(|(chunk_idx, chunk)| {
+                let start_idx = chunk_idx * chunk_size;
+                scope.spawn(move || {
+                    synthesize_atlas_chunk(merged_mesh, start_idx, chunk, resolution)
+                })
+            })
+            .collect();
+        let first = synthesize_atlas_chunk(merged_mesh, 0, first_chunk, resolution);
+        let rest: Vec<_> = handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .expect("assembly atlas group synthesis worker panicked")
+            })
+            .collect();
+        (first, rest)
+    });
+
+    // Store back in exact deterministic BTreeMap key order so compositing order is unchanged.
+    let mut ordered: BTreeMap<usize, SynthesizedAtlasGroup> = BTreeMap::new();
+    for (idx, group) in first_res? {
+        ordered.insert(idx, group);
+    }
+    for res in rest_results {
+        for (idx, group) in res? {
+            ordered.insert(idx, group);
+        }
+    }
+    Ok(ordered.into_values().collect())
+}
+
+fn composite_atlas_band(
+    start_texel: usize,
+    filled_band: &mut [bool],
+    bands: [&mut [u8]; 4],
+    groups: &[SynthesizedAtlasGroup],
+) -> usize {
+    let mut band_rasterized = 0usize;
+    for (local_idx, filled_slot) in filled_band.iter_mut().enumerate() {
+        let global_idx = start_texel + local_idx;
+        let local_off = local_idx * 3;
+        if let Some(g) = groups.iter().rev().find(|g| g.mask[global_idx]) {
+            *filled_slot = true;
+            band_rasterized += 1;
+            let global_off = global_idx * 3;
+            bands[0][local_off..local_off + 3]
+                .copy_from_slice(&g.albedo[global_off..global_off + 3]);
+            bands[1][local_off..local_off + 3].copy_from_slice(&g.mr[global_off..global_off + 3]);
+            bands[2][local_off..local_off + 3].copy_from_slice(&g.norm[global_off..global_off + 3]);
+            bands[3][local_off..local_off + 3].copy_from_slice(&g.ao[global_off..global_off + 3]);
+        } else {
+            bands[0][local_off] = 128;
+            bands[0][local_off + 1] = 128;
+            bands[0][local_off + 2] = 128;
+            bands[1][local_off] = 255;
+            bands[1][local_off + 1] = 180;
+            bands[1][local_off + 2] = 0;
+            bands[2][local_off] = 128;
+            bands[2][local_off + 1] = 128;
+            bands[2][local_off + 2] = 255;
+            bands[3][local_off] = 255;
+            bands[3][local_off + 1] = 255;
+            bands[3][local_off + 2] = 255;
+        }
+    }
+    band_rasterized
+}
+
+fn composite_atlas_groups_with_workers(
+    res: usize,
+    filled: &mut [bool],
+    buffers: [&mut [u8]; 4],
+    groups: &[SynthesizedAtlasGroup],
+    workers: usize,
+) -> usize {
+    if workers <= 1 {
+        return composite_atlas_band(0, filled, buffers, groups);
+    }
+    let [albedo_buf, mr_buf, norm_buf, ao_buf] = buffers;
+    let band_rows = res.div_ceil(workers);
+    let band_texels = band_rows * res;
+    let band_bytes = band_texels * 3;
+    let mut bands = filled
+        .chunks_mut(band_texels)
+        .zip(albedo_buf.chunks_mut(band_bytes))
+        .zip(mr_buf.chunks_mut(band_bytes))
+        .zip(norm_buf.chunks_mut(band_bytes))
+        .zip(ao_buf.chunks_mut(band_bytes))
+        .enumerate();
+    let Some((_, ((((first_filled, first_a), first_m), first_n), first_o))) = bands.next() else {
+        return 0;
+    };
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = bands
+            .map(|(band_idx, ((((f_b, a_b), m_b), n_b), o_b))| {
+                let start_texel = band_idx * band_texels;
+                scope.spawn(move || {
+                    composite_atlas_band(start_texel, f_b, [a_b, m_b, n_b, o_b], groups)
+                })
+            })
+            .collect();
+        let mut total = composite_atlas_band(
+            0,
+            first_filled,
+            [first_a, first_m, first_n, first_o],
+            groups,
+        );
+        for h in handles {
+            total += h.join().expect("assembly atlas composite worker panicked");
+        }
+        total
+    })
+}
+
+fn composite_atlas_groups(
+    res: usize,
+    filled: &mut [bool],
+    buffers: [&mut [u8]; 4],
+    groups: &[SynthesizedAtlasGroup],
+) -> usize {
+    let workers = if res >= 128 {
+        std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(res)
+            .min(8)
+    } else {
+        1
+    };
+    composite_atlas_groups_with_workers(res, filled, buffers, groups, workers)
 }
 
 fn aabb_strictly_overlaps(
@@ -1476,56 +1818,29 @@ pub fn bake_assembly_atlas(
     } else {
         let res = options.resolution as usize;
         let total_texels = res * res;
+        let max_dilation_px = groups
+            .iter()
+            .map(|(opts, _)| opts.dilation_px)
+            .max()
+            .unwrap_or(0);
+        let mut synthesized = synthesize_atlas_groups(&merged_mesh, &groups, options.resolution)?;
+        let base_maps = synthesized
+            .first_mut()
+            .and_then(|g| g.base_maps.take())
+            .expect("at least one preset group");
+
         let mut albedo_buf = vec![0u8; total_texels * 3];
         let mut mr_buf = vec![0u8; total_texels * 3];
         let mut norm_buf = vec![0u8; total_texels * 3];
         let mut ao_buf = vec![0u8; total_texels * 3];
-        for idx in 0..total_texels {
-            let off = idx * 3;
-            albedo_buf[off] = 128;
-            albedo_buf[off + 1] = 128;
-            albedo_buf[off + 2] = 128;
-            mr_buf[off] = 255;
-            mr_buf[off + 1] = 180;
-            mr_buf[off + 2] = 0;
-            norm_buf[off] = 128;
-            norm_buf[off + 1] = 128;
-            norm_buf[off + 2] = 255;
-            ao_buf[off] = 255;
-            ao_buf[off + 1] = 255;
-            ao_buf[off + 2] = 255;
-        }
         let mut composite_filled = vec![false; total_texels];
-        let mut max_dilation_px = 0u32;
-        let mut base_maps = None;
 
-        for (group_opts, group_faces) in &groups {
-            max_dilation_px = max_dilation_px.max(group_opts.dilation_px);
-            let sub_mesh = extract_face_subset(&merged_mesh, group_faces)?;
-            let mut no_dilate_opts = group_opts.clone();
-            no_dilate_opts.dilation_px = 0;
-            let group_maps = synthesize_pbr_material(&sub_mesh, &no_dilate_opts)?;
-            let g_albedo = decode_rgb_png(&group_maps.albedo_png, options.resolution)?;
-            let g_mr = decode_rgb_png(&group_maps.metallic_roughness_png, options.resolution)?;
-            let g_norm = decode_rgb_png(&group_maps.normal_png, options.resolution)?;
-            let g_ao = decode_rgb_png(&group_maps.ao_png, options.resolution)?;
-            let group_mask = rasterize_uv_coverage_mask(&sub_mesh, options.resolution)?;
-            for (idx, &covered) in group_mask.iter().enumerate() {
-                if covered {
-                    composite_filled[idx] = true;
-                    let off = idx * 3;
-                    albedo_buf[off..off + 3].copy_from_slice(&g_albedo[off..off + 3]);
-                    mr_buf[off..off + 3].copy_from_slice(&g_mr[off..off + 3]);
-                    norm_buf[off..off + 3].copy_from_slice(&g_norm[off..off + 3]);
-                    ao_buf[off..off + 3].copy_from_slice(&g_ao[off..off + 3]);
-                }
-            }
-            if base_maps.is_none() {
-                base_maps = Some(group_maps);
-            }
-        }
-
-        let rasterized_texels = composite_filled.iter().filter(|&&f| f).count();
+        let rasterized_texels = composite_atlas_groups(
+            res,
+            &mut composite_filled,
+            [&mut albedo_buf, &mut mr_buf, &mut norm_buf, &mut ao_buf],
+            &synthesized,
+        );
         if rasterized_texels == 0 {
             return Err(invalid(
                 "assembly atlas requires non-degenerate UV0 coverage",
@@ -1552,7 +1867,7 @@ pub fn bake_assembly_atlas(
                 Ok::<_, ModelError>((albedo_res?, mr_res?, norm_res?, ao_res?))
             })?;
 
-        let mut merged_maps = base_maps.expect("at least one preset group");
+        let mut merged_maps = base_maps;
         merged_maps.preset = options.default_preset;
         merged_maps.resolution = options.resolution;
         merged_maps.albedo_png = albedo_png;
@@ -1835,5 +2150,96 @@ mod tests {
             bake_assembly_atlas(&penetrating_output, &opts).is_err(),
             "inter-part penetration must be rejected by bake_assembly_atlas"
         );
+    }
+
+    #[test]
+    fn atlas_parallel_composite_and_dilation_match_sequential_bit_exact() {
+        let res = 128usize;
+        let total = res * res;
+        let make_group = |seed: u8, y_lo: usize, y_hi: usize, x_lo: usize, x_hi: usize| {
+            let mut mask = vec![false; total];
+            let mut albedo = vec![0u8; total * 3];
+            let mut mr = vec![0u8; total * 3];
+            let mut norm = vec![0u8; total * 3];
+            let mut ao = vec![0u8; total * 3];
+            for y in y_lo..y_hi {
+                for x in x_lo..x_hi {
+                    let idx = y * res + x;
+                    mask[idx] = true;
+                    let off = idx * 3;
+                    albedo[off] = seed.wrapping_add(x as u8);
+                    albedo[off + 1] = seed.wrapping_add(y as u8);
+                    albedo[off + 2] = seed.wrapping_mul(3);
+                    mr[off] = 255;
+                    mr[off + 1] = 100u8.wrapping_add(seed);
+                    mr[off + 2] = seed;
+                    norm[off] = 128u8.wrapping_add(x as u8 & 7);
+                    norm[off + 1] = 128u8.wrapping_add(y as u8 & 7);
+                    norm[off + 2] = 250;
+                    ao[off] = 200u8.wrapping_add(seed & 31);
+                    ao[off + 1] = ao[off];
+                    ao[off + 2] = ao[off];
+                }
+            }
+            SynthesizedAtlasGroup {
+                albedo,
+                mr,
+                norm,
+                ao,
+                mask,
+                base_maps: None,
+            }
+        };
+        let groups = vec![
+            make_group(17, 10, 60, 12, 70),
+            make_group(91, 50, 118, 48, 116),
+        ];
+
+        let mut seq_filled = vec![false; total];
+        let mut seq_a = vec![0u8; total * 3];
+        let mut seq_m = vec![0u8; total * 3];
+        let mut seq_n = vec![0u8; total * 3];
+        let mut seq_o = vec![0u8; total * 3];
+        let seq_count = composite_atlas_groups_with_workers(
+            res,
+            &mut seq_filled,
+            [&mut seq_a, &mut seq_m, &mut seq_n, &mut seq_o],
+            &groups,
+            1,
+        );
+        atlas_dilate_four_maps_with_workers(
+            res,
+            4,
+            &mut seq_filled,
+            [&mut seq_a, &mut seq_m, &mut seq_n, &mut seq_o],
+            1,
+        );
+
+        let mut par_filled = vec![false; total];
+        let mut par_a = vec![0u8; total * 3];
+        let mut par_m = vec![0u8; total * 3];
+        let mut par_n = vec![0u8; total * 3];
+        let mut par_o = vec![0u8; total * 3];
+        let par_count = composite_atlas_groups_with_workers(
+            res,
+            &mut par_filled,
+            [&mut par_a, &mut par_m, &mut par_n, &mut par_o],
+            &groups,
+            4,
+        );
+        atlas_dilate_four_maps_with_workers(
+            res,
+            4,
+            &mut par_filled,
+            [&mut par_a, &mut par_m, &mut par_n, &mut par_o],
+            4,
+        );
+
+        assert_eq!(par_count, seq_count);
+        assert_eq!(par_filled, seq_filled);
+        assert_eq!(par_a, seq_a);
+        assert_eq!(par_m, seq_m);
+        assert_eq!(par_n, seq_n);
+        assert_eq!(par_o, seq_o);
     }
 }

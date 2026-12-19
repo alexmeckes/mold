@@ -137,179 +137,285 @@ fn clip_key_schema() -> Value {
 }
 
 fn rig_and_skin_schema() -> Value {
+    let mut props = Map::new();
+    let part_a = json!({
+        "action": {
+            "type": "string",
+            "enum": [
+                "auto_rig",
+                "smooth_weights",
+                "add_clip",
+                "add_procedural_clip",
+                "add_morph_target",
+                "test_pose",
+                "fit_ragdoll",
+                "blend_clips",
+                "extract_root_motion",
+                "solve_two_bone_ik",
+                "export_skinned_glb",
+                "inspect",
+                "clear"
+            ],
+            "description": "Rigging and skinning action to execute."
+        },
+        "preset": {
+            "type": "string",
+            "enum": ["biped", "spine_chain", "hinge"],
+            "description": "Skeleton preset for action='auto_rig' (mutually exclusive with custom 'bones' array)."
+        },
+        "chain_bones": {
+            "type": "integer",
+            "minimum": MIN_CHAIN_BONES,
+            "maximum": MAX_CHAIN_BONES,
+            "description": "Optional bone count (2..=32) for action='auto_rig' with preset='spine_chain'."
+        },
+        "bones": {
+            "description": "For action='auto_rig': ordered array of custom world-space bone definitions [{ name, parent?, position, rotation_deg? }]. For action='test_pose': map of bone name -> { translation?, rotation_deg? } pose deltas.",
+            "oneOf": [
+                {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": character_skin::MAX_BONES,
+                    "items": custom_bone_schema()
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": pose_bone_delta_schema()
+                }
+            ]
+        },
+        "falloff": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "default": DEFAULT_FALLOFF,
+            "description": "Distance-weight falloff exponent for action='auto_rig' (default 3.0)."
+        },
+        "smooth_iterations": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": MAX_SMOOTH_ITERATIONS,
+            "default": DEFAULT_AUTO_SMOOTH_ITERATIONS,
+            "description": "Automatic weight smoothing iterations for action='auto_rig' (default 4)."
+        },
+        "smooth_factor": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "default": DEFAULT_AUTO_SMOOTH_FACTOR,
+            "description": "Automatic weight smoothing blend factor for action='auto_rig' (default 0.45)."
+        },
+        "max_influences": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": character_skin::MAX_INFLUENCES,
+            "default": DEFAULT_MAX_INFLUENCES,
+            "description": "Maximum bone influences per vertex for action='auto_rig' (1..=4, default 4)."
+        },
+        "min_weight": {
+            "type": "number",
+            "minimum": 0.0,
+            "exclusiveMaximum": 1.0,
+            "default": DEFAULT_MIN_WEIGHT,
+            "description": "Minimum influence weight threshold before normalization for action='auto_rig' (default 1e-4)."
+        },
+        "iterations": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": MAX_SMOOTH_ITERATIONS,
+            "default": DEFAULT_SMOOTH_ITERATIONS,
+            "description": "Smoothing passes for action='smooth_weights' (1..=32, default 2)."
+        },
+        "factor": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "default": DEFAULT_SMOOTH_FACTOR,
+            "description": "Laplacian blend factor for action='smooth_weights' (0.0..=1.0, default 0.4)."
+        },
+        "name": {
+            "type": "string",
+            "description": "Clip name for action='add_clip'."
+        },
+        "keys": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": character_skin::MAX_KEYS,
+            "items": clip_key_schema(),
+            "description": "Ordered STEP animation keyframes for action='add_clip'."
+        },
+        "anim_preset": {
+            "type": "string",
+            "enum": [
+                "idle_breathe",
+                "walk_cycle",
+                "wind_sway",
+                "hinge_swing",
+                "attack_swing"
+            ],
+            "description": "Procedural animation clip preset for action='add_procedural_clip'."
+        },
+        "duration": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "default": DEFAULT_PROCEDURAL_DURATION,
+            "description": "Clip duration in seconds for action='add_procedural_clip' (default 2.0)."
+        },
+        "amplitude": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "maximum": MAX_PROCEDURAL_AMPLITUDE,
+            "default": DEFAULT_PROCEDURAL_AMPLITUDE,
+            "description": "Motion amplitude scale in (0, 3] for action='add_procedural_clip' (default 1.0)."
+        }
+    });
+    let part_b = json!({
+        "morph_name": {
+            "type": "string",
+            "description": "Unique morph target name for action='add_morph_target'."
+        },
+        "morph_preset": {
+            "type": "string",
+            "enum": [
+                "inflate",
+                "squash_stretch",
+                "taper_top",
+                "bend_x",
+                "twist_z",
+                "bulge_center",
+                "damage_dent"
+            ],
+            "description": "Procedural morph target preset for action='add_morph_target' (mutually exclusive with 'morph_deltas')."
+        },
+        "strength": {
+            "type": "number",
+            "default": DEFAULT_MORPH_STRENGTH,
+            "description": "Morph deformation strength for action='add_morph_target' with 'morph_preset' (default 0.25)."
+        },
+        "morph_deltas": {
+            "type": "array",
+            "minItems": 1,
+            "items": morph_delta_schema(),
+            "description": "Explicit sparse vertex deltas [{ vertex, offset }] for action='add_morph_target' (mutually exclusive with 'morph_preset')."
+        },
+        "morph_weights": {
+            "type": "object",
+            "additionalProperties": { "type": "number" },
+            "description": "Optional map of morph target name -> scalar weight for action='test_pose'."
+        },
+        "clip_name": {
+            "type": "string",
+            "description": "Named animation clip for action='test_pose', 'extract_root_motion', output name for 'blend_clips', or optional custom clip name for 'add_procedural_clip'."
+        },
+        "time": {
+            "type": "number",
+            "description": "Sample timestamp in seconds for action='test_pose' with 'clip_name'."
+        },
+        "density_kg_per_m3": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "default": 985.0,
+            "description": "Material density in kg/m^3 for action='fit_ragdoll' (default 985.0)."
+        },
+        "min_weight_threshold": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "default": 0.2,
+            "description": "Minimum vertex weight threshold to include in a bone capsule for action='fit_ragdoll' (default 0.2)."
+        },
+        "radius_padding": {
+            "type": "number",
+            "minimum": 0.0,
+            "default": 0.005,
+            "description": "Extra radial padding added to fitted bone capsules for action='fit_ragdoll' (default 0.005)."
+        },
+        "min_radius": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "default": 0.02,
+            "description": "Minimum allowed capsule radius for action='fit_ragdoll' (default 0.02)."
+        },
+        "clip_a": {
+            "type": "string",
+            "description": "First source clip name for action='blend_clips'."
+        },
+        "clip_b": {
+            "type": "string",
+            "description": "Second source clip name for action='blend_clips'."
+        },
+        "alpha": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "description": "Blend factor in 0.0..=1.0 (0 = clip_a, 1 = clip_b) for action='blend_clips'."
+        },
+        "sample_count": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": character_skin::MAX_KEYS,
+            "default": 9,
+            "description": "Resampled keyframe count (>= 2, default 9) for action='blend_clips'."
+        },
+        "root_bone_index": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Zero-based root bone index (default 0) for action='extract_root_motion'."
+        },
+        "replace_clip": {
+            "type": "boolean",
+            "default": true,
+            "description": "Replace the source clip with the horizontal-locked in-place clip on the session rig for action='extract_root_motion' (default true)."
+        },
+        "root": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "3D [x, y, z] hip/shoulder root joint position for action='solve_two_bone_ik'."
+        },
+        "mid": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "3D [x, y, z] knee/elbow middle joint position for action='solve_two_bone_ik'."
+        },
+        "end": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "3D [x, y, z] ankle/wrist end-effector rest position for action='solve_two_bone_ik'."
+        },
+        "target": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "3D [x, y, z] desired end-effector target position for action='solve_two_bone_ik'."
+        },
+        "pole_dir": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "3D [x, y, z] pole vector defining the knee/elbow bend plane for action='solve_two_bone_ik'."
+        },
+        "path": {
+            "type": "string",
+            "description": "Output filesystem path for action='export_skinned_glb'."
+        }
+    });
+    if let Value::Object(m) = part_a {
+        props.extend(m);
+    }
+    if let Value::Object(m) = part_b {
+        props.extend(m);
+    }
     json!({
         "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": [
-                    "auto_rig",
-                    "smooth_weights",
-                    "add_clip",
-                    "add_procedural_clip",
-                    "add_morph_target",
-                    "test_pose",
-                    "export_skinned_glb",
-                    "inspect",
-                    "clear"
-                ],
-                "description": "Rigging and skinning action to execute."
-            },
-            "preset": {
-                "type": "string",
-                "enum": ["biped", "spine_chain", "hinge"],
-                "description": "Skeleton preset for action='auto_rig' (mutually exclusive with custom 'bones' array)."
-            },
-            "chain_bones": {
-                "type": "integer",
-                "minimum": MIN_CHAIN_BONES,
-                "maximum": MAX_CHAIN_BONES,
-                "description": "Optional bone count (2..=32) for action='auto_rig' with preset='spine_chain'."
-            },
-            "bones": {
-                "description": "For action='auto_rig': ordered array of custom world-space bone definitions [{ name, parent?, position, rotation_deg? }]. For action='test_pose': map of bone name -> { translation?, rotation_deg? } pose deltas.",
-                "oneOf": [
-                    {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": character_skin::MAX_BONES,
-                        "items": custom_bone_schema()
-                    },
-                    {
-                        "type": "object",
-                        "additionalProperties": pose_bone_delta_schema()
-                    }
-                ]
-            },
-            "falloff": {
-                "type": "number",
-                "exclusiveMinimum": 0.0,
-                "default": DEFAULT_FALLOFF,
-                "description": "Distance-weight falloff exponent for action='auto_rig' (default 3.0)."
-            },
-            "smooth_iterations": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": MAX_SMOOTH_ITERATIONS,
-                "default": DEFAULT_AUTO_SMOOTH_ITERATIONS,
-                "description": "Automatic weight smoothing iterations for action='auto_rig' (default 4)."
-            },
-            "smooth_factor": {
-                "type": "number",
-                "minimum": 0.0,
-                "maximum": 1.0,
-                "default": DEFAULT_AUTO_SMOOTH_FACTOR,
-                "description": "Automatic weight smoothing blend factor for action='auto_rig' (default 0.45)."
-            },
-            "max_influences": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": character_skin::MAX_INFLUENCES,
-                "default": DEFAULT_MAX_INFLUENCES,
-                "description": "Maximum bone influences per vertex for action='auto_rig' (1..=4, default 4)."
-            },
-            "min_weight": {
-                "type": "number",
-                "minimum": 0.0,
-                "exclusiveMaximum": 1.0,
-                "default": DEFAULT_MIN_WEIGHT,
-                "description": "Minimum influence weight threshold before normalization for action='auto_rig' (default 1e-4)."
-            },
-            "iterations": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": MAX_SMOOTH_ITERATIONS,
-                "default": DEFAULT_SMOOTH_ITERATIONS,
-                "description": "Smoothing passes for action='smooth_weights' (1..=32, default 2)."
-            },
-            "factor": {
-                "type": "number",
-                "minimum": 0.0,
-                "maximum": 1.0,
-                "default": DEFAULT_SMOOTH_FACTOR,
-                "description": "Laplacian blend factor for action='smooth_weights' (0.0..=1.0, default 0.4)."
-            },
-            "name": {
-                "type": "string",
-                "description": "Clip name for action='add_clip'."
-            },
-            "keys": {
-                "type": "array",
-                "minItems": 1,
-                "maxItems": character_skin::MAX_KEYS,
-                "items": clip_key_schema(),
-                "description": "Ordered STEP animation keyframes for action='add_clip'."
-            },
-            "anim_preset": {
-                "type": "string",
-                "enum": [
-                    "idle_breathe",
-                    "walk_cycle",
-                    "wind_sway",
-                    "hinge_swing",
-                    "attack_swing"
-                ],
-                "description": "Procedural animation clip preset for action='add_procedural_clip'."
-            },
-            "duration": {
-                "type": "number",
-                "exclusiveMinimum": 0.0,
-                "default": DEFAULT_PROCEDURAL_DURATION,
-                "description": "Clip duration in seconds for action='add_procedural_clip' (default 2.0)."
-            },
-            "amplitude": {
-                "type": "number",
-                "exclusiveMinimum": 0.0,
-                "maximum": MAX_PROCEDURAL_AMPLITUDE,
-                "default": DEFAULT_PROCEDURAL_AMPLITUDE,
-                "description": "Motion amplitude scale in (0, 3] for action='add_procedural_clip' (default 1.0)."
-            },
-            "morph_name": {
-                "type": "string",
-                "description": "Unique morph target name for action='add_morph_target'."
-            },
-            "morph_preset": {
-                "type": "string",
-                "enum": [
-                    "inflate",
-                    "squash_stretch",
-                    "taper_top",
-                    "bend_x",
-                    "twist_z",
-                    "bulge_center",
-                    "damage_dent"
-                ],
-                "description": "Procedural morph target preset for action='add_morph_target' (mutually exclusive with 'morph_deltas')."
-            },
-            "strength": {
-                "type": "number",
-                "default": DEFAULT_MORPH_STRENGTH,
-                "description": "Morph deformation strength for action='add_morph_target' with 'morph_preset' (default 0.25)."
-            },
-            "morph_deltas": {
-                "type": "array",
-                "minItems": 1,
-                "items": morph_delta_schema(),
-                "description": "Explicit sparse vertex deltas [{ vertex, offset }] for action='add_morph_target' (mutually exclusive with 'morph_preset')."
-            },
-            "morph_weights": {
-                "type": "object",
-                "additionalProperties": { "type": "number" },
-                "description": "Optional map of morph target name -> scalar weight for action='test_pose'."
-            },
-            "clip_name": {
-                "type": "string",
-                "description": "Named animation clip to sample for action='test_pose', or optional custom clip name for action='add_procedural_clip'."
-            },
-            "time": {
-                "type": "number",
-                "description": "Sample timestamp in seconds for action='test_pose' with 'clip_name'."
-            },
-            "path": {
-                "type": "string",
-                "description": "Output filesystem path for action='export_skinned_glb'."
-            }
-        },
+        "properties": Value::Object(props),
         "required": ["action"],
         "additionalProperties": false
     })
@@ -318,7 +424,7 @@ fn rig_and_skin_schema() -> Value {
 pub(super) fn definitions() -> Vec<Value> {
     vec![tool_def(
         "rig_and_skin",
-        "Auto-rig and linear-blend skin the active mesh with a skeleton preset ('biped', 'spine_chain', 'hinge') or custom world-space bones, smooth skin weights, author geometry-validated STEP or procedural animation clips, author procedural or explicit sparse morph targets, evaluate pose/clip/morph deformation diagnostics, export verified skinned glTF 2.0 (.glb) files, inspect rig state, or clear the active rig.",
+        "Auto-rig and linear-blend skin the active mesh with a skeleton preset ('biped', 'spine_chain', 'hinge') or custom world-space bones, smooth skin weights, author geometry-validated STEP or procedural animation clips, author procedural or explicit sparse morph targets, evaluate pose/clip/morph deformation diagnostics, fit per-bone ragdoll/hitbox capsules ('fit_ragdoll'), SLERP-blend animation clips ('blend_clips'), extract root motion into in-place clips ('extract_root_motion'), solve analytic 2-bone IK ('solve_two_bone_ik'), export verified skinned glTF 2.0 (.glb) files, inspect rig state, or clear the active rig.",
         rig_and_skin_schema(),
         false,
     )]
@@ -1297,6 +1403,193 @@ fn call_inspect(session: &Session) -> Result<ToolSuccess> {
     })))
 }
 
+fn optional_finite_f32_rig(args: &Map<String, Value>, key: &str) -> Result<Option<f32>> {
+    match optional_f64(args, key)? {
+        None => Ok(None),
+        Some(v) => {
+            let f = v as f32;
+            if !f.is_finite() {
+                return Err(format!("rig_and_skin field {key:?} exceeds finite f32 range").into());
+            }
+            Ok(Some(f))
+        }
+    }
+}
+
+fn call_fit_ragdoll(session: &Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let def = active_skin(session)?;
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    character_skin::validate(mesh, rev, def)?;
+
+    let mut opts = character_skin::RagdollOptions::default();
+    if let Some(v) = optional_finite_f32_rig(args, "density_kg_per_m3")? {
+        opts.density_kg_per_m3 = v;
+    }
+    if let Some(v) = optional_finite_f32_rig(args, "min_weight_threshold")? {
+        opts.min_weight_threshold = v;
+    }
+    if let Some(v) = optional_finite_f32_rig(args, "radius_padding")? {
+        opts.radius_padding = v;
+    }
+    if let Some(v) = optional_finite_f32_rig(args, "min_radius")? {
+        opts.min_radius = v;
+    }
+
+    let spec = character_skin::fit_ragdoll_capsules(mesh, def, &opts)?;
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "fit_ragdoll",
+        "capsule_count": spec.capsules.len(),
+        "total_mass_kg": spec.total_mass_kg,
+        "capsules": spec.capsules,
+    })))
+}
+
+fn call_blend_clips(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let def = active_skin(session)?;
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    character_skin::validate(mesh, rev, def)?;
+
+    let clip_a_name = require_str(args, "clip_a")?.trim();
+    let clip_b_name = require_str(args, "clip_b")?.trim();
+    let out_name = require_str(args, "clip_name")?.trim().to_owned();
+    if out_name.is_empty() {
+        return Err("rig_and_skin(action='blend_clips') 'clip_name' must be non-empty".into());
+    }
+    let alpha_f64 = require_f64(args, "alpha")?;
+    if !(0.0..=1.0).contains(&alpha_f64) {
+        return Err(format!(
+            "rig_and_skin(action='blend_clips') 'alpha' must be in 0.0..=1.0 (got {alpha_f64})"
+        )
+        .into());
+    }
+    let alpha = alpha_f64 as f32;
+    let sample_count = optional_u32(args, "sample_count")?.unwrap_or(9) as usize;
+
+    let clip_a = def
+        .clips
+        .iter()
+        .find(|c| c.name == clip_a_name)
+        .ok_or_else(|| {
+            format!("rig_and_skin(action='blend_clips') unknown clip_a {clip_a_name:?}")
+        })?;
+    let clip_b = def
+        .clips
+        .iter()
+        .find(|c| c.name == clip_b_name)
+        .ok_or_else(|| {
+            format!("rig_and_skin(action='blend_clips') unknown clip_b {clip_b_name:?}")
+        })?;
+
+    let blended = character_skin::blend_clips_to_clip(
+        &def.bones,
+        clip_a,
+        clip_b,
+        alpha,
+        out_name.clone(),
+        sample_count,
+    )?;
+    let key_count = blended.keys.len();
+    let duration_sec =
+        blended.keys.last().map_or(0.0, |k| k.time) - blended.keys.first().map_or(0.0, |k| k.time);
+
+    let mut updated = def.clone();
+    if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == out_name) {
+        *existing = blended;
+    } else {
+        updated.clips.push(blended);
+    }
+    character_skin::validate(mesh, rev, &updated)?;
+    let total_clips = updated.clips.len();
+    session.character_skin = Some(updated);
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "blend_clips",
+        "clip_name": out_name,
+        "clip_a": clip_a_name,
+        "clip_b": clip_b_name,
+        "alpha": alpha,
+        "key_count": key_count,
+        "duration_sec": duration_sec,
+        "total_clips": total_clips,
+    })))
+}
+
+fn call_extract_root_motion(
+    session: &mut Session,
+    args: &Map<String, Value>,
+) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let def = active_skin(session)?;
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    character_skin::validate(mesh, rev, def)?;
+
+    let clip_name = require_str(args, "clip_name")?.trim().to_owned();
+    let root_bone_index = optional_u32(args, "root_bone_index")?.unwrap_or(0) as usize;
+    let replace_clip = optional_bool(args, "replace_clip", true)?;
+
+    let clip = def
+        .clips
+        .iter()
+        .find(|c| c.name == clip_name)
+        .ok_or_else(|| {
+            format!("rig_and_skin(action='extract_root_motion') unknown clip {clip_name:?}")
+        })?;
+
+    let extracted = character_skin::extract_root_motion(clip, root_bone_index)?;
+    if replace_clip {
+        let mut updated = def.clone();
+        if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == clip_name) {
+            *existing = extracted.in_place_clip;
+        }
+        character_skin::validate(mesh, rev, &updated)?;
+        session.character_skin = Some(updated);
+    }
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "extract_root_motion",
+        "clip_name": clip_name,
+        "root_bone_index": root_bone_index,
+        "replaced_clip": replace_clip,
+        "motion": {
+            "total_translation": extracted.motion.total_translation,
+            "horizontal_distance": extracted.motion.horizontal_distance,
+            "vertical_delta": extracted.motion.vertical_delta,
+            "duration_sec": extracted.motion.duration_sec,
+        },
+    })))
+}
+
+fn call_solve_two_bone_ik(args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let root = to_f32_vec3(parse_vec3_f64(args, "root")?, "solve_two_bone_ik root")?;
+    let mid = to_f32_vec3(parse_vec3_f64(args, "mid")?, "solve_two_bone_ik mid")?;
+    let end = to_f32_vec3(parse_vec3_f64(args, "end")?, "solve_two_bone_ik end")?;
+    let target = to_f32_vec3(parse_vec3_f64(args, "target")?, "solve_two_bone_ik target")?;
+    let pole_dir = to_f32_vec3(
+        parse_vec3_f64(args, "pole_dir")?,
+        "solve_two_bone_ik pole_dir",
+    )?;
+
+    let solved = character_skin::solve_two_bone_ik(root, mid, end, target, pole_dir)?;
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "solve_two_bone_ik",
+        "upper_rotation": solved.upper_rotation,
+        "lower_rotation": solved.lower_rotation,
+        "solved_mid": solved.solved_mid,
+        "solved_end": solved.solved_end,
+        "reach_error": solved.reach_error,
+        "clamped": solved.clamped,
+    })))
+}
+
 fn call_clear(session: &mut Session) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "rig_and_skin")?;
     session.character_skin = None;
@@ -1322,11 +1615,15 @@ pub(super) fn call_rig_tool(
         "add_procedural_clip" => call_add_procedural_clip(session, args),
         "add_morph_target" => call_add_morph_target(session, args),
         "test_pose" => call_test_pose(session, args),
+        "fit_ragdoll" => call_fit_ragdoll(session, args),
+        "blend_clips" => call_blend_clips(session, args),
+        "extract_root_motion" => call_extract_root_motion(session, args),
+        "solve_two_bone_ik" => call_solve_two_bone_ik(args),
         "export_skinned_glb" => call_export_skinned_glb(session, args),
         "inspect" => call_inspect(session),
         "clear" => call_clear(session),
         other => Err(format!(
-            "invalid rig_and_skin action {other:?}; expected \"auto_rig\", \"smooth_weights\", \"add_clip\", \"add_procedural_clip\", \"add_morph_target\", \"test_pose\", \"export_skinned_glb\", \"inspect\", or \"clear\""
+            "invalid rig_and_skin action {other:?}; expected \"auto_rig\", \"smooth_weights\", \"add_clip\", \"add_procedural_clip\", \"add_morph_target\", \"test_pose\", \"fit_ragdoll\", \"blend_clips\", \"extract_root_motion\", \"solve_two_bone_ik\", \"export_skinned_glb\", \"inspect\", or \"clear\""
         )
         .into()),
     }

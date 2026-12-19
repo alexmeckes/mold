@@ -2735,3 +2735,193 @@ fn phase28_streaming_index_flush_atlas_sliver_remesh_and_foliage_roundtrip() -> 
 
     Ok(())
 }
+
+#[test]
+fn phase29_tiled_terrain_modular_kit_ragdoll_ik_and_blending() -> mold::Result<()> {
+    use std::collections::BTreeMap;
+
+    // 1. 2x2 river-carved COLOR_0 tiled streaming terrain with zero seam cracks & indexed MOLDPAK1.
+    let terrain = build_tiled_terrain(&TiledTerrainOptions {
+        tiles_x: 2,
+        tiles_y: 2,
+        tile_size: 8.0,
+        subdivisions_per_tile: 8,
+        height_scale: 1.6,
+        seed: 42,
+        origin: [0.0, 0.0, 0.0],
+        carve_kind: Some(CarveKind::River),
+        path_points: vec![[-7.5, -2.5], [0.0, 0.6], [7.5, 2.5]],
+        path_width: 2.0,
+        path_depth: 0.9,
+        path_bank_slope: 0.75,
+        vertex_color_mode: Some(VertexColorMode::TerrainSplat),
+        material_preset: MaterialPreset::WeatheredStone,
+        top_coat: Some(TopCoatKind::Moss),
+        texture_resolution: 64,
+        lod_ratios: vec![0.5],
+        build_colliders: true,
+        scene_name: "phase29_river_valley".into(),
+    })?;
+    assert_eq!(terrain.tiles.len(), 4);
+    assert!(
+        terrain.max_seam_pos_error < 1e-5,
+        "expected zero terrain seam position error, got {}",
+        terrain.max_seam_pos_error
+    );
+    assert!(
+        terrain.max_seam_color_error < 1e-5,
+        "expected zero terrain seam COLOR_0 error, got {}",
+        terrain.max_seam_color_error
+    );
+    assert_eq!(terrain.embedded_textures.len(), 4);
+
+    let terrain_bytes = terrain.pack.to_bytes()?;
+    let terrain_idx = MoldPack::inspect_index(&terrain_bytes)?;
+    assert_eq!(terrain_idx.header.flags, MOLDPAK_FLAG_INDEXED);
+    assert_eq!(terrain_idx.assets.len(), 4);
+    assert_eq!(terrain_idx.scenes.len(), 1);
+    let lazy_tile = MoldPack::load_asset_by_name(&terrain_bytes, "tile_1_0")?;
+    let full_terrain_pack = MoldPack::from_bytes(&terrain_bytes)?;
+    let full_tile = full_terrain_pack
+        .assets
+        .iter()
+        .find(|a| a.name == "tile_1_0")
+        .expect("tile_1_0 in full terrain pack");
+    assert_eq!(&lazy_tile, full_tile);
+    assert_eq!(lazy_tile.textures.len(), 4);
+    assert_eq!(
+        lazy_tile.lods[0].colors.len(),
+        lazy_tile.lods[0].positions.len()
+    );
+
+    // 2. 7-piece 1-draw-call modular level kit with shared 4-PNG PBR GLB & indexed MOLDPAK1.
+    let kit = build_modular_kit(&ModularKitOptions {
+        grid_size: 2.0,
+        wall_height: 3.0,
+        wall_thickness: 0.35,
+        pieces: ModularPieceKind::all(),
+        material_preset: MaterialPreset::WeatheredStone,
+        top_coat: Some(TopCoatKind::Moss),
+        top_coat_amount: 0.35,
+        texture_resolution: 64,
+        material_name: "phase29_ruin_trim".into(),
+        scene_name: "phase29_courtyard".into(),
+    })?;
+    assert_eq!(kit.pieces.len(), 7);
+    assert_eq!(kit.embedded_textures.len(), 4);
+
+    let kit_glb_check = mesh_model::export_checks::check_glb_bytes(&kit.single_draw_call_glb)
+        .expect("check_glb_bytes must parse modular kit GLB");
+    assert_eq!(
+        kit_glb_check["ok"],
+        serde_json::json!(true),
+        "{kit_glb_check}"
+    );
+    let kit_json_len =
+        u32::from_le_bytes(kit.single_draw_call_glb[12..16].try_into().unwrap()) as usize;
+    let kit_doc: serde_json::Value =
+        serde_json::from_slice(&kit.single_draw_call_glb[20..20 + kit_json_len])
+            .expect("modular kit GLB JSON chunk must parse");
+    assert_eq!(kit_doc["materials"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        kit_doc["meshes"][0]["primitives"].as_array().map(Vec::len),
+        Some(1)
+    );
+    assert_eq!(kit_doc["images"].as_array().map(Vec::len), Some(4));
+
+    let kit_bytes = kit.pack.to_bytes()?;
+    let kit_idx = MoldPack::inspect_index(&kit_bytes)?;
+    assert_eq!(kit_idx.header.flags, MOLDPAK_FLAG_INDEXED);
+    assert_eq!(kit_idx.assets.len(), 7);
+    assert_eq!(kit_idx.scenes.len(), 1);
+    let lazy_stairs = MoldPack::load_asset_by_name(&kit_bytes, "kit_stairs")?;
+    let full_kit_pack = MoldPack::from_bytes(&kit_bytes)?;
+    let full_stairs = full_kit_pack
+        .assets
+        .iter()
+        .find(|a| a.name == "kit_stairs")
+        .expect("kit_stairs in full kit pack");
+    assert_eq!(&lazy_stairs, full_stairs);
+    assert_eq!(lazy_stairs.materials.len(), 1);
+    assert_eq!(lazy_stairs.textures.len(), 4);
+
+    // 3. Model::fit_ragdoll, Model::blend_clips, evaluate_clip_pose, blend_poses_masked,
+    //    Model::extract_root_motion, and solve_two_bone_ik.
+    let mut hero = Model::box_solid([1.2, 0.8, 2.0])?
+        .subdivide(2)?
+        .auto_rig_preset(RigPreset::Biped, None, AutoSkinOptions::default())?;
+    hero.add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.8, None)?
+        .add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.7, None)?;
+
+    let ragdoll = hero.fit_ragdoll(RagdollOptions::default())?;
+    assert_eq!(ragdoll.capsules.len(), 13);
+    assert!(ragdoll.total_mass_kg.is_finite() && ragdoll.total_mass_kg > 0.0);
+    assert!(ragdoll.capsules[0].joint_limit.is_none());
+    assert!(
+        ragdoll.capsules[1..]
+            .iter()
+            .all(|c| c.joint_limit.is_some())
+    );
+
+    hero.blend_clips("idle_breathe", "walk_cycle", 0.5, "walk_idle_50", 9)?;
+    let def = hero.skin_definition().expect("hero skin definition");
+    assert_eq!(def.clips.len(), 3);
+    let idle_pose = evaluate_clip_pose(&def.bones, &def.clips[0], 0.5, true)?;
+    let walk_pose = evaluate_clip_pose(&def.bones, &def.clips[1], 0.3, true)?;
+    let mut upper_mask = BTreeMap::new();
+    upper_mask.insert(1usize, 0.25_f32);
+    upper_mask.insert(2usize, 0.25_f32);
+    let masked_pose = blend_poses_masked(&idle_pose, &walk_pose, &upper_mask, 0.8)?;
+    assert_eq!(masked_pose.local_transforms.len(), def.bones.len());
+
+    // Add a translating root-motion clip and extract its horizontal displacement into an in-place clip.
+    let root_name = def.bones[0].name.clone();
+    let mut hero_rm = hero.add_animation_clip(
+        "stride_forward",
+        vec![
+            (0.0, BTreeMap::new()),
+            (
+                1.0,
+                BTreeMap::from([(root_name, ([0.0, 0.85, 0.05], [0.0, 0.0, 0.0]))]),
+            ),
+        ],
+    )?;
+    let motion = hero_rm.extract_root_motion("stride_forward", 0)?;
+    assert!(
+        (motion.horizontal_distance - 0.85).abs() < 1e-4,
+        "expected horizontal_distance ~0.85, got {}",
+        motion.horizontal_distance
+    );
+    assert!(
+        (motion.vertical_delta - 0.05).abs() < 1e-4,
+        "expected vertical_delta ~0.05, got {}",
+        motion.vertical_delta
+    );
+    let in_place = hero_rm
+        .skin_definition()
+        .expect("skin definition after root motion extraction")
+        .clips
+        .iter()
+        .find(|c| c.name == "stride_forward")
+        .expect("stride_forward clip present");
+    let start_xy = in_place.keys[0].pose.local_transforms[0].translation;
+    let end_xy = in_place.keys[1].pose.local_transforms[0].translation;
+    assert!((end_xy[0] - start_xy[0]).abs() < 1e-5);
+    assert!((end_xy[1] - start_xy[1]).abs() < 1e-5);
+
+    let ik = solve_two_bone_ik(
+        [0.0, 0.0, 1.0],
+        [0.0, 0.05, 0.5],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.15, 0.2],
+        [0.0, 1.0, 0.0],
+    )?;
+    assert!(
+        ik.reach_error < 1e-4,
+        "expected analytic 2-bone IK reach_error < 1e-4, got {}",
+        ik.reach_error
+    );
+    assert!(!ik.clamped);
+
+    Ok(())
+}

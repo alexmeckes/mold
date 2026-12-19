@@ -725,6 +725,78 @@ struct RemeshTri {
     alive: bool,
 }
 
+#[derive(Clone, Copy, Default)]
+struct EdgeTris {
+    tris: [usize; 2],
+    len: usize,
+}
+
+impl EdgeTris {
+    #[inline]
+    fn push(&mut self, tid: usize) {
+        if self.len < 2 {
+            self.tris[self.len] = tid;
+        }
+        self.len += 1;
+    }
+
+    #[inline]
+    fn len(self) -> usize {
+        self.len
+    }
+
+    #[inline]
+    fn is_empty(self) -> bool {
+        self.len == 0
+    }
+
+    #[inline]
+    fn as_slice(&self) -> &[usize] {
+        &self.tris[..self.len.min(2)]
+    }
+
+    #[inline]
+    fn contains(self, tid: usize) -> bool {
+        let n = self.len.min(2);
+        (n >= 1 && self.tris[0] == tid) || (n >= 2 && self.tris[1] == tid)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum RelaxProposal {
+    None,
+    InteriorProjected { p_tan: [f64; 3], p_proj: [f64; 3] },
+    InteriorTangential { p_tan: [f64; 3] },
+    CreaseStraight { p_cand: [f64; 3] },
+    CreaseProjected { p_proj: [f64; 3] },
+}
+
+#[derive(Clone, Copy)]
+struct RelaxConfig {
+    relaxation: f64,
+    cos_feature: f64,
+    check_dihedral: bool,
+    project_to_surface: bool,
+}
+
+#[derive(Default)]
+struct RemeshScratch {
+    edges: Vec<(usize, usize)>,
+    long_edges: Vec<(f64, usize, usize)>,
+    short_edges: Vec<(f64, usize, usize)>,
+    nbrs_u: Vec<usize>,
+    nbrs_v: Vec<usize>,
+    feat_u: Vec<usize>,
+    feat_v: Vec<usize>,
+    common: Vec<usize>,
+    opposites: Vec<usize>,
+    affected_tris: Vec<usize>,
+    drop_feat_nbrs: Vec<usize>,
+    normals: Vec<[f64; 3]>,
+    snapshot: Vec<[f64; 3]>,
+    relax_proposals: Vec<RelaxProposal>,
+}
+
 #[derive(Clone)]
 struct RemeshMesh {
     verts: Vec<RemeshVert>,
@@ -772,17 +844,16 @@ impl RemeshMesh {
         self.alive_tri_count -= 1;
     }
 
-    fn edge_tris(&self, u: usize, v: usize) -> Vec<usize> {
-        let scan = if self.verts[u].tris.len() <= self.verts[v].tris.len() {
-            &self.verts[u].tris
+    fn edge_tris(&self, u: usize, v: usize) -> EdgeTris {
+        let (scan, other) = if self.verts[u].tris.len() <= self.verts[v].tris.len() {
+            (&self.verts[u].tris, v)
         } else {
-            &self.verts[v].tris
+            (&self.verts[v].tris, u)
         };
-        let mut out = Vec::with_capacity(2);
+        let mut out = EdgeTris::default();
         for &tid in scan {
             let tv = self.tris[tid].v;
-            if (tv[0] == u || tv[1] == u || tv[2] == u) && (tv[0] == v || tv[1] == v || tv[2] == v)
-            {
+            if tv[0] == other || tv[1] == other || tv[2] == other {
                 out.push(tid);
             }
         }
@@ -790,23 +861,22 @@ impl RemeshMesh {
     }
 
     fn edge_exists(&self, u: usize, v: usize) -> bool {
-        let scan = if self.verts[u].tris.len() <= self.verts[v].tris.len() {
-            &self.verts[u].tris
+        let (scan, other) = if self.verts[u].tris.len() <= self.verts[v].tris.len() {
+            (&self.verts[u].tris, v)
         } else {
-            &self.verts[v].tris
+            (&self.verts[v].tris, u)
         };
         for &tid in scan {
             let tv = self.tris[tid].v;
-            if (tv[0] == u || tv[1] == u || tv[2] == u) && (tv[0] == v || tv[1] == v || tv[2] == v)
-            {
+            if tv[0] == other || tv[1] == other || tv[2] == other {
                 return true;
             }
         }
         false
     }
 
-    fn vertex_neighbors(&self, u: usize) -> Vec<usize> {
-        let mut nbrs = Vec::with_capacity(self.verts[u].tris.len() * 2);
+    fn fill_vertex_neighbors(&self, u: usize, nbrs: &mut Vec<usize>) {
+        nbrs.clear();
         for &tid in &self.verts[u].tris {
             for &vid in &self.tris[tid].v {
                 if vid != u {
@@ -816,11 +886,11 @@ impl RemeshMesh {
         }
         nbrs.sort_unstable();
         nbrs.dedup();
-        nbrs
     }
 
-    fn vertex_valence(&self, u: usize) -> usize {
-        self.vertex_neighbors(u).len()
+    fn vertex_valence_with_scratch(&self, u: usize, nbrs: &mut Vec<usize>) -> usize {
+        self.fill_vertex_neighbors(u, nbrs);
+        nbrs.len()
     }
 
     fn tri_unit_normal(&self, tid: usize) -> Option<[f64; 3]> {
@@ -831,8 +901,12 @@ impl RemeshMesh {
         normalize3(cross3(sub3(b, a), sub3(c, a)))
     }
 
-    fn collect_alive_edges(&self) -> Vec<(usize, usize)> {
-        let mut edges = Vec::with_capacity(self.alive_tri_count * 3);
+    fn collect_alive_edges_into(&self, edges: &mut Vec<(usize, usize)>) {
+        edges.clear();
+        let needed = self.alive_tri_count * 3;
+        if edges.capacity() < needed {
+            edges.reserve(needed - edges.capacity());
+        }
         for t in &self.tris {
             if !t.alive {
                 continue;
@@ -843,17 +917,24 @@ impl RemeshMesh {
         }
         edges.sort_unstable();
         edges.dedup();
-        edges
     }
 
-    fn feature_neighbors(&self, u: usize) -> Vec<usize> {
-        let mut out = Vec::new();
-        for w in self.vertex_neighbors(u) {
+    fn fill_feature_neighbors(&self, u: usize, nbr_scratch: &mut Vec<usize>, out: &mut Vec<usize>) {
+        self.fill_vertex_neighbors(u, nbr_scratch);
+        out.clear();
+        for &w in nbr_scratch.iter() {
             if self.feature_edges.contains(&edge_key(u, w)) {
                 out.push(w);
             }
         }
-        out
+    }
+
+    fn feature_neighbor_count(&self, u: usize, nbr_scratch: &mut Vec<usize>) -> usize {
+        self.fill_vertex_neighbors(u, nbr_scratch);
+        nbr_scratch
+            .iter()
+            .filter(|&&w| self.feature_edges.contains(&edge_key(u, w)))
+            .count()
     }
 
     /// Checks whether moving vertex `vid` to `new_pos` keeps all incident triangles
@@ -1020,7 +1101,7 @@ fn prepare_input(
     };
 
     // Classify edges into boundary, material seam, and sharp dihedral features.
-    let mut edge_inc: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
+    let mut edge_inc: BTreeMap<(usize, usize), EdgeTris> = BTreeMap::new();
     for (tid, t) in mesh.tris.iter().enumerate() {
         for k in 0..3 {
             let ek = edge_key(t.v[k], t.v[(k + 1) % 3]);
@@ -1035,14 +1116,15 @@ fn prepare_input(
     let mut feature_edge_tag: BTreeMap<(usize, usize), (bool, u32, u32)> = BTreeMap::new();
     let mut feature_segments: Vec<([f64; 3], [f64; 3])> = Vec::new();
 
-    for (&ek, inc) in &edge_inc {
+    for (&ek, &inc) in &edge_inc {
         let is_boundary = inc.len() != 2;
-        let is_seam = inc.len() == 2 && mesh.tris[inc[0]].mat != mesh.tris[inc[1]].mat;
+        let is_seam = inc.len() == 2 && mesh.tris[inc.tris[0]].mat != mesh.tris[inc.tris[1]].mat;
         let is_sharp = if check_dihedral && inc.len() == 2 {
             if options.feature_angle_deg <= 0.0 {
                 true
             } else {
-                let d = dot3(ref_tris[inc[0]].normal, ref_tris[inc[1]].normal).clamp(-1.0, 1.0);
+                let d = dot3(ref_tris[inc.tris[0]].normal, ref_tris[inc.tris[1]].normal)
+                    .clamp(-1.0, 1.0);
                 d <= cos_feature + 1e-12
             }
         } else {
@@ -1051,11 +1133,11 @@ fn prepare_input(
         if is_boundary || is_seam || is_sharp {
             mesh.feature_edges.insert(ek);
             let tag = if inc.len() == 2 {
-                let m0 = mesh.tris[inc[0]].mat;
-                let m1 = mesh.tris[inc[1]].mat;
+                let m0 = mesh.tris[inc.tris[0]].mat;
+                let m1 = mesh.tris[inc.tris[1]].mat;
                 (false, m0.min(m1), m0.max(m1))
             } else {
-                let m0 = mesh.tris[inc[0]].mat;
+                let m0 = mesh.tris[inc.tris[0]].mat;
                 (true, m0, u32::MAX)
             };
             feature_edge_tag.insert(ek, tag);
@@ -1130,6 +1212,7 @@ fn split_long_edges(
     min_cross_len: f64,
     project_to_surface: bool,
     max_triangles: usize,
+    scratch: &mut RemeshScratch,
 ) -> usize {
     let hi2 = hi * hi;
     let mut total_splits = 0usize;
@@ -1138,26 +1221,27 @@ fn split_long_edges(
         if mesh.alive_tri_count >= max_triangles {
             break;
         }
-        let edges = mesh.collect_alive_edges();
-        let mut long_edges: Vec<(f64, usize, usize)> = Vec::new();
-        for (u, v) in edges {
+        mesh.collect_alive_edges_into(&mut scratch.edges);
+        scratch.long_edges.clear();
+        for &(u, v) in &scratch.edges {
             let l2 = dist2(mesh.verts[u].pos, mesh.verts[v].pos);
             if l2 > hi2 {
-                long_edges.push((l2, u, v));
+                scratch.long_edges.push((l2, u, v));
             }
         }
-        if long_edges.is_empty() {
+        if scratch.long_edges.is_empty() {
             break;
         }
         // Sort descending by length, deterministic tie-break by (u, v).
-        long_edges.sort_unstable_by(|a, b| {
+        scratch.long_edges.sort_unstable_by(|a, b| {
             b.0.total_cmp(&a.0)
                 .then_with(|| a.1.cmp(&b.1))
                 .then_with(|| a.2.cmp(&b.2))
         });
 
         let mut pass_splits = 0usize;
-        for (_, u, v) in long_edges {
+        for edge_idx in 0..scratch.long_edges.len() {
+            let (_, u, v) = scratch.long_edges[edge_idx];
             if !mesh.verts[u].alive || !mesh.verts[v].alive {
                 continue;
             }
@@ -1189,7 +1273,7 @@ fn split_long_edges(
                 if to_f32(cand) == to_f32(pu) || to_f32(cand) == to_f32(pv) {
                     return false;
                 }
-                for &tid in &inc {
+                for &tid in inc.as_slice() {
                     let t = &mesh.tris[tid];
                     let Some(old_n) = mesh.tri_unit_normal(tid) else {
                         return false;
@@ -1222,7 +1306,7 @@ fn split_long_edges(
 
             let mid_pos = if !is_feature && project_to_surface {
                 let mut avg_n = [0.0; 3];
-                for &tid in &inc {
+                for &tid in inc.as_slice() {
                     if let Some(n) = mesh.tri_unit_normal(tid) {
                         avg_n = add3(avg_n, n);
                     }
@@ -1249,7 +1333,7 @@ fn split_long_edges(
                 mesh.feature_edges.insert(edge_key(mid, v));
             }
 
-            for tid in inc {
+            for &tid in inc.as_slice() {
                 let t = mesh.tris[tid].clone();
                 let iu = t.v.iter().position(|&x| x == u).unwrap();
                 let iv = t.v.iter().position(|&x| x == v).unwrap();
@@ -1296,6 +1380,7 @@ fn collapse_short_edges(
     cos_feature: f64,
     check_dihedral: bool,
     project_to_surface: bool,
+    scratch: &mut RemeshScratch,
 ) -> usize {
     const MAX_SLIVER_SUBPASSES: usize = 4;
     let lo2 = lo * lo;
@@ -1306,19 +1391,19 @@ fn collapse_short_edges(
 
     for subpass in 0..MAX_SLIVER_SUBPASSES {
         let limit2 = if subpass == 0 { lo2 } else { sliver_len2 };
-        let edges = mesh.collect_alive_edges();
-        let mut short_edges: Vec<(f64, usize, usize)> = Vec::new();
-        for (u, v) in edges {
+        mesh.collect_alive_edges_into(&mut scratch.edges);
+        scratch.short_edges.clear();
+        for &(u, v) in &scratch.edges {
             let l2 = dist2(mesh.verts[u].pos, mesh.verts[v].pos);
             if l2 < limit2 {
-                short_edges.push((l2, u, v));
+                scratch.short_edges.push((l2, u, v));
             }
         }
-        if short_edges.is_empty() {
+        if scratch.short_edges.is_empty() {
             break;
         }
         // Sort ascending by length, deterministic tie-break by (u, v).
-        short_edges.sort_unstable_by(|a, b| {
+        scratch.short_edges.sort_unstable_by(|a, b| {
             a.0.total_cmp(&b.0)
                 .then_with(|| a.1.cmp(&b.1))
                 .then_with(|| a.2.cmp(&b.2))
@@ -1326,7 +1411,8 @@ fn collapse_short_edges(
 
         let mut pass_sliver_collapses = 0usize;
 
-        for (_, u, v) in short_edges {
+        for edge_idx in 0..scratch.short_edges.len() {
+            let (_, u, v) = scratch.short_edges[edge_idx];
             if !mesh.verts[u].alive || !mesh.verts[v].alive {
                 continue;
             }
@@ -1363,8 +1449,8 @@ fn collapse_short_edges(
                 } else if kv > ku {
                     (v, u, pv, 1.0f32)
                 } else {
-                    let deg_u = mesh.feature_neighbors(u).len();
-                    let deg_v = mesh.feature_neighbors(v).len();
+                    let deg_u = mesh.feature_neighbor_count(u, &mut scratch.nbrs_u);
+                    let deg_v = mesh.feature_neighbor_count(v, &mut scratch.nbrs_u);
                     if deg_v > deg_u {
                         (v, u, pv, 1.0f32)
                     } else {
@@ -1384,7 +1470,7 @@ fn collapse_short_edges(
                     let raw = mid3(pu, pv);
                     let pos = if project_to_surface {
                         let mut avg_n = [0.0; 3];
-                        for &tid in &inc {
+                        for &tid in inc.as_slice() {
                             if let Some(n) = mesh.tri_unit_normal(tid) {
                                 avg_n = add3(avg_n, n);
                             }
@@ -1399,11 +1485,11 @@ fn collapse_short_edges(
                 // Feature / boundary / material-seam edge collapse.
                 let edge_is_boundary = inc.len() == 1;
                 let edge_mats = if inc.len() == 2 {
-                    let m0 = mesh.tris[inc[0]].mat;
-                    let m1 = mesh.tris[inc[1]].mat;
+                    let m0 = mesh.tris[inc.tris[0]].mat;
+                    let m1 = mesh.tris[inc.tris[1]].mat;
                     (m0.min(m1), m0.max(m1))
                 } else {
-                    (mesh.tris[inc[0]].mat, u32::MAX)
+                    (mesh.tris[inc.tris[0]].mat, u32::MAX)
                 };
 
                 let same_feature_type = |a: usize, b: usize| -> bool {
@@ -1416,11 +1502,11 @@ fn collapse_short_edges(
                         return false;
                     }
                     let other_mats = if other_inc.len() == 2 {
-                        let m0 = mesh.tris[other_inc[0]].mat;
-                        let m1 = mesh.tris[other_inc[1]].mat;
+                        let m0 = mesh.tris[other_inc.tris[0]].mat;
+                        let m1 = mesh.tris[other_inc.tris[1]].mat;
                         (m0.min(m1), m0.max(m1))
                     } else {
-                        (mesh.tris[other_inc[0]].mat, u32::MAX)
+                        (mesh.tris[other_inc.tris[0]].mat, u32::MAX)
                     };
                     other_mats == edge_mats
                 };
@@ -1429,11 +1515,15 @@ fn collapse_short_edges(
                     if kv != VertKind::Crease {
                         continue;
                     }
-                    let f_nbrs = mesh.feature_neighbors(v);
-                    if f_nbrs.len() != 2 {
+                    mesh.fill_feature_neighbors(v, &mut scratch.nbrs_u, &mut scratch.feat_u);
+                    if scratch.feat_u.len() != 2 {
                         continue;
                     }
-                    let other = if f_nbrs[0] == u { f_nbrs[1] } else { f_nbrs[0] };
+                    let other = if scratch.feat_u[0] == u {
+                        scratch.feat_u[1]
+                    } else {
+                        scratch.feat_u[0]
+                    };
                     if !same_feature_type(v, other) {
                         continue;
                     }
@@ -1442,24 +1532,36 @@ fn collapse_short_edges(
                     if ku != VertKind::Crease {
                         continue;
                     }
-                    let f_nbrs = mesh.feature_neighbors(u);
-                    if f_nbrs.len() != 2 {
+                    mesh.fill_feature_neighbors(u, &mut scratch.nbrs_u, &mut scratch.feat_u);
+                    if scratch.feat_u.len() != 2 {
                         continue;
                     }
-                    let other = if f_nbrs[0] == v { f_nbrs[1] } else { f_nbrs[0] };
+                    let other = if scratch.feat_u[0] == v {
+                        scratch.feat_u[1]
+                    } else {
+                        scratch.feat_u[0]
+                    };
                     if !same_feature_type(u, other) {
                         continue;
                     }
                     (v, u, pv, 1.0f32)
                 } else {
                     // Both endpoints are Crease vertices.
-                    let fu = mesh.feature_neighbors(u);
-                    let fv = mesh.feature_neighbors(v);
-                    if fu.len() != 2 || fv.len() != 2 {
+                    mesh.fill_feature_neighbors(u, &mut scratch.nbrs_u, &mut scratch.feat_u);
+                    mesh.fill_feature_neighbors(v, &mut scratch.nbrs_v, &mut scratch.feat_v);
+                    if scratch.feat_u.len() != 2 || scratch.feat_v.len() != 2 {
                         continue;
                     }
-                    let u_other = if fu[0] == v { fu[1] } else { fu[0] };
-                    let v_other = if fv[0] == u { fv[1] } else { fv[0] };
+                    let u_other = if scratch.feat_u[0] == v {
+                        scratch.feat_u[1]
+                    } else {
+                        scratch.feat_u[0]
+                    };
+                    let v_other = if scratch.feat_v[0] == u {
+                        scratch.feat_v[1]
+                    } else {
+                        scratch.feat_v[0]
+                    };
                     if u_other == v_other
                         || !same_feature_type(u, u_other)
                         || !same_feature_type(v, v_other)
@@ -1496,30 +1598,30 @@ fn collapse_short_edges(
             };
 
             // Strict manifold link condition: common_neighbors(u, v) == exact opposite vertices of `inc`.
-            let nbrs_u = mesh.vertex_neighbors(u);
-            let nbrs_v = mesh.vertex_neighbors(v);
-            let mut common = Vec::with_capacity(4);
+            mesh.fill_vertex_neighbors(u, &mut scratch.nbrs_u);
+            mesh.fill_vertex_neighbors(v, &mut scratch.nbrs_v);
+            scratch.common.clear();
             let (mut i, mut j) = (0usize, 0usize);
-            while i < nbrs_u.len() && j < nbrs_v.len() {
-                match nbrs_u[i].cmp(&nbrs_v[j]) {
+            while i < scratch.nbrs_u.len() && j < scratch.nbrs_v.len() {
+                match scratch.nbrs_u[i].cmp(&scratch.nbrs_v[j]) {
                     std::cmp::Ordering::Less => i += 1,
                     std::cmp::Ordering::Greater => j += 1,
                     std::cmp::Ordering::Equal => {
-                        common.push(nbrs_u[i]);
+                        scratch.common.push(scratch.nbrs_u[i]);
                         i += 1;
                         j += 1;
                     }
                 }
             }
-            let mut opposites = Vec::with_capacity(inc.len());
-            for &tid in &inc {
+            scratch.opposites.clear();
+            for &tid in inc.as_slice() {
                 let tv = mesh.tris[tid].v;
                 let opp = tv.iter().copied().find(|&x| x != u && x != v).unwrap();
-                opposites.push(opp);
+                scratch.opposites.push(opp);
             }
-            opposites.sort_unstable();
-            opposites.dedup();
-            if common != opposites || opposites.len() != inc.len() {
+            scratch.opposites.sort_unstable();
+            scratch.opposites.dedup();
+            if scratch.common != scratch.opposites || scratch.opposites.len() != inc.len() {
                 continue;
             }
 
@@ -1527,7 +1629,7 @@ fn collapse_short_edges(
             // collapsing across a feature edge incident to `drop` and an opposite vertex
             // (micro-slivers < sliver_len are permitted to transfer that feature edge).
             let mut opp_ok = true;
-            for &opp in &opposites {
+            for &opp in &scratch.opposites {
                 if mesh.edge_tris(u, opp).len() + mesh.edge_tris(v, opp).len() < 3 {
                     opp_ok = false;
                     break;
@@ -1538,7 +1640,7 @@ fn collapse_short_edges(
                 }
                 // Ensure `opp` keeps at least one surviving triangle.
                 if mesh.verts[opp].tris.len() <= inc.len()
-                    && mesh.verts[opp].tris.iter().all(|t| inc.contains(t))
+                    && mesh.verts[opp].tris.iter().all(|&t| inc.contains(t))
                 {
                     opp_ok = false;
                     break;
@@ -1549,16 +1651,15 @@ fn collapse_short_edges(
             }
 
             // Gather all surviving triangles incident to u or v.
-            let mut affected_tris: Vec<usize> =
-                Vec::with_capacity(mesh.verts[u].tris.len() + mesh.verts[v].tris.len());
+            scratch.affected_tris.clear();
             for &tid in mesh.verts[u].tris.iter().chain(mesh.verts[v].tris.iter()) {
-                if !inc.contains(&tid) {
-                    affected_tris.push(tid);
+                if !inc.contains(tid) {
+                    scratch.affected_tris.push(tid);
                 }
             }
-            affected_tris.sort_unstable();
-            affected_tris.dedup();
-            if affected_tris.is_empty() {
+            scratch.affected_tris.sort_unstable();
+            scratch.affected_tris.dedup();
+            if scratch.affected_tris.is_empty() {
                 continue;
             }
 
@@ -1570,7 +1671,7 @@ fn collapse_short_edges(
                 }
                 let pos_f32 = to_f32(pos);
                 // Check no resulting edge exceeds `hi` (for normal collapses) or collapses to zero in f32.
-                for &w in nbrs_u.iter().chain(nbrs_v.iter()) {
+                for &w in scratch.nbrs_u.iter().chain(scratch.nbrs_v.iter()) {
                     if w == u || w == v {
                         continue;
                     }
@@ -1582,7 +1683,7 @@ fn collapse_short_edges(
                     }
                 }
                 // Check no surviving incident triangle flips normal or degenerates.
-                for &tid in &affected_tris {
+                for &tid in &scratch.affected_tris {
                     let tv = mesh.tris[tid].v;
                     let p_old = [
                         mesh.verts[tv[0]].pos,
@@ -1643,7 +1744,7 @@ fn collapse_short_edges(
 
             // Compute optional blended UV reference from the first incident triangle.
             let ref_uv_pair = {
-                let t0 = &mesh.tris[inc[0]];
+                let t0 = &mesh.tris[inc.tris[0]];
                 let iu = t0.v.iter().position(|&x| x == u).unwrap();
                 let iv = t0.v.iter().position(|&x| x == v).unwrap();
                 let uv_u = t0.uv[iu];
@@ -1656,7 +1757,7 @@ fn collapse_short_edges(
             };
 
             // Commit collapse: kill incident triangles, transfer drop -> keep.
-            for &tid in &inc {
+            for &tid in inc.as_slice() {
                 mesh.kill_tri(tid);
             }
             mesh.feature_edges.remove(&ek);
@@ -1664,13 +1765,18 @@ fn collapse_short_edges(
             mesh.verts[keep].kind = ku.max(kv);
 
             // Transfer feature edges incident to `drop` over to `keep`.
-            let drop_nbrs = if drop == u { &nbrs_u } else { &nbrs_v };
-            let drop_feat_nbrs: Vec<usize> = drop_nbrs
-                .iter()
-                .copied()
-                .filter(|&w| w != keep && mesh.feature_edges.contains(&edge_key(drop, w)))
-                .collect();
-            for w in drop_feat_nbrs {
+            scratch.drop_feat_nbrs.clear();
+            let drop_nbrs = if drop == u {
+                &scratch.nbrs_u
+            } else {
+                &scratch.nbrs_v
+            };
+            for &w in drop_nbrs {
+                if w != keep && mesh.feature_edges.contains(&edge_key(drop, w)) {
+                    scratch.drop_feat_nbrs.push(w);
+                }
+            }
+            for &w in &scratch.drop_feat_nbrs {
                 mesh.feature_edges.remove(&edge_key(drop, w));
                 mesh.feature_edges.insert(edge_key(keep, w));
             }
@@ -1752,16 +1858,21 @@ fn options_bend_exceeds(d1: [f64; 3], d2: [f64; 3], cos_feature: f64) -> bool {
 // Step C: Equalize Valences (Edge Flips)
 // ============================================================================
 
-fn equalize_valences(mesh: &mut RemeshMesh, min_cross_len: f64) -> usize {
+fn equalize_valences(
+    mesh: &mut RemeshMesh,
+    min_cross_len: f64,
+    scratch: &mut RemeshScratch,
+) -> usize {
     let mut total_flips = 0usize;
     let min_sliver_angle = 15.0_f64.to_radians();
     let delaunay_gain = 2.0_f64.to_radians();
 
     for _pass in 0..MAX_FLIP_SUBPASSES {
-        let edges = mesh.collect_alive_edges();
+        mesh.collect_alive_edges_into(&mut scratch.edges);
         let mut pass_flips = 0usize;
 
-        for (a, b) in edges {
+        for edge_idx in 0..scratch.edges.len() {
+            let (a, b) = scratch.edges[edge_idx];
             let ek = edge_key(a, b);
             if mesh.feature_edges.contains(&ek) {
                 continue;
@@ -1770,8 +1881,8 @@ fn equalize_valences(mesh: &mut RemeshMesh, min_cross_len: f64) -> usize {
             if inc.len() != 2 {
                 continue;
             }
-            let mut t0 = inc[0];
-            let mut t1 = inc[1];
+            let mut t0 = inc.tris[0];
+            let mut t1 = inc.tris[1];
             if mesh.tris[t0].mat != mesh.tris[t1].mat {
                 continue;
             }
@@ -1828,10 +1939,10 @@ fn equalize_valences(mesh: &mut RemeshMesh, min_cross_len: f64) -> usize {
                     4
                 }
             };
-            let va = mesh.vertex_valence(a) as isize;
-            let vb = mesh.vertex_valence(b) as isize;
-            let vc = mesh.vertex_valence(c) as isize;
-            let vd = mesh.vertex_valence(d) as isize;
+            let va = mesh.vertex_valence_with_scratch(a, &mut scratch.nbrs_u) as isize;
+            let vb = mesh.vertex_valence_with_scratch(b, &mut scratch.nbrs_u) as isize;
+            let vc = mesh.vertex_valence_with_scratch(c, &mut scratch.nbrs_u) as isize;
+            let vd = mesh.vertex_valence_with_scratch(d, &mut scratch.nbrs_u) as isize;
             if va <= 3 || vb <= 3 {
                 continue;
             }
@@ -1916,6 +2027,191 @@ fn equalize_valences(mesh: &mut RemeshMesh, min_cross_len: f64) -> usize {
 // ============================================================================
 
 #[allow(clippy::too_many_arguments)]
+fn project_vertex_range(
+    start_vid: usize,
+    mesh: &RemeshMesh,
+    ref_bvh: &RefBvh,
+    feature_bvh: &FeatureSegBvh,
+    normals: &[[f64; 3]],
+    snapshot: &[[f64; 3]],
+    cfg: RelaxConfig,
+    out: &mut [RelaxProposal],
+    nbrs_scratch: &mut Vec<usize>,
+    feat_scratch: &mut Vec<usize>,
+) {
+    for (offset, slot) in out.iter_mut().enumerate() {
+        let vid = start_vid + offset;
+        *slot = RelaxProposal::None;
+        if !mesh.verts[vid].alive {
+            continue;
+        }
+        match mesh.verts[vid].kind {
+            VertKind::Corner => {}
+            VertKind::Interior => {
+                let Some(vn) = normalize3(normals[vid]) else {
+                    continue;
+                };
+                mesh.fill_vertex_neighbors(vid, nbrs_scratch);
+                if nbrs_scratch.is_empty() {
+                    continue;
+                }
+                let mut sum = [0.0; 3];
+                for &w in nbrs_scratch.iter() {
+                    sum = add3(sum, snapshot[w]);
+                }
+                let centroid = scale3(sum, 1.0 / (nbrs_scratch.len() as f64));
+                let p = snapshot[vid];
+                let delta = sub3(centroid, p);
+                let tang = sub3(delta, scale3(vn, dot3(delta, vn)));
+                let p_tan = add3(p, scale3(tang, cfg.relaxation));
+
+                if cfg.project_to_surface {
+                    let p_proj = ref_bvh.closest_point(p_tan, Some(vn));
+                    *slot = RelaxProposal::InteriorProjected { p_tan, p_proj };
+                } else {
+                    *slot = RelaxProposal::InteriorTangential { p_tan };
+                }
+            }
+            VertKind::Crease => {
+                mesh.fill_feature_neighbors(vid, nbrs_scratch, feat_scratch);
+                if feat_scratch.len() != 2 {
+                    continue;
+                }
+                let p = snapshot[vid];
+                let p0 = snapshot[feat_scratch[0]];
+                let p1 = snapshot[feat_scratch[1]];
+                let (Some(d0), Some(d1)) = (normalize3(sub3(p, p0)), normalize3(sub3(p1, p)))
+                else {
+                    continue;
+                };
+                let alignment = dot3(d0, d1).clamp(-1.0, 1.0);
+                if cfg.check_dihedral && alignment <= cfg.cos_feature + 1e-12 {
+                    continue;
+                }
+                let p_mid = mid3(p0, p1);
+                let p_cand = add3(p, scale3(sub3(p_mid, p), 0.5 * cfg.relaxation));
+
+                if alignment > 0.9999 {
+                    // Straight crease segment: sliding stays strictly on the feature line.
+                    *slot = RelaxProposal::CreaseStraight { p_cand };
+                } else if cfg.project_to_surface
+                    && let Some(p_proj) = feature_bvh.closest_point(p_cand)
+                    && dist2(p_proj, p_cand) <= dist2(p, p_cand) + 1e-12
+                {
+                    *slot = RelaxProposal::CreaseProjected { p_proj };
+                }
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn project_vertices_to_reference_with_workers(
+    mesh: &RemeshMesh,
+    ref_bvh: &RefBvh,
+    feature_bvh: &FeatureSegBvh,
+    normals: &[[f64; 3]],
+    snapshot: &[[f64; 3]],
+    cfg: RelaxConfig,
+    proposals: &mut Vec<RelaxProposal>,
+    nbrs_scratch: &mut Vec<usize>,
+    feat_scratch: &mut Vec<usize>,
+    workers: usize,
+) {
+    let n_verts = mesh.verts.len();
+    proposals.clear();
+    proposals.resize(n_verts, RelaxProposal::None);
+    if workers <= 1 || n_verts < 256 {
+        project_vertex_range(
+            0,
+            mesh,
+            ref_bvh,
+            feature_bvh,
+            normals,
+            snapshot,
+            cfg,
+            proposals,
+            nbrs_scratch,
+            feat_scratch,
+        );
+        return;
+    }
+    let chunk_size = n_verts.div_ceil(workers);
+    let mut chunks = proposals.chunks_mut(chunk_size).enumerate();
+    let Some((_, first_chunk)) = chunks.next() else {
+        return;
+    };
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = chunks
+            .map(|(chunk_idx, chunk)| {
+                let start_vid = chunk_idx * chunk_size;
+                scope.spawn(move || {
+                    let mut local_nbrs = Vec::with_capacity(16);
+                    let mut local_feat = Vec::with_capacity(4);
+                    project_vertex_range(
+                        start_vid,
+                        mesh,
+                        ref_bvh,
+                        feature_bvh,
+                        normals,
+                        snapshot,
+                        cfg,
+                        chunk,
+                        &mut local_nbrs,
+                        &mut local_feat,
+                    );
+                })
+            })
+            .collect();
+        project_vertex_range(
+            0,
+            mesh,
+            ref_bvh,
+            feature_bvh,
+            normals,
+            snapshot,
+            cfg,
+            first_chunk,
+            nbrs_scratch,
+            feat_scratch,
+        );
+        for h in handles {
+            h.join().expect("remesh surface projection worker panicked");
+        }
+    });
+}
+
+fn project_vertices_to_reference(
+    mesh: &RemeshMesh,
+    ref_bvh: &RefBvh,
+    feature_bvh: &FeatureSegBvh,
+    cfg: RelaxConfig,
+    scratch: &mut RemeshScratch,
+) {
+    let n_verts = mesh.verts.len();
+    let workers = if n_verts >= 256 {
+        std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(n_verts / 64)
+            .min(8)
+    } else {
+        1
+    };
+    project_vertices_to_reference_with_workers(
+        mesh,
+        ref_bvh,
+        feature_bvh,
+        &scratch.normals,
+        &scratch.snapshot,
+        cfg,
+        &mut scratch.relax_proposals,
+        &mut scratch.nbrs_u,
+        &mut scratch.feat_u,
+        workers,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
 fn tangential_relaxation(
     mesh: &mut RemeshMesh,
     ref_bvh: &RefBvh,
@@ -1925,13 +2221,15 @@ fn tangential_relaxation(
     cos_feature: f64,
     check_dihedral: bool,
     project_to_surface: bool,
+    scratch: &mut RemeshScratch,
 ) {
     if relaxation <= 0.0 {
         return;
     }
 
     let n_verts = mesh.verts.len();
-    let mut normals = vec![[0.0f64; 3]; n_verts];
+    scratch.normals.clear();
+    scratch.normals.resize(n_verts, [0.0f64; 3]);
     for t in &mesh.tris {
         if !t.alive {
             continue;
@@ -1941,81 +2239,48 @@ fn tangential_relaxation(
         let c = mesh.verts[t.v[2]].pos;
         let cr = cross3(sub3(b, a), sub3(c, a));
         for &vid in &t.v {
-            normals[vid] = add3(normals[vid], cr);
+            scratch.normals[vid] = add3(scratch.normals[vid], cr);
         }
     }
 
-    let snapshot: Vec<[f64; 3]> = mesh.verts.iter().map(|v| v.pos).collect();
+    scratch.snapshot.clear();
+    scratch.snapshot.extend(mesh.verts.iter().map(|v| v.pos));
 
-    for vid in 0..n_verts {
-        if !mesh.verts[vid].alive {
-            continue;
-        }
-        match mesh.verts[vid].kind {
-            VertKind::Corner => continue,
-            VertKind::Interior => {
-                let Some(vn) = normalize3(normals[vid]) else {
-                    continue;
-                };
-                let nbrs = mesh.vertex_neighbors(vid);
-                if nbrs.is_empty() {
-                    continue;
-                }
-                let mut sum = [0.0; 3];
-                for &w in &nbrs {
-                    sum = add3(sum, snapshot[w]);
-                }
-                let centroid = scale3(sum, 1.0 / (nbrs.len() as f64));
-                let p = snapshot[vid];
-                let delta = sub3(centroid, p);
-                let tang = sub3(delta, scale3(vn, dot3(delta, vn)));
-                let p_tan = add3(p, scale3(tang, relaxation));
+    let cfg = RelaxConfig {
+        relaxation,
+        cos_feature,
+        check_dihedral,
+        project_to_surface,
+    };
+    project_vertices_to_reference(mesh, ref_bvh, feature_bvh, cfg, scratch);
 
-                if project_to_surface {
-                    let p_proj = ref_bvh.closest_point(p_tan, Some(vn));
-                    if mesh.move_preserves_triangles(vid, p_proj, min_cross_len, 0.25) {
-                        mesh.verts[vid].pos = p_proj;
-                    } else {
-                        let damped = mid3(p, p_proj);
-                        if mesh.move_preserves_triangles(vid, damped, min_cross_len, 0.25) {
-                            mesh.verts[vid].pos = damped;
-                        } else if mesh.move_preserves_triangles(vid, p_tan, min_cross_len, 0.25) {
-                            mesh.verts[vid].pos = p_tan;
-                        }
+    for (vid, &proposal) in scratch.relax_proposals.iter().enumerate() {
+        match proposal {
+            RelaxProposal::None => {}
+            RelaxProposal::InteriorProjected { p_tan, p_proj } => {
+                if mesh.move_preserves_triangles(vid, p_proj, min_cross_len, 0.25) {
+                    mesh.verts[vid].pos = p_proj;
+                } else {
+                    let damped = mid3(scratch.snapshot[vid], p_proj);
+                    if mesh.move_preserves_triangles(vid, damped, min_cross_len, 0.25) {
+                        mesh.verts[vid].pos = damped;
+                    } else if mesh.move_preserves_triangles(vid, p_tan, min_cross_len, 0.25) {
+                        mesh.verts[vid].pos = p_tan;
                     }
-                } else if mesh.move_preserves_triangles(vid, p_tan, min_cross_len, 0.25) {
+                }
+            }
+            RelaxProposal::InteriorTangential { p_tan } => {
+                if mesh.move_preserves_triangles(vid, p_tan, min_cross_len, 0.25) {
                     mesh.verts[vid].pos = p_tan;
                 }
             }
-            VertKind::Crease => {
-                let f_nbrs = mesh.feature_neighbors(vid);
-                if f_nbrs.len() != 2 {
-                    continue;
+            RelaxProposal::CreaseStraight { p_cand } => {
+                if mesh.move_preserves_triangles(vid, p_cand, min_cross_len, 0.25) {
+                    mesh.verts[vid].pos = p_cand;
                 }
-                let p = snapshot[vid];
-                let p0 = snapshot[f_nbrs[0]];
-                let p1 = snapshot[f_nbrs[1]];
-                let (Some(d0), Some(d1)) = (normalize3(sub3(p, p0)), normalize3(sub3(p1, p)))
-                else {
-                    continue;
-                };
-                let alignment = dot3(d0, d1).clamp(-1.0, 1.0);
-                if check_dihedral && alignment <= cos_feature + 1e-12 {
-                    continue;
-                }
-                let p_mid = mid3(p0, p1);
-                let p_cand = add3(p, scale3(sub3(p_mid, p), 0.5 * relaxation));
-
-                if alignment > 0.9999 {
-                    // Straight crease segment: sliding stays strictly on the feature line.
-                    if mesh.move_preserves_triangles(vid, p_cand, min_cross_len, 0.25) {
-                        mesh.verts[vid].pos = p_cand;
-                    }
-                } else if project_to_surface
-                    && let Some(p_proj) = feature_bvh.closest_point(p_cand)
-                    && dist2(p_proj, p_cand) <= dist2(p, p_cand) + 1e-12
-                    && mesh.move_preserves_triangles(vid, p_proj, min_cross_len, 0.5)
-                {
+            }
+            RelaxProposal::CreaseProjected { p_proj } => {
+                if mesh.move_preserves_triangles(vid, p_proj, min_cross_len, 0.5) {
                     mesh.verts[vid].pos = p_proj;
                 }
             }
@@ -2153,7 +2418,9 @@ fn run_remesh_loop(
     let mut total_splits = 0usize;
     let mut total_collapses = 0usize;
     let mut total_flips = 0usize;
-    let mut pre_relax_pos: Vec<[f64; 3]> = mesh.verts.iter().map(|v| v.pos).collect();
+    let mut pre_relax_pos: Vec<[f64; 3]> = Vec::with_capacity(mesh.verts.len());
+    pre_relax_pos.extend(mesh.verts.iter().map(|v| v.pos));
+    let mut scratch = RemeshScratch::default();
 
     for _iter in 0..options.iterations {
         total_splits += split_long_edges(
@@ -2163,6 +2430,7 @@ fn run_remesh_loop(
             min_cross_len,
             options.project_to_surface,
             options.max_triangles,
+            &mut scratch,
         );
         total_collapses += collapse_short_edges(
             mesh,
@@ -2175,9 +2443,11 @@ fn run_remesh_loop(
             cos_feature,
             check_dihedral,
             options.project_to_surface,
+            &mut scratch,
         );
-        total_flips += equalize_valences(mesh, min_cross_len);
-        pre_relax_pos = mesh.verts.iter().map(|v| v.pos).collect();
+        total_flips += equalize_valences(mesh, min_cross_len, &mut scratch);
+        pre_relax_pos.clear();
+        pre_relax_pos.extend(mesh.verts.iter().map(|v| v.pos));
         tangential_relaxation(
             mesh,
             ref_bvh,
@@ -2187,6 +2457,7 @@ fn run_remesh_loop(
             cos_feature,
             check_dihedral,
             options.project_to_surface,
+            &mut scratch,
         );
     }
 
@@ -2691,5 +2962,80 @@ mod tests {
             let deformed = crate::character_skin::deform(&report.mesh, 1, &def, &key.pose).unwrap();
             assert!(deformed.report.geometry_valid);
         }
+    }
+
+    #[test]
+    fn project_vertices_to_reference_parallel_matches_sequential_bit_exact() {
+        let base = make_primitive(Primitive::Box {
+            size: [2.4, 1.6, 1.2],
+        });
+        let faces: Vec<FaceId> = base.faces.keys().copied().collect();
+        let dense = evaluate_reference(
+            &plan(&base, &Operation::SubdivideFaces { faces, segments: 8 }).unwrap(),
+        )
+        .unwrap();
+        let opts = IsotropicRemeshOptions {
+            target_edge_length: Some(0.22),
+            iterations: 2,
+            ..Default::default()
+        };
+        let prepared = prepare_input(&dense, &opts).unwrap();
+        assert!(
+            prepared.mesh.verts.len() >= 256,
+            "expected >= 256 vertices to exercise parallel projection (got {})",
+            prepared.mesh.verts.len()
+        );
+
+        let n_verts = prepared.mesh.verts.len();
+        let mut normals = vec![[0.0f64; 3]; n_verts];
+        for t in &prepared.mesh.tris {
+            if !t.alive {
+                continue;
+            }
+            let a = prepared.mesh.verts[t.v[0]].pos;
+            let b = prepared.mesh.verts[t.v[1]].pos;
+            let c = prepared.mesh.verts[t.v[2]].pos;
+            let cr = cross3(sub3(b, a), sub3(c, a));
+            for &vid in &t.v {
+                normals[vid] = add3(normals[vid], cr);
+            }
+        }
+        let snapshot: Vec<[f64; 3]> = prepared.mesh.verts.iter().map(|v| v.pos).collect();
+        let cfg = RelaxConfig {
+            relaxation: f64::from(opts.relaxation),
+            cos_feature: f64::from(opts.feature_angle_deg).to_radians().cos(),
+            check_dihedral: opts.feature_angle_deg < 180.0,
+            project_to_surface: true,
+        };
+
+        let mut seq_proposals = Vec::new();
+        let mut par_proposals = Vec::new();
+        let mut nbrs_scratch = Vec::new();
+        let mut feat_scratch = Vec::new();
+        project_vertices_to_reference_with_workers(
+            &prepared.mesh,
+            &prepared.ref_bvh,
+            &prepared.feature_bvh,
+            &normals,
+            &snapshot,
+            cfg,
+            &mut seq_proposals,
+            &mut nbrs_scratch,
+            &mut feat_scratch,
+            1,
+        );
+        project_vertices_to_reference_with_workers(
+            &prepared.mesh,
+            &prepared.ref_bvh,
+            &prepared.feature_bvh,
+            &normals,
+            &snapshot,
+            cfg,
+            &mut par_proposals,
+            &mut nbrs_scratch,
+            &mut feat_scratch,
+            4,
+        );
+        assert_eq!(par_proposals, seq_proposals);
     }
 }

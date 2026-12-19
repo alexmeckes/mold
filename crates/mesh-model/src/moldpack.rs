@@ -1202,33 +1202,203 @@ fn entry_slice<'a>(
     })
 }
 
-impl MoldPack {
-    /// Encode this pack into a deterministic little-endian `MOLDPAK1` binary buffer
-    /// with the `MOLDPAK_FLAG_INDEXED` directory for O(1) lazy asset/scene loading.
-    pub fn to_bytes(&self) -> Result<Vec<u8>, ModelError> {
-        let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
-        let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
+fn estimate_opt_str_bytes(value: Option<&str>) -> usize {
+    match value {
+        None => 1,
+        Some(s) => 5usize.saturating_add(s.len()),
+    }
+}
 
-        let mut encoded_assets = Vec::with_capacity(self.assets.len());
+fn estimate_opt_tex_ref_bytes(tex: Option<&TextureReference>) -> usize {
+    match tex {
+        None => 1,
+        Some(t) => 9usize.saturating_add(t.uri.len()),
+    }
+}
+
+fn estimate_material_bytes(mat: &Material) -> usize {
+    let mut size = estimate_opt_str_bytes(mat.name.as_deref());
+    size = size.saturating_add(42);
+    size = size.saturating_add(if mat.normal_scale.is_some() { 5 } else { 1 });
+    size = size.saturating_add(if mat.occlusion_strength.is_some() {
+        5
+    } else {
+        1
+    });
+    size = size.saturating_add(estimate_opt_tex_ref_bytes(mat.base_color_texture.as_ref()));
+    size = size.saturating_add(estimate_opt_tex_ref_bytes(
+        mat.metallic_roughness_texture.as_ref(),
+    ));
+    size = size.saturating_add(estimate_opt_tex_ref_bytes(mat.normal_texture.as_ref()));
+    size = size.saturating_add(estimate_opt_tex_ref_bytes(mat.occlusion_texture.as_ref()));
+    size
+}
+
+fn estimate_mesh_bytes(mesh: &PackMesh) -> usize {
+    let mut size = 8usize.saturating_add(mesh.name.len());
+    size = size.saturating_add(4usize.saturating_add(mesh.positions.len().saturating_mul(12)));
+    size = size.saturating_add(4usize.saturating_add(mesh.normals.len().saturating_mul(12)));
+    size = size.saturating_add(4usize.saturating_add(mesh.uvs.len().saturating_mul(8)));
+    size = size.saturating_add(4usize.saturating_add(mesh.tangents.len().saturating_mul(16)));
+    size = size.saturating_add(4usize.saturating_add(mesh.colors.len().saturating_mul(16)));
+    size = size.saturating_add(4usize.saturating_add(mesh.indices.len().saturating_mul(4)));
+    size = size.saturating_add(4usize.saturating_add(mesh.submeshes.len().saturating_mul(16)));
+    size.saturating_add(32)
+}
+
+fn estimate_collider_bytes(collider: &PackCollider) -> usize {
+    let mut size = 8usize
+        .saturating_add(collider.name.len())
+        .saturating_add(collider.kind.len());
+    size = size.saturating_add(4usize.saturating_add(collider.positions.len().saturating_mul(12)));
+    size = size.saturating_add(4usize.saturating_add(collider.normals.len().saturating_mul(12)));
+    size = size.saturating_add(4usize.saturating_add(collider.indices.len().saturating_mul(4)));
+    size.saturating_add(24)
+}
+
+fn estimate_clip_bytes(clip: &Clip) -> usize {
+    let mut size = 8usize.saturating_add(clip.name.len());
+    for key in &clip.keys {
+        size = size.saturating_add(12);
+        size = size.saturating_add(key.pose.local_transforms.len().saturating_mul(48));
+        for morph_name in key.pose.morph_weights.keys() {
+            size = size.saturating_add(8usize.saturating_add(morph_name.len()));
+        }
+    }
+    size
+}
+
+fn estimate_skin_bytes(skin: &PackSkin) -> usize {
+    let mut size = 4usize;
+    for bone in &skin.bones {
+        size = size.saturating_add(120usize.saturating_add(bone.name.len()));
+        size = size.saturating_add(if bone.parent.is_some() { 5 } else { 1 });
+    }
+    size = size.saturating_add(4usize.saturating_add(skin.joints.len().saturating_mul(8)));
+    size = size.saturating_add(4usize.saturating_add(skin.weights.len().saturating_mul(16)));
+    size = size.saturating_add(4);
+    for target in &skin.morph_targets {
+        size = size.saturating_add(12usize.saturating_add(target.name.len()));
+        size = size.saturating_add(target.position_deltas.len().saturating_mul(12));
+        size = size.saturating_add(target.normal_deltas.len().saturating_mul(12));
+    }
+    size = size.saturating_add(4);
+    for clip in &skin.clips {
+        size = size.saturating_add(estimate_clip_bytes(clip));
+    }
+    size
+}
+
+fn estimate_asset_encoded_bytes(asset: &PackAsset) -> usize {
+    let mut size = 4usize.saturating_add(asset.name.len());
+    size = size.saturating_add(4);
+    for mat in &asset.materials {
+        size = size.saturating_add(estimate_material_bytes(mat));
+    }
+    size = size.saturating_add(4);
+    for tex in &asset.textures {
+        size = size.saturating_add(
+            8usize
+                .saturating_add(tex.uri.len())
+                .saturating_add(tex.png_bytes.len()),
+        );
+    }
+    size = size.saturating_add(4);
+    for lod in &asset.lods {
+        size = size.saturating_add(estimate_mesh_bytes(lod));
+    }
+    size = size.saturating_add(4);
+    for collider in &asset.colliders {
+        size = size.saturating_add(estimate_collider_bytes(collider));
+    }
+    size = size.saturating_add(1);
+    if let Some(skin) = &asset.skin {
+        size = size.saturating_add(estimate_skin_bytes(skin));
+    }
+    size
+}
+
+fn estimate_scene_encoded_bytes(scene: &PackScene) -> usize {
+    let mut size = 32usize.saturating_add(scene.name.len());
+    for inst in &scene.instances {
+        size = size.saturating_add(
+            116usize
+                .saturating_add(inst.name.len())
+                .saturating_add(inst.prototype.len())
+                .saturating_add(inst.layer.len()),
+        );
+    }
+    size
+}
+
+fn encode_assets_sequential(assets: &[PackAsset]) -> Result<Vec<Vec<u8>>, ModelError> {
+    let mut encoded = Vec::with_capacity(assets.len());
+    for asset in assets {
+        let mut entry_buf = Vec::with_capacity(estimate_asset_encoded_bytes(asset));
+        write_asset(&mut entry_buf, asset)?;
+        encoded.push(entry_buf);
+    }
+    Ok(encoded)
+}
+
+fn encode_assets_parallel(assets: &[PackAsset]) -> Result<Vec<Vec<u8>>, ModelError> {
+    let workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(assets.len())
+        .min(8);
+    if assets.len() < 2 || workers <= 1 {
+        return encode_assets_sequential(assets);
+    }
+    let chunk_size = assets.len().div_ceil(workers);
+    let mut chunks = assets.chunks(chunk_size);
+    let first_chunk = chunks.next().unwrap_or(&[]);
+    let (first_res, rest_results) = std::thread::scope(|scope| {
+        let handles: Vec<_> = chunks
+            .map(|chunk| scope.spawn(move || encode_assets_sequential(chunk)))
+            .collect();
+        let first = encode_assets_sequential(first_chunk);
+        let rest: Vec<_> = handles
+            .into_iter()
+            .map(|h| h.join().expect("MOLDPAK1 asset encoder worker panicked"))
+            .collect();
+        (first, rest)
+    });
+    let mut out = Vec::with_capacity(assets.len());
+    out.extend(first_res?);
+    for res in rest_results {
+        out.extend(res?);
+    }
+    Ok(out)
+}
+
+fn encode_scenes_preallocated(scenes: &[PackScene]) -> Result<(Vec<Vec<u8>>, usize), ModelError> {
+    let mut encoded_scenes = Vec::with_capacity(scenes.len());
+    let mut total_scene_bytes = 0usize;
+    for scene in scenes {
+        let mut entry_buf = Vec::with_capacity(estimate_scene_encoded_bytes(scene));
+        write_scene(&mut entry_buf, scene)?;
+        total_scene_bytes = total_scene_bytes
+            .checked_add(entry_buf.len())
+            .ok_or_else(|| invalid("MOLDPAK1 scene payload byte length overflow"))?;
+        encoded_scenes.push(entry_buf);
+    }
+    Ok((encoded_scenes, total_scene_bytes))
+}
+
+impl MoldPack {
+    fn assemble_indexed_bytes(
+        &self,
+        asset_count: u32,
+        scene_count: u32,
+        encoded_assets: Vec<Vec<u8>>,
+        encoded_scenes: Vec<Vec<u8>>,
+        total_scene_bytes: usize,
+    ) -> Result<Vec<u8>, ModelError> {
         let mut total_asset_bytes = 0usize;
-        for asset in &self.assets {
-            let mut entry_buf = Vec::new();
-            write_asset(&mut entry_buf, asset)?;
+        for entry_buf in &encoded_assets {
             total_asset_bytes = total_asset_bytes
                 .checked_add(entry_buf.len())
                 .ok_or_else(|| invalid("MOLDPAK1 asset payload byte length overflow"))?;
-            encoded_assets.push(entry_buf);
-        }
-
-        let mut encoded_scenes = Vec::with_capacity(self.scenes.len());
-        let mut total_scene_bytes = 0usize;
-        for scene in &self.scenes {
-            let mut entry_buf = Vec::new();
-            write_scene(&mut entry_buf, scene)?;
-            total_scene_bytes = total_scene_bytes
-                .checked_add(entry_buf.len())
-                .ok_or_else(|| invalid("MOLDPAK1 scene payload byte length overflow"))?;
-            encoded_scenes.push(entry_buf);
         }
 
         let mut dir_len = 4usize; // asset_dir_count: u32
@@ -1301,12 +1471,25 @@ impl MoldPack {
         Ok(buf)
     }
 
-    /// Encode this pack in legacy unindexed v1 (`flags == 0`) format.
-    pub fn to_bytes_unindexed(&self) -> Result<Vec<u8>, ModelError> {
-        let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
-        let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
+    fn assemble_unindexed_bytes(
+        asset_count: u32,
+        scene_count: u32,
+        encoded_assets: Vec<Vec<u8>>,
+        encoded_scenes: Vec<Vec<u8>>,
+        total_scene_bytes: usize,
+    ) -> Result<Vec<u8>, ModelError> {
+        let mut total_asset_bytes = 0usize;
+        for entry_buf in &encoded_assets {
+            total_asset_bytes = total_asset_bytes
+                .checked_add(entry_buf.len())
+                .ok_or_else(|| invalid("MOLDPAK1 asset payload byte length overflow"))?;
+        }
+        let total_size = MOLDPAK_HEADER_BYTES
+            .checked_add(total_asset_bytes)
+            .and_then(|v| v.checked_add(total_scene_bytes))
+            .ok_or_else(|| invalid("MOLDPAK1 total buffer size overflow"))?;
 
-        let mut buf = Vec::with_capacity(MOLDPAK_HEADER_BYTES + 256);
+        let mut buf = Vec::with_capacity(total_size);
         buf.extend_from_slice(MOLDPAK_MAGIC);
         write_u32(&mut buf, MOLDPAK_VERSION);
         write_u32(&mut buf, 0);
@@ -1315,16 +1498,48 @@ impl MoldPack {
         write_u64(&mut buf, 0);
         debug_assert_eq!(buf.len(), MOLDPAK_HEADER_BYTES);
 
-        for asset in &self.assets {
-            write_asset(&mut buf, asset)?;
+        for encoded in &encoded_assets {
+            buf.extend_from_slice(encoded);
         }
-        for scene in &self.scenes {
-            write_scene(&mut buf, scene)?;
+        for encoded in &encoded_scenes {
+            buf.extend_from_slice(encoded);
         }
+        debug_assert_eq!(buf.len(), total_size);
 
         let content_hash = fnv1a64(&buf[MOLDPAK_HEADER_BYTES..]);
         buf[24..32].copy_from_slice(&content_hash.to_le_bytes());
         Ok(buf)
+    }
+
+    /// Encode this pack into a deterministic little-endian `MOLDPAK1` binary buffer
+    /// with the `MOLDPAK_FLAG_INDEXED` directory for O(1) lazy asset/scene loading.
+    pub fn to_bytes(&self) -> Result<Vec<u8>, ModelError> {
+        let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
+        let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
+        let encoded_assets = encode_assets_parallel(&self.assets)?;
+        let (encoded_scenes, total_scene_bytes) = encode_scenes_preallocated(&self.scenes)?;
+        self.assemble_indexed_bytes(
+            asset_count,
+            scene_count,
+            encoded_assets,
+            encoded_scenes,
+            total_scene_bytes,
+        )
+    }
+
+    /// Encode this pack in legacy unindexed v1 (`flags == 0`) format.
+    pub fn to_bytes_unindexed(&self) -> Result<Vec<u8>, ModelError> {
+        let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
+        let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
+        let encoded_assets = encode_assets_parallel(&self.assets)?;
+        let (encoded_scenes, total_scene_bytes) = encode_scenes_preallocated(&self.scenes)?;
+        Self::assemble_unindexed_bytes(
+            asset_count,
+            scene_count,
+            encoded_assets,
+            encoded_scenes,
+            total_scene_bytes,
+        )
     }
 
     /// Inspect and validate the 32-byte `MOLDPAK1` header without decoding the payload.
@@ -2356,5 +2571,124 @@ mod tests {
         let recomputed = fnv1a64(&trailing[MOLDPAK_HEADER_BYTES..]);
         trailing[24..32].copy_from_slice(&recomputed.to_le_bytes());
         assert!(MoldPack::from_bytes(&trailing).is_err());
+    }
+
+    #[test]
+    fn moldpack_parallel_encoding_is_bit_exact_with_sequential_for_four_assets() {
+        let mut assets = Vec::with_capacity(4);
+        for i in 0..4usize {
+            let mut lod0 = make_box(
+                [1.0 + 0.2 * i as f32, 0.8 + 0.1 * i as f32, 1.2],
+                if i.is_multiple_of(2) { 2 } else { 3 },
+            );
+            if i.is_multiple_of(2) {
+                for (&face_id, face) in &lod0.faces {
+                    let colors = vec![[0.25 * (i + 1) as f32, 0.5, 0.75, 1.0]; face.vertices.len()];
+                    lod0.game_attributes.colors.insert(face_id, colors);
+                }
+            }
+            let lod1 = make_box([1.0 + 0.2 * i as f32, 0.8 + 0.1 * i as f32, 1.2], 1);
+            let mut textures = EmbeddedTextures::new();
+            textures.insert(
+                format!("asset_{i}_albedo.png"),
+                make_test_png([50 * (i as u8 + 1), 120, 180, 255]),
+            );
+            let mut materials = BTreeMap::new();
+            materials.insert(
+                0,
+                Material {
+                    name: Some(format!("mat_{i}")),
+                    base_color: [0.2 * (i + 1) as f32, 0.5, 0.6, 1.0],
+                    base_color_texture: Some(TextureReference {
+                        uri: format!("asset_{i}_albedo.png"),
+                        tex_coord: 0,
+                    }),
+                    ..Default::default()
+                },
+            );
+            let asset = pack_asset_from_mesh(
+                &format!("prop_{i}"),
+                &lod0,
+                &[(1, lod1, 0.01 * (i + 1) as f32, 2.0)],
+                &[(
+                    format!("col_{i}"),
+                    "convex_hull".into(),
+                    make_box([1.1, 0.9, 1.25], 1),
+                )],
+                &materials,
+                &textures,
+                None,
+            )
+            .unwrap();
+            // Verify capacity estimator matches actual encoded byte length exactly.
+            let mut check_buf = Vec::new();
+            write_asset(&mut check_buf, &asset).unwrap();
+            assert_eq!(
+                estimate_asset_encoded_bytes(&asset),
+                check_buf.len(),
+                "exact capacity estimate mismatch for asset {i}"
+            );
+            assets.push(asset);
+        }
+
+        let pack = MoldPack {
+            assets,
+            scenes: vec![PackScene {
+                name: "yard".into(),
+                bounds: ([-4.0, -4.0, 0.0], [4.0, 4.0, 2.0]),
+                instances: vec![PackSceneInstance {
+                    name: "inst_0".into(),
+                    prototype: "prop_0".into(),
+                    layer: "props".into(),
+                    translation: [1.0, 2.0, 0.0],
+                    rotation_quat: [0.0, 0.0, 0.0, 1.0],
+                    scale: [1.0, 1.0, 1.0],
+                    matrix: [
+                        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 2.0, 0.0,
+                        1.0,
+                    ],
+                }],
+            }],
+        };
+
+        let asset_count = check_len(pack.assets.len(), MAX_ASSETS, "assets").unwrap();
+        let scene_count = check_len(pack.scenes.len(), MAX_SCENES, "scenes").unwrap();
+        let seq_assets = encode_assets_sequential(&pack.assets).unwrap();
+        let (seq_scenes, seq_scene_bytes) = encode_scenes_preallocated(&pack.scenes).unwrap();
+
+        let seq_indexed = pack
+            .assemble_indexed_bytes(
+                asset_count,
+                scene_count,
+                seq_assets.clone(),
+                seq_scenes.clone(),
+                seq_scene_bytes,
+            )
+            .unwrap();
+        let par_indexed = pack.to_bytes().unwrap();
+        assert_eq!(par_indexed, seq_indexed);
+        assert_eq!(
+            MoldPack::inspect_header(&par_indexed).unwrap().content_hash,
+            MoldPack::inspect_header(&seq_indexed).unwrap().content_hash
+        );
+
+        let seq_unindexed = MoldPack::assemble_unindexed_bytes(
+            asset_count,
+            scene_count,
+            seq_assets,
+            seq_scenes,
+            seq_scene_bytes,
+        )
+        .unwrap();
+        let par_unindexed = pack.to_bytes_unindexed().unwrap();
+        assert_eq!(par_unindexed, seq_unindexed);
+        assert_eq!(
+            MoldPack::inspect_header(&par_unindexed)
+                .unwrap()
+                .content_hash,
+            MoldPack::inspect_header(&seq_unindexed)
+                .unwrap()
+                .content_hash
+        );
     }
 }
