@@ -1,5 +1,7 @@
 # Working in this repository
 
+- Read [CONSTITUTION.md](CONSTITUTION.md) first for Mold's mission, non-negotiable invariants,
+  agent-first principles, non-goals, and pre-merge alignment gate.
 - Read [README.md](README.md) for scope and [docs/agent-guide.md](docs/agent-guide.md)
   for API choices, semantic selections and transaction recovery. Performance work
   requires explicit task authorization and comparisons with unchanged quality policies.

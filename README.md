@@ -1,5 +1,7 @@
 # Mold — an AI-first exact 3D modeling kernel in Rust
 
+> **Guiding principles:** Read the [Mold Constitution](CONSTITUTION.md) for our mission, non-negotiable invariants, agent-first principles, non-goals, and pre-merge alignment gate.
+
 **Mold** is an owned, `#![forbid(unsafe_code)]`, zero-third-party-kernel 3D modeling stack built for AI agents and automated CAD/game-asset pipelines: exact arithmetic predicates and solid Booleans, typed operations, semantic selections, editable construction programs, atomic preview/commit transactions, native MCP integration, and a live zero-disk-I/O WebGL viewport. Rust owns the geometry algorithms and document system; WGSL runs GPU computation with bit-exact CPU reference parity. Blender and external geometry kernels are not runtime dependencies.
 
 ### Performance Highlights (Verified `--release`, 100% Bit-Exact CPU ↔ GPU Parity)
