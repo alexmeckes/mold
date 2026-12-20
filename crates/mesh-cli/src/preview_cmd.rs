@@ -33,6 +33,8 @@ pub struct PreviewAssetSummary {
     pub textures: usize,
     pub has_skin: bool,
     pub has_colors: bool,
+    pub ragdoll_capsules: usize,
+    pub sockets: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -320,6 +322,7 @@ fn pack_skin_to_skeleton_json(skin: &PackSkin, vertex_count: usize) -> Option<Va
     }
 
     let (rest_heads, rest_tails) = live_server::compute_bone_heads_tails(&bones, &children, None);
+    let rest_world_mats = live_server::compute_bone_rest_world_matrices(&bones);
     let bones_json: Vec<Value> = bones
         .iter()
         .enumerate()
@@ -330,6 +333,7 @@ fn pack_skin_to_skeleton_json(skin: &PackSkin, vertex_count: usize) -> Option<Va
                 "parent": bone.parent,
                 "head": rest_heads[i],
                 "tail": rest_tails[i],
+                "rest_world_matrix": rest_world_mats[i],
             })
         })
         .collect();
@@ -415,6 +419,17 @@ fn pack_skin_to_skeleton_json(skin: &PackSkin, vertex_count: usize) -> Option<Va
         })
         .collect();
 
+    let ragdoll_capsules_json: Vec<Value> = skin
+        .ragdoll_capsules
+        .iter()
+        .map(live_server::ragdoll_capsule_to_json)
+        .collect();
+    let sockets_json: Vec<Value> = skin
+        .sockets
+        .iter()
+        .map(live_server::socket_to_json)
+        .collect();
+
     Some(json!({
         "bone_count": bones.len(),
         "clip_count": skin.clips.len(),
@@ -425,6 +440,8 @@ fn pack_skin_to_skeleton_json(skin: &PackSkin, vertex_count: usize) -> Option<Va
         "skin_joints": skin.joints,
         "skin_weights": skin.weights,
         "morph_targets": morph_targets_json,
+        "ragdoll_capsules": ragdoll_capsules_json,
+        "sockets": sockets_json,
     }))
 }
 
@@ -454,6 +471,8 @@ fn pack_asset_to_snapshot(
             textures: asset.textures.len(),
             has_skin: asset.skin.as_ref().is_some_and(|s| !s.bones.is_empty()),
             has_colors: false,
+            ragdoll_capsules: asset.skin.as_ref().map_or(0, |s| s.ragdoll_capsules.len()),
+            sockets: asset.skin.as_ref().map_or(0, |s| s.sockets.len()),
         };
         return Ok((summary, empty));
     };
@@ -621,6 +640,8 @@ fn pack_asset_to_snapshot(
         textures: asset.textures.len(),
         has_skin: asset.skin.as_ref().is_some_and(|s| !s.bones.is_empty()),
         has_colors,
+        ragdoll_capsules: asset.skin.as_ref().map_or(0, |s| s.ragdoll_capsules.len()),
+        sockets: asset.skin.as_ref().map_or(0, |s| s.sockets.len()),
     };
     Ok((summary, snapshot_json))
 }
@@ -1059,6 +1080,8 @@ fn synthesize_scene_snapshot(
         textures: combined_textures.len(),
         has_skin: false,
         has_colors: any_colors,
+        ragdoll_capsules: 0,
+        sockets: 0,
     };
     Ok((summary, snapshot_json))
 }
@@ -1497,6 +1520,185 @@ mod tests {
         assert!(snap2["skeleton"]["bone_count"].as_u64().unwrap() > 0);
         assert_eq!(snap2["skeleton"]["clip_count"], json!(1));
         assert_eq!(snap2["skeleton"]["morph_target_count"], json!(1));
+        assert_eq!(payload.assets[2].ragdoll_capsules, 0);
+        assert_eq!(payload.assets[2].sockets, 0);
+        assert_eq!(snap2["skeleton"]["ragdoll_capsules"], json!([]));
+        assert_eq!(snap2["skeleton"]["sockets"], json!([]));
+    }
+
+    #[test]
+    fn extended_skinned_moldpack_preview_exposes_ragdoll_and_sockets() {
+        use mesh_model::{
+            character_skin::{RagdollOptions, fit_ragdoll_capsules},
+            moldpack::{
+                MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED, PackRagdollCapsule, PackSocket,
+            },
+        };
+
+        let mesh = make_subdivided_box([0.5, 0.5, 2.0], 2);
+        let bones = preset_bones(&mesh, RigPreset::SpineChain, Some(3)).expect("bones");
+        let skin = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .expect("bind")
+            .definition;
+        let ragdoll = fit_ragdoll_capsules(&mesh, &skin, &RagdollOptions::default())
+            .expect("fit ragdoll capsules");
+        assert_eq!(ragdoll.capsules.len(), skin.bones.len());
+
+        let mut asset = pack_asset_from_mesh(
+            "hero_rig",
+            &mesh,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            Some(&skin),
+        )
+        .expect("pack hero_rig");
+
+        let expected_capsules: Vec<PackRagdollCapsule> = ragdoll
+            .capsules
+            .iter()
+            .map(PackRagdollCapsule::from_bone_capsule)
+            .collect();
+        let expected_sockets = vec![
+            PackSocket {
+                name: "head_crown".to_owned(),
+                bone_index: 2,
+                bone_name: skin.bones[2].name.clone(),
+                local_translation: [0.0, 0.0, 0.25],
+                local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            },
+            PackSocket {
+                name: "waist_holster".to_owned(),
+                bone_index: 0,
+                bone_name: skin.bones[0].name.clone(),
+                local_translation: [0.22, -0.05, 0.1],
+                local_rotation_quat: [0.0, 0.0, 0.707_106_77, 0.707_106_77],
+            },
+        ];
+
+        let pack_skin = asset.skin.as_mut().expect("packed skin");
+        pack_skin.ragdoll_capsules = expected_capsules.clone();
+        pack_skin.sockets = expected_sockets.clone();
+
+        let pack = MoldPack {
+            assets: vec![asset],
+            scenes: Vec::new(),
+        };
+        let bytes = pack.to_bytes().expect("encode extended moldpack");
+        let header = MoldPack::inspect_header(&bytes).expect("inspect header");
+        assert_eq!(
+            header.flags,
+            MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN
+        );
+
+        let tmp = std::env::temp_dir().join(format!(
+            "mold-preview-extended-skin-test-{}.moldpack",
+            std::process::id()
+        ));
+        std::fs::write(&tmp, &bytes).expect("write extended moldpack");
+        let payload = build_preview_payload_from_file(&tmp).expect("load extended preview payload");
+        let _ = std::fs::remove_file(&tmp);
+
+        assert_eq!(payload.format, "moldpack");
+        assert_eq!(payload.assets.len(), 1);
+        let summary = &payload.assets[0];
+        assert!(summary.has_skin);
+        assert_eq!(summary.ragdoll_capsules, expected_capsules.len());
+        assert_eq!(summary.sockets, expected_sockets.len());
+        assert!(summary.ragdoll_capsules > 0);
+        assert!(summary.sockets > 0);
+
+        let manifest: Value = serde_json::from_str(&payload.manifest_json).expect("manifest json");
+        assert_eq!(
+            manifest["assets"][0]["ragdoll_capsules"],
+            json!(expected_capsules.len())
+        );
+        assert_eq!(
+            manifest["assets"][0]["sockets"],
+            json!(expected_sockets.len())
+        );
+        let summary_json: Value =
+            serde_json::from_str(&payload.summary_json).expect("summary json");
+        assert_eq!(
+            summary_json["assets"][0]["ragdoll_capsules"],
+            json!(expected_capsules.len())
+        );
+        assert_eq!(
+            summary_json["assets"][0]["sockets"],
+            json!(expected_sockets.len())
+        );
+
+        let snap: Value =
+            serde_json::from_str(&payload.asset_snapshots[0]).expect("parse extended snapshot");
+        let bones_json = snap["skeleton"]["bones"].as_array().expect("bones array");
+        assert_eq!(bones_json.len(), skin.bones.len());
+        for bone in bones_json {
+            let mat = bone["rest_world_matrix"]
+                .as_array()
+                .expect("rest_world_matrix array");
+            assert_eq!(mat.len(), 16);
+        }
+
+        let caps_json = snap["skeleton"]["ragdoll_capsules"]
+            .as_array()
+            .expect("ragdoll_capsules array");
+        assert_eq!(caps_json.len(), expected_capsules.len());
+        for (actual, exp) in caps_json.iter().zip(&expected_capsules) {
+            assert_eq!(actual["bone_index"], json!(exp.bone_index));
+            assert_eq!(actual["bone_name"], json!(exp.bone_name));
+            assert_eq!(actual["parent_bone"], json!(exp.parent_bone));
+            assert_eq!(actual["has_joint_limit"], json!(exp.has_joint_limit));
+            for k in 0..3 {
+                assert!(
+                    (actual["start"][k].as_f64().unwrap() - f64::from(exp.start[k])).abs() < 1e-5
+                );
+                assert!((actual["end"][k].as_f64().unwrap() - f64::from(exp.end[k])).abs() < 1e-5);
+            }
+            assert!((actual["radius"].as_f64().unwrap() - f64::from(exp.radius)).abs() < 1e-5);
+            assert!((actual["mass_kg"].as_f64().unwrap() - f64::from(exp.mass_kg)).abs() < 1e-5);
+            assert!(
+                (actual["swing_x_rad"].as_f64().unwrap() - f64::from(exp.swing_x_rad)).abs() < 1e-5
+            );
+            assert!(
+                (actual["swing_y_rad"].as_f64().unwrap() - f64::from(exp.swing_y_rad)).abs() < 1e-5
+            );
+            assert!(
+                (actual["twist_min_rad"].as_f64().unwrap() - f64::from(exp.twist_min_rad)).abs()
+                    < 1e-5
+            );
+            assert!(
+                (actual["twist_max_rad"].as_f64().unwrap() - f64::from(exp.twist_max_rad)).abs()
+                    < 1e-5
+            );
+            assert!((actual["damping"].as_f64().unwrap() - f64::from(exp.damping)).abs() < 1e-5);
+        }
+
+        let socks_json = snap["skeleton"]["sockets"]
+            .as_array()
+            .expect("sockets array");
+        assert_eq!(socks_json.len(), expected_sockets.len());
+        for (actual, exp) in socks_json.iter().zip(&expected_sockets) {
+            assert_eq!(actual["name"], json!(exp.name));
+            assert_eq!(actual["bone_index"], json!(exp.bone_index));
+            assert_eq!(actual["bone_name"], json!(exp.bone_name));
+            for k in 0..3 {
+                assert!(
+                    (actual["local_translation"][k].as_f64().unwrap()
+                        - f64::from(exp.local_translation[k]))
+                    .abs()
+                        < 1e-5
+                );
+            }
+            for k in 0..4 {
+                assert!(
+                    (actual["local_rotation_quat"][k].as_f64().unwrap()
+                        - f64::from(exp.local_rotation_quat[k]))
+                    .abs()
+                        < 1e-5
+                );
+            }
+        }
     }
 
     #[test]

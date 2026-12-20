@@ -8276,3 +8276,674 @@ fn mcp_phase30_mirror_weld_hair_transfer_facial_morphs_audit_and_turnaround() {
     );
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase31_character_base_sdf_garment_expression_pose_sheets_and_skinned_moldpack() {
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("mcp-phase31-character");
+    let png_magic = [0x89u8, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
+
+    // 1. Verify strictly 50 MCP tools advertised (zero new top-level tools).
+    let tools_res = client.request("tools/list", json!({}));
+    let tools = tools_res["result"]["tools"]
+        .as_array()
+        .expect("tools array");
+    assert_eq!(
+        tools.len(),
+        50,
+        "Phase 31 must keep MCP tool count strictly at 50"
+    );
+
+    // 2. Test sdf_sculpt with smooth-blended mirrored primitives and face labels.
+    let sdf_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "sdf_sculpt",
+            "resolution": 20,
+            "ground_z": true,
+            "nodes": [
+                {
+                    "kind": "ellipsoid",
+                    "center": [0.0, 0.0, 0.5],
+                    "radii": [0.20, 0.16, 0.25],
+                    "blend_radius": 0.05,
+                    "label": "core"
+                },
+                {
+                    "kind": "capsule",
+                    "start": [0.16, 0.0, 0.58],
+                    "end": [0.36, 0.0, 0.42],
+                    "radius_start": 0.07,
+                    "radius_end": 0.05,
+                    "blend_radius": 0.04,
+                    "mirror_x": true,
+                    "label": "wing"
+                }
+            ]
+        }),
+    );
+    assert_eq!(sdf_res["status"], json!("ok"), "{sdf_res}");
+    assert!(
+        sdf_res["vertex_count"].as_u64().unwrap_or(0) > 50,
+        "{sdf_res}"
+    );
+    assert!(
+        sdf_res["triangle_count"].as_u64().unwrap_or(0) > 100,
+        "{sdf_res}"
+    );
+    assert!(
+        sdf_res["labels"]["$core"].as_u64().unwrap_or(0) > 0
+            && sdf_res["labels"]["$wing"].as_u64().unwrap_or(0) > 0,
+        "expected labeled SDF face selections: {sdf_res}"
+    );
+
+    // 3. Build parametric Heroic A-pose character base with auto_rig=true.
+    let base_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "resolution": 22,
+            "auto_rig": true
+        }),
+    );
+    assert_eq!(base_res["status"], json!("ok"), "{base_res}");
+    assert_eq!(base_res["archetype"], json!("heroic"), "{base_res}");
+    assert_eq!(base_res["pose"], json!("a_pose"), "{base_res}");
+    assert_eq!(base_res["auto_rigged"], json!(true), "{base_res}");
+    assert_eq!(base_res["bone_count"], json!(13), "{base_res}");
+    assert!(
+        base_res["symmetry_error"].as_f64().unwrap_or(1.0) < 1e-3,
+        "{base_res}"
+    );
+    assert!(
+        base_res["roles"]["$torso"].as_u64().unwrap_or(0) > 0
+            && base_res["roles"]["$pelvis"].as_u64().unwrap_or(0) > 0
+            && base_res["roles"]["$head"].as_u64().unwrap_or(0) > 0,
+        "expected anatomical roles: {base_res}"
+    );
+    assert!(
+        base_res["sockets"].as_array().is_some_and(|s| s.len() >= 4),
+        "expected default character sockets: {base_res}"
+    );
+
+    // 4. Add procedural clips + facial morphs + custom socket + ragdoll fit.
+    client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.65
+        }),
+    );
+    for (mname, mpreset) in [("smile", "smile"), ("snarl", "snarl"), ("shock", "shock")] {
+        let mr = client.call_tool_json(
+            "rig_and_skin",
+            json!({
+                "action": "add_morph_target",
+                "morph_name": mname,
+                "morph_preset": mpreset,
+                "strength": 0.75
+            }),
+        );
+        assert_eq!(mr["status"], json!("ok"), "{mr}");
+    }
+
+    let sock_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_socket",
+            "socket_name": "weapon_r",
+            "bone_name": "forearm_r",
+            "world_position": [0.46, 0.02, 0.98]
+        }),
+    );
+    assert_eq!(sock_res["status"], json!("ok"), "{sock_res}");
+    assert_eq!(sock_res["socket_name"], json!("weapon_r"), "{sock_res}");
+    assert_eq!(sock_res["bone_name"], json!("forearm_r"), "{sock_res}");
+
+    let rag_res = client.call_tool_json("rig_and_skin", json!({ "action": "fit_ragdoll" }));
+    assert_eq!(rag_res["status"], json!("ok"), "{rag_res}");
+    assert_eq!(rag_res["capsule_count"], json!(13), "{rag_res}");
+
+    // 5. Render expression_sheet, pose_sheet, and posed single-view PNGs via render_preview.
+    let expr_png = out_dir.join("phase31_expression_sheet.png");
+    let expr_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "view": "expression_sheet",
+            "morph_names": ["smile", "snarl", "shock"],
+            "size": 256,
+            "aa": false,
+            "path": expr_png.to_str().unwrap()
+        }),
+    );
+    assert_ne!(expr_resp["isError"], true, "{expr_resp}");
+    let expr_bytes = std::fs::read(&expr_png).expect("read expression_sheet PNG");
+    assert!(expr_bytes.len() > 64 && expr_bytes.starts_with(&png_magic));
+
+    let pose_png = out_dir.join("phase31_pose_sheet.png");
+    let pose_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "view": "pose_sheet",
+            "clip_name": "walk_cycle",
+            "size": 256,
+            "aa": false,
+            "path": pose_png.to_str().unwrap()
+        }),
+    );
+    assert_ne!(pose_resp["isError"], true, "{pose_resp}");
+    let pose_bytes = std::fs::read(&pose_png).expect("read pose_sheet PNG");
+    assert!(pose_bytes.len() > 64 && pose_bytes.starts_with(&png_magic));
+
+    let posed_single_png = out_dir.join("phase31_posed_three_quarter.png");
+    let posed_single = client.call_tool(
+        "render_preview",
+        json!({
+            "view": "three_quarter",
+            "clip_name": "walk_cycle",
+            "clip_time": 0.3,
+            "morph_weights": { "smile": 1.0 },
+            "size": 192,
+            "aa": false,
+            "path": posed_single_png.to_str().unwrap()
+        }),
+    );
+    assert_ne!(posed_single["isError"], true, "{posed_single}");
+    let posed_meta_text = posed_single["content"]
+        .as_array()
+        .and_then(|items| {
+            items
+                .iter()
+                .find_map(|c| c.get("text").and_then(Value::as_str))
+        })
+        .expect("posed preview metadata text");
+    let posed_meta: serde_json::Value =
+        serde_json::from_str(posed_meta_text).expect("parse posed metadata JSON");
+    assert_eq!(posed_meta["posed"], json!(true), "{posed_meta}");
+    assert_eq!(posed_meta["clip_name"], json!("walk_cycle"), "{posed_meta}");
+    let posed_bytes = std::fs::read(&posed_single_png).expect("read posed PNG");
+    assert!(posed_bytes.len() > 64 && posed_bytes.starts_with(&png_magic));
+
+    // 6. Export extended streaming skinned MOLDPAK1 with ragdoll capsules & sockets.
+    let pack_path = out_dir.join("phase31_hero.moldpack");
+    let pack_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_moldpack",
+            "path": pack_path.to_str().unwrap(),
+            "asset_name": "hero_p31",
+            "include_ragdoll": true,
+            "include_sockets": true,
+            "indexed": true
+        }),
+    );
+    assert_eq!(pack_res["status"], json!("ok"), "{pack_res}");
+    assert_eq!(pack_res["indexed"], json!(true), "{pack_res}");
+    assert_eq!(pack_res["extended_skin"], json!(true), "{pack_res}");
+    assert_eq!(pack_res["flags"], json!(3), "{pack_res}");
+    assert_eq!(pack_res["bones"], json!(13), "{pack_res}");
+    assert_eq!(pack_res["morph_targets"], json!(3), "{pack_res}");
+    assert_eq!(pack_res["clips"], json!(1), "{pack_res}");
+    assert_eq!(pack_res["ragdoll_capsules"], json!(13), "{pack_res}");
+    assert!(
+        pack_res["sockets"].as_u64().unwrap_or(0) >= 7,
+        "expected default + custom weapon_r socket: {pack_res}"
+    );
+    let pack_bytes = std::fs::read(&pack_path).expect("read exported moldpack");
+    let decoded = mesh_model::moldpack::MoldPack::from_bytes(&pack_bytes)
+        .expect("decode exported extended moldpack");
+    assert_eq!(decoded.assets.len(), 1);
+    let skin = decoded.assets[0].skin.as_ref().expect("pack skin");
+    assert_eq!(skin.ragdoll_capsules.len(), 13);
+    assert!(skin.sockets.iter().any(|s| s.name == "weapon_r"));
+
+    // 7. Extract zero-poke-through garment shell from $torso + $pelvis with auto weight transfer.
+    let garment_glb = out_dir.join("phase31_tunic.glb");
+    let garment_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "extract_garment_shell",
+            "roles": ["$torso", "$pelvis"],
+            "ease": 0.016,
+            "thickness": 0.008,
+            "hem_flare": 0.012,
+            "auto_transfer_weights": true,
+            "replace": true,
+            "export_glb_path": garment_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(garment_res["status"], json!("ok"), "{garment_res}");
+    assert_eq!(
+        garment_res["weights_transferred"],
+        json!(true),
+        "{garment_res}"
+    );
+    assert_eq!(garment_res["bones"], json!(13), "{garment_res}");
+    assert!(
+        garment_res["triangle_count"].as_u64().unwrap_or(0) > 100,
+        "{garment_res}"
+    );
+    assert!(garment_glb.exists(), "expected exported skinned tunic GLB");
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn mcp_phase31_h2h6_friction_fixes() {
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("mcp-phase31-h2h6-fixes");
+    let png_magic = [0x89u8, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
+
+    // Parse a GLB into JSON root and assert every image is embedded as a bufferView PNG.
+    let assert_glb_has_embedded_pngs = |glb_path: &std::path::Path,
+                                        expected_images: usize|
+     -> Value {
+        let bytes = std::fs::read(glb_path).expect("read GLB");
+        assert!(
+            bytes.len() > 28 && &bytes[0..4] == b"glTF",
+            "invalid GLB header"
+        );
+        let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        let doc: Value = serde_json::from_slice(&bytes[20..20 + json_len]).expect("parse GLB JSON");
+        let bin_hdr = 20 + json_len;
+        let bin_len = u32::from_le_bytes(bytes[bin_hdr..bin_hdr + 4].try_into().unwrap()) as usize;
+        let bin = &bytes[bin_hdr + 8..bin_hdr + 8 + bin_len];
+        let images = doc["images"].as_array().expect("GLB images array");
+        assert_eq!(
+            images.len(),
+            expected_images,
+            "expected {expected_images} embedded PNG images in {}: {images:?}",
+            glb_path.display()
+        );
+        let views = doc["bufferViews"].as_array().expect("GLB bufferViews");
+        for (i, img) in images.iter().enumerate() {
+            assert!(
+                img.get("uri").is_none(),
+                "image[{i}] must be embedded via bufferView, not external uri: {img}"
+            );
+            assert_eq!(
+                img["mimeType"],
+                json!("image/png"),
+                "image[{i}] mimeType must be image/png: {img}"
+            );
+            let bv_idx = img["bufferView"].as_u64().expect("image bufferView") as usize;
+            let bv = &views[bv_idx];
+            let off = bv["byteOffset"].as_u64().unwrap_or(0) as usize;
+            let len = bv["byteLength"].as_u64().expect("bufferView byteLength") as usize;
+            assert!(
+                off + len <= bin.len() && len >= 8 && bin[off..off + 8] == png_magic,
+                "image[{i}] bufferView {bv_idx} does not point to valid PNG bytes"
+            );
+        }
+        doc
+    };
+
+    // 0. Verify strictly 50 MCP tools advertised.
+    let tools_res = client.request("tools/list", json!({}));
+    assert_eq!(
+        tools_res["result"]["tools"]
+            .as_array()
+            .expect("tools array")
+            .len(),
+        50,
+        "MCP tool count must remain strictly 50"
+    );
+
+    // 1. Fix #5 + Fix #2: High-res (>4,096 faces) character base -> unwrap_and_pack_uvs(mode='smart').
+    let hi_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "resolution": 36,
+            "auto_rig": false
+        }),
+    );
+    assert_eq!(hi_res["status"], json!("ok"), "{hi_res}");
+    let tri_count = hi_res["triangle_count"].as_u64().unwrap_or(0);
+    assert!(
+        tri_count > 4096,
+        "resolution=36 heroic character base should exceed 4096 faces (got {tri_count})"
+    );
+
+    let uv_res = client.call_tool_json(
+        "unwrap_and_pack_uvs",
+        json!({
+            "mode": "smart",
+            "angle_limit_deg": 66.0,
+            "margin": 0.02
+        }),
+    );
+    assert_eq!(
+        uv_res["face_count"].as_u64(),
+        Some(tri_count),
+        "unwrap_and_pack_uvs >4096 faces unexpected face_count: {uv_res}"
+    );
+    assert_eq!(uv_res["uv_report"]["overlap_count"], json!(0), "{uv_res}");
+    assert_eq!(
+        uv_res["uv_report"]["out_of_tile_count"],
+        json!(0),
+        "{uv_res}"
+    );
+
+    // Rig, animate, morph, and synthesize 4 embedded PBR maps onto the >4,096-face hero.
+    let rig_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "auto_rig",
+            "preset": "biped"
+        }),
+    );
+    assert_eq!(rig_res["status"], json!("ok"), "{rig_res}");
+
+    let clip_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.65
+        }),
+    );
+    assert_eq!(clip_res["status"], json!("ok"), "{clip_res}");
+
+    let morph_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "smile",
+            "morph_preset": "smile",
+            "strength": 0.75
+        }),
+    );
+    assert_eq!(morph_res["status"], json!("ok"), "{morph_res}");
+
+    let synth_res = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "painted_metal",
+            "material_name": "hero_armor",
+            "resolution": 64,
+            "ao_samples": 4,
+            "embed_in_session": true
+        }),
+    );
+    assert_eq!(synth_res["status"], json!("ok"), "{synth_res}");
+
+    // 2. Fix #1 + Fix #2: Export skinned GLB at resolution=36 with all 4 PNGs embedded in bufferViews!
+    let hero_glb = out_dir.join("hero_res36_skinned.glb");
+    let exp_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": hero_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(exp_res["status"], json!("ok"), "{exp_res}");
+    assert_eq!(exp_res["embedded_textures"], json!(4), "{exp_res}");
+    let hero_doc = assert_glb_has_embedded_pngs(&hero_glb, 4);
+    assert_eq!(hero_doc["skins"][0]["joints"].as_array().unwrap().len(), 13);
+    assert_eq!(hero_doc["animations"].as_array().unwrap().len(), 1);
+
+    // 3. Fix #1 + Fix #2: extract_garment_shell(thickness=0.008, replace=false) exports a TRUE
+    //    skinned GLB (exported_skinned=true) WITH all 4 embedded textures!
+    let tunic_glb = out_dir.join("tunic_skinned_embedded.glb");
+    let garment_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "extract_garment_shell",
+            "roles": ["$torso", "$pelvis"],
+            "ease": 0.015,
+            "thickness": 0.008,
+            "auto_transfer_weights": true,
+            "replace": false,
+            "export_glb_path": tunic_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(garment_res["status"], json!("ok"), "{garment_res}");
+    assert_eq!(
+        garment_res["weights_transferred"],
+        json!(true),
+        "{garment_res}"
+    );
+    assert_eq!(
+        garment_res["exported_skinned"],
+        json!(true),
+        "extract_garment_shell(thickness=0.008) must now export a true skinned GLB: {garment_res}"
+    );
+    assert_eq!(garment_res["embedded_textures"], json!(4), "{garment_res}");
+    let tunic_doc = assert_glb_has_embedded_pngs(&tunic_glb, 4);
+    assert_eq!(
+        tunic_doc["skins"][0]["joints"].as_array().unwrap().len(),
+        13
+    );
+
+    // 4. Fix #4: Build standalone helmet and attach rigidly via source_glb_path + export_glb_path!
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+
+    let helmet_prim = client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "sphere",
+            "radius": 0.14,
+            "segments": 16,
+            "rings": 10
+        }),
+    );
+    assert!(
+        helmet_prim["current_revision"].as_u64().unwrap_or(0) >= 1,
+        "{helmet_prim}"
+    );
+
+    let move_helmet = client.call_tool_json(
+        "transform_or_pattern",
+        json!({
+            "mode": "translate",
+            "offset": [0.0, 0.0, 1.58]
+        }),
+    );
+    assert!(
+        move_helmet["current_revision"].as_u64().unwrap_or(0) >= 2,
+        "{move_helmet}"
+    );
+
+    let helmet_uv = client.call_tool_json("unwrap_and_pack_uvs", json!({ "mode": "smart" }));
+    assert!(
+        helmet_uv["face_count"].as_u64().unwrap_or(0) > 0,
+        "{helmet_uv}"
+    );
+
+    let helmet_mat = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "brushed_metal",
+            "material_name": "helmet_steel",
+            "resolution": 64,
+            "ao_samples": 4,
+            "embed_in_session": true
+        }),
+    );
+    assert_eq!(helmet_mat["status"], json!("ok"), "{helmet_mat}");
+
+    let helmet_glb = out_dir.join("helmet_rigid_head.glb");
+    let attach_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "attach_rigid",
+            "bone_name": "head",
+            "source_glb_path": hero_glb.to_str().unwrap(),
+            "export_glb_path": helmet_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(attach_res["status"], json!("ok"), "{attach_res}");
+    assert_eq!(attach_res["bone_name"], json!("head"), "{attach_res}");
+    assert_eq!(attach_res["bones"], json!(13), "{attach_res}");
+    assert_eq!(attach_res["clips"], json!(1), "{attach_res}");
+    assert_eq!(attach_res["embedded_textures"], json!(4), "{attach_res}");
+    let helmet_doc = assert_glb_has_embedded_pngs(&helmet_glb, 4);
+    assert_eq!(
+        helmet_doc["skins"][0]["joints"].as_array().unwrap().len(),
+        13
+    );
+    assert_eq!(helmet_doc["animations"].as_array().unwrap().len(), 1);
+
+    // 5. Fix #3: Verify character_turnaround and expression_sheet look at +Y front via render_preview!
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let box_res = client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [0.55, 0.36, 1.8]
+        }),
+    );
+    assert!(
+        box_res["current_revision"].as_u64().unwrap_or(0) >= 1,
+        "{box_res}"
+    );
+    client.call_tool_json(
+        "transform_or_pattern",
+        json!({ "mode": "translate", "offset": [0.0, 0.0, 0.9] }),
+    );
+    client.call_tool_json(
+        "select_geometry",
+        json!({
+            "name": "front_y",
+            "normal": [0.0, 1.0, 0.0],
+            "min_dot": 0.99
+        }),
+    );
+    client.call_tool_json(
+        "select_geometry",
+        json!({
+            "name": "back_y",
+            "normal": [0.0, -1.0, 0.0],
+            "min_dot": 0.99
+        }),
+    );
+    client.call_tool_json(
+        "assign_material",
+        json!({
+            "target": "$front_y",
+            "slot": 1,
+            "name": "front_green",
+            "base_color": [0.1, 0.9, 0.15, 1.0]
+        }),
+    );
+    client.call_tool_json(
+        "assign_material",
+        json!({
+            "target": "$back_y",
+            "slot": 2,
+            "name": "back_red",
+            "base_color": [0.9, 0.12, 0.1, 1.0]
+        }),
+    );
+    client.call_tool_json(
+        "rig_and_skin",
+        json!({ "action": "auto_rig", "preset": "biped" }),
+    );
+
+    let turn_png = out_dir.join("h2h6_turnaround.png");
+    let turn_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "view": "character_turnaround",
+            "shading": "material",
+            "size": 256,
+            "annotate": false,
+            "aa": false,
+            "ao": false,
+            "path": turn_png.to_str().unwrap()
+        }),
+    );
+    assert_ne!(turn_resp["isError"], true, "{turn_resp}");
+
+    let expr_png = out_dir.join("h2h6_expression.png");
+    let expr_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "view": "expression_sheet",
+            "shading": "material",
+            "size": 256,
+            "annotate": false,
+            "aa": false,
+            "ao": false,
+            "path": expr_png.to_str().unwrap()
+        }),
+    );
+    assert_ne!(expr_resp["isError"], true, "{expr_resp}");
+
+    let decode_png_rgba = |p: &std::path::Path| -> (usize, usize, Vec<u8>) {
+        let raw = std::fs::read(p).expect("read PNG");
+        let decoder = png::Decoder::new(std::io::Cursor::new(raw));
+        let mut reader = decoder.read_info().expect("PNG header");
+        let mut buf = vec![0u8; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut buf).expect("PNG frame");
+        buf.truncate(info.buffer_size());
+        (info.width as usize, info.height as usize, buf)
+    };
+    let count_quad_gr = |rgba: &[u8], w: usize, x0: usize, y0: usize| -> (usize, usize) {
+        let half = w / 2;
+        let (mut g_cnt, mut r_cnt) = (0usize, 0usize);
+        for y in (y0 + 22)..(y0 + half - 4) {
+            for x in (x0 + 4)..(x0 + half - 4) {
+                let i = (y * w + x) * 4;
+                let (r, g, b) = (
+                    i32::from(rgba[i]),
+                    i32::from(rgba[i + 1]),
+                    i32::from(rgba[i + 2]),
+                );
+                if g >= 130 && g - r >= 45 && g - b >= 45 {
+                    g_cnt += 1;
+                }
+                if r >= 130 && r - g >= 45 && r - b >= 45 {
+                    r_cnt += 1;
+                }
+            }
+        }
+        (g_cnt, r_cnt)
+    };
+
+    let (tw, _, t_rgba) = decode_png_rgba(&turn_png);
+    let (fg, fr) = count_quad_gr(&t_rgba, tw, 0, 0);
+    let (bg, br) = count_quad_gr(&t_rgba, tw, 0, tw / 2);
+    let (hg, hr) = count_quad_gr(&t_rgba, tw, tw / 2, tw / 2);
+    assert!(
+        fg > 200 && fr == 0,
+        "turnaround FRONT should face +Y green: g={fg}, r={fr}"
+    );
+    assert!(
+        br > 200 && bg == 0,
+        "turnaround BACK should face -Y red: g={bg}, r={br}"
+    );
+    assert!(
+        hg > 100 && hr == 0,
+        "turnaround 3/4 HEAD should face +Y green: g={hg}, r={hr}"
+    );
+
+    let (ew, _, e_rgba) = decode_png_rgba(&expr_png);
+    let (ng, nr) = count_quad_gr(&e_rgba, ew, 0, 0);
+    assert!(
+        ng > 100 && nr == 0,
+        "expression_sheet NEUTRAL should face +Y green: g={ng}, r={nr}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

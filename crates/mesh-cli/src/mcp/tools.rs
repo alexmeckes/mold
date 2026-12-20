@@ -5,7 +5,8 @@ use crate::{
         modeling,
         render::{
             CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RoleLabel, ShadingMode,
-            render_character_turnaround_png, render_png, view_materials_from_session,
+            render_character_turnaround_png, render_expression_sheet_png, render_png,
+            render_pose_sheet_png, view_materials_from_session,
         },
         variants::{DEFAULT_TILE_SIZE, MAX_TILE_SIZE, MIN_TILE_SIZE, tool_explore_variants},
     },
@@ -399,7 +400,7 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "render_preview",
-            "Render a visual preview of the published mesh, a prepared preview token, or the latest build_scene/assemble_parts composition (source='active'|'scene'|'assembly'). format='png' returns a native MCP image/png content block supporting single views, 2x2 quad_sheet, and 4-panel character_turnaround critique sheets (FRONT with X=0 centerline & 8-head proportion ruler, SIDE with height ticks, BACK with centerline, and 3/4 HEAD closeup), with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material/vcolor shading (including embedded PBR albedo/MR/normal/AO textures, decals, alpha-cutout foliage cards, and COLOR_0 vertex colors); format='html' writes an interactive standalone HTML viewer.",
+            "Render a visual preview of the published mesh, a prepared preview token, or the latest build_scene/assemble_parts composition (source='active'|'scene'|'assembly'). format='png' returns a native MCP image/png content block supporting single views (including posed/morphed preview via clip_name, clip_time, and morph_weights), 2x2 quad_sheet, 4-panel character_turnaround critique sheets (FRONT with X=0 centerline & 8-head proportion ruler, SIDE with height ticks, BACK with centerline, and 3/4 HEAD closeup), 2x2 facial expression_sheet (NEUTRAL + up to 3 morphed head closeups via morph_names), and 2x2 animation pose_sheet (BIND + clip at 25%/50%/75%), with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material/vcolor shading (including embedded PBR albedo/MR/normal/AO textures, decals, alpha-cutout foliage cards, and COLOR_0 vertex colors); format='html' writes an interactive standalone HTML viewer.",
             json!({
                 "type": "object",
                 "properties": {
@@ -412,9 +413,9 @@ pub(crate) fn definitions() -> Value {
                     "format": { "type": "string", "enum": ["png", "html"], "default": "png" },
                     "view": {
                         "type": "string",
-                        "enum": ["three_quarter", "front", "back", "left", "right", "top", "bottom", "quad_sheet", "character_turnaround"],
+                        "enum": ["three_quarter", "front", "back", "left", "right", "top", "bottom", "quad_sheet", "character_turnaround", "expression_sheet", "pose_sheet"],
                         "default": "three_quarter",
-                        "description": "Camera view preset: single orthographic/perspective view, 2x2 'quad_sheet', or 4-panel 'character_turnaround' critique sheet (FRONT/SIDE/BACK/3/4 HEAD with 8-head ruler and X=0 centerline)."
+                        "description": "Camera view preset: single orthographic/perspective view, 2x2 'quad_sheet', 4-panel 'character_turnaround' critique sheet (FRONT/SIDE/BACK/3/4 HEAD with 8-head ruler and X=0 centerline), 2x2 facial 'expression_sheet' (NEUTRAL + up to 3 morph targets), or 2x2 animation 'pose_sheet' (BIND + clip at 25%/50%/75%)."
                     },
                     "size": { "type": "integer", "minimum": MIN_SIZE, "maximum": MAX_SIZE, "default": DEFAULT_SIZE },
                     "wireframe": { "type": "boolean", "default": false },
@@ -425,6 +426,18 @@ pub(crate) fn definitions() -> Value {
                     "aa": { "type": "boolean", "default": true, "description": "Enable 2x2 supersampled anti-aliasing." },
                     "ao": { "type": "boolean", "default": true, "description": "Enable screen-space ambient occlusion in crevices." },
                     "perspective": { "type": "boolean", "default": false, "description": "Use perspective projection instead of orthographic." },
+                    "clip_name": { "type": "string", "description": "Optional animation clip name to evaluate at clip_time (or select clip for view='pose_sheet'). Requires an active character rig." },
+                    "clip_time": { "type": "number", "minimum": 0.0, "description": "Optional animation timestamp in seconds (>= 0.0) for posed single-view or turnaround preview. Requires an active character rig." },
+                    "morph_weights": {
+                        "type": "object",
+                        "additionalProperties": { "type": "number", "minimum": -2.0, "maximum": 2.0 },
+                        "description": "Optional map of morph target name -> finite weight (-2.0..=2.0) applied before rendering. Requires an active character rig."
+                    },
+                    "morph_names": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Optional explicit morph target names (up to 3) for view='expression_sheet'."
+                    },
                     "section_plane": {
                         "type": "object",
                         "description": "Optional cutaway section plane { origin: [x, y, z], normal: [x, y, z] } clipping geometry on the positive half-space.",
@@ -2718,6 +2731,79 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
             let aa = optional_bool(args, "aa", true)?;
             let ao = optional_bool(args, "ao", true)?;
             let perspective = optional_bool(args, "perspective", false)?;
+            let clip_name = match optional_str(args, "clip_name")? {
+                None => None,
+                Some(raw) => {
+                    let trimmed = raw.trim();
+                    if trimmed.is_empty() {
+                        return Err("render_preview 'clip_name' must be non-empty".into());
+                    }
+                    Some(trimmed.to_owned())
+                }
+            };
+            let clip_time: Option<f32> = match args.get("clip_time") {
+                None | Some(Value::Null) => None,
+                Some(v) => {
+                    let t_f64 = v
+                        .as_f64()
+                        .ok_or("render_preview 'clip_time' must be a finite number >= 0.0")?;
+                    if !t_f64.is_finite() || t_f64 < 0.0 {
+                        return Err(format!(
+                            "render_preview 'clip_time' must be finite and >= 0.0 (got {t_f64})"
+                        )
+                        .into());
+                    }
+                    let t = t_f64 as f32;
+                    if !t.is_finite() || t < 0.0 {
+                        return Err("render_preview 'clip_time' exceeds finite f32 range".into());
+                    }
+                    Some(t)
+                }
+            };
+            let morph_weights: BTreeMap<String, f32> = match args.get("morph_weights") {
+                None | Some(Value::Null) => BTreeMap::new(),
+                Some(v) => {
+                    let obj = v.as_object().ok_or(
+                        "render_preview 'morph_weights' must be an object mapping morph target names to numbers",
+                    )?;
+                    let mut map = BTreeMap::new();
+                    for (mname, mv) in obj {
+                        let w_f64 = mv.as_f64().ok_or_else(|| {
+                            format!("render_preview morph_weights[{mname:?}] must be a number")
+                        })?;
+                        if !w_f64.is_finite() || !(-2.0..=2.0).contains(&w_f64) {
+                            return Err(format!(
+                                "render_preview morph_weights[{mname:?}] must be finite in -2.0..=2.0 (got {w_f64})"
+                            )
+                            .into());
+                        }
+                        map.insert(mname.clone(), w_f64 as f32);
+                    }
+                    map
+                }
+            };
+            let morph_names: Option<Vec<String>> = match args.get("morph_names") {
+                None | Some(Value::Null) => None,
+                Some(v) => {
+                    let names: Vec<String> = serde_json::from_value(v.clone())?;
+                    for name in &names {
+                        if name.trim().is_empty() {
+                            return Err(
+                                "render_preview 'morph_names' entries must be non-empty strings"
+                                    .into(),
+                            );
+                        }
+                    }
+                    Some(names)
+                }
+            };
+            let has_skin_preview =
+                matches!(view, CameraView::ExpressionSheet | CameraView::PoseSheet)
+                    || clip_name.is_some()
+                    || clip_time.is_some()
+                    || !morph_weights.is_empty()
+                    || morph_names.is_some();
+
             let section_plane: Option<([f64; 3], [f64; 3])> = match args.get("section_plane") {
                 None | Some(Value::Null) => None,
                 Some(v) => {
@@ -2747,7 +2833,14 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 }
             };
 
+            let mut posed = false;
             let (rendered, entity_scope, role_labels) = if let Some(comp) = &composition {
+                if has_skin_preview {
+                    return Err(
+                        "render_preview with expression_sheet, pose_sheet, clip_name, clip_time, morph_weights, or morph_names requires source='active'"
+                            .into(),
+                    );
+                }
                 let opts = RenderOptions {
                     view,
                     size,
@@ -2766,6 +2859,12 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 };
                 (render_for_view(&comp.mesh, &opts)?, source, Vec::new())
             } else {
+                if has_skin_preview && (token.is_some() || lod_level.is_some_and(|l| l >= 1)) {
+                    return Err(
+                        "render_preview with expression_sheet, pose_sheet, clip_name, clip_time, or morph_weights cannot be combined with token or lod_level >= 1"
+                            .into(),
+                    );
+                }
                 let (mesh, entity_scope, role_labels) = if let Some(lvl) = lod_level
                     && lvl >= 1
                 {
@@ -2796,11 +2895,79 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     embedded_textures: &session.embedded_textures,
                     role_labels: &role_labels,
                 };
-                (
-                    render_for_view(mesh.as_ref(), &opts)?,
-                    entity_scope,
-                    role_labels,
-                )
+                let out = match view {
+                    CameraView::ExpressionSheet => {
+                        if session.session_mode() != "ordinary" {
+                            return Err(
+                                "render_preview(view='expression_sheet') requires ordinary session mode"
+                                    .into(),
+                            );
+                        }
+                        let skin = session.character_skin.as_ref().ok_or(
+                            "render_preview(view='expression_sheet') requires an active character rig; run rig_and_skin(action='auto_rig') first",
+                        )?;
+                        mesh_model::character_skin::validate(
+                            mesh.as_ref(),
+                            session.document.revision(),
+                            skin,
+                        )?;
+                        posed = true;
+                        render_expression_sheet_png(
+                            mesh.as_ref(),
+                            skin,
+                            morph_names.as_deref(),
+                            &opts,
+                        )?
+                    }
+                    CameraView::PoseSheet => {
+                        if session.session_mode() != "ordinary" {
+                            return Err(
+                                "render_preview(view='pose_sheet') requires ordinary session mode"
+                                    .into(),
+                            );
+                        }
+                        let skin = session.character_skin.as_ref().ok_or(
+                            "render_preview(view='pose_sheet') requires an active character rig; run rig_and_skin(action='auto_rig') first",
+                        )?;
+                        mesh_model::character_skin::validate(
+                            mesh.as_ref(),
+                            session.document.revision(),
+                            skin,
+                        )?;
+                        posed = true;
+                        render_pose_sheet_png(mesh.as_ref(), skin, clip_name.as_deref(), &opts)?
+                    }
+                    _ if clip_name.is_some()
+                        || clip_time.is_some()
+                        || !morph_weights.is_empty() =>
+                    {
+                        if session.session_mode() != "ordinary" {
+                            return Err(
+                                "posed render_preview requires ordinary session mode".into()
+                            );
+                        }
+                        let skin = session.character_skin.as_ref().ok_or(
+                            "render_preview with clip_name, clip_time, or morph_weights requires an active character rig; run rig_and_skin(action='auto_rig') first",
+                        )?;
+                        mesh_model::character_skin::validate(
+                            mesh.as_ref(),
+                            session.document.revision(),
+                            skin,
+                        )?;
+                        let deformed =
+                            mesh_model::character_skin::evaluate_skinned_mesh_for_preview(
+                                mesh.as_ref(),
+                                skin,
+                                clip_name.as_deref(),
+                                clip_time,
+                                &morph_weights,
+                            )?;
+                        posed = true;
+                        render_for_view(&deformed, &opts)?
+                    }
+                    _ => render_for_view(mesh.as_ref(), &opts)?,
+                };
+                (out, entity_scope, role_labels)
             };
             let saved_path = if let Some(path_str) = optional_str(args, "path")? {
                 std::fs::write(path_str, &rendered.png_bytes)?;
@@ -2810,7 +2977,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
             };
             let png_base64 = STANDARD.encode(&rendered.png_bytes);
             let labeled_roles: Vec<&str> = role_labels.iter().map(|r| r.name.as_str()).collect();
-            let metadata = json!({
+            let mut metadata = json!({
                 "source": source,
                 "format": "png",
                 "view": rendered.view,
@@ -2837,6 +3004,21 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 "bytes": rendered.png_bytes.len(),
                 "saved_path": saved_path,
             });
+            if posed && let Some(obj) = metadata.as_object_mut() {
+                obj.insert("posed".into(), json!(true));
+                if let Some(ref cn) = clip_name {
+                    obj.insert("clip_name".into(), json!(cn));
+                }
+                if let Some(ct) = clip_time {
+                    obj.insert("clip_time".into(), json!(ct));
+                }
+                if !morph_weights.is_empty() {
+                    obj.insert("morph_weights".into(), json!(morph_weights));
+                }
+                if let Some(ref mns) = morph_names {
+                    obj.insert("morph_names".into(), json!(mns));
+                }
+            }
             Ok(ToolSuccess::ImageAndText {
                 png_base64,
                 metadata,

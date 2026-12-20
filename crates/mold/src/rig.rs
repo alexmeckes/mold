@@ -483,6 +483,31 @@ impl Model {
             &options,
         )?)
     }
+
+    /// Evaluate bind-space morph targets and 4-bone linear-blend skinning for visual preview
+    /// rendering at an optional clip timestamp and morph-weight map, returning a deformed
+    /// [`PolyMesh`] without mutating this model.
+    pub fn deform_for_preview(
+        &self,
+        clip_name: Option<&str>,
+        clip_time: Option<f32>,
+        morph_weights: &BTreeMap<String, f32>,
+    ) -> Result<PolyMesh> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "deform_for_preview requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        character_skin::validate(self.mesh(), self.revision(), def)?;
+        Ok(character_skin::evaluate_skinned_mesh_for_preview(
+            self.mesh(),
+            def,
+            clip_name,
+            clip_time,
+            morph_weights,
+        )?)
+    }
 }
 
 #[cfg(test)]
