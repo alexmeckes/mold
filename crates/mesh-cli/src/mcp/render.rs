@@ -569,6 +569,7 @@ fn decode_referenced_textures(
             &mat.metallic_roughness_texture,
             &mat.normal_texture,
             &mat.occlusion_texture,
+            &mat.emissive_texture,
         ]
         .into_iter()
         .flatten()
@@ -601,6 +602,7 @@ struct PreparedPbrMaterial<'a> {
     mr_tex: Option<&'a DecodedPng>,
     normal_tex: Option<&'a DecodedPng>,
     occlusion_tex: Option<&'a DecodedPng>,
+    emissive_tex: Option<&'a DecodedPng>,
 }
 
 struct PreparedPbrTable<'a> {
@@ -645,6 +647,7 @@ impl<'a> PreparedPbrTable<'a> {
                 mr_tex: lookup(&mat.metallic_roughness_texture),
                 normal_tex: lookup(&mat.normal_texture),
                 occlusion_tex: lookup(&mat.occlusion_texture),
+                emissive_tex: lookup(&mat.emissive_texture),
             });
         }
         Self {
@@ -2959,11 +2962,18 @@ fn shade_pbr_pixel(
     let omv2 = omv * omv;
     let omv5 = omv2 * omv2 * omv;
     let spec_env_atten = 1.0 - 0.55 * roughness;
+    let em_tex = if let Some(etex) = pbr_mat.emissive_tex {
+        let s = sample_bilinear(etex, u, v);
+        [s[0], s[1], s[2]]
+    } else {
+        [1.0, 1.0, 1.0]
+    };
     for c in 0..3 {
         let amb_diff = albedo[c] * (1.0 - metallic) * hemi_sky[c] * ao;
         let f_env = f0[c] + ((1.0 - roughness).max(f0[c]) - f0[c]) * omv5;
         let amb_spec = f_env * env_rgb[c] * spec_env_atten * ao;
-        rgb[c] = (rgb[c] + amb_diff + amb_spec) * back_dim + pbr_mat.emissive_factor[c];
+        rgb[c] = (rgb[c] + amb_diff + amb_spec) * back_dim
+            + pbr_mat.emissive_factor[c] * em_tex[c];
     }
 
     Some(linear_rgb_to_srgb_rgba(rgb, lut))

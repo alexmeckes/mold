@@ -10,6 +10,38 @@ pub use synth::{
     DecalKind, DecalSpec, MaterialPreset, MaterialSynthOptions, SynthesizedMaterialMaps,
     TopCoatKind, apply_synthesized_maps_to_material, synthesize_pbr_material,
 };
+pub mod sdf_sculpt;
+pub use sdf_sculpt::{
+    SdfCombine, SdfNode, SdfSculptOptions, SdfSculptOutput, SdfShape, SdfUvMode, build_sdf_sculpt,
+};
+pub mod character_base;
+pub use character_base::{
+    CharacterArchetype, CharacterBaseOptions, CharacterBaseOutput, CharacterSockets,
+    build_character_base,
+};
+pub mod character_garment;
+pub use character_garment::{
+    BodyRegionPreset, GarmentKind, GarmentShellOptions, fit_garment_shell,
+};
+pub mod character_pbr;
+pub use character_pbr::{
+    CharacterMaterialOptions, CharacterMaterialStyle, CharacterPbrOutput, TrimEdgeMode,
+    bake_cross_subtool_ao_and_curvature, rasterize_ao_curvature_into_textures,
+    rasterize_ao_curvature_into_textures_blended, synthesize_character_pbr,
+};
+pub mod character_workspace;
+pub use character_workspace::{CharacterSubtool, CharacterWorkspace, MergedCharacterAsset};
+pub mod character_hardsurface;
+pub use character_hardsurface::{
+    CharacterPartOptions, CharacterPartSpec, LoftRing, WeaponPreset, build_character_part,
+};
+pub mod character_sculpt_mesh;
+pub use character_sculpt_mesh::{
+    BoneStation, BootStyle, CrossSectionKind, GnollHeadPartKind, HandPose, HeadPartKind,
+    SculptMeshOptions, SculptMeshSpec, SkullPartKind, build_sculpt_mesh,
+};
+pub mod character_subd;
+pub use character_subd::{SubdCageOptions, SubdUvMode, build_subd_cage};
 pub mod env_props;
 pub use env_props::{
     CableStyle, CatenaryCableOptions, FoliageCardAsset, FoliageCardKind, FoliageCardOptions,

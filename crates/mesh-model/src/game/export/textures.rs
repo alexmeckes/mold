@@ -4,7 +4,7 @@ use std::io::Cursor;
 
 /// PNG bytes keyed by the exact authored `TextureReference.uri`.
 pub type EmbeddedTextures = BTreeMap<String, Vec<u8>>;
-const MAX_IMAGES: usize = 16;
+const MAX_IMAGES: usize = 128;
 const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 32 * 1024 * 1024;
 const MAX_DIMENSION: u32 = 4096;
@@ -41,6 +41,7 @@ pub fn validate_embedded_textures(
                 &mat.metallic_roughness_texture,
                 &mat.normal_texture,
                 &mat.occlusion_texture,
+                &mat.emissive_texture,
             ]
         })
         .flatten()

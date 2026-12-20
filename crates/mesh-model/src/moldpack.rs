@@ -767,6 +767,7 @@ impl<'a> Reader<'a> {
             normal_scale,
             occlusion_texture,
             occlusion_strength,
+            emissive_texture: None,
         })
     }
 
@@ -2311,6 +2312,7 @@ mod tests {
                     tex_coord: 0,
                 }),
                 occlusion_strength: Some(0.9),
+                emissive_texture: None,
             },
         );
 
