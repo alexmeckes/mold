@@ -1753,32 +1753,49 @@ pub fn smart_unwrap_and_pack(
             .then(a.first_face.cmp(&b.first_face))
     });
 
-    let margin = f64::from(options.margin);
-    let half_m = margin * 0.5;
+    let requested_margin = f64::from(options.margin);
     let sum_bbox_area: f64 = charts.iter().map(|c| c.width * c.height).sum();
     let max_any_dim: f64 = charts
         .iter()
         .map(|c| c.width.max(c.height))
         .fold(0.0_f64, f64::max);
-    if sum_bbox_area <= 0.0 || max_any_dim <= 0.0 || margin >= 1.0 {
+    if sum_bbox_area <= 0.0 || max_any_dim <= 0.0 || requested_margin >= 1.0 {
         return Err(invalid("degenerate UV charts or excessive margin"));
     }
 
-    let mut s_hi = (1.0 / sum_bbox_area)
-        .sqrt()
-        .min((1.0 - margin) / max_any_dim);
-    if !s_hi.is_finite() || s_hi <= 0.0 {
-        return Err(invalid("margin exceeds available UV tile space"));
-    }
-
     let mut sky_scratch = SkylineScratch::default();
+    let mut margin = requested_margin;
     let mut s_lo = 0.0_f64;
-    for _ in 0..32 {
-        let mid = 0.5 * (s_lo + s_hi);
-        if pack_skyline_core(&charts, mid, margin, &mut sky_scratch, None) {
-            s_lo = mid;
-        } else {
-            s_hi = mid;
+    for attempt in 0..8 {
+        if attempt > 0 {
+            if margin <= 1e-4 {
+                break;
+            }
+            // High-chart organic meshes can exceed 1x1 area at coarse default margins
+            // (e.g. 0.02 across 1000+ islands); deterministically step down the gutter.
+            margin = (margin * 0.5).max(1e-4);
+            let max_grid_margin = 0.35 / (charts.len() as f64).sqrt().max(1.0);
+            if attempt == 1 && max_grid_margin < margin {
+                margin = max_grid_margin.max(1e-4);
+            }
+        }
+        let mut s_hi = (1.0 / sum_bbox_area)
+            .sqrt()
+            .min((1.0 - margin) / max_any_dim);
+        if !s_hi.is_finite() || s_hi <= 0.0 {
+            continue;
+        }
+        s_lo = 0.0;
+        for _ in 0..32 {
+            let mid = 0.5 * (s_lo + s_hi);
+            if pack_skyline_core(&charts, mid, margin, &mut sky_scratch, None) {
+                s_lo = mid;
+            } else {
+                s_hi = mid;
+            }
+        }
+        if s_lo > 0.0 {
+            break;
         }
     }
     if s_lo <= 0.0 {
@@ -1786,6 +1803,7 @@ pub fn smart_unwrap_and_pack(
             "unable to pack UV charts within tile with requested margin",
         ));
     }
+    let half_m = margin * 0.5;
     let s_max = s_lo * (1.0 - 1e-6);
     let packed_scale = match options.texel_density {
         Some(td) => (f64::from(td) / f64::from(options.texture_size)).min(s_max),

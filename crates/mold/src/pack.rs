@@ -7,14 +7,16 @@
 //! and load directly into GPU buffers without JSON or glTF parsing.
 
 use crate::{
-    ColliderMesh, EngineAsset, EngineMesh, EngineScene, SkinnedEngineAsset, error::Result,
+    ColliderMesh, EngineAsset, EngineMesh, EngineScene, RagdollSpec, SkinnedEngineAsset,
+    error::Result,
 };
 use std::{collections::BTreeMap, fs::File, io::Read, path::Path};
 
 pub use mesh_model::moldpack::{
-    MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC, MOLDPAK_VERSION, MoldPack,
-    MoldPackHeader, MoldPackIndex, PackAsset, PackBone, PackCollider, PackEntryRef, PackMesh,
-    PackMorphTarget, PackScene, PackSceneInstance, PackSkin, PackSubMesh, PackTexture,
+    MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
+    MOLDPAK_VERSION, MoldPack, MoldPackHeader, MoldPackIndex, PackAsset, PackBone, PackCollider,
+    PackEntryRef, PackMesh, PackMorphTarget, PackRagdollCapsule, PackScene, PackSceneInstance,
+    PackSkin, PackSocket, PackSubMesh, PackTexture,
 };
 
 fn engine_mesh_to_pack(mesh: &EngineMesh) -> PackMesh {
@@ -122,6 +124,28 @@ impl MoldPackBuilder {
     /// buffers together with its skeleton, 1:1 vertex `joints`/`weights`, dense morph targets,
     /// and keyframed animation clips.
     pub fn add_skinned_asset(&mut self, skinned: &SkinnedEngineAsset) -> &mut Self {
+        self.add_skinned_asset_extended(skinned, None, &[])
+    }
+
+    /// Add (or replace by name) a [`SkinnedEngineAsset`] together with optional fitted ragdoll
+    /// capsules (`PackRagdollCapsule`) and bone-local attachment sockets (`PackSocket`).
+    ///
+    /// When `ragdoll` has capsules or `sockets` is non-empty, [`MoldPack::to_bytes`] automatically
+    /// sets [`MOLDPAK_FLAG_EXTENDED_SKIN`] in the `MOLDPAK1` header flags.
+    pub fn add_skinned_asset_extended(
+        &mut self,
+        skinned: &SkinnedEngineAsset,
+        ragdoll: Option<&RagdollSpec>,
+        sockets: &[PackSocket],
+    ) -> &mut Self {
+        let ragdoll_capsules = ragdoll
+            .map(|spec| {
+                spec.capsules
+                    .iter()
+                    .map(PackRagdollCapsule::from_bone_capsule)
+                    .collect()
+            })
+            .unwrap_or_default();
         let skin = PackSkin {
             bones: skinned
                 .bones
@@ -147,6 +171,8 @@ impl MoldPackBuilder {
                 })
                 .collect(),
             clips: skinned.clips.clone(),
+            ragdoll_capsules,
+            sockets: sockets.to_vec(),
         };
         self.upsert_asset(engine_asset_to_pack(&skinned.asset, None, Some(skin)));
         self

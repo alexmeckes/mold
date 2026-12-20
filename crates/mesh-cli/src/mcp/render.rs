@@ -18,6 +18,8 @@ pub(crate) enum CameraView {
     Bottom,
     QuadSheet,
     CharacterTurnaround,
+    ExpressionSheet,
+    PoseSheet,
 }
 
 impl CameraView {
@@ -32,8 +34,10 @@ impl CameraView {
             "bottom" => Ok(Self::Bottom),
             "quad_sheet" => Ok(Self::QuadSheet),
             "character_turnaround" => Ok(Self::CharacterTurnaround),
+            "expression_sheet" => Ok(Self::ExpressionSheet),
+            "pose_sheet" => Ok(Self::PoseSheet),
             _ => Err(format!(
-                "unknown render_preview view {name:?}; expected one of three_quarter, front, back, left, right, top, bottom, quad_sheet, character_turnaround"
+                "unknown render_preview view {name:?}; expected one of three_quarter, front, back, left, right, top, bottom, quad_sheet, character_turnaround, expression_sheet, pose_sheet"
             )
             .into()),
         }
@@ -50,6 +54,8 @@ impl CameraView {
             Self::Bottom => "bottom",
             Self::QuadSheet => "quad_sheet",
             Self::CharacterTurnaround => "character_turnaround",
+            Self::ExpressionSheet => "expression_sheet",
+            Self::PoseSheet => "pose_sheet",
         }
     }
 
@@ -64,6 +70,8 @@ impl CameraView {
             Self::Bottom => "BOTTOM",
             Self::QuadSheet => "QUAD",
             Self::CharacterTurnaround => "TURNAROUND",
+            Self::ExpressionSheet => "EXPRESSIONS",
+            Self::PoseSheet => "POSES",
         }
     }
 }
@@ -343,15 +351,25 @@ fn basis_from_eye(eye_dir: [f32; 3], world_up: [f32; 3]) -> Basis {
     Basis { right, up, fwd }
 }
 
+fn character_front_basis() -> Basis {
+    basis_from_eye([0.0, 1.0, 0.0], [0.0, 0.0, 1.0])
+}
+
+fn character_back_basis() -> Basis {
+    basis_from_eye([0.0, -1.0, 0.0], [0.0, 0.0, 1.0])
+}
+
 fn head_three_quarter_basis() -> Basis {
-    basis_from_eye([0.78, -1.15, 0.32], [0.0, 0.0, 1.0])
+    basis_from_eye([0.78, 1.15, 0.32], [0.0, 0.0, 1.0])
 }
 
 fn view_basis(view: CameraView) -> Basis {
     let (eye_dir, world_up) = match view {
-        CameraView::ThreeQuarter | CameraView::QuadSheet | CameraView::CharacterTurnaround => {
-            ([1.0, -1.25, 0.95], [0.0, 0.0, 1.0])
-        }
+        CameraView::ThreeQuarter
+        | CameraView::QuadSheet
+        | CameraView::CharacterTurnaround
+        | CameraView::PoseSheet => ([1.0, -1.25, 0.95], [0.0, 0.0, 1.0]),
+        CameraView::ExpressionSheet => ([0.78, 1.15, 0.32], [0.0, 0.0, 1.0]),
         CameraView::Front => ([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]),
         CameraView::Back => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
         CameraView::Left => ([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
@@ -4185,7 +4203,7 @@ pub(crate) fn render_character_turnaround_png(
     let panels = [
         TurnaroundPanel {
             badge: "FRONT",
-            basis: view_basis(CameraView::Front),
+            basis: character_front_basis(),
             vp: Viewport {
                 x0: 0,
                 y0: 0,
@@ -4217,7 +4235,7 @@ pub(crate) fn render_character_turnaround_png(
         },
         TurnaroundPanel {
             badge: "BACK",
-            basis: view_basis(CameraView::Back),
+            basis: character_back_basis(),
             vp: Viewport {
                 x0: 0,
                 y0: half_h,
@@ -4399,9 +4417,482 @@ pub(crate) fn render_character_turnaround_png(
     })
 }
 
+fn bounds_to_corners(bounds: ([f32; 3], [f32; 3])) -> [[f32; 3]; 8] {
+    let (lo, hi) = bounds;
+    [
+        [lo[0], lo[1], lo[2]],
+        [hi[0], lo[1], lo[2]],
+        [lo[0], hi[1], lo[2]],
+        [hi[0], hi[1], lo[2]],
+        [lo[0], lo[1], hi[2]],
+        [hi[0], lo[1], hi[2]],
+        [lo[0], hi[1], hi[2]],
+        [hi[0], hi[1], hi[2]],
+    ]
+}
+
+fn expression_head_fit_corners(
+    meshes: &[&PolyMesh],
+    neutral_bounds: ([f32; 3], [f32; 3]),
+) -> [[f32; 3]; 8] {
+    let (lo, hi) = neutral_bounds;
+    let height = (hi[2] - lo[2]).max(1e-4);
+    let z_lo = hi[2] - 0.22 * height;
+    let z_hi = hi[2];
+    let x_mid = 0.5 * (lo[0] + hi[0]);
+    let max_half_x = 0.28 * height;
+
+    let mut ux_lo = f32::INFINITY;
+    let mut ux_hi = f32::NEG_INFINITY;
+    let mut uy_lo = f32::INFINITY;
+    let mut uy_hi = f32::NEG_INFINITY;
+    let mut uz_hi = z_hi;
+    let mut matched = false;
+    for m in meshes {
+        for &p in m.vertices.values() {
+            if p[2] >= z_lo && (p[0] - x_mid).abs() <= max_half_x {
+                ux_lo = ux_lo.min(p[0]);
+                ux_hi = ux_hi.max(p[0]);
+                uy_lo = uy_lo.min(p[1]);
+                uy_hi = uy_hi.max(p[1]);
+                uz_hi = uz_hi.max(p[2]);
+                matched = true;
+            }
+        }
+    }
+
+    if !matched {
+        let fallback_positions: Vec<[f32; 3]> = meshes[0].vertices.values().copied().collect();
+        return head_closeup_fit_corners(&fallback_positions, neutral_bounds);
+    }
+
+    let mut fx_lo = ux_lo;
+    let mut fx_hi = ux_hi;
+    let mut fy_lo = uy_lo;
+    let mut fy_hi = uy_hi;
+    let min_half = 0.10 * height;
+    if fx_hi - fx_lo < 2.0 * min_half {
+        let cx = 0.5 * (fx_lo + fx_hi);
+        fx_lo = cx - min_half;
+        fx_hi = cx + min_half;
+    }
+    if fy_hi - fy_lo < 2.0 * min_half {
+        let cy = 0.5 * (fy_lo + fy_hi);
+        fy_lo = cy - min_half;
+        fy_hi = cy + min_half;
+    }
+
+    bounds_to_corners(([fx_lo, fy_lo, z_lo], [fx_hi, fy_hi, uz_hi]))
+}
+
+fn select_expression_morphs(
+    skin: &mesh_model::character_skin::Definition,
+    requested: Option<&[String]>,
+) -> Vec<String> {
+    if let Some(names) = requested
+        && !names.is_empty()
+    {
+        return names.iter().take(3).cloned().collect();
+    }
+    const PREFERRED: &[&str] = &[
+        "smile",
+        "snarl",
+        "shock",
+        "blink_l",
+        "mouth_open",
+        "cheek_puff",
+    ];
+    let mut selected = Vec::with_capacity(3);
+    for &pref in PREFERRED {
+        if selected.len() == 3 {
+            break;
+        }
+        if let Some(target) = skin
+            .morph_targets
+            .iter()
+            .find(|m| m.name.eq_ignore_ascii_case(pref))
+            && !selected.contains(&target.name)
+        {
+            selected.push(target.name.clone());
+        }
+    }
+    for target in &skin.morph_targets {
+        if selected.len() == 3 {
+            break;
+        }
+        if !selected.contains(&target.name) {
+            selected.push(target.name.clone());
+        }
+    }
+    selected
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_four_mesh_sheet_png(
+    view: CameraView,
+    panel_meshes: [&PolyMesh; 4],
+    panel_badges: [&str; 4],
+    panel_bases: [Basis; 4],
+    unified_fit_corners: Option<[[f32; 3]; 8]>,
+    neutral_bounds: Option<([f32; 3], [f32; 3])>,
+    panel_margin: f32,
+    opts: &RenderOptions<'_>,
+) -> Result<RenderOutput> {
+    if !(MIN_SIZE..=MAX_SIZE).contains(&opts.size) {
+        return Err(format!("render_preview size must be in {MIN_SIZE}..={MAX_SIZE}").into());
+    }
+    let clip_plane = match opts.section_plane {
+        Some((origin, normal)) => Some(ClipPlane::new(origin, normal)?),
+        None => None,
+    };
+
+    let decoded_textures = if opts.shading == ShadingMode::Material {
+        decode_referenced_textures(opts.pbr_materials, opts.embedded_textures)
+    } else {
+        BTreeMap::new()
+    };
+    let pbr_table = if opts.shading == ShadingMode::Material {
+        PreparedPbrTable::build(opts.pbr_materials, &decoded_textures)
+    } else {
+        PreparedPbrTable::empty()
+    };
+
+    let width = opts.size as usize;
+    let height = opts.size as usize;
+    let half_w = width / 2;
+    let half_h = height / 2;
+    let viewports = [
+        Viewport {
+            x0: 0,
+            y0: 0,
+            w: half_w,
+            h: half_h,
+        },
+        Viewport {
+            x0: half_w,
+            y0: 0,
+            w: width - half_w,
+            h: half_h,
+        },
+        Viewport {
+            x0: 0,
+            y0: half_h,
+            w: half_w,
+            h: height - half_h,
+        },
+        Viewport {
+            x0: half_w,
+            y0: half_h,
+            w: width - half_w,
+            h: height - half_h,
+        },
+    ];
+
+    let pbr_ref = &pbr_table;
+    let clip_ref = clip_plane.as_ref();
+    let fit_corners_ref = unified_fit_corners.as_ref();
+
+    type RenderedTile = (Framebuffer, Projection, usize);
+    type SheetPanelResult = std::result::Result<(usize, Option<RenderedTile>), String>;
+
+    let render_one = |idx: usize| -> SheetPanelResult {
+        let m = panel_meshes[idx];
+        let (triangulation, corner_normals) =
+            mesh_model::shading::triangulate_with_corner_normals(m).map_err(|e| e.to_string())?;
+        let tri_count = triangulation.mesh.triangles.len();
+        let fit_positions: &[[f32; 3]] = match fit_corners_ref {
+            Some(corners) => corners.as_slice(),
+            None => triangulation.mesh.positions.as_slice(),
+        };
+        let rendered = rasterize_tile_buffer_custom(
+            height,
+            m,
+            &triangulation,
+            &corner_normals,
+            panel_bases[idx],
+            fit_positions,
+            viewports[idx],
+            opts.wireframe,
+            opts.shading,
+            opts.materials,
+            pbr_ref,
+            panel_margin,
+            opts.aa,
+            opts.ao,
+            opts.perspective,
+            clip_ref,
+            0,
+        );
+        Ok((tri_count, rendered))
+    };
+
+    let rendered_panels: [SheetPanelResult; 4] = std::thread::scope(|s| {
+        let h1 = s.spawn(|| render_one(1));
+        let h2 = s.spawn(|| render_one(2));
+        let h3 = s.spawn(|| render_one(3));
+        let p0 = render_one(0);
+        [
+            p0,
+            h1.join().expect("four-panel sheet render thread panicked"),
+            h2.join().expect("four-panel sheet render thread panicked"),
+            h3.join().expect("four-panel sheet render thread panicked"),
+        ]
+    });
+
+    let mut parsed_panels = Vec::with_capacity(4);
+    for res in rendered_panels {
+        parsed_panels.push(res?);
+    }
+
+    let triangle_count = parsed_panels[0].0;
+    let has_geometry = parsed_panels.iter().any(|(_, r)| r.is_some());
+    let mut fb = if has_geometry {
+        Framebuffer::new_unfilled_canvas(width, height)
+    } else {
+        Framebuffer::new(width, height)
+    };
+    let dim_header = format_bounds_header(neutral_bounds);
+
+    for (idx, (_, rendered)) in parsed_panels.into_iter().enumerate() {
+        let vp = viewports[idx];
+        if let Some((tile_fb, _proj_1x, ss)) = rendered {
+            fb.blit_tile(&tile_fb, vp, ss);
+        }
+        if opts.annotate {
+            let (bw, _) = fb.draw_badge(
+                vp.x0 as i32 + 6,
+                vp.y0 as i32 + 6,
+                panel_badges[idx],
+                [245, 248, 252],
+                [15, 20, 28],
+                215,
+                Some([96, 118, 148]),
+                1,
+            );
+            if idx == 0
+                && let Some(header) = &dim_header
+            {
+                let (tw, _) = measure_text(header, 1);
+                let dw = tw + 8;
+                let dx = (vp.x0 + vp.w) as i32 - dw - 6;
+                if dx > vp.x0 as i32 + bw + 10 {
+                    fb.draw_badge(
+                        dx,
+                        vp.y0 as i32 + 6,
+                        header,
+                        [190, 224, 255],
+                        [15, 20, 28],
+                        210,
+                        Some([78, 118, 160]),
+                        1,
+                    );
+                }
+            }
+            if idx == 3 {
+                let _ = draw_axis_triad(&mut fb, panel_bases[idx], vp);
+            }
+        }
+    }
+
+    fb.draw_divider_vline(half_w);
+    fb.draw_divider_hline(half_h);
+    fb.draw_divider_hline(0);
+    if height > 1 {
+        fb.draw_divider_hline(height - 1);
+    }
+    fb.draw_divider_vline(0);
+    if width > 1 {
+        fb.draw_divider_vline(width - 1);
+    }
+
+    let png_bytes = encode_png(&fb)?;
+    Ok(RenderOutput {
+        png_bytes,
+        width: opts.size,
+        height: opts.size,
+        view: view.as_str(),
+        triangle_count,
+        vertex_count: panel_meshes[0].vertices.len(),
+        bounds: neutral_bounds,
+    })
+}
+
+/// Renders a 2x2 facial expression critique sheet: `NEUTRAL` (TL) plus up to 3 morphed
+/// head closeups (TR, BL, BR) using unified tight upper-head framing across all 4 panels.
+pub(crate) fn render_expression_sheet_png(
+    mesh: &PolyMesh,
+    skin: &mesh_model::character_skin::Definition,
+    morph_names: Option<&[String]>,
+    opts: &RenderOptions<'_>,
+) -> Result<RenderOutput> {
+    let selected = select_expression_morphs(skin, morph_names);
+    let mut morphed_meshes = Vec::with_capacity(selected.len());
+    let mut morphed_badges = Vec::with_capacity(selected.len());
+    for morph_name in &selected {
+        let weights = BTreeMap::from([(morph_name.clone(), 1.0_f32)]);
+        let deformed = mesh_model::character_skin::evaluate_skinned_mesh_for_preview(
+            mesh, skin, None, None, &weights,
+        )?;
+        let badge = format!(
+            "{} 1.0",
+            truncate_ascii(&morph_name.to_ascii_uppercase(), 14)
+        );
+        morphed_meshes.push(deformed);
+        morphed_badges.push(badge);
+    }
+
+    let head_basis = head_three_quarter_basis();
+    let fallback_views: [(&str, Basis); 3] = [
+        (
+            "3/4 L",
+            basis_from_eye([-0.78, 1.15, 0.32], [0.0, 0.0, 1.0]),
+        ),
+        ("3/4 R", head_basis),
+        ("FRONT", character_front_basis()),
+    ];
+
+    let mut panel_meshes = [mesh; 4];
+    let mut panel_badges_owned = [
+        "NEUTRAL".to_owned(),
+        String::new(),
+        String::new(),
+        String::new(),
+    ];
+    let mut panel_bases = [head_basis; 4];
+
+    let mut fallback_idx = 0usize;
+    for slot in 0..3 {
+        if slot < morphed_meshes.len() {
+            panel_meshes[slot + 1] = &morphed_meshes[slot];
+            panel_badges_owned[slot + 1] = morphed_badges[slot].clone();
+            panel_bases[slot + 1] = head_basis;
+        } else {
+            let (label, basis) = fallback_views[fallback_idx];
+            fallback_idx += 1;
+            panel_meshes[slot + 1] = mesh;
+            panel_badges_owned[slot + 1] = label.to_owned();
+            panel_bases[slot + 1] = basis;
+        }
+    }
+
+    let neutral_bounds = mesh_bounds(mesh);
+    let fit_corners = neutral_bounds.map(|b| expression_head_fit_corners(&panel_meshes, b));
+    let panel_margin = if opts.annotate { 1.22 } else { 1.12 };
+    let badge_refs = [
+        panel_badges_owned[0].as_str(),
+        panel_badges_owned[1].as_str(),
+        panel_badges_owned[2].as_str(),
+        panel_badges_owned[3].as_str(),
+    ];
+
+    render_four_mesh_sheet_png(
+        CameraView::ExpressionSheet,
+        panel_meshes,
+        badge_refs,
+        panel_bases,
+        fit_corners,
+        neutral_bounds,
+        panel_margin,
+        opts,
+    )
+}
+
+/// Renders a 2x2 animation pose critique sheet: `BIND` (TL) plus clip samples at 25%, 50%,
+/// and 75% duration (TR, BL, BR) using unified full-body camera bounds across all 4 panels.
+pub(crate) fn render_pose_sheet_png(
+    mesh: &PolyMesh,
+    skin: &mesh_model::character_skin::Definition,
+    clip_name: Option<&str>,
+    opts: &RenderOptions<'_>,
+) -> Result<RenderOutput> {
+    let clip = match clip_name {
+        Some(name) => skin
+            .clips
+            .iter()
+            .find(|c| c.name == name)
+            .ok_or_else(|| format!("unknown animation clip '{name}'"))?,
+        None => skin
+            .clips
+            .first()
+            .ok_or("pose_sheet requires at least one animation clip on the active skin")?,
+    };
+
+    let first_t = clip.keys.first().map_or(0.0, |k| k.time);
+    let last_t = clip.keys.last().map_or(first_t, |k| k.time);
+    let dur = (last_t - first_t).max(0.0);
+    let clip_upper = clip.name.to_ascii_uppercase();
+    let clip_short = truncate_ascii(clip_upper.strip_suffix("_CYCLE").unwrap_or(&clip_upper), 12);
+
+    let empty_morphs = BTreeMap::new();
+    let sample_specs = [(0.25_f32, "25%"), (0.50_f32, "50%"), (0.75_f32, "75%")];
+    let mut posed_meshes = Vec::with_capacity(3);
+    let mut posed_badges = Vec::with_capacity(3);
+    for (frac, pct) in sample_specs {
+        let t = first_t + frac * dur;
+        let deformed = mesh_model::character_skin::evaluate_skinned_mesh_for_preview(
+            mesh,
+            skin,
+            Some(&clip.name),
+            Some(t),
+            &empty_morphs,
+        )?;
+        posed_meshes.push(deformed);
+        posed_badges.push(format!("{clip_short} {pct}"));
+    }
+
+    let panel_meshes = [mesh, &posed_meshes[0], &posed_meshes[1], &posed_meshes[2]];
+    let neutral_bounds = mesh_bounds(mesh);
+    let unified_bounds = {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        let mut any = false;
+        for m in &panel_meshes {
+            if let Some((mlo, mhi)) = mesh_bounds(m) {
+                for k in 0..3 {
+                    lo[k] = lo[k].min(mlo[k]);
+                    hi[k] = hi[k].max(mhi[k]);
+                }
+                any = true;
+            }
+        }
+        any.then_some((lo, hi))
+    };
+    let fit_corners = unified_bounds.map(bounds_to_corners);
+    let basis = view_basis(CameraView::ThreeQuarter);
+    let panel_margin = if opts.annotate { 1.24 } else { 1.14 };
+    let badge_refs = [
+        "BIND",
+        posed_badges[0].as_str(),
+        posed_badges[1].as_str(),
+        posed_badges[2].as_str(),
+    ];
+
+    render_four_mesh_sheet_png(
+        CameraView::PoseSheet,
+        panel_meshes,
+        badge_refs,
+        [basis; 4],
+        fit_corners,
+        neutral_bounds,
+        panel_margin,
+        opts,
+    )
+}
+
 pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<RenderOutput> {
     if opts.view == CameraView::CharacterTurnaround {
         return render_character_turnaround_png(mesh, opts);
+    }
+    if opts.view == CameraView::ExpressionSheet {
+        return Err(
+            "expression_sheet view requires an active character skin; call render_expression_sheet_png"
+                .into(),
+        );
+    }
+    if opts.view == CameraView::PoseSheet {
+        return Err(
+            "pose_sheet view requires an active character skin; call render_pose_sheet_png".into(),
+        );
     }
     if !(MIN_SIZE..=MAX_SIZE).contains(&opts.size) {
         return Err(format!("render_preview size must be in {MIN_SIZE}..={MAX_SIZE}").into());
@@ -4748,7 +5239,10 @@ pub(crate) fn render_variant_grid_png(
 
             let render_view = if matches!(
                 tile.view,
-                CameraView::QuadSheet | CameraView::CharacterTurnaround
+                CameraView::QuadSheet
+                    | CameraView::CharacterTurnaround
+                    | CameraView::ExpressionSheet
+                    | CameraView::PoseSheet
             ) {
                 CameraView::ThreeQuarter
             } else {
@@ -5792,6 +6286,312 @@ mod tests {
         assert!(
             head_red > front_red * 2,
             "3/4 HEAD closeup must frame the upper ~38% much larger than full-body FRONT: head_red={head_red}, front_red={front_red}"
+        );
+    }
+
+    #[test]
+    fn expression_sheet_and_pose_sheet_render_valid_distinct_four_panel_pngs() {
+        use mesh_model::character_skin::{
+            AnimationPreset, AutoSkinOptions, MorphDelta, MorphTarget, RigPreset, auto_bind,
+            preset_bones, procedural_clip,
+        };
+
+        assert_eq!(
+            CameraView::parse("expression_sheet").expect("parse expression_sheet"),
+            CameraView::ExpressionSheet
+        );
+        assert_eq!(CameraView::ExpressionSheet.as_str(), "expression_sheet");
+        assert_eq!(CameraView::ExpressionSheet.badge_label(), "EXPRESSIONS");
+        assert_eq!(
+            CameraView::parse("pose_sheet").expect("parse pose_sheet"),
+            CameraView::PoseSheet
+        );
+        assert_eq!(CameraView::PoseSheet.as_str(), "pose_sheet");
+        assert_eq!(CameraView::PoseSheet.badge_label(), "POSES");
+
+        // Build a subdivided humanoid-proportioned character mesh resting on Z = 0..1.8.
+        let base = make_box([0.65, 0.36, 1.8]);
+        let all_faces = base.faces.keys().copied().collect();
+        let mut mesh = mesh_model::evaluate_reference(
+            &mesh_model::plan(
+                &base,
+                &Operation::SubdivideFaces {
+                    faces: all_faces,
+                    segments: 4,
+                },
+            )
+            .expect("subdivide"),
+        )
+        .expect("subdivided character");
+        let (lo, _) = mesh_bounds(&mesh).expect("bounds");
+        for p in mesh.vertices.values_mut() {
+            p[2] -= lo[2];
+        }
+
+        let bones = preset_bones(&mesh, RigPreset::Biped, None).expect("biped bones");
+        let mut skin = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .expect("auto_bind")
+            .definition;
+
+        // Add 3 pronounced facial morphs on upper-head vertices (top 22%, Z >= 1.35) so pixel diffs are unmistakable.
+        let mut smile_deltas = Vec::new();
+        let mut snarl_deltas = Vec::new();
+        let mut shock_deltas = Vec::new();
+        for (ord, pos) in mesh.vertices.values().enumerate() {
+            if pos[2] >= 1.35 {
+                let sign_x = if pos[0] >= 0.0 { 1.0 } else { -1.0 };
+                smile_deltas.push(MorphDelta {
+                    vertex: ord as u32,
+                    offset: [0.06 * sign_x, -0.08, 0.04],
+                });
+                snarl_deltas.push(MorphDelta {
+                    vertex: ord as u32,
+                    offset: [-0.04 * sign_x, -0.10, -0.05],
+                });
+                shock_deltas.push(MorphDelta {
+                    vertex: ord as u32,
+                    offset: [0.0, -0.09, 0.10],
+                });
+            }
+        }
+        assert!(!smile_deltas.is_empty());
+        skin.morph_targets.push(MorphTarget {
+            name: "smile".into(),
+            deltas: smile_deltas,
+        });
+        skin.morph_targets.push(MorphTarget {
+            name: "snarl".into(),
+            deltas: snarl_deltas,
+        });
+        skin.morph_targets.push(MorphTarget {
+            name: "shock".into(),
+            deltas: shock_deltas,
+        });
+
+        let walk = procedural_clip(
+            &skin,
+            AnimationPreset::WalkCycle,
+            1.0,
+            1.0,
+            Some("walk_cycle"),
+        )
+        .expect("walk_cycle");
+        skin.clips.push(walk);
+
+        // Helper comparing interior pixels (excluding top badge row) of two 128x128 quadrants.
+        let quad_diff_pixels =
+            |rgba: &[u8], size: usize, a: (usize, usize), b: (usize, usize)| -> usize {
+                let half = size / 2;
+                let mut diff = 0usize;
+                for dy in 22..(half - 4) {
+                    for dx in 4..(half - 4) {
+                        let ia = ((a.1 + dy) * size + (a.0 + dx)) * 4;
+                        let ib = ((b.1 + dy) * size + (b.0 + dx)) * 4;
+                        let delta = i32::from(rgba[ia]).abs_diff(i32::from(rgba[ib]))
+                            + i32::from(rgba[ia + 1]).abs_diff(i32::from(rgba[ib + 1]))
+                            + i32::from(rgba[ia + 2]).abs_diff(i32::from(rgba[ib + 2]));
+                        if delta >= 12 {
+                            diff += 1;
+                        }
+                    }
+                }
+                diff
+            };
+
+        // 1. Expression sheet: valid 256x256 PNG, deterministic, morphed panels visibly differ from NEUTRAL.
+        let expr_opts = RenderOptions {
+            view: CameraView::ExpressionSheet,
+            size: 256,
+            annotate: true,
+            aa: false,
+            ao: true,
+            ..Default::default()
+        };
+        let expr1 = render_expression_sheet_png(&mesh, &skin, None, &expr_opts)
+            .expect("expression_sheet 1");
+        let expr2 = render_expression_sheet_png(&mesh, &skin, None, &expr_opts)
+            .expect("expression_sheet 2");
+        assert_eq!(&expr1.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(expr1.view, "expression_sheet");
+        assert_eq!((expr1.width, expr1.height), (256, 256));
+        assert_eq!(expr1.png_bytes, expr2.png_bytes);
+        let (ew, eh, expr_rgba) = decode_rgba(&expr1.png_bytes);
+        assert_eq!((ew, eh), (256, 256));
+
+        let diff_smile = quad_diff_pixels(&expr_rgba, 256, (0, 0), (128, 0));
+        let diff_snarl = quad_diff_pixels(&expr_rgba, 256, (0, 0), (0, 128));
+        let diff_shock = quad_diff_pixels(&expr_rgba, 256, (0, 0), (128, 128));
+        assert!(
+            diff_smile > 50,
+            "SMILE panel must visibly differ from NEUTRAL: diff={diff_smile}"
+        );
+        assert!(
+            diff_snarl > 50,
+            "SNARL panel must visibly differ from NEUTRAL: diff={diff_snarl}"
+        );
+        assert!(
+            diff_shock > 50,
+            "SHOCK panel must visibly differ from NEUTRAL: diff={diff_shock}"
+        );
+
+        // 2. Pose sheet: valid 256x256 PNG, deterministic, animated walk_cycle panels visibly differ from BIND.
+        let pose_opts = RenderOptions {
+            view: CameraView::PoseSheet,
+            size: 256,
+            annotate: true,
+            aa: false,
+            ao: true,
+            ..Default::default()
+        };
+        let pose1 = render_pose_sheet_png(&mesh, &skin, Some("walk_cycle"), &pose_opts)
+            .expect("pose_sheet 1");
+        let pose2 = render_pose_sheet_png(&mesh, &skin, None, &pose_opts).expect("pose_sheet 2");
+        assert_eq!(&pose1.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(pose1.view, "pose_sheet");
+        assert_eq!((pose1.width, pose1.height), (256, 256));
+        assert_eq!(pose1.png_bytes, pose2.png_bytes);
+        let (pw, ph, pose_rgba) = decode_rgba(&pose1.png_bytes);
+        assert_eq!((pw, ph), (256, 256));
+
+        let diff_25 = quad_diff_pixels(&pose_rgba, 256, (0, 0), (128, 0));
+        let diff_50 = quad_diff_pixels(&pose_rgba, 256, (0, 0), (0, 128));
+        let diff_75 = quad_diff_pixels(&pose_rgba, 256, (0, 0), (128, 128));
+        assert!(
+            diff_25.max(diff_50).max(diff_75) > 50,
+            "walk_cycle panels must visibly differ from BIND: diff_25={diff_25}, diff_50={diff_50}, diff_75={diff_75}"
+        );
+
+        // 3. render_png rejects expression_sheet/pose_sheet without skin cleanly.
+        assert!(render_png(&mesh, &expr_opts).is_err());
+        assert!(render_png(&mesh, &pose_opts).is_err());
+    }
+
+    #[test]
+    fn character_turnaround_and_expression_sheet_face_plus_y_front() {
+        use mesh_model::character_skin::{AutoSkinOptions, RigPreset, auto_bind, preset_bones};
+
+        // Humanoid box resting on Z = 0..1.8 with +Y (character front) painted bright green
+        // and -Y (character back) painted bright red.
+        let mut mesh = make_box([0.55, 0.36, 1.8]);
+        let (lo, _) = mesh_bounds(&mesh).expect("bounds");
+        for p in mesh.vertices.values_mut() {
+            p[2] -= lo[2];
+        }
+        let front_faces =
+            mesh_model::select_normal(&mesh, [0.0, 1.0, 0.0], 0.99).expect("+Y front faces");
+        let back_faces =
+            mesh_model::select_normal(&mesh, [0.0, -1.0, 0.0], 0.99).expect("-Y back faces");
+        for fid in front_faces {
+            mesh.faces.get_mut(&fid).unwrap().material = 1;
+        }
+        for fid in back_faces {
+            mesh.faces.get_mut(&fid).unwrap().material = 2;
+        }
+
+        let mut materials = BTreeMap::new();
+        materials.insert(
+            0u32,
+            ViewMaterial {
+                base_color: Some(vec![0.45, 0.45, 0.48]),
+                metallic: Some(0.0),
+                roughness: Some(0.75),
+                base_color_texture: None,
+            },
+        );
+        materials.insert(
+            1u32,
+            ViewMaterial {
+                base_color: Some(vec![0.10, 0.88, 0.16]),
+                metallic: Some(0.0),
+                roughness: Some(0.65),
+                base_color_texture: None,
+            },
+        );
+        materials.insert(
+            2u32,
+            ViewMaterial {
+                base_color: Some(vec![0.90, 0.12, 0.10]),
+                metallic: Some(0.0),
+                roughness: Some(0.65),
+                base_color_texture: None,
+            },
+        );
+
+        let count_green_red = |rgba: &[u8], size: usize, x0: usize, y0: usize| -> (usize, usize) {
+            let half = size / 2;
+            let mut green = 0usize;
+            let mut red = 0usize;
+            for y in (y0 + 22)..(y0 + half - 4) {
+                for x in (x0 + 4)..(x0 + half - 4) {
+                    let idx = (y * size + x) * 4;
+                    let r = i32::from(rgba[idx]);
+                    let g = i32::from(rgba[idx + 1]);
+                    let b = i32::from(rgba[idx + 2]);
+                    if g >= 130 && g - r >= 45 && g - b >= 45 {
+                        green += 1;
+                    }
+                    if r >= 130 && r - g >= 45 && r - b >= 45 {
+                        red += 1;
+                    }
+                }
+            }
+            (green, red)
+        };
+
+        let turn_opts = RenderOptions {
+            view: CameraView::CharacterTurnaround,
+            size: 256,
+            annotate: false,
+            shading: ShadingMode::Material,
+            materials: &materials,
+            aa: false,
+            ao: false,
+            ..Default::default()
+        };
+        let turn = render_character_turnaround_png(&mesh, &turn_opts).expect("turnaround render");
+        let (_, _, turn_rgba) = decode_rgba(&turn.png_bytes);
+        let (front_g, front_r) = count_green_red(&turn_rgba, 256, 0, 0);
+        let (back_g, back_r) = count_green_red(&turn_rgba, 256, 0, 128);
+        let (head_g, head_r) = count_green_red(&turn_rgba, 256, 128, 128);
+        assert!(
+            front_g > 200 && front_r == 0,
+            "FRONT turnaround panel must view +Y front face (green): green={front_g}, red={front_r}"
+        );
+        assert!(
+            back_r > 200 && back_g == 0,
+            "BACK turnaround panel must view -Y back face (red): green={back_g}, red={back_r}"
+        );
+        assert!(
+            head_g > 100 && head_r == 0,
+            "3/4 HEAD turnaround panel must view +Y front face (green): green={head_g}, red={head_r}"
+        );
+
+        let bones = preset_bones(&mesh, RigPreset::Biped, None).expect("biped bones");
+        let skin = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .expect("auto_bind")
+            .definition;
+        let expr_opts = RenderOptions {
+            view: CameraView::ExpressionSheet,
+            size: 256,
+            annotate: false,
+            shading: ShadingMode::Material,
+            materials: &materials,
+            aa: false,
+            ao: false,
+            ..Default::default()
+        };
+        let expr = render_expression_sheet_png(&mesh, &skin, None, &expr_opts)
+            .expect("expression_sheet render");
+        let (_, _, expr_rgba) = decode_rgba(&expr.png_bytes);
+        let (neutral_g, neutral_r) = count_green_red(&expr_rgba, 256, 0, 0);
+        let (alt_front_g, alt_front_r) = count_green_red(&expr_rgba, 256, 128, 128);
+        assert!(
+            neutral_g > 100 && neutral_r == 0,
+            "expression_sheet NEUTRAL panel must view +Y front face (green): green={neutral_g}, red={neutral_r}"
+        );
+        assert!(
+            alt_front_g > 100 && alt_front_r == 0,
+            "expression_sheet fallback FRONT panel must view +Y front face (green): green={alt_front_g}, red={alt_front_r}"
         );
     }
 }

@@ -16,6 +16,9 @@ pub const MOLDPAK_MAGIC: &[u8; 8] = b"MOLDPAK1";
 pub const MOLDPAK_VERSION: u32 = 1;
 pub const MOLDPAK_HEADER_BYTES: usize = 32;
 pub const MOLDPAK_FLAG_INDEXED: u32 = 1;
+pub const MOLDPAK_FLAG_EXTENDED_SKIN: u32 = 1 << 1;
+
+const MOLDPAK_KNOWN_FLAGS: u32 = MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN;
 
 const FNV1A64_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV1A64_PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -35,6 +38,8 @@ const MAX_BONES: usize = 1_024;
 const MAX_MORPH_TARGETS: usize = 256;
 const MAX_CLIPS: usize = 256;
 const MAX_CLIP_KEYS: usize = 16_384;
+const MAX_RAGDOLL_CAPSULES: usize = MAX_BONES;
+const MAX_SOCKETS: usize = 1_024;
 const MAX_SCENE_INSTANCES: usize = 1_000_000;
 
 const MIN_ASSET_BYTES: usize = 21;
@@ -49,6 +54,8 @@ const MIN_CLIP_BYTES: usize = 8;
 const MIN_CLIP_KEY_BYTES: usize = 12;
 const MIN_FRAME_BYTES: usize = 48;
 const MIN_MORPH_WEIGHT_BYTES: usize = 8;
+const MIN_RAGDOLL_CAPSULE_BYTES: usize = 62;
+const MIN_SOCKET_BYTES: usize = 40;
 const MIN_SCENE_INSTANCE_BYTES: usize = 116;
 const MIN_DIR_ENTRY_BYTES: usize = 20;
 
@@ -134,12 +141,95 @@ pub struct PackMorphTarget {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PackRagdollCapsule {
+    pub bone_index: u32,
+    pub bone_name: String,
+    pub parent_bone: Option<u32>,
+    pub start: [f32; 3],
+    pub end: [f32; 3],
+    pub radius: f32,
+    pub mass_kg: f32,
+    pub swing_x_rad: f32,
+    pub swing_y_rad: f32,
+    pub twist_min_rad: f32,
+    pub twist_max_rad: f32,
+    pub damping: f32,
+    pub has_joint_limit: bool,
+}
+
+impl PackRagdollCapsule {
+    pub fn from_bone_capsule(c: &crate::character_skin::BoneCapsule) -> Self {
+        let (swing_x_rad, swing_y_rad, twist_min_rad, twist_max_rad, damping, has_joint_limit) =
+            match &c.joint_limit {
+                Some(lim) => (
+                    lim.swing_x_rad,
+                    lim.swing_y_rad,
+                    lim.twist_min_rad,
+                    lim.twist_max_rad,
+                    lim.damping,
+                    true,
+                ),
+                None => (0.0, 0.0, 0.0, 0.0, 0.0, false),
+            };
+        Self {
+            bone_index: c.bone_index as u32,
+            bone_name: c.bone_name.clone(),
+            parent_bone: c.parent_bone.map(|p| p as u32),
+            start: c.start,
+            end: c.end,
+            radius: c.radius,
+            mass_kg: c.mass_kg,
+            swing_x_rad,
+            swing_y_rad,
+            twist_min_rad,
+            twist_max_rad,
+            damping,
+            has_joint_limit,
+        }
+    }
+
+    pub fn to_bone_capsule(&self) -> crate::character_skin::BoneCapsule {
+        crate::character_skin::BoneCapsule {
+            bone_index: self.bone_index as usize,
+            bone_name: self.bone_name.clone(),
+            parent_bone: self.parent_bone.map(|p| p as usize),
+            start: self.start,
+            end: self.end,
+            radius: self.radius,
+            mass_kg: self.mass_kg,
+            joint_limit: self
+                .has_joint_limit
+                .then_some(crate::character_skin::JointLimit {
+                    swing_x_rad: self.swing_x_rad,
+                    swing_y_rad: self.swing_y_rad,
+                    twist_min_rad: self.twist_min_rad,
+                    twist_max_rad: self.twist_max_rad,
+                    damping: self.damping,
+                }),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PackSocket {
+    pub name: String,
+    pub bone_index: u32,
+    pub bone_name: String,
+    pub local_translation: [f32; 3],
+    pub local_rotation_quat: [f32; 4],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PackSkin {
     pub bones: Vec<PackBone>,
     pub joints: Vec<[u16; 4]>,
     pub weights: Vec<[f32; 4]>,
     pub morph_targets: Vec<PackMorphTarget>,
     pub clips: Vec<crate::character_skin::Clip>,
+    #[serde(default)]
+    pub ragdoll_capsules: Vec<PackRagdollCapsule>,
+    #[serde(default)]
+    pub sockets: Vec<PackSocket>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -442,7 +532,7 @@ fn write_clip(out: &mut Vec<u8>, clip: &Clip) -> Result<(), ModelError> {
     Ok(())
 }
 
-fn write_skin(out: &mut Vec<u8>, skin: &PackSkin) -> Result<(), ModelError> {
+fn write_skin(out: &mut Vec<u8>, skin: &PackSkin, extended_skin: bool) -> Result<(), ModelError> {
     write_len(out, skin.bones.len(), MAX_BONES, "skin bones")?;
     for bone in &skin.bones {
         write_u32(out, bone.index);
@@ -497,10 +587,47 @@ fn write_skin(out: &mut Vec<u8>, skin: &PackSkin) -> Result<(), ModelError> {
     for clip in &skin.clips {
         write_clip(out, clip)?;
     }
+
+    if extended_skin {
+        write_len(
+            out,
+            skin.ragdoll_capsules.len(),
+            MAX_RAGDOLL_CAPSULES,
+            "skin ragdoll_capsules",
+        )?;
+        for cap in &skin.ragdoll_capsules {
+            write_u32(out, cap.bone_index);
+            write_str(out, &cap.bone_name, "ragdoll capsule bone_name")?;
+            write_opt_u32(out, cap.parent_bone);
+            write_f32_array(out, &cap.start);
+            write_f32_array(out, &cap.end);
+            write_f32(out, cap.radius);
+            write_f32(out, cap.mass_kg);
+            write_f32(out, cap.swing_x_rad);
+            write_f32(out, cap.swing_y_rad);
+            write_f32(out, cap.twist_min_rad);
+            write_f32(out, cap.twist_max_rad);
+            write_f32(out, cap.damping);
+            write_u8(out, u8::from(cap.has_joint_limit));
+        }
+
+        write_len(out, skin.sockets.len(), MAX_SOCKETS, "skin sockets")?;
+        for socket in &skin.sockets {
+            write_str(out, &socket.name, "socket name")?;
+            write_u32(out, socket.bone_index);
+            write_str(out, &socket.bone_name, "socket bone_name")?;
+            write_f32_array(out, &socket.local_translation);
+            write_f32_array(out, &socket.local_rotation_quat);
+        }
+    }
     Ok(())
 }
 
-fn write_asset(out: &mut Vec<u8>, asset: &PackAsset) -> Result<(), ModelError> {
+fn write_asset(
+    out: &mut Vec<u8>,
+    asset: &PackAsset,
+    extended_skin: bool,
+) -> Result<(), ModelError> {
     write_str(out, &asset.name, "asset name")?;
 
     write_len(out, asset.materials.len(), MAX_MATERIALS, "asset materials")?;
@@ -534,7 +661,7 @@ fn write_asset(out: &mut Vec<u8>, asset: &PackAsset) -> Result<(), ModelError> {
         None => write_u8(out, 0),
         Some(skin) => {
             write_u8(out, 1);
-            write_skin(out, skin)?;
+            write_skin(out, skin, extended_skin)?;
         }
     }
     Ok(())
@@ -894,7 +1021,7 @@ impl<'a> Reader<'a> {
         Ok(Clip { name, keys })
     }
 
-    fn read_skin(&mut self) -> Result<PackSkin, ModelError> {
+    fn read_skin(&mut self, extended_skin: bool) -> Result<PackSkin, ModelError> {
         let bone_count = self.read_count(MAX_BONES, MIN_BONE_BYTES, "skin bones")?;
         let mut bones = Vec::with_capacity(bone_count);
         for _ in 0..bone_count {
@@ -950,16 +1077,77 @@ impl<'a> Reader<'a> {
             clips.push(self.read_clip()?);
         }
 
+        let (ragdoll_capsules, sockets) = if extended_skin {
+            let cap_count = self.read_count(
+                MAX_RAGDOLL_CAPSULES,
+                MIN_RAGDOLL_CAPSULE_BYTES,
+                "skin ragdoll_capsules",
+            )?;
+            let mut ragdoll_capsules = Vec::with_capacity(cap_count);
+            for _ in 0..cap_count {
+                let bone_index = self.read_u32()?;
+                let bone_name = self.read_str("ragdoll capsule bone_name")?;
+                let parent_bone = self.read_opt_u32("ragdoll capsule parent_bone")?;
+                let start = self.read_f32_array::<3>()?;
+                let end = self.read_f32_array::<3>()?;
+                let radius = self.read_f32()?;
+                let mass_kg = self.read_f32()?;
+                let swing_x_rad = self.read_f32()?;
+                let swing_y_rad = self.read_f32()?;
+                let twist_min_rad = self.read_f32()?;
+                let twist_max_rad = self.read_f32()?;
+                let damping = self.read_f32()?;
+                let has_joint_limit = self.read_bool("ragdoll capsule has_joint_limit")?;
+                ragdoll_capsules.push(PackRagdollCapsule {
+                    bone_index,
+                    bone_name,
+                    parent_bone,
+                    start,
+                    end,
+                    radius,
+                    mass_kg,
+                    swing_x_rad,
+                    swing_y_rad,
+                    twist_min_rad,
+                    twist_max_rad,
+                    damping,
+                    has_joint_limit,
+                });
+            }
+
+            let socket_count = self.read_count(MAX_SOCKETS, MIN_SOCKET_BYTES, "skin sockets")?;
+            let mut sockets = Vec::with_capacity(socket_count);
+            for _ in 0..socket_count {
+                let name = self.read_str("socket name")?;
+                let bone_index = self.read_u32()?;
+                let bone_name = self.read_str("socket bone_name")?;
+                let local_translation = self.read_f32_array::<3>()?;
+                let local_rotation_quat = self.read_f32_array::<4>()?;
+                sockets.push(PackSocket {
+                    name,
+                    bone_index,
+                    bone_name,
+                    local_translation,
+                    local_rotation_quat,
+                });
+            }
+            (ragdoll_capsules, sockets)
+        } else {
+            (Vec::new(), Vec::new())
+        };
+
         Ok(PackSkin {
             bones,
             joints,
             weights,
             morph_targets,
             clips,
+            ragdoll_capsules,
+            sockets,
         })
     }
 
-    fn read_asset(&mut self) -> Result<PackAsset, ModelError> {
+    fn read_asset(&mut self, extended_skin: bool) -> Result<PackAsset, ModelError> {
         let name = self.read_str("asset name")?;
 
         let mat_count = self.read_count(MAX_MATERIALS, MIN_MATERIAL_BYTES, "asset materials")?;
@@ -990,7 +1178,7 @@ impl<'a> Reader<'a> {
         }
 
         let skin = if self.read_bool("asset has_skin")? {
-            Some(self.read_skin()?)
+            Some(self.read_skin(extended_skin)?)
         } else {
             None
         };
@@ -1268,7 +1456,7 @@ fn estimate_clip_bytes(clip: &Clip) -> usize {
     size
 }
 
-fn estimate_skin_bytes(skin: &PackSkin) -> usize {
+fn estimate_skin_bytes(skin: &PackSkin, extended_skin: bool) -> usize {
     let mut size = 4usize;
     for bone in &skin.bones {
         size = size.saturating_add(120usize.saturating_add(bone.name.len()));
@@ -1286,10 +1474,25 @@ fn estimate_skin_bytes(skin: &PackSkin) -> usize {
     for clip in &skin.clips {
         size = size.saturating_add(estimate_clip_bytes(clip));
     }
+    if extended_skin {
+        size = size.saturating_add(4);
+        for cap in &skin.ragdoll_capsules {
+            size = size.saturating_add(61usize.saturating_add(cap.bone_name.len()));
+            size = size.saturating_add(if cap.parent_bone.is_some() { 5 } else { 1 });
+        }
+        size = size.saturating_add(4);
+        for socket in &skin.sockets {
+            size = size.saturating_add(
+                40usize
+                    .saturating_add(socket.name.len())
+                    .saturating_add(socket.bone_name.len()),
+            );
+        }
+    }
     size
 }
 
-fn estimate_asset_encoded_bytes(asset: &PackAsset) -> usize {
+fn estimate_asset_encoded_bytes(asset: &PackAsset, extended_skin: bool) -> usize {
     let mut size = 4usize.saturating_add(asset.name.len());
     size = size.saturating_add(4);
     for mat in &asset.materials {
@@ -1313,7 +1516,7 @@ fn estimate_asset_encoded_bytes(asset: &PackAsset) -> usize {
     }
     size = size.saturating_add(1);
     if let Some(skin) = &asset.skin {
-        size = size.saturating_add(estimate_skin_bytes(skin));
+        size = size.saturating_add(estimate_skin_bytes(skin, extended_skin));
     }
     size
 }
@@ -1331,32 +1534,38 @@ fn estimate_scene_encoded_bytes(scene: &PackScene) -> usize {
     size
 }
 
-fn encode_assets_sequential(assets: &[PackAsset]) -> Result<Vec<Vec<u8>>, ModelError> {
+fn encode_assets_sequential(
+    assets: &[PackAsset],
+    extended_skin: bool,
+) -> Result<Vec<Vec<u8>>, ModelError> {
     let mut encoded = Vec::with_capacity(assets.len());
     for asset in assets {
-        let mut entry_buf = Vec::with_capacity(estimate_asset_encoded_bytes(asset));
-        write_asset(&mut entry_buf, asset)?;
+        let mut entry_buf = Vec::with_capacity(estimate_asset_encoded_bytes(asset, extended_skin));
+        write_asset(&mut entry_buf, asset, extended_skin)?;
         encoded.push(entry_buf);
     }
     Ok(encoded)
 }
 
-fn encode_assets_parallel(assets: &[PackAsset]) -> Result<Vec<Vec<u8>>, ModelError> {
+fn encode_assets_parallel(
+    assets: &[PackAsset],
+    extended_skin: bool,
+) -> Result<Vec<Vec<u8>>, ModelError> {
     let workers = std::thread::available_parallelism()
         .map_or(1, usize::from)
         .min(assets.len())
         .min(8);
     if assets.len() < 2 || workers <= 1 {
-        return encode_assets_sequential(assets);
+        return encode_assets_sequential(assets, extended_skin);
     }
     let chunk_size = assets.len().div_ceil(workers);
     let mut chunks = assets.chunks(chunk_size);
     let first_chunk = chunks.next().unwrap_or(&[]);
     let (first_res, rest_results) = std::thread::scope(|scope| {
         let handles: Vec<_> = chunks
-            .map(|chunk| scope.spawn(move || encode_assets_sequential(chunk)))
+            .map(|chunk| scope.spawn(move || encode_assets_sequential(chunk, extended_skin)))
             .collect();
-        let first = encode_assets_sequential(first_chunk);
+        let first = encode_assets_sequential(first_chunk, extended_skin);
         let rest: Vec<_> = handles
             .into_iter()
             .map(|h| h.join().expect("MOLDPAK1 asset encoder worker panicked"))
@@ -1386,10 +1595,19 @@ fn encode_scenes_preallocated(scenes: &[PackScene]) -> Result<(Vec<Vec<u8>>, usi
 }
 
 impl MoldPack {
+    fn has_extended_skin(&self) -> bool {
+        self.assets.iter().any(|a| {
+            a.skin
+                .as_ref()
+                .is_some_and(|s| !s.ragdoll_capsules.is_empty() || !s.sockets.is_empty())
+        })
+    }
+
     fn assemble_indexed_bytes(
         &self,
         asset_count: u32,
         scene_count: u32,
+        extended_skin: bool,
         encoded_assets: Vec<Vec<u8>>,
         encoded_scenes: Vec<Vec<u8>>,
         total_scene_bytes: usize,
@@ -1428,12 +1646,18 @@ impl MoldPack {
             .and_then(|v| v.checked_add(total_scene_bytes))
             .ok_or_else(|| invalid("MOLDPAK1 total buffer size overflow"))?;
 
+        let flags = MOLDPAK_FLAG_INDEXED
+            | if extended_skin {
+                MOLDPAK_FLAG_EXTENDED_SKIN
+            } else {
+                0
+            };
         let mut buf = Vec::with_capacity(total_size);
         // 32-byte header: magic (8), version (4), flags (4), asset_count (4),
         // scene_count (4), content_hash placeholder (8).
         buf.extend_from_slice(MOLDPAK_MAGIC);
         write_u32(&mut buf, MOLDPAK_VERSION);
-        write_u32(&mut buf, MOLDPAK_FLAG_INDEXED);
+        write_u32(&mut buf, flags);
         write_u32(&mut buf, asset_count);
         write_u32(&mut buf, scene_count);
         write_u64(&mut buf, 0);
@@ -1474,6 +1698,7 @@ impl MoldPack {
     fn assemble_unindexed_bytes(
         asset_count: u32,
         scene_count: u32,
+        extended_skin: bool,
         encoded_assets: Vec<Vec<u8>>,
         encoded_scenes: Vec<Vec<u8>>,
         total_scene_bytes: usize,
@@ -1489,10 +1714,15 @@ impl MoldPack {
             .and_then(|v| v.checked_add(total_scene_bytes))
             .ok_or_else(|| invalid("MOLDPAK1 total buffer size overflow"))?;
 
+        let flags = if extended_skin {
+            MOLDPAK_FLAG_EXTENDED_SKIN
+        } else {
+            0
+        };
         let mut buf = Vec::with_capacity(total_size);
         buf.extend_from_slice(MOLDPAK_MAGIC);
         write_u32(&mut buf, MOLDPAK_VERSION);
-        write_u32(&mut buf, 0);
+        write_u32(&mut buf, flags);
         write_u32(&mut buf, asset_count);
         write_u32(&mut buf, scene_count);
         write_u64(&mut buf, 0);
@@ -1516,26 +1746,31 @@ impl MoldPack {
     pub fn to_bytes(&self) -> Result<Vec<u8>, ModelError> {
         let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
         let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
-        let encoded_assets = encode_assets_parallel(&self.assets)?;
+        let extended_skin = self.has_extended_skin();
+        let encoded_assets = encode_assets_parallel(&self.assets, extended_skin)?;
         let (encoded_scenes, total_scene_bytes) = encode_scenes_preallocated(&self.scenes)?;
         self.assemble_indexed_bytes(
             asset_count,
             scene_count,
+            extended_skin,
             encoded_assets,
             encoded_scenes,
             total_scene_bytes,
         )
     }
 
-    /// Encode this pack in legacy unindexed v1 (`flags == 0`) format.
+    /// Encode this pack in legacy unindexed v1 (`flags == 0`, or `MOLDPAK_FLAG_EXTENDED_SKIN`
+    /// when ragdoll capsules or sockets are present) format.
     pub fn to_bytes_unindexed(&self) -> Result<Vec<u8>, ModelError> {
         let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
         let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
-        let encoded_assets = encode_assets_parallel(&self.assets)?;
+        let extended_skin = self.has_extended_skin();
+        let encoded_assets = encode_assets_parallel(&self.assets, extended_skin)?;
         let (encoded_scenes, total_scene_bytes) = encode_scenes_preallocated(&self.scenes)?;
         Self::assemble_unindexed_bytes(
             asset_count,
             scene_count,
+            extended_skin,
             encoded_assets,
             encoded_scenes,
             total_scene_bytes,
@@ -1590,7 +1825,7 @@ impl MoldPack {
     /// Parse ONLY the 32-byte header and directory table without decoding any mesh or PNG data.
     pub fn inspect_index(bytes: &[u8]) -> Result<MoldPackIndex, ModelError> {
         let header = Self::inspect_header(bytes)?;
-        if header.flags & !MOLDPAK_FLAG_INDEXED != 0 {
+        if header.flags & !MOLDPAK_KNOWN_FLAGS != 0 {
             return Err(invalid(format!(
                 "unsupported MOLDPAK1 header flags: {:#x}",
                 header.flags
@@ -1608,6 +1843,7 @@ impl MoldPack {
     /// Decode ONLY the single [`PackAsset`] at `index` using the indexed directory.
     pub fn load_asset_by_index(bytes: &[u8], index: usize) -> Result<PackAsset, ModelError> {
         let idx = Self::inspect_index(bytes)?;
+        let extended_skin = (idx.header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
         let entry = idx.assets.get(index).ok_or_else(|| {
             invalid(format!(
                 "MOLDPAK1 asset index {index} out of bounds (asset_count={})",
@@ -1616,7 +1852,7 @@ impl MoldPack {
         })?;
         let slice = entry_slice(bytes, entry, "asset")?;
         let mut reader = Reader::new(slice, 0);
-        let asset = reader.read_asset()?;
+        let asset = reader.read_asset(extended_skin)?;
         if reader.pos != slice.len() {
             return Err(invalid(format!(
                 "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
@@ -1637,6 +1873,7 @@ impl MoldPack {
     /// Decode ONLY the single [`PackAsset`] matching exact `name` using the indexed directory.
     pub fn load_asset_by_name(bytes: &[u8], name: &str) -> Result<PackAsset, ModelError> {
         let idx = Self::inspect_index(bytes)?;
+        let extended_skin = (idx.header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
         let entry = idx
             .assets
             .iter()
@@ -1644,7 +1881,7 @@ impl MoldPack {
             .ok_or_else(|| invalid(format!("MOLDPAK1 asset '{name}' not found in index")))?;
         let slice = entry_slice(bytes, entry, "asset")?;
         let mut reader = Reader::new(slice, 0);
-        let asset = reader.read_asset()?;
+        let asset = reader.read_asset(extended_skin)?;
         if reader.pos != slice.len() {
             return Err(invalid(format!(
                 "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
@@ -1693,12 +1930,13 @@ impl MoldPack {
     /// Verify checksum and decode a `MOLDPAK1` binary buffer without allocating unbounded buffers.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, ModelError> {
         let header = Self::verify_checksum(bytes)?;
-        if header.flags & !MOLDPAK_FLAG_INDEXED != 0 {
+        if header.flags & !MOLDPAK_KNOWN_FLAGS != 0 {
             return Err(invalid(format!(
                 "unsupported MOLDPAK1 header flags: {:#x}",
                 header.flags
             )));
         }
+        let extended_skin = (header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
 
         let mut reader = Reader::new(bytes, MOLDPAK_HEADER_BYTES);
         let index = if header.flags & MOLDPAK_FLAG_INDEXED != 0 {
@@ -1716,7 +1954,7 @@ impl MoldPack {
         let mut assets = Vec::with_capacity(asset_count);
         for i in 0..asset_count {
             let start_pos = reader.pos as u64;
-            let asset = reader.read_asset()?;
+            let asset = reader.read_asset(extended_skin)?;
             if let Some(idx) = &index {
                 let entry = &idx.assets[i];
                 let expected_end = entry.byte_offset + entry.byte_len;
@@ -2051,6 +2289,8 @@ fn build_pack_mesh_and_skin(
         weights: sb.weights,
         morph_targets: sb.morph_targets,
         clips: sb.clips,
+        ragdoll_capsules: Vec::new(),
+        sockets: Vec::new(),
     });
 
     Ok((
@@ -2622,9 +2862,9 @@ mod tests {
             .unwrap();
             // Verify capacity estimator matches actual encoded byte length exactly.
             let mut check_buf = Vec::new();
-            write_asset(&mut check_buf, &asset).unwrap();
+            write_asset(&mut check_buf, &asset, false).unwrap();
             assert_eq!(
-                estimate_asset_encoded_bytes(&asset),
+                estimate_asset_encoded_bytes(&asset, false),
                 check_buf.len(),
                 "exact capacity estimate mismatch for asset {i}"
             );
@@ -2653,13 +2893,14 @@ mod tests {
 
         let asset_count = check_len(pack.assets.len(), MAX_ASSETS, "assets").unwrap();
         let scene_count = check_len(pack.scenes.len(), MAX_SCENES, "scenes").unwrap();
-        let seq_assets = encode_assets_sequential(&pack.assets).unwrap();
+        let seq_assets = encode_assets_sequential(&pack.assets, false).unwrap();
         let (seq_scenes, seq_scene_bytes) = encode_scenes_preallocated(&pack.scenes).unwrap();
 
         let seq_indexed = pack
             .assemble_indexed_bytes(
                 asset_count,
                 scene_count,
+                false,
                 seq_assets.clone(),
                 seq_scenes.clone(),
                 seq_scene_bytes,
@@ -2675,6 +2916,7 @@ mod tests {
         let seq_unindexed = MoldPack::assemble_unindexed_bytes(
             asset_count,
             scene_count,
+            false,
             seq_assets,
             seq_scenes,
             seq_scene_bytes,
@@ -2690,5 +2932,150 @@ mod tests {
                 .unwrap()
                 .content_hash
         );
+    }
+
+    #[test]
+    fn moldpack_extended_skin_ragdoll_capsules_and_sockets_roundtrip_and_compat() {
+        use crate::character_skin::{RagdollOptions, fit_ragdoll_capsules};
+
+        // Build a 13-bone biped character mesh with skin + clip.
+        let char_mesh = make_box([1.4, 0.6, 1.8], 3);
+        let bones = preset_bones(&char_mesh, RigPreset::Biped, None).unwrap();
+        assert_eq!(bones.len(), 13);
+        let mut def = auto_bind(&char_mesh, 1, bones, &AutoSkinOptions::default())
+            .unwrap()
+            .definition;
+        let walk = procedural_clip(&def, AnimationPreset::WalkCycle, 1.0, 0.8, None).unwrap();
+        def.clips.push(walk);
+
+        // 1. Legacy skinned pack (empty ragdoll_capsules & sockets) keeps flags == MOLDPAK_FLAG_INDEXED (1).
+        let legacy_asset = pack_asset_from_mesh(
+            "biped_legacy",
+            &char_mesh,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            Some(&def),
+        )
+        .unwrap();
+        let legacy_pack = MoldPack {
+            assets: vec![legacy_asset],
+            scenes: vec![],
+        };
+        let legacy_bytes = legacy_pack.to_bytes().unwrap();
+        let legacy_header = MoldPack::inspect_header(&legacy_bytes).unwrap();
+        assert_eq!(legacy_header.flags, MOLDPAK_FLAG_INDEXED);
+        let legacy_decoded = MoldPack::from_bytes(&legacy_bytes).unwrap();
+        assert_eq!(legacy_decoded, legacy_pack);
+        let legacy_skin = legacy_decoded.assets[0].skin.as_ref().unwrap();
+        assert!(legacy_skin.ragdoll_capsules.is_empty());
+        assert!(legacy_skin.sockets.is_empty());
+
+        // 2. Extended skinned pack with 13 ragdoll capsules + 4 sockets sets flags == 3.
+        let ragdoll = fit_ragdoll_capsules(&char_mesh, &def, &RagdollOptions::default()).unwrap();
+        assert_eq!(ragdoll.capsules.len(), 13);
+        let pack_capsules: Vec<PackRagdollCapsule> = ragdoll
+            .capsules
+            .iter()
+            .map(PackRagdollCapsule::from_bone_capsule)
+            .collect();
+        for (orig, packed) in ragdoll.capsules.iter().zip(&pack_capsules) {
+            assert_eq!(&packed.to_bone_capsule(), orig);
+        }
+
+        let pack_sockets = vec![
+            PackSocket {
+                name: "hand_r_weapon".into(),
+                bone_index: 8,
+                bone_name: "forearm_r".into(),
+                local_translation: [0.0, 0.04, -0.22],
+                local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            },
+            PackSocket {
+                name: "hand_l_shield".into(),
+                bone_index: 6,
+                bone_name: "forearm_l".into(),
+                local_translation: [0.0, -0.02, -0.20],
+                local_rotation_quat: [0.0, 0.707_106_77, 0.0, 0.707_106_77],
+            },
+            PackSocket {
+                name: "head_helmet".into(),
+                bone_index: 4,
+                bone_name: "head".into(),
+                local_translation: [0.0, 0.0, 0.14],
+                local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            },
+            PackSocket {
+                name: "chest_cape".into(),
+                bone_index: 2,
+                bone_name: "chest".into(),
+                local_translation: [0.0, -0.15, 0.18],
+                local_rotation_quat: [0.0, 0.0, 1.0, 0.0],
+            },
+        ];
+
+        let mut ext_asset = pack_asset_from_mesh(
+            "biped_hero",
+            &char_mesh,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            Some(&def),
+        )
+        .unwrap();
+        {
+            let skin = ext_asset.skin.as_mut().unwrap();
+            skin.ragdoll_capsules = pack_capsules.clone();
+            skin.sockets = pack_sockets.clone();
+        }
+        // Capacity estimator must match encoded size exactly in extended_skin mode.
+        let mut check_buf = Vec::new();
+        write_asset(&mut check_buf, &ext_asset, true).unwrap();
+        assert_eq!(
+            estimate_asset_encoded_bytes(&ext_asset, true),
+            check_buf.len()
+        );
+
+        let ext_pack = MoldPack {
+            assets: vec![ext_asset],
+            scenes: vec![],
+        };
+        let ext_bytes = ext_pack.to_bytes().unwrap();
+        let ext_header = MoldPack::inspect_header(&ext_bytes).unwrap();
+        assert_eq!(
+            ext_header.flags,
+            MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN
+        );
+        assert_eq!(ext_header.flags, 3);
+
+        let decoded_full = MoldPack::from_bytes(&ext_bytes).unwrap();
+        assert_eq!(decoded_full, ext_pack);
+        let decoded_skin = decoded_full.assets[0].skin.as_ref().unwrap();
+        assert_eq!(decoded_skin.ragdoll_capsules.len(), 13);
+        assert_eq!(decoded_skin.sockets.len(), 4);
+        assert_eq!(decoded_skin.ragdoll_capsules, pack_capsules);
+        assert_eq!(decoded_skin.sockets, pack_sockets);
+
+        // Lazy O(1) load_asset_by_name and load_asset_by_index must decode extended skin identically.
+        let lazy_named = MoldPack::load_asset_by_name(&ext_bytes, "biped_hero").unwrap();
+        assert_eq!(lazy_named, ext_pack.assets[0]);
+        let lazy_indexed = MoldPack::load_asset_by_index(&ext_bytes, 0).unwrap();
+        assert_eq!(lazy_indexed, ext_pack.assets[0]);
+
+        // Unindexed extended pack sets flags == MOLDPAK_FLAG_EXTENDED_SKIN (2) and roundtrips cleanly.
+        let ext_unindexed = ext_pack.to_bytes_unindexed().unwrap();
+        assert_eq!(
+            MoldPack::inspect_header(&ext_unindexed).unwrap().flags,
+            MOLDPAK_FLAG_EXTENDED_SKIN
+        );
+        assert_eq!(MoldPack::from_bytes(&ext_unindexed).unwrap(), ext_pack);
+
+        // Corrupted checksum in extended payload must be rejected.
+        let mut corrupted = ext_bytes.clone();
+        let last = corrupted.len() - 1;
+        corrupted[last] ^= 0x01;
+        assert!(MoldPack::from_bytes(&corrupted).is_err());
     }
 }

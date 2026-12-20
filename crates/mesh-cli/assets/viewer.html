@@ -60,6 +60,8 @@ button:disabled{opacity:.45;cursor:default}
 .map-lightbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px;font:600 12px/1.2 ui-monospace,SFMono-Regular,monospace;color:#e6edf5}
 .map-lightbox-head button{min-height:28px;padding:4px 10px}
 #bones-toggle[aria-pressed="true"]{border-color:#ffd166;background:rgba(255,209,102,.18);color:#ffe7a8}
+#ragdoll-toggle[aria-pressed="true"]{border-color:#f59e0b;background:rgba(245,158,11,.18);color:#fde68a}
+#sockets-toggle[aria-pressed="true"]{border-color:#22d3ee;background:rgba(34,211,238,.18);color:#cffafe}
 #tex-toggle[aria-pressed="true"]{border-color:#38bdf8;background:rgba(56,189,248,.18);color:#c8eeff}
 .live-pill{position:absolute;top:14px;right:16px;z-index:20;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid #465566;background:rgba(20,24,30,.9);color:#e6edf5;font:600 11px/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em;box-shadow:0 4px 16px rgba(0,0,0,.4);backdrop-filter:blur(6px);pointer-events:none}
 .live-dot{width:8px;height:8px;border-radius:50%;background:#46d984;box-shadow:0 0 0 0 rgba(70,217,132,.65);animation:livePulse 2s ease-out infinite}
@@ -86,11 +88,13 @@ button:disabled{opacity:.45;cursor:default}
 <label class="toggle" title="Toggle topology wireframe (W)"><input type="checkbox" id="wire"> Topology</label>
 <label class="toggle is-disabled" title="Toggle collider wireframe (C)"><input type="checkbox" id="colliders-toggle" disabled> Colliders</label>
 <button type="button" id="bones-toggle" aria-pressed="false" title="Toggle skeleton overlay (B)" disabled>Bones</button>
+<button type="button" id="ragdoll-toggle" aria-pressed="false" title="Toggle ragdoll capsules (R)" disabled>Ragdoll</button>
+<button type="button" id="sockets-toggle" aria-pressed="false" title="Toggle attachment sockets (K)" disabled>Sockets</button>
 <button type="button" id="tex-toggle" aria-pressed="false" title="Toggle PBR albedo texture (T)" disabled>Tex</button>
 <div class="control-group"><label class="control-label" for="channel-select">Channel</label><select id="channel-select" aria-label="PBR channel inspector"><option value="lit">Lit PBR</option><option value="albedo">Albedo</option><option value="roughness">Roughness</option><option value="metallic">Metallic</option><option value="normal">Normal</option><option value="ao">AO</option><option value="vcolor">Vertex Color</option><option value="uv_checker">UV Checker</option></select></div>
 <div class="control-group"><label class="control-label" for="lighting-preset">Lighting</label><select id="lighting-preset" aria-label="Studio IBL lighting preset"><option value="studio">Studio</option><option value="outdoor">Outdoor Sun</option><option value="dusk">Dusk Rim</option></select></div>
 </div>
-<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, B bones, T tex, X/Y/Z section</div></div>
+<div class="stage"><canvas id="viewport" tabindex="0" aria-label="Interactive 3D mesh; drag to orbit, scroll to zoom, click to select a face" aria-describedby="viewport-hint"></canvas><div class="hint" id="viewport-hint">Drag to orbit · Shift-drag to pan · Scroll to zoom · Click to inspect · Keys: 1-4 views, F fit, W wire, C colliders, B bones, R ragdoll, K sockets, T tex, X/Y/Z section</div></div>
 </section>
 <aside aria-label="Mesh inspector">
 <div class="panel-section"><h2>Snapshot</h2><dl id="stats"></dl></div>
@@ -269,6 +273,7 @@ uniform int channelMode;
 uniform bool uvMode;
 uniform bool normalMode;
 uniform bool lines;
+uniform float uLineAlpha;
 uniform bool clipEnabled;
 uniform vec3 clipNormal;
 uniform float clipOffset;
@@ -307,7 +312,7 @@ vec3 displayColor(vec3 c) {
 }
 void main() {
     if (clipEnabled && dot(vPosition, clipNormal) > clipOffset) discard;
-    if (lines) { outColor = vec4(vBaseColor, 1.0); return; }
+    if (lines) { outColor = vec4(vBaseColor, uLineAlpha); return; }
     vec3 n = normalize(vNormal);
     // Authored world normals: +X red, +Y green, +Z blue; never face-flipped.
     if (normalMode) { outColor = vec4(n * 0.5 + 0.5, 1.0); return; }
@@ -416,7 +421,7 @@ if (!gl.getProgramParameter(program, gl.LINK_STATUS)) fail(gl.getProgramInfoLog(
 gl.useProgram(program);
 gl.vertexAttrib4f(8, 1, 1, 1, 1);
 const uniforms = Object.fromEntries([
-    'mvp', 'lines', 'normalMode', 'eye', 'cameraUp',
+    'mvp', 'lines', 'uLineAlpha', 'normalMode', 'eye', 'cameraUp',
     'uKeyDir', 'uFillDir', 'uRimDir', 'uKeyColor', 'uFillColor', 'uRimColor',
     'uSkyColor', 'uGroundColor',
     'shadowMatrix', 'shadowDepth', 'shadowEnabled', 'baseTexture', 'mrTexture',
@@ -449,15 +454,21 @@ const lodWireVAO = gl.createVertexArray();
 const colliderVAO = gl.createVertexArray();
 const skeletonLineVAO = gl.createVertexArray();
 const skeletonJointVAO = gl.createVertexArray();
+const ragdollVAO = gl.createVertexArray();
+const socketsLineVAO = gl.createVertexArray();
+const socketsPointVAO = gl.createVertexArray();
 
 let triBuffers = [], wireBuffers = [], pointBuffers = [];
 let lodBuffers = [], lodWireBuffers = [], colliderBuffers = [];
+let ragdollBuffers = [], socketsLineBuffers = [], socketsPointBuffers = [];
 let skeletonLinePosBuf = null, skeletonLineColBuf = null, skeletonLineCap = 0;
 let skeletonJointPosBuf = null, skeletonJointColBuf = null, skeletonJointCap = 0;
 let vertexCount = 0, edgeVertexCount = 0, pointCount = 0;
 let lodVertexCount = 0, lodEdgeVertexCount = 0, colliderVertexCount = 0;
 let skeletonLineVertexCount = 0, skeletonJointCount = 0;
+let ragdollVertexCount = 0, socketsLineVertexCount = 0, socketsPointCount = 0;
 let bonesVisible = false, hadBones = false;
+let ragdollVisible = false, socketsVisible = false;
 let animPlaying = false, animClipName = null, animTime = 0, animRafId = null, animLastTimestamp = null;
 const MAX_SKIN_BONES = 64;
 const boneMatsData = new Float32Array(MAX_SKIN_BONES * 16);
@@ -474,7 +485,7 @@ function resetBoneMatsIdentity() {
 }
 resetBoneMatsIdentity();
 let hasSkinData = false, hadSkinData = false;
-let skinDeformEnabled = true, skinDeformActive = false;
+let skinDeformEnabled = true, skinDeformActive = false, poseBoneMatsActive = false;
 let triPosBuf = null, triNormBuf = null, triColorBuf = null, wirePosBuf = null;
 let hasVertexColors = false;
 let basePosTriData = new Float32Array(0), triPosData = new Float32Array(0);
@@ -985,6 +996,7 @@ function draw() {
     gl.uniform3fv(uniforms.uGroundColor, activePreset.groundColor);
     gl.uniform1i(uniforms.normalMode, mode === 'normals' ? 1 : 0);
     gl.uniform1i(uniforms.lines, 0);
+    gl.uniform1f(uniforms.uLineAlpha, 1.0);
     gl.uniform1i(uniforms.clipEnabled, clip.enabled ? 1 : 0);
     gl.uniform3fv(uniforms.clipNormal, clip.normal);
     gl.uniform1f(uniforms.clipOffset, clip.offset);
@@ -1087,6 +1099,7 @@ function draw() {
         gl.disable(gl.DEPTH_TEST);
         gl.uniform1i(uniforms.clipEnabled, 0);
         gl.uniform1i(uniforms.lines, 1);
+        gl.uniform1f(uniforms.uLineAlpha, 1.0);
         if (skeletonLineVertexCount > 0) {
             gl.bindVertexArray(skeletonLineVAO);
             gl.drawArrays(gl.LINES, 0, skeletonLineVertexCount);
@@ -1095,6 +1108,40 @@ function draw() {
             gl.bindVertexArray(skeletonJointVAO);
             gl.drawArrays(gl.POINTS, 0, skeletonJointCount);
         }
+        gl.enable(gl.DEPTH_TEST);
+    }
+
+    if (ragdollVisible && ragdollVertexCount > 0) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1i(uniforms.clipEnabled, 0);
+        gl.uniform1i(uniforms.lines, 1);
+        gl.uniform1f(uniforms.uLineAlpha, 0.72);
+        gl.uniform1i(uniforms.uSkinEnabled, poseBoneMatsActive ? 1 : 0);
+        gl.bindVertexArray(ragdollVAO);
+        gl.drawArrays(gl.LINES, 0, ragdollVertexCount);
+        gl.uniform1i(uniforms.uSkinEnabled, 0);
+        gl.uniform1f(uniforms.uLineAlpha, 1.0);
+        gl.disable(gl.BLEND);
+        gl.enable(gl.DEPTH_TEST);
+    }
+
+    if (socketsVisible && (socketsLineVertexCount > 0 || socketsPointCount > 0)) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.uniform1i(uniforms.clipEnabled, 0);
+        gl.uniform1i(uniforms.lines, 1);
+        gl.uniform1f(uniforms.uLineAlpha, 1.0);
+        gl.uniform1i(uniforms.uSkinEnabled, poseBoneMatsActive ? 1 : 0);
+        if (socketsLineVertexCount > 0) {
+            gl.bindVertexArray(socketsLineVAO);
+            gl.drawArrays(gl.LINES, 0, socketsLineVertexCount);
+        }
+        if (socketsPointCount > 0) {
+            gl.bindVertexArray(socketsPointVAO);
+            gl.drawArrays(gl.POINTS, 0, socketsPointCount);
+        }
+        gl.uniform1i(uniforms.uSkinEnabled, 0);
         gl.enable(gl.DEPTH_TEST);
     }
 
@@ -1329,6 +1376,290 @@ function buildSkeleton(poseOverride = null) {
     gl.bindVertexArray(null);
 }
 
+function clearRagdollBuffers() {
+    for (const b of ragdollBuffers) gl.deleteBuffer(b);
+    ragdollBuffers = [];
+    ragdollVertexCount = 0;
+}
+
+function buildRagdollCapsules() {
+    clearRagdollBuffers();
+    const capsules = Array.isArray(snapshot.skeleton?.ragdoll_capsules)
+        ? snapshot.skeleton.ragdoll_capsules : [];
+    if (!capsules.length) return;
+
+    const amber = [245 / 255, 166 / 255, 35 / 255]; // #f5a623
+    const cyan = [56 / 255, 189 / 255, 248 / 255];  // #38bdf8
+    const normPoint = p => mul(sub(p, origin), 1 / worldRadius);
+    const RING_SEGS = 16;
+    const CAP_SEGS = 8;
+
+    const segPos = [];
+    const segCol = [];
+    const segBone = [];
+    const pushSeg = (a, b, col, boneIdx) => {
+        segPos.push(normPoint(a), normPoint(b));
+        segCol.push(col, col);
+        segBone.push(boneIdx, boneIdx);
+    };
+    const pushRing = (centerPt, uAxis, vAxis, r, col, boneIdx) => {
+        let prev = null;
+        for (let s = 0; s <= RING_SEGS; s++) {
+            const ang = (s / RING_SEGS) * Math.PI * 2;
+            const c = Math.cos(ang) * r, sn = Math.sin(ang) * r;
+            const pt = [
+                centerPt[0] + uAxis[0] * c + vAxis[0] * sn,
+                centerPt[1] + uAxis[1] * c + vAxis[1] * sn,
+                centerPt[2] + uAxis[2] * c + vAxis[2] * sn,
+            ];
+            if (prev) pushSeg(prev, pt, col, boneIdx);
+            prev = pt;
+        }
+    };
+    const pushHemiArc = (centerPt, radialAxis, poleAxis, r, col, boneIdx) => {
+        let prev = null;
+        for (let s = 0; s <= CAP_SEGS; s++) {
+            const ang = (s / CAP_SEGS) * Math.PI;
+            const c = Math.cos(ang) * r, sn = Math.sin(ang) * r;
+            const pt = [
+                centerPt[0] + radialAxis[0] * c + poleAxis[0] * sn,
+                centerPt[1] + radialAxis[1] * c + poleAxis[1] * sn,
+                centerPt[2] + radialAxis[2] * c + poleAxis[2] * sn,
+            ];
+            if (prev) pushSeg(prev, pt, col, boneIdx);
+            prev = pt;
+        }
+    };
+
+    for (const cap of capsules) {
+        if (!cap || !Array.isArray(cap.start) || cap.start.length !== 3
+            || !Array.isArray(cap.end) || cap.end.length !== 3) continue;
+        const start = cap.start.map(Number);
+        const end = cap.end.map(Number);
+        const r = Number(cap.radius);
+        if (!start.every(Number.isFinite) || !end.every(Number.isFinite)
+            || !Number.isFinite(r) || r <= 0) continue;
+        const boneIdx = Math.max(0, Math.min(MAX_SKIN_BONES - 1, Math.trunc(Number(cap.bone_index) || 0)));
+        const diff = sub(end, start);
+        const len = Math.hypot(...diff);
+        const axis = len > 1e-6 ? mul(diff, 1 / len) : [0, 0, 1];
+        const ref = Math.abs(axis[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+        const u = unit(cross(axis, ref));
+        const v = unit(cross(axis, u));
+        const mid = mul(add(start, end), 0.5);
+
+        if (len > 1e-6) {
+            // 3 meridian rings (start, mid, end)
+            pushRing(start, u, v, r, amber, boneIdx);
+            pushRing(mid, u, v, r, amber, boneIdx);
+            pushRing(end, u, v, r, amber, boneIdx);
+            // 4 longitudinal ribs
+            for (const dir of [u, mul(u, -1), v, mul(v, -1)]) {
+                const pa = add(start, mul(dir, r));
+                const pb = add(end, mul(dir, r));
+                pushSeg(pa, pb, amber, boneIdx);
+            }
+            // 2 hemispherical end-caps (2 orthogonal meridian arcs per cap)
+            const negAxis = mul(axis, -1);
+            pushHemiArc(start, u, negAxis, r, cyan, boneIdx);
+            pushHemiArc(start, v, negAxis, r, cyan, boneIdx);
+            pushHemiArc(end, u, axis, r, cyan, boneIdx);
+            pushHemiArc(end, v, axis, r, cyan, boneIdx);
+        } else {
+            // Degenerate zero-length capsule renders as 3 orthogonal rings
+            pushRing(start, u, v, r, amber, boneIdx);
+            pushRing(start, u, axis, r, cyan, boneIdx);
+            pushRing(start, v, axis, r, cyan, boneIdx);
+        }
+    }
+
+    ragdollVertexCount = segPos.length;
+    if (!ragdollVertexCount) return;
+    const posArr = new Float32Array(ragdollVertexCount * 3);
+    const colArr = new Float32Array(ragdollVertexCount * 3);
+    const jntArr = new Float32Array(ragdollVertexCount * 4);
+    const wgtArr = new Float32Array(ragdollVertexCount * 4);
+    for (let i = 0; i < ragdollVertexCount; i++) {
+        posArr.set(segPos[i], i * 3);
+        colArr.set(segCol[i], i * 3);
+        jntArr[i * 4] = segBone[i];
+        wgtArr[i * 4] = 1;
+    }
+    gl.bindVertexArray(ragdollVAO);
+    ragdollBuffers.push(buffer(posArr, 'position', 3));
+    ragdollBuffers.push(buffer(colArr, 'color', 3));
+    ragdollBuffers.push(buffer(jntArr, 'aJoints', 4));
+    ragdollBuffers.push(buffer(wgtArr, 'aWeights', 4));
+    gl.bindVertexArray(null);
+}
+
+function mat4FromTranslationQuat(t, q) {
+    const tx = Number(t?.[0]) || 0, ty = Number(t?.[1]) || 0, tz = Number(t?.[2]) || 0;
+    let qx = Number(q?.[0]) || 0, qy = Number(q?.[1]) || 0, qz = Number(q?.[2]) || 0;
+    let qw = Number.isFinite(Number(q?.[3])) ? Number(q[3]) : 1;
+    const len = Math.hypot(qx, qy, qz, qw);
+    if (len > 1e-12 && Number.isFinite(len)) {
+        qx /= len; qy /= len; qz /= len; qw /= len;
+    } else {
+        qx = 0; qy = 0; qz = 0; qw = 1;
+    }
+    const r00 = 1 - 2 * (qy * qy + qz * qz);
+    const r01 = 2 * (qx * qy - qz * qw);
+    const r02 = 2 * (qx * qz + qy * qw);
+    const r10 = 2 * (qx * qy + qz * qw);
+    const r11 = 1 - 2 * (qx * qx + qz * qz);
+    const r12 = 2 * (qy * qz - qx * qw);
+    const r20 = 2 * (qx * qz - qy * qw);
+    const r21 = 2 * (qy * qz + qx * qw);
+    const r22 = 1 - 2 * (qx * qx + qy * qy);
+    return new Float32Array([
+        r00, r10, r20, 0,
+        r01, r11, r21, 0,
+        r02, r12, r22, 0,
+        tx,  ty,  tz,  1,
+    ]);
+}
+
+function mulMat4(a, b) {
+    const out = new Float32Array(16);
+    for (let col = 0; col < 4; col++) {
+        const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
+        for (let row = 0; row < 4; row++) {
+            out[col * 4 + row] = a[row] * b0 + a[4 + row] * b1 + a[8 + row] * b2 + a[12 + row] * b3;
+        }
+    }
+    return out;
+}
+
+function transformPointMat4(m, p) {
+    return [
+        m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+        m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+        m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+    ];
+}
+
+function clearSocketBuffers() {
+    for (const b of socketsLineBuffers) gl.deleteBuffer(b);
+    for (const b of socketsPointBuffers) gl.deleteBuffer(b);
+    socketsLineBuffers = [];
+    socketsPointBuffers = [];
+    socketsLineVertexCount = 0;
+    socketsPointCount = 0;
+}
+
+function buildSockets() {
+    clearSocketBuffers();
+    const sockets = Array.isArray(snapshot.skeleton?.sockets)
+        ? snapshot.skeleton.sockets : [];
+    if (!sockets.length) return;
+
+    const bones = Array.isArray(snapshot.skeleton?.bones) ? snapshot.skeleton.bones : [];
+    const boneWorldByIndex = new Map();
+    const identityMat4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    for (let i = 0; i < bones.length; i++) {
+        const b = bones[i];
+        const idx = b?.index != null ? Number(b.index) : i;
+        if (Array.isArray(b?.rest_world_matrix) && b.rest_world_matrix.length === 16
+            && b.rest_world_matrix.every(Number.isFinite)) {
+            boneWorldByIndex.set(idx, new Float32Array(b.rest_world_matrix));
+        } else if (Array.isArray(b?.head) && b.head.length === 3 && b.head.every(Number.isFinite)) {
+            boneWorldByIndex.set(idx, new Float32Array([
+                1, 0, 0, 0,
+                0, 1, 0, 0,
+                0, 0, 1, 0,
+                b.head[0], b.head[1], b.head[2], 1,
+            ]));
+        }
+    }
+
+    const normPoint = p => mul(sub(p, origin), 1 / worldRadius);
+    const axisLen = Math.max(worldRadius * 0.08, 1e-4);
+    const negLen = axisLen * 0.25;
+    const red = [1.0, 0.24, 0.24];
+    const green = [0.22, 0.94, 0.42];
+    const blue = [0.28, 0.62, 1.0];
+    const darkRed = [0.55, 0.14, 0.14];
+    const darkGreen = [0.14, 0.48, 0.24];
+    const darkBlue = [0.16, 0.34, 0.56];
+    const anchorColor = [0.95, 0.98, 1.0];
+
+    const linePos = [];
+    const lineCol = [];
+    const lineBone = [];
+    const ptPos = [];
+    const ptCol = [];
+    const ptBone = [];
+
+    for (const sock of sockets) {
+        if (!sock) continue;
+        const rawBoneIdx = Math.trunc(Number(sock.bone_index) || 0);
+        const boneIdx = Math.max(0, Math.min(MAX_SKIN_BONES - 1, rawBoneIdx));
+        const restBoneWorld = boneWorldByIndex.get(rawBoneIdx) || identityMat4;
+        const localMat = mat4FromTranslationQuat(sock.local_translation, sock.local_rotation_quat);
+        const restSocketWorld = mulMat4(restBoneWorld, localMat);
+
+        const oPt = normPoint(transformPointMat4(restSocketWorld, [0, 0, 0]));
+        const xPos = normPoint(transformPointMat4(restSocketWorld, [axisLen, 0, 0]));
+        const yPos = normPoint(transformPointMat4(restSocketWorld, [0, axisLen, 0]));
+        const zPos = normPoint(transformPointMat4(restSocketWorld, [0, 0, axisLen]));
+        const xNeg = normPoint(transformPointMat4(restSocketWorld, [-negLen, 0, 0]));
+        const yNeg = normPoint(transformPointMat4(restSocketWorld, [0, -negLen, 0]));
+        const zNeg = normPoint(transformPointMat4(restSocketWorld, [0, 0, -negLen]));
+
+        linePos.push(oPt, xPos, oPt, yPos, oPt, zPos);
+        lineCol.push(red, red, green, green, blue, blue);
+        lineBone.push(boneIdx, boneIdx, boneIdx, boneIdx, boneIdx, boneIdx);
+
+        linePos.push(oPt, xNeg, oPt, yNeg, oPt, zNeg);
+        lineCol.push(darkRed, darkRed, darkGreen, darkGreen, darkBlue, darkBlue);
+        lineBone.push(boneIdx, boneIdx, boneIdx, boneIdx, boneIdx, boneIdx);
+
+        ptPos.push(oPt);
+        ptCol.push(anchorColor);
+        ptBone.push(boneIdx);
+    }
+
+    socketsLineVertexCount = linePos.length;
+    if (socketsLineVertexCount > 0) {
+        const posArr = new Float32Array(socketsLineVertexCount * 3);
+        const colArr = new Float32Array(socketsLineVertexCount * 3);
+        const jntArr = new Float32Array(socketsLineVertexCount * 4);
+        const wgtArr = new Float32Array(socketsLineVertexCount * 4);
+        for (let i = 0; i < socketsLineVertexCount; i++) {
+            posArr.set(linePos[i], i * 3);
+            colArr.set(lineCol[i], i * 3);
+            jntArr[i * 4] = lineBone[i];
+            wgtArr[i * 4] = 1;
+        }
+        gl.bindVertexArray(socketsLineVAO);
+        socketsLineBuffers.push(buffer(posArr, 'position', 3));
+        socketsLineBuffers.push(buffer(colArr, 'color', 3));
+        socketsLineBuffers.push(buffer(jntArr, 'aJoints', 4));
+        socketsLineBuffers.push(buffer(wgtArr, 'aWeights', 4));
+    }
+
+    socketsPointCount = ptPos.length;
+    if (socketsPointCount > 0) {
+        const posArr = new Float32Array(socketsPointCount * 3);
+        const colArr = new Float32Array(socketsPointCount * 3);
+        const jntArr = new Float32Array(socketsPointCount * 4);
+        const wgtArr = new Float32Array(socketsPointCount * 4);
+        for (let i = 0; i < socketsPointCount; i++) {
+            posArr.set(ptPos[i], i * 3);
+            colArr.set(ptCol[i], i * 3);
+            jntArr[i * 4] = ptBone[i];
+            wgtArr[i * 4] = 1;
+        }
+        gl.bindVertexArray(socketsPointVAO);
+        socketsPointBuffers.push(buffer(posArr, 'position', 3));
+        socketsPointBuffers.push(buffer(colArr, 'color', 3));
+        socketsPointBuffers.push(buffer(jntArr, 'aJoints', 4));
+        socketsPointBuffers.push(buffer(wgtArr, 'aWeights', 4));
+    }
+    gl.bindVertexArray(null);
+}
+
 function getClipTracks() {
     return Array.isArray(snapshot.skeleton?.clip_tracks) ? snapshot.skeleton.clip_tracks : [];
 }
@@ -1391,9 +1722,10 @@ function lerpNumberArray(aList, bList, alpha) {
     return out;
 }
 
-function uploadSkinMatrices(worldMatrices) {
+function uploadSkinMatrices(worldMatrices, enableMeshSkin = true) {
     resetBoneMatsIdentity();
     if (!Array.isArray(worldMatrices) || !worldMatrices.length) {
+        poseBoneMatsActive = false;
         skinDeformActive = false;
         return;
     }
@@ -1410,7 +1742,8 @@ function uploadSkinMatrices(worldMatrices) {
         boneMatsData[o + 14] = (m[2] * ox + m[6] * oy + m[10] * oz + m[14] - oz) * invR;
         boneMatsData[o + 15] = 1;
     }
-    skinDeformActive = true;
+    poseBoneMatsActive = true;
+    skinDeformActive = Boolean(enableMeshSkin);
 }
 
 function trackHasAnimatedMorphs(track) {
@@ -1627,6 +1960,7 @@ function updateSkeletonPose() {
     if (isBindPose) {
         buildSkeleton(null);
         resetBoneMatsIdentity();
+        poseBoneMatsActive = false;
         skinDeformActive = false;
         if (clipDrivenMorphs) {
             morphWeights.set(manualMorphWeights);
@@ -1637,10 +1971,11 @@ function updateSkeletonPose() {
     } else {
         const sampled = sampleClipTrack(track, animTime);
         buildSkeleton(sampled);
-        if (skinDeformEnabled && hasSkinData && sampled?.skinMatrices?.length) {
-            uploadSkinMatrices(sampled.skinMatrices);
+        if (sampled?.skinMatrices?.length) {
+            uploadSkinMatrices(sampled.skinMatrices, skinDeformEnabled && hasSkinData);
         } else {
             resetBoneMatsIdentity();
+            poseBoneMatsActive = false;
             skinDeformActive = false;
         }
         if (morphTargets.length > 0 && Array.isArray(sampled?.morphWeights)
@@ -1793,6 +2128,14 @@ function renderStats() {
     if (skelBones > 0) {
         const clipCount = Array.isArray(snapshot.skeleton?.clips) ? snapshot.skeleton.clips.length : 0;
         entries.push(['Bones', clipCount > 0 ? `${skelBones} (${clipCount} clip${clipCount === 1 ? '' : 's'})` : skelBones]);
+    }
+    const skelRagdoll = Array.isArray(snapshot.skeleton?.ragdoll_capsules) ? snapshot.skeleton.ragdoll_capsules.length : 0;
+    if (skelRagdoll > 0) {
+        entries.push(['Ragdoll', `${skelRagdoll} capsule${skelRagdoll === 1 ? '' : 's'}`]);
+    }
+    const skelSockets = Array.isArray(snapshot.skeleton?.sockets) ? snapshot.skeleton.sockets.length : 0;
+    if (skelSockets > 0) {
+        entries.push(['Sockets', skelSockets]);
     }
     if (morphTargets.length > 0) {
         entries.push(['Morph targets', morphTargets.length]);
@@ -1952,6 +2295,26 @@ function renderSkeletonSidebar() {
     const boneNames = bones.slice(0, 6).map(b => b.name).filter(Boolean).join(', ');
     summary.textContent = `${bones.length} bone${bones.length === 1 ? '' : 's'}${boneNames ? ` · ${boneNames}${bones.length > 6 ? ', …' : ''}` : ''}`;
     info.append(summary);
+
+    const ragdollCapsules = Array.isArray(snapshot.skeleton?.ragdoll_capsules)
+        ? snapshot.skeleton.ragdoll_capsules : [];
+    if (ragdollCapsules.length > 0) {
+        const totalMass = ragdollCapsules.reduce((acc, c) => {
+            const m = Number(c?.mass_kg);
+            return acc + (Number.isFinite(m) && m > 0 ? m : 0);
+        }, 0);
+        const ragdollLine = document.createElement('p');
+        ragdollLine.textContent = `Ragdoll: ${ragdollCapsules.length} capsule${ragdollCapsules.length === 1 ? '' : 's'} (${totalMass.toFixed(1)} kg)`;
+        info.append(ragdollLine);
+    }
+    const sockets = Array.isArray(snapshot.skeleton?.sockets)
+        ? snapshot.skeleton.sockets : [];
+    if (sockets.length > 0) {
+        const socketNames = sockets.slice(0, 4).map(s => s?.name).filter(Boolean).join(', ');
+        const socketsLine = document.createElement('p');
+        socketsLine.textContent = `Sockets: ${sockets.length}${socketNames ? ` (${socketNames}${sockets.length > 4 ? ', …' : ''})` : ''}`;
+        info.append(socketsLine);
+    }
 
     const clipTracks = getClipTracks();
     if (clipTracks.length > 0) {
@@ -2377,6 +2740,30 @@ if (bonesToggle) {
         if (!bonesToggle.disabled) setBonesVisible(!bonesVisible);
     };
 }
+const ragdollToggle = document.getElementById('ragdoll-toggle');
+function setRagdollVisible(visible) {
+    const hasRagdoll = ragdollVertexCount > 0;
+    ragdollVisible = hasRagdoll && Boolean(visible);
+    if (ragdollToggle) ragdollToggle.setAttribute('aria-pressed', String(ragdollVisible));
+    draw();
+}
+if (ragdollToggle) {
+    ragdollToggle.onclick = () => {
+        if (!ragdollToggle.disabled) setRagdollVisible(!ragdollVisible);
+    };
+}
+const socketsToggle = document.getElementById('sockets-toggle');
+function setSocketsVisible(visible) {
+    const hasSockets = socketsLineVertexCount > 0 || socketsPointCount > 0;
+    socketsVisible = hasSockets && Boolean(visible);
+    if (socketsToggle) socketsToggle.setAttribute('aria-pressed', String(socketsVisible));
+    draw();
+}
+if (socketsToggle) {
+    socketsToggle.onclick = () => {
+        if (!socketsToggle.disabled) setSocketsVisible(!socketsVisible);
+    };
+}
 const skinDeformWrap = document.getElementById('skin-deform-wrap');
 const skinDeformEl = document.getElementById('skin-deform');
 function setSkinDeform(enabled) {
@@ -2510,6 +2897,16 @@ document.addEventListener('keydown', event => {
         if (bonesToggle && !bonesToggle.disabled) {
             event.preventDefault();
             setBonesVisible(!bonesVisible);
+        }
+    } else if (key === 'r') {
+        if (ragdollToggle && !ragdollToggle.disabled) {
+            event.preventDefault();
+            setRagdollVisible(!ragdollVisible);
+        }
+    } else if (key === 'k') {
+        if (socketsToggle && !socketsToggle.disabled) {
+            event.preventDefault();
+            setSocketsVisible(!socketsVisible);
         }
     } else if (key === 't') {
         if (texToggle && !texToggle.disabled) {
@@ -2946,6 +3343,24 @@ function loadSnapshot(nextSnapshot, { preserveCamera = true } = {}) {
         bonesToggle.setAttribute('aria-pressed', String(bonesVisible));
         bonesToggle.textContent = hasBones ? `Bones (${boneCount})` : 'Bones';
     }
+    buildRagdollCapsules();
+    const ragdollCount = Array.isArray(snapshot.skeleton?.ragdoll_capsules) ? snapshot.skeleton.ragdoll_capsules.length : 0;
+    const hasRagdoll = ragdollCount > 0 && ragdollVertexCount > 0;
+    ragdollVisible = preserveCamera ? (ragdollVisible && hasRagdoll) : false;
+    if (ragdollToggle) {
+        ragdollToggle.disabled = !hasRagdoll;
+        ragdollToggle.setAttribute('aria-pressed', String(ragdollVisible));
+        ragdollToggle.textContent = hasRagdoll ? `Ragdoll (${ragdollCount})` : 'Ragdoll';
+    }
+    buildSockets();
+    const socketsCount = Array.isArray(snapshot.skeleton?.sockets) ? snapshot.skeleton.sockets.length : 0;
+    const hasSockets = socketsCount > 0 && (socketsLineVertexCount > 0 || socketsPointCount > 0);
+    socketsVisible = preserveCamera ? (socketsVisible && hasSockets) : false;
+    if (socketsToggle) {
+        socketsToggle.disabled = !hasSockets;
+        socketsToggle.setAttribute('aria-pressed', String(socketsVisible));
+        socketsToggle.textContent = hasSockets ? `Sockets (${socketsCount})` : 'Sockets';
+    }
 
     facesById = new Map((snapshot.faces || []).map(face => [face.id, face]));
     selectionTriangles = new Map();
@@ -3053,6 +3468,8 @@ window.meshViewer = {
     setClip,
     highlightRole,
     setBonesVisible,
+    setRagdollVisible,
+    setSocketsVisible,
     setTexEnabled,
     setSoloChannel,
     setChannelMode: setSoloChannel,

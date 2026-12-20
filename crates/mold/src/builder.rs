@@ -25,18 +25,20 @@ use mesh_model::{
     deform::Deformation,
     frond::FrondParams,
     game::{
-        BakeOptions, BakedMaps, CatenaryCableOptions, Edit as GameEdit, FoliageCardOptions,
-        GameOperation, HairOptions, HeightfieldDiagonal, HighToLowBakeOptions, MirrorWeldOptions,
-        MirrorWeldReport, SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry,
-        SmartUvOptions, SmartUvReport, Surface, bake_high_to_low, bake_procedural_maps,
-        build_catenary_cable, build_character_hair, build_foliage_cards,
+        BakeOptions, BakedMaps, CatenaryCableOptions, CharacterBaseOptions, CharacterBaseResult,
+        Edit as GameEdit, FoliageCardOptions, GameOperation, GarmentShellOptions,
+        GarmentShellResult, HairOptions, HeightfieldDiagonal, HighToLowBakeOptions,
+        MirrorWeldOptions, MirrorWeldReport, SculptBrushKind, SculptFalloff, SculptNoiseKind,
+        SculptSymmetry, SdfBlendOptions, SdfBlendResult, SdfNode, SmartUvOptions, SmartUvReport,
+        Surface, bake_high_to_low, bake_procedural_maps, build_catenary_cable,
+        build_character_base, build_character_hair, build_foliage_cards, build_sdf_blend_mesh,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
         export::{
             AlphaMode, EmbeddedTextures, Material, Options as ExportOptions, TextureReference,
         },
-        mirror_weld_mesh,
+        extract_garment_shell, mirror_weld_mesh,
         synth::{
             MaterialSynthOptions, SynthesizedMaterialMaps, apply_synthesized_maps_to_material,
             synthesize_pbr_material,
@@ -520,6 +522,101 @@ impl Model {
         model.material_names.insert(mat_name, 0);
         model.embedded_textures = asset.embedded_textures;
         Ok(model)
+    }
+
+    /// Sculpt a watertight, closed 2-manifold organic mesh from smooth-blended implicit SDF
+    /// primitives (`Sphere`, tapered `Capsule`, `Ellipsoid`, `RoundedBox`, `Torus`) and register
+    /// every node `label` as a named face selection on the resulting [`Model`].
+    pub fn sdf_sculpt_with_result(
+        nodes: &[SdfNode],
+        options: SdfBlendOptions,
+    ) -> Result<(Self, SdfBlendResult)> {
+        let res = build_sdf_blend_mesh(nodes, &options)?;
+        let mut model = Self::new();
+        let mut commands = Vec::with_capacity(1 + res.node_labels.len());
+        commands.push(Command::Operation {
+            operation: Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(res.mesh.clone()),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+            output_prefix: None,
+        });
+        for (lbl, faces) in &res.node_labels {
+            if !faces.is_empty() {
+                commands.push(Command::SetSelection {
+                    name: lbl.clone(),
+                    selection: mesh_document::Selection::faces(faces.clone()),
+                });
+            }
+        }
+        model.commit_commands("sdf_sculpt", commands)?;
+        Ok((model, res))
+    }
+
+    /// Sculpt a watertight organic mesh from smooth-blended implicit SDF primitives.
+    pub fn sdf_sculpt(nodes: &[SdfNode], options: SdfBlendOptions) -> Result<Self> {
+        Ok(Self::sdf_sculpt_with_result(nodes, options)?.0)
+    }
+
+    /// Build a parametric organic character base mesh (`Heroic`, `Stylized`, `Athletic`, `Stout`,
+    /// or `Quadruped` in `APose` or `TPose`), loading it into a fresh [`Model`] with every
+    /// anatomical face role (`$head`, `$torso`, `$pelvis`, `$arm_l`, etc.) registered as a named
+    /// face selection, and returning both the [`Model`] and its full [`CharacterBaseResult`]
+    /// (including `role_faces`, `sockets`, and `symmetry_error`).
+    pub fn character_base(options: CharacterBaseOptions) -> Result<(Self, CharacterBaseResult)> {
+        let res = build_character_base(&options)?;
+        let mut model = Self::new();
+        let mut commands = Vec::with_capacity(1 + res.role_faces.len());
+        commands.push(Command::Operation {
+            operation: Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(res.mesh.clone()),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+            output_prefix: None,
+        });
+        for (role, faces) in &res.role_faces {
+            if !faces.is_empty() {
+                commands.push(Command::SetSelection {
+                    name: role.clone(),
+                    selection: mesh_document::Selection::faces(faces.clone()),
+                });
+            }
+        }
+        model.commit_commands("character_base", commands)?;
+        Ok((model, res))
+    }
+
+    /// Extract a watertight, zero-poke-through double-walled garment shell offset strictly outward
+    /// from `faces` on this body model, returning the new garment [`Model`] and
+    /// [`GarmentShellResult`].
+    pub fn extract_garment_shell_with_result(
+        &self,
+        faces: &[FaceId],
+        options: GarmentShellOptions,
+    ) -> Result<(Self, GarmentShellResult)> {
+        let res = extract_garment_shell(self.mesh(), faces, &options)?;
+        let mut model = Self::new();
+        model.commit_operation(
+            "extract_garment_shell",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(res.mesh.clone()),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+        )?;
+        Ok((model, res))
+    }
+
+    /// Extract a watertight, zero-poke-through double-walled garment shell offset strictly outward
+    /// from `faces` on this body model.
+    pub fn extract_garment_shell(
+        &self,
+        faces: &[FaceId],
+        options: GarmentShellOptions,
+    ) -> Result<Self> {
+        Ok(self.extract_garment_shell_with_result(faces, options)?.0)
     }
 
     /// Mirror this model across a cardinal symmetry plane (`axis == 0.0`), welding vertices on
@@ -2447,8 +2544,8 @@ impl Model {
         Ok(bytes.len())
     }
 
-    /// Export this rigged model (mesh, materials, skeleton skin, inverse bind matrices, and
-    /// animation clips) as a glTF 2.0 binary (`.glb`) buffer.
+    /// Export this rigged model (mesh, materials, embedded textures, skeleton skin, inverse bind
+    /// matrices, and animation clips) as a glTF 2.0 binary (`.glb`) buffer.
     pub fn to_skinned_glb_bytes(&self) -> Result<Vec<u8>> {
         let def = self.skin.as_ref().ok_or_else(|| {
             MoldError::InvalidArgument(
@@ -2460,11 +2557,40 @@ impl Model {
             materials: self.materials.clone(),
             pivot: [0.0; 3],
         };
-        Ok(character_skin::glb(
+        let used_materials: std::collections::BTreeSet<u32> =
+            self.mesh().faces.values().map(|f| f.material).collect();
+        let referenced_uris: std::collections::BTreeSet<&str> = options
+            .materials
+            .iter()
+            .filter(|(id, _)| used_materials.contains(id))
+            .flat_map(|(_, mat)| {
+                [
+                    &mat.base_color_texture,
+                    &mat.metallic_roughness_texture,
+                    &mat.normal_texture,
+                    &mat.occlusion_texture,
+                ]
+            })
+            .flatten()
+            .map(|t| t.uri.as_str())
+            .collect();
+        let filtered_textures: mesh_model::game::export::EmbeddedTextures = self
+            .embedded_textures
+            .iter()
+            .filter(|(uri, _)| referenced_uris.contains(uri.as_str()))
+            .map(|(uri, bytes)| (uri.clone(), bytes.clone()))
+            .collect();
+        let textures = if filtered_textures.len() == referenced_uris.len() {
+            filtered_textures
+        } else {
+            mesh_model::game::export::EmbeddedTextures::new()
+        };
+        Ok(character_skin::glb_with_textures(
             self.mesh(),
             self.revision(),
             def,
             &options,
+            &textures,
         )?)
     }
 

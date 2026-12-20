@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""30-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""31-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), zero-parse streaming indexed MOLDPAK1 binary
-asset/assembly/scene packs & PBR/decal/alpha-cutout/COLOR_0/assembly/scene/character_turnaround
-software ``render_preview``, auto-published primitive cardinal roles (``$top``/``$side``),
+asset/assembly/scene/extended-skin packs (with ragdoll capsules & attachment sockets) &
+PBR/decal/alpha-cutout/COLOR_0/assembly/scene/character_turnaround/expression_sheet/pose_sheet/posed
+software ``render_preview``, parametric organic SDF character bases (``build_character_base``),
+smooth-blended SDF sculpting (``sdf_sculpt``), zero-poke-through garment shell extraction with
+automatic weight transfer (``extract_garment_shell``), auto-published primitive cardinal roles (``$top``/``$side``),
 procedural PBR material texture synthesis (albedo/metallic-roughness/normal/AO + 3D-projected
 decals embedded in GLB), world-building (architecture/modular 1-draw-call level kits/catenary
 cables/foliage/alpha-cutout foliage cards/terrain, seam-matched N x M streaming tiled terrain &
@@ -3485,6 +3488,194 @@ def bench_phase30_character_mirror_weld_hair_transfer_audit_turnaround(
     }
 
 
+def bench_phase31_parametric_character_sdf_garment_sheets_and_skinned_moldpack(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """Workflow #31: SDF smooth-blend sculpt, parametric Heroic A-pose character base + auto_rig, facial morphs + walk_cycle + custom socket + ragdoll, expression_sheet + pose_sheet + posed single-view render_preview, extended streaming MOLDPAK1 export (flags==3), and zero-poke-through garment shell extraction with automatic weight transfer."""
+    # 1. SDF smooth-blend sculpt with labeled mirrored primitives.
+    sdf = sess.call(
+        "rig_and_skin",
+        {
+            "action": "sdf_sculpt",
+            "resolution": 20,
+            "ground_z": True,
+            "nodes": [
+                {
+                    "kind": "ellipsoid",
+                    "center": [0.0, 0.0, 0.5],
+                    "radii": [0.20, 0.16, 0.25],
+                    "blend_radius": 0.05,
+                    "label": "core",
+                },
+                {
+                    "kind": "capsule",
+                    "start": [0.16, 0.0, 0.58],
+                    "end": [0.36, 0.0, 0.42],
+                    "radius_start": 0.07,
+                    "radius_end": 0.05,
+                    "blend_radius": 0.04,
+                    "mirror_x": True,
+                    "label": "wing",
+                },
+            ],
+        },
+    )["data"]
+    assert sdf.get("status") == "ok", f"sdf_sculpt failed: {sdf}"
+    sdf_tris = int(sdf.get("triangle_count", 0))
+    assert sdf_tris > 100, f"expected >100 SDF triangles: {sdf}"
+
+    # 2. Parametric Heroic A-pose character base + auto_rig + walk_cycle + 3 facial morphs.
+    base = sess.call(
+        "rig_and_skin",
+        {
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "resolution": 22,
+            "auto_rig": True,
+        },
+    )["data"]
+    assert base.get("status") == "ok", f"build_character_base failed: {base}"
+    assert int(base.get("bone_count", 0)) == 13, f"expected 13 biped bones: {base}"
+    sym_err = float(base.get("symmetry_error", 1.0))
+    assert sym_err < 1e-3, f"expected tight symmetry: {base}"
+
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.65,
+        },
+    )
+    for mname in ("smile", "snarl", "shock"):
+        sess.call(
+            "rig_and_skin",
+            {
+                "action": "add_morph_target",
+                "morph_name": mname,
+                "morph_preset": mname,
+                "strength": 0.75,
+            },
+        )
+    sock = sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_socket",
+            "socket_name": "weapon_r",
+            "bone_name": "forearm_r",
+            "world_position": [0.46, 0.02, 0.98],
+        },
+    )["data"]
+    assert sock.get("status") == "ok", f"add_socket failed: {sock}"
+
+    rag = sess.call("rig_and_skin", {"action": "fit_ragdoll"})["data"]
+    assert int(rag.get("capsule_count", 0)) == 13, f"fit_ragdoll failed: {rag}"
+
+    # 3. Render expression_sheet, pose_sheet, and posed single-view PNGs.
+    expr_path = sess.work_dir / "phase31_expression_sheet.png"
+    sess.call(
+        "render_preview",
+        {
+            "view": "expression_sheet",
+            "morph_names": ["smile", "snarl", "shock"],
+            "size": 256,
+            "aa": False,
+            "path": str(expr_path),
+        },
+    )
+    expr_png = expr_path.read_bytes()
+    assert len(expr_png) > 64 and expr_png.startswith(PNG_MAGIC), "invalid expression_sheet PNG"
+
+    pose_path = sess.work_dir / "phase31_pose_sheet.png"
+    sess.call(
+        "render_preview",
+        {
+            "view": "pose_sheet",
+            "clip_name": "walk_cycle",
+            "size": 256,
+            "aa": False,
+            "path": str(pose_path),
+        },
+    )
+    pose_png = pose_path.read_bytes()
+    assert len(pose_png) > 64 and pose_png.startswith(PNG_MAGIC), "invalid pose_sheet PNG"
+
+    posed_path = sess.work_dir / "phase31_posed_single.png"
+    posed = sess.call(
+        "render_preview",
+        {
+            "view": "three_quarter",
+            "clip_name": "walk_cycle",
+            "clip_time": 0.3,
+            "morph_weights": {"smile": 1.0},
+            "size": 192,
+            "aa": False,
+            "path": str(posed_path),
+        },
+    )["data"]
+    assert posed.get("posed") is True, f"expected posed=True: {posed}"
+
+    # 4. Export extended streaming skinned MOLDPAK1 (flags == 3: indexed + extended skin).
+    pack_path = sess.work_dir / "phase31_hero.moldpack"
+    pack = sess.call(
+        "rig_and_skin",
+        {
+            "action": "export_skinned_moldpack",
+            "path": str(pack_path),
+            "asset_name": "hero_p31",
+            "include_ragdoll": True,
+            "include_sockets": True,
+            "indexed": True,
+        },
+    )["data"]
+    assert int(pack.get("flags", 0)) == 3, f"expected flags==3: {pack}"
+    assert int(pack.get("ragdoll_capsules", 0)) == 13, f"expected 13 capsules: {pack}"
+    assert int(pack.get("sockets", 0)) >= 7, f"expected >= 7 sockets: {pack}"
+    pack_bytes = pack_path.read_bytes()
+    assert pack_bytes.startswith(b"MOLDPAK1"), "invalid MOLDPAK1 header"
+
+    # 5. Extract zero-poke-through garment shell from $torso + $pelvis with auto weight transfer.
+    tunic_glb = sess.work_dir / "phase31_tunic.glb"
+    garment = sess.call(
+        "rig_and_skin",
+        {
+            "action": "extract_garment_shell",
+            "roles": ["$torso", "$pelvis"],
+            "ease": 0.016,
+            "thickness": 0.008,
+            "hem_flare": 0.012,
+            "auto_transfer_weights": True,
+            "replace": True,
+            "export_glb_path": str(tunic_glb),
+        },
+    )["data"]
+    assert garment.get("weights_transferred") is True, f"garment transfer failed: {garment}"
+    assert int(garment.get("bones", 0)) == 13, f"expected 13 garment bones: {garment}"
+    assert tunic_glb.exists(), "expected exported skinned garment GLB"
+
+    if sess.preview_dir is not None:
+        sess.preview_dir.mkdir(parents=True, exist_ok=True)
+        (sess.preview_dir / "31_expression_sheet.png").write_bytes(expr_png)
+        (sess.preview_dir / "31_pose_sheet.png").write_bytes(pose_png)
+
+    metrics = (
+        f"sdf={sdf_tris}tri base={base['triangle_count']}tri(sym={sym_err:.1e}) "
+        f"garment={garment['triangle_count']}tri/13b pack=flags3({pack['ragdoll_capsules']}cap/{pack['sockets']}sock)"
+    )
+    return metrics, {
+        "sdf_triangles": sdf_tris,
+        "base_triangles": int(base["triangle_count"]),
+        "symmetry_error": sym_err,
+        "garment_triangles": int(garment["triangle_count"]),
+        "moldpack_bytes": len(pack_bytes),
+        "moldpack_flags": int(pack["flags"]),
+        "expression_sheet_bytes": len(expr_png),
+        "pose_sheet_bytes": len(pose_png),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -3533,6 +3724,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     (
         "phase30_character_mirror_weld_hair_transfer_audit_turnaround",
         bench_phase30_character_mirror_weld_hair_transfer_audit_turnaround,
+    ),
+    (
+        "phase31_parametric_character_sdf_garment_sheets_and_skinned_moldpack",
+        bench_phase31_parametric_character_sdf_garment_sheets_and_skinned_moldpack,
     ),
 ]
 
@@ -3626,7 +3821,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 30-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 31-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

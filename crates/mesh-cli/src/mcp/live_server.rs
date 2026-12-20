@@ -2,7 +2,12 @@
 use crate::Result;
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use mesh_document::{EntityRef, Selection};
-use mesh_model::{PolyMesh, VertexId, assembly::Frame, character_skin};
+use mesh_model::{
+    PolyMesh, VertexId,
+    assembly::Frame,
+    character_skin,
+    moldpack::{PackRagdollCapsule, PackSocket},
+};
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -70,6 +75,8 @@ const PACK_BOOT_SCRIPT: &str = r#"<script>
         if (asset.colliders > 0) parts.push(`${asset.colliders} col`);
         if (asset.textures > 0) parts.push(`${asset.textures} tex`);
         if (asset.has_skin) parts.push('skin');
+        if (asset.ragdoll_capsules > 0) parts.push(`${asset.ragdoll_capsules} ragdoll`);
+        if (asset.sockets > 0) parts.push(`${asset.sockets} sock`);
         if (asset.has_colors) parts.push('vcol');
         const label = String(asset.name || `Asset ${asset.index}`);
         return parts.length ? `${label} (${parts.join(' · ')})` : label;
@@ -720,8 +727,75 @@ fn pack_vertex_influences(
     (joints, weights)
 }
 
+pub(crate) fn compute_bone_rest_world_matrices(bones: &[character_skin::Bone]) -> Vec<[f32; 16]> {
+    let mut world_frames: Vec<([[f64; 3]; 3], [f64; 3])> = Vec::with_capacity(bones.len());
+    let mut mats = Vec::with_capacity(bones.len());
+    for bone in bones {
+        let frame = match bone.parent.and_then(|p| world_frames.get(p as usize)) {
+            Some(&(parent_rot, parent_trans)) => {
+                compose_frame_f64(parent_rot, parent_trans, &bone.rest_local)
+            }
+            None => (
+                bone.rest_local.rotation.map(|row| row.map(f64::from)),
+                bone.rest_local.translation.map(f64::from),
+            ),
+        };
+        let (r, t) = frame;
+        mats.push([
+            r[0][0] as f32,
+            r[1][0] as f32,
+            r[2][0] as f32,
+            0.0,
+            r[0][1] as f32,
+            r[1][1] as f32,
+            r[2][1] as f32,
+            0.0,
+            r[0][2] as f32,
+            r[1][2] as f32,
+            r[2][2] as f32,
+            0.0,
+            t[0] as f32,
+            t[1] as f32,
+            t[2] as f32,
+            1.0,
+        ]);
+        world_frames.push(frame);
+    }
+    mats
+}
+
+pub(crate) fn ragdoll_capsule_to_json(cap: &PackRagdollCapsule) -> Value {
+    json!({
+        "bone_index": cap.bone_index,
+        "bone_name": cap.bone_name,
+        "parent_bone": cap.parent_bone,
+        "start": cap.start,
+        "end": cap.end,
+        "radius": cap.radius,
+        "mass_kg": cap.mass_kg,
+        "has_joint_limit": cap.has_joint_limit,
+        "swing_x_rad": cap.swing_x_rad,
+        "swing_y_rad": cap.swing_y_rad,
+        "twist_min_rad": cap.twist_min_rad,
+        "twist_max_rad": cap.twist_max_rad,
+        "damping": cap.damping,
+    })
+}
+
+pub(crate) fn socket_to_json(sock: &PackSocket) -> Value {
+    json!({
+        "name": sock.name,
+        "bone_index": sock.bone_index,
+        "bone_name": sock.bone_name,
+        "local_translation": sock.local_translation,
+        "local_rotation_quat": sock.local_rotation_quat,
+    })
+}
+
 fn build_skeleton(
     character_skin: Option<&character_skin::Definition>,
+    character_ragdoll: Option<&character_skin::RagdollSpec>,
+    character_sockets: &[PackSocket],
     mesh: Option<&PolyMesh>,
     tri_vertex_ids: &[VertexId],
 ) -> Option<Value> {
@@ -740,6 +814,7 @@ fn build_skeleton(
     }
 
     let (rest_heads, rest_tails) = compute_bone_heads_tails(&def.bones, &children, None);
+    let rest_world_mats = compute_bone_rest_world_matrices(&def.bones);
     let bones_json: Vec<Value> = def
         .bones
         .iter()
@@ -751,6 +826,7 @@ fn build_skeleton(
                 "parent": bone.parent,
                 "head": rest_heads[i],
                 "tail": rest_tails[i],
+                "rest_world_matrix": rest_world_mats[i],
             })
         })
         .collect();
@@ -868,6 +944,16 @@ fn build_skeleton(
         })
         .collect();
 
+    let ragdoll_capsules_json: Vec<Value> = character_ragdoll
+        .map(|spec| {
+            spec.capsules
+                .iter()
+                .map(|cap| ragdoll_capsule_to_json(&PackRagdollCapsule::from_bone_capsule(cap)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let sockets_json: Vec<Value> = character_sockets.iter().map(socket_to_json).collect();
+
     Some(json!({
         "bone_count": def.bones.len(),
         "clip_count": def.clips.len(),
@@ -878,6 +964,8 @@ fn build_skeleton(
         "skin_joints": skin_joints,
         "skin_weights": skin_weights,
         "morph_targets": morph_targets_json,
+        "ragdoll_capsules": ragdoll_capsules_json,
+        "sockets": sockets_json,
     }))
 }
 
@@ -977,7 +1065,13 @@ pub(crate) fn build_session_snapshot_json(
     let colliders = build_colliders(session);
     let is_ordinary = session.session_mode() == "ordinary";
     let skeleton = if is_ordinary {
-        build_skeleton(session.character_skin.as_ref(), Some(mesh), &tri_vertex_ids)
+        build_skeleton(
+            session.character_skin.as_ref(),
+            session.character_ragdoll.as_ref(),
+            &session.character_sockets,
+            Some(mesh),
+            &tri_vertex_ids,
+        )
     } else {
         None
     };
@@ -1659,7 +1753,10 @@ mod tests {
             }],
         };
 
-        let skel = build_skeleton(Some(&def), None, &[]).expect("expected skeleton JSON");
+        let skel =
+            build_skeleton(Some(&def), None, &[], None, &[]).expect("expected skeleton JSON");
+        assert_eq!(skel["ragdoll_capsules"], json!([]));
+        assert_eq!(skel["sockets"], json!([]));
         assert_eq!(skel["bone_count"], json!(3));
         assert_eq!(skel["clip_count"], json!(1));
         assert_eq!(skel["morph_target_count"], json!(0));
@@ -1831,8 +1928,8 @@ mod tests {
             }],
         };
 
-        let skel =
-            build_skeleton(Some(&def), Some(&mesh), &tri_vertex_ids).expect("expected skeleton");
+        let skel = build_skeleton(Some(&def), None, &[], Some(&mesh), &tri_vertex_ids)
+            .expect("expected skeleton");
         assert_eq!(skel["morph_target_count"], json!(1));
         assert_eq!(
             skel["skin_joints"],
@@ -1865,6 +1962,121 @@ mod tests {
         assert_eq!(mw.len(), 2);
         assert!((mw[0][0].as_f64().unwrap() - 0.0).abs() < 1e-6);
         assert!((mw[1][0].as_f64().unwrap() - 0.75).abs() < 1e-6);
+    }
+
+    #[test]
+    fn build_skeleton_serializes_ragdoll_capsules_sockets_and_rest_world_matrices() {
+        let def = character_skin::Definition {
+            version: 1,
+            binding: character_skin::Binding {
+                source_revision: 1,
+                vertex_count: 1,
+                topology_fingerprint: "topo".to_owned(),
+                rest_fingerprint: "rest".to_owned(),
+            },
+            bones: vec![
+                character_skin::Bone {
+                    name: "pelvis".to_owned(),
+                    parent: None,
+                    rest_local: Frame {
+                        translation: [0.0, 0.0, 1.0],
+                        ..Frame::default()
+                    },
+                },
+                character_skin::Bone {
+                    name: "head".to_owned(),
+                    parent: Some(0),
+                    rest_local: Frame {
+                        translation: [0.0, 0.0, 0.6],
+                        rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+                    },
+                },
+            ],
+            weights: Vec::new(),
+            morph_targets: Vec::new(),
+            clips: Vec::new(),
+        };
+        let ragdoll = character_skin::RagdollSpec {
+            capsules: vec![
+                character_skin::BoneCapsule {
+                    bone_index: 0,
+                    bone_name: "pelvis".to_owned(),
+                    parent_bone: None,
+                    start: [0.0, 0.0, 0.9],
+                    end: [0.0, 0.0, 1.2],
+                    radius: 0.18,
+                    mass_kg: 12.5,
+                    joint_limit: None,
+                },
+                character_skin::BoneCapsule {
+                    bone_index: 1,
+                    bone_name: "head".to_owned(),
+                    parent_bone: Some(0),
+                    start: [0.0, 0.0, 1.5],
+                    end: [0.0, 0.0, 1.75],
+                    radius: 0.11,
+                    mass_kg: 4.5,
+                    joint_limit: Some(character_skin::JointLimit {
+                        swing_x_rad: 0.7,
+                        swing_y_rad: 0.65,
+                        twist_min_rad: -0.95,
+                        twist_max_rad: 0.95,
+                        damping: 0.35,
+                    }),
+                },
+            ],
+            total_mass_kg: 17.0,
+        };
+        let sockets = vec![PackSocket {
+            name: "head_crown".to_owned(),
+            bone_index: 1,
+            bone_name: "head".to_owned(),
+            local_translation: [0.0, 0.0, 0.18],
+            local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        }];
+
+        let skel = build_skeleton(Some(&def), Some(&ragdoll), &sockets, None, &[])
+            .expect("expected skeleton");
+
+        let bones = skel["bones"].as_array().expect("bones");
+        let head_mat = bones[1]["rest_world_matrix"]
+            .as_array()
+            .expect("head rest_world_matrix");
+        assert_eq!(head_mat.len(), 16);
+        assert!((head_mat[14].as_f64().unwrap() - 1.6).abs() < 1e-5);
+        assert!((head_mat[1].as_f64().unwrap() - 1.0).abs() < 1e-5);
+        assert!((head_mat[4].as_f64().unwrap() + 1.0).abs() < 1e-5);
+
+        let caps = skel["ragdoll_capsules"]
+            .as_array()
+            .expect("ragdoll_capsules");
+        assert_eq!(caps.len(), 2);
+        assert_eq!(caps[0]["bone_index"], json!(0));
+        assert_eq!(caps[0]["bone_name"], json!("pelvis"));
+        assert_eq!(caps[0]["parent_bone"], Value::Null);
+        assert_eq!(caps[0]["has_joint_limit"], json!(false));
+        assert!((caps[0]["radius"].as_f64().unwrap() - 0.18).abs() < 1e-5);
+        assert!((caps[0]["mass_kg"].as_f64().unwrap() - 12.5).abs() < 1e-5);
+
+        assert_eq!(caps[1]["bone_index"], json!(1));
+        assert_eq!(caps[1]["bone_name"], json!("head"));
+        assert_eq!(caps[1]["parent_bone"], json!(0));
+        assert_eq!(caps[1]["has_joint_limit"], json!(true));
+        assert!((caps[1]["swing_x_rad"].as_f64().unwrap() - 0.7).abs() < 1e-5);
+        assert!((caps[1]["swing_y_rad"].as_f64().unwrap() - 0.65).abs() < 1e-5);
+        assert!((caps[1]["twist_min_rad"].as_f64().unwrap() + 0.95).abs() < 1e-5);
+        assert!((caps[1]["twist_max_rad"].as_f64().unwrap() - 0.95).abs() < 1e-5);
+        assert!((caps[1]["damping"].as_f64().unwrap() - 0.35).abs() < 1e-5);
+
+        let socks = skel["sockets"].as_array().expect("sockets");
+        assert_eq!(socks.len(), 1);
+        assert_eq!(socks[0]["name"], json!("head_crown"));
+        assert_eq!(socks[0]["bone_index"], json!(1));
+        assert_eq!(socks[0]["bone_name"], json!("head"));
+        assert_eq!(socks[0]["local_translation"].as_array().unwrap().len(), 3);
+        assert_eq!(socks[0]["local_rotation_quat"].as_array().unwrap().len(), 4);
+        assert!((socks[0]["local_translation"][2].as_f64().unwrap() - 0.18).abs() < 1e-5);
+        assert!((socks[0]["local_rotation_quat"][3].as_f64().unwrap() - 1.0).abs() < 1e-5);
     }
 
     #[test]

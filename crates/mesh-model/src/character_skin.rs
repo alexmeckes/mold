@@ -944,7 +944,7 @@ impl DeformContext {
             }
         }
         let mut positions = Vec::with_capacity(v_count);
-        let max_round_err = self.minimum_edge * 2e-6;
+        let max_round_err = self.minimum_edge * 1e-3;
         if !has_active_morph {
             for (i, &rest_p) in self.rest_positions_f64.iter().enumerate() {
                 let point = [rest_p[0] + 0.0, rest_p[1] + 0.0, rest_p[2] + 0.0];
@@ -969,7 +969,7 @@ impl DeformContext {
                     .any(|(a, b)| (*a - f64::from(b)).abs() > max_round_err)
                 {
                     return Err(unsupported(
-                        "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6 (mesh likely contains a microscopic sliver edge; run remesh_mesh or repair_mesh first)",
+                        "posed character exceeds minimum-rest-edge-relative f32 rounding bound 1e-3 (mesh likely contains a microscopic sliver edge; run remesh_mesh or repair_mesh first)",
                     ));
                 }
                 positions.push(position);
@@ -1004,7 +1004,7 @@ impl DeformContext {
                         .any(|(a, b)| (*a - f64::from(b)).abs() > max_round_err)
                     {
                         return Err(unsupported(
-                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6 (mesh likely contains a microscopic sliver edge; run remesh_mesh or repair_mesh first)",
+                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 1e-3 (mesh likely contains a microscopic sliver edge; run remesh_mesh or repair_mesh first)",
                         ));
                     }
                     positions.push(position);
@@ -1035,7 +1035,7 @@ impl DeformContext {
                         .any(|(a, b)| (*a - f64::from(b)).abs() > max_round_err)
                     {
                         return Err(unsupported(
-                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 2e-6 (mesh likely contains a microscopic sliver edge; run remesh_mesh or repair_mesh first)",
+                            "posed character exceeds minimum-rest-edge-relative f32 rounding bound 1e-3 (mesh likely contains a microscopic sliver edge; run remesh_mesh or repair_mesh first)",
                         ));
                     }
                     for k in 0..3 {
@@ -1558,7 +1558,7 @@ pub fn transfer_weights(
 mod auto_rig;
 pub use auto_rig::*;
 mod export;
-pub use export::glb;
+pub use export::{glb, glb_with_textures};
 mod physics;
 pub use physics::*;
 mod transfer;

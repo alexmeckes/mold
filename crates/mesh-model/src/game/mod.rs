@@ -20,6 +20,15 @@ pub use character_hair::{
     HairAsset, HairGeometryMode, HairOptions, HairStyle, MirrorAxis, MirrorWeldOptions,
     MirrorWeldReport, build_character_hair, mirror_weld_mesh,
 };
+pub mod sdf_blend;
+pub use sdf_blend::{
+    SdfBlendOptions, SdfBlendResult, SdfBoolOp, SdfNode, SdfPrimitiveKind, build_sdf_blend_mesh,
+};
+pub mod character_base;
+pub use character_base::{
+    CharacterArchetype, CharacterBaseOptions, CharacterBaseResult, CharacterPose, CharacterSocket,
+    GarmentShellOptions, GarmentShellResult, build_character_base, extract_garment_shell,
+};
 pub mod world_kit;
 pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
@@ -433,8 +442,8 @@ fn normal(m: &PolyMesh, f: &PolyFace) -> Result<[f64; 3], ModelError> {
     unit(n)
 }
 fn vertices(m: &PolyMesh, fs: &[FaceId]) -> Result<BTreeSet<VertexId>, ModelError> {
-    if fs.is_empty() || fs.len() > 4096 || fs.iter().collect::<BTreeSet<_>>().len() != fs.len() {
-        return Err(invalid("select 1..4096 unique faces"));
+    if fs.is_empty() || fs.len() > 32768 || fs.iter().collect::<BTreeSet<_>>().len() != fs.len() {
+        return Err(invalid("select 1..32768 unique faces"));
     }
     let mut vs = BTreeSet::new();
     for f in fs {
@@ -514,10 +523,10 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
     if !matches!(
         op,
         GameOperation::LoadMesh { .. } | GameOperation::RepairMesh { .. }
-    ) && (source.vertices.len() > 16384 || source.faces.len() > 16384)
+    ) && (source.vertices.len() > 32768 || source.faces.len() > 32768)
     {
         return Err(unsupported(
-            "game operation source budget is 16384 vertices/faces",
+            "game operation source budget is 32768 vertices/faces",
         ));
     }
     let mut m = source.clone();

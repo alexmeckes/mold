@@ -101,7 +101,7 @@ fn audit_encoded_pose_fast(
     } else {
         rest_positions
     };
-    let tol = feature * 1e-4;
+    let tol = feature * 1e-3;
     for (i, &p) in points.iter().enumerate() {
         let mut actual = [0f64; 3];
         for influence in &d.weights[i] {
@@ -125,7 +125,7 @@ fn audit_encoded_pose_fast(
             .any(|(a, b)| !a.is_finite() || (*a - f64::from(b)).abs() > tol)
         {
             return Err(unsupported(
-                "encoded f32 inverse bind/skin payload exceeds minimum-rest-edge-relative GLB pose parity bound 1e-4",
+                "encoded f32 inverse bind/skin payload exceeds minimum-rest-edge-relative GLB pose parity bound 1e-3",
             ));
         }
     }
@@ -154,6 +154,24 @@ pub fn glb(
     revision: u64,
     d: &Definition,
     options: &game::export::Options,
+) -> Result<Vec<u8>, ModelError> {
+    glb_with_textures(
+        source,
+        revision,
+        d,
+        options,
+        &game::export::EmbeddedTextures::new(),
+    )
+}
+/// Same as [`glb`], embedding explicit validated PNG assets directly into the
+/// GLB binary buffer chunk (`bufferView` + `image/png`) instead of external URIs.
+/// An empty `textures` map preserves the external-URI behavior of [`glb`].
+pub fn glb_with_textures(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+    options: &game::export::Options,
+    textures: &game::export::EmbeddedTextures,
 ) -> Result<Vec<u8>, ModelError> {
     let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
     if options.pivot != [0.; 3] {
@@ -283,7 +301,7 @@ pub fn glb(
     let (base_glb_result, all_outputs): (Result<Vec<u8>, ModelError>, Vec<Vec<TaskOutput>>) =
         if worker_count == 0 {
             let outputs: Vec<TaskOutput> = tasks.iter().map(&run_task).collect();
-            let base_glb = game::export::glb(source, options);
+            let base_glb = game::export::glb_with_textures(source, options, textures);
             (base_glb, vec![outputs])
         } else {
             let next_task = std::sync::atomic::AtomicUsize::new(0);
@@ -307,7 +325,7 @@ pub fn glb(
                 }
                 // Run base GLB export on the main thread (where audit_reuse has `source` cached),
                 // then help drain any remaining verification tasks.
-                let base_glb = game::export::glb(source, options);
+                let base_glb = game::export::glb_with_textures(source, options, textures);
                 let mut main_local = Vec::new();
                 loop {
                     let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

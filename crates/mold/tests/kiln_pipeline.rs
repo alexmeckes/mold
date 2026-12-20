@@ -3098,3 +3098,167 @@ fn phase30_character_mirror_weld_hair_weight_transfer_facial_morphs_and_audit() 
 
     Ok(())
 }
+
+#[test]
+fn phase31_parametric_base_sdf_garment_shell_posed_preview_and_extended_moldpack()
+-> mold::Result<()> {
+    use std::collections::BTreeMap;
+
+    // 1. SDF smooth-blend organic sculpt with labeled primitives.
+    let sdf_nodes = vec![
+        SdfNode {
+            kind: SdfPrimitiveKind::Ellipsoid {
+                center: [0.0, 0.0, 0.50],
+                radii: [0.22, 0.18, 0.28],
+                rotation_deg: [0.0, 0.0, 0.0],
+            },
+            op: SdfBoolOp::SmoothUnion,
+            blend_radius: 0.06,
+            mirror_x: false,
+            label: Some("body".into()),
+        },
+        SdfNode {
+            kind: SdfPrimitiveKind::Capsule {
+                start: [0.18, 0.0, 0.62],
+                end: [0.42, 0.0, 0.42],
+                radius_start: 0.08,
+                radius_end: 0.06,
+            },
+            op: SdfBoolOp::SmoothUnion,
+            blend_radius: 0.05,
+            mirror_x: true,
+            label: Some("arms".into()),
+        },
+    ];
+    let (sdf_model, sdf_res) = Model::sdf_sculpt_with_result(
+        &sdf_nodes,
+        SdfBlendOptions {
+            resolution: 20,
+            ground_z: true,
+            ..SdfBlendOptions::default()
+        },
+    )?;
+    assert!(sdf_res.vertex_count > 100);
+    assert!(sdf_res.triangle_count > 100);
+    assert!(sdf_res.node_labels.contains_key("body"));
+    assert!(sdf_res.node_labels.contains_key("arms"));
+    assert!(mesh_model::validate(sdf_model.mesh()).is_ok());
+    let (sdf_lo, _) = sdf_model.bounds().expect("sdf bounds");
+    assert!(sdf_lo[2].abs() < 1e-4, "expected grounded sdf mesh");
+
+    // 2. Parametric Heroic A-pose character base with semantic face roles & sockets.
+    let (mut hero, base_res) = Model::character_base(CharacterBaseOptions {
+        archetype: CharacterArchetype::Heroic,
+        pose: CharacterPose::APose,
+        ..CharacterBaseOptions::default()
+    })?;
+    assert!(base_res.symmetry_error < 1e-3);
+    assert!((base_res.height - 1.75).abs() < 1e-3);
+    assert!(!base_res.role_faces["torso"].is_empty());
+    assert!(!base_res.role_faces["pelvis"].is_empty());
+    assert!(!base_res.sockets.is_empty());
+
+    // 3. Auto-rig + procedural clips + facial morph + ragdoll fit + posed preview deformation.
+    hero = hero.auto_rig_preset(RigPreset::Biped, None, AutoSkinOptions::default())?;
+    hero.add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.80, None)?
+        .add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.65, None)?
+        .add_procedural_morph_target(MorphPreset::Smile, "smile", 0.75)?;
+    let ragdoll = hero.fit_ragdoll(RagdollOptions::default())?;
+    assert_eq!(ragdoll.capsules.len(), 13);
+
+    let deformed = hero.deform_for_preview(
+        Some("walk_cycle"),
+        Some(0.3),
+        &BTreeMap::from([("smile".to_owned(), 1.0_f32)]),
+    )?;
+    assert_eq!(deformed.vertices.len(), hero.mesh().vertices.len());
+    let moved = deformed
+        .vertices
+        .values()
+        .zip(hero.mesh().vertices.values())
+        .filter(|(a, b)| {
+            let d = (a[0] - b[0]).abs() + (a[1] - b[1]).abs() + (a[2] - b[2]).abs();
+            d > 1e-4
+        })
+        .count();
+    assert!(
+        moved > 50,
+        "expected posed/morphed preview mesh to displace vertices, got moved={moved}"
+    );
+
+    // 4. Zero-poke-through garment shell extraction from torso+pelvis roles + weight transfer.
+    let mut tunic_faces = Vec::new();
+    tunic_faces.extend_from_slice(&base_res.role_faces["torso"]);
+    tunic_faces.extend_from_slice(&base_res.role_faces["pelvis"]);
+    let mut tunic = hero.extract_garment_shell(
+        &tunic_faces,
+        GarmentShellOptions {
+            ease: 0.016,
+            thickness: 0.008,
+            hem_flare: 0.012,
+            smooth_iterations: 1,
+        },
+    )?;
+    let xfer = tunic.transfer_skin_weights_from(&hero, WeightTransferOptions::default())?;
+    assert_eq!(xfer.transferred_vertices, tunic.mesh().vertices.len());
+    let tunic_audit = tunic.audit_character(
+        Some(&hero),
+        CharacterAuditOptions {
+            ground_tolerance: 2.0,
+            ..CharacterAuditOptions::default()
+        },
+    )?;
+    assert!(tunic_audit.watertight);
+    assert_eq!(tunic_audit.garment_poke_through_vertices, Some(0));
+
+    // 5. Extended MOLDPAK1 pack (flags == MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN == 3)
+    //    preserving ragdoll capsules & attachment sockets with O(1) lazy asset load.
+    let skinned = hero.to_skinned_engine_asset("phase31_hero")?;
+    let pack_sockets = vec![
+        PackSocket {
+            name: "head_crown".into(),
+            bone_index: 4,
+            bone_name: "head".into(),
+            local_translation: [0.0, 0.0, 0.14],
+            local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        },
+        PackSocket {
+            name: "hand_r_grip".into(),
+            bone_index: 8,
+            bone_name: "forearm_r".into(),
+            local_translation: [0.08, 0.0, -0.04],
+            local_rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        },
+    ];
+    let mut builder = MoldPackBuilder::new();
+    builder.add_skinned_asset_extended(&skinned, Some(&ragdoll), &pack_sockets);
+
+    let tmp_path = std::env::temp_dir().join(format!(
+        "mold_phase31_extended_{}.moldpack",
+        std::process::id()
+    ));
+    let written = builder.write_file(&tmp_path)?;
+    assert!(written > MOLDPAK_HEADER_BYTES);
+
+    let idx = inspect_moldpack_index(&tmp_path)?;
+    assert_eq!(
+        idx.header.flags,
+        MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN
+    );
+    assert_eq!(idx.header.flags, 3);
+    assert_eq!(idx.assets.len(), 1);
+
+    let lazy = load_moldpack_asset(&tmp_path, "phase31_hero")?;
+    let full = read_moldpack(&tmp_path)?;
+    let _ = std::fs::remove_file(&tmp_path);
+
+    assert_eq!(&lazy, &full.assets[0]);
+    let loaded_skin = lazy.skin.as_ref().expect("extended skin in loaded asset");
+    assert_eq!(loaded_skin.bones.len(), 13);
+    assert_eq!(loaded_skin.morph_targets.len(), 1);
+    assert_eq!(loaded_skin.clips.len(), 2);
+    assert_eq!(loaded_skin.ragdoll_capsules.len(), 13);
+    assert_eq!(loaded_skin.sockets, pack_sockets);
+
+    Ok(())
+}

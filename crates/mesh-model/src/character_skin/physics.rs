@@ -1,8 +1,8 @@
 //! Per-bone ragdoll/hitbox capsule fitting, continuous clip evaluation & pose blending,
 //! root-motion extraction, and exact analytic two-bone inverse kinematics.
 use super::{
-    Bone, Clip, Definition, MAX_BONES, MAX_KEYS, Pose, PoseKey, sub, valid_name, validate_frame,
-    world64,
+    Bone, Clip, Definition, MAX_BONES, MAX_KEYS, Pose, PoseKey, skin_frames, sub, valid_name,
+    validate_frame, world64,
 };
 use crate::{ModelError, PolyMesh, assembly::Frame, cross, dot, invalid};
 use serde::{Deserialize, Serialize};
@@ -1114,6 +1114,182 @@ pub fn solve_two_bone_ik(
     })
 }
 
+/// Evaluates bind-space morph targets and 4-bone linear-blend skinning on `mesh` using the exact
+/// same bone matrix and inverse-bind math as [`super::deform`], returning a deformed [`PolyMesh`]
+/// suitable for posed/morphed visual preview rendering.
+pub fn evaluate_skinned_mesh_for_preview(
+    mesh: &PolyMesh,
+    skin: &Definition,
+    clip_name: Option<&str>,
+    clip_time: Option<f32>,
+    morph_weights: &BTreeMap<String, f32>,
+) -> Result<PolyMesh, ModelError> {
+    if mesh.vertices.is_empty() {
+        return Err(invalid(
+            "evaluate_skinned_mesh_for_preview requires a non-empty mesh",
+        ));
+    }
+    validate_bones_for_eval(&skin.bones)?;
+    let v_count = mesh.vertices.len();
+    if skin.weights.len() != v_count {
+        return Err(invalid(format!(
+            "evaluate_skinned_mesh_for_preview requires skin weights ({}) matching mesh vertex count ({v_count})",
+            skin.weights.len()
+        )));
+    }
+
+    for (name, &weight) in morph_weights {
+        if !weight.is_finite() {
+            return Err(invalid(format!(
+                "evaluate_skinned_mesh_for_preview morph weight for '{name}' must be finite"
+            )));
+        }
+        if !skin.morph_targets.iter().any(|m| m.name == *name) {
+            return Err(invalid(format!(
+                "unknown morph target '{name}' on active character skin"
+            )));
+        }
+    }
+
+    let pose = match (clip_name, clip_time) {
+        (Some(name), t_opt) => {
+            let clip = skin
+                .clips
+                .iter()
+                .find(|c| c.name == name)
+                .ok_or_else(|| invalid(format!("unknown animation clip '{name}'")))?;
+            evaluate_clip_pose(&skin.bones, clip, t_opt.unwrap_or(0.0), false)?
+        }
+        (None, Some(t)) => {
+            let clip = skin.clips.first().ok_or_else(|| {
+                invalid(
+                    "evaluate_skinned_mesh_for_preview clip_time provided but skin has no clips",
+                )
+            })?;
+            evaluate_clip_pose(&skin.bones, clip, t, false)?
+        }
+        (None, None) => Pose::default(),
+    };
+
+    let mut effective_morphs = BTreeMap::<String, f32>::new();
+    for (name, &weight) in &pose.morph_weights {
+        if !weight.is_finite() {
+            return Err(invalid(format!(
+                "clip pose morph weight for '{name}' must be finite"
+            )));
+        }
+        if weight != 0.0 && !skin.morph_targets.iter().any(|m| m.name == *name) {
+            return Err(invalid(format!(
+                "clip pose references unknown morph target '{name}'"
+            )));
+        }
+        effective_morphs.insert(name.clone(), weight);
+    }
+    for (name, &weight) in morph_weights {
+        effective_morphs.insert(name.clone(), weight);
+    }
+
+    let mut morph_displacements = vec![[0.0_f64; 3]; v_count];
+    for target in &skin.morph_targets {
+        let w = f64::from(effective_morphs.get(&target.name).copied().unwrap_or(0.0));
+        if w == 0.0 {
+            continue;
+        }
+        for delta in &target.deltas {
+            let vi = delta.vertex as usize;
+            if vi >= v_count || delta.offset.iter().any(|c| !c.is_finite()) {
+                return Err(invalid(format!(
+                    "morph target '{}' contains out-of-bounds or non-finite delta",
+                    target.name
+                )));
+            }
+            let dst = &mut morph_displacements[vi];
+            dst[0] += f64::from(delta.offset[0]) * w;
+            dst[1] += f64::from(delta.offset[1]) * w;
+            dst[2] += f64::from(delta.offset[2]) * w;
+        }
+    }
+
+    let bone_count = skin.bones.len();
+    let frames = skin_frames(skin, &pose);
+    let all_frames_identity = pose.local_transforms.is_empty()
+        || frames.iter().all(|f| {
+            f.translation == [0.0, 0.0, 0.0]
+                && f.rotation == [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+        });
+
+    let mut out = if mesh.faces.values().any(|f| f.vertices.len() > 3) {
+        let t = crate::triangulate(mesh)?;
+        super::triangle_mesh_from_triangulation(mesh, &t)?
+    } else {
+        mesh.clone()
+    };
+    for (i, ((_, pos), influences)) in out.vertices.iter_mut().zip(&skin.weights).enumerate() {
+        if pos.iter().any(|c| !c.is_finite()) {
+            return Err(invalid(
+                "evaluate_skinned_mesh_for_preview requires finite rest vertex positions",
+            ));
+        }
+        for inf in influences {
+            let b = inf.bone as usize;
+            if b >= bone_count || !inf.weight.is_finite() || inf.weight < 0.0 {
+                return Err(invalid(
+                    "evaluate_skinned_mesh_for_preview encountered invalid skin influence",
+                ));
+            }
+        }
+
+        let disp = morph_displacements[i];
+        let morphed = [
+            f64::from(pos[0]) + disp[0],
+            f64::from(pos[1]) + disp[1],
+            f64::from(pos[2]) + disp[2],
+        ];
+
+        let deformed = if all_frames_identity {
+            if disp == [0.0, 0.0, 0.0] {
+                continue;
+            }
+            morphed
+        } else {
+            let mut accum = [0.0_f64; 3];
+            let mut weight_sum = 0.0_f64;
+            for inf in influences {
+                let w = f64::from(inf.weight);
+                if w == 0.0 {
+                    continue;
+                }
+                weight_sum += w;
+                let transformed = frames[inf.bone as usize].point(morphed);
+                accum[0] += w * transformed[0];
+                accum[1] += w * transformed[1];
+                accum[2] += w * transformed[2];
+            }
+            if weight_sum <= 0.0 {
+                morphed
+            } else if (weight_sum - 1.0).abs() > 1e-6 {
+                [
+                    accum[0] / weight_sum,
+                    accum[1] / weight_sum,
+                    accum[2] / weight_sum,
+                ]
+            } else {
+                accum
+            }
+        };
+
+        let deformed_f32 = deformed.map(|c| c as f32);
+        if deformed_f32.iter().any(|c| !c.is_finite()) {
+            return Err(invalid(
+                "evaluate_skinned_mesh_for_preview produced non-finite vertex coordinate",
+            ));
+        }
+        *pos = deformed_f32;
+    }
+
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{
@@ -1487,5 +1663,149 @@ mod tests {
 
         // Degenerate zero-length bone rejected.
         assert!(solve_two_bone_ik(root, root, end, target, pole).is_err());
+    }
+
+    #[test]
+    fn evaluate_skinned_mesh_for_preview_applies_morphs_and_clip_poses_deterministically() {
+        use super::super::{MorphDelta, MorphTarget};
+
+        let mesh = subdivided_box([1.4, 0.8, 1.8], 4);
+        let bones = preset_bones(&mesh, RigPreset::Biped, None).unwrap();
+        let mut def = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .unwrap()
+            .definition;
+
+        // Add a sparse "smile" morph targeting only upper facial vertices (z > 0.6).
+        let mut smile_deltas = Vec::new();
+        let mut targeted_ordinals = BTreeSet::new();
+        for (ord, pos) in mesh.vertices.values().enumerate() {
+            if pos[2] > 0.6 && pos[1] < 0.0 {
+                smile_deltas.push(MorphDelta {
+                    vertex: ord as u32,
+                    offset: [0.0, -0.04, 0.03],
+                });
+                targeted_ordinals.insert(ord);
+            }
+        }
+        assert!(!smile_deltas.is_empty());
+        def.morph_targets.push(MorphTarget {
+            name: "smile".into(),
+            deltas: smile_deltas,
+        });
+
+        // Add an identity rest clip and a walk_cycle clip.
+        let rest_clip = Clip {
+            name: "rest".into(),
+            keys: vec![
+                PoseKey {
+                    time: 0.0,
+                    pose: Pose {
+                        local_transforms: def.bones.iter().map(|b| b.rest_local.clone()).collect(),
+                        morph_weights: BTreeMap::new(),
+                    },
+                },
+                PoseKey {
+                    time: 1.0,
+                    pose: Pose {
+                        local_transforms: def.bones.iter().map(|b| b.rest_local.clone()).collect(),
+                        morph_weights: BTreeMap::new(),
+                    },
+                },
+            ],
+        };
+        let walk_clip = procedural_clip(
+            &def,
+            AnimationPreset::WalkCycle,
+            1.0,
+            1.0,
+            Some("walk_cycle"),
+        )
+        .unwrap();
+        def.clips.push(rest_clip);
+        def.clips.push(walk_clip);
+
+        // 1. Morph-only evaluation moves facial vertices deterministically while leaving untouched vertices bit-identical.
+        let smile_weights = BTreeMap::from([("smile".to_owned(), 1.0_f32)]);
+        let morphed_a =
+            evaluate_skinned_mesh_for_preview(&mesh, &def, None, None, &smile_weights).unwrap();
+        let morphed_b =
+            evaluate_skinned_mesh_for_preview(&mesh, &def, None, None, &smile_weights).unwrap();
+        assert_eq!(morphed_a.vertices, morphed_b.vertices);
+
+        let mut moved_count = 0usize;
+        let mut untouched_count = 0usize;
+        for (ord, ((_, rest_p), (_, def_p))) in mesh
+            .vertices
+            .iter()
+            .zip(morphed_a.vertices.iter())
+            .enumerate()
+        {
+            if targeted_ordinals.contains(&ord) {
+                assert!((def_p[0] - rest_p[0]).abs() < 1e-6);
+                assert!((def_p[1] - (rest_p[1] - 0.04)).abs() < 1e-6);
+                assert!((def_p[2] - (rest_p[2] + 0.03)).abs() < 1e-6);
+                moved_count += 1;
+            } else {
+                assert_eq!(def_p, rest_p);
+                untouched_count += 1;
+            }
+        }
+        assert_eq!(moved_count, targeted_ordinals.len());
+        assert!(untouched_count > 0);
+
+        // 2. Identity rest clip at t = 0.0 matches rest mesh exactly.
+        let empty = BTreeMap::new();
+        let rest_eval =
+            evaluate_skinned_mesh_for_preview(&mesh, &def, Some("rest"), Some(0.0), &empty)
+                .unwrap();
+        assert_eq!(rest_eval.vertices, mesh.vertices);
+
+        // 3. Walk cycle at t = 0.35 deforms limb vertices smoothly and matches deform() positions.
+        let walked =
+            evaluate_skinned_mesh_for_preview(&mesh, &def, Some("walk_cycle"), Some(0.35), &empty)
+                .unwrap();
+        let max_disp = mesh
+            .vertices
+            .values()
+            .zip(walked.vertices.values())
+            .map(|(a, b)| {
+                let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+            })
+            .fold(0.0_f32, f32::max);
+        assert!(
+            max_disp > 0.02,
+            "walk_cycle at t=0.35 must visibly deform limb vertices, got max_disp={max_disp}"
+        );
+        // Deformed quad cage must remain renderable (triangulated from rest pose so quads never fail planarity).
+        crate::shading::triangulate_with_corner_normals(&walked).unwrap();
+        assert!(
+            walked
+                .vertices
+                .values()
+                .all(|p| p.iter().all(|c| c.is_finite()))
+        );
+
+        // Verify exact consistency with character_skin::deform on the evaluated clip pose.
+        let pose_at_035 = evaluate_clip_pose(&def.bones, &def.clips[1], 0.35, false).unwrap();
+        let deformed_ref = deform(&mesh, 1, &def, &pose_at_035).unwrap();
+        for (p_preview, p_ref) in walked.vertices.values().zip(&deformed_ref.positions) {
+            for k in 0..3 {
+                assert!(
+                    (p_preview[k] - p_ref[k]).abs() < 1e-5,
+                    "preview position mismatch vs deform(): {p_preview:?} vs {p_ref:?}"
+                );
+            }
+        }
+
+        // 4. Unknown morph or clip name returns a clean ModelError.
+        let bad_morph = BTreeMap::from([("nonexistent_morph".to_owned(), 1.0_f32)]);
+        assert!(evaluate_skinned_mesh_for_preview(&mesh, &def, None, None, &bad_morph).is_err());
+        assert!(
+            evaluate_skinned_mesh_for_preview(&mesh, &def, Some("no_such_clip"), Some(0.1), &empty)
+                .is_err()
+        );
+        let nan_morph = BTreeMap::from([("smile".to_owned(), f32::NAN)]);
+        assert!(evaluate_skinned_mesh_for_preview(&mesh, &def, None, None, &nan_morph).is_err());
     }
 }

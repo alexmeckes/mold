@@ -257,11 +257,129 @@ fn main() -> Result<()> {
             audit.animation_ready, audit.is_grounded, audit.symmetry_max_error
         )
     );
+
+    // 7. Phase 31: Parametric organic Heroic A-pose base + zero-poke-through garment shell
+    //    + extended streaming MOLDPAK1 (ragdoll capsules + attachment sockets, flags == 3).
+    let p31_base_start = Instant::now();
+    let (mut p31_hero, p31_base) = Model::character_base(CharacterBaseOptions {
+        archetype: CharacterArchetype::Heroic,
+        pose: CharacterPose::APose,
+        ..CharacterBaseOptions::default()
+    })?;
+    p31_hero = p31_hero.auto_rig_preset(RigPreset::Biped, None, AutoSkinOptions::default())?;
+    p31_hero
+        .add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.80, None)?
+        .add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.65, None)?
+        .add_procedural_morph_target(MorphPreset::Smile, "smile", 0.75)?;
+    let p31_ragdoll = p31_hero.fit_ragdoll(RagdollOptions::default())?;
+    let p31_base_ms = p31_base_start.elapsed().as_secs_f64() * 1_000.0;
+
+    let p31_garment_start = Instant::now();
+    let mut p31_tunic_faces = Vec::new();
+    p31_tunic_faces.extend_from_slice(&p31_base.role_faces["torso"]);
+    p31_tunic_faces.extend_from_slice(&p31_base.role_faces["pelvis"]);
+    let mut p31_tunic = p31_hero.extract_garment_shell(
+        &p31_tunic_faces,
+        GarmentShellOptions {
+            ease: 0.016,
+            thickness: 0.008,
+            hem_flare: 0.012,
+            smooth_iterations: 1,
+        },
+    )?;
+    p31_tunic.transfer_skin_weights_from(&p31_hero, WeightTransferOptions::default())?;
+    let p31_tunic_audit = p31_tunic.audit_character(
+        Some(&p31_hero),
+        CharacterAuditOptions {
+            ground_tolerance: 2.0,
+            ..CharacterAuditOptions::default()
+        },
+    )?;
+    assert!(p31_tunic_audit.watertight);
+    assert_eq!(p31_tunic_audit.garment_poke_through_vertices, Some(0));
+    let p31_garment_ms = p31_garment_start.elapsed().as_secs_f64() * 1_000.0;
+
+    let p31_pack_start = Instant::now();
+    let p31_skinned = p31_hero.to_skinned_engine_asset("phase31_hero")?;
+    let p31_sockets: Vec<PackSocket> = p31_base
+        .sockets
+        .iter()
+        .map(|s| {
+            let bone_index = p31_skinned
+                .bones
+                .iter()
+                .position(|b| b.name == s.bone_name)
+                .unwrap_or(0);
+            PackSocket {
+                name: s.name.clone(),
+                bone_index: bone_index as u32,
+                bone_name: p31_skinned.bones[bone_index].name.clone(),
+                local_translation: [0.0, 0.0, 0.05],
+                local_rotation_quat: s.rotation_quat,
+            }
+        })
+        .collect();
+    let mut p31_pack_builder = MoldPackBuilder::new();
+    p31_pack_builder.add_skinned_asset_extended(&p31_skinned, Some(&p31_ragdoll), &p31_sockets);
+    let p31_pack_path = out_dir.join("phase31_hero.moldpack");
+    let p31_pack_bytes = p31_pack_builder.write_file(&p31_pack_path)?;
+    let p31_idx = inspect_moldpack_index(&p31_pack_path)?;
+    assert_eq!(
+        p31_idx.header.flags,
+        MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN
+    );
+    let p31_pack_ms = p31_pack_start.elapsed().as_secs_f64() * 1_000.0;
+
+    let lazy_start = Instant::now();
+    let p31_loaded = load_moldpack_asset(&p31_pack_path, "phase31_hero")?;
+    let lazy_us = lazy_start.elapsed().as_secs_f64() * 1_000_000.0;
+    let p31_loaded_skin = p31_loaded.skin.as_ref().expect("loaded extended skin");
+    assert_eq!(
+        p31_loaded_skin.ragdoll_capsules.len(),
+        p31_ragdoll.capsules.len()
+    );
+    assert_eq!(p31_loaded_skin.sockets.len(), p31_sockets.len());
+
+    println!(
+        "{:<24} {:>10.2} {:>42}",
+        "7. P31 Heroic Base+Rig",
+        p31_base_ms,
+        format!(
+            "{}v {}tri sym={:.1e} roles={}",
+            p31_base.mesh.vertices.len(),
+            p31_base.mesh.faces.len(),
+            p31_base.symmetry_error,
+            p31_base.role_faces.len()
+        )
+    );
+    println!(
+        "{:<24} {:>10.2} {:>42}",
+        "8. P31 Garment Shell",
+        p31_garment_ms,
+        format!(
+            "{}tri poke_through=0 watertight=true",
+            p31_tunic.triangle_count()?
+        )
+    );
+    println!(
+        "{:<24} {:>10.2} {:>42}",
+        "9. P31 Extended Pack",
+        p31_pack_ms,
+        format!(
+            "flags={} {}cap {}sock lazy={:.0}us",
+            p31_idx.header.flags,
+            p31_loaded_skin.ragdoll_capsules.len(),
+            p31_loaded_skin.sockets.len(),
+            lazy_us
+        )
+    );
     println!("--------------------------------------------------------------------------------");
     println!(
-        "Artifacts       : {} ({:.1} KiB) | {} | {} | {} | {}",
+        "Artifacts       : {} ({:.1} KiB) | {} ({:.1} KiB) | {} | {} | {} | {}",
         hero_glb_path.display(),
         hero_glb_bytes as f64 / 1024.0,
+        p31_pack_path.display(),
+        p31_pack_bytes as f64 / 1024.0,
         tunic_glb_path.display(),
         helmet_glb_path.display(),
         hair_glb_path.display(),
