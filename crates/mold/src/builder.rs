@@ -26,13 +26,17 @@ use mesh_model::{
     frond::FrondParams,
     game::{
         BakeOptions, BakedMaps, CatenaryCableOptions, Edit as GameEdit, FoliageCardOptions,
-        GameOperation, HeightfieldDiagonal, HighToLowBakeOptions, SculptBrushKind, SculptFalloff,
-        SculptNoiseKind, SculptSymmetry, SmartUvOptions, SmartUvReport, Surface, bake_high_to_low,
-        bake_procedural_maps, build_catenary_cable, build_foliage_cards,
+        GameOperation, HairOptions, HeightfieldDiagonal, HighToLowBakeOptions, MirrorWeldOptions,
+        MirrorWeldReport, SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry,
+        SmartUvOptions, SmartUvReport, Surface, bake_high_to_low, bake_procedural_maps,
+        build_catenary_cable, build_character_hair, build_foliage_cards,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
-        export::{EmbeddedTextures, Material, Options as ExportOptions, TextureReference},
+        export::{
+            AlphaMode, EmbeddedTextures, Material, Options as ExportOptions, TextureReference,
+        },
+        mirror_weld_mesh,
         synth::{
             MaterialSynthOptions, SynthesizedMaterialMaps, apply_synthesized_maps_to_material,
             synthesize_pbr_material,
@@ -491,6 +495,52 @@ impl Model {
         model.material_names.insert(mat_name, 0);
         model.embedded_textures = asset.embedded_textures;
         Ok(model)
+    }
+
+    /// Construct procedural character hair, beard, eyebrows, or fur (`AlphaCards` with embedded
+    /// RGBA PNG cutout texture or watertight `StylizedClumps`), optionally snapping roots onto
+    /// `target_surface`.
+    pub fn character_hair(options: HairOptions, target_surface: Option<&Model>) -> Result<Self> {
+        let asset = build_character_hair(&options, target_surface.map(Model::mesh))?;
+        let mut model = Self::new();
+        model.commit_operation(
+            "character_hair",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(asset.mesh),
+                replace: true,
+                allow_self_intersections: asset.is_alpha_masked,
+            }),
+        )?;
+        let mat_name = asset
+            .material
+            .name
+            .clone()
+            .unwrap_or_else(|| format!("hair_{}", asset.style.as_str()));
+        model.materials.insert(0, asset.material);
+        model.material_names.insert(mat_name, 0);
+        model.embedded_textures = asset.embedded_textures;
+        Ok(model)
+    }
+
+    /// Mirror this model across a cardinal symmetry plane (`axis == 0.0`), welding vertices on
+    /// the symmetry seam, removing interior center-cap faces, and committing atomically with full
+    /// undo/redo support.
+    pub fn mirror_weld(&mut self, options: MirrorWeldOptions) -> Result<MirrorWeldReport> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "mirror_weld requires a non-empty mesh".into(),
+            ));
+        }
+        let report = mirror_weld_mesh(self.mesh(), &options)?;
+        self.commit_operation(
+            "mirror_weld",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(report.mesh.clone()),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+        )?;
+        Ok(report)
     }
 
     /// Restore a validated [`Model`] from a `GEOMBIN1` binary checkpoint (v1 or v2).
@@ -2101,7 +2151,13 @@ impl Model {
                     .into(),
             )
         })?;
-        let target = character_skin::procedural_morph_target(mesh, preset, name, strength)?;
+        let target = character_skin::procedural_morph_target_for_skin(
+            mesh,
+            Some(&*def),
+            preset,
+            name,
+            strength,
+        )?;
         character_skin::add_or_replace_morph_target(mesh, rev, def, target)?;
         Ok(self)
     }
@@ -2316,17 +2372,31 @@ impl Model {
             .iter()
             .map(|c| (c.name.clone(), c.kind.clone(), c.mesh.clone()))
             .collect();
-        build_engine_asset(
-            name,
-            self.mesh(),
-            &lod_tuples,
-            &collider_tuples,
-            &self.materials,
-            self.last_uv_report.clone(),
-            self.last_containment,
-            self.baked_maps.clone(),
-            self.embedded_textures.clone(),
-        )
+        let allow_alpha_mask_cards = self
+            .materials
+            .values()
+            .any(|m| m.alpha_mode == Some(AlphaMode::Mask) && m.double_sided);
+        let build = || {
+            build_engine_asset(
+                name,
+                self.mesh(),
+                &lod_tuples,
+                &collider_tuples,
+                &self.materials,
+                self.last_uv_report.clone(),
+                self.last_containment,
+                self.baked_maps.clone(),
+                self.embedded_textures.clone(),
+            )
+        };
+        if allow_alpha_mask_cards {
+            mesh_model::spatial::with_intersection_audit_reuse(|| {
+                mesh_model::spatial::remember_validated_mesh(self.mesh());
+                build()
+            })
+        } else {
+            build()
+        }
     }
 
     /// Export this complete asset (`LOD0`, `LOD1..LODn`, PBR materials, embedded baked textures,
@@ -2346,14 +2416,28 @@ impl Model {
             materials: self.materials.clone(),
             pivot: [0.0; 3],
         };
-        export_glb_bundle(
-            name,
-            self.mesh(),
-            &lod_tuples,
-            &collider_tuples,
-            &options,
-            &self.embedded_textures,
-        )
+        let allow_alpha_mask_cards = self
+            .materials
+            .values()
+            .any(|m| m.alpha_mode == Some(AlphaMode::Mask) && m.double_sided);
+        let export = || {
+            export_glb_bundle(
+                name,
+                self.mesh(),
+                &lod_tuples,
+                &collider_tuples,
+                &options,
+                &self.embedded_textures,
+            )
+        };
+        if allow_alpha_mask_cards {
+            mesh_model::spatial::with_intersection_audit_reuse(|| {
+                mesh_model::spatial::remember_validated_mesh(self.mesh());
+                export()
+            })
+        } else {
+            export()
+        }
     }
 
     /// Write this complete asset as a `.glb` file and return the byte count written.

@@ -31,6 +31,7 @@ pub struct ModelCandidate {
     plan: wgpu::Buffer,
     output: wgpu::Buffer,
     topology: PolyMesh,
+    allow_self_intersections: bool,
     nc: usize,
     stats: ModelingStats,
 }
@@ -216,7 +217,11 @@ impl GpuModelExecutor {
         if self.owner != ctx.id {
             return Err(invalid("executor belongs to another GPU context"));
         }
-        mesh_model::validate(&operation.source).map_err(model_error)?;
+        if operation.allow_self_intersections {
+            mesh_model::validate_topology(&operation.source).map_err(model_error)?;
+        } else {
+            mesh_model::validate(&operation.source).map_err(model_error)?;
+        }
         let source_words = pack_source(&operation.source)?;
         let vertices: BTreeMap<_, _> = operation
             .source
@@ -520,6 +525,7 @@ impl GpuModelExecutor {
             plan: packed,
             output,
             topology: operation.topology.clone(),
+            allow_self_intersections: operation.allow_self_intersections,
             nc,
             stats,
         })
@@ -538,7 +544,11 @@ impl ModelCandidate {
         self.stats.geometry_readback_bytes = bytes.len() as u64;
         let mut mesh = self.topology;
         decode_model_output(&mut mesh, &bytes, self.nc)?;
-        mesh_model::validate(&mesh).map_err(model_error)?;
+        if self.allow_self_intersections {
+            mesh_model::validate_topology(&mesh).map_err(model_error)?;
+        } else {
+            mesh_model::validate(&mesh).map_err(model_error)?;
+        }
         // Source and plan stay alive until readback + validation completes.
         drop((self.source, self.plan));
         Ok(ModelSnapshot {

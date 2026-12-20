@@ -6,7 +6,11 @@ use crate::{
 };
 use mesh_model::{
     FaceId, PolyMesh, VertexId,
-    character_skin::{self, Clip, Definition, Pose, RagdollOptions, RagdollSpec, RootMotionDelta},
+    character_skin::{
+        self, Bone, CharacterAuditOptions, CharacterAuditReport, Clip, Definition,
+        MirrorWeightsOptions, MirrorWeightsReport, Pose, RagdollOptions, RagdollSpec,
+        RootMotionDelta, WeightTransferOptions, WeightTransferReport,
+    },
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -366,6 +370,118 @@ impl Model {
         character_skin::validate(self.mesh(), self.revision(), &next_def)?;
         self.skin = Some(next_def);
         Ok(extracted.motion)
+    }
+
+    /// Transfer normalized skin weights (and optionally animation clips) from a rigged
+    /// `source_body` model onto this garment/overlay model.
+    pub fn transfer_skin_weights_from(
+        &mut self,
+        source_body: &Model,
+        options: WeightTransferOptions,
+    ) -> Result<WeightTransferReport> {
+        let source_skin = source_body.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "transfer_skin_weights_from requires a rigged source_body; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        let (def, report) = character_skin::transfer_skin_weights(
+            source_body.mesh(),
+            source_skin,
+            self.mesh(),
+            self.revision(),
+            &options,
+        )?;
+        self.skin = Some(def);
+        Ok(report)
+    }
+
+    /// Rigidly bind 100% of this model's vertices (`weight = 1.0`) to the named bone in `bones`
+    /// for rigid armor, helmets, pauldrons, or held props.
+    pub fn attach_rigid_to_bone(&mut self, bones: &[Bone], bone_name: &str) -> Result<&mut Self> {
+        let def = character_skin::attach_rigid_to_bone_by_name(
+            self.mesh(),
+            bones,
+            bone_name,
+            self.revision(),
+        )?;
+        self.skin = Some(def);
+        Ok(self)
+    }
+
+    /// Mirror skin weights across the `X = 0` symmetry plane, swapping paired L/R bones and
+    /// averaging centerline vertices.
+    pub fn mirror_skin_weights(
+        &mut self,
+        options: MirrorWeightsOptions,
+    ) -> Result<MirrorWeightsReport> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "mirror_skin_weights requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        character_skin::validate(self.mesh(), self.revision(), def)?;
+        let (mirrored, report) = character_skin::mirror_skin_weights(self.mesh(), def, &options)?;
+        self.skin = Some(mirrored);
+        Ok(report)
+    }
+
+    /// Mirror an existing named morph target across `X = 0` (`dx -> -dx`, preserving `dy, dz`)
+    /// and register or replace it under `out_name` on this model's skin definition.
+    pub fn mirror_morph_target(
+        &mut self,
+        source_name: &str,
+        out_name: impl Into<String>,
+        center_tolerance: f32,
+    ) -> Result<&mut Self> {
+        let def = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "mirror_morph_target requires a rigged model; call auto_rig or auto_rig_preset first"
+                    .into(),
+            )
+        })?;
+        character_skin::validate(self.mesh(), self.revision(), def)?;
+        let source_target = def
+            .morph_targets
+            .iter()
+            .find(|m| m.name == source_name)
+            .ok_or_else(|| {
+                MoldError::InvalidArgument(format!(
+                    "mirror_morph_target could not find morph target '{source_name}'"
+                ))
+            })?;
+        let mirrored = character_skin::mirror_morph_target(
+            self.mesh(),
+            source_target,
+            out_name,
+            center_tolerance,
+        )?;
+        let mut next_def = def.clone();
+        character_skin::add_or_replace_morph_target(
+            self.mesh(),
+            self.revision(),
+            &mut next_def,
+            mirrored,
+        )?;
+        self.skin = Some(next_def);
+        Ok(self)
+    }
+
+    /// Run a quantitative character readiness audit covering proportions, `Z = 0` grounding,
+    /// `X = 0` symmetry, watertightness, skin weights, clip deformation stress, and optional
+    /// garment poke-through against `reference_body`.
+    pub fn audit_character(
+        &self,
+        reference_body: Option<&Model>,
+        options: CharacterAuditOptions,
+    ) -> Result<CharacterAuditReport> {
+        Ok(character_skin::audit_character(
+            self.mesh(),
+            self.skin.as_ref(),
+            reference_body.map(Model::mesh),
+            &options,
+        )?)
     }
 }
 

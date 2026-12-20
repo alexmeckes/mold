@@ -4558,6 +4558,7 @@ fn plan_with_reference_output(
         topology: m,
         positions,
         literal_positions: false,
+        allow_self_intersections: false,
         faces: face_recipes,
         output_roles: roles,
         vertex_roles,

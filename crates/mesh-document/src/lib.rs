@@ -722,7 +722,18 @@ impl Document {
                         });
                     }
                 };
-                mesh_model::validate(&output).map_err(|source| DocumentError::Operation {
+                let post_validate = if matches!(
+                    operation,
+                    Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                        allow_self_intersections: true,
+                        ..
+                    })
+                ) {
+                    mesh_model::validate_topology(&output)
+                } else {
+                    mesh_model::validate(&output)
+                };
+                post_validate.map_err(|source| DocumentError::Operation {
                     index: operation_index,
                     operation: Box::new(operation.clone()),
                     source,

@@ -15,6 +15,11 @@ pub use env_props::{
     CableStyle, CatenaryCableOptions, FoliageCardAsset, FoliageCardKind, FoliageCardOptions,
     build_catenary_cable, build_foliage_cards,
 };
+pub mod character_hair;
+pub use character_hair::{
+    HairAsset, HairGeometryMode, HairOptions, HairStyle, MirrorAxis, MirrorWeldOptions,
+    MirrorWeldReport, build_character_hair, mirror_weld_mesh,
+};
 pub mod world_kit;
 pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
@@ -664,6 +669,15 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
         validate(&m)?;
     }
     let mut p = explicit_plan(source, m, roles)?;
+    if matches!(
+        op,
+        GameOperation::LoadMesh {
+            allow_self_intersections: true,
+            ..
+        }
+    ) {
+        p.allow_self_intersections = true;
+    }
     p.vertex_roles.extend(vertex_roles);
     if matches!(
         op,
@@ -819,6 +833,7 @@ pub(crate) fn explicit_plan(
         topology: m,
         positions,
         literal_positions: false,
+        allow_self_intersections: false,
         faces,
         output_roles: roles,
         vertex_roles: BTreeMap::from([("created".into(), created), ("border".into(), boundary)]),
