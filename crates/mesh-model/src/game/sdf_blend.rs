@@ -217,15 +217,42 @@ fn mat3_transpose(m: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
     ]
 }
 
+#[inline]
+fn box_to_box_dist_sq(a_min: [f64; 3], a_max: [f64; 3], b_min: [f64; 3], b_max: [f64; 3]) -> f64 {
+    let dx = (a_min[0] - b_max[0]).max(b_min[0] - a_max[0]).max(0.0);
+    let dy = (a_min[1] - b_max[1]).max(b_min[1] - a_max[1]).max(0.0);
+    let dz = (a_min[2] - b_max[2]).max(b_min[2] - a_max[2]).max(0.0);
+    dx * dx + dy * dy + dz * dz
+}
+
+#[inline]
+fn box_to_point_dist_sq(b_min: [f64; 3], b_max: [f64; 3], p: [f64; 3]) -> f64 {
+    let dx = (b_min[0] - p[0]).max(p[0] - b_max[0]).max(0.0);
+    let dy = (b_min[1] - p[1]).max(p[1] - b_max[1]).max(0.0);
+    let dz = (b_min[2] - p[2]).max(p[2] - b_max[2]).max(0.0);
+    dx * dx + dy * dy + dz * dz
+}
+
 #[derive(Clone)]
 enum CompiledPrim {
     Sphere {
         center: [f64; 3],
         radius: f64,
     },
-    Capsule {
+    CapsuleUniform {
+        start: [f64; 3],
+        ba: [f64; 3],
+        il2: f64,
+        radius: f64,
+    },
+    CapsuleDualSphere {
         start: [f64; 3],
         end: [f64; 3],
+        radius_start: f64,
+        radius_end: f64,
+    },
+    CapsuleTapered {
+        start: [f64; 3],
         ba: [f64; 3],
         l2: f64,
         il2: f64,
@@ -233,13 +260,17 @@ enum CompiledPrim {
         radius_end: f64,
         rr: f64,
         a2: f64,
+        k_coeff: f64,
     },
     Ellipsoid {
         center: [f64; 3],
         inv_rot: [[f64; 3]; 3],
+        abs_inv_rot: [[f64; 3]; 3],
         inv_radii: [f64; 3],
         inv_radii_sq: [f64; 3],
         min_radius: f64,
+        max_radius: f64,
+        inv_ratio: f64,
     },
     RoundedBox {
         center: [f64; 3],
@@ -260,9 +291,28 @@ impl CompiledPrim {
     fn eval(&self, p: [f64; 3]) -> f64 {
         match *self {
             Self::Sphere { center, radius } => norm3(sub3(p, center)) - radius,
-            Self::Capsule {
+            Self::CapsuleUniform {
+                start,
+                ba,
+                il2,
+                radius,
+            } => {
+                let pa = sub3(p, start);
+                let h = (dot3(pa, ba) * il2).clamp(0.0, 1.0);
+                norm3(sub3(pa, scale3(ba, h))) - radius
+            }
+            Self::CapsuleDualSphere {
                 start,
                 end,
+                radius_start,
+                radius_end,
+            } => {
+                let d0 = norm3(sub3(p, start)) - radius_start;
+                let d1 = norm3(sub3(p, end)) - radius_end;
+                d0.min(d1)
+            }
+            Self::CapsuleTapered {
+                start,
                 ba,
                 l2,
                 il2,
@@ -270,27 +320,15 @@ impl CompiledPrim {
                 radius_end,
                 rr,
                 a2,
+                k_coeff,
             } => {
-                if l2 <= 1e-18 {
-                    return norm3(sub3(p, start)) - radius_start.max(radius_end);
-                }
-                if rr.abs() <= 1e-12 {
-                    let pa = sub3(p, start);
-                    let h = (dot3(pa, ba) * il2).clamp(0.0, 1.0);
-                    return norm3(sub3(pa, scale3(ba, h))) - radius_start;
-                }
-                if a2 <= 1e-12 {
-                    let d0 = norm3(sub3(p, start)) - radius_start;
-                    let d1 = norm3(sub3(p, end)) - radius_end;
-                    return d0.min(d1);
-                }
                 let pa = sub3(p, start);
                 let y = dot3(pa, ba);
                 let z = y - l2;
                 let x2 = norm_sq3(sub3(scale3(pa, l2), scale3(ba, y)));
                 let y2 = y * y * l2;
                 let z2 = z * z * l2;
-                let k = rr.signum() * rr * rr * x2;
+                let k = k_coeff * x2;
                 if z.signum() * a2 * z2 > k {
                     return (x2 + z2).sqrt() * il2 - radius_end;
                 }
@@ -358,6 +396,8 @@ impl CompiledPrim {
 #[derive(Clone)]
 struct CompiledNode {
     prim: CompiledPrim,
+    aabb_min: [f64; 3],
+    aabb_max: [f64; 3],
     op: SdfBoolOp,
     blend_radius: f64,
     mirror_x: bool,
@@ -365,11 +405,104 @@ struct CompiledNode {
 }
 
 impl CompiledNode {
+    /// Returns a mathematically guaranteed lower bound on `self.prim.eval(p)` for all `p`
+    /// in `[b_min, b_max]`, or `f64::NEG_INFINITY` if the box may overlap the primitive.
+    #[inline]
+    fn prim_lower_bound_box(&self, b_min: [f64; 3], b_max: [f64; 3]) -> f64 {
+        match self.prim {
+            CompiledPrim::Sphere { center, radius } => {
+                let d2 = box_to_point_dist_sq(b_min, b_max, center);
+                if d2 > radius * radius {
+                    d2.sqrt() - radius
+                } else {
+                    f64::NEG_INFINITY
+                }
+            }
+            CompiledPrim::Ellipsoid {
+                center,
+                inv_rot,
+                abs_inv_rot,
+                inv_radii,
+                min_radius,
+                ..
+            } => {
+                let cb = [
+                    0.5 * (b_min[0] + b_max[0]),
+                    0.5 * (b_min[1] + b_max[1]),
+                    0.5 * (b_min[2] + b_max[2]),
+                ];
+                let hb = [
+                    0.5 * (b_max[0] - b_min[0]),
+                    0.5 * (b_max[1] - b_min[1]),
+                    0.5 * (b_max[2] - b_min[2]),
+                ];
+                let qc = mat3_mul_vec(&inv_rot, sub3(cb, center));
+                let qh = mat3_mul_vec(&abs_inv_rot, hb);
+                let q_lo = [
+                    (qc[0].abs() - qh[0]).max(0.0),
+                    (qc[1].abs() - qh[1]).max(0.0),
+                    (qc[2].abs() - qh[2]).max(0.0),
+                ];
+                let k0_min = norm3([
+                    q_lo[0] * inv_radii[0],
+                    q_lo[1] * inv_radii[1],
+                    q_lo[2] * inv_radii[2],
+                ]);
+                if k0_min > 1.0 {
+                    min_radius * (k0_min - 1.0)
+                } else {
+                    f64::NEG_INFINITY
+                }
+            }
+            _ => {
+                let d2 = box_to_box_dist_sq(b_min, b_max, self.aabb_min, self.aabb_max);
+                if d2 > 0.0 {
+                    d2.sqrt()
+                } else {
+                    f64::NEG_INFINITY
+                }
+            }
+        }
+    }
+
+    /// Fast sqrt-free predicate: returns `true` only when `self.prim.eval(p) > thresh`
+    /// is mathematically guaranteed.
+    #[inline]
+    fn prim_point_exceeds(&self, p: [f64; 3], thresh: f64) -> bool {
+        match self.prim {
+            CompiledPrim::Sphere { center, radius } => {
+                let r_need = radius + thresh.max(0.0);
+                norm_sq3(sub3(p, center)) > r_need * r_need
+            }
+            CompiledPrim::Ellipsoid {
+                center,
+                max_radius,
+                inv_ratio,
+                ..
+            } => {
+                let r_need = max_radius + thresh.max(0.0) * inv_ratio;
+                norm_sq3(sub3(p, center)) > r_need * r_need
+            }
+            _ => {
+                let d2 = box_to_point_dist_sq(self.aabb_min, self.aabb_max, p);
+                if thresh <= 0.0 {
+                    d2 > 0.0
+                } else {
+                    d2 > thresh * thresh
+                }
+            }
+        }
+    }
+
     #[inline]
     fn eval_node_prim(&self, p: [f64; 3]) -> f64 {
         let d = self.prim.eval(p);
         if self.mirror_x {
-            let dm = self.prim.eval([-p[0], p[1], p[2]]);
+            let pm = [-p[0], p[1], p[2]];
+            if self.prim_point_exceeds(pm, d + self.blend_radius + 1e-9) {
+                return d;
+            }
+            let dm = self.prim.eval(pm);
             smin(d, dm, self.blend_radius)
         } else {
             d
@@ -377,13 +510,25 @@ impl CompiledNode {
     }
 
     #[inline]
-    fn eval_nearest_surface_dist(&self, p: [f64; 3]) -> f64 {
-        let d = self.prim.eval(p).abs();
-        if self.mirror_x {
-            d.min(self.prim.eval([-p[0], p[1], p[2]]).abs())
-        } else {
-            d
+    fn eval_nearest_surface_dist_if_better(&self, p: [f64; 3], best_dist: f64) -> f64 {
+        let thresh = best_dist + 1e-9;
+        let mut best = best_dist;
+        if !self.prim_point_exceeds(p, thresh) {
+            let d = self.prim.eval(p).abs();
+            if d < best {
+                best = d;
+            }
         }
+        if self.mirror_x {
+            let pm = [-p[0], p[1], p[2]];
+            if !self.prim_point_exceeds(pm, best + 1e-9) {
+                let dm = self.prim.eval(pm).abs();
+                if dm < best {
+                    best = dm;
+                }
+            }
+        }
+        best
     }
 }
 
@@ -398,18 +543,71 @@ struct CompiledField {
 impl CompiledField {
     #[inline]
     fn eval(&self, p: [f64; 3]) -> f64 {
-        let mut acc = f64::INFINITY;
-        for (idx, node) in self.nodes.iter().enumerate() {
-            let d = node.eval_node_prim(p);
-            if idx == 0 {
-                acc = d;
-                continue;
+        let mut acc = self.nodes[0].eval_node_prim(p);
+        let pm = [-p[0], p[1], p[2]];
+        for node in &self.nodes[1..] {
+            let k = node.blend_radius;
+            match node.op {
+                SdfBoolOp::SmoothUnion => {
+                    if !node.mirror_x {
+                        if node.prim_point_exceeds(p, acc + k + 1e-9) {
+                            continue;
+                        }
+                        let d = node.prim.eval(p);
+                        acc = smin(acc, d, k);
+                    } else {
+                        let thresh = acc + k * (7.0 / 6.0) + 1e-9;
+                        let skip_p = node.prim_point_exceeds(p, thresh);
+                        let skip_m = node.prim_point_exceeds(pm, thresh);
+                        if skip_p && skip_m {
+                            continue;
+                        }
+                        let d = if skip_p {
+                            let dm = node.prim.eval(pm);
+                            if dm > thresh {
+                                continue;
+                            }
+                            if node.prim_point_exceeds(p, dm + k + 1e-9) {
+                                dm
+                            } else {
+                                smin(node.prim.eval(p), dm, k)
+                            }
+                        } else {
+                            let dp = node.prim.eval(p);
+                            if skip_m && dp > thresh {
+                                continue;
+                            }
+                            if node.prim_point_exceeds(pm, dp + k + 1e-9) {
+                                dp
+                            } else {
+                                smin(dp, node.prim.eval(pm), k)
+                            }
+                        };
+                        acc = smin(acc, d, k);
+                    }
+                }
+                SdfBoolOp::SmoothSubtract => {
+                    if !node.mirror_x {
+                        if node.prim_point_exceeds(p, -acc + k + 1e-9) {
+                            continue;
+                        }
+                        let d = node.prim.eval(p);
+                        acc = smax(acc, -d, k);
+                    } else {
+                        let thresh = -acc + k * (7.0 / 6.0) + 1e-9;
+                        if node.prim_point_exceeds(p, thresh) && node.prim_point_exceeds(pm, thresh)
+                        {
+                            continue;
+                        }
+                        let d = node.eval_node_prim(p);
+                        acc = smax(acc, -d, k);
+                    }
+                }
+                SdfBoolOp::SmoothIntersect => {
+                    let d = node.eval_node_prim(p);
+                    acc = smax(acc, d, k);
+                }
             }
-            acc = match node.op {
-                SdfBoolOp::SmoothUnion => smin(acc, d, node.blend_radius),
-                SdfBoolOp::SmoothSubtract => smax(acc, -d, node.blend_radius),
-                SdfBoolOp::SmoothIntersect => smax(acc, d, node.blend_radius),
-            };
         }
         acc
     }
@@ -521,10 +719,28 @@ fn compile_field(nodes: &[SdfNode]) -> Result<CompiledField, ModelError> {
                     (start[2] + *radius_start).max(end[2] + *radius_end),
                 ];
                 let self_sym = start[0].abs() <= 1e-9 && end[0].abs() <= 1e-9;
-                (
-                    CompiledPrim::Capsule {
+                let prim = if l2 <= 1e-18 {
+                    CompiledPrim::Sphere {
+                        center: *start,
+                        radius: radius_start.max(*radius_end),
+                    }
+                } else if rr.abs() <= 1e-12 {
+                    CompiledPrim::CapsuleUniform {
+                        start: *start,
+                        ba,
+                        il2,
+                        radius: *radius_start,
+                    }
+                } else if a2 <= 1e-12 {
+                    CompiledPrim::CapsuleDualSphere {
                         start: *start,
                         end: *end,
+                        radius_start: *radius_start,
+                        radius_end: *radius_end,
+                    }
+                } else {
+                    CompiledPrim::CapsuleTapered {
+                        start: *start,
                         ba,
                         l2,
                         il2,
@@ -532,11 +748,10 @@ fn compile_field(nodes: &[SdfNode]) -> Result<CompiledField, ModelError> {
                         radius_end: *radius_end,
                         rr,
                         a2,
-                    },
-                    lo,
-                    hi,
-                    self_sym,
-                )
+                        k_coeff: rr.signum() * rr * rr,
+                    }
+                };
+                (prim, lo, hi, self_sym)
             }
             SdfPrimitiveKind::Ellipsoid {
                 center,
@@ -551,7 +766,26 @@ fn compile_field(nodes: &[SdfNode]) -> Result<CompiledField, ModelError> {
                 }
                 let rot = euler_xyz_matrix(*rotation_deg);
                 let inv_rot = mat3_transpose(&rot);
+                let abs_inv_rot = [
+                    [
+                        inv_rot[0][0].abs(),
+                        inv_rot[0][1].abs(),
+                        inv_rot[0][2].abs(),
+                    ],
+                    [
+                        inv_rot[1][0].abs(),
+                        inv_rot[1][1].abs(),
+                        inv_rot[1][2].abs(),
+                    ],
+                    [
+                        inv_rot[2][0].abs(),
+                        inv_rot[2][1].abs(),
+                        inv_rot[2][2].abs(),
+                    ],
+                ];
                 let ext = rotated_box_half_extents(&rot, *radii);
+                let min_radius = radii[0].min(radii[1]).min(radii[2]);
+                let max_radius = radii[0].max(radii[1]).max(radii[2]);
                 let self_sym = center[0].abs() <= 1e-9
                     && rotation_deg[1].abs() <= 1e-9
                     && rotation_deg[2].abs() <= 1e-9;
@@ -559,13 +793,16 @@ fn compile_field(nodes: &[SdfNode]) -> Result<CompiledField, ModelError> {
                     CompiledPrim::Ellipsoid {
                         center: *center,
                         inv_rot,
+                        abs_inv_rot,
                         inv_radii: [1.0 / radii[0], 1.0 / radii[1], 1.0 / radii[2]],
                         inv_radii_sq: [
                             1.0 / (radii[0] * radii[0]),
                             1.0 / (radii[1] * radii[1]),
                             1.0 / (radii[2] * radii[2]),
                         ],
-                        min_radius: radii[0].min(radii[1]).min(radii[2]),
+                        min_radius,
+                        max_radius,
+                        inv_ratio: max_radius / min_radius,
                     },
                     sub3(*center, ext),
                     add3(*center, ext),
@@ -665,6 +902,8 @@ fn compile_field(nodes: &[SdfNode]) -> Result<CompiledField, ModelError> {
 
         compiled.push(CompiledNode {
             prim,
+            aabb_min: lo,
+            aabb_max: hi,
             op: node.op,
             blend_radius: node.blend_radius,
             mirror_x: effective_mirror,
@@ -763,11 +1002,6 @@ struct ScalarGrid {
 
 impl ScalarGrid {
     #[inline]
-    fn idx(&self, ix: usize, iy: usize, iz: usize) -> usize {
-        (iz * self.dims[1] + iy) * self.dims[0] + ix
-    }
-
-    #[inline]
     fn pos(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {
         [
             self.origin[0] + ix as f64 * self.cell_size,
@@ -844,27 +1078,266 @@ fn sample_grid(
 
     let eval_z_band = |z_start: usize, band: &mut [f64]| {
         let z_count = band.len() / slice_len;
-        for local_z in 0..z_count {
-            let iz = z_start + local_z;
-            let z = origin[2] + iz as f64 * cell_size;
-            let z_boundary = iz == 0 || iz + 1 == nz;
-            for iy in 0..ny {
-                let y = origin[1] + iy as f64 * cell_size;
-                let yz_boundary = z_boundary || iy == 0 || iy + 1 == ny;
-                let row_offset = (local_z * ny + iy) * nx;
-                for ix in 0..nx {
-                    let x = origin[0] + ix as f64 * cell_size;
-                    let mut v = field.eval([x, y, z]);
-                    // Keep outermost shell strictly positive so surface is unconditionally closed.
-                    if yz_boundary || ix == 0 || ix + 1 == nx {
-                        v = v.max(cell_size * 0.25);
-                    } else if v == 0.0 {
-                        // Perturb exact zeros positively so sign convention is unambiguous.
-                        v = 1e-12;
+        let boundary_min = cell_size * 0.25;
+        let mut pts = [[0.0_f64; 3]; 64];
+        let mut acc = [0.0_f64; 64];
+
+        let mut bz = 0usize;
+        while bz < z_count {
+            let bz_end = (bz + 4).min(z_count);
+            let z0 = origin[2] + (z_start + bz) as f64 * cell_size;
+            let z1 = origin[2] + (z_start + bz_end - 1) as f64 * cell_size;
+
+            let mut by = 0usize;
+            while by < ny {
+                let by_end = (by + 4).min(ny);
+                let y0 = origin[1] + by as f64 * cell_size;
+                let y1 = origin[1] + (by_end - 1) as f64 * cell_size;
+
+                let mut bx = 0usize;
+                while bx < nx {
+                    let bx_end = (bx + 4).min(nx);
+                    let x0 = origin[0] + bx as f64 * cell_size;
+                    let x1 = origin[0] + (bx_end - 1) as f64 * cell_size;
+
+                    let b_min = [x0, y0, z0];
+                    let b_max = [x1, y1, z1];
+                    let mb_min = [-x1, y0, z0];
+                    let mb_max = [-x0, y1, z1];
+
+                    let mut n = 0usize;
+                    for lz in bz..bz_end {
+                        let z = origin[2] + (z_start + lz) as f64 * cell_size;
+                        for iy in by..by_end {
+                            let y = origin[1] + iy as f64 * cell_size;
+                            for ix in bx..bx_end {
+                                let x = origin[0] + ix as f64 * cell_size;
+                                pts[n] = [x, y, z];
+                                n += 1;
+                            }
+                        }
                     }
-                    band[row_offset + ix] = v;
+
+                    // Evaluate node 0 (always SmoothUnion) across the brick.
+                    let node0 = &field.nodes[0];
+                    let mut acc_max = f64::NEG_INFINITY;
+                    let mut acc_min = f64::INFINITY;
+                    if !node0.mirror_x {
+                        for i in 0..n {
+                            let d = node0.prim.eval(pts[i]);
+                            acc[i] = d;
+                            if d > acc_max {
+                                acc_max = d;
+                            }
+                            if d < acc_min {
+                                acc_min = d;
+                            }
+                        }
+                    } else {
+                        let k0 = node0.blend_radius;
+                        let lb_p = node0.prim_lower_bound_box(b_min, b_max);
+                        let lb_m = node0.prim_lower_bound_box(mb_min, mb_max);
+                        if lb_p <= lb_m {
+                            for i in 0..n {
+                                let p = pts[i];
+                                let dp = node0.prim.eval(p);
+                                let d = if lb_m > dp + k0 + 1e-9 {
+                                    dp
+                                } else {
+                                    smin(dp, node0.prim.eval([-p[0], p[1], p[2]]), k0)
+                                };
+                                acc[i] = d;
+                                if d > acc_max {
+                                    acc_max = d;
+                                }
+                                if d < acc_min {
+                                    acc_min = d;
+                                }
+                            }
+                        } else {
+                            for i in 0..n {
+                                let p = pts[i];
+                                let dm = node0.prim.eval([-p[0], p[1], p[2]]);
+                                let d = if lb_p > dm + k0 + 1e-9 {
+                                    dm
+                                } else {
+                                    smin(node0.prim.eval(p), dm, k0)
+                                };
+                                acc[i] = d;
+                                if d > acc_max {
+                                    acc_max = d;
+                                }
+                                if d < acc_min {
+                                    acc_min = d;
+                                }
+                            }
+                        }
+                    }
+
+                    // Evaluate remaining nodes with mathematically exact brick-level & mirror culling.
+                    for node in &field.nodes[1..] {
+                        let k = node.blend_radius;
+                        match node.op {
+                            SdfBoolOp::SmoothUnion => {
+                                let lb_p = node.prim_lower_bound_box(b_min, b_max);
+                                if !node.mirror_x {
+                                    if lb_p > acc_max + k + 1e-9 {
+                                        continue;
+                                    }
+                                    let mut new_max = f64::NEG_INFINITY;
+                                    let mut new_min = f64::INFINITY;
+                                    for i in 0..n {
+                                        let d = node.prim.eval(pts[i]);
+                                        let a = smin(acc[i], d, k);
+                                        acc[i] = a;
+                                        if a > new_max {
+                                            new_max = a;
+                                        }
+                                        if a < new_min {
+                                            new_min = a;
+                                        }
+                                    }
+                                    acc_max = new_max;
+                                    acc_min = new_min;
+                                } else {
+                                    let lb_m = node.prim_lower_bound_box(mb_min, mb_max);
+                                    let thresh = acc_max + k * (7.0 / 6.0) + 1e-9;
+                                    if lb_p > thresh && lb_m > thresh {
+                                        continue;
+                                    }
+                                    let mut new_max = f64::NEG_INFINITY;
+                                    let mut new_min = f64::INFINITY;
+                                    if lb_p <= lb_m {
+                                        for i in 0..n {
+                                            let p = pts[i];
+                                            let dp = node.prim.eval(p);
+                                            let d = if lb_m > dp + k + 1e-9 {
+                                                dp
+                                            } else {
+                                                smin(dp, node.prim.eval([-p[0], p[1], p[2]]), k)
+                                            };
+                                            let a = smin(acc[i], d, k);
+                                            acc[i] = a;
+                                            if a > new_max {
+                                                new_max = a;
+                                            }
+                                            if a < new_min {
+                                                new_min = a;
+                                            }
+                                        }
+                                    } else {
+                                        for i in 0..n {
+                                            let p = pts[i];
+                                            let dm = node.prim.eval([-p[0], p[1], p[2]]);
+                                            let d = if lb_p > dm + k + 1e-9 {
+                                                dm
+                                            } else {
+                                                smin(node.prim.eval(p), dm, k)
+                                            };
+                                            let a = smin(acc[i], d, k);
+                                            acc[i] = a;
+                                            if a > new_max {
+                                                new_max = a;
+                                            }
+                                            if a < new_min {
+                                                new_min = a;
+                                            }
+                                        }
+                                    }
+                                    acc_max = new_max;
+                                    acc_min = new_min;
+                                }
+                            }
+                            SdfBoolOp::SmoothSubtract => {
+                                let lb_p = node.prim_lower_bound_box(b_min, b_max);
+                                if !node.mirror_x {
+                                    if lb_p > -acc_min + k + 1e-9 {
+                                        continue;
+                                    }
+                                    let mut new_max = f64::NEG_INFINITY;
+                                    let mut new_min = f64::INFINITY;
+                                    for i in 0..n {
+                                        let d = node.prim.eval(pts[i]);
+                                        let a = smax(acc[i], -d, k);
+                                        acc[i] = a;
+                                        if a > new_max {
+                                            new_max = a;
+                                        }
+                                        if a < new_min {
+                                            new_min = a;
+                                        }
+                                    }
+                                    acc_max = new_max;
+                                    acc_min = new_min;
+                                } else {
+                                    let lb_m = node.prim_lower_bound_box(mb_min, mb_max);
+                                    let thresh = -acc_min + k * (7.0 / 6.0) + 1e-9;
+                                    if lb_p > thresh && lb_m > thresh {
+                                        continue;
+                                    }
+                                    let mut new_max = f64::NEG_INFINITY;
+                                    let mut new_min = f64::INFINITY;
+                                    for i in 0..n {
+                                        let d = node.eval_node_prim(pts[i]);
+                                        let a = smax(acc[i], -d, k);
+                                        acc[i] = a;
+                                        if a > new_max {
+                                            new_max = a;
+                                        }
+                                        if a < new_min {
+                                            new_min = a;
+                                        }
+                                    }
+                                    acc_max = new_max;
+                                    acc_min = new_min;
+                                }
+                            }
+                            SdfBoolOp::SmoothIntersect => {
+                                let mut new_max = f64::NEG_INFINITY;
+                                let mut new_min = f64::INFINITY;
+                                for i in 0..n {
+                                    let d = node.eval_node_prim(pts[i]);
+                                    let a = smax(acc[i], d, k);
+                                    acc[i] = a;
+                                    if a > new_max {
+                                        new_max = a;
+                                    }
+                                    if a < new_min {
+                                        new_min = a;
+                                    }
+                                }
+                                acc_max = new_max;
+                                acc_min = new_min;
+                            }
+                        }
+                    }
+
+                    // Scatter brick results into output band with boundary clamping.
+                    let mut idx_in = 0usize;
+                    for lz in bz..bz_end {
+                        let iz = z_start + lz;
+                        let z_boundary = iz == 0 || iz + 1 == nz;
+                        for iy in by..by_end {
+                            let yz_boundary = z_boundary || iy == 0 || iy + 1 == ny;
+                            let row_offset = (lz * ny + iy) * nx;
+                            for ix in bx..bx_end {
+                                let mut v = acc[idx_in];
+                                idx_in += 1;
+                                if yz_boundary || ix == 0 || ix + 1 == nx {
+                                    v = v.max(boundary_min);
+                                } else if v == 0.0 {
+                                    v = 1e-12;
+                                }
+                                band[row_offset + ix] = v;
+                            }
+                        }
+                    }
+
+                    bx = bx_end;
                 }
+                by = by_end;
             }
+            bz = bz_end;
         }
     };
 
@@ -910,7 +1383,14 @@ fn sample_grid(
 
 fn extract_marching_tetrahedra(grid: &ScalarGrid) -> (Vec<[f64; 3]>, Vec<[usize; 3]>) {
     let [nx, ny, nz] = grid.dims;
-    let mut edge_to_vert: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    // 2-slice rolling flat edge table: each grid vertex owns at most 10 canonical forward edges
+    // across both `KUHN_TETS_POS_X` and X-reflected `KUHN_TETS_NEG_X`, giving O(1) welding
+    // while preserving the exact vertex insertion order of the canonical cell traversal.
+    const EDGE_SLOTS: usize = 10;
+    let slice_edges = nx * ny * EDGE_SLOTS;
+    let mut cur_slice = vec![u32::MAX; slice_edges];
+    let mut next_slice = vec![u32::MAX; slice_edges];
+
     let mut positions: Vec<[f64; 3]> = Vec::new();
     let mut triangles: Vec<[usize; 3]> = Vec::new();
 
@@ -919,54 +1399,45 @@ fn extract_marching_tetrahedra(grid: &ScalarGrid) -> (Vec<[f64; 3]>, Vec<[usize;
     const T_MIN: f64 = 0.22;
     const T_MAX: f64 = 0.78;
 
-    let mut get_edge_vertex =
-        |g0: usize, p0: [f64; 3], v0: f64, g1: usize, p1: [f64; 3], v1: f64| -> usize {
-            let (a, b, pa, va, pb, vb) = if g0 < g1 {
-                (g0, g1, p0, v0, p1, v1)
-            } else {
-                (g1, g0, p1, v1, p0, v0)
-            };
-            if let Some(&idx) = edge_to_vert.get(&(a, b)) {
-                return idx;
-            }
-            let denom = va - vb;
-            let raw_t = if denom.abs() > 1e-18 { va / denom } else { 0.5 };
-            let t = raw_t.clamp(T_MIN, T_MAX);
-            let pos = [
-                pa[0] + (pb[0] - pa[0]) * t,
-                pa[1] + (pb[1] - pa[1]) * t,
-                pa[2] + (pb[2] - pa[2]) * t,
-            ];
-            let idx = positions.len();
-            positions.push(pos);
-            edge_to_vert.insert((a, b), idx);
-            idx
-        };
-
     for iz in 0..nz - 1 {
-        for iy in 0..ny - 1 {
-            for ix in 0..nx - 1 {
-                let mut corner_idx = [0usize; 8];
-                let mut corner_val = [0.0_f64; 8];
-                let mut any_in = false;
-                let mut any_out = false;
+        if iz > 0 {
+            std::mem::swap(&mut cur_slice, &mut next_slice);
+            next_slice.fill(u32::MAX);
+        }
+        let z0_base = iz * ny * nx;
+        let z1_base = (iz + 1) * ny * nx;
 
-                for c in 0..8 {
-                    let dx = c & 1;
-                    let dy = (c >> 1) & 1;
-                    let dz = (c >> 2) & 1;
-                    let gi = grid.idx(ix + dx, iy + dy, iz + dz);
-                    let v = grid.values[gi];
-                    corner_idx[c] = gi;
-                    corner_val[c] = v;
+        for iy in 0..ny - 1 {
+            let y0 = iy * nx;
+            let y1 = (iy + 1) * nx;
+            for ix in 0..nx - 1 {
+                let c0 = z0_base + y0 + ix;
+                let c1 = c0 + 1;
+                let c2 = z0_base + y1 + ix;
+                let c3 = c2 + 1;
+                let c4 = z1_base + y0 + ix;
+                let c5 = c4 + 1;
+                let c6 = z1_base + y1 + ix;
+                let c7 = c6 + 1;
+
+                let corner_val = [
+                    grid.values[c0],
+                    grid.values[c1],
+                    grid.values[c2],
+                    grid.values[c3],
+                    grid.values[c4],
+                    grid.values[c5],
+                    grid.values[c6],
+                    grid.values[c7],
+                ];
+
+                let mut inside_bits = 0u8;
+                for (c, &v) in corner_val.iter().enumerate() {
                     if v < 0.0 {
-                        any_in = true;
-                    } else {
-                        any_out = true;
+                        inside_bits |= 1u8 << c;
                     }
                 }
-
-                if !(any_in && any_out) {
+                if inside_bits == 0 || inside_bits == 0xFF {
                     continue;
                 }
 
@@ -989,7 +1460,7 @@ fn extract_marching_tetrahedra(grid: &ScalarGrid) -> (Vec<[f64; 3]>, Vec<[usize;
                 for tet in tets {
                     let mut mask = 0u8;
                     for (local_i, &c) in tet.iter().enumerate() {
-                        if corner_val[c] < 0.0 {
+                        if (inside_bits & (1u8 << c)) != 0 {
                             mask |= 1u8 << local_i;
                         }
                     }
@@ -997,16 +1468,46 @@ fn extract_marching_tetrahedra(grid: &ScalarGrid) -> (Vec<[f64; 3]>, Vec<[usize;
                     for tri_edges in &tris[..count] {
                         let mut verts = [0usize; 3];
                         for (k, &(ea, eb)) in tri_edges.iter().enumerate() {
-                            let ca = tet[ea];
-                            let cb = tet[eb];
-                            verts[k] = get_edge_vertex(
-                                corner_idx[ca],
-                                corner_pos[ca],
-                                corner_val[ca],
-                                corner_idx[cb],
-                                corner_pos[cb],
-                                corner_val[cb],
-                            );
+                            let ca_raw = tet[ea];
+                            let cb_raw = tet[eb];
+                            let (ca, cb) = if ca_raw < cb_raw {
+                                (ca_raw, cb_raw)
+                            } else {
+                                (cb_raw, ca_raw)
+                            };
+                            let ax = ix + (ca & 1);
+                            let ay = iy + ((ca >> 1) & 1);
+                            let az = (ca >> 2) & 1;
+                            let ddx = (cb & 1) as isize - (ca & 1) as isize;
+                            let ddy = ((cb >> 1) & 1) - ((ca >> 1) & 1);
+                            let ddz = ((cb >> 2) & 1) - az;
+                            let slot = (ddz * 6 + ddy * 3) + (ddx + 1) as usize - 2;
+                            let table_idx = (ay * nx + ax) * EDGE_SLOTS + slot;
+                            let entry = if az == 0 {
+                                &mut cur_slice[table_idx]
+                            } else {
+                                &mut next_slice[table_idx]
+                            };
+                            verts[k] = if *entry != u32::MAX {
+                                *entry as usize
+                            } else {
+                                let pa = corner_pos[ca];
+                                let va = corner_val[ca];
+                                let pb = corner_pos[cb];
+                                let vb = corner_val[cb];
+                                let denom = va - vb;
+                                let raw_t = if denom.abs() > 1e-18 { va / denom } else { 0.5 };
+                                let t = raw_t.clamp(T_MIN, T_MAX);
+                                let pos = [
+                                    pa[0] + (pb[0] - pa[0]) * t,
+                                    pa[1] + (pb[1] - pa[1]) * t,
+                                    pa[2] + (pb[2] - pa[2]) * t,
+                                ];
+                                let idx = positions.len();
+                                positions.push(pos);
+                                *entry = idx as u32;
+                                idx
+                            };
                         }
                         if reverse_winding {
                             verts.swap(1, 2);
@@ -1030,16 +1531,20 @@ fn signed_volume(positions: &[[f64; 3]], triangles: &[[usize; 3]]) -> f64 {
 }
 
 fn build_adjacency(v_count: usize, triangles: &[[usize; 3]]) -> Vec<Vec<usize>> {
-    let mut sets: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); v_count];
+    let mut adj: Vec<Vec<usize>> = (0..v_count).map(|_| Vec::with_capacity(8)).collect();
     for &[a, b, c] in triangles {
-        sets[a].insert(b);
-        sets[a].insert(c);
-        sets[b].insert(a);
-        sets[b].insert(c);
-        sets[c].insert(a);
-        sets[c].insert(b);
+        adj[a].push(b);
+        adj[a].push(c);
+        adj[b].push(a);
+        adj[b].push(c);
+        adj[c].push(a);
+        adj[c].push(b);
     }
-    sets.into_iter().map(|s| s.into_iter().collect()).collect()
+    for nb in &mut adj {
+        nb.sort_unstable();
+        nb.dedup();
+    }
+    adj
 }
 
 /// Applies gentle volume-preserving Taubin smoothing (`lambda`, `mu`).
@@ -1050,28 +1555,60 @@ fn taubin_smooth(positions: &mut [[f64; 3]], neighbors: &[Vec<usize>], iteration
     const LAMBDA: f64 = 0.42;
     const MU: f64 = -0.43;
     let mut scratch = vec![[0.0_f64; 3]; positions.len()];
+    let workers = if positions.len() >= 32_768 {
+        std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(8)
+    } else {
+        1
+    };
 
     for _ in 0..iterations {
         for &factor in &[LAMBDA, MU] {
-            for (i, dst) in scratch.iter_mut().enumerate() {
-                let nb = &neighbors[i];
-                if nb.is_empty() {
-                    *dst = positions[i];
-                    continue;
+            let smooth_chunk = |start: usize, dst_chunk: &mut [[f64; 3]], src: &[[f64; 3]]| {
+                for (offset, dst) in dst_chunk.iter_mut().enumerate() {
+                    let i = start + offset;
+                    let nb = &neighbors[i];
+                    if nb.is_empty() {
+                        *dst = src[i];
+                        continue;
+                    }
+                    let mut avg = [0.0_f64; 3];
+                    for &j in nb {
+                        avg[0] += src[j][0];
+                        avg[1] += src[j][1];
+                        avg[2] += src[j][2];
+                    }
+                    let inv = 1.0 / nb.len() as f64;
+                    let p = src[i];
+                    *dst = [
+                        p[0] + factor * (avg[0] * inv - p[0]),
+                        p[1] + factor * (avg[1] * inv - p[1]),
+                        p[2] + factor * (avg[2] * inv - p[2]),
+                    ];
                 }
-                let mut avg = [0.0_f64; 3];
-                for &j in nb {
-                    avg[0] += positions[j][0];
-                    avg[1] += positions[j][1];
-                    avg[2] += positions[j][2];
-                }
-                let inv = 1.0 / nb.len() as f64;
-                let p = positions[i];
-                *dst = [
-                    p[0] + factor * (avg[0] * inv - p[0]),
-                    p[1] + factor * (avg[1] * inv - p[1]),
-                    p[2] + factor * (avg[2] * inv - p[2]),
-                ];
+            };
+
+            if workers <= 1 {
+                smooth_chunk(0, &mut scratch, positions);
+            } else {
+                let src_ref: &[[f64; 3]] = positions;
+                let chunk_size = scratch.len().div_ceil(workers);
+                std::thread::scope(|scope| {
+                    let mut chunks = scratch.chunks_mut(chunk_size).enumerate();
+                    if let Some((_, first)) = chunks.next() {
+                        let handles: Vec<_> = chunks
+                            .map(|(ci, chunk)| {
+                                let start = ci * chunk_size;
+                                scope.spawn(move || smooth_chunk(start, chunk, src_ref))
+                            })
+                            .collect();
+                        smooth_chunk(0, first, src_ref);
+                        for h in handles {
+                            h.join().expect("sdf_blend taubin worker panicked");
+                        }
+                    }
+                });
             }
             positions.copy_from_slice(&scratch);
         }
@@ -1176,13 +1713,13 @@ fn relax_short_edges(
         return;
     }
     let start_positions = positions.to_vec();
-    let mut edge_set: BTreeSet<(usize, usize)> = BTreeSet::new();
+    let mut edges: Vec<(usize, usize)> = Vec::with_capacity(triangles.len() * 3);
     let mut vert_tris: Vec<Vec<usize>> = vec![Vec::new(); positions.len()];
     let mut start_normals: Vec<[f64; 3]> = Vec::with_capacity(triangles.len());
     for (ti, &[a, b, c]) in triangles.iter().enumerate() {
-        edge_set.insert((a.min(b), a.max(b)));
-        edge_set.insert((b.min(c), b.max(c)));
-        edge_set.insert((c.min(a), c.max(a)));
+        edges.push((a.min(b), a.max(b)));
+        edges.push((b.min(c), b.max(c)));
+        edges.push((c.min(a), c.max(a)));
         vert_tris[a].push(ti);
         vert_tris[b].push(ti);
         vert_tris[c].push(ti);
@@ -1191,7 +1728,8 @@ fn relax_short_edges(
             sub3(start_positions[c], start_positions[a]),
         ));
     }
-    let edges: Vec<(usize, usize)> = edge_set.into_iter().collect();
+    edges.sort_unstable();
+    edges.dedup();
     let on_sym_plane: Vec<bool> = if keep_x_symmetry {
         positions.iter().map(|p| p[0].abs() <= 1e-9).collect()
     } else {
@@ -1201,21 +1739,67 @@ fn relax_short_edges(
     let mut disp = vec![[0.0_f64; 3]; positions.len()];
     let mut counts = vec![0u32; positions.len()];
     let mut next_pos = positions.to_vec();
+    let min_edge_sq_hi = min_edge_target * min_edge_target * (1.0 + 1e-12);
+    let min_cn_len = 2.0 * min_area;
+    let min_cn_sq = min_cn_len * min_cn_len;
+    let min_cn_sq_lo = min_cn_sq * (1.0 - 1e-12);
+    let min_cn_sq_hi = min_cn_sq * (1.0 + 1e-12);
+
+    #[inline]
+    fn tri_invalid(
+        cn: [f64; 3],
+        start_n: [f64; 3],
+        min_cn_len: f64,
+        min_cn_sq_lo: f64,
+        min_cn_sq_hi: f64,
+    ) -> bool {
+        let cn_sq = norm_sq3(cn);
+        !cn_sq.is_finite()
+            || cn_sq < min_cn_sq_lo
+            || (cn_sq <= min_cn_sq_hi && cn_sq.sqrt() < min_cn_len)
+            || dot3(start_n, cn) <= 0.0
+    }
+
+    let mut all_valid_at_start = true;
+    for &sn in &start_normals {
+        if tri_invalid(sn, sn, min_cn_len, min_cn_sq_lo, min_cn_sq_hi) {
+            all_valid_at_start = false;
+            break;
+        }
+    }
+
+    let mut short_verts: Vec<usize> = Vec::new();
+    let mut moved_verts: Vec<usize> = Vec::new();
+    let mut is_dirty: Vec<u8> = vec![0; positions.len()];
+    let mut next_dirty: Vec<u8> = vec![0; positions.len()];
+    let mut step_out: Vec<([f64; 3], bool)> = Vec::new();
+    let max_workers = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(8);
 
     for _ in 0..iterations {
-        disp.fill([0.0; 3]);
-        counts.fill(0);
+        short_verts.clear();
         let mut any_short = false;
 
         for &(a, b) in &edges {
             let d = sub3(positions[b], positions[a]);
-            let len = norm3(d);
+            let len_sq = norm_sq3(d);
+            if len_sq > min_edge_sq_hi {
+                continue;
+            }
+            let len = len_sq.sqrt();
             if len >= min_edge_target || len <= 1e-18 {
                 continue;
             }
             any_short = true;
             let push = 0.55 * (min_edge_target - len) / len;
             let step = scale3(d, push);
+            if counts[a] == 0 {
+                short_verts.push(a);
+            }
+            if counts[b] == 0 {
+                short_verts.push(b);
+            }
             for k in 0..3 {
                 disp[a][k] -= step[k];
                 disp[b][k] += step[k];
@@ -1230,81 +1814,167 @@ fn relax_short_edges(
 
         // Per-vertex local step-halving against current neighbors: never stalls globally and
         // preserves exact X-symmetry because mirrored vertices have identical local neighborhoods.
-        let mut any_moved = false;
-        for i in 0..positions.len() {
-            if counts[i] == 0 {
-                next_pos[i] = positions[i];
-                continue;
-            }
-            let inv = 1.0 / f64::from(counts[i]);
-            let base_step = [
-                if on_sym_plane[i] {
-                    0.0
-                } else {
-                    disp[i][0] * inv
-                },
-                disp[i][1] * inv,
-                disp[i][2] * inv,
-            ];
-            let mut alpha = 1.0_f64;
-            let mut chosen = positions[i];
-            for _ in 0..5 {
-                let cand = add3(positions[i], scale3(base_step, alpha));
-                let mut ok = true;
-                for &ti in &vert_tris[i] {
-                    let [a, b, c] = triangles[ti];
-                    let pa = if a == i { cand } else { positions[a] };
-                    let pb = if b == i { cand } else { positions[b] };
-                    let pc = if c == i { cand } else { positions[c] };
-                    let cn = cross3(sub3(pb, pa), sub3(pc, pa));
-                    let cn_len = norm3(cn);
-                    if !cn_len.is_finite()
-                        || cn_len < 2.0 * min_area
-                        || dot3(start_normals[ti], cn) <= 0.0
-                    {
-                        ok = false;
-                        break;
+        let eval_vert_chunk =
+            |verts: &[usize], out: &mut [([f64; 3], bool)], pos_ref: &[[f64; 3]]| {
+                for (&i, dst) in verts.iter().zip(out.iter_mut()) {
+                    let inv = 1.0 / f64::from(counts[i]);
+                    let base_step = [
+                        if on_sym_plane[i] {
+                            0.0
+                        } else {
+                            disp[i][0] * inv
+                        },
+                        disp[i][1] * inv,
+                        disp[i][2] * inv,
+                    ];
+                    let mut alpha = 1.0_f64;
+                    let mut chosen = pos_ref[i];
+                    let mut moved = false;
+                    for _ in 0..5 {
+                        let cand = add3(pos_ref[i], scale3(base_step, alpha));
+                        let mut ok = true;
+                        for &ti in &vert_tris[i] {
+                            let [a, b, c] = triangles[ti];
+                            let pa = if a == i { cand } else { pos_ref[a] };
+                            let pb = if b == i { cand } else { pos_ref[b] };
+                            let pc = if c == i { cand } else { pos_ref[c] };
+                            let cn = cross3(sub3(pb, pa), sub3(pc, pa));
+                            if tri_invalid(
+                                cn,
+                                start_normals[ti],
+                                min_cn_len,
+                                min_cn_sq_lo,
+                                min_cn_sq_hi,
+                            ) {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if ok {
+                            chosen = cand;
+                            moved = true;
+                            break;
+                        }
+                        alpha *= 0.5;
+                    }
+                    *dst = (chosen, moved);
+                }
+            };
+
+        step_out.resize(short_verts.len(), ([0.0; 3], false));
+        if max_workers > 1 && short_verts.len() >= 16_384 {
+            let pos_ref: &[[f64; 3]] = positions;
+            let workers = max_workers.min(short_verts.len().div_ceil(4096));
+            let chunk_size = short_verts.len().div_ceil(workers);
+            std::thread::scope(|scope| {
+                let mut pairs = short_verts
+                    .chunks(chunk_size)
+                    .zip(step_out.chunks_mut(chunk_size));
+                if let Some((first_v, first_o)) = pairs.next() {
+                    let handles: Vec<_> = pairs
+                        .map(|(vc, oc)| scope.spawn(move || eval_vert_chunk(vc, oc, pos_ref)))
+                        .collect();
+                    eval_vert_chunk(first_v, first_o, pos_ref);
+                    for h in handles {
+                        h.join().expect("sdf_blend relax worker panicked");
                     }
                 }
-                if ok {
-                    chosen = cand;
-                    any_moved = true;
-                    break;
-                }
-                alpha *= 0.5;
-            }
-            next_pos[i] = chosen;
+            });
+        } else {
+            eval_vert_chunk(&short_verts, &mut step_out, positions);
         }
 
-        if !any_moved {
+        moved_verts.clear();
+        for (&i, &(chosen, moved)) in short_verts.iter().zip(&step_out) {
+            next_pos[i] = chosen;
+            if moved {
+                moved_verts.push(i);
+                is_dirty[i] = 1;
+            }
+            disp[i] = [0.0; 3];
+            counts[i] = 0;
+        }
+
+        if moved_verts.is_empty() {
             break;
         }
+
         // Per-triangle rollback if two adjacent moving endpoints together inverted a triangle;
         // preserves exact X-symmetry because mirrored triangles fail and roll back identically.
-        for _ in 0..4 {
-            let mut reverted = false;
-            for (ti, &[a, b, c]) in triangles.iter().enumerate() {
-                let cn = cross3(
-                    sub3(next_pos[b], next_pos[a]),
-                    sub3(next_pos[c], next_pos[a]),
-                );
-                let cn_len = norm3(cn);
-                if !cn_len.is_finite()
-                    || cn_len < 2.0 * min_area
-                    || dot3(start_normals[ti], cn) <= 0.0
-                {
-                    next_pos[a] = positions[a];
-                    next_pos[b] = positions[b];
-                    next_pos[c] = positions[c];
-                    reverted = true;
+        let mut all_valid = false;
+        if all_valid_at_start {
+            for _ in 0..4 {
+                let mut reverted = false;
+                for (ti, &[a, b, c]) in triangles.iter().enumerate() {
+                    if (is_dirty[a] | is_dirty[b] | is_dirty[c]) == 0 {
+                        continue;
+                    }
+                    let cn = cross3(
+                        sub3(next_pos[b], next_pos[a]),
+                        sub3(next_pos[c], next_pos[a]),
+                    );
+                    if tri_invalid(
+                        cn,
+                        start_normals[ti],
+                        min_cn_len,
+                        min_cn_sq_lo,
+                        min_cn_sq_hi,
+                    ) {
+                        for v in [a, b, c] {
+                            if next_pos[v] != positions[v] {
+                                next_pos[v] = positions[v];
+                                next_dirty[v] = 1;
+                            }
+                        }
+                        reverted = true;
+                    }
+                }
+                is_dirty.fill(0);
+                if !reverted {
+                    all_valid = true;
+                    break;
+                }
+                std::mem::swap(&mut is_dirty, &mut next_dirty);
+            }
+            is_dirty.fill(0);
+            next_dirty.fill(0);
+        } else {
+            for &i in &moved_verts {
+                is_dirty[i] = 0;
+            }
+            for _ in 0..4 {
+                let mut reverted = false;
+                for (ti, &[a, b, c]) in triangles.iter().enumerate() {
+                    let cn = cross3(
+                        sub3(next_pos[b], next_pos[a]),
+                        sub3(next_pos[c], next_pos[a]),
+                    );
+                    if tri_invalid(
+                        cn,
+                        start_normals[ti],
+                        min_cn_len,
+                        min_cn_sq_lo,
+                        min_cn_sq_hi,
+                    ) {
+                        next_pos[a] = positions[a];
+                        next_pos[b] = positions[b];
+                        next_pos[c] = positions[c];
+                        reverted = true;
+                    }
+                }
+                if !reverted {
+                    all_valid = true;
+                    break;
                 }
             }
-            if !reverted {
-                break;
-            }
         }
-        if triangles_well_conditioned(&start_positions, &next_pos, triangles, min_area) {
-            positions.copy_from_slice(&next_pos);
+
+        if all_valid || triangles_well_conditioned(&start_positions, &next_pos, triangles, min_area)
+        {
+            for &i in &moved_verts {
+                positions[i] = next_pos[i];
+            }
+            all_valid_at_start = true;
         } else {
             break;
         }
@@ -1418,27 +2088,146 @@ fn tag_labeled_faces(
         return BTreeMap::new();
     }
 
-    let mut node_labels: BTreeMap<String, Vec<FaceId>> = BTreeMap::new();
-    for (&[a, b, c], &fid) in triangles.iter().zip(face_ids) {
-        let centroid = [
-            (positions[a][0] + positions[b][0] + positions[c][0]) / 3.0,
-            (positions[a][1] + positions[b][1] + positions[c][1]) / 3.0,
-            (positions[a][2] + positions[b][2] + positions[c][2]) / 3.0 - z_shift,
-        ];
-        let mut best_dist = f64::INFINITY;
-        let mut best_label: Option<&str> = None;
-        for &ni in &labeled_indices {
-            let d = field.nodes[ni].eval_nearest_surface_dist(centroid);
-            if d < best_dist {
-                best_dist = d;
-                best_label = field.nodes[ni].label.as_deref();
+    let mut assigned = vec![u32::MAX; triangles.len()];
+    let classify_slice = |tris: &[[usize; 3]], out: &mut [u32]| {
+        for (&[a, b, c], dst) in tris.iter().zip(out.iter_mut()) {
+            let centroid = [
+                (positions[a][0] + positions[b][0] + positions[c][0]) / 3.0,
+                (positions[a][1] + positions[b][1] + positions[c][1]) / 3.0,
+                (positions[a][2] + positions[b][2] + positions[c][2]) / 3.0 - z_shift,
+            ];
+            let mut best_dist = f64::INFINITY;
+            let mut best_ni = u32::MAX;
+            for &ni in &labeled_indices {
+                let d = field.nodes[ni].eval_nearest_surface_dist_if_better(centroid, best_dist);
+                if d < best_dist {
+                    best_dist = d;
+                    best_ni = ni as u32;
+                }
             }
+            *dst = best_ni;
         }
-        if let Some(lbl) = best_label {
-            node_labels.entry(lbl.to_string()).or_default().push(fid);
+    };
+
+    let workers = if triangles.len() >= 1024 {
+        std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(8)
+    } else {
+        1
+    };
+
+    if workers <= 1 {
+        classify_slice(triangles, &mut assigned);
+    } else {
+        let chunk_size = triangles.len().div_ceil(workers);
+        std::thread::scope(|scope| {
+            let mut pairs = triangles
+                .chunks(chunk_size)
+                .zip(assigned.chunks_mut(chunk_size));
+            if let Some((first_tris, first_out)) = pairs.next() {
+                let handles: Vec<_> = pairs
+                    .map(|(t_chunk, o_chunk)| scope.spawn(move || classify_slice(t_chunk, o_chunk)))
+                    .collect();
+                classify_slice(first_tris, first_out);
+                for h in handles {
+                    h.join()
+                        .expect("sdf_blend tag_labeled_faces worker panicked");
+                }
+            }
+        });
+    }
+
+    let mut per_node: Vec<Vec<FaceId>> = vec![Vec::new(); field.nodes.len()];
+    for (&ni, &fid) in assigned.iter().zip(face_ids) {
+        if ni != u32::MAX {
+            per_node[ni as usize].push(fid);
         }
     }
+    let mut node_labels: BTreeMap<String, Vec<FaceId>> = BTreeMap::new();
+    for (ni, fids) in per_node.into_iter().enumerate() {
+        if fids.is_empty() {
+            continue;
+        }
+        if let Some(lbl) = field.nodes[ni].label.as_deref() {
+            match node_labels.get_mut(lbl) {
+                Some(existing) => existing.extend(fids),
+                None => {
+                    node_labels.insert(lbl.to_string(), fids);
+                }
+            }
+        }
+    }
+    // Preserve exact face_ids order when multiple nodes share the same label.
+    for fids in node_labels.values_mut() {
+        fids.sort_unstable();
+    }
     node_labels
+}
+
+struct ValidatedCandidate {
+    mesh: PolyMesh,
+    face_ids: Vec<FaceId>,
+    z_shift: f64,
+    scale: f64,
+    final_max_z: f64,
+}
+
+fn assemble_ground_scale_validate(
+    positions: &[[f64; 3]],
+    triangles: &[[usize; 3]],
+    ground_z: bool,
+    target_height: Option<f64>,
+) -> Result<ValidatedCandidate, ModelError> {
+    let (mut mesh, face_ids) = assemble_polymesh(positions, triangles)?;
+    let mut z_shift = 0.0_f64;
+    if ground_z {
+        let min_z_f32 = mesh
+            .vertices
+            .values()
+            .map(|p| p[2])
+            .fold(f32::INFINITY, f32::min);
+        if min_z_f32.is_finite() && min_z_f32 != 0.0 {
+            z_shift = -f64::from(min_z_f32);
+            for p in mesh.vertices.values_mut() {
+                p[2] = (f64::from(p[2]) + z_shift) as f32;
+            }
+        }
+    }
+
+    let mut scale = 1.0_f64;
+    let mut final_max_z = f64::NEG_INFINITY;
+    if let Some(th) = target_height {
+        let mut min_z = f64::INFINITY;
+        let mut max_z = f64::NEG_INFINITY;
+        for p in mesh.vertices.values() {
+            let z = f64::from(p[2]);
+            min_z = min_z.min(z);
+            max_z = max_z.max(z);
+        }
+        let measured_h = (max_z - min_z).max(1e-6);
+        scale = th / measured_h;
+        if (scale - 1.0).abs() > 1e-4 {
+            for p in mesh.vertices.values_mut() {
+                p[0] = (f64::from(p[0]) * scale) as f32;
+                p[1] = (f64::from(p[1]) * scale) as f32;
+                let z = ((f64::from(p[2]) - min_z) * scale) as f32;
+                p[2] = z;
+                final_max_z = final_max_z.max(f64::from(z));
+            }
+        } else {
+            final_max_z = max_z;
+        }
+    }
+
+    validate(&mesh)?;
+    Ok(ValidatedCandidate {
+        mesh,
+        face_ids,
+        z_shift,
+        scale,
+        final_max_z,
+    })
 }
 
 /// Evaluates an implicit SDF node list with smooth C² boolean blending and extracts a
@@ -1447,6 +2236,17 @@ pub fn build_sdf_blend_mesh(
     nodes: &[SdfNode],
     options: &SdfBlendOptions,
 ) -> Result<SdfBlendResult, ModelError> {
+    let (res, _, _) = build_sdf_blend_mesh_with_target_height(nodes, options, None)?;
+    Ok(res)
+}
+
+/// Internal variant used by `character_base` that applies `ground_z` and uniform `target_height`
+/// normalization prior to the single strict [`validate`] call, returning `(result, scale, final_max_z)`.
+pub(crate) fn build_sdf_blend_mesh_with_target_height(
+    nodes: &[SdfNode],
+    options: &SdfBlendOptions,
+    target_height: Option<f64>,
+) -> Result<(SdfBlendResult, f64, f64), ModelError> {
     if !options.padding.is_finite() || options.padding < 0.0 {
         return Err(invalid("sdf_blend padding must be finite and >= 0"));
     }
@@ -1483,7 +2283,7 @@ pub fn build_sdf_blend_mesh(
 
     // Build candidate smoothed/projected positions, validating and falling back cleanly if needed.
     let mut final_positions = raw_positions.clone();
-    let mut chosen: Option<(PolyMesh, Vec<FaceId>, Vec<[f64; 3]>)> = None;
+    let mut chosen: Option<(ValidatedCandidate, Vec<[f64; 3]>)> = None;
 
     if smooth_iterations > 0 || options.project_to_surface {
         let mut cand = raw_positions.clone();
@@ -1503,10 +2303,14 @@ pub fn build_sdf_blend_mesh(
                 32,
             );
             if signed_volume(&cand, &triangles) > 0.0
-                && let Ok((mesh, fids)) = assemble_polymesh(&cand, &triangles)
-                && validate(&mesh).is_ok()
+                && let Ok(vc) = assemble_ground_scale_validate(
+                    &cand,
+                    &triangles,
+                    options.ground_z,
+                    target_height,
+                )
             {
-                chosen = Some((mesh, fids, cand));
+                chosen = Some((vc, cand));
             }
         }
 
@@ -1524,10 +2328,14 @@ pub fn build_sdf_blend_mesh(
                     32,
                 );
                 if signed_volume(&smooth_only, &triangles) > 0.0
-                    && let Ok((mesh, fids)) = assemble_polymesh(&smooth_only, &triangles)
-                    && validate(&mesh).is_ok()
+                    && let Ok(vc) = assemble_ground_scale_validate(
+                        &smooth_only,
+                        &triangles,
+                        options.ground_z,
+                        target_height,
+                    )
                 {
-                    chosen = Some((mesh, fids, smooth_only));
+                    chosen = Some((vc, smooth_only));
                 }
             }
         }
@@ -1545,42 +2353,35 @@ pub fn build_sdf_blend_mesh(
             );
             if triangles_well_conditioned(&raw_positions, &relaxed_raw, &triangles, min_area)
                 && signed_volume(&relaxed_raw, &triangles) > 0.0
-                && let Ok((mesh, fids)) = assemble_polymesh(&relaxed_raw, &triangles)
-                && validate(&mesh).is_ok()
+                && let Ok(vc) = assemble_ground_scale_validate(
+                    &relaxed_raw,
+                    &triangles,
+                    options.ground_z,
+                    target_height,
+                )
             {
-                chosen = Some((mesh, fids, relaxed_raw));
+                chosen = Some((vc, relaxed_raw));
             }
         }
     }
 
-    // Fallback 2: exact unprojected Marching Tetrahedra mesh.
-    let (mut mesh, face_ids) = if let Some((m, fids, pos)) = chosen {
+    // Fallback 3: exact unprojected Marching Tetrahedra mesh.
+    let ValidatedCandidate {
+        mesh,
+        face_ids,
+        z_shift,
+        scale,
+        final_max_z,
+    } = if let Some((vc, pos)) = chosen {
         final_positions = pos;
-        (m, fids)
+        vc
     } else {
-        let (m, fids) = assemble_polymesh(&raw_positions, &triangles)?;
-        validate(&m)?;
-        (m, fids)
+        assemble_ground_scale_validate(&raw_positions, &triangles, options.ground_z, target_height)?
     };
 
-    // Ground min_z == 0.0 if requested.
-    let mut z_shift = 0.0_f64;
-    if options.ground_z {
-        let min_z_f32 = mesh
-            .vertices
-            .values()
-            .map(|p| p[2])
-            .fold(f32::INFINITY, f32::min);
-        if min_z_f32.is_finite() && min_z_f32 != 0.0 {
-            z_shift = -f64::from(min_z_f32);
-            for p in mesh.vertices.values_mut() {
-                p[2] = (f64::from(p[2]) + z_shift) as f32;
-            }
-            for p in &mut final_positions {
-                p[2] += z_shift;
-            }
-            // Re-validate after grounding shift.
-            validate(&mesh)?;
+    if z_shift != 0.0 {
+        for p in &mut final_positions {
+            p[2] += z_shift;
         }
     }
 
@@ -1588,15 +2389,19 @@ pub fn build_sdf_blend_mesh(
     let vertex_count = mesh.vertices.len();
     let triangle_count = mesh.faces.len();
 
-    Ok(SdfBlendResult {
-        mesh,
-        resolution,
-        grid_dims: grid.dims,
-        vertex_count,
-        triangle_count,
-        primitive_count: nodes.len(),
-        node_labels,
-    })
+    Ok((
+        SdfBlendResult {
+            mesh,
+            resolution,
+            grid_dims: grid.dims,
+            vertex_count,
+            triangle_count,
+            primitive_count: nodes.len(),
+            node_labels,
+        },
+        scale,
+        final_max_z,
+    ))
 }
 
 #[cfg(test)]

@@ -1,12 +1,15 @@
 //! Zero-allocation runtime skeletal animation, smooth crossfade blending,
 //! socket tracking, ragdoll world-capsule synchronization, and analytic two-bone IK
 //! controller consuming [`PackSkin`] straight from `MOLDPAK1`.
-use super::{Clip, MAX_BONES, TwoBoneIkResult, solve_two_bone_ik, validate_frame};
+use super::{
+    Clip, Definition, MAX_BONES, Pose, PoseKey, TwoBoneIkResult, inverse_bind_matrices,
+    solve_two_bone_ik, valid_name, validate_frame, validate_pose,
+};
 use crate::assembly::Frame;
-use crate::moldpack::PackSkin;
+use crate::moldpack::{PackBone, PackSkin};
 use crate::{ModelError, cross, dot, invalid};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 
 /// World-space ragdoll / hitbox capsule synchronized to the current animated pose.
@@ -45,10 +48,61 @@ enum ActivePlayback {
     Crossfading(CrossfadeState),
 }
 
+/// Configuration for a zero-allocation secondary-motion spring bone chain.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default)]
+pub struct SpringChainConfig {
+    /// Unique identifier for this spring chain (used by [`CharacterAnimator::set_spring_wind`]).
+    pub name: String,
+    /// Ordered root-to-tip bone names in the chain (e.g. `["tail_0", "tail_1", "tail_2"]`).
+    pub bone_names: Vec<String>,
+    /// Restoring spring stiffness pulling toward the animated pose (`> 0.0`, default `18.0`).
+    pub stiffness: f32,
+    /// Per-step velocity damping factor in `0.0..=1.0` (default `0.18`).
+    pub damping: f32,
+    /// World-space gravity acceleration in m/s² (default `[0.0, 0.0, -9.81]`).
+    pub gravity: [f32; 3],
+    /// World-space wind acceleration in m/s² (default `[0.0, 0.0, 0.0]`).
+    pub wind: [f32; 3],
+    /// Maximum swing cone half-angle around the animated target direction in radians (`0.0..=PI`).
+    pub max_angle_rad: f32,
+}
+
+impl Default for SpringChainConfig {
+    fn default() -> Self {
+        Self {
+            name: "spring_chain".to_owned(),
+            bone_names: Vec::new(),
+            stiffness: 18.0,
+            damping: 0.18,
+            gravity: [0.0, 0.0, -9.81],
+            wind: [0.0, 0.0, 0.0],
+            max_angle_rad: 0.65,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct SpringBoneState {
+    bone_index: usize,
+    rest_tip_local: [f64; 3],
+    bone_length: f64,
+    current_tip: [f64; 3],
+    prev_tip: [f64; 3],
+    prev_dt: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct SpringChainRuntime {
+    config: SpringChainConfig,
+    bones: Vec<SpringBoneState>,
+}
+
 /// Zero-allocation runtime character animation controller for Kiln & Primitive.
 ///
-/// Pre-allocates all bone, blend, skinning-matrix, morph-weight, and ragdoll-capsule
-/// buffers once in [`CharacterAnimator::from_pack_skin`]; per-frame calls to
+/// Pre-allocates all bone, blend, skinning-matrix, morph-weight, ragdoll-capsule,
+/// and spring-bone buffers once in [`CharacterAnimator::from_pack_skin`] /
+/// [`CharacterAnimator::add_spring_chain`]; per-frame calls to
 /// [`CharacterAnimator::tick`], [`CharacterAnimator::evaluate`],
 /// [`CharacterAnimator::apply_two_bone_ik`], [`CharacterAnimator::bone_world_matrix`],
 /// and [`CharacterAnimator::socket_world_matrix`] perform zero heap allocations.
@@ -60,6 +114,8 @@ pub struct CharacterAnimator {
     world_frames: Vec<Frame>,
     blend_frames_a: Vec<Frame>,
     blend_frames_b: Vec<Frame>,
+    #[serde(default)]
+    spring_base_local_frames: Vec<Frame>,
     skin_matrices: Vec<[f32; 16]>,
     morph_weights: Vec<f32>,
     morph_weights_a: Vec<f32>,
@@ -70,6 +126,8 @@ pub struct CharacterAnimator {
     /// Pre-converted local socket frames aligned 1:1 with `skin.sockets`.
     socket_local_frames: Vec<Frame>,
     ragdoll_world: Vec<WorldCapsule>,
+    #[serde(default)]
+    spring_chains: Vec<SpringChainRuntime>,
     bone_index_by_name: BTreeMap<String, usize>,
     clip_index_by_name: BTreeMap<String, usize>,
     socket_index_by_name: BTreeMap<String, usize>,
@@ -214,6 +272,123 @@ fn mul_mat3_f64(a: [[f64; 3]; 3], b: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
 #[inline]
 fn transpose_mat3_f64(r: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
     std::array::from_fn(|i| std::array::from_fn(|j| r[j][i]))
+}
+
+#[inline]
+fn mat3_vec_f64(r: [[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
+    [
+        r[0][0] * v[0] + r[0][1] * v[1] + r[0][2] * v[2],
+        r[1][0] * v[0] + r[1][1] * v[1] + r[1][2] * v[2],
+        r[2][0] * v[0] + r[2][1] * v[1] + r[2][2] * v[2],
+    ]
+}
+
+#[inline]
+fn vec3_norm_f64(v: [f64; 3]) -> f64 {
+    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
+}
+
+#[inline]
+fn vec3_normalize_f64(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = vec3_norm_f64(v);
+    if len > 1e-12 && len.is_finite() {
+        Some([v[0] / len, v[1] / len, v[2] / len])
+    } else {
+        None
+    }
+}
+
+#[inline]
+fn orthogonal_unit_f64(v: [f64; 3]) -> [f64; 3] {
+    let axis = if v[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    vec3_normalize_f64(cross(v, axis)).unwrap_or([0.0, 0.0, 1.0])
+}
+
+#[inline]
+fn quat_from_unit_vectors_f64(from: [f64; 3], to: [f64; 3]) -> [f64; 4] {
+    let d = dot(from, to).clamp(-1.0, 1.0);
+    if d > 0.999_999_9 {
+        return [0.0, 0.0, 0.0, 1.0];
+    }
+    if d < -0.999_999_9 {
+        let axis = orthogonal_unit_f64(from);
+        return [axis[0], axis[1], axis[2], 0.0];
+    }
+    let c = cross(from, to);
+    quat_normalize_f64([c[0], c[1], c[2], 1.0 + d])
+}
+
+#[inline]
+fn quat_conj_f64(q: [f64; 4]) -> [f64; 4] {
+    [-q[0], -q[1], -q[2], q[3]]
+}
+
+#[inline]
+fn quat_mul_f64(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    quat_normalize_f64([
+        a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+        a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+        a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+    ])
+}
+
+#[inline]
+fn frame_point_f64(f: &Frame, p: [f64; 3]) -> [f64; 3] {
+    let r = f.rotation.map(|row| row.map(f64::from));
+    let v = mat3_vec_f64(r, p);
+    [
+        f64::from(f.translation[0]) + v[0],
+        f64::from(f.translation[1]) + v[1],
+        f64::from(f.translation[2]) + v[2],
+    ]
+}
+
+fn validate_spring_chain_config(config: &SpringChainConfig) -> Result<(), ModelError> {
+    valid_name(&config.name)?;
+    if config.bone_names.is_empty() {
+        return Err(invalid(format!(
+            "SpringChainConfig '{}' requires at least one bone",
+            config.name
+        )));
+    }
+    if !config.stiffness.is_finite() || config.stiffness <= 0.0 {
+        return Err(invalid(format!(
+            "SpringChainConfig '{}' stiffness must be finite and > 0.0 (got {})",
+            config.name, config.stiffness
+        )));
+    }
+    if !config.damping.is_finite() || !(0.0..=1.0).contains(&config.damping) {
+        return Err(invalid(format!(
+            "SpringChainConfig '{}' damping must be in 0.0..=1.0 (got {})",
+            config.name, config.damping
+        )));
+    }
+    if config.gravity.iter().any(|v| !v.is_finite()) {
+        return Err(invalid(format!(
+            "SpringChainConfig '{}' gravity must be finite",
+            config.name
+        )));
+    }
+    if config.wind.iter().any(|v| !v.is_finite()) {
+        return Err(invalid(format!(
+            "SpringChainConfig '{}' wind must be finite",
+            config.name
+        )));
+    }
+    if !config.max_angle_rad.is_finite()
+        || !(0.0..=std::f32::consts::PI).contains(&config.max_angle_rad)
+    {
+        return Err(invalid(format!(
+            "SpringChainConfig '{}' max_angle_rad must be in 0.0..=PI (got {})",
+            config.name, config.max_angle_rad
+        )));
+    }
+    Ok(())
 }
 
 #[inline]
@@ -567,6 +742,7 @@ impl CharacterAnimator {
         let world_frames = rest_local_frames.clone();
         let blend_frames_a = rest_local_frames.clone();
         let blend_frames_b = rest_local_frames.clone();
+        let spring_base_local_frames = rest_local_frames.clone();
 
         let mut animator = Self {
             skin,
@@ -575,6 +751,7 @@ impl CharacterAnimator {
             world_frames,
             blend_frames_a,
             blend_frames_b,
+            spring_base_local_frames,
             skin_matrices: vec![IDENTITY_MAT4; bone_count],
             morph_weights: vec![0.0_f32; morph_count],
             morph_weights_a: vec![0.0_f32; morph_count],
@@ -583,6 +760,7 @@ impl CharacterAnimator {
             clip_key_morphs,
             socket_local_frames,
             ragdoll_world,
+            spring_chains: Vec::new(),
             bone_index_by_name,
             clip_index_by_name,
             socket_index_by_name,
@@ -591,6 +769,195 @@ impl CharacterAnimator {
         };
         animator.evaluate();
         Ok(animator)
+    }
+
+    fn is_ancestor(&self, ancestor: usize, mut node: usize) -> bool {
+        while let Some(p) = self.skin.bones[node].parent {
+            let pi = p as usize;
+            if pi == ancestor {
+                return true;
+            }
+            node = pi;
+        }
+        false
+    }
+
+    /// Resolves bone indices and rest bone lengths once and pre-allocates spring bone state so
+    /// [`CharacterAnimator::tick`] remains 100% zero-allocation.
+    pub fn add_spring_chain(&mut self, config: SpringChainConfig) -> Result<(), ModelError> {
+        validate_spring_chain_config(&config)?;
+        if self
+            .spring_chains
+            .iter()
+            .any(|c| c.config.name == config.name)
+        {
+            return Err(invalid(format!(
+                "duplicate spring chain name '{}'",
+                config.name
+            )));
+        }
+
+        let mut seen = BTreeSet::new();
+        let mut bone_indices = Vec::with_capacity(config.bone_names.len());
+        for bone_name in &config.bone_names {
+            let &idx = self.bone_index_by_name.get(bone_name).ok_or_else(|| {
+                invalid(format!(
+                    "SpringChainConfig '{}' references unknown bone '{bone_name}'",
+                    config.name
+                ))
+            })?;
+            if !seen.insert(idx) {
+                return Err(invalid(format!(
+                    "SpringChainConfig '{}' contains duplicate bone '{bone_name}'",
+                    config.name
+                )));
+            }
+            bone_indices.push(idx);
+        }
+        for pair in bone_indices.windows(2) {
+            if !self.is_ancestor(pair[0], pair[1]) {
+                return Err(invalid(format!(
+                    "SpringChainConfig '{}' bone '{}' must be an ancestor of '{}'",
+                    config.name, self.skin.bones[pair[0]].name, self.skin.bones[pair[1]].name
+                )));
+            }
+        }
+
+        // Compute rest-space world frames to derive leaf bone tip offsets cleanly.
+        let bone_count = self.skin.bones.len();
+        let mut rest_world = Vec::with_capacity(bone_count);
+        for i in 0..bone_count {
+            let wf = match self.skin.bones[i].parent {
+                Some(p) => compose_frame_f64(&rest_world[p as usize], &self.rest_local_frames[i]),
+                None => self.rest_local_frames[i].clone(),
+            };
+            rest_world.push(wf);
+        }
+
+        let mut states = Vec::with_capacity(bone_indices.len());
+        for (pos, &bone_idx) in bone_indices.iter().enumerate() {
+            let next_in_chain = bone_indices.get(pos + 1).copied();
+            let mut rest_tip_local: Option<[f64; 3]> = None;
+
+            // 1. Prefer the next bone in the chain if it is a direct child.
+            if let Some(next_idx) = next_in_chain
+                && self.skin.bones[next_idx].parent == Some(bone_idx as u32)
+            {
+                let v = self.rest_local_frames[next_idx].translation.map(f64::from);
+                if vec3_norm_f64(v) > 1e-4 {
+                    rest_tip_local = Some(v);
+                }
+            }
+            // 2. Otherwise, if next_in_chain is a deeper descendant, express its rest position in bone_idx's local frame.
+            if rest_tip_local.is_none()
+                && let Some(next_idx) = next_in_chain
+            {
+                let delta_w = [
+                    f64::from(rest_world[next_idx].translation[0])
+                        - f64::from(rest_world[bone_idx].translation[0]),
+                    f64::from(rest_world[next_idx].translation[1])
+                        - f64::from(rest_world[bone_idx].translation[1]),
+                    f64::from(rest_world[next_idx].translation[2])
+                        - f64::from(rest_world[bone_idx].translation[2]),
+                ];
+                if vec3_norm_f64(delta_w) > 1e-4 {
+                    let r_w = rest_world[bone_idx].rotation.map(|row| row.map(f64::from));
+                    rest_tip_local = Some(mat3_vec_f64(transpose_mat3_f64(r_w), delta_w));
+                }
+            }
+            // 3. Otherwise, look for any direct child bone in the skeleton.
+            if rest_tip_local.is_none() {
+                for (child_idx, child_bone) in self.skin.bones.iter().enumerate() {
+                    if child_bone.parent == Some(bone_idx as u32) {
+                        let v = self.rest_local_frames[child_idx].translation.map(f64::from);
+                        if vec3_norm_f64(v) > 1e-4 {
+                            rest_tip_local = Some(v);
+                            break;
+                        }
+                    }
+                }
+            }
+            // 4. Leaf bone fallback: extend along parent -> bone direction in bone_idx's local space.
+            if rest_tip_local.is_none()
+                && let Some(p) = self.skin.bones[bone_idx].parent
+            {
+                let pi = p as usize;
+                let delta_w = [
+                    f64::from(rest_world[bone_idx].translation[0])
+                        - f64::from(rest_world[pi].translation[0]),
+                    f64::from(rest_world[bone_idx].translation[1])
+                        - f64::from(rest_world[pi].translation[1]),
+                    f64::from(rest_world[bone_idx].translation[2])
+                        - f64::from(rest_world[pi].translation[2]),
+                ];
+                let len = vec3_norm_f64(delta_w);
+                if len > 1e-4 {
+                    let r_w = rest_world[bone_idx].rotation.map(|row| row.map(f64::from));
+                    let local_dir = mat3_vec_f64(
+                        transpose_mat3_f64(r_w),
+                        [delta_w[0] / len, delta_w[1] / len, delta_w[2] / len],
+                    );
+                    let tip_len = len.clamp(0.05, 0.5);
+                    rest_tip_local = Some([
+                        local_dir[0] * tip_len,
+                        local_dir[1] * tip_len,
+                        local_dir[2] * tip_len,
+                    ]);
+                }
+            }
+            // 5. Final fallback for an isolated root leaf bone.
+            let rest_tip_local = rest_tip_local.unwrap_or([0.0, 0.0, 0.2]);
+            let bone_length = vec3_norm_f64(rest_tip_local).max(1e-4);
+            let current_tip = frame_point_f64(&self.world_frames[bone_idx], rest_tip_local);
+            states.push(SpringBoneState {
+                bone_index: bone_idx,
+                rest_tip_local,
+                bone_length,
+                current_tip,
+                prev_tip: current_tip,
+                prev_dt: 0.0,
+            });
+        }
+
+        self.spring_chains.push(SpringChainRuntime {
+            config,
+            bones: states,
+        });
+        Ok(())
+    }
+
+    /// Snaps all spring-bone tip states cleanly to the current animated pose with zero velocity.
+    pub fn reset_spring_chains(&mut self) {
+        self.evaluate();
+        for chain in &mut self.spring_chains {
+            for sb in &mut chain.bones {
+                let tip = frame_point_f64(&self.world_frames[sb.bone_index], sb.rest_tip_local);
+                sb.current_tip = tip;
+                sb.prev_tip = tip;
+                sb.prev_dt = 0.0;
+            }
+        }
+    }
+
+    /// Updates the world-space wind acceleration vector for a registered spring chain.
+    pub fn set_spring_wind(&mut self, chain_name: &str, wind: [f32; 3]) -> Result<(), ModelError> {
+        if wind.iter().any(|v| !v.is_finite()) {
+            return Err(invalid(format!(
+                "wind vector for spring chain '{chain_name}' must be finite"
+            )));
+        }
+        let chain = self
+            .spring_chains
+            .iter_mut()
+            .find(|c| c.config.name == chain_name)
+            .ok_or_else(|| invalid(format!("unknown spring chain '{chain_name}'")))?;
+        chain.config.wind = wind;
+        Ok(())
+    }
+
+    /// Returns the number of registered secondary-motion spring chains.
+    pub fn spring_chain_count(&self) -> usize {
+        self.spring_chains.len()
     }
 
     /// Starts playing `clip_name` from `t = 0.0` at `speed = 1.0` and evaluates immediately.
@@ -670,8 +1037,10 @@ impl CharacterAnimator {
         Ok(())
     }
 
-    /// Advances playback / crossfade time by `dt_sec` and re-evaluates all bone, skinning,
-    /// morph, and ragdoll outputs in-place with zero heap allocations.
+    /// Advances playback / crossfade time by `dt_sec`, runs deterministic zero-allocation
+    /// secondary-motion spring-bone substeps (if any spring chains are registered), and
+    /// re-evaluates all bone, skinning, morph, and ragdoll outputs in-place with zero heap
+    /// allocations.
     pub fn tick(&mut self, dt_sec: f32) {
         if !dt_sec.is_finite() || dt_sec < 0.0 {
             return;
@@ -703,13 +1072,22 @@ impl CharacterAnimator {
         {
             self.playback = ActivePlayback::Playing(cf.to);
         }
-        self.evaluate();
+        self.evaluate_animation_local();
+        if !self.spring_chains.is_empty() && dt_sec > 0.0 {
+            self.step_spring_chains(dt_sec);
+        }
+        self.recompute_world_and_outputs();
     }
 
     /// Evaluates the current animation/crossfade pose into pre-allocated `local_frames`,
     /// `world_frames`, GPU-ready column-major `skin_matrices`, `morph_weights`, and
     /// `ragdoll_world` capsules with zero heap allocations.
     pub fn evaluate(&mut self) {
+        self.evaluate_animation_local();
+        self.recompute_world_and_outputs();
+    }
+
+    fn evaluate_animation_local(&mut self) {
         let bone_count = self.rest_local_frames.len();
         let morph_count = self.morph_weights.len();
 
@@ -796,8 +1174,173 @@ impl CharacterAnimator {
                 }
             }
         }
+    }
 
-        self.recompute_world_and_outputs();
+    fn step_spring_chains(&mut self, dt_sec: f32) {
+        let bone_count = self.skin.bones.len();
+        let total_dt = f64::from(dt_sec);
+        if total_dt <= 0.0 || !total_dt.is_finite() {
+            return;
+        }
+        // Deterministically substep with dt <= 1/60s (strictly <= 0.05s) for unconditional stability.
+        const MAX_SUBSTEP: f64 = 1.0 / 60.0;
+        let steps = (total_dt / MAX_SUBSTEP).ceil().clamp(1.0, 240.0) as usize;
+        let h = (total_dt / steps as f64).min(0.05);
+
+        // Preserve un-sprung animated local transforms in a pre-allocated buffer (zero alloc).
+        if self.spring_base_local_frames.len() != bone_count {
+            self.spring_base_local_frames = self.local_frames.clone();
+        } else {
+            self.spring_base_local_frames
+                .clone_from_slice(&self.local_frames);
+        }
+
+        for _ in 0..steps {
+            self.local_frames
+                .clone_from_slice(&self.spring_base_local_frames);
+            for i in 0..bone_count {
+                self.world_frames[i] = match self.skin.bones[i].parent {
+                    Some(p) => {
+                        compose_frame_f64(&self.world_frames[p as usize], &self.local_frames[i])
+                    }
+                    None => self.local_frames[i].clone(),
+                };
+            }
+
+            let chain_count = self.spring_chains.len();
+            for chain_idx in 0..chain_count {
+                let stiffness = f64::from(self.spring_chains[chain_idx].config.stiffness);
+                let damping = f64::from(self.spring_chains[chain_idx].config.damping);
+                let gravity = self.spring_chains[chain_idx].config.gravity.map(f64::from);
+                let wind = self.spring_chains[chain_idx].config.wind.map(f64::from);
+                let max_angle_rad = f64::from(self.spring_chains[chain_idx].config.max_angle_rad);
+                let damp_factor = (1.0 - damping).clamp(0.0, 1.0).powf(h * 60.0);
+                let inv_denom = 1.0 / (1.0 + stiffness * h * h);
+
+                let sb_count = self.spring_chains[chain_idx].bones.len();
+                for sb_idx in 0..sb_count {
+                    let (bone_idx, rest_tip_local, bone_length) = {
+                        let sb = &self.spring_chains[chain_idx].bones[sb_idx];
+                        (sb.bone_index, sb.rest_tip_local, sb.bone_length)
+                    };
+
+                    let target_rot = self.world_frames[bone_idx]
+                        .rotation
+                        .map(|row| row.map(f64::from));
+                    let head = self.world_frames[bone_idx].translation.map(f64::from);
+                    let target_offset = mat3_vec_f64(target_rot, rest_tip_local);
+                    let target_tip = [
+                        head[0] + target_offset[0],
+                        head[1] + target_offset[1],
+                        head[2] + target_offset[2],
+                    ];
+                    let target_dir = vec3_normalize_f64(target_offset).unwrap_or([0.0, 0.0, 1.0]);
+
+                    let dir = {
+                        let state = &mut self.spring_chains[chain_idx].bones[sb_idx];
+                        let vel = if state.prev_dt > 1e-9 {
+                            [
+                                (state.current_tip[0] - state.prev_tip[0]) / state.prev_dt,
+                                (state.current_tip[1] - state.prev_tip[1]) / state.prev_dt,
+                                (state.current_tip[2] - state.prev_tip[2]) / state.prev_dt,
+                            ]
+                        } else {
+                            [0.0; 3]
+                        };
+                        let next_vel = [
+                            (vel[0] * damp_factor
+                                + (stiffness * (target_tip[0] - state.current_tip[0])
+                                    + gravity[0]
+                                    + wind[0])
+                                    * h)
+                                * inv_denom,
+                            (vel[1] * damp_factor
+                                + (stiffness * (target_tip[1] - state.current_tip[1])
+                                    + gravity[1]
+                                    + wind[1])
+                                    * h)
+                                * inv_denom,
+                            (vel[2] * damp_factor
+                                + (stiffness * (target_tip[2] - state.current_tip[2])
+                                    + gravity[2]
+                                    + wind[2])
+                                    * h)
+                                * inv_denom,
+                        ];
+                        let proposed_tip = [
+                            state.current_tip[0] + next_vel[0] * h,
+                            state.current_tip[1] + next_vel[1] * h,
+                            state.current_tip[2] + next_vel[2] * h,
+                        ];
+                        let raw_dir = [
+                            proposed_tip[0] - head[0],
+                            proposed_tip[1] - head[1],
+                            proposed_tip[2] - head[2],
+                        ];
+                        let mut dir = vec3_normalize_f64(raw_dir).unwrap_or(target_dir);
+                        let cos_ang = dot(target_dir, dir).clamp(-1.0, 1.0);
+                        let ang = cos_ang.acos();
+                        if ang > max_angle_rad {
+                            let perp = [
+                                dir[0] - target_dir[0] * cos_ang,
+                                dir[1] - target_dir[1] * cos_ang,
+                                dir[2] - target_dir[2] * cos_ang,
+                            ];
+                            let perp_unit = vec3_normalize_f64(perp)
+                                .unwrap_or_else(|| orthogonal_unit_f64(target_dir));
+                            let (s, c) = max_angle_rad.sin_cos();
+                            dir = vec3_normalize_f64([
+                                target_dir[0] * c + perp_unit[0] * s,
+                                target_dir[1] * c + perp_unit[1] * s,
+                                target_dir[2] * c + perp_unit[2] * s,
+                            ])
+                            .unwrap_or(target_dir);
+                        }
+                        let constrained_tip = [
+                            head[0] + dir[0] * bone_length,
+                            head[1] + dir[1] * bone_length,
+                            head[2] + dir[2] * bone_length,
+                        ];
+                        state.prev_tip = state.current_tip;
+                        state.current_tip = constrained_tip;
+                        state.prev_dt = h;
+                        dir
+                    };
+
+                    let q_swing = quat_from_unit_vectors_f64(target_dir, dir);
+                    let r_swing = mat3_from_quat_f64(q_swing);
+                    let new_world_rot =
+                        mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(r_swing, target_rot)));
+                    let new_local_rot = match self.skin.bones[bone_idx].parent {
+                        Some(p) => {
+                            let r_parent = self.world_frames[p as usize]
+                                .rotation
+                                .map(|row| row.map(f64::from));
+                            mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(
+                                transpose_mat3_f64(r_parent),
+                                new_world_rot,
+                            )))
+                        }
+                        None => new_world_rot,
+                    };
+                    self.local_frames[bone_idx].rotation =
+                        new_local_rot.map(|row| row.map(|v| v as f32));
+                    self.world_frames[bone_idx].rotation =
+                        new_world_rot.map(|row| row.map(|v| v as f32));
+
+                    // Propagate cleanly to child/descendant bones so the next chain bone sees the
+                    // parent's swung position and orientation immediately.
+                    for j in (bone_idx + 1)..bone_count {
+                        if let Some(p) = self.skin.bones[j].parent {
+                            self.world_frames[j] = compose_frame_f64(
+                                &self.world_frames[p as usize],
+                                &self.local_frames[j],
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fn recompute_world_and_outputs(&mut self) {
@@ -972,6 +1515,235 @@ impl CharacterAnimator {
             _ => None,
         }
     }
+}
+
+fn frames_nearly_equal(a: &Frame, b: &Frame) -> bool {
+    let dt = [
+        f64::from(a.translation[0] - b.translation[0]),
+        f64::from(a.translation[1] - b.translation[1]),
+        f64::from(a.translation[2] - b.translation[2]),
+    ];
+    if vec3_norm_f64(dt) > 1e-3 {
+        return false;
+    }
+    let qa = quat_from_mat3_f64(a.rotation.map(|row| row.map(f64::from)));
+    let qb = quat_from_mat3_f64(b.rotation.map(|row| row.map(f64::from)));
+    let d = (qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3]).abs();
+    d >= 0.9999
+}
+
+/// Bakes secondary spring-bone motion from `config` directly into a validated [`Clip`].
+///
+/// Runs the exact runtime spring solver over `warmup_cycles.max(1)` full loops of `clip` so
+/// periodic secondary motion reaches steady-state equilibrium, then records the final loop's
+/// keyframes back into a validated [`Clip`] (seamlessly closing the loop boundary if `clip`
+/// loops).
+pub fn bake_spring_chain_to_clip(
+    skin: &Definition,
+    clip: &Clip,
+    config: &SpringChainConfig,
+    warmup_cycles: usize,
+) -> Result<Clip, ModelError> {
+    if skin.bones.is_empty() || skin.bones.len() > MAX_BONES {
+        return Err(invalid(format!(
+            "bake_spring_chain_to_clip requires 1..={MAX_BONES} bones, got {}",
+            skin.bones.len()
+        )));
+    }
+    valid_name(&clip.name)?;
+    if clip.keys.is_empty() {
+        return Err(invalid(format!(
+            "clip '{}' must have at least one keyframe",
+            clip.name
+        )));
+    }
+    for key in &clip.keys {
+        if !key.time.is_finite() || key.time < 0.0 {
+            return Err(invalid(format!(
+                "clip '{}' has invalid keyframe time {}",
+                clip.name, key.time
+            )));
+        }
+        validate_pose(skin, &key.pose)?;
+    }
+    if clip.keys.windows(2).any(|w| w[0].time >= w[1].time) {
+        return Err(invalid(format!(
+            "clip '{}' keyframe times must increase strictly",
+            clip.name
+        )));
+    }
+    validate_spring_chain_config(config)?;
+
+    let bone_count = skin.bones.len();
+    let inv_binds = inverse_bind_matrices(skin);
+    let pack_bones: Vec<PackBone> = skin
+        .bones
+        .iter()
+        .zip(inv_binds)
+        .enumerate()
+        .map(|(i, (b, ibm))| PackBone {
+            index: i as u32,
+            name: b.name.clone(),
+            parent: b.parent,
+            rest_translation: b.rest_local.translation,
+            rest_rotation: b.rest_local.rotation,
+            inverse_bind_matrix: ibm,
+        })
+        .collect();
+
+    let pack_skin = PackSkin {
+        bones: pack_bones,
+        joints: Vec::new(),
+        weights: Vec::new(),
+        morph_targets: Vec::new(),
+        clips: vec![clip.clone()],
+        ragdoll_capsules: Vec::new(),
+        sockets: Vec::new(),
+    };
+
+    let mut anim = CharacterAnimator::from_pack_skin(pack_skin)?;
+    anim.add_spring_chain(config.clone())?;
+    let spring_bone_set: BTreeSet<usize> = anim.spring_chains[0]
+        .bones
+        .iter()
+        .map(|sb| sb.bone_index)
+        .collect();
+
+    anim.play_clip(&clip.name, true)?;
+    if let ActivePlayback::Playing(ref mut state) = anim.playback {
+        state.time_sec = clip.keys[0].time;
+    }
+    anim.reset_spring_chains();
+
+    let cycles = warmup_cycles.max(1);
+    let key_count = clip.keys.len();
+
+    if key_count == 1 {
+        // Settle static single-key pose under gravity/wind.
+        for _ in 0..cycles {
+            for _ in 0..60 {
+                anim.tick(1.0 / 60.0);
+            }
+        }
+        let mut local_transforms = Vec::with_capacity(bone_count);
+        for bi in 0..bone_count {
+            let f = if spring_bone_set.contains(&bi) {
+                anim.local_frames[bi].clone()
+            } else {
+                clip.keys[0]
+                    .pose
+                    .local_transforms
+                    .get(bi)
+                    .unwrap_or(&skin.bones[bi].rest_local)
+                    .clone()
+            };
+            validate_frame(&f)?;
+            local_transforms.push(f);
+        }
+        return Ok(Clip {
+            name: clip.name.clone(),
+            keys: vec![PoseKey {
+                time: clip.keys[0].time,
+                pose: Pose {
+                    local_transforms,
+                    morph_weights: clip.keys[0].pose.morph_weights.clone(),
+                },
+            }],
+        });
+    }
+
+    // Warm up over `cycles` full loops so periodic secondary motion reaches steady state.
+    for _ in 0..cycles {
+        for k in 1..key_count {
+            let dt = clip.keys[k].time - clip.keys[k - 1].time;
+            anim.tick(dt);
+        }
+    }
+
+    // Record the final loop's bone frames at each keyframe time.
+    let mut recorded: Vec<Vec<Frame>> = Vec::with_capacity(key_count);
+    recorded.push(anim.local_frames.clone());
+    for k in 1..key_count {
+        let dt = clip.keys[k].time - clip.keys[k - 1].time;
+        anim.tick(dt);
+        recorded.push(anim.local_frames.clone());
+    }
+
+    // Check whether the source clip loops cleanly (key 0 matches key N-1).
+    let clip_loops = (0..bone_count).all(|bi| {
+        let f0 = clip.keys[0]
+            .pose
+            .local_transforms
+            .get(bi)
+            .unwrap_or(&skin.bones[bi].rest_local);
+        let f1 = clip.keys[key_count - 1]
+            .pose
+            .local_transforms
+            .get(bi)
+            .unwrap_or(&skin.bones[bi].rest_local);
+        frames_nearly_equal(f0, f1)
+    });
+
+    if clip_loops {
+        let first_t = f64::from(clip.keys[0].time);
+        let duration = f64::from(clip.keys[key_count - 1].time) - first_t;
+        if duration > 0.0 {
+            for &bi in &spring_bone_set {
+                let q_start =
+                    quat_from_mat3_f64(recorded[0][bi].rotation.map(|row| row.map(f64::from)));
+                let q_end = quat_from_mat3_f64(
+                    recorded[key_count - 1][bi]
+                        .rotation
+                        .map(|row| row.map(f64::from)),
+                );
+                let mut delta_q = quat_mul_f64(q_end, quat_conj_f64(q_start));
+                if delta_q[3] < 0.0 {
+                    delta_q = [-delta_q[0], -delta_q[1], -delta_q[2], -delta_q[3]];
+                }
+                let identity_q = [0.0, 0.0, 0.0, 1.0];
+                for (key, rec_frames) in clip.keys.iter().zip(&mut recorded) {
+                    let u = ((f64::from(key.time) - first_t) / duration).clamp(0.0, 1.0);
+                    let corr = quat_slerp_f64(delta_q, identity_q, u);
+                    let qk =
+                        quat_from_mat3_f64(rec_frames[bi].rotation.map(|row| row.map(f64::from)));
+                    let q_blended = quat_mul_f64(corr, qk);
+                    rec_frames[bi].rotation =
+                        mat3_from_quat_f64(q_blended).map(|row| row.map(|v| v as f32));
+                }
+                recorded[0][bi] = recorded[key_count - 1][bi].clone();
+            }
+        }
+    }
+
+    let mut out_keys = Vec::with_capacity(key_count);
+    for (key, rec_frames) in clip.keys.iter().zip(&recorded) {
+        let mut local_transforms = Vec::with_capacity(bone_count);
+        for (bi, rec_frame) in rec_frames.iter().enumerate() {
+            let f = if spring_bone_set.contains(&bi) {
+                rec_frame.clone()
+            } else {
+                key.pose
+                    .local_transforms
+                    .get(bi)
+                    .unwrap_or(&skin.bones[bi].rest_local)
+                    .clone()
+            };
+            validate_frame(&f)?;
+            local_transforms.push(f);
+        }
+        out_keys.push(PoseKey {
+            time: key.time,
+            pose: Pose {
+                local_transforms,
+                morph_weights: key.pose.morph_weights.clone(),
+            },
+        });
+    }
+
+    Ok(Clip {
+        name: clip.name.clone(),
+        keys: out_keys,
+    })
 }
 
 #[cfg(test)]
@@ -1261,6 +2033,235 @@ mod tests {
         assert!(
             anim.apply_two_bone_ik("root", "shin_l", "foot_l", target, [0.0, 1.0, 0.0])
                 .is_err()
+        );
+    }
+
+    fn rotation_angle_between_mat4(a: &[f32; 16], b: &[f32; 16]) -> f64 {
+        let ra = [
+            [f64::from(a[0]), f64::from(a[4]), f64::from(a[8])],
+            [f64::from(a[1]), f64::from(a[5]), f64::from(a[9])],
+            [f64::from(a[2]), f64::from(a[6]), f64::from(a[10])],
+        ];
+        let rb = [
+            [f64::from(b[0]), f64::from(b[4]), f64::from(b[8])],
+            [f64::from(b[1]), f64::from(b[5]), f64::from(b[9])],
+            [f64::from(b[2]), f64::from(b[6]), f64::from(b[10])],
+        ];
+        let qa = quat_from_mat3_f64(ra);
+        let mut qb = quat_from_mat3_f64(rb);
+        if qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3] < 0.0 {
+            qb = [-qb[0], -qb[1], -qb[2], -qb[3]];
+        }
+        let d = [qa[0] - qb[0], qa[1] - qb[1], qa[2] - qb[2], qa[3] - qb[3]];
+        let chord = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + d[3] * d[3]).sqrt();
+        2.0 * (0.5 * chord).clamp(0.0, 1.0).asin()
+    }
+
+    #[test]
+    fn spring_chain_secondary_motion_wind_clamp_and_reset() {
+        let skin = build_hero_pack_skin();
+        let mut anim = CharacterAnimator::from_pack_skin(skin.clone()).unwrap();
+        let mut baseline = CharacterAnimator::from_pack_skin(skin).unwrap();
+
+        assert_eq!(anim.spring_chain_count(), 0);
+
+        let max_angle = 0.55_f32;
+        let cfg = SpringChainConfig {
+            name: "neck_head_spring".to_owned(),
+            bone_names: vec!["neck".to_owned(), "head".to_owned()],
+            stiffness: 18.0,
+            damping: 0.18,
+            gravity: [0.0, 0.0, -9.81],
+            wind: [14.0, 0.0, 0.0],
+            max_angle_rad: max_angle,
+        };
+        anim.add_spring_chain(cfg).unwrap();
+        assert_eq!(anim.spring_chain_count(), 1);
+
+        // Validation errors on bad configs.
+        assert!(
+            anim.add_spring_chain(SpringChainConfig {
+                name: "neck_head_spring".to_owned(),
+                bone_names: vec!["head".to_owned()],
+                ..SpringChainConfig::default()
+            })
+            .is_err(),
+            "duplicate chain name must error"
+        );
+        assert!(
+            anim.add_spring_chain(SpringChainConfig {
+                name: "reversed".to_owned(),
+                bone_names: vec!["head".to_owned(), "neck".to_owned()],
+                ..SpringChainConfig::default()
+            })
+            .is_err(),
+            "child-before-parent chain must error"
+        );
+        assert!(
+            anim.add_spring_chain(SpringChainConfig {
+                name: "bad_stiffness".to_owned(),
+                bone_names: vec!["head".to_owned()],
+                stiffness: 0.0,
+                ..SpringChainConfig::default()
+            })
+            .is_err()
+        );
+        assert!(
+            anim.set_spring_wind("missing_chain", [1.0, 0.0, 0.0])
+                .is_err()
+        );
+
+        // Play walk_cycle on both animators and step forward (including large dt substepping).
+        anim.play_clip("walk_cycle", true).unwrap();
+        baseline.play_clip("walk_cycle", true).unwrap();
+        anim.reset_spring_chains();
+
+        let mut max_observed_neck_angle = 0.0_f64;
+        for step in 0..30 {
+            let dt = if step == 15 { 0.25 } else { 1.0 / 60.0 };
+            anim.tick(dt);
+            baseline.tick(dt);
+
+            assert!(
+                anim.skin_matrices()
+                    .iter()
+                    .all(|m| m.iter().all(|v| v.is_finite())),
+                "all skin matrices must stay finite during spring simulation"
+            );
+
+            let neck_sprung = anim.bone_world_matrix("neck").unwrap();
+            let neck_base = baseline.bone_world_matrix("neck").unwrap();
+            let ang = rotation_angle_between_mat4(&neck_base, &neck_sprung);
+            assert!(
+                ang <= f64::from(max_angle) + 1e-3,
+                "spring deflection angle {ang:.4} exceeded max_angle_rad {max_angle}"
+            );
+            max_observed_neck_angle = max_observed_neck_angle.max(ang);
+        }
+        assert!(
+            max_observed_neck_angle > 0.05,
+            "spring chain must visibly deflect under wind+gravity, got max angle {max_observed_neck_angle}"
+        );
+
+        // Changing wind direction reverses lateral deflection.
+        let head_pos_pos_wind = mat4_translation(&anim.bone_world_matrix("head").unwrap());
+        let head_base_1 = mat4_translation(&baseline.bone_world_matrix("head").unwrap());
+        let dx_pos_wind = head_pos_pos_wind[0] - head_base_1[0];
+        assert!(
+            dx_pos_wind > 1e-3,
+            "positive +X wind should deflect head toward +X, got dx={dx_pos_wind}"
+        );
+
+        anim.set_spring_wind("neck_head_spring", [-18.0, 0.0, 0.0])
+            .unwrap();
+        for _ in 0..45 {
+            anim.tick(1.0 / 60.0);
+            baseline.tick(1.0 / 60.0);
+        }
+        let head_pos_neg_wind = mat4_translation(&anim.bone_world_matrix("head").unwrap());
+        let head_base_2 = mat4_translation(&baseline.bone_world_matrix("head").unwrap());
+        let dx_neg_wind = head_pos_neg_wind[0] - head_base_2[0];
+        assert!(
+            dx_neg_wind < -1e-3,
+            "negative -X wind should deflect head toward -X, got dx={dx_neg_wind}"
+        );
+
+        // reset_spring_chains snaps cleanly back to the current animated pose.
+        anim.reset_spring_chains();
+        let neck_after_reset = anim.bone_world_matrix("neck").unwrap();
+        let neck_base_now = baseline.bone_world_matrix("neck").unwrap();
+        let reset_ang = rotation_angle_between_mat4(&neck_base_now, &neck_after_reset);
+        assert!(
+            reset_ang < 1e-4,
+            "reset_spring_chains must snap back to animated pose, got angle={reset_ang}"
+        );
+    }
+
+    #[test]
+    fn bake_spring_chain_to_clip_produces_valid_looping_secondary_motion() {
+        let mesh = subdivided_box([1.8, 0.8, 1.8], 4);
+        let bones = preset_bones(&mesh, RigPreset::HeroBiped, None).unwrap();
+        let mut def = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .unwrap()
+            .definition;
+        let walk = procedural_clip(&def, AnimationPreset::WalkCycle, 1.2, 1.0, None).unwrap();
+
+        let cfg = SpringChainConfig {
+            name: "arm_l_spring".to_owned(),
+            bone_names: vec![
+                "arm_l".to_owned(),
+                "forearm_l".to_owned(),
+                "hand_l".to_owned(),
+            ],
+            stiffness: 16.0,
+            damping: 0.2,
+            gravity: [0.0, 0.0, -9.81],
+            wind: [8.0, 3.0, 0.0],
+            max_angle_rad: 0.65,
+        };
+
+        let baked = bake_spring_chain_to_clip(&def, &walk, &cfg, 2).unwrap();
+        assert_eq!(baked.name, walk.name);
+        assert_eq!(baked.keys.len(), walk.keys.len());
+
+        // Baked clip validates cleanly against the Definition & source mesh.
+        def.clips.push(baked.clone());
+        crate::character_skin::validate(&mesh, 1, &def).unwrap();
+
+        // Loop closure: first and last keyframe local_transforms match on the spring chain.
+        let arm_idx = def.bones.iter().position(|b| b.name == "arm_l").unwrap();
+        let forearm_idx = def
+            .bones
+            .iter()
+            .position(|b| b.name == "forearm_l")
+            .unwrap();
+        let hand_idx = def.bones.iter().position(|b| b.name == "hand_l").unwrap();
+        let first_pose = &baked.keys.first().unwrap().pose;
+        let last_pose = &baked.keys.last().unwrap().pose;
+        for idx in [arm_idx, forearm_idx, hand_idx] {
+            assert!(
+                frames_nearly_equal(
+                    &first_pose.local_transforms[idx],
+                    &last_pose.local_transforms[idx]
+                ),
+                "baked looping clip must close seamlessly at loop boundary for bone {idx}"
+            );
+        }
+
+        // Visibly animated secondary motion differs from the original clip and varies over time.
+        let mut max_diff_from_orig = 0.0_f32;
+        let mut max_variation_across_keys = 0.0_f32;
+        let key0_arm = &baked.keys[0].pose.local_transforms[arm_idx];
+        for (bk, orig_k) in baked.keys.iter().zip(&walk.keys) {
+            for idx in [arm_idx, forearm_idx, hand_idx] {
+                let bf = &bk.pose.local_transforms[idx];
+                let of = orig_k
+                    .pose
+                    .local_transforms
+                    .get(idx)
+                    .unwrap_or(&def.bones[idx].rest_local);
+                for r in 0..3 {
+                    for c in 0..3 {
+                        max_diff_from_orig =
+                            max_diff_from_orig.max((bf.rotation[r][c] - of.rotation[r][c]).abs());
+                    }
+                }
+            }
+            let cur_arm = &bk.pose.local_transforms[arm_idx];
+            for r in 0..3 {
+                for c in 0..3 {
+                    max_variation_across_keys = max_variation_across_keys
+                        .max((cur_arm.rotation[r][c] - key0_arm.rotation[r][c]).abs());
+                }
+            }
+        }
+        assert!(
+            max_diff_from_orig > 0.02,
+            "baked clip must exhibit visible secondary motion vs original, got diff={max_diff_from_orig}"
+        );
+        assert!(
+            max_variation_across_keys > 0.01,
+            "baked clip should retain animated motion across keyframes, got var={max_variation_across_keys}"
         );
     }
 }

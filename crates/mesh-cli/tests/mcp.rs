@@ -9235,3 +9235,288 @@ fn mcp_phase32_character_paint_hero_biped_and_non_invalidating_edits() {
     );
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase33_quad_retopo_compose_character_and_spring_chain_bake() {
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("mcp-phase33-quad-retopo-compose-spring");
+
+    // 1. Verify strictly 50 MCP tools advertised.
+    let tools_res = client.request("tools/list", json!({}));
+    let tools = tools_res["result"]["tools"]
+        .as_array()
+        .expect("tools array");
+    assert_eq!(tools.len(), 50, "MCP tool count must remain strictly 50");
+
+    // 2. Build Heroic A-pose base with 22-bone hero_biped auto-rig.
+    let base_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "resolution": 22,
+            "auto_rig": true,
+            "auto_rig_preset": "hero_biped"
+        }),
+    );
+    assert_eq!(base_res["status"], json!("ok"), "{base_res}");
+    assert_eq!(base_res["bone_count"], json!(22), "{base_res}");
+
+    // 3. Convert to quad-dominant organic topology with automatic skin weight retransfer.
+    let retopo_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "quad_retopo"
+        }),
+    );
+    assert_eq!(retopo_res["status"], json!("ok"), "{retopo_res}");
+    assert!(
+        retopo_res["quad_ratio"].as_f64().unwrap_or(0.0) > 0.35,
+        "expected quad_ratio > 0.35: {retopo_res}"
+    );
+    assert!(
+        retopo_res["quad_count"].as_u64().unwrap_or(0) > 100,
+        "expected quad_count > 100: {retopo_res}"
+    );
+    assert_eq!(
+        retopo_res["weights_retransferred"],
+        json!(true),
+        "{retopo_res}"
+    );
+    assert_eq!(retopo_res["bones"], json!(22), "{retopo_res}");
+
+    // 4. Paint multi-zone frontier_ranger PBR material (preserving the 22-bone rig).
+    let paint_res = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "character_preset": "frontier_ranger",
+            "resolution": 128,
+            "embed_in_session": true
+        }),
+    );
+    assert_eq!(paint_res["status"], json!("ok"), "{paint_res}");
+    assert_eq!(paint_res["rig_preserved"], json!(true), "{paint_res}");
+
+    // 5. Author walk_cycle clip, smile morph target, and bake secondary spring chain clip.
+    let clip_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.65
+        }),
+    );
+    assert_eq!(clip_res["status"], json!("ok"), "{clip_res}");
+
+    let morph_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "smile",
+            "morph_preset": "smile",
+            "strength": 0.75
+        }),
+    );
+    assert_eq!(morph_res["status"], json!("ok"), "{morph_res}");
+
+    let spring_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "bake_spring_chain",
+            "clip_name": "walk_cycle",
+            "bone_names": ["arm_l", "forearm_l", "hand_l"],
+            "wind": [2.0, 0.0, 0.0],
+            "output_clip_name": "walk_spring"
+        }),
+    );
+    assert_eq!(spring_res["status"], json!("ok"), "{spring_res}");
+    assert_eq!(
+        spring_res["clip_name"],
+        json!("walk_spring"),
+        "{spring_res}"
+    );
+    assert_eq!(
+        spring_res["source_clip_name"],
+        json!("walk_cycle"),
+        "{spring_res}"
+    );
+    assert_eq!(spring_res["total_clips"], json!(2), "{spring_res}");
+    assert!(
+        spring_res["keyframes"].as_u64().unwrap_or(0) > 0,
+        "expected keyframes > 0: {spring_res}"
+    );
+
+    // 6. Export rigged hero_body.glb.
+    let hero_body_glb = out_dir.join("hero_body.glb");
+    let body_export = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": hero_body_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(body_export["status"], json!("ok"), "{body_export}");
+    assert!(hero_body_glb.exists(), "hero_body.glb must exist");
+
+    // 7. Extract skinned tunic.glb from remapped anatomical face roles without replacing body.
+    let tunic_glb = out_dir.join("tunic.glb");
+    let tunic_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "extract_garment_shell",
+            "roles": ["$torso", "$pelvis"],
+            "replace": false,
+            "export_glb_path": tunic_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(tunic_res["status"], json!("ok"), "{tunic_res}");
+    assert_eq!(tunic_res["weights_transferred"], json!(true), "{tunic_res}");
+    assert_eq!(tunic_res["exported_skinned"], json!(true), "{tunic_res}");
+    assert!(tunic_glb.exists(), "tunic.glb must exist");
+
+    // 8. Generate surface-snapped alpha_cards hair and export hair.glb.
+    let hair_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_hair",
+            "hair_style": "swept_back",
+            "geometry_mode": "alpha_cards",
+            "snap_to_active": true,
+            "replace": true,
+            "texture_resolution": 64
+        }),
+    );
+    assert_eq!(hair_res["status"], json!("ok"), "{hair_res}");
+    assert_eq!(hair_res["is_alpha_masked"], json!(true), "{hair_res}");
+    let hair_glb = out_dir.join("hair.glb");
+    let hair_export = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": hair_glb.to_str().unwrap(),
+            "asset_name": "hair"
+        }),
+    );
+    assert!(hair_glb.exists(), "hair.glb must exist: {hair_export}");
+
+    // 9. Build brushed_metal helmet.glb.
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [0.24, 0.24, 0.20]
+        }),
+    );
+    client.call_tool_json(
+        "transform_or_pattern",
+        json!({
+            "mode": "translate",
+            "offset": [0.0, 0.0, 1.62]
+        }),
+    );
+    client.call_tool_json("unwrap_and_pack_uvs", json!({ "mode": "smart" }));
+    let helmet_mat = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "brushed_metal",
+            "resolution": 64,
+            "ao_samples": 4,
+            "embed_in_session": true
+        }),
+    );
+    assert_eq!(helmet_mat["status"], json!("ok"), "{helmet_mat}");
+    let helmet_glb = out_dir.join("helmet.glb");
+    let helmet_export = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": helmet_glb.to_str().unwrap(),
+            "asset_name": "helmet"
+        }),
+    );
+    assert!(
+        helmet_glb.exists(),
+        "helmet.glb must exist: {helmet_export}"
+    );
+
+    // 10. Compose unified multi-material skinned character into GLB + indexed MOLDPAK1.
+    let dressed_glb = out_dir.join("dressed_hero.glb");
+    let dressed_pack = out_dir.join("dressed_hero.moldpack");
+    let compose_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "compose_character",
+            "body_glb_path": hero_body_glb.to_str().unwrap(),
+            "attachments": [
+                {
+                    "name": "tunic",
+                    "glb_path": tunic_glb.to_str().unwrap()
+                },
+                {
+                    "name": "helmet",
+                    "glb_path": helmet_glb.to_str().unwrap(),
+                    "rigid_bone_name": "head"
+                },
+                {
+                    "name": "hair",
+                    "glb_path": hair_glb.to_str().unwrap(),
+                    "rigid_bone_name": "head",
+                    "allow_self_intersections": true
+                }
+            ],
+            "atlas_opaque_materials": true,
+            "atlas_resolution": 256,
+            "export_glb_path": dressed_glb.to_str().unwrap(),
+            "export_moldpack_path": dressed_pack.to_str().unwrap()
+        }),
+    );
+    assert_eq!(compose_res["status"], json!("ok"), "{compose_res}");
+    assert_eq!(compose_res["part_count"], json!(4), "{compose_res}");
+    assert_eq!(compose_res["draw_calls"], json!(2), "{compose_res}");
+    assert_eq!(compose_res["opaque_slots"], json!(1), "{compose_res}");
+    assert_eq!(compose_res["alpha_mask_slots"], json!(1), "{compose_res}");
+    assert_eq!(compose_res["bones"], json!(22), "{compose_res}");
+    assert_eq!(compose_res["clips"], json!(2), "{compose_res}");
+    assert_eq!(compose_res["morph_targets"], json!(1), "{compose_res}");
+    assert_eq!(compose_res["moldpack_flags"], json!(3), "{compose_res}");
+    assert!(
+        compose_res["glb_bytes"].as_u64().unwrap_or(0) > 0,
+        "{compose_res}"
+    );
+    assert!(
+        compose_res["moldpack_bytes"].as_u64().unwrap_or(0) > 0,
+        "{compose_res}"
+    );
+
+    // 11. Verify exported dressed_hero.glb & dressed_hero.moldpack decode cleanly.
+    let glb_bytes = std::fs::read(&dressed_glb).expect("read dressed_hero.glb");
+    let glb_summary =
+        mesh_model::character_skin::verify_skinned_glb(&glb_bytes).expect("verify dressed GLB");
+    assert_eq!(glb_summary.joint_count, 22);
+    assert_eq!(glb_summary.primitive_count, 2);
+    assert_eq!(glb_summary.animation_count, 2);
+
+    let pack_bytes = std::fs::read(&dressed_pack).expect("read dressed_hero.moldpack");
+    let pack_index =
+        mesh_model::moldpack::MoldPack::inspect_index(&pack_bytes).expect("inspect index");
+    assert_eq!(pack_index.header.flags, 3);
+    let decoded_pack =
+        mesh_model::moldpack::MoldPack::from_bytes(&pack_bytes).expect("decode dressed moldpack");
+    assert_eq!(decoded_pack.assets.len(), 1);
+    let pack_skin = decoded_pack.assets[0].skin.as_ref().expect("composed skin");
+    assert_eq!(pack_skin.bones.len(), 22);
+    assert_eq!(pack_skin.clips.len(), 2);
+    assert_eq!(pack_skin.morph_targets.len(), 1);
+    assert!(!pack_skin.ragdoll_capsules.is_empty());
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

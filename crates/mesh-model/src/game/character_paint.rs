@@ -521,6 +521,8 @@ struct PaintTriData {
     tri_sign: f64,
     /// Bitmask of face-targeted zones matching this triangle's FaceId (for up to 64 rules).
     face_zone_mask: u64,
+    /// Bitmask of all zones (first 64) that can possibly have non-zero weight on this triangle.
+    active_zone_mask: u64,
     /// Index into overflow rule list if there are > 64 rules; `u32::MAX` when unused.
     overflow_start: u32,
     overflow_len: u16,
@@ -755,7 +757,12 @@ fn compute_smooth_normals_and_curvature(
     let num_verts = triangulation.mesh.positions.len();
     let mut v_normals = vec![[0.0_f64; 3]; num_verts];
     let mut directed_edges =
-        Vec::<(u32, u32)>::with_capacity(triangulation.mesh.triangles.len().saturating_mul(6));
+        Vec::<u64>::with_capacity(triangulation.mesh.triangles.len().saturating_mul(6));
+
+    #[inline]
+    fn pack_edge(a: u32, b: u32) -> u64 {
+        (u64::from(a) << 32) | u64::from(b)
+    }
 
     for tri in &triangulation.mesh.triangles {
         let i0 = tri[0] as usize;
@@ -770,12 +777,12 @@ fn compute_smooth_normals_and_curvature(
             v_normals[vi][1] += n[1];
             v_normals[vi][2] += n[2];
         }
-        directed_edges.push((tri[0], tri[1]));
-        directed_edges.push((tri[1], tri[0]));
-        directed_edges.push((tri[1], tri[2]));
-        directed_edges.push((tri[2], tri[1]));
-        directed_edges.push((tri[2], tri[0]));
-        directed_edges.push((tri[0], tri[2]));
+        directed_edges.push(pack_edge(tri[0], tri[1]));
+        directed_edges.push(pack_edge(tri[1], tri[0]));
+        directed_edges.push(pack_edge(tri[1], tri[2]));
+        directed_edges.push(pack_edge(tri[2], tri[1]));
+        directed_edges.push(pack_edge(tri[2], tri[0]));
+        directed_edges.push(pack_edge(tri[0], tri[2]));
     }
 
     for n in &mut v_normals {
@@ -790,9 +797,9 @@ fn compute_smooth_normals_and_curvature(
     let mut raw_curv = vec![0.5_f64; num_verts];
     let mut edge_pos = 0usize;
     while edge_pos < directed_edges.len() {
-        let vi_u32 = directed_edges[edge_pos].0;
+        let vi_u32 = (directed_edges[edge_pos] >> 32) as u32;
         let start = edge_pos;
-        while edge_pos < directed_edges.len() && directed_edges[edge_pos].0 == vi_u32 {
+        while edge_pos < directed_edges.len() && (directed_edges[edge_pos] >> 32) as u32 == vi_u32 {
             edge_pos += 1;
         }
         let vi = vi_u32 as usize;
@@ -800,7 +807,8 @@ fn compute_smooth_normals_and_curvature(
         let v_pos = triangulation.mesh.positions[vi].map(f64::from);
         let mut offset_sum = [0.0_f64; 3];
         let mut edge_len_sum = 0.0_f64;
-        for &(_, ni_u32) in &directed_edges[start..edge_pos] {
+        for &packed in &directed_edges[start..edge_pos] {
+            let ni_u32 = packed as u32;
             let diff = sub64(
                 triangulation.mesh.positions[ni_u32 as usize].map(f64::from),
                 v_pos,
@@ -820,17 +828,17 @@ fn compute_smooth_normals_and_curvature(
     let mut smooth_curv = raw_curv.clone();
     let mut pos = 0usize;
     while pos < directed_edges.len() {
-        let vi_u32 = directed_edges[pos].0;
+        let vi_u32 = (directed_edges[pos] >> 32) as u32;
         let start = pos;
-        while pos < directed_edges.len() && directed_edges[pos].0 == vi_u32 {
+        while pos < directed_edges.len() && (directed_edges[pos] >> 32) as u32 == vi_u32 {
             pos += 1;
         }
         let vi = vi_u32 as usize;
         let deg = pos - start;
         if deg > 0 {
             let mut sum = 0.0_f64;
-            for &(_, ni_u32) in &directed_edges[start..pos] {
-                sum += raw_curv[ni_u32 as usize];
+            for &packed in &directed_edges[start..pos] {
+                sum += raw_curv[(packed as u32) as usize];
             }
             smooth_curv[vi] = 0.65 * raw_curv[vi] + 0.35 * (sum / deg as f64);
         }
@@ -1495,27 +1503,57 @@ fn triplanar_weave(p_scaled: [f64; 3], n: [f64; 3]) -> (f64, f64) {
     let w_sum = (wx + wy + wz).max(1e-6);
     let inv = 1.0 / w_sum;
 
-    let eval_2d = |u: f64, v: f64| -> (f64, f64) {
-        let su = (u * std::f64::consts::TAU).sin();
-        let sv = (v * std::f64::consts::TAU).sin();
-        let cu = (u * std::f64::consts::PI).cos();
-        let cv = (v * std::f64::consts::PI).cos();
-        // Alternating over/under linen weave pattern.
-        let warp = su * su;
-        let weft = sv * sv;
-        let alt = (cu * cv).signum() * 0.5 + 0.5;
-        let strand = lerp(warp, weft, alt);
-        let hollow = (1.0 - warp) * (1.0 - weft);
-        (strand, hollow)
-    };
+    // Evaluate each axis's trig terms once instead of twice across the 3 projection planes.
+    let s0 = (p_scaled[0] * std::f64::consts::TAU).sin();
+    let s1 = (p_scaled[1] * std::f64::consts::TAU).sin();
+    let s2 = (p_scaled[2] * std::f64::consts::TAU).sin();
+    let c0 = (p_scaled[0] * std::f64::consts::PI).cos();
+    let c1 = (p_scaled[1] * std::f64::consts::PI).cos();
+    let c2 = (p_scaled[2] * std::f64::consts::PI).cos();
+    let w0 = s0 * s0;
+    let w1 = s1 * s1;
+    let w2 = s2 * s2;
 
-    let (sx, hx) = eval_2d(p_scaled[1], p_scaled[2]);
-    let (sy, hy) = eval_2d(p_scaled[0], p_scaled[2]);
-    let (sz, hz) = eval_2d(p_scaled[0], p_scaled[1]);
+    let alt_x = (c1 * c2).signum() * 0.5 + 0.5;
+    let sx = lerp(w1, w2, alt_x);
+    let hx = (1.0 - w1) * (1.0 - w2);
+
+    let alt_y = (c0 * c2).signum() * 0.5 + 0.5;
+    let sy = lerp(w0, w2, alt_y);
+    let hy = (1.0 - w0) * (1.0 - w2);
+
+    let alt_z = (c0 * c1).signum() * 0.5 + 0.5;
+    let sz = lerp(w0, w1, alt_z);
+    let hz = (1.0 - w0) * (1.0 - w1);
+
     (
         (sx * wx + sy * wy + sz * wz) * inv,
         (hx * wx + hy * wy + hz * wz) * inv,
     )
+}
+
+#[inline]
+fn triplanar_weave_strand(p_scaled: [f64; 3], n: [f64; 3]) -> f64 {
+    let wx = n[0] * n[0];
+    let wy = n[1] * n[1];
+    let wz = n[2] * n[2];
+    let w_sum = (wx + wy + wz).max(1e-6);
+    let inv = 1.0 / w_sum;
+
+    let s0 = (p_scaled[0] * std::f64::consts::TAU).sin();
+    let s1 = (p_scaled[1] * std::f64::consts::TAU).sin();
+    let s2 = (p_scaled[2] * std::f64::consts::TAU).sin();
+    let c0 = (p_scaled[0] * std::f64::consts::PI).cos();
+    let c1 = (p_scaled[1] * std::f64::consts::PI).cos();
+    let c2 = (p_scaled[2] * std::f64::consts::PI).cos();
+    let w0 = s0 * s0;
+    let w1 = s1 * s1;
+    let w2 = s2 * s2;
+
+    let sx = lerp(w1, w2, (c1 * c2).signum() * 0.5 + 0.5);
+    let sy = lerp(w0, w2, (c0 * c2).signum() * 0.5 + 0.5);
+    let sz = lerp(w0, w1, (c0 * c1).signum() * 0.5 + 0.5);
+    (sx * wx + sy * wy + sz * wz) * inv
 }
 
 #[inline]
@@ -1784,7 +1822,7 @@ fn eval_zone_material_height(
             (pore_n - 0.5) * 0.045 + (macro_n - 0.5) * 0.02
         }
         CharacterZoneMaterial::WovenCloth { weave_scale, .. } => {
-            let (strand, _) = triplanar_weave(scale64(p_norm, f64::from(*weave_scale)), n);
+            let strand = triplanar_weave_strand(scale64(p_norm, f64::from(*weave_scale)), n);
             let fold_n = fbm3_2(scale64(p_norm, 6.0), seed.wrapping_add(41));
             (strand - 0.5) * 0.14 + (fold_n - 0.5) * 0.04
         }
@@ -2266,19 +2304,23 @@ fn eval_facial_height_delta(
 // ============================================================================
 
 #[inline]
-fn average_four_neighbors(
+fn average_four_neighbors_u8(
     res: usize,
     x: usize,
     y: usize,
-    filled: &[bool],
-    buffers: &[&mut [u8]; 4],
+    filled: &[u8],
+    bufs: [&[u8]; 4],
 ) -> Option<[[u8; 3]; 4]> {
+    let [b0, b1, b2, b3] = bufs;
     let y_lo = y.saturating_sub(1);
     let y_hi = (y + 1).min(res - 1);
     let x_lo = x.saturating_sub(1);
     let x_hi = (x + 1).min(res - 1);
     let mut count = 0u32;
-    let mut acc = [[0u32; 3]; 4];
+    let mut a0 = [0u32; 3];
+    let mut a1 = [0u32; 3];
+    let mut a2 = [0u32; 3];
+    let mut a3 = [0u32; 3];
 
     for ny in y_lo..=y_hi {
         let row = ny * res;
@@ -2287,67 +2329,230 @@ fn average_four_neighbors(
                 continue;
             }
             let nidx = row + nx;
-            if !filled[nidx] {
+            if filled[nidx] == 0 {
                 continue;
             }
             count += 1;
             let off = nidx * 3;
-            for (b_acc, buf) in acc.iter_mut().zip(buffers.iter()) {
-                b_acc[0] += u32::from(buf[off]);
-                b_acc[1] += u32::from(buf[off + 1]);
-                b_acc[2] += u32::from(buf[off + 2]);
-            }
+            a0[0] += u32::from(b0[off]);
+            a0[1] += u32::from(b0[off + 1]);
+            a0[2] += u32::from(b0[off + 2]);
+            a1[0] += u32::from(b1[off]);
+            a1[1] += u32::from(b1[off + 1]);
+            a1[2] += u32::from(b1[off + 2]);
+            a2[0] += u32::from(b2[off]);
+            a2[1] += u32::from(b2[off + 1]);
+            a2[2] += u32::from(b2[off + 2]);
+            a3[0] += u32::from(b3[off]);
+            a3[1] += u32::from(b3[off + 1]);
+            a3[2] += u32::from(b3[off + 2]);
         }
     }
     if count == 0 {
         return None;
     }
     let half = count / 2;
-    Some(std::array::from_fn(|i| {
+    Some([
         [
-            ((acc[i][0] + half) / count) as u8,
-            ((acc[i][1] + half) / count) as u8,
-            ((acc[i][2] + half) / count) as u8,
-        ]
-    }))
+            ((a0[0] + half) / count) as u8,
+            ((a0[1] + half) / count) as u8,
+            ((a0[2] + half) / count) as u8,
+        ],
+        [
+            ((a1[0] + half) / count) as u8,
+            ((a1[1] + half) / count) as u8,
+            ((a1[2] + half) / count) as u8,
+        ],
+        [
+            ((a2[0] + half) / count) as u8,
+            ((a2[1] + half) / count) as u8,
+            ((a2[2] + half) / count) as u8,
+        ],
+        [
+            ((a3[0] + half) / count) as u8,
+            ((a3[1] + half) / count) as u8,
+            ((a3[2] + half) / count) as u8,
+        ],
+    ])
 }
 
-fn dilate_four_maps(res: usize, passes: u32, filled: &mut [bool], mut buffers: [&mut [u8]; 4]) {
+#[inline]
+fn average_four_neighbors_interior(
+    res: usize,
+    idx: usize,
+    filled: &[u8],
+    bufs: [&[u8]; 4],
+) -> Option<[[u8; 3]; 4]> {
+    let [b0, b1, b2, b3] = bufs;
+    let n0 = idx - res - 1;
+    let n1 = idx - res;
+    let n2 = idx - res + 1;
+    let n3 = idx - 1;
+    let n4 = idx + 1;
+    let n5 = idx + res - 1;
+    let n6 = idx + res;
+    let n7 = idx + res + 1;
+    let any = filled[n0]
+        | filled[n1]
+        | filled[n2]
+        | filled[n3]
+        | filled[n4]
+        | filled[n5]
+        | filled[n6]
+        | filled[n7];
+    if any == 0 {
+        return None;
+    }
+    let mut count = 0u32;
+    let mut a0 = [0u32; 3];
+    let mut a1 = [0u32; 3];
+    let mut a2 = [0u32; 3];
+    let mut a3 = [0u32; 3];
+    for nidx in [n0, n1, n2, n3, n4, n5, n6, n7] {
+        if filled[nidx] == 0 {
+            continue;
+        }
+        count += 1;
+        let off = nidx * 3;
+        a0[0] += u32::from(b0[off]);
+        a0[1] += u32::from(b0[off + 1]);
+        a0[2] += u32::from(b0[off + 2]);
+        a1[0] += u32::from(b1[off]);
+        a1[1] += u32::from(b1[off + 1]);
+        a1[2] += u32::from(b1[off + 2]);
+        a2[0] += u32::from(b2[off]);
+        a2[1] += u32::from(b2[off + 1]);
+        a2[2] += u32::from(b2[off + 2]);
+        a3[0] += u32::from(b3[off]);
+        a3[1] += u32::from(b3[off + 1]);
+        a3[2] += u32::from(b3[off + 2]);
+    }
+    let half = count / 2;
+    Some([
+        [
+            ((a0[0] + half) / count) as u8,
+            ((a0[1] + half) / count) as u8,
+            ((a0[2] + half) / count) as u8,
+        ],
+        [
+            ((a1[0] + half) / count) as u8,
+            ((a1[1] + half) / count) as u8,
+            ((a1[2] + half) / count) as u8,
+        ],
+        [
+            ((a2[0] + half) / count) as u8,
+            ((a2[1] + half) / count) as u8,
+            ((a2[2] + half) / count) as u8,
+        ],
+        [
+            ((a3[0] + half) / count) as u8,
+            ((a3[1] + half) / count) as u8,
+            ((a3[2] + half) / count) as u8,
+        ],
+    ])
+}
+
+fn dilate_four_maps(
+    res: usize,
+    passes: u32,
+    workers: usize,
+    filled: &mut [u8],
+    buffers: [&mut [u8]; 4],
+) {
     if passes == 0 || res == 0 {
         return;
     }
     let total = res * res;
-    let mut updates: Vec<(usize, [[u8; 3]; 4])> = Vec::with_capacity(res.saturating_mul(16));
+    let scan_rows =
+        |y0: usize, y1: usize, filled_ref: &[u8], bufs: [&[u8]; 4]| -> Vec<(usize, [[u8; 3]; 4])> {
+            let mut local = Vec::with_capacity((y1 - y0).saturating_mul(16));
+            for y in y0..y1 {
+                let row = y * res;
+                if y > 0 && y + 1 < res && res >= 3 {
+                    if filled_ref[row] == 0
+                        && let Some(vals) = average_four_neighbors_u8(res, 0, y, filled_ref, bufs)
+                    {
+                        local.push((row, vals));
+                    }
+                    for x in 1..res - 1 {
+                        let idx = row + x;
+                        if filled_ref[idx] != 0 {
+                            continue;
+                        }
+                        if let Some(vals) =
+                            average_four_neighbors_interior(res, idx, filled_ref, bufs)
+                        {
+                            local.push((idx, vals));
+                        }
+                    }
+                    let last_x = res - 1;
+                    if filled_ref[row + last_x] == 0
+                        && let Some(vals) =
+                            average_four_neighbors_u8(res, last_x, y, filled_ref, bufs)
+                    {
+                        local.push((row + last_x, vals));
+                    }
+                } else {
+                    for x in 0..res {
+                        let idx = row + x;
+                        if filled_ref[idx] != 0 {
+                            continue;
+                        }
+                        if let Some(vals) = average_four_neighbors_u8(res, x, y, filled_ref, bufs) {
+                            local.push((idx, vals));
+                        }
+                    }
+                }
+            }
+            local
+        };
 
-    for y in 0..res {
-        let row = y * res;
-        for x in 0..res {
-            let idx = row + x;
-            if filled[idx] {
-                continue;
-            }
-            if let Some(vals) = average_four_neighbors(res, x, y, filled, &buffers) {
-                updates.push((idx, vals));
-            }
+    let dil_workers = workers.min(4);
+    let mut updates: Vec<(usize, [[u8; 3]; 4])> = if dil_workers > 1 && res >= 512 {
+        let filled_ref: &[u8] = filled;
+        let ro_bufs: [&[u8]; 4] = [&*buffers[0], &*buffers[1], &*buffers[2], &*buffers[3]];
+        let stripes = dil_workers.min(res);
+        let rows_per_stripe = res.div_ceil(stripes);
+        let stripe_results: Vec<Vec<(usize, [[u8; 3]; 4])>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..stripes)
+                .map(|s| {
+                    let y0 = s * rows_per_stripe;
+                    let y1 = (y0 + rows_per_stripe).min(res);
+                    scope.spawn(move || scan_rows(y0, y1, filled_ref, ro_bufs))
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().expect("dilate_four_maps pass0 worker panicked"))
+                .collect()
+        });
+        let total_updates: usize = stripe_results.iter().map(Vec::len).sum();
+        let mut merged = Vec::with_capacity(total_updates);
+        for chunk in stripe_results {
+            merged.extend(chunk);
         }
-    }
+        merged
+    } else {
+        let ro_bufs: [&[u8]; 4] = [&*buffers[0], &*buffers[1], &*buffers[2], &*buffers[3]];
+        scan_rows(0, res, filled, ro_bufs)
+    };
+
     if updates.is_empty() {
         return;
     }
     for &(idx, vals) in &updates {
-        filled[idx] = true;
+        filled[idx] = 1;
         let off = idx * 3;
-        for (buf, px) in buffers.iter_mut().zip(vals) {
-            buf[off] = px[0];
-            buf[off + 1] = px[1];
-            buf[off + 2] = px[2];
-        }
+        buffers[0][off..off + 3].copy_from_slice(&vals[0]);
+        buffers[1][off..off + 3].copy_from_slice(&vals[1]);
+        buffers[2][off..off + 3].copy_from_slice(&vals[2]);
+        buffers[3][off..off + 3].copy_from_slice(&vals[3]);
     }
     if passes == 1 {
         return;
     }
 
-    let mut queued = vec![false; total];
+    let mut queued = vec![0u8; total];
     let mut candidates = Vec::<usize>::with_capacity(updates.len().saturating_mul(2));
     for _ in 1..passes {
         candidates.clear();
@@ -2362,8 +2567,8 @@ fn dilate_four_maps(res: usize, passes: u32, filled: &mut [bool], mut buffers: [
                 let row = ny * res;
                 for nx in x_lo..=x_hi {
                     let nidx = row + nx;
-                    if !filled[nidx] && !queued[nidx] {
-                        queued[nidx] = true;
+                    if filled[nidx] == 0 && queued[nidx] == 0 {
+                        queued[nidx] = 1;
                         candidates.push(nidx);
                     }
                 }
@@ -2372,26 +2577,68 @@ fn dilate_four_maps(res: usize, passes: u32, filled: &mut [bool], mut buffers: [
         if candidates.is_empty() {
             break;
         }
-        updates.clear();
         for &idx in &candidates {
-            queued[idx] = false;
-            let y = idx / res;
-            let x = idx - y * res;
-            if let Some(vals) = average_four_neighbors(res, x, y, filled, &buffers) {
-                updates.push((idx, vals));
+            queued[idx] = 0;
+        }
+        updates.clear();
+        let ro_bufs: [&[u8]; 4] = [&*buffers[0], &*buffers[1], &*buffers[2], &*buffers[3]];
+        if dil_workers > 1 && candidates.len() >= 16_384 {
+            let filled_ref: &[u8] = filled;
+            let chunk_size = candidates.len().div_ceil(dil_workers);
+            let chunk_results: Vec<Vec<(usize, [[u8; 3]; 4])>> = std::thread::scope(|scope| {
+                let handles: Vec<_> = candidates
+                    .chunks(chunk_size)
+                    .map(|chunk| {
+                        scope.spawn(move || {
+                            let mut local = Vec::with_capacity(chunk.len());
+                            for &idx in chunk {
+                                let y = idx / res;
+                                let x = idx - y * res;
+                                let vals = if y > 0 && y + 1 < res && x > 0 && x + 1 < res {
+                                    average_four_neighbors_interior(res, idx, filled_ref, ro_bufs)
+                                } else {
+                                    average_four_neighbors_u8(res, x, y, filled_ref, ro_bufs)
+                                };
+                                if let Some(vals) = vals {
+                                    local.push((idx, vals));
+                                }
+                            }
+                            local
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("dilate_four_maps frontier worker panicked"))
+                    .collect()
+            });
+            for chunk in chunk_results {
+                updates.extend(chunk);
+            }
+        } else {
+            for &idx in &candidates {
+                let y = idx / res;
+                let x = idx - y * res;
+                let vals = if y > 0 && y + 1 < res && x > 0 && x + 1 < res {
+                    average_four_neighbors_interior(res, idx, filled, ro_bufs)
+                } else {
+                    average_four_neighbors_u8(res, x, y, filled, ro_bufs)
+                };
+                if let Some(vals) = vals {
+                    updates.push((idx, vals));
+                }
             }
         }
         if updates.is_empty() {
             break;
         }
         for &(idx, vals) in &updates {
-            filled[idx] = true;
+            filled[idx] = 1;
             let off = idx * 3;
-            for (buf, px) in buffers.iter_mut().zip(vals) {
-                buf[off] = px[0];
-                buf[off + 1] = px[1];
-                buf[off + 2] = px[2];
-            }
+            buffers[0][off..off + 3].copy_from_slice(&vals[0]);
+            buffers[1][off..off + 3].copy_from_slice(&vals[1]);
+            buffers[2][off..off + 3].copy_from_slice(&vals[2]);
+            buffers[3][off..off + 3].copy_from_slice(&vals[3]);
         }
     }
 }
@@ -2479,6 +2726,54 @@ fn synthesize_character_pbr_with_workers(
     let band_count = res.div_ceil(rows_per_worker);
     let texel_coords: Vec<f64> = (0..res).map(|i| (i as f64 + 0.5) / res_f).collect();
 
+    // Pre-index per-face zone bitmasks & role flags in O(sum of role sizes) instead of
+    // O(tri_count * zones * log(F)) BTreeSet lookups.
+    let mut face_masks_map: crate::fast_hash::FastHashMap<FaceId, u64> =
+        crate::fast_hash::map_with_capacity(mesh.faces.len());
+    let mut face_role_map: crate::fast_hash::FastHashMap<FaceId, u8> =
+        crate::fast_hash::map_with_capacity(head_faces.len() + arm_hand_faces.len());
+    for &fid in &head_faces {
+        *face_role_map.entry(fid).or_insert(0) |= ROLE_FLAG_HEAD;
+    }
+    for &fid in &arm_hand_faces {
+        *face_role_map.entry(fid).or_insert(0) |= ROLE_FLAG_ARM_OR_HAND;
+    }
+    for (zi, zone) in zones.iter().enumerate() {
+        if zi >= 64 {
+            break;
+        }
+        let bit = 1u64 << zi;
+        match &zone.target {
+            PreparedTarget::Faces(faces) | PreparedTarget::FacesAndHeight { faces, .. } => {
+                for &fid in faces {
+                    *face_masks_map.entry(fid).or_insert(0) |= bit;
+                }
+            }
+            _ => {}
+        }
+    }
+    let has_overflow_zones = zones.len() > 64;
+    let mut always_all_mask = 0u64;
+    let mut pure_face_mask = 0u64;
+    let mut height_zone_indices: Vec<(usize, f64, f64, f64, bool)> = Vec::new();
+    for (zi, zone) in zones.iter().enumerate().take(64) {
+        match &zone.target {
+            PreparedTarget::All => always_all_mask |= 1u64 << zi,
+            PreparedTarget::Faces(_) => pure_face_mask |= 1u64 << zi,
+            PreparedTarget::HeightBand {
+                z_min,
+                z_max,
+                blend,
+            } => height_zone_indices.push((zi, *z_min, *z_max, 0.5 * blend + 1e-5, false)),
+            PreparedTarget::FacesAndHeight {
+                z_min,
+                z_max,
+                blend,
+                ..
+            } => height_zone_indices.push((zi, *z_min, *z_max, 0.5 * blend + 1e-5, true)),
+        }
+    }
+
     // Build per-triangle UV rasterization & pre-matched face-zone metadata.
     let mut raster_tris = Vec::with_capacity(tri_count);
     let mut tri_data = Vec::with_capacity(tri_count);
@@ -2551,33 +2846,38 @@ fn synthesize_character_pbr_with_workers(
         };
 
         let fid = triangulation.triangle_faces[ti];
-        let mut face_zone_mask = 0u64;
+        let tri_z_lo =
+            ((p0[2].min(p1[2]).min(p2[2]) - bounds.min[2]) * bounds.inv_height).clamp(0.0, 1.0);
+        let tri_z_hi =
+            ((p0[2].max(p1[2]).max(p2[2]) - bounds.min[2]) * bounds.inv_height).clamp(0.0, 1.0);
+        let face_zone_mask = face_masks_map.get(&fid).copied().unwrap_or(0);
+        let mut active_zone_mask = always_all_mask | (face_zone_mask & pure_face_mask);
+        for &(zi, z_min, z_max, half, needs_face) in &height_zone_indices {
+            if (!needs_face || (face_zone_mask & (1u64 << zi)) != 0)
+                && tri_z_hi >= z_min - half
+                && tri_z_lo <= z_max + half
+            {
+                active_zone_mask |= 1u64 << zi;
+            }
+        }
         let overflow_start = overflow_rules.len() as u32;
         let mut overflow_len = 0u16;
-        for (zi, zone) in zones.iter().enumerate() {
-            let matched = match &zone.target {
-                PreparedTarget::Faces(faces) | PreparedTarget::FacesAndHeight { faces, .. } => {
-                    faces.contains(&fid)
-                }
-                _ => false,
-            };
-            if matched {
-                if zi < 64 {
-                    face_zone_mask |= 1u64 << zi;
-                } else if zi <= u16::MAX as usize {
+        if has_overflow_zones {
+            for (zi, zone) in zones.iter().enumerate().skip(64) {
+                let matched = match &zone.target {
+                    PreparedTarget::Faces(faces) | PreparedTarget::FacesAndHeight { faces, .. } => {
+                        faces.contains(&fid)
+                    }
+                    _ => false,
+                };
+                if matched && zi <= u16::MAX as usize {
                     overflow_rules.push(zi as u16);
                     overflow_len = overflow_len.saturating_add(1);
                 }
             }
         }
 
-        let mut role_flags = 0u8;
-        if head_faces.contains(&fid) {
-            role_flags |= ROLE_FLAG_HEAD;
-        }
-        if arm_hand_faces.contains(&fid) {
-            role_flags |= ROLE_FLAG_ARM_OR_HAND;
-        }
+        let role_flags = face_role_map.get(&fid).copied().unwrap_or(0);
 
         let slot = raster_tris.len() as u32;
         raster_tris.push(RasterTri {
@@ -2608,6 +2908,7 @@ fn synthesize_character_pbr_with_workers(
             tri_t,
             tri_sign,
             face_zone_mask,
+            active_zone_mask,
             overflow_start,
             overflow_len,
             role_flags,
@@ -2626,7 +2927,7 @@ fn synthesize_character_pbr_with_workers(
         ));
     }
 
-    let mut filled = vec![false; total_texels];
+    let mut filled = vec![0u8; total_texels];
     let mut albedo_buf = vec![0u8; total_texels * 3];
     let mut mr_buf = vec![0u8; total_texels * 3];
     let mut norm_buf = vec![0u8; total_texels * 3];
@@ -2675,7 +2976,7 @@ fn synthesize_character_pbr_with_workers(
     #[allow(clippy::too_many_arguments)]
     let process_band = |y_start: usize,
                         band_tris: &[u32],
-                        filled_slice: &mut [bool],
+                        filled_slice: &mut [u8],
                         sums_chunk: &mut [[f64; 3]],
                         albedo_slice: &mut [u8],
                         mr_slice: &mut [u8],
@@ -2697,6 +2998,7 @@ fn synthesize_character_pbr_with_workers(
                 let dv_du2 = dv * rt.du2;
                 let du1_dv = rt.du1 * dv;
                 let local_row = (y - y_start) * res;
+                let mut entered = false;
                 for (x, &pu) in texel_coords_ref
                     .iter()
                     .enumerate()
@@ -2704,7 +3006,7 @@ fn synthesize_character_pbr_with_workers(
                     .skip(rt.x_min)
                 {
                     let local_idx = local_row + x;
-                    if filled_slice[local_idx] {
+                    if filled_slice[local_idx] != 0 {
                         continue;
                     }
                     let du = pu - rt.uv0[0];
@@ -2712,8 +3014,12 @@ fn synthesize_character_pbr_with_workers(
                     let w2 = (du1_dv - rt.dv1 * du) * rt.inv_denom;
                     let w0 = 1.0 - w1 - w2;
                     if w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4 {
+                        if entered {
+                            break;
+                        }
                         continue;
                     }
+                    entered = true;
                     let c0 = w0.max(0.0);
                     let c1 = w1.max(0.0);
                     let c2 = w2.max(0.0);
@@ -2723,7 +3029,7 @@ fn synthesize_character_pbr_with_workers(
                     } else {
                         (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
                     };
-                    filled_slice[local_idx] = true;
+                    filled_slice[local_idx] = 1;
                     band_rasterized += 1;
                     band_hits[local_idx] = TexelHit {
                         tri: slot,
@@ -2780,6 +3086,7 @@ fn synthesize_character_pbr_with_workers(
                 let z_frac = ((pos[2] - bounds.min[2]) * bounds.inv_height).clamp(0.0, 1.0);
 
                 // Evaluate ordered zones with smooth height-band blending and track dominant material.
+                // Skip evaluating shadowed base zones overwritten by a later opaque (weight >= 0.999) zone.
                 let mut sample = PbrSample {
                     albedo: [0.62, 0.60, 0.58],
                     roughness: 0.65,
@@ -2788,50 +3095,143 @@ fn synthesize_character_pbr_with_workers(
                     height: 0.0,
                 };
                 let mut dominant_zone: Option<usize> = None;
-                let mut has_base = false;
 
-                for (zi, zone) in zones_ref.iter().enumerate() {
-                    let weight = match &zone.target {
-                        PreparedTarget::All => 1.0,
-                        PreparedTarget::HeightBand {
-                            z_min,
-                            z_max,
-                            blend,
-                        } => height_band_weight(z_frac, *z_min, *z_max, *blend),
-                        PreparedTarget::Faces(_) => {
-                            if zone_matches_face(td, overflow_ref, zi) {
-                                1.0
-                            } else {
-                                0.0
+                if zones_ref.len() <= 64 {
+                    let mut stack_hits = [(0usize, 0.0_f64); 16];
+                    let mut hit_len = 0usize;
+                    let mut extra_hits: Vec<(usize, f64)> = Vec::new();
+                    let mut last_opaque_pos: Option<usize> = None;
+                    let mut mask = td.active_zone_mask;
+                    while mask != 0 {
+                        let zi = mask.trailing_zeros() as usize;
+                        mask &= mask - 1;
+                        let zone = &zones_ref[zi];
+                        let weight = match &zone.target {
+                            PreparedTarget::All | PreparedTarget::Faces(_) => 1.0,
+                            PreparedTarget::HeightBand {
+                                z_min,
+                                z_max,
+                                blend,
                             }
+                            | PreparedTarget::FacesAndHeight {
+                                z_min,
+                                z_max,
+                                blend,
+                                ..
+                            } => height_band_weight(z_frac, *z_min, *z_max, *blend),
+                        };
+                        if weight <= 1e-4 {
+                            continue;
                         }
-                        PreparedTarget::FacesAndHeight {
-                            z_min,
-                            z_max,
-                            blend,
-                            ..
-                        } => {
-                            if zone_matches_face(td, overflow_ref, zi) {
-                                height_band_weight(z_frac, *z_min, *z_max, *blend)
-                            } else {
-                                0.0
+                        if weight > 0.25 {
+                            dominant_zone = Some(zi);
+                            stats.zones_hit[zi] = true;
+                        }
+                        let pos_idx = if extra_hits.is_empty() && hit_len < stack_hits.len() {
+                            stack_hits[hit_len] = (zi, weight);
+                            let idx = hit_len;
+                            hit_len += 1;
+                            idx
+                        } else {
+                            if extra_hits.is_empty() {
+                                extra_hits.extend_from_slice(&stack_hits[..hit_len]);
                             }
+                            let idx = extra_hits.len();
+                            extra_hits.push((zi, weight));
+                            idx
+                        };
+                        if weight >= 0.999 {
+                            last_opaque_pos = Some(pos_idx);
                         }
-                    };
-                    if weight <= 1e-4 {
-                        continue;
                     }
-                    let z_sample =
-                        eval_zone_material(&zone.material, pos, n_s, curv, &bounds, seed32);
-                    if !has_base || weight >= 0.999 {
-                        sample = z_sample;
-                        has_base = true;
+                    let hits_slice: &[(usize, f64)] = if extra_hits.is_empty() {
+                        &stack_hits[..hit_len]
                     } else {
-                        sample = sample.lerp(z_sample, weight);
+                        &extra_hits
+                    };
+                    if !hits_slice.is_empty() {
+                        let start = last_opaque_pos.unwrap_or(0);
+                        let mut has_base = false;
+                        for &(zi, weight) in &hits_slice[start..] {
+                            let z_sample = eval_zone_material(
+                                &zones_ref[zi].material,
+                                pos,
+                                n_s,
+                                curv,
+                                &bounds,
+                                seed32,
+                            );
+                            if !has_base || weight >= 0.999 {
+                                sample = z_sample;
+                                has_base = true;
+                            } else {
+                                sample = sample.lerp(z_sample, weight);
+                            }
+                        }
                     }
-                    if weight > 0.25 {
-                        dominant_zone = Some(zi);
-                        stats.zones_hit[zi] = true;
+                } else {
+                    let mut active_hits: Vec<(usize, f64)> = Vec::with_capacity(8);
+                    let mut last_opaque_pos: Option<usize> = None;
+                    for (zi, zone) in zones_ref.iter().enumerate() {
+                        let weight = match &zone.target {
+                            PreparedTarget::All => 1.0,
+                            PreparedTarget::HeightBand {
+                                z_min,
+                                z_max,
+                                blend,
+                            } => height_band_weight(z_frac, *z_min, *z_max, *blend),
+                            PreparedTarget::Faces(_) => {
+                                if zone_matches_face(td, overflow_ref, zi) {
+                                    1.0
+                                } else {
+                                    0.0
+                                }
+                            }
+                            PreparedTarget::FacesAndHeight {
+                                z_min,
+                                z_max,
+                                blend,
+                                ..
+                            } => {
+                                if zone_matches_face(td, overflow_ref, zi) {
+                                    height_band_weight(z_frac, *z_min, *z_max, *blend)
+                                } else {
+                                    0.0
+                                }
+                            }
+                        };
+                        if weight <= 1e-4 {
+                            continue;
+                        }
+                        if weight > 0.25 {
+                            dominant_zone = Some(zi);
+                            stats.zones_hit[zi] = true;
+                        }
+                        let idx = active_hits.len();
+                        active_hits.push((zi, weight));
+                        if weight >= 0.999 {
+                            last_opaque_pos = Some(idx);
+                        }
+                    }
+                    if !active_hits.is_empty() {
+                        let start = last_opaque_pos.unwrap_or(0);
+                        let mut has_base = false;
+                        for &(zi, weight) in &active_hits[start..] {
+                            let z_sample = eval_zone_material(
+                                &zones_ref[zi].material,
+                                pos,
+                                n_s,
+                                curv,
+                                &bounds,
+                                seed32,
+                            );
+                            if !has_base || weight >= 0.999 {
+                                sample = z_sample;
+                                has_base = true;
+                            } else {
+                                sample = sample.lerp(z_sample, weight);
+                            }
+                        }
                     }
                 }
 
@@ -2877,22 +3277,35 @@ fn synthesize_character_pbr_with_workers(
                     let dt = scale64(t_vec, eps_world);
                     let db = scale64(b_vec, eps_world);
 
+                    let dom_mat = dominant_zone.map(|zi| &zones_ref[zi].material);
+                    let need_belt_h = belt_overlay.enabled
+                        && (td.role_flags & ROLE_FLAG_ARM_OR_HAND) == 0
+                        && (pos[0] - bounds.center[0]).abs() <= 0.19 * bounds.height + eps_world
+                        && ((pos[2] - bounds.min[2]) * bounds.inv_height - belt_overlay.z_frac)
+                            .abs()
+                            <= belt_overlay.half_width_frac * 1.6 + eps_norm;
+                    let need_face_h = face_overlay.enabled
+                        && !face_overlay.is_wolf
+                        && n_s[1] > 0.18
+                        && (!bounds.has_head_role || (td.role_flags & ROLE_FLAG_HEAD) != 0)
+                        && pos[1] > bounds.head_center_y - eps_world
+                        && (bounds.has_head_role
+                            || z_frac >= bounds.head_z_min_frac - 0.02 - eps_norm);
+
                     let eval_h = |p: [f64; 3]| -> f64 {
-                        let base_h = dominant_zone
-                            .map(|zi| {
-                                eval_zone_material_height(
-                                    &zones_ref[zi].material,
-                                    p,
-                                    n_s,
-                                    &bounds,
-                                    seed32,
-                                )
-                            })
+                        let base_h = dom_mat
+                            .map(|mat| eval_zone_material_height(mat, p, n_s, &bounds, seed32))
                             .unwrap_or(0.0);
-                        let belt_h =
-                            eval_belt_height_delta(p, n_s, td.role_flags, &belt_overlay, &bounds);
-                        let face_h =
-                            eval_facial_height_delta(p, n_s, td.role_flags, &face_overlay, &bounds);
+                        let belt_h = if need_belt_h {
+                            eval_belt_height_delta(p, n_s, td.role_flags, &belt_overlay, &bounds)
+                        } else {
+                            0.0
+                        };
+                        let face_h = if need_face_h {
+                            eval_facial_height_delta(p, n_s, td.role_flags, &face_overlay, &bounds)
+                        } else {
+                            0.0
+                        };
                         base_h + belt_h + face_h
                     };
 
@@ -3036,6 +3449,7 @@ fn synthesize_character_pbr_with_workers(
     dilate_four_maps(
         res,
         4,
+        workers,
         &mut filled,
         [&mut albedo_buf, &mut mr_buf, &mut norm_buf, &mut ao_buf],
     );

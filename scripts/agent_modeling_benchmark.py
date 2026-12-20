@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""32-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""33-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), zero-parse streaming indexed MOLDPAK1 binary
@@ -7,6 +7,9 @@ asset/assembly/scene/extended-skin packs (with ragdoll capsules & attachment soc
 PBR/decal/alpha-cutout/COLOR_0/assembly/scene/character_turnaround/expression_sheet/pose_sheet/posed
 software ``render_preview``, parametric organic SDF character bases (``build_character_base`` with
 22-bone ``hero_biped`` rigging & non-invalidating post-rig UV/auto-smooth/material/PBR edits),
+quad-dominant organic retopology (``quad_retopo`` with X-symmetry coupling & automatic skin
+re-transfer), 2-draw-call unified multi-part skinned character composition (``compose_character``),
+secondary-motion spring-bone clip baking (``bake_spring_chain``),
 multi-zone 3D-space character PBR painting (``character_preset="frontier_ranger"``),
 smooth-blended SDF sculpting (``sdf_sculpt``), zero-poke-through garment shell extraction with
 automatic weight transfer (``extract_garment_shell``), auto-published primitive cardinal roles (``$top``/``$side``),
@@ -3822,6 +3825,229 @@ def bench_phase32_character_pbr_paint_hero_biped_and_non_invalidating_edits(
     }
 
 
+def bench_phase33_quad_retopo_compose_2dc_hero_and_spring_chain(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """Workflow #33: Quad-dominant organic retopology (quad_retopo) with automatic skin re-transfer, secondary-motion spring-bone clip baking (bake_spring_chain), and 4-part -> 2-draw-call unified skinned character composition (compose_character -> GLB 2.0 + flags==3 MOLDPAK1)."""
+    # 1. Parametric Heroic A-pose base auto-rigged with 22-bone hero_biped skeleton + walk_cycle clip.
+    base = sess.call(
+        "rig_and_skin",
+        {
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "resolution": 22,
+            "auto_rig": True,
+            "auto_rig_preset": "hero_biped",
+        },
+    )["data"]
+    assert base.get("status") == "ok", f"build_character_base failed: {base}"
+    assert int(base.get("bone_count", 0)) == 22, f"expected 22 hero_biped bones: {base}"
+
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.65,
+        },
+    )
+
+    # 2. Quad-dominant organic retopology with X-symmetry coupling and automatic skin re-transfer.
+    retopo = sess.call(
+        "rig_and_skin",
+        {
+            "action": "quad_retopo",
+            "max_dihedral_deg": 38.0,
+            "planarity_flatten": 0.65,
+            "preserve_symmetry_x": True,
+            "smooth_iterations": 1,
+            "auto_retransfer": True,
+        },
+    )["data"]
+    assert retopo.get("status") == "ok", f"quad_retopo failed: {retopo}"
+    quad_ratio = float(retopo.get("quad_ratio", 0.0))
+    assert quad_ratio > 0.35, f"expected quad_ratio > 0.35, got {quad_ratio:.3f}: {retopo}"
+    assert retopo.get("weights_retransferred") is True, (
+        f"expected weights_retransferred=True after quad_retopo: {retopo}"
+    )
+    assert int(retopo.get("bones", 0)) == 22, f"expected 22 bones after quad_retopo: {retopo}"
+
+    # 3. Paint FrontierRanger 4-PNG PBR onto retopologized rigged hero (non-invalidating),
+    #    bake secondary-motion spring chain into a second clip, and add smile morph.
+    synth = sess.call(
+        "synthesize_material",
+        {
+            "character_preset": "frontier_ranger",
+            "material_name": "frontier_ranger",
+            "resolution": 128,
+            "embed_in_session": True,
+        },
+    )["data"]
+    assert synth.get("status") == "ok", f"synthesize_material failed: {synth}"
+    assert synth.get("rig_preserved") is True, f"expected rig_preserved=True: {synth}"
+
+    spring = sess.call(
+        "rig_and_skin",
+        {
+            "action": "bake_spring_chain",
+            "clip_name": "walk_cycle",
+            "bone_names": ["arm_l", "forearm_l", "hand_l"],
+            "spring_name": "arm_l_spring",
+            "output_clip_name": "walk_cycle_spring",
+            "stiffness": 18.0,
+            "damping": 0.2,
+            "wind": [4.0, 1.5, 0.0],
+            "max_angle_rad": 0.55,
+            "warmup_cycles": 2,
+        },
+    )["data"]
+    assert spring.get("status") == "ok", f"bake_spring_chain failed: {spring}"
+    total_clips = int(spring.get("total_clips", 0))
+    assert total_clips == 2, f"expected total_clips == 2 after bake_spring_chain: {spring}"
+
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_morph_target",
+            "morph_name": "smile",
+            "morph_preset": "smile",
+            "strength": 0.75,
+        },
+    )
+
+    body_glb = sess.work_dir / "phase33_body.glb"
+    sess.call("rig_and_skin", {"action": "export_skinned_glb", "path": str(body_glb)})
+    assert body_glb.exists(), "expected exported Phase 33 body GLB"
+
+    # 4. Extract zero-poke-through skinned tunic (keeping active body) + surface-snapped alpha hair.
+    tunic_glb = sess.work_dir / "phase33_tunic.glb"
+    garment = sess.call(
+        "rig_and_skin",
+        {
+            "action": "extract_garment_shell",
+            "roles": ["$torso", "$pelvis"],
+            "ease": 0.016,
+            "thickness": 0.008,
+            "hem_flare": 0.012,
+            "auto_transfer_weights": True,
+            "replace": False,
+            "export_glb_path": str(tunic_glb),
+        },
+    )["data"]
+    assert garment.get("weights_transferred") is True, f"tunic transfer failed: {garment}"
+    assert tunic_glb.exists(), "expected exported Phase 33 tunic GLB"
+
+    hair_glb = sess.work_dir / "phase33_hair.glb"
+    hair = sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_hair",
+            "hair_style": "swept_back",
+            "geometry_mode": "alpha_cards",
+            "snap_to_active": True,
+            "replace": True,
+            "texture_resolution": 64,
+            "export_glb_path": str(hair_glb),
+        },
+    )["data"]
+    assert hair.get("is_alpha_masked") is True, f"expected alpha_masked hair: {hair}"
+    assert hair_glb.exists(), "expected exported Phase 33 hair GLB"
+
+    # 5. Build rigid steel helmet mesh and export as static GLB (rigidly attached to 'head' during compose).
+    sess.call("undo_redo", {"action": "reset"})
+    sess.call("build_primitive", {"kind": "box", "size": [0.26, 0.26, 0.20]})
+    sess.call("transform_or_pattern", {"mode": "translate", "offset": [0.0, 0.0, 1.65]})
+    sess.call(
+        "assign_material",
+        {
+            "name": "steel_helm",
+            "target": "all",
+            "base_color": [0.58, 0.60, 0.64, 1.0],
+            "metallic": 0.85,
+            "roughness": 0.30,
+        },
+    )
+    helmet_glb = sess.work_dir / "phase33_helmet.glb"
+    sess.call("export_mesh", {"action": "export_glb", "path": str(helmet_glb)})
+    assert helmet_glb.exists(), "expected exported Phase 33 helmet GLB"
+
+    # 6. Compose 4 parts (body + tunic + helmet + hair) into ONE 2-draw-call unified skinned GLB + MOLDPAK1.
+    composed_glb = sess.work_dir / "phase33_dressed_hero.glb"
+    composed_pack = sess.work_dir / "phase33_dressed_hero.moldpack"
+    comp = sess.call(
+        "rig_and_skin",
+        {
+            "action": "compose_character",
+            "body_glb_path": str(body_glb),
+            "attachments": [
+                {"name": "tunic", "glb_path": str(tunic_glb)},
+                {
+                    "name": "helmet",
+                    "glb_path": str(helmet_glb),
+                    "rigid_bone_name": "head",
+                },
+                {
+                    "name": "hair",
+                    "glb_path": str(hair_glb),
+                    "rigid_bone_name": "head",
+                    "allow_self_intersections": True,
+                },
+            ],
+            "asset_name": "dressed_ranger_p33",
+            "atlas_opaque_materials": True,
+            "atlas_resolution": 256,
+            "include_ragdoll": True,
+            "include_sockets": True,
+            "export_glb_path": str(composed_glb),
+            "export_moldpack_path": str(composed_pack),
+        },
+    )["data"]
+    assert comp.get("status") == "ok", f"compose_character failed: {comp}"
+    draw_calls = int(comp.get("draw_calls", 0))
+    opaque_slots = int(comp.get("opaque_slots", 0))
+    alpha_mask_slots = int(comp.get("alpha_mask_slots", 0))
+    moldpack_flags = int(comp.get("moldpack_flags", 0))
+    assert int(comp.get("part_count", 0)) == 4, f"expected 4 parts: {comp}"
+    assert draw_calls == 2, f"expected draw_calls == 2, got {draw_calls}: {comp}"
+    assert opaque_slots == 1, f"expected opaque_slots == 1, got {opaque_slots}: {comp}"
+    assert alpha_mask_slots == 1, f"expected alpha_mask_slots == 1, got {alpha_mask_slots}: {comp}"
+    assert moldpack_flags == 3, f"expected moldpack_flags == 3, got {moldpack_flags}: {comp}"
+    assert int(comp.get("clips", 0)) == 2, f"expected 2 clips in composed hero: {comp}"
+
+    glb_bytes = composed_glb.read_bytes()
+    assert len(glb_bytes) > 20 and glb_bytes[:4] == b"glTF", "invalid composed GLB"
+    glb_json_len = struct.unpack_from("<I", glb_bytes, 12)[0]
+    glb_doc = json.loads(glb_bytes[20 : 20 + glb_json_len].decode("utf-8"))
+    assert len(glb_doc.get("materials") or []) == 2, f"expected 2 GLB materials: {glb_doc.get('materials')}"
+    assert len((glb_doc.get("skins") or [{}])[0].get("joints") or []) == 22
+    assert len(glb_doc.get("animations") or []) == 2
+
+    pack_bytes = composed_pack.read_bytes()
+    assert len(pack_bytes) > 32 and pack_bytes[:8] == b"MOLDPAK1", "invalid composed MOLDPAK1"
+    p_ver, p_flags, _, _, _ = struct.unpack_from("<IIIIQ", pack_bytes, 8)
+    assert p_ver == 1 and p_flags == 3, f"expected MOLDPAK1 v1 flags=3, got v={p_ver} flags={p_flags}"
+
+    metrics = (
+        f"quad_ratio={quad_ratio:.2f} clips={total_clips}(spring) "
+        f"compose=4p->{draw_calls}dc({opaque_slots}op+{alpha_mask_slots}mask) "
+        f"glb={len(glb_bytes)}B pack=flags{moldpack_flags}({len(pack_bytes)}B)"
+    )
+    return metrics, {
+        "quad_ratio": quad_ratio,
+        "quad_count": int(retopo.get("quad_count", 0)),
+        "total_clips": total_clips,
+        "part_count": int(comp["part_count"]),
+        "draw_calls": draw_calls,
+        "opaque_slots": opaque_slots,
+        "alpha_mask_slots": alpha_mask_slots,
+        "moldpack_flags": moldpack_flags,
+        "glb_bytes": len(glb_bytes),
+        "moldpack_bytes": len(pack_bytes),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -3878,6 +4104,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     (
         "phase32_character_pbr_paint_hero_biped_and_non_invalidating_edits",
         bench_phase32_character_pbr_paint_hero_biped_and_non_invalidating_edits,
+    ),
+    (
+        "phase33_quad_retopo_compose_2dc_hero_and_spring_chain",
+        bench_phase33_quad_retopo_compose_2dc_hero_and_spring_chain,
     ),
 ]
 
@@ -3971,7 +4201,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 32-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 33-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

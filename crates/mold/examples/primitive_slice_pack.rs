@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 //! End-to-end **Primitive** Vertical Slice Pack Compiler & **Kiln** Zero-Alloc Runtime Harness
-//! (Phase 32).
+//! (Phase 33).
 //!
 //! Compiles a complete playable vertical-slice `.moldpack` containing:
 //! 1. `2×2` seam-matched river-carved `COLOR_0` streaming terrain (`build_tiled_terrain`).
@@ -11,7 +11,9 @@
 //! 4. Fitted zero-poke-through garment tunic (`extract_garment_shell` + `transfer_skin_weights_from`).
 //! 5. Surface-snapped `AlphaCards` hair (`HairStyle::SweptBack`).
 //! 6. Rigidly head-attached helmet (`attach_rigid_to_bone("head")`).
-//! 7. `TimberWolf`-painted organic quadruped companion (`CharacterArchetype::Quadruped` +
+//! 7. Unified **2-draw-call** (`1` opaque PBR atlas + `1` alpha-cutout hair) dressed hero
+//!    (`dressed_ranger_hero`) composed via [`compose_skinned_character`].
+//! 8. `TimberWolf`-painted organic quadruped companion (`CharacterArchetype::Quadruped` +
 //!    `CharacterPaintPreset::TimberWolf`).
 //!
 //! Packs everything into one single indexed `.moldpack` (`flags == 3` — `MOLDPAK_FLAG_INDEXED |
@@ -19,9 +21,12 @@
 //! - `MoldPack::inspect_index` latency (`µs`)
 //! - Lazy single-asset streaming (`MoldPack::load_asset_by_name`) for a terrain tile, ruin piece,
 //!   and the hero (`µs`)
-//! - Zero-allocation [`CharacterAnimator`] constructed via [`animator_from_moldpack_asset`]
-//!   stepping 1,000 frames of `play_clip("idle_breathe")` -> `crossfade_to("walk_cycle", 0.35)`
-//!   -> `apply_two_bone_ik("leg_l", "shin_l", "foot_l", ...)` -> `socket_world_matrix("hand_r_grip")`
+//! - Kiln [`WorldStreamer`] (`from_moldpack_bytes` -> `update_camera([0.0, 0.0, 1.5], 20.0, 40.0)`
+//!   -> 1,000 `sample_terrain_height(x, y)` queries in `µs/sample`)
+//! - Zero-allocation [`CharacterAnimator`] with attached secondary-motion [`SpringChainConfig`]
+//!   (`add_spring_chain`) stepping 1,000 frames of `play_clip("idle_breathe")` ->
+//!   `crossfade_to("walk_cycle", 0.35)` -> live terrain-sampled `sample_terrain_height` feeding
+//!   `apply_two_bone_ik("leg_l", "shin_l", "foot_l", ...)` -> `socket_world_matrix("hand_r_grip")`
 //!   -> `ragdoll_world_capsules()` (`µs/frame`).
 //!
 //! Run with:
@@ -177,15 +182,20 @@ fn main() -> Result<()> {
     let mut tunic_faces = Vec::new();
     tunic_faces.extend_from_slice(&hero_base.role_faces["torso"]);
     tunic_faces.extend_from_slice(&hero_base.role_faces["pelvis"]);
-    let mut tunic = hero.extract_garment_shell(
-        &tunic_faces,
-        GarmentShellOptions {
-            ease: 0.016,
-            thickness: 0.008,
-            hem_flare: 0.012,
-            smooth_iterations: 1,
-        },
-    )?;
+    let mut tunic = hero
+        .extract_garment_shell(
+            &tunic_faces,
+            GarmentShellOptions {
+                ease: 0.016,
+                thickness: 0.008,
+                hem_flare: 0.012,
+                smooth_iterations: 1,
+            },
+        )?
+        .assign_material_all(
+            "ranger_tunic",
+            PbrMaterial::new("ranger_tunic", [0.22, 0.34, 0.24, 1.0]).roughness(0.82),
+        )?;
     let xfer = tunic.transfer_skin_weights_from(&hero, WeightTransferOptions::default())?;
     assert_eq!(xfer.transferred_vertices, tunic.mesh().vertices.len());
     let tunic_audit = tunic.audit_character(
@@ -227,11 +237,84 @@ fn main() -> Result<()> {
         .clone();
     let mut helmet = Model::box_solid([0.28, 0.28, 0.22])?
         .chamfer_outer_caps(0.03)?
-        .translate([0.0, 0.0, head_z + 0.05])?;
+        .translate([0.0, 0.0, head_z + 0.05])?
+        .assign_material_all(
+            "ranger_helmet",
+            PbrMaterial::new("ranger_helmet", [0.56, 0.60, 0.65, 1.0])
+                .metallic(0.85)
+                .roughness(0.32),
+        )?;
     helmet.attach_rigid_to_bone(&hero_bones, "head")?;
     let helmet_skinned = helmet.to_skinned_engine_asset("ranger_helmet")?;
     assert_eq!(helmet_skinned.bones.len(), 22);
     let gear_ms = gear_start.elapsed().as_secs_f64() * 1_000.0;
+
+    // 6b. Compose 4-part dressed hero (body + tunic + helmet + hair) into ONE 2-draw-call
+    //     (1 opaque PBR atlas + 1 alpha-cutout hair) unified skinned PackAsset.
+    let compose_start = Instant::now();
+    let body_part = CharacterPartInput {
+        name: "body".to_owned(),
+        mesh: hero.mesh().clone(),
+        skin: Some(
+            hero.skin_definition()
+                .expect("hero skin definition")
+                .clone(),
+        ),
+        rigid_bone_name: None,
+        materials: hero.materials().clone(),
+        embedded_textures: hero.embedded_textures().clone(),
+        allow_self_intersections: false,
+    };
+    let compose_attachments = vec![
+        CharacterPartInput {
+            name: "tunic".to_owned(),
+            mesh: tunic.mesh().clone(),
+            skin: Some(
+                tunic
+                    .skin_definition()
+                    .expect("tunic skin definition")
+                    .clone(),
+            ),
+            rigid_bone_name: None,
+            materials: tunic.materials().clone(),
+            embedded_textures: tunic.embedded_textures().clone(),
+            allow_self_intersections: false,
+        },
+        CharacterPartInput {
+            name: "helmet".to_owned(),
+            mesh: helmet.mesh().clone(),
+            skin: None,
+            rigid_bone_name: Some("head".to_owned()),
+            materials: helmet.materials().clone(),
+            embedded_textures: helmet.embedded_textures().clone(),
+            allow_self_intersections: false,
+        },
+        CharacterPartInput {
+            name: "hair".to_owned(),
+            mesh: hair.mesh().clone(),
+            skin: None,
+            rigid_bone_name: Some("head".to_owned()),
+            materials: hair.materials().clone(),
+            embedded_textures: hair.embedded_textures().clone(),
+            allow_self_intersections: true,
+        },
+    ];
+    let composed_hero = compose_skinned_character(
+        &body_part,
+        &compose_attachments,
+        &ComposeCharacterOptions {
+            name: "dressed_ranger_hero".to_owned(),
+            atlas_opaque_materials: true,
+            atlas_resolution: 256,
+            include_ragdoll: true,
+            sockets: hero_sockets.clone(),
+        },
+    )?;
+    let compose_ms = compose_start.elapsed().as_secs_f64() * 1_000.0;
+    assert_eq!(composed_hero.part_count, 4);
+    assert_eq!(composed_hero.draw_calls, 2);
+    assert_eq!(composed_hero.opaque_slots, 1);
+    assert_eq!(composed_hero.alpha_mask_slots, 1);
 
     // 7. TimberWolf-painted organic quadruped companion.
     let wolf_start = Instant::now();
@@ -261,6 +344,7 @@ fn main() -> Result<()> {
         .add_skinned_asset(&tunic_skinned)
         .add_asset(&hair_asset)
         .add_skinned_asset(&helmet_skinned)
+        .add_pack_asset(composed_hero.pack_asset.clone())
         .add_asset(&wolf_asset);
 
     let pack_bytes = builder.to_bytes_indexed()?;
@@ -278,10 +362,10 @@ fn main() -> Result<()> {
         MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN
     );
     assert_eq!(idx.header.flags, 3);
-    assert_eq!(idx.assets.len(), 16); // 4 terrain tiles + 7 ruin pieces + 5 character/companion assets
+    assert_eq!(idx.assets.len(), 17); // 4 terrain tiles + 7 ruin pieces + 5 character/companion assets + 1 unified 2dc hero
     assert_eq!(idx.scenes.len(), 2);
 
-    // Verify lazy single-asset streaming (µs) for terrain tile, ruin piece, and hero.
+    // Verify lazy single-asset streaming (µs) for terrain tile, ruin piece, and composed hero.
     let tile_stream_start = Instant::now();
     let streamed_tile = MoldPack::load_asset_by_name(&pack_bytes, "tile_1_1")?;
     let tile_stream_us = tile_stream_start.elapsed().as_secs_f64() * 1_000_000.0;
@@ -295,25 +379,80 @@ fn main() -> Result<()> {
     assert_eq!(streamed_ruin.textures.len(), 4);
 
     let hero_stream_start = Instant::now();
-    let streamed_hero = MoldPack::load_asset_by_name(&pack_bytes, "frontier_ranger_hero")?;
+    let streamed_hero = MoldPack::load_asset_by_name(&pack_bytes, "dressed_ranger_hero")?;
     let hero_stream_us = hero_stream_start.elapsed().as_secs_f64() * 1_000_000.0;
-    assert_eq!(streamed_hero.name, "frontier_ranger_hero");
-    assert_eq!(streamed_hero.textures.len(), 4);
+    assert_eq!(streamed_hero.name, "dressed_ranger_hero");
+    assert_eq!(streamed_hero.materials.len(), 2);
     assert_eq!(
         streamed_hero
             .skin
             .as_ref()
-            .expect("hero skin")
+            .expect("composed hero skin")
             .ragdoll_capsules
             .len(),
         22
     );
 
-    // 9. Kiln zero-allocation CharacterAnimator 1,000-frame runtime harness.
-    let mut anim = animator_from_moldpack_asset(&pack_bytes, "frontier_ranger_hero")?;
+    // 9. Kiln WorldStreamer: lazy camera-driven streaming + 1,000 terrain height queries.
+    let streamer_start = Instant::now();
+    let mut streamer = WorldStreamer::from_moldpack_bytes(pack_bytes.clone())?;
+    let stream_delta = streamer.update_camera([0.0, 0.0, 1.5], 20.0, 40.0)?;
+    let streamer_load_ms = streamer_start.elapsed().as_secs_f64() * 1_000.0;
+    assert!(stream_delta.loaded.iter().any(|n| n == "tile_0_0"));
+    assert!(stream_delta.loaded.iter().any(|n| n == "tile_1_1"));
+    assert!(stream_delta.loaded.iter().any(|n| n == "kit_archway"));
+    assert!(
+        stream_delta
+            .loaded
+            .iter()
+            .any(|n| n == "dressed_ranger_hero")
+    );
+    assert_eq!(stream_delta.unloaded.len(), 0);
+
+    let terrain_queries: usize = 1_000;
+    let mut terrain_height_sum = 0.0_f64;
+    let terrain_query_start = Instant::now();
+    for i in 0..terrain_queries {
+        let u = (i % 32) as f32 / 31.0;
+        let v = (i / 32) as f32 / 31.0;
+        let x = -7.0 + 14.0 * u;
+        let y = -7.0 + 14.0 * v;
+        let sample = streamer
+            .sample_terrain_height(x, y)
+            .expect("terrain height sample inside 2x2 tiles");
+        terrain_height_sum += f64::from(sample.height);
+    }
+    let terrain_query_total_us = terrain_query_start.elapsed().as_secs_f64() * 1_000_000.0;
+    let us_per_terrain_sample = terrain_query_total_us / (terrain_queries as f64);
+    assert!(terrain_height_sum.is_finite());
+
+    // 10. Kiln zero-allocation CharacterAnimator 1,000-frame runtime harness with live terrain IK
+    //     and secondary-motion spring bone chain.
+    let composed_skin = streamer
+        .loaded_asset("dressed_ranger_hero")
+        .expect("dressed_ranger_hero streamed")
+        .skin
+        .clone()
+        .expect("dressed_ranger_hero skin");
+    let mut anim = CharacterAnimator::from_pack_skin(composed_skin)?;
     assert_eq!(anim.skin_matrices().len(), 22);
     assert_eq!(anim.morph_weights().len(), 3);
     assert_eq!(anim.ragdoll_world_capsules().len(), 22);
+
+    anim.add_spring_chain(SpringChainConfig {
+        name: "arm_l_cloth".to_owned(),
+        bone_names: vec![
+            "arm_l".to_owned(),
+            "forearm_l".to_owned(),
+            "hand_l".to_owned(),
+        ],
+        stiffness: 18.0,
+        damping: 0.20,
+        gravity: [0.0, 0.0, -9.81],
+        wind: [2.5, 0.8, 0.0],
+        max_angle_rad: 0.55,
+    })?;
+    assert_eq!(anim.spring_chain_count(), 1);
 
     let leg_rest = mat4_translation(&anim.bone_world_matrix("leg_l").unwrap());
     let shin_rest = mat4_translation(&anim.bone_world_matrix("shin_l").unwrap());
@@ -321,6 +460,12 @@ fn main() -> Result<()> {
     let upper_len = dist3(leg_rest, shin_rest);
     let lower_len = dist3(shin_rest, foot_rest);
     let max_reach = (upper_len + lower_len) * 0.96;
+
+    let hero_world_xy = [1.2_f32, -0.8_f32];
+    let hero_ground_z = streamer
+        .sample_terrain_height(hero_world_xy[0], hero_world_xy[1])
+        .expect("hero ground sample")
+        .height;
 
     anim.play_clip("idle_breathe", true)?;
     anim.set_morph_weight("smile", 0.35)?;
@@ -338,10 +483,17 @@ fn main() -> Result<()> {
         }
         anim.tick(dt);
 
-        // Compute a smooth terrain-contact foot target guaranteed inside the leg reach envelope.
+        // Sample live terrain height under the stepping foot and feed it straight into 2-bone IK.
         let leg_pos = mat4_translation(&anim.bone_world_matrix("leg_l").unwrap());
         let phase = (frame as f32) * 0.08;
-        let desired_offset = [0.0_f32, 0.12 * phase.sin(), -0.82 * max_reach];
+        let stride_y = 0.14 * phase.sin();
+        let foot_sample = streamer
+            .sample_terrain_height(hero_world_xy[0] + leg_pos[0], hero_world_xy[1] + stride_y)
+            .expect("foot terrain sample");
+        let terrain_delta_z = (foot_sample.height - hero_ground_z).clamp(-0.18, 0.18);
+        let desired_z = (foot_rest[2] + terrain_delta_z)
+            .clamp(leg_pos[2] - 0.90 * max_reach, leg_pos[2] - 0.35 * max_reach);
+        let desired_offset = [0.0_f32, stride_y, desired_z - leg_pos[2]];
         let offset_len = dist3([0.0; 3], desired_offset);
         let scale = if offset_len > max_reach {
             max_reach / offset_len
@@ -378,7 +530,7 @@ fn main() -> Result<()> {
 
     let total_ms = total_start.elapsed().as_secs_f64() * 1_000.0;
 
-    println!("Primitive Vertical Slice Pack & Kiln Runtime Harness (Phase 32)");
+    println!("Primitive Vertical Slice Pack & Kiln Runtime Harness (Phase 33)");
     println!("================================================================================");
     println!(
         "Pack File       : {} ({:.1} KiB | flags={} | {} assets | {} scenes)",
@@ -417,6 +569,19 @@ fn main() -> Result<()> {
     );
     println!(
         "{:<28} {:>10.2}ms {:>36}",
+        "6b. Compose 2dc Hero",
+        compose_ms,
+        format!(
+            "{}p -> {}dc ({}op+{}mask) {}tri",
+            composed_hero.part_count,
+            composed_hero.draw_calls,
+            composed_hero.opaque_slots,
+            composed_hero.alpha_mask_slots,
+            composed_hero.total_triangles
+        )
+    );
+    println!(
+        "{:<28} {:>10.2}ms {:>36}",
         "7. TimberWolf Companion",
         wolf_ms,
         format!(
@@ -433,11 +598,17 @@ fn main() -> Result<()> {
     );
     println!("--------------------------------------------------------------------------------");
     println!(
-        "Index & Lazy Stream : inspect_index={:.1} us | tile_1_1={:.1} us | kit_archway={:.1} us | hero={:.1} us",
+        "Index & Lazy Stream : inspect_index={:.1} us | tile_1_1={:.1} us | kit_archway={:.1} us | 2dc_hero={:.1} us",
         idx_us, tile_stream_us, ruin_stream_us, hero_stream_us
     );
     println!(
-        "Kiln Runtime (1000f): {:.2} us/frame ({:.2} ms total) | max_ik_err={:.2e} | 22 mats + 22 caps + 6 sockets",
+        "Kiln WorldStreamer  : update_camera={:.2} ms ({} loaded) | terrain_height={:.3} us/sample (1000q)",
+        streamer_load_ms,
+        stream_delta.loaded.len(),
+        us_per_terrain_sample
+    );
+    println!(
+        "Kiln Runtime (1000f): {:.2} us/frame ({:.2} ms total) | max_ik_err={:.2e} | 22 mats + spring + terrain IK",
         us_per_frame,
         runtime_total_us / 1_000.0,
         max_ik_err
