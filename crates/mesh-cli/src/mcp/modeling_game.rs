@@ -629,7 +629,8 @@ pub(super) fn call_game_tool(
         "unwrap_and_pack_uvs" => call_unwrap_and_pack_uvs(session, args),
         "generate_lods" => call_generate_lods(session, args),
         "build_collision_hull" => call_build_collision_hull(session, args),
-        "deform_mesh" | "set_auto_smooth" => execute_compiled_verb(session, name, args),
+        "deform_mesh" => execute_compiled_verb(session, name, args),
+        "set_auto_smooth" => call_set_auto_smooth(session, args),
         "bake_pbr_maps" => call_bake_pbr_maps(session, args),
         "build_foliage" => super::world::call_build_foliage(session, args),
         other => Err(format!("unknown game modeling tool {other:?}").into()),
@@ -1042,7 +1043,14 @@ fn call_assign_material(session: &mut Session, args: &Map<String, Value>) -> Res
     };
 
     // Execute document mutation FIRST; only register on session after it succeeds.
+    let prev_mesh = session
+        .character_skin
+        .as_ref()
+        .map(|_| session.document.mesh().clone());
     let _apply_result = session.execute(req)?;
+    let rig_preserved = prev_mesh
+        .as_ref()
+        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
     session
         .material_names
         .retain(|k, v| *v != slot || k == &parsed.name);
@@ -1050,7 +1058,7 @@ fn call_assign_material(session: &mut Session, args: &Map<String, Value>) -> Res
     session.material_names.insert(parsed.name.clone(), slot);
 
     let rev = session.document.revision();
-    Ok(ToolSuccess::Json(json!({
+    let mut payload = json!({
         "slot": slot,
         "name": parsed.name,
         "assigned_faces": assigned_faces,
@@ -1059,7 +1067,11 @@ fn call_assign_material(session: &mut Session, args: &Map<String, Value>) -> Res
         "current_revision": rev,
         "revision": rev,
         "document_id": session.document.id(),
-    })))
+    });
+    if rig_preserved && let Some(obj) = payload.as_object_mut() {
+        obj.insert("rig_preserved".into(), json!(true));
+    }
+    Ok(ToolSuccess::Json(payload))
 }
 
 fn compile_unwrap_and_pack_uvs(
@@ -1326,7 +1338,16 @@ fn call_unwrap_and_pack_uvs(
         None
     };
 
+    let prev_mesh = if !prepare_only && session.character_skin.is_some() {
+        Some(session.document.mesh().clone())
+    } else {
+        None
+    };
+
     let mut outcome = execute_compiled_verb(session, "unwrap_and_pack_uvs", args)?;
+    let rig_preserved = prev_mesh
+        .as_ref()
+        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
     if let (Some(faces), ToolSuccess::Json(Value::Object(obj))) = (resolved_faces, &mut outcome) {
         let report = inspect_smart_uv_report(session.document.mesh(), &faces, texture_size);
         obj.insert(
@@ -1342,6 +1363,9 @@ fn call_unwrap_and_pack_uvs(
                 "out_of_tile_count": report.out_of_tile_count,
             }),
         );
+        if rig_preserved {
+            obj.insert("rig_preserved".into(), json!(true));
+        }
     }
     Ok(outcome)
 }
@@ -2205,6 +2229,25 @@ fn compile_set_auto_smooth(content: &Content, args: &Map<String, Value>) -> Resu
     })
 }
 
+fn call_set_auto_smooth(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "set_auto_smooth")?;
+    let prepare_only = optional_bool(args, "prepare_only", false)?;
+    let prev_mesh = if !prepare_only && session.character_skin.is_some() {
+        Some(session.document.mesh().clone())
+    } else {
+        None
+    };
+
+    let mut outcome = execute_compiled_verb(session, "set_auto_smooth", args)?;
+    let rig_preserved = prev_mesh
+        .as_ref()
+        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
+    if rig_preserved && let ToolSuccess::Json(Value::Object(obj)) = &mut outcome {
+        obj.insert("rig_preserved".into(), json!(true));
+    }
+    Ok(outcome)
+}
+
 fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "bake_pbr_maps")?;
     if let Some(expected_revision) = optional_u64(args, "expected_revision")? {
@@ -2578,6 +2621,10 @@ fn apply_vertex_color_bake(
     mode_str: &'static str,
 ) -> Result<Value> {
     let report = bake_vertex_colors(session.document.mesh(), vc_opts)?;
+    let prev_mesh = session
+        .character_skin
+        .as_ref()
+        .map(|_| session.document.mesh().clone());
     let expected_revision = session.document.revision();
     let request_id = session.next_mcp_request_id("bake_vertex_colors");
     session
@@ -2595,13 +2642,20 @@ fn apply_vertex_color_bake(
             }],
         })
         .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+    let rig_preserved = prev_mesh
+        .as_ref()
+        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
 
-    Ok(json!({
+    let mut out = json!({
         "mode": mode_str,
         "colored_faces": report.stats.colored_faces,
         "colored_vertices": report.stats.colored_vertices,
         "mean_rgba": report.stats.mean_rgba,
         "min_ao": report.stats.min_ao,
         "max_ao": report.stats.max_ao,
-    }))
+    });
+    if rig_preserved && let Some(obj) = out.as_object_mut() {
+        obj.insert("rig_preserved".into(), json!(true));
+    }
+    Ok(out)
 }

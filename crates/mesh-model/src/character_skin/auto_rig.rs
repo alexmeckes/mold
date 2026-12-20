@@ -13,6 +13,7 @@ use std::f64::consts::PI;
 #[serde(rename_all = "snake_case")]
 pub enum RigPreset {
     Biped,
+    HeroBiped,
     SpineChain,
     Hinge,
 }
@@ -164,6 +165,258 @@ fn bones_from_world(specs: Vec<(String, Option<u32>, [f64; 3])>) -> Result<Vec<B
     Ok(bones)
 }
 
+fn hero_biped_specs(
+    source: &PolyMesh,
+    min: [f64; 3],
+    max: [f64; 3],
+) -> Vec<(String, Option<u32>, [f64; 3])> {
+    let center: [f64; 3] = std::array::from_fn(|k| 0.5 * (min[k] + max[k]));
+    let size = sub(max, min);
+    let [sx, sy, sz] = size;
+    // Snap near-zero X center to exact 0.0 so symmetric meshes yield exact L/R symmetry across X = 0.
+    let cx = if center[0].abs() <= 1e-6 * sx.max(1.0) {
+        0.0
+    } else {
+        center[0]
+    };
+    let cy = center[1];
+    let min_z = min[2];
+
+    // Measure head sub-band (z >= min_z + 0.85 * sz) for accurate eye/jaw placement on both
+    // organic characters and bounding boxes.
+    let head_z_cut = min_z + 0.85 * sz;
+    let mut head_count = 0usize;
+    let mut head_max_abs_x = 0.0_f64;
+    let mut head_min_y = f64::INFINITY;
+    let mut head_max_y = f64::NEG_INFINITY;
+
+    // Measure leg band (0.08..=0.42 height) mean |x - cx| so hips/knees/feet sit inside legs
+    // regardless of A-pose vs T-pose arm span.
+    let leg_z_lo = min_z + 0.08 * sz;
+    let leg_z_hi = min_z + 0.42 * sz;
+    let mut leg_count = 0usize;
+    let mut leg_abs_x_sum = 0.0_f64;
+
+    // Symmetric radial X bins in upper torso/arm band to detect A-pose vs T-pose arm slope.
+    let arm_z_lo = min_z + 0.42 * sz;
+    let arm_z_hi = min_z + 0.90 * sz;
+    let sh_z_lo = min_z + 0.72 * sz;
+    let sh_z_hi = min_z + 0.88 * sz;
+
+    let mut sh_count = 0usize;
+    let mut sh_z_sum = 0.0_f64;
+    let mut sh_z_min = f64::INFINITY;
+    let mut sh_z_max = f64::NEG_INFINITY;
+
+    let mut el_count = 0usize;
+    let mut el_z_sum = 0.0_f64;
+    let mut el_z_min = f64::INFINITY;
+    let mut el_z_max = f64::NEG_INFINITY;
+
+    let mut ha_count = 0usize;
+    let mut ha_z_sum = 0.0_f64;
+    let mut ha_z_min = f64::INFINITY;
+    let mut ha_z_max = f64::NEG_INFINITY;
+
+    for pos in source.vertices.values() {
+        let px = f64::from(pos[0]);
+        let py = f64::from(pos[1]);
+        let pz = f64::from(pos[2]);
+        let ax = (px - cx).abs();
+
+        if pz >= head_z_cut {
+            head_count += 1;
+            head_max_abs_x = head_max_abs_x.max(ax);
+            head_min_y = head_min_y.min(py);
+            head_max_y = head_max_y.max(py);
+        }
+        if pz >= leg_z_lo && pz <= leg_z_hi && ax > 0.02 * sx {
+            leg_count += 1;
+            leg_abs_x_sum += ax;
+        }
+        if pz >= sh_z_lo && pz <= sh_z_hi && ax >= 0.12 * sx && ax <= 0.20 * sx {
+            sh_count += 1;
+            sh_z_sum += pz;
+            sh_z_min = sh_z_min.min(pz);
+            sh_z_max = sh_z_max.max(pz);
+        }
+        if pz >= arm_z_lo && pz <= arm_z_hi {
+            if ax >= 0.23 * sx && ax <= 0.33 * sx {
+                el_count += 1;
+                el_z_sum += pz;
+                el_z_min = el_z_min.min(pz);
+                el_z_max = el_z_max.max(pz);
+            } else if ax >= 0.35 * sx && ax <= 0.48 * sx {
+                ha_count += 1;
+                ha_z_sum += pz;
+                ha_z_min = ha_z_min.min(pz);
+                ha_z_max = ha_z_max.max(pz);
+            }
+        }
+    }
+
+    let clavicle_x = 0.07 * sx;
+    let shoulder_x = 0.15 * sx;
+    let elbow_x = 0.28 * sx;
+    let hand_x = 0.41 * sx;
+
+    // Default A-pose arm heights, adapted smoothly when slender outstretched arms are detected.
+    let mut shoulder_z = min_z + 0.79 * sz;
+    let mut elbow_z = min_z + 0.69 * sz;
+    let mut hand_z = min_z + 0.59 * sz;
+
+    if ha_count >= 4 && (ha_z_max - ha_z_min) <= 0.24 * sz {
+        hand_z = (ha_z_sum / ha_count as f64).clamp(min_z + 0.46 * sz, min_z + 0.85 * sz);
+        if sh_count >= 4 && (sh_z_max - sh_z_min) <= 0.18 * sz {
+            shoulder_z = (sh_z_sum / sh_count as f64).clamp(min_z + 0.74 * sz, min_z + 0.85 * sz);
+        }
+        if el_count >= 4 && (el_z_max - el_z_min) <= 0.26 * sz {
+            elbow_z = (el_z_sum / el_count as f64).clamp(min_z + 0.52 * sz, min_z + 0.85 * sz);
+        } else {
+            elbow_z = 0.5 * (shoulder_z + hand_z);
+        }
+    }
+    let clavicle_z = (shoulder_z - 0.005 * sz).clamp(min_z + 0.74 * sz, min_z + 0.84 * sz);
+
+    let leg_x = if leg_count >= 4 {
+        (leg_abs_x_sum / leg_count as f64).clamp(0.05 * sx, 0.14 * sx)
+    } else {
+        0.12 * sx
+    };
+
+    let (eye_x, eye_y, jaw_y) = if head_count >= 4 && head_max_y > head_min_y {
+        let head_cy = 0.5 * (head_min_y + head_max_y);
+        let head_half_y = 0.5 * (head_max_y - head_min_y);
+        let ex = (0.36 * head_max_abs_x).clamp(0.015 * sx, 0.08 * sx);
+        let ey = (head_cy + (0.55 * head_half_y).min(0.28 * sy)).clamp(min[1], max[1]);
+        let jy = (head_cy + (0.42 * head_half_y).min(0.24 * sy)).clamp(min[1], max[1]);
+        (ex, ey, jy)
+    } else {
+        (
+            0.045 * sx,
+            (cy + 0.22 * sy).clamp(min[1], max[1]),
+            (cy + 0.18 * sy).clamp(min[1], max[1]),
+        )
+    };
+
+    let clamp_pt = |p: [f64; 3]| -> [f64; 3] {
+        [
+            p[0].clamp(min[0], max[0]),
+            p[1].clamp(min[1], max[1]),
+            p[2].clamp(min[2], max[2]),
+        ]
+    };
+
+    vec![
+        ("root".into(), None, clamp_pt([cx, cy, min_z + 0.50 * sz])),
+        (
+            "spine".into(),
+            Some(0),
+            clamp_pt([cx, cy, min_z + 0.60 * sz]),
+        ),
+        (
+            "chest".into(),
+            Some(1),
+            clamp_pt([cx, cy, min_z + 0.73 * sz]),
+        ),
+        (
+            "neck".into(),
+            Some(2),
+            clamp_pt([cx, cy, min_z + 0.835 * sz]),
+        ),
+        (
+            "head".into(),
+            Some(3),
+            clamp_pt([cx, cy, min_z + 0.915 * sz]),
+        ),
+        (
+            "jaw".into(),
+            Some(4),
+            clamp_pt([cx, jaw_y, min_z + 0.875 * sz]),
+        ),
+        (
+            "eye_l".into(),
+            Some(4),
+            clamp_pt([cx + eye_x, eye_y, min_z + 0.935 * sz]),
+        ),
+        (
+            "eye_r".into(),
+            Some(4),
+            clamp_pt([cx - eye_x, eye_y, min_z + 0.935 * sz]),
+        ),
+        (
+            "clavicle_l".into(),
+            Some(2),
+            clamp_pt([cx + clavicle_x, cy, clavicle_z]),
+        ),
+        (
+            "arm_l".into(),
+            Some(8),
+            clamp_pt([cx + shoulder_x, cy, shoulder_z]),
+        ),
+        (
+            "forearm_l".into(),
+            Some(9),
+            clamp_pt([cx + elbow_x, cy, elbow_z]),
+        ),
+        (
+            "hand_l".into(),
+            Some(10),
+            clamp_pt([cx + hand_x, cy, hand_z]),
+        ),
+        (
+            "clavicle_r".into(),
+            Some(2),
+            clamp_pt([cx - clavicle_x, cy, clavicle_z]),
+        ),
+        (
+            "arm_r".into(),
+            Some(12),
+            clamp_pt([cx - shoulder_x, cy, shoulder_z]),
+        ),
+        (
+            "forearm_r".into(),
+            Some(13),
+            clamp_pt([cx - elbow_x, cy, elbow_z]),
+        ),
+        (
+            "hand_r".into(),
+            Some(14),
+            clamp_pt([cx - hand_x, cy, hand_z]),
+        ),
+        (
+            "leg_l".into(),
+            Some(0),
+            clamp_pt([cx + leg_x, cy, min_z + 0.47 * sz]),
+        ),
+        (
+            "shin_l".into(),
+            Some(16),
+            clamp_pt([cx + leg_x, cy, min_z + 0.255 * sz]),
+        ),
+        (
+            "foot_l".into(),
+            Some(17),
+            clamp_pt([cx + leg_x, cy, min_z + 0.04 * sz]),
+        ),
+        (
+            "leg_r".into(),
+            Some(0),
+            clamp_pt([cx - leg_x, cy, min_z + 0.47 * sz]),
+        ),
+        (
+            "shin_r".into(),
+            Some(19),
+            clamp_pt([cx - leg_x, cy, min_z + 0.255 * sz]),
+        ),
+        (
+            "foot_r".into(),
+            Some(20),
+            clamp_pt([cx - leg_x, cy, min_z + 0.04 * sz]),
+        ),
+    ]
+}
+
 /// Generates a preset bone hierarchy fitted to `source`'s AABB.
 pub fn preset_bones(
     source: &PolyMesh,
@@ -171,7 +424,7 @@ pub fn preset_bones(
     chain_bones: Option<usize>,
 ) -> Result<Vec<Bone>, ModelError> {
     let (min, max) = mesh_aabb(source)?;
-    let center = std::array::from_fn(|k| 0.5 * (min[k] + max[k]));
+    let center: [f64; 3] = std::array::from_fn(|k| 0.5 * (min[k] + max[k]));
     let size = sub(max, min);
     let [cx, cy, _] = center;
     let [sx, _, sz] = size;
@@ -198,6 +451,7 @@ pub fn preset_bones(
             ("base".into(), None, [cx, cy, min_z]),
             ("lid".into(), Some(0), [cx, max_y, min_z + 0.65 * sz]),
         ],
+        RigPreset::HeroBiped => hero_biped_specs(source, min, max),
         RigPreset::Biped => vec![
             ("root".into(), None, [cx, cy, min_z + 0.48 * sz]),
             ("spine".into(), Some(0), [cx, cy, min_z + 0.58 * sz]),
@@ -853,8 +1107,15 @@ pub fn procedural_clip(
                     set_rot("spine", [3.5 * amp * pulse, 0.0, 0.0]);
                     set_rot("chest", [5.5 * amp * pulse, 0.0, 0.0]);
                     set_rot("head", [-3.5 * amp * pulse, 0.0, 2.0 * amp * wave]);
+                    set_rot("jaw", [1.5 * amp * pulse, 0.0, 0.0]);
+                    set_rot("clavicle_l", [0.0, -1.8 * amp * pulse, 0.0]);
+                    set_rot("clavicle_r", [0.0, 1.8 * amp * pulse, 0.0]);
                     set_rot("arm_l", [0.0, -4.0 * amp * pulse, 2.0 * amp * wave]);
                     set_rot("arm_r", [0.0, 4.0 * amp * pulse, -2.0 * amp * wave]);
+                    set_rot("hand_l", [2.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("hand_r", [-2.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("foot_l", [0.5 * amp * pulse, 0.0, 0.0]);
+                    set_rot("foot_r", [0.5 * amp * pulse, 0.0, 0.0]);
                 } else if has("lid") {
                     set_rot("lid", [8.0 * amp * pulse, 0.0, 0.0]);
                 } else if n_bones == 1 {
@@ -875,14 +1136,21 @@ pub fn procedural_clip(
                     set_rot("root", [0.0, 2.0 * amp * wave, 4.0 * amp * wave]);
                     set_rot("spine", [0.0, -1.5 * amp * wave, -3.0 * amp * wave]);
                     set_rot("chest", [0.0, -1.5 * amp * wave, -3.0 * amp * wave]);
+                    set_rot("jaw", [1.0 * amp * pulse, 0.0, 0.0]);
+                    set_rot("clavicle_l", [0.0, 0.0, -2.5 * amp * wave]);
+                    set_rot("clavicle_r", [0.0, 0.0, -2.5 * amp * wave]);
                     set_rot("leg_l", [11.0 * amp * wave, 0.0, 0.0]);
                     set_rot("shin_l", [-6.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("foot_l", [5.0 * amp * wave, 0.0, 0.0]);
                     set_rot("leg_r", [-11.0 * amp * wave, 0.0, 0.0]);
                     set_rot("shin_r", [6.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("foot_r", [-5.0 * amp * wave, 0.0, 0.0]);
                     set_rot("arm_l", [-11.0 * amp * wave, 0.0, 0.0]);
                     set_rot("forearm_l", [-5.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("hand_l", [-3.0 * amp * wave, 0.0, 0.0]);
                     set_rot("arm_r", [11.0 * amp * wave, 0.0, 0.0]);
                     set_rot("forearm_r", [5.0 * amp * wave, 0.0, 0.0]);
+                    set_rot("hand_r", [3.0 * amp * wave, 0.0, 0.0]);
                 } else if has("lid") {
                     set_rot("lid", [16.0 * amp * pulse, 0.0, 0.0]);
                 } else if n_bones == 1 {
@@ -983,12 +1251,19 @@ pub fn procedural_clip(
                 if has("arm_r") || has("forearm_r") || has("spine") || has("chest") {
                     set_rot("spine", [3.5 * amp * s, 0.0, -4.5 * amp * s]);
                     set_rot("chest", [4.5 * amp * s, 0.0, -5.5 * amp * s]);
+                    set_rot("jaw", [4.0 * amp * s.max(0.0), 0.0, 0.0]);
+                    set_rot("clavicle_r", [2.5 * amp * s, 2.0 * amp * s, -3.0 * amp * s]);
+                    set_rot("clavicle_l", [-1.5 * amp * s, 0.0, 2.0 * amp * s]);
                     set_rot("arm_r", [15.0 * amp * s, 5.0 * amp * s, -7.0 * amp * s]);
                     set_rot(
                         "forearm_r",
                         [9.0 * amp * s.max(0.0) - 7.0 * amp * (-s).max(0.0), 0.0, 0.0],
                     );
+                    set_rot("hand_r", [6.0 * amp * s, 0.0, -3.5 * amp * s]);
                     set_rot("arm_l", [-5.0 * amp * s, 0.0, 3.5 * amp * s]);
+                    set_rot("hand_l", [-3.0 * amp * s, 0.0, 2.0 * amp * s]);
+                    set_rot("foot_l", [-2.0 * amp * s, 0.0, 0.0]);
+                    set_rot("foot_r", [2.0 * amp * s, 0.0, 0.0]);
                 } else if has("lid") {
                     set_rot(
                         "lid",
@@ -1325,7 +1600,7 @@ pub fn procedural_morph_target_for_skin(
     }
 
     let (min, max) = mesh_aabb(source)?;
-    let center = std::array::from_fn(|k| 0.5 * (min[k] + max[k]));
+    let center: [f64; 3] = std::array::from_fn(|k| 0.5 * (min[k] + max[k]));
     let size = sub(max, min);
     let diag = dot(size, size).sqrt();
     if !diag.is_finite() || diag <= 0.0 {
@@ -2011,5 +2286,230 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn hero_biped_22_bone_rig_clips_morphs_mirror_ragdoll_and_glb_pipeline() {
+        use super::super::{
+            MirrorWeightsOptions, RagdollOptions, fit_ragdoll_capsules, mirror_skin_weights,
+            pair_symmetric_bone,
+        };
+        use crate::game::{CharacterBaseOptions, CharacterPose, build_character_base};
+
+        let mesh = subdivided_box([1.8, 0.8, 1.8], 4);
+        let bones = preset_bones(&mesh, RigPreset::HeroBiped, None).unwrap();
+        assert_eq!(bones.len(), 22);
+
+        let expected_hierarchy: [(&str, Option<u32>); 22] = [
+            ("root", None),
+            ("spine", Some(0)),
+            ("chest", Some(1)),
+            ("neck", Some(2)),
+            ("head", Some(3)),
+            ("jaw", Some(4)),
+            ("eye_l", Some(4)),
+            ("eye_r", Some(4)),
+            ("clavicle_l", Some(2)),
+            ("arm_l", Some(8)),
+            ("forearm_l", Some(9)),
+            ("hand_l", Some(10)),
+            ("clavicle_r", Some(2)),
+            ("arm_r", Some(12)),
+            ("forearm_r", Some(13)),
+            ("hand_r", Some(14)),
+            ("leg_l", Some(0)),
+            ("shin_l", Some(16)),
+            ("foot_l", Some(17)),
+            ("leg_r", Some(0)),
+            ("shin_r", Some(19)),
+            ("foot_r", Some(20)),
+        ];
+        for (i, &(name, parent)) in expected_hierarchy.iter().enumerate() {
+            assert_eq!(bones[i].name, name, "bone {i} name mismatch");
+            assert_eq!(bones[i].parent, parent, "bone {i} ({name}) parent mismatch");
+        }
+
+        // Verify all 22 world positions are inside AABB and L/R pairs are symmetric across X = 0.
+        let (min, max) = mesh_aabb(&mesh).unwrap();
+        let rest_worlds = rest_world_frames(&bones);
+        for (i, wf) in rest_worlds.iter().enumerate() {
+            for k in 0..3 {
+                assert!(
+                    wf.translation[k] >= min[k] - 1e-6 && wf.translation[k] <= max[k] + 1e-6,
+                    "bone {} coord {} out of AABB: {}",
+                    bones[i].name,
+                    k,
+                    wf.translation[k]
+                );
+            }
+        }
+        // Center bones sit at X = 0; jaw & eyes face +Y; foot_l/r sit near min_z + 0.04 * h.
+        for &center_idx in &[0usize, 1, 2, 3, 4, 5] {
+            assert!(
+                rest_worlds[center_idx].translation[0].abs() < 1e-6,
+                "center bone {} must lie on X = 0",
+                bones[center_idx].name
+            );
+        }
+        assert!(rest_worlds[5].translation[1] > 0.0, "jaw must face +Y");
+        assert!(rest_worlds[6].translation[1] > 0.0, "eye_l must face +Y");
+        assert!(rest_worlds[7].translation[1] > 0.0, "eye_r must face +Y");
+        let h = max[2] - min[2];
+        assert!((rest_worlds[18].translation[2] - (min[2] + 0.04 * h)).abs() < 1e-5);
+        assert!((rest_worlds[21].translation[2] - (min[2] + 0.04 * h)).abs() < 1e-5);
+
+        let lr_pairs: [(usize, usize); 8] = [
+            (6, 7),   // eye_l / eye_r
+            (8, 12),  // clavicle_l / clavicle_r
+            (9, 13),  // arm_l / arm_r
+            (10, 14), // forearm_l / forearm_r
+            (11, 15), // hand_l / hand_r
+            (16, 19), // leg_l / leg_r
+            (17, 20), // shin_l / shin_r
+            (18, 21), // foot_l / foot_r
+        ];
+        for &(li, ri) in &lr_pairs {
+            assert_eq!(pair_symmetric_bone(&bones, li), ri);
+            assert_eq!(pair_symmetric_bone(&bones, ri), li);
+            let pl = rest_worlds[li].translation;
+            let pr = rest_worlds[ri].translation;
+            assert!(pl[0] > 0.0, "{} should be +X", bones[li].name);
+            assert!(pr[0] < 0.0, "{} should be -X", bones[ri].name);
+            assert!((pl[0] + pr[0]).abs() < 1e-6);
+            assert!((pl[1] - pr[1]).abs() < 1e-6);
+            assert!((pl[2] - pr[2]).abs() < 1e-6);
+        }
+
+        // Auto-bind + IdleBreathe, WalkCycle, AttackSwing procedural clips.
+        let mut def = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .unwrap()
+            .definition;
+        let idle = procedural_clip(&def, AnimationPreset::IdleBreathe, 1.6, 1.0, None).unwrap();
+        let walk = procedural_clip(&def, AnimationPreset::WalkCycle, 1.2, 1.0, None).unwrap();
+        let attack = procedural_clip(&def, AnimationPreset::AttackSwing, 0.9, 1.0, None).unwrap();
+
+        // Confirm extra hero bones (jaw, clavicle_l/r, hand_l/r, foot_l/r) animate cleanly.
+        let bone_moved_in_clip = |clip: &Clip, bone_idx: usize| -> bool {
+            let rest_rot = def.bones[bone_idx].rest_local.rotation;
+            clip.keys
+                .iter()
+                .any(|k| k.pose.local_transforms[bone_idx].rotation != rest_rot)
+        };
+        for &idx in &[5usize, 8, 11, 12, 15, 18, 21] {
+            assert!(
+                bone_moved_in_clip(&idle, idx),
+                "idle_breathe should animate {}",
+                def.bones[idx].name
+            );
+            assert!(
+                bone_moved_in_clip(&walk, idx),
+                "walk_cycle should animate {}",
+                def.bones[idx].name
+            );
+            assert!(
+                bone_moved_in_clip(&attack, idx),
+                "attack_swing should animate {}",
+                def.bones[idx].name
+            );
+        }
+
+        for clip in [&idle, &walk, &attack] {
+            for key in &clip.keys {
+                let deformed = deform(&mesh, 1, &def, &key.pose).unwrap();
+                assert!(
+                    deformed.report.geometry_valid,
+                    "HeroBiped clip '{}' invalid at t={}: {:?}",
+                    clip.name, key.time, deformed.report
+                );
+            }
+        }
+        def.clips.push(idle);
+        def.clips.push(walk);
+        def.clips.push(attack);
+
+        // Facial morphs (Smile, Shock) via procedural_morph_target_for_skin.
+        let smile =
+            procedural_morph_target_for_skin(&mesh, Some(&def), MorphPreset::Smile, "smile", 0.9)
+                .unwrap();
+        let shock =
+            procedural_morph_target_for_skin(&mesh, Some(&def), MorphPreset::Shock, "shock", 0.9)
+                .unwrap();
+        assert!(!smile.deltas.is_empty());
+        assert!(!shock.deltas.is_empty());
+        assert!(
+            add_or_replace_morph_target(&mesh, 1, &mut def, smile)
+                .unwrap()
+                .geometry_valid
+        );
+        assert!(
+            add_or_replace_morph_target(&mesh, 1, &mut def, shock)
+                .unwrap()
+                .geometry_valid
+        );
+
+        // Mirror skin weights verifies all 8 L/R pairs (= 16 paired bones).
+        let (mirrored_def, mirror_report) =
+            mirror_skin_weights(&mesh, &def, &MirrorWeightsOptions::default()).unwrap();
+        assert_eq!(mirror_report.paired_bones, 16);
+
+        // Ragdoll capsules fit all 22 bones with valid radii, masses, and anatomical limits.
+        let ragdoll_opts = RagdollOptions::default();
+        let ragdoll = fit_ragdoll_capsules(&mesh, &mirrored_def, &ragdoll_opts).unwrap();
+        assert_eq!(ragdoll.capsules.len(), 22);
+        assert!(ragdoll.total_mass_kg.is_finite() && ragdoll.total_mass_kg > 0.0);
+        for (i, cap) in ragdoll.capsules.iter().enumerate() {
+            assert_eq!(cap.bone_index, i);
+            assert!(cap.radius.is_finite() && cap.radius >= ragdoll_opts.min_radius);
+            assert!(cap.mass_kg.is_finite() && cap.mass_kg >= 0.05);
+            if i == 0 {
+                assert!(cap.joint_limit.is_none());
+            } else {
+                let lim = cap.joint_limit.as_ref().unwrap();
+                assert!(lim.swing_x_rad > 0.0 && lim.swing_y_rad > 0.0);
+            }
+        }
+        // Jaw and eye limits should be tighter than shoulder/arm.
+        let jaw_lim = ragdoll.capsules[5].joint_limit.as_ref().unwrap();
+        let eye_lim = ragdoll.capsules[6].joint_limit.as_ref().unwrap();
+        let clav_lim = ragdoll.capsules[8].joint_limit.as_ref().unwrap();
+        let arm_lim = ragdoll.capsules[9].joint_limit.as_ref().unwrap();
+        assert!(jaw_lim.swing_y_rad < arm_lim.swing_y_rad);
+        assert!(eye_lim.swing_x_rad < arm_lim.swing_x_rad);
+        assert!(clav_lim.swing_x_rad < arm_lim.swing_x_rad);
+
+        // Export & verify skinned GLB.
+        let glb_bytes = glb(&mesh, 1, &mirrored_def, &game::export::Options::default()).unwrap();
+        let summary = verify_skinned_glb(&glb_bytes).unwrap();
+        assert_eq!(summary.joint_count, 22);
+        assert_eq!(summary.animation_count, 3);
+
+        // Verify A-pose vs T-pose arm slope detection on real character base meshes.
+        let a_char = build_character_base(&CharacterBaseOptions {
+            pose: CharacterPose::APose,
+            resolution: 18,
+            ..CharacterBaseOptions::default()
+        })
+        .unwrap();
+        let t_char = build_character_base(&CharacterBaseOptions {
+            pose: CharacterPose::TPose,
+            resolution: 18,
+            ..CharacterBaseOptions::default()
+        })
+        .unwrap();
+        let a_worlds =
+            rest_world_frames(&preset_bones(&a_char.mesh, RigPreset::HeroBiped, None).unwrap());
+        let t_worlds =
+            rest_world_frames(&preset_bones(&t_char.mesh, RigPreset::HeroBiped, None).unwrap());
+        // In A-pose, hand_l sits significantly lower than arm_l; in T-pose, hand_l stays level with arm_l.
+        let a_arm_drop = a_worlds[9].translation[2] - a_worlds[11].translation[2];
+        let t_arm_drop = (t_worlds[9].translation[2] - t_worlds[11].translation[2]).abs();
+        assert!(
+            a_arm_drop > 0.15,
+            "A-pose arms should slope downward, got drop={a_arm_drop}"
+        );
+        assert!(
+            t_arm_drop < 0.08,
+            "T-pose arms should stay horizontal, got |drop|={t_arm_drop}"
+        );
     }
 }

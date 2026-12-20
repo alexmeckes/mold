@@ -447,8 +447,31 @@ fn anatomical_joint_limit(bone_name: &str) -> JointLimit {
             twist_max_rad: 0.95,
             damping: 0.35,
         }
+    } else if lower.contains("jaw") {
+        JointLimit {
+            swing_x_rad: 0.55,
+            swing_y_rad: 0.12,
+            twist_min_rad: -0.05,
+            twist_max_rad: 0.05,
+            damping: 0.25,
+        }
+    } else if lower.contains("eye") {
+        JointLimit {
+            swing_x_rad: 0.45,
+            swing_y_rad: 0.55,
+            twist_min_rad: -0.10,
+            twist_max_rad: 0.10,
+            damping: 0.15,
+        }
+    } else if lower.contains("clavicle") {
+        JointLimit {
+            swing_x_rad: 0.45,
+            swing_y_rad: 0.45,
+            twist_min_rad: -0.25,
+            twist_max_rad: 0.25,
+            damping: 0.40,
+        }
     } else if lower.contains("shoulder")
-        || lower.contains("clavicle")
         || lower.contains("upper_arm")
         || lower.contains("upperarm")
         || lower.contains("arm")

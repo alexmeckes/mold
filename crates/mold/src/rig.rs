@@ -573,4 +573,58 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn hero_biped_22bone_rig_skinned_asset_and_ragdoll() {
+        let mut model = Model::box_solid([1.6, 0.7, 1.8])
+            .unwrap()
+            .subdivide(2)
+            .unwrap()
+            .auto_rig_preset(RigPreset::HeroBiped, None, AutoSkinOptions::default())
+            .unwrap();
+
+        model
+            .add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.8, None)
+            .unwrap()
+            .add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.65, None)
+            .unwrap()
+            .add_procedural_morph_target(MorphPreset::Smile, "smile", 0.75)
+            .unwrap();
+
+        let skinned = model.to_skinned_engine_asset("hero_22").unwrap();
+        assert_eq!(skinned.bones.len(), 22);
+        assert_eq!(skinned.joints.len(), skinned.asset.lod0.positions.len());
+        assert_eq!(skinned.weights.len(), skinned.asset.lod0.positions.len());
+        assert_eq!(skinned.clips.len(), 2);
+        assert_eq!(skinned.morph_targets.len(), 1);
+        for required in [
+            "root",
+            "spine",
+            "chest",
+            "neck",
+            "head",
+            "jaw",
+            "eye_l",
+            "eye_r",
+            "clavicle_l",
+            "hand_l",
+            "clavicle_r",
+            "hand_r",
+            "leg_l",
+            "shin_l",
+            "foot_l",
+            "leg_r",
+            "shin_r",
+            "foot_r",
+        ] {
+            assert!(
+                skinned.bones.iter().any(|b| b.name == required),
+                "HeroBiped missing bone '{required}'"
+            );
+        }
+
+        let ragdoll = model.fit_ragdoll(crate::RagdollOptions::default()).unwrap();
+        assert_eq!(ragdoll.capsules.len(), 22);
+        assert!(ragdoll.total_mass_kg > 0.0 && ragdoll.total_mass_kg.is_finite());
+    }
 }

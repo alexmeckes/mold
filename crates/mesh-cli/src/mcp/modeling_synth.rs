@@ -1,11 +1,13 @@
 //! Phase 18 flat procedural PBR material synthesis MCP verb (`synthesize_material`).
 use super::*;
 use mesh_model::game::{
-    Edit as GameEdit, GameOperation,
+    BeltPaintSpec, CharacterPaintPreset, CharacterPaintSpec, CharacterZoneMaterial,
+    CharacterZoneRule, CharacterZoneTarget, Edit as GameEdit, FacialPaintSpec, GameOperation,
     synth::{
         DecalSpec, MaterialPreset, MaterialSynthOptions, TopCoatKind,
         apply_synthesized_maps_to_material, synthesize_pbr_material,
     },
+    synthesize_character_pbr,
 };
 use std::path::PathBuf;
 
@@ -95,10 +97,216 @@ fn decal_item_schema() -> Value {
     })
 }
 
+fn character_zone_item_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "description": "Optional human-readable zone rule label."
+            },
+            "role": {
+                "type": "string",
+                "description": "Optional single named face selection role (e.g. 'head', '$torso'). Mutually exclusive with 'roles' and height bands."
+            },
+            "roles": {
+                "type": "array",
+                "items": { "type": "string" },
+                "minItems": 1,
+                "description": "Optional list of named face selection roles (e.g. ['$torso', '$pelvis']). Mutually exclusive with 'role' and height bands."
+            },
+            "z_min_frac": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "Optional normalized lower height fraction in 0..=1 for a vertical height-band zone."
+            },
+            "z_max_frac": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "Optional normalized upper height fraction in 0..=1 for a vertical height-band zone."
+            },
+            "blend_width": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 0.5,
+                "default": 0.02,
+                "description": "Optional vertical transition blend width in normalized height units (default 0.02)."
+            },
+            "material_kind": {
+                "type": "string",
+                "enum": [
+                    "skin",
+                    "woven_cloth",
+                    "stitched_leather",
+                    "forged_metal",
+                    "fur_coat",
+                    "custom_pbr"
+                ],
+                "description": "Procedural 3D-space material shader for this zone."
+            },
+            "color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Linear [r, g, b] primary color in 0..=1."
+            },
+            "tone": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Linear [r, g, b] skin base tone in 0..=1 (for material_kind='skin')."
+            },
+            "albedo": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Linear [r, g, b] albedo color in 0..=1 (for material_kind='custom_pbr')."
+            },
+            "warmth": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "Subsurface skin warmth in 0..=1 (for material_kind='skin')."
+            },
+            "roughness": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "Surface roughness in 0..=1."
+            },
+            "metallic": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "Metallic factor in 0..=1 (for forged_metal or custom_pbr)."
+            },
+            "weave_scale": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 512.0,
+                "description": "Cloth weave frequency scale (for material_kind='woven_cloth')."
+            },
+            "stitch_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Linear [r, g, b] stitch thread color in 0..=1 (for material_kind='stitched_leather')."
+            },
+            "wear": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "Edge wear amount in 0..=1 (for material_kind='forged_metal')."
+            },
+            "primary_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Linear [r, g, b] primary fur coat color in 0..=1 (for material_kind='fur_coat')."
+            },
+            "belly_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Linear [r, g, b] ventral belly fur color in 0..=1 (for material_kind='fur_coat')."
+            },
+            "accent_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Linear [r, g, b] dorsal saddle/tip accent fur color in 0..=1 (for material_kind='fur_coat')."
+            },
+            "strand_scale": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "maximum": 512.0,
+                "description": "Fur strand spatial frequency scale (for material_kind='fur_coat')."
+            },
+            "noise_strength": {
+                "type": "number",
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "description": "Procedural variation strength in 0..=1 (for material_kind='custom_pbr')."
+            }
+        },
+        "required": ["material_kind"],
+        "additionalProperties": false
+    })
+}
+
+fn facial_paint_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "enabled": { "type": "boolean" },
+            "iris_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3
+            },
+            "brow_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3
+            },
+            "lip_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3
+            },
+            "eye_z_frac": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "eye_half_spacing_frac": { "type": "number", "minimum": 0.005, "maximum": 0.25 },
+            "war_paint_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3
+            }
+        },
+        "additionalProperties": false
+    })
+}
+
+fn belt_paint_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "enabled": { "type": "boolean" },
+            "z_frac": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "half_width_frac": { "type": "number", "minimum": 0.002, "maximum": 0.25 },
+            "leather_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3
+            },
+            "buckle_color": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+                "minItems": 3,
+                "maxItems": 3
+            }
+        },
+        "additionalProperties": false
+    })
+}
+
 pub(super) fn definitions() -> Vec<Value> {
     vec![tool_def(
         "synthesize_material",
-        "Synthesize a complete procedural PBR texture set (albedo, metallic-roughness, tangent-space normal, and ambient occlusion PNGs) onto UV0 from built-in material presets (painted_metal, brushed_metal, weathered_stone, wood_grain, concrete, scifi_panel), auto-unwrapping missing UVs, binding and embedding textures on the target material slot for clean GLB export, and optionally writing PNG files to output_dir.",
+        "Synthesize a complete procedural PBR texture set (albedo, metallic-roughness, tangent-space normal, and ambient occlusion PNGs) onto UV0 from single-material presets (painted_metal, brushed_metal, weathered_stone, wood_grain, concrete, scifi_panel) OR multi-zone character_preset painting (frontier_ranger, armored_knight, stylized_hero, timber_wolf, custom with named face roles, zone overrides, facial features, and waist belt), auto-unwrapping missing UVs, preserving active character rigs, binding and embedding textures on the target material slot for clean GLB export, and optionally writing PNG files to output_dir.",
         json!({
             "type": "object",
             "properties": {
@@ -112,11 +320,45 @@ pub(super) fn definitions() -> Vec<Value> {
                         "concrete",
                         "scifi_panel"
                     ],
-                    "description": "Procedural PBR material preset to synthesize."
+                    "description": "Single-material procedural PBR preset to synthesize (mutually exclusive with 'character_preset')."
+                },
+                "character_preset": {
+                    "type": "string",
+                    "enum": [
+                        "frontier_ranger",
+                        "armored_knight",
+                        "stylized_hero",
+                        "timber_wolf",
+                        "custom"
+                    ],
+                    "description": "Multi-zone character PBR painting preset (mutually exclusive with 'preset')."
+                },
+                "use_named_roles": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "When using 'character_preset', automatically collect active document named face selections (e.g. head, face, neck, chest, torso, pelvis, arm_l/r, hand_l/r, leg_l/r, foot_l/r, tail) as anatomical paint roles (default true)."
+                },
+                "zones": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "description": "Optional ordered multi-zone override rules layered onto the character_preset.",
+                    "items": character_zone_item_schema()
+                },
+                "facial_paint": {
+                    "description": "Optional facial feature overlay overrides (eyes, brows, lips, war paint) for character_preset mode.",
+                    "type": "object",
+                    "properties": facial_paint_schema()["properties"].clone(),
+                    "additionalProperties": false
+                },
+                "belt": {
+                    "description": "Optional leather waist belt and metallic buckle overlay overrides for character_preset mode.",
+                    "type": "object",
+                    "properties": belt_paint_schema()["properties"].clone(),
+                    "additionalProperties": false
                 },
                 "material_name": {
                     "type": "string",
-                    "description": "Material slot name to create or update and bind synthesized textures to (defaults to preset name)."
+                    "description": "Material slot name to create or update and bind synthesized textures to (defaults to preset or character_preset name)."
                 },
                 "target": {
                     "type": "string",
@@ -176,7 +418,7 @@ pub(super) fn definitions() -> Vec<Value> {
                     "minimum": 0.0,
                     "maximum": 2.0,
                     "default": 0.35,
-                    "description": "Tangent-space micro-bump normal strength in 0..=2 (default 0.35)."
+                    "description": "Tangent-space micro-bump normal strength in 0..=2 (default 0.35 for single-material preset, 0.18 for character_preset)."
                 },
                 "roughness_bias": {
                     "type": "number",
@@ -241,11 +483,311 @@ pub(super) fn definitions() -> Vec<Value> {
                 "expected_revision": { "type": "integer", "minimum": 0 },
                 "request_id": { "type": "string" }
             },
-            "required": ["preset"],
             "additionalProperties": false
         }),
         false,
     )]
+}
+
+fn parse_character_preset(raw: &str) -> Result<CharacterPaintPreset> {
+    match raw {
+        "frontier_ranger" => Ok(CharacterPaintPreset::FrontierRanger),
+        "armored_knight" => Ok(CharacterPaintPreset::ArmoredKnight),
+        "stylized_hero" => Ok(CharacterPaintPreset::StylizedHero),
+        "timber_wolf" => Ok(CharacterPaintPreset::TimberWolf),
+        "custom" => Ok(CharacterPaintPreset::Custom),
+        other => Err(format!(
+            "invalid synthesize_material character_preset {other:?}; expected frontier_ranger, armored_knight, stylized_hero, timber_wolf, or custom"
+        )
+        .into()),
+    }
+}
+
+fn collect_named_role_faces(content: &Content) -> BTreeMap<String, Vec<FaceId>> {
+    let mut role_faces = BTreeMap::new();
+    for (name, selection) in &content.selections {
+        let mut faces: Vec<FaceId> = selection
+            .entities
+            .iter()
+            .filter_map(|e| match e {
+                EntityRef::Face(fid) if content.mesh.faces.contains_key(fid) => Some(*fid),
+                _ => None,
+            })
+            .collect();
+        faces.sort();
+        faces.dedup();
+        if !faces.is_empty() {
+            role_faces.insert(name.clone(), faces);
+        }
+    }
+    role_faces
+}
+
+fn resolve_role_faces_list(content: &Content, role_names: &[String]) -> Result<Vec<FaceId>> {
+    let mut merged = BTreeSet::new();
+    for role in role_names {
+        let trimmed = role.trim();
+        if trimmed.is_empty() {
+            return Err("synthesize_material zone role name must be non-empty".into());
+        }
+        let key = trimmed.strip_prefix('$').unwrap_or(trimmed);
+        let faces: Vec<FaceId> = if let Some(sel) = content.selections.get(key) {
+            sel.entities
+                .iter()
+                .filter_map(|e| match e {
+                    EntityRef::Face(fid) if content.mesh.faces.contains_key(fid) => Some(*fid),
+                    _ => None,
+                })
+                .collect()
+        } else {
+            resolve_target_faces_for_synth(content, Some(trimmed))?.0
+        };
+        if faces.is_empty() {
+            return Err(
+                format!("synthesize_material zone role {role:?} resolved zero faces").into(),
+            );
+        }
+        merged.extend(faces);
+    }
+    Ok(merged.into_iter().collect())
+}
+
+fn parse_zone_unit_f32(
+    obj: &Map<String, Value>,
+    key: &str,
+    default: f64,
+    context: &str,
+) -> Result<f32> {
+    let v = optional_f64(obj, key)?.unwrap_or(default);
+    if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+        return Err(format!("{context}.{key} must be finite in 0.0..=1.0 (got {v})").into());
+    }
+    Ok(v as f32)
+}
+
+fn parse_zone_scale_f32(
+    obj: &Map<String, Value>,
+    key: &str,
+    default: f64,
+    context: &str,
+) -> Result<f32> {
+    let v = optional_f64(obj, key)?.unwrap_or(default);
+    if !v.is_finite() || v <= 0.0 || v > 512.0 {
+        return Err(format!("{context}.{key} must be finite in (0.0, 512.0] (got {v})").into());
+    }
+    Ok(v as f32)
+}
+
+fn parse_character_zones(
+    content: &Content,
+    args: &Map<String, Value>,
+) -> Result<Vec<CharacterZoneRule>> {
+    let Some(raw) = args.get("zones").filter(|v| !v.is_null()) else {
+        return Ok(Vec::new());
+    };
+    let items = raw
+        .as_array()
+        .ok_or("synthesize_material 'zones' must be an array of zone rule objects")?;
+    if items.len() > 32 {
+        return Err(format!(
+            "synthesize_material 'zones' supports at most 32 entries (got {})",
+            items.len()
+        )
+        .into());
+    }
+    let mut rules = Vec::with_capacity(items.len());
+    for (idx, item) in items.iter().enumerate() {
+        let ctx = format!("synthesize_material zones[{idx}]");
+        let obj = item
+            .as_object()
+            .ok_or_else(|| format!("{ctx} must be an object"))?;
+        let material_kind = require_str(obj, "material_kind")?;
+        let name = optional_str(obj, "name")?
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("{material_kind}_{idx}"));
+
+        let role_opt = optional_str(obj, "role")?.map(str::to_owned);
+        let roles_opt: Option<Vec<String>> = match obj.get("roles").filter(|v| !v.is_null()) {
+            None => None,
+            Some(v) => {
+                let list: Vec<String> = serde_json::from_value(v.clone())
+                    .map_err(|e| format!("{ctx}.roles must be an array of strings: {e}"))?;
+                if list.is_empty() {
+                    return Err(format!("{ctx}.roles must be non-empty").into());
+                }
+                Some(list)
+            }
+        };
+        if role_opt.is_some() && roles_opt.is_some() {
+            return Err(format!("{ctx} accepts either 'role' or 'roles', not both").into());
+        }
+
+        let z_min_opt = optional_f64(obj, "z_min_frac")?;
+        let z_max_opt = optional_f64(obj, "z_max_frac")?;
+        let blend_opt = optional_f64(obj, "blend_width")?;
+        let has_roles = role_opt.is_some() || roles_opt.is_some();
+        let has_band = z_min_opt.is_some() || z_max_opt.is_some();
+        if has_roles && has_band {
+            return Err(format!(
+                "{ctx} accepts either role/roles or z_min_frac/z_max_frac, not both"
+            )
+            .into());
+        }
+
+        let target = if let Some(role) = role_opt {
+            CharacterZoneTarget::Faces(resolve_role_faces_list(content, &[role])?)
+        } else if let Some(roles) = roles_opt {
+            CharacterZoneTarget::Faces(resolve_role_faces_list(content, &roles)?)
+        } else if has_band {
+            let z_min = z_min_opt.unwrap_or(0.0);
+            let z_max = z_max_opt.unwrap_or(1.0);
+            let blend = blend_opt.unwrap_or(0.02);
+            if !(0.0..=1.0).contains(&z_min)
+                || !(0.0..=1.0).contains(&z_max)
+                || z_min > z_max
+                || !(0.0..=0.5).contains(&blend)
+            {
+                return Err(format!(
+                    "{ctx} height band requires 0 <= z_min_frac <= z_max_frac <= 1 and blend_width in 0..=0.5"
+                )
+                .into());
+            }
+            CharacterZoneTarget::HeightBand {
+                z_min_frac: z_min as f32,
+                z_max_frac: z_max as f32,
+                blend_width: blend as f32,
+            }
+        } else {
+            CharacterZoneTarget::All
+        };
+
+        let color_opt = optional_rgb_f32(obj, "color")?;
+        let material = match material_kind {
+            "skin" => CharacterZoneMaterial::Skin {
+                tone: optional_rgb_f32(obj, "tone")?
+                    .or(color_opt)
+                    .unwrap_or([0.76, 0.56, 0.44]),
+                warmth: parse_zone_unit_f32(obj, "warmth", 0.35, &ctx)?,
+                roughness: parse_zone_unit_f32(obj, "roughness", 0.58, &ctx)?,
+            },
+            "woven_cloth" => CharacterZoneMaterial::WovenCloth {
+                color: color_opt.unwrap_or([0.24, 0.34, 0.22]),
+                weave_scale: parse_zone_scale_f32(obj, "weave_scale", 38.0, &ctx)?,
+                roughness: parse_zone_unit_f32(obj, "roughness", 0.85, &ctx)?,
+            },
+            "stitched_leather" => CharacterZoneMaterial::StitchedLeather {
+                color: color_opt.unwrap_or([0.26, 0.16, 0.10]),
+                stitch_color: optional_rgb_f32(obj, "stitch_color")?.unwrap_or([0.65, 0.54, 0.38]),
+                roughness: parse_zone_unit_f32(obj, "roughness", 0.62, &ctx)?,
+            },
+            "forged_metal" => CharacterZoneMaterial::ForgedMetal {
+                color: color_opt.unwrap_or([0.68, 0.70, 0.73]),
+                metallic: parse_zone_unit_f32(obj, "metallic", 0.90, &ctx)?,
+                roughness: parse_zone_unit_f32(obj, "roughness", 0.32, &ctx)?,
+                wear: parse_zone_unit_f32(obj, "wear", 0.35, &ctx)?,
+            },
+            "fur_coat" => CharacterZoneMaterial::FurCoat {
+                primary_color: optional_rgb_f32(obj, "primary_color")?
+                    .or(color_opt)
+                    .unwrap_or([0.38, 0.34, 0.30]),
+                belly_color: optional_rgb_f32(obj, "belly_color")?.unwrap_or([0.78, 0.74, 0.68]),
+                accent_color: optional_rgb_f32(obj, "accent_color")?.unwrap_or([0.16, 0.14, 0.13]),
+                strand_scale: parse_zone_scale_f32(obj, "strand_scale", 52.0, &ctx)?,
+            },
+            "custom_pbr" => CharacterZoneMaterial::CustomPbr {
+                albedo: optional_rgb_f32(obj, "albedo")?
+                    .or(color_opt)
+                    .unwrap_or([0.55, 0.55, 0.55]),
+                metallic: parse_zone_unit_f32(obj, "metallic", 0.0, &ctx)?,
+                roughness: parse_zone_unit_f32(obj, "roughness", 0.50, &ctx)?,
+                noise_strength: parse_zone_unit_f32(obj, "noise_strength", 0.15, &ctx)?,
+            },
+            other => {
+                return Err(format!(
+                    "{ctx} invalid material_kind {other:?}; expected skin, woven_cloth, stitched_leather, forged_metal, fur_coat, or custom_pbr"
+                )
+                .into());
+            }
+        };
+
+        rules.push(CharacterZoneRule {
+            name,
+            target,
+            material,
+        });
+    }
+    Ok(rules)
+}
+
+fn parse_facial_paint(args: &Map<String, Value>) -> Result<Option<FacialPaintSpec>> {
+    let Some(raw) = args.get("facial_paint").filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    let obj = raw
+        .as_object()
+        .ok_or("synthesize_material 'facial_paint' must be an object")?;
+    let mut spec = FacialPaintSpec::default();
+    spec.enabled = optional_bool(obj, "enabled", spec.enabled)?;
+    if let Some(c) = optional_rgb_f32(obj, "iris_color")? {
+        spec.iris_color = c;
+    }
+    if let Some(c) = optional_rgb_f32(obj, "brow_color")? {
+        spec.brow_color = c;
+    }
+    if let Some(c) = optional_rgb_f32(obj, "lip_color")? {
+        spec.lip_color = c;
+    }
+    if let Some(z) = optional_f64(obj, "eye_z_frac")? {
+        if !(0.0..=1.0).contains(&z) {
+            return Err(format!("facial_paint.eye_z_frac must be in 0..=1 (got {z})").into());
+        }
+        spec.eye_z_frac = z as f32;
+    }
+    if let Some(s) = optional_f64(obj, "eye_half_spacing_frac")? {
+        if !(0.005..=0.25).contains(&s) {
+            return Err(format!(
+                "facial_paint.eye_half_spacing_frac must be in 0.005..=0.25 (got {s})"
+            )
+            .into());
+        }
+        spec.eye_half_spacing_frac = s as f32;
+    }
+    if let Some(wp) = optional_rgb_f32(obj, "war_paint_color")? {
+        spec.war_paint_color = Some(wp);
+    }
+    Ok(Some(spec))
+}
+
+fn parse_belt_paint(args: &Map<String, Value>) -> Result<Option<BeltPaintSpec>> {
+    let Some(raw) = args.get("belt").filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    let obj = raw
+        .as_object()
+        .ok_or("synthesize_material 'belt' must be an object")?;
+    let mut spec = BeltPaintSpec::default();
+    spec.enabled = optional_bool(obj, "enabled", spec.enabled)?;
+    if let Some(z) = optional_f64(obj, "z_frac")? {
+        if !(0.0..=1.0).contains(&z) {
+            return Err(format!("belt.z_frac must be in 0..=1 (got {z})").into());
+        }
+        spec.z_frac = z as f32;
+    }
+    if let Some(w) = optional_f64(obj, "half_width_frac")? {
+        if !(0.002..=0.25).contains(&w) {
+            return Err(format!("belt.half_width_frac must be in 0.002..=0.25 (got {w})").into());
+        }
+        spec.half_width_frac = w as f32;
+    }
+    if let Some(c) = optional_rgb_f32(obj, "leather_color")? {
+        spec.leather_color = c;
+    }
+    if let Some(c) = optional_rgb_f32(obj, "buckle_color")? {
+        spec.buckle_color = c;
+    }
+    Ok(Some(spec))
 }
 
 fn parse_preset(raw: &str) -> Result<MaterialPreset> {
@@ -591,6 +1133,237 @@ pub(super) fn call_synth_tool(
     call_synthesize_material(session, args)
 }
 
+fn call_synthesize_character_material(
+    session: &mut Session,
+    args: &Map<String, Value>,
+    character_preset_str: &str,
+) -> Result<ToolSuccess> {
+    let preset = parse_character_preset(character_preset_str)?;
+    let raw_material_name = optional_str(args, "material_name")?
+        .unwrap_or(character_preset_str)
+        .trim();
+    if raw_material_name.is_empty()
+        || raw_material_name.len() > 128
+        || raw_material_name.chars().any(char::is_control)
+    {
+        return Err(
+            "synthesize_material 'material_name' must be 1..=128 non-control characters".into(),
+        );
+    }
+    let material_name = raw_material_name.to_owned();
+    let prefix = sanitize_prefix(&material_name);
+
+    let target = optional_str(args, "target")?;
+    let (resolved_faces, targeting_all) =
+        resolve_target_faces_for_synth(session.document.content(), target)?;
+
+    let resolution = optional_u32(args, "resolution")?.unwrap_or(256);
+    if !(64..=1024).contains(&resolution) {
+        return Err(format!(
+            "synthesize_material 'resolution' must be in 64..=1024 (got {resolution})"
+        )
+        .into());
+    }
+    let seed = optional_u64(args, "seed")?.unwrap_or(42);
+    let bump_strength = parse_range_f32(args, "bump_strength", 0.0, 2.0, 0.18)?;
+    let use_named_roles = optional_bool(args, "use_named_roles", true)?;
+    let role_faces = if use_named_roles {
+        collect_named_role_faces(session.document.content())
+    } else {
+        BTreeMap::new()
+    };
+    let zones = parse_character_zones(session.document.content(), args)?;
+    let facial_paint = parse_facial_paint(args)?;
+    let belt = parse_belt_paint(args)?;
+
+    let auto_unwrap = optional_bool(args, "auto_unwrap", true)?;
+    let embed_in_session = optional_bool(args, "embed_in_session", true)?;
+    let request_id_opt = optional_str(args, "request_id")?.map(str::to_owned);
+
+    let output_dir = match optional_str(args, "output_dir")? {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(
+                    "synthesize_material 'output_dir' must be non-empty when provided".into(),
+                );
+            }
+            Some(PathBuf::from(trimmed))
+        }
+        None => None,
+    };
+
+    let prev_mesh = session
+        .character_skin
+        .as_ref()
+        .map(|_| session.document.mesh().clone());
+
+    let mut auto_unwrapped = false;
+    if auto_unwrap && !has_non_zero_uvs(session.document.mesh()) {
+        let all_faces: Vec<FaceId> = session.document.mesh().faces.keys().copied().collect();
+        let unwrap_req_id = request_id_opt.as_ref().map_or_else(
+            || session.next_mcp_request_id("synthesize_material_unwrap"),
+            |r| format!("{r}:unwrap"),
+        );
+        let rev = session.document.revision();
+        session.execute(Request::Apply {
+            detail: ResponseDetail::Compact,
+            request_id: unwrap_req_id,
+            expected_revision: rev,
+            commands: vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::Edit {
+                    faces: all_faces,
+                    edit: GameEdit::SmartUnwrapPack {
+                        angle_limit_deg: 45.0,
+                        margin: 0.02,
+                        texel_density: None,
+                        texture_size: resolution,
+                    },
+                }),
+                output_prefix: None,
+            }],
+        })?;
+        auto_unwrapped = true;
+    }
+
+    let spec = CharacterPaintSpec {
+        preset,
+        material_name: prefix.clone(),
+        resolution,
+        seed,
+        bump_strength,
+        zones,
+        facial_paint,
+        belt,
+        role_faces,
+    };
+
+    let painted = synthesize_character_pbr(session.document.mesh(), &spec)?;
+
+    let albedo_uri = format!("{prefix}_albedo.png");
+    let mr_uri = format!("{prefix}_mr.png");
+    let normal_uri = format!("{prefix}_normal.png");
+    let ao_uri = format!("{prefix}_ao.png");
+
+    let albedo_bytes = painted
+        .embedded_textures
+        .get(&albedo_uri)
+        .map_or(0, Vec::len);
+    let mr_bytes = painted.embedded_textures.get(&mr_uri).map_or(0, Vec::len);
+    let normal_bytes = painted
+        .embedded_textures
+        .get(&normal_uri)
+        .map_or(0, Vec::len);
+    let ao_bytes = painted.embedded_textures.get(&ao_uri).map_or(0, Vec::len);
+
+    let (albedo_path, mr_path, normal_path, ao_path) = if let Some(dir) = &output_dir {
+        let p_albedo = dir.join(&albedo_uri);
+        let p_mr = dir.join(&mr_uri);
+        let p_normal = dir.join(&normal_uri);
+        let p_ao = dir.join(&ao_uri);
+        if let Some(bytes) = painted.embedded_textures.get(&albedo_uri) {
+            super::super::tools::write_bytes_atomic(&p_albedo, bytes)?;
+        }
+        if let Some(bytes) = painted.embedded_textures.get(&mr_uri) {
+            super::super::tools::write_bytes_atomic(&p_mr, bytes)?;
+        }
+        if let Some(bytes) = painted.embedded_textures.get(&normal_uri) {
+            super::super::tools::write_bytes_atomic(&p_normal, bytes)?;
+        }
+        if let Some(bytes) = painted.embedded_textures.get(&ao_uri) {
+            super::super::tools::write_bytes_atomic(&p_ao, bytes)?;
+        }
+        (
+            Some(p_albedo.to_string_lossy().into_owned()),
+            Some(p_mr.to_string_lossy().into_owned()),
+            Some(p_normal.to_string_lossy().into_owned()),
+            Some(p_ao.to_string_lossy().into_owned()),
+        )
+    } else {
+        (None, None, None, None)
+    };
+
+    let mut assigned_faces = 0usize;
+    let mut embedded_count = 0usize;
+    let material_id = if embed_in_session {
+        let slot = allocate_material_slot(session, &material_name, targeting_all)?;
+        let needs_set_material = resolved_faces.iter().any(|fid| {
+            session
+                .document
+                .mesh()
+                .faces
+                .get(fid)
+                .is_some_and(|face| face.material != slot)
+        });
+        assigned_faces = resolved_faces.len();
+        if needs_set_material {
+            let mat_req_id = request_id_opt
+                .unwrap_or_else(|| session.next_mcp_request_id("synthesize_material"));
+            let rev = session.document.revision();
+            session.execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id: mat_req_id,
+                expected_revision: rev,
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::SetMaterial {
+                        faces: resolved_faces,
+                        material: slot,
+                    },
+                    output_prefix: None,
+                }],
+            })?;
+        }
+
+        let mut material = painted.material;
+        material.name = Some(material_name.clone());
+        embedded_count = painted.embedded_textures.len();
+        for (uri, png) in painted.embedded_textures {
+            session.embedded_textures.insert(uri, png);
+        }
+        session
+            .material_names
+            .retain(|k, v| *v != slot || k == &material_name);
+        session.materials.insert(slot, material);
+        session.material_names.insert(material_name.clone(), slot);
+        prune_unused_embedded_textures(session);
+
+        Some(slot)
+    } else {
+        session.material_names.get(&material_name).copied()
+    };
+
+    let rig_preserved = prev_mesh
+        .as_ref()
+        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "character_preset": character_preset_str,
+        "material_name": material_name,
+        "material_id": material_id,
+        "resolution": painted.resolution,
+        "coverage_ratio": painted.coverage_ratio,
+        "zones_painted": painted.zones_painted,
+        "facial_features_painted": painted.facial_features_painted,
+        "mean_roughness": painted.mean_roughness,
+        "mean_metallic": painted.mean_metallic,
+        "mean_ao": painted.mean_ao,
+        "embedded_textures": embedded_count,
+        "embedded_in_session": embed_in_session,
+        "auto_unwrapped": auto_unwrapped,
+        "assigned_faces": assigned_faces,
+        "rig_preserved": rig_preserved,
+        "revision": session.document.revision(),
+        "document_id": session.document.id(),
+        "textures": {
+            "albedo": texture_entry(albedo_uri, albedo_bytes, albedo_path),
+            "metallic_roughness": texture_entry(mr_uri, mr_bytes, mr_path),
+            "normal": texture_entry(normal_uri, normal_bytes, normal_path),
+            "ao": texture_entry(ao_uri, ao_bytes, ao_path),
+        },
+    })))
+}
+
 fn call_synthesize_material(
     session: &mut Session,
     args: &Map<String, Value>,
@@ -606,7 +1379,27 @@ fn call_synthesize_material(
         );
     }
 
-    let preset_str = require_str(args, "preset")?;
+    let preset_opt = optional_str(args, "preset")?;
+    let character_preset_opt = optional_str(args, "character_preset")?;
+    match (preset_opt, character_preset_opt) {
+        (Some(_), Some(_)) => {
+            return Err(
+                "synthesize_material accepts either 'preset' or 'character_preset', not both"
+                    .into(),
+            );
+        }
+        (None, None) => {
+            return Err(
+                "synthesize_material requires either 'preset' or 'character_preset'".into(),
+            );
+        }
+        (None, Some(char_preset_str)) => {
+            return call_synthesize_character_material(session, args, char_preset_str);
+        }
+        (Some(_), None) => {}
+    }
+
+    let preset_str = preset_opt.expect("validated above");
     let preset = parse_preset(preset_str)?;
 
     let raw_material_name = optional_str(args, "material_name")?
@@ -701,6 +1494,11 @@ fn call_synthesize_material(
         top_coat_threshold,
         decals,
     };
+
+    let prev_mesh = session
+        .character_skin
+        .as_ref()
+        .map(|_| session.document.mesh().clone());
 
     let mut auto_unwrapped = false;
     if auto_unwrap && !has_non_zero_uvs(session.document.mesh()) {
@@ -830,6 +1628,10 @@ fn call_synthesize_material(
         )
     };
 
+    let rig_preserved = prev_mesh
+        .as_ref()
+        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
+
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
         "preset": preset_str,
@@ -846,6 +1648,7 @@ fn call_synthesize_material(
         "embedded_in_session": embed_in_session,
         "auto_unwrapped": auto_unwrapped,
         "assigned_faces": assigned_faces,
+        "rig_preserved": rig_preserved,
         "revision": session.document.revision(),
         "document_id": session.document.id(),
         "textures": {

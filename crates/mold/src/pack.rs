@@ -213,6 +213,29 @@ impl MoldPackBuilder {
         self
     }
 
+    /// Add (or replace by name) a pre-built [`PackAsset`] directly.
+    pub fn add_pack_asset(&mut self, asset: PackAsset) -> &mut Self {
+        self.upsert_asset(asset);
+        self
+    }
+
+    /// Append a pre-built [`PackScene`] directly.
+    pub fn add_pack_scene(&mut self, scene: PackScene) -> &mut Self {
+        self.scenes.push(scene);
+        self
+    }
+
+    /// Merge all assets (upserted by name) and scenes from an existing [`MoldPack`].
+    pub fn add_pack(&mut self, pack: &MoldPack) -> &mut Self {
+        for asset in &pack.assets {
+            self.upsert_asset(asset.clone());
+        }
+        for scene in &pack.scenes {
+            self.scenes.push(scene.clone());
+        }
+        self
+    }
+
     /// Materialize the in-memory [`MoldPack`].
     pub fn build(&self) -> MoldPack {
         MoldPack {
@@ -221,9 +244,17 @@ impl MoldPackBuilder {
         }
     }
 
-    /// Encode this pack into a deterministic `MOLDPAK1` little-endian binary buffer.
+    /// Encode this pack into a deterministic `MOLDPAK1` little-endian binary buffer
+    /// with the streaming byte-offset directory (`MOLDPAK_FLAG_INDEXED`).
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
         Ok(self.build().to_bytes()?)
+    }
+
+    /// Explicit alias for [`MoldPackBuilder::to_bytes`], encoding this pack with the streaming
+    /// indexed directory (`MOLDPAK_FLAG_INDEXED`, plus `MOLDPAK_FLAG_EXTENDED_SKIN` when any
+    /// skinned asset carries ragdoll capsules or attachment sockets).
+    pub fn to_bytes_indexed(&self) -> Result<Vec<u8>> {
+        self.to_bytes()
     }
 
     /// Encode and write this pack to `path`, returning the number of bytes written.
