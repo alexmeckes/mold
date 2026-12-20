@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""31-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""32-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), zero-parse streaming indexed MOLDPAK1 binary
 asset/assembly/scene/extended-skin packs (with ragdoll capsules & attachment sockets) &
 PBR/decal/alpha-cutout/COLOR_0/assembly/scene/character_turnaround/expression_sheet/pose_sheet/posed
-software ``render_preview``, parametric organic SDF character bases (``build_character_base``),
+software ``render_preview``, parametric organic SDF character bases (``build_character_base`` with
+22-bone ``hero_biped`` rigging & non-invalidating post-rig UV/auto-smooth/material/PBR edits),
+multi-zone 3D-space character PBR painting (``character_preset="frontier_ranger"``),
 smooth-blended SDF sculpting (``sdf_sculpt``), zero-poke-through garment shell extraction with
 automatic weight transfer (``extract_garment_shell``), auto-published primitive cardinal roles (``$top``/``$side``),
 procedural PBR material texture synthesis (albedo/metallic-roughness/normal/AO + 3D-projected
@@ -3676,6 +3678,150 @@ def bench_phase31_parametric_character_sdf_garment_sheets_and_skinned_moldpack(
     }
 
 
+def bench_phase32_character_pbr_paint_hero_biped_and_non_invalidating_edits(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """Workflow #32: 22-bone hero_biped base, non-invalidating post-rig UV unwrap + auto-smooth + FrontierRanger 4-PNG character PBR synthesis, walk_cycle + smile morph + 22-capsule ragdoll, skinned GLB (4 PNGs + 22 joints), extended MOLDPAK1 (flags==3 + 22 capsules), and material character_turnaround preview."""
+    # 1. Parametric Heroic A-pose base auto-rigged with 22-bone hero_biped skeleton.
+    base = sess.call(
+        "rig_and_skin",
+        {
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "resolution": 22,
+            "auto_rig": True,
+            "auto_rig_preset": "hero_biped",
+        },
+    )["data"]
+    assert base.get("status") == "ok", f"build_character_base(hero_biped) failed: {base}"
+    assert int(base.get("bone_count", 0)) == 22, f"expected 22 hero_biped bones: {base}"
+
+    # 2. Non-invalidating post-rig attribute edits: unwrap_and_pack_uvs, set_auto_smooth,
+    #    and multi-zone FrontierRanger character PBR synthesis.
+    uv = sess.call(
+        "unwrap_and_pack_uvs",
+        {
+            "mode": "smart",
+            "angle_limit_deg": 45.0,
+            "margin": 0.02,
+            "texture_size": 128,
+        },
+    )["data"]
+    assert uv.get("rig_preserved") is True, (
+        f"expected rig_preserved=True after unwrap_and_pack_uvs: {uv}"
+    )
+
+    smooth = sess.call("set_auto_smooth", {"angle_deg": 35.0})["data"]
+    assert smooth.get("rig_preserved") is True, (
+        f"expected rig_preserved=True after set_auto_smooth: {smooth}"
+    )
+
+    synth = sess.call(
+        "synthesize_material",
+        {
+            "character_preset": "frontier_ranger",
+            "material_name": "frontier_ranger",
+            "resolution": 128,
+            "embed_in_session": True,
+        },
+    )["data"]
+    assert synth.get("status") == "ok", f"synthesize_material(frontier_ranger) failed: {synth}"
+    assert synth.get("rig_preserved") is True, (
+        f"expected rig_preserved=True after character synthesize_material: {synth}"
+    )
+
+    # 3. Walk cycle clip, smile facial morph, and 22-capsule ragdoll fit.
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.65,
+        },
+    )
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_morph_target",
+            "morph_name": "smile",
+            "morph_preset": "smile",
+            "strength": 0.75,
+        },
+    )
+    rag = sess.call("rig_and_skin", {"action": "fit_ragdoll"})["data"]
+    assert int(rag.get("capsule_count", 0)) == 22, f"expected 22 ragdoll capsules: {rag}"
+
+    # 4. Skinned GLB export -> verify 22 joints + 4 embedded PBR PNGs.
+    glb_path = sess.work_dir / "phase32_hero.glb"
+    sess.call("rig_and_skin", {"action": "export_skinned_glb", "path": str(glb_path)})
+    glb_bytes = glb_path.read_bytes()
+    assert len(glb_bytes) > 20 and glb_bytes[:4] == b"glTF", "invalid Phase 32 skinned GLB"
+    glb_json_len = struct.unpack_from("<I", glb_bytes, 12)[0]
+    glb_doc = json.loads(glb_bytes[20 : 20 + glb_json_len].decode("utf-8"))
+    glb_joints = len((glb_doc.get("skins") or [{}])[0].get("joints") or [])
+    glb_images = len(glb_doc.get("images") or [])
+    assert glb_joints == 22, f"expected 22 joints in skinned GLB, got {glb_joints}"
+    assert glb_images == 4, f"expected 4 embedded PNGs in skinned GLB, got {glb_images}"
+
+    # 5. Extended streaming skinned MOLDPAK1 export -> verify flags == 3 + 22 capsules.
+    pack_path = sess.work_dir / "phase32_hero.moldpack"
+    pack = sess.call(
+        "rig_and_skin",
+        {
+            "action": "export_skinned_moldpack",
+            "path": str(pack_path),
+            "asset_name": "hero_p32",
+            "include_ragdoll": True,
+            "include_sockets": True,
+            "indexed": True,
+        },
+    )["data"]
+    assert int(pack.get("flags", 0)) == 3, f"expected flags==3: {pack}"
+    assert int(pack.get("ragdoll_capsules", 0)) == 22, f"expected 22 ragdoll capsules: {pack}"
+    pack_bytes = pack_path.read_bytes()
+    assert len(pack_bytes) > 32 and pack_bytes[:8] == b"MOLDPAK1", "invalid Phase 32 MOLDPAK1"
+    p_ver, p_flags, _, _, _ = struct.unpack_from("<IIIIQ", pack_bytes, 8)
+    assert p_ver == 1 and p_flags == 3, f"expected MOLDPAK1 v1 flags=3, got v={p_ver} flags={p_flags}"
+
+    # 6. Render material-shaded 4-panel character_turnaround PNG.
+    turnaround_path = sess.work_dir / "phase32_character_turnaround.png"
+    sess.call(
+        "render_preview",
+        {
+            "view": "character_turnaround",
+            "shading": "material",
+            "size": 256,
+            "aa": False,
+            "path": str(turnaround_path),
+        },
+    )
+    turnaround_png = turnaround_path.read_bytes()
+    assert len(turnaround_png) > 64 and turnaround_png.startswith(PNG_MAGIC), (
+        "invalid Phase 32 character_turnaround PNG"
+    )
+
+    if sess.preview_dir is not None:
+        sess.preview_dir.mkdir(parents=True, exist_ok=True)
+        (sess.preview_dir / "32_hero_frontier_ranger_turnaround.png").write_bytes(turnaround_png)
+
+    metrics = (
+        f"hero_biped=22b rig_preserved=uv+smooth+pbr glb=22j/4png({len(glb_bytes)}B) "
+        f"pack=flags3/22cap({len(pack_bytes)}B) turnaround={len(turnaround_png)}B"
+    )
+    return metrics, {
+        "bones": 22,
+        "glb_joints": glb_joints,
+        "glb_images": glb_images,
+        "glb_bytes": len(glb_bytes),
+        "moldpack_flags": p_flags,
+        "ragdoll_capsules": int(rag["capsule_count"]),
+        "moldpack_bytes": len(pack_bytes),
+        "turnaround_png_bytes": len(turnaround_png),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -3728,6 +3874,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     (
         "phase31_parametric_character_sdf_garment_sheets_and_skinned_moldpack",
         bench_phase31_parametric_character_sdf_garment_sheets_and_skinned_moldpack,
+    ),
+    (
+        "phase32_character_pbr_paint_hero_biped_and_non_invalidating_edits",
+        bench_phase32_character_pbr_paint_hero_biped_and_non_invalidating_edits,
     ),
 ]
 
@@ -3821,7 +3971,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 31-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 32-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

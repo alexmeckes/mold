@@ -8947,3 +8947,291 @@ fn mcp_phase31_h2h6_friction_fixes() {
     );
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase32_character_paint_hero_biped_and_non_invalidating_edits() {
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("mcp-phase32-character-paint-hero-biped");
+    let png_magic = [0x89u8, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
+
+    // 1. Verify strictly 50 MCP tools advertised.
+    let tools_res = client.request("tools/list", json!({}));
+    let tools = tools_res["result"]["tools"]
+        .as_array()
+        .expect("tools array");
+    assert_eq!(tools.len(), 50, "MCP tool count must remain strictly 50");
+
+    // 2. Build heroic A-pose base with 22-bone hero_biped auto-rig and smooth organic default.
+    let base_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "resolution": 24,
+            "auto_rig": true,
+            "auto_rig_preset": "hero_biped"
+        }),
+    );
+    assert_eq!(base_res["status"], json!("ok"), "{base_res}");
+    assert_eq!(base_res["bone_count"], json!(22), "{base_res}");
+    assert_eq!(
+        base_res["auto_rig_preset"],
+        json!("hero_biped"),
+        "{base_res}"
+    );
+    assert_eq!(base_res["auto_smooth_deg"], json!(60.0), "{base_res}");
+
+    let sockets = base_res["sockets"].as_array().expect("sockets array");
+    assert!(sockets.len() >= 6, "expected >= 6 sockets: {base_res}");
+    let find_socket_bone = |name: &str| -> Option<String> {
+        sockets
+            .iter()
+            .find(|s| s["name"].as_str() == Some(name))
+            .and_then(|s| s["bone_name"].as_str())
+            .map(str::to_owned)
+    };
+    assert_eq!(find_socket_bone("hand_r_grip").as_deref(), Some("hand_r"));
+    assert_eq!(find_socket_bone("hand_l_grip").as_deref(), Some("hand_l"));
+    assert_eq!(find_socket_bone("head_crown").as_deref(), Some("head"));
+    assert_eq!(find_socket_bone("back_mount").as_deref(), Some("chest"));
+    assert_eq!(find_socket_bone("chest_center").as_deref(), Some("chest"));
+    assert_eq!(find_socket_bone("waist_belt").as_deref(), Some("root"));
+
+    // 3. AFTER rigging: unwrap UVs, adjust auto-smooth, and paint multi-zone frontier_ranger PBR!
+    //    All pure-attribute edits must preserve the active 22-bone rig without stale-revision errors.
+    let uv_res = client.call_tool_json("unwrap_and_pack_uvs", json!({ "mode": "smart" }));
+    assert_eq!(
+        uv_res["rig_preserved"],
+        json!(true),
+        "unwrap_and_pack_uvs should preserve active rig: {uv_res}"
+    );
+    assert_eq!(uv_res["uv_report"]["overlap_count"], json!(0), "{uv_res}");
+
+    let smooth_res = client.call_tool_json("set_auto_smooth", json!({ "angle_deg": 65.0 }));
+    assert_eq!(
+        smooth_res["rig_preserved"],
+        json!(true),
+        "set_auto_smooth should preserve active rig: {smooth_res}"
+    );
+
+    let paint_res = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "character_preset": "frontier_ranger",
+            "resolution": 128,
+            "embed_in_session": true
+        }),
+    );
+    assert_eq!(paint_res["status"], json!("ok"), "{paint_res}");
+    assert_eq!(
+        paint_res["character_preset"],
+        json!("frontier_ranger"),
+        "{paint_res}"
+    );
+    assert_eq!(paint_res["resolution"], json!(128), "{paint_res}");
+    assert_eq!(paint_res["rig_preserved"], json!(true), "{paint_res}");
+    assert_eq!(
+        paint_res["facial_features_painted"],
+        json!(true),
+        "{paint_res}"
+    );
+    assert_eq!(paint_res["embedded_textures"], json!(4), "{paint_res}");
+    assert!(
+        paint_res["zones_painted"].as_u64().unwrap_or(0) >= 3,
+        "expected multi-zone character painting: {paint_res}"
+    );
+    assert!(
+        paint_res["coverage_ratio"].as_f64().unwrap_or(0.0) > 0.1,
+        "expected non-trivial UV coverage_ratio: {paint_res}"
+    );
+
+    let inspect_res = client.call_tool_json("rig_and_skin", json!({ "action": "inspect" }));
+    assert_eq!(
+        inspect_res["valid_for_current_revision"],
+        json!(true),
+        "rig must remain valid after UV, auto-smooth, and material paint: {inspect_res}"
+    );
+    assert_eq!(inspect_res["bone_count"], json!(22), "{inspect_res}");
+
+    // 4. Add procedural walk_cycle clip, smile morph target, and fit 22-capsule ragdoll.
+    let clip_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.65
+        }),
+    );
+    assert_eq!(clip_res["status"], json!("ok"), "{clip_res}");
+
+    let morph_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "smile",
+            "morph_preset": "smile",
+            "strength": 0.75
+        }),
+    );
+    assert_eq!(morph_res["status"], json!("ok"), "{morph_res}");
+
+    let ragdoll_res = client.call_tool_json("rig_and_skin", json!({ "action": "fit_ragdoll" }));
+    assert_eq!(ragdoll_res["status"], json!("ok"), "{ragdoll_res}");
+    assert_eq!(ragdoll_res["capsule_count"], json!(22), "{ragdoll_res}");
+
+    // 5. Export skinned GLB and verify 22 joints + 4 embedded bufferView PNGs & 0 external URIs.
+    let hero_glb = out_dir.join("phase32_frontier_ranger.glb");
+    let glb_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": hero_glb.to_str().unwrap()
+        }),
+    );
+    assert_eq!(glb_res["status"], json!("ok"), "{glb_res}");
+    assert_eq!(glb_res["embedded_textures"], json!(4), "{glb_res}");
+    assert!(hero_glb.exists(), "expected exported skinned GLB");
+
+    let glb_bytes = std::fs::read(&hero_glb).expect("read exported hero GLB");
+    assert!(glb_bytes.len() > 28 && &glb_bytes[0..4] == b"glTF");
+    let json_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
+    let glb_doc: Value = serde_json::from_slice(&glb_bytes[20..20 + json_len]).expect("GLB JSON");
+    let bin_hdr = 20 + json_len;
+    let bin_len = u32::from_le_bytes(glb_bytes[bin_hdr..bin_hdr + 4].try_into().unwrap()) as usize;
+    let bin = &glb_bytes[bin_hdr + 8..bin_hdr + 8 + bin_len];
+
+    assert_eq!(
+        glb_doc["skins"][0]["joints"].as_array().map(Vec::len),
+        Some(22),
+        "expected 22 joints in hero_biped GLB"
+    );
+    let images = glb_doc["images"].as_array().expect("GLB images");
+    assert_eq!(images.len(), 4, "expected 4 embedded PNGs: {images:?}");
+    let views = glb_doc["bufferViews"].as_array().expect("GLB bufferViews");
+    for (i, img) in images.iter().enumerate() {
+        assert!(
+            img.get("uri").is_none(),
+            "image[{i}] must have 0 external URIs: {img}"
+        );
+        assert_eq!(img["mimeType"], json!("image/png"), "{img}");
+        let bv_idx = img["bufferView"].as_u64().expect("image bufferView") as usize;
+        let bv = &views[bv_idx];
+        let off = bv["byteOffset"].as_u64().unwrap_or(0) as usize;
+        let len = bv["byteLength"].as_u64().expect("byteLength") as usize;
+        assert!(
+            off + len <= bin.len() && len >= 8 && bin[off..off + 8] == png_magic,
+            "image[{i}] bufferView must contain valid PNG bytes"
+        );
+    }
+
+    // 6. Export extended streaming skinned MOLDPAK1 and verify flags==3, 22 capsules, >=6 sockets.
+    let hero_pack = out_dir.join("phase32_frontier_ranger.moldpack");
+    let pack_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_moldpack",
+            "path": hero_pack.to_str().unwrap(),
+            "asset_name": "frontier_ranger",
+            "include_ragdoll": true,
+            "include_sockets": true,
+            "indexed": true
+        }),
+    );
+    assert_eq!(pack_res["status"], json!("ok"), "{pack_res}");
+    assert_eq!(pack_res["flags"], json!(3), "{pack_res}");
+    assert_eq!(pack_res["bones"], json!(22), "{pack_res}");
+    assert_eq!(pack_res["ragdoll_capsules"], json!(22), "{pack_res}");
+    assert!(
+        pack_res["sockets"].as_u64().unwrap_or(0) >= 6,
+        "expected >= 6 sockets in moldpack: {pack_res}"
+    );
+    let pack_bytes = std::fs::read(&hero_pack).expect("read exported moldpack");
+    let decoded =
+        mesh_model::moldpack::MoldPack::from_bytes(&pack_bytes).expect("decode exported moldpack");
+    assert_eq!(decoded.assets.len(), 1);
+    let pack_skin = decoded.assets[0].skin.as_ref().expect("pack skin");
+    assert_eq!(pack_skin.ragdoll_capsules.len(), 22);
+    assert!(pack_skin.sockets.len() >= 6);
+
+    // 7. Render material character_turnaround preview.
+    let turn_png = out_dir.join("phase32_frontier_ranger_turnaround.png");
+    let turn_resp = client.call_tool(
+        "render_preview",
+        json!({
+            "view": "character_turnaround",
+            "shading": "material",
+            "size": 256,
+            "path": turn_png.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        turn_resp["isError"], true,
+        "character_turnaround render_preview failed: {turn_resp}"
+    );
+    let turn_bytes = std::fs::read(&turn_png).expect("read turnaround PNG");
+    assert!(turn_bytes.len() > 64 && turn_bytes.starts_with(&png_magic));
+    let tw = u32::from_be_bytes(turn_bytes[16..20].try_into().unwrap());
+    let th = u32::from_be_bytes(turn_bytes[20..24].try_into().unwrap());
+    assert_eq!((tw, th), (256, 256));
+
+    // 8. Quadruped base + timber_wolf multi-zone character painting.
+    let quad_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "build_character_base",
+            "archetype": "quadruped",
+            "resolution": 22,
+            "auto_rig": true
+        }),
+    );
+    assert_eq!(quad_res["status"], json!("ok"), "{quad_res}");
+    assert_eq!(quad_res["archetype"], json!("quadruped"), "{quad_res}");
+    assert_eq!(quad_res["bone_count"], json!(6), "{quad_res}");
+    assert_eq!(quad_res["auto_smooth_deg"], json!(60.0), "{quad_res}");
+
+    let wolf_paint = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "character_preset": "timber_wolf",
+            "resolution": 128,
+            "embed_in_session": true
+        }),
+    );
+    assert_eq!(wolf_paint["status"], json!("ok"), "{wolf_paint}");
+    assert_eq!(
+        wolf_paint["character_preset"],
+        json!("timber_wolf"),
+        "{wolf_paint}"
+    );
+    assert_eq!(wolf_paint["embedded_textures"], json!(4), "{wolf_paint}");
+    assert_eq!(
+        wolf_paint["facial_features_painted"],
+        json!(true),
+        "{wolf_paint}"
+    );
+    assert_eq!(wolf_paint["rig_preserved"], json!(true), "{wolf_paint}");
+    assert!(
+        wolf_paint["zones_painted"].as_u64().unwrap_or(0) >= 1,
+        "expected timber_wolf painted zones: {wolf_paint}"
+    );
+    assert!(
+        wolf_paint["coverage_ratio"].as_f64().unwrap_or(0.0) > 0.1,
+        "{wolf_paint}"
+    );
+    let wolf_inspect = client.call_tool_json("rig_and_skin", json!({ "action": "inspect" }));
+    assert_eq!(
+        wolf_inspect["valid_for_current_revision"],
+        json!(true),
+        "{wolf_inspect}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

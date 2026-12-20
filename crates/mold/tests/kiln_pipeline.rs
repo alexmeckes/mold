@@ -3262,3 +3262,227 @@ fn phase31_parametric_base_sdf_garment_shell_posed_preview_and_extended_moldpack
 
     Ok(())
 }
+
+#[test]
+fn phase32_character_pbr_paint_22bone_hero_rig_and_zero_alloc_runtime_animator() -> mold::Result<()>
+{
+    fn mat4_pos(m: &[f32; 16]) -> [f32; 3] {
+        [m[12], m[13], m[14]]
+    }
+    fn dist3(a: [f32; 3], b: [f32; 3]) -> f32 {
+        let dx = f64::from(a[0] - b[0]);
+        let dy = f64::from(a[1] - b[1]);
+        let dz = f64::from(a[2] - b[2]);
+        (dx * dx + dy * dy + dz * dz).sqrt() as f32
+    }
+    fn bone_rest_world(bones: &[EngineBone], index: usize) -> [f32; 3] {
+        let mut p = [0.0_f64; 3];
+        let mut cur = Some(index);
+        while let Some(i) = cur {
+            let b = &bones[i];
+            p[0] += f64::from(b.rest_translation[0]);
+            p[1] += f64::from(b.rest_translation[1]);
+            p[2] += f64::from(b.rest_translation[2]);
+            cur = b.parent.map(|parent| parent as usize);
+        }
+        [p[0] as f32, p[1] as f32, p[2] as f32]
+    }
+
+    // 1. Heroic A-pose character base -> FrontierRanger multi-zone 4-PNG PBR paint.
+    let (mut hero, base_res) = Model::character_base(CharacterBaseOptions {
+        archetype: CharacterArchetype::Heroic,
+        pose: CharacterPose::APose,
+        resolution: 22,
+        ..CharacterBaseOptions::default()
+    })?;
+    let paint = hero.synthesize_character_pbr(&CharacterPaintSpec {
+        preset: CharacterPaintPreset::FrontierRanger,
+        material_name: "frontier_ranger".into(),
+        resolution: 128,
+        seed: 32,
+        ..CharacterPaintSpec::default()
+    })?;
+    assert_eq!(paint.embedded_textures.len(), 4);
+    assert_eq!(hero.embedded_textures().len(), 4);
+    assert!(paint.zones_painted >= 3);
+    assert!(paint.facial_features_painted);
+    assert!(paint.coverage_ratio > 0.1);
+    for png in hero.embedded_textures().values() {
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+
+    // 2. 22-bone HeroBiped rig + non-invalidating post-rig auto_smooth + clips + facial morphs
+    //    + 22-capsule ragdoll fit.
+    let mut hero = hero.auto_rig_preset(RigPreset::HeroBiped, None, AutoSkinOptions::default())?;
+    assert_eq!(hero.skin_definition().expect("hero skin").bones.len(), 22);
+
+    hero = hero.auto_smooth(35.0)?;
+    assert_eq!(
+        hero.skin_definition()
+            .expect("skin must survive post-rig auto_smooth")
+            .bones
+            .len(),
+        22
+    );
+    // Re-paint after auto_smooth (since auto_smooth clears stale embedded textures) and confirm rig survives.
+    let paint_post_rig = hero.synthesize_character_pbr(&CharacterPaintSpec {
+        preset: CharacterPaintPreset::FrontierRanger,
+        material_name: "frontier_ranger".into(),
+        resolution: 128,
+        seed: 32,
+        ..CharacterPaintSpec::default()
+    })?;
+    assert_eq!(paint_post_rig.embedded_textures.len(), 4);
+    assert_eq!(
+        hero.skin_definition()
+            .expect("skin must survive post-rig synthesize_character_pbr")
+            .bones
+            .len(),
+        22
+    );
+
+    hero.add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.80, None)?
+        .add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.65, None)?
+        .add_procedural_morph_target(MorphPreset::Smile, "smile", 0.75)?
+        .add_procedural_morph_target(MorphPreset::Snarl, "snarl", 0.65)?
+        .add_procedural_morph_target(MorphPreset::Shock, "shock", 0.65)?;
+
+    let ragdoll = hero.fit_ragdoll(RagdollOptions::default())?;
+    assert_eq!(ragdoll.capsules.len(), 22);
+    assert!(ragdoll.total_mass_kg.is_finite() && ragdoll.total_mass_kg > 0.0);
+
+    // 3. Extended indexed MOLDPAK1 (`flags == 3`) with 22 bones, 22 ragdoll capsules, 6 sockets,
+    //    3 morphs, 2 clips, and 4 embedded PBR PNGs.
+    let skinned = hero.to_skinned_engine_asset("phase32_hero")?;
+    assert_eq!(skinned.bones.len(), 22);
+    assert_eq!(skinned.morph_targets.len(), 3);
+    assert_eq!(skinned.clips.len(), 2);
+    assert_eq!(skinned.asset.embedded_textures.len(), 4);
+
+    let pack_sockets: Vec<PackSocket> = base_res
+        .sockets
+        .iter()
+        .map(|s| {
+            let bone_index = skinned
+                .bones
+                .iter()
+                .position(|b| b.name == s.bone_name)
+                .unwrap_or(0);
+            let bw = bone_rest_world(&skinned.bones, bone_index);
+            PackSocket {
+                name: s.name.clone(),
+                bone_index: bone_index as u32,
+                bone_name: skinned.bones[bone_index].name.clone(),
+                local_translation: [
+                    s.position[0] as f32 - bw[0],
+                    s.position[1] as f32 - bw[1],
+                    s.position[2] as f32 - bw[2],
+                ],
+                local_rotation_quat: s.rotation_quat,
+            }
+        })
+        .collect();
+    assert_eq!(pack_sockets.len(), 6);
+
+    let mut builder = MoldPackBuilder::new();
+    builder.add_skinned_asset_extended(&skinned, Some(&ragdoll), &pack_sockets);
+    let pack_bytes = builder.to_bytes_indexed()?;
+    let idx = MoldPack::inspect_index(&pack_bytes)?;
+    assert_eq!(
+        idx.header.flags,
+        MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN
+    );
+    assert_eq!(idx.header.flags, 3);
+
+    // 4. Stream straight into zero-alloc CharacterAnimator via `animator_from_moldpack_asset`
+    //    and `animator_from_moldpack_file`.
+    let tmp_path = std::env::temp_dir().join(format!(
+        "mold_phase32_runtime_{}.moldpack",
+        std::process::id()
+    ));
+    std::fs::write(&tmp_path, &pack_bytes)?;
+    let anim_from_file = animator_from_moldpack_file(&tmp_path, "phase32_hero")?;
+    let _ = std::fs::remove_file(&tmp_path);
+    assert_eq!(anim_from_file.skin_matrices().len(), 22);
+
+    let mut anim = animator_from_moldpack_asset(&pack_bytes, "phase32_hero")?;
+    assert_eq!(anim.skin_matrices().len(), 22);
+    assert_eq!(anim.morph_weights().len(), 3);
+    assert_eq!(anim.ragdoll_world_capsules().len(), 22);
+    let rest_grip = anim
+        .socket_world_matrix("hand_r_grip")
+        .expect("hand_r_grip socket");
+
+    anim.play_clip("idle_breathe", true)?;
+    anim.set_morph_weight("smile", 0.65)?;
+    anim.tick(0.20);
+    anim.crossfade_to("walk_cycle", 0.35, true)?;
+    assert!(anim.is_crossfading());
+    anim.tick(0.15);
+    assert!(anim.is_crossfading());
+    anim.tick(0.25);
+    assert!(!anim.is_crossfading());
+    assert_eq!(anim.active_clip(), Some("walk_cycle"));
+    assert!((anim.morph_weights()[0] - 0.65).abs() < 1e-6);
+
+    // 2-bone foot IK on left leg chain (`leg_l -> shin_l -> foot_l`).
+    let leg_pos = mat4_pos(&anim.bone_world_matrix("leg_l").unwrap());
+    let shin_pos = mat4_pos(&anim.bone_world_matrix("shin_l").unwrap());
+    let foot_pos = mat4_pos(&anim.bone_world_matrix("foot_l").unwrap());
+    let max_reach = (dist3(leg_pos, shin_pos) + dist3(shin_pos, foot_pos)) * 0.90;
+    let target = [leg_pos[0], leg_pos[1] + 0.14, leg_pos[2] - 0.85 * max_reach];
+    let ik = anim.apply_two_bone_ik("leg_l", "shin_l", "foot_l", target, [0.0, 1.0, 0.0])?;
+    assert!(!ik.clamped, "foot IK target must be reachable");
+    assert!(
+        ik.reach_error < 1e-3,
+        "expected IK reach_error < 1e-3, got {}",
+        ik.reach_error
+    );
+    let foot_after = mat4_pos(&anim.bone_world_matrix("foot_l").unwrap());
+    assert!(dist3(foot_after, target) < 1e-3);
+
+    // Socket world matrix & 22 synchronized world ragdoll capsules.
+    let posed_grip = anim
+        .socket_world_matrix("hand_r_grip")
+        .expect("hand_r_grip socket after animation");
+    assert!(posed_grip.iter().all(|v| v.is_finite()));
+    assert!(
+        dist3(mat4_pos(&rest_grip), mat4_pos(&posed_grip)) > 1e-3,
+        "hand_r_grip must move with animated hand_r"
+    );
+    let world_caps = anim.ragdoll_world_capsules();
+    assert_eq!(world_caps.len(), 22);
+    assert!(world_caps.iter().all(|c| {
+        c.start.iter().all(|v| v.is_finite())
+            && c.end.iter().all(|v| v.is_finite())
+            && c.radius > 0.0
+            && c.mass_kg > 0.0
+    }));
+
+    // 5. Quadruped + CharacterPaintPreset::TimberWolf PBR synthesis & 1-draw-call GLB check.
+    let (mut wolf, _wolf_base) = Model::character_base(CharacterBaseOptions {
+        resolution: 20,
+        ..CharacterBaseOptions::for_archetype(CharacterArchetype::Quadruped)
+    })?;
+    let wolf_paint = wolf.synthesize_character_pbr(&CharacterPaintSpec {
+        preset: CharacterPaintPreset::TimberWolf,
+        material_name: "timber_wolf".into(),
+        resolution: 128,
+        seed: 77,
+        ..CharacterPaintSpec::default()
+    })?;
+    assert_eq!(wolf_paint.embedded_textures.len(), 4);
+    assert_eq!(wolf.embedded_textures().len(), 4);
+    assert!(wolf_paint.coverage_ratio > 0.1);
+    let wolf_glb = wolf.to_glb_bytes("timber_wolf")?;
+    let wolf_check = mesh_model::export_checks::check_glb_bytes(&wolf_glb)
+        .expect("check_glb_bytes must parse TimberWolf GLB");
+    assert_eq!(wolf_check["ok"], serde_json::json!(true), "{wolf_check}");
+    let wolf_json_len = u32::from_le_bytes(wolf_glb[12..16].try_into().unwrap()) as usize;
+    let wolf_doc: serde_json::Value =
+        serde_json::from_slice(&wolf_glb[20..20 + wolf_json_len]).expect("wolf GLB JSON");
+    assert_eq!(wolf_doc["materials"].as_array().map(Vec::len), Some(1));
+    assert_eq!(wolf_doc["images"].as_array().map(Vec::len), Some(4));
+
+    Ok(())
+}

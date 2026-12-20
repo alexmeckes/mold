@@ -180,8 +180,8 @@ fn rig_and_skin_schema_part_a() -> Value {
         },
         "preset": {
             "type": "string",
-            "enum": ["biped", "spine_chain", "hinge"],
-            "description": "Skeleton preset for action='auto_rig' (mutually exclusive with custom 'bones' array) or optional skeleton preset for action='attach_rigid' when no rig is active."
+            "enum": ["biped", "hero_biped", "spine_chain", "hinge"],
+            "description": "Skeleton preset for action='auto_rig' ('biped' = 13 bones, 'hero_biped' = 22 bones with clavicles/hands/feet/neck/jaw/eyes, 'spine_chain', 'hinge'; mutually exclusive with custom 'bones' array) or optional skeleton preset for action='attach_rigid' when no rig is active."
         },
         "chain_bones": {
             "type": "integer",
@@ -649,6 +649,19 @@ fn rig_and_skin_schema_part_e() -> Value {
         "limb_thickness": { "type": "number", "minimum": 0.6, "maximum": 1.6, "description": "Arm/leg thickness multiplier for action='build_character_base'." },
         "resolution": { "type": "integer", "minimum": 12, "maximum": 64, "description": "SDF grid resolution for action='build_character_base' (16..=48, default 26) or action='sdf_sculpt' (12..=64, default 28)." },
         "auto_rig": { "type": "boolean", "default": false, "description": "Automatically rig & skin after action='build_character_base' (default false)." },
+        "auto_rig_preset": {
+            "type": "string",
+            "enum": ["biped", "hero_biped"],
+            "default": "biped",
+            "description": "Skeleton preset used when auto_rig=true on bipedal archetypes in action='build_character_base' ('biped' = 13 bones, 'hero_biped' = 22 bones; quadruped always uses 6-bone spine_chain)."
+        },
+        "auto_smooth_deg": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 180.0,
+            "default": 60.0,
+            "description": "Dihedral auto-smooth angle threshold in degrees (0..=180, default 60.0; set 0.0 to keep flat shading) applied after action='build_character_base' or action='sdf_sculpt'."
+        },
         "roles": {
             "type": "array",
             "items": { "type": "string" },
@@ -709,7 +722,7 @@ fn rig_and_skin_schema() -> Value {
 pub(super) fn definitions() -> Vec<Value> {
     vec![tool_def(
         "rig_and_skin",
-        "Build parametric organic character base meshes ('build_character_base': heroic/stylized/athletic/stout/quadruped in A-pose or T-pose with semantic anatomical face roles & sockets), sculpt watertight smooth-blended SDF meshes ('sdf_sculpt'), extract zero-poke-through double-walled garment shells with automatic body weight transfer ('extract_garment_shell'), auto-rig and linear-blend skin the active mesh with a skeleton preset ('biped', 'spine_chain', 'hinge') or custom world-space bones, smooth skin weights, transfer body-to-garment weights ('transfer_weights'), rigidly attach armor/helmets to a bone ('attach_rigid'), mirror L/R skin weights ('mirror_weights') and morph targets ('mirror_morph'), generate surface-snapped alpha-cutout or stylized clump hair/beard/eyebrows/fur ('add_hair'), author attachment sockets ('add_socket'), author geometry-validated STEP or procedural animation clips, author procedural (including 7 facial presets) or explicit sparse morph targets, evaluate pose/clip/morph deformation diagnostics, fit per-bone ragdoll/hitbox capsules ('fit_ragdoll'), SLERP-blend animation clips ('blend_clips'), extract root motion into in-place clips ('extract_root_motion'), solve analytic 2-bone IK ('solve_two_bone_ik'), export verified skinned glTF 2.0 (.glb) or extended streaming MOLDPAK1 (.moldpack with ragdoll & sockets via 'export_skinned_moldpack'), inspect rig state, or clear the active rig.",
+        "Build parametric organic character base meshes ('build_character_base': heroic/stylized/athletic/stout/quadruped in A-pose or T-pose with semantic anatomical face roles, sockets, and smooth organic shading), sculpt watertight smooth-blended SDF meshes ('sdf_sculpt'), extract zero-poke-through double-walled garment shells with automatic body weight transfer ('extract_garment_shell'), auto-rig and linear-blend skin the active mesh with a skeleton preset ('biped', 'hero_biped', 'spine_chain', 'hinge') or custom world-space bones, smooth skin weights, transfer body-to-garment weights ('transfer_weights'), rigidly attach armor/helmets to a bone ('attach_rigid'), mirror L/R skin weights ('mirror_weights') and morph targets ('mirror_morph'), generate surface-snapped alpha-cutout or stylized clump hair/beard/eyebrows/fur ('add_hair'), author attachment sockets ('add_socket'), author geometry-validated STEP or procedural animation clips, author procedural (including 7 facial presets) or explicit sparse morph targets, evaluate pose/clip/morph deformation diagnostics, fit per-bone ragdoll/hitbox capsules ('fit_ragdoll'), SLERP-blend animation clips ('blend_clips'), extract root motion into in-place clips ('extract_root_motion'), solve analytic 2-bone IK ('solve_two_bone_ik'), export verified skinned glTF 2.0 (.glb) or extended streaming MOLDPAK1 (.moldpack with ragdoll & sockets via 'export_skinned_moldpack'), inspect rig state, or clear the active rig.",
         rig_and_skin_schema(),
         false,
     )]
@@ -732,10 +745,11 @@ fn active_skin(session: &Session) -> Result<&character_skin::Definition> {
 fn parse_preset(name: &str) -> Result<character_skin::RigPreset> {
     match name {
         "biped" => Ok(character_skin::RigPreset::Biped),
+        "hero_biped" => Ok(character_skin::RigPreset::HeroBiped),
         "spine_chain" => Ok(character_skin::RigPreset::SpineChain),
         "hinge" => Ok(character_skin::RigPreset::Hinge),
         other => Err(format!(
-            "invalid rig_and_skin preset {other:?}; expected \"biped\", \"spine_chain\", or \"hinge\""
+            "invalid rig_and_skin preset {other:?}; expected \"biped\", \"hero_biped\", \"spine_chain\", or \"hinge\""
         )
         .into()),
     }
@@ -2314,7 +2328,7 @@ fn call_attach_rigid(session: &mut Session, args: &Map<String, Value>) -> Result
         (def.bones.clone(), Vec::new())
     } else {
         return Err(
-            "rig_and_skin(action='attach_rigid') requires an active rig, 'source_glb_path', or 'preset' (\"biped\", \"spine_chain\", or \"hinge\")"
+            "rig_and_skin(action='attach_rigid') requires an active rig, 'source_glb_path', or 'preset' (\"biped\", \"hero_biped\", \"spine_chain\", or \"hinge\")"
                 .into(),
         );
     };
@@ -2828,6 +2842,41 @@ fn parse_character_pose(name: &str) -> Result<(CharacterPose, &'static str)> {
     }
 }
 
+fn parse_auto_smooth_deg(args: &Map<String, Value>, action: &str) -> Result<f64> {
+    let angle = optional_f64(args, "auto_smooth_deg")?.unwrap_or(60.0);
+    if !angle.is_finite() || !(0.0..=180.0).contains(&angle) {
+        return Err(format!(
+            "rig_and_skin(action='{action}') 'auto_smooth_deg' must be in 0.0..=180.0 (got {angle})"
+        )
+        .into());
+    }
+    Ok(angle)
+}
+
+fn apply_auto_smooth_in_place(mesh: &mut PolyMesh, angle_deg: f64) -> Result<()> {
+    if angle_deg <= 0.0 || mesh.faces.is_empty() {
+        return Ok(());
+    }
+    let all_faces: Vec<FaceId> = mesh.faces.keys().copied().collect();
+    let plan = mesh_model::shading::auto_smooth_edges(mesh, &all_faces, angle_deg as f32)?;
+    for fid in plan.smooth_faces {
+        if let Some(face) = mesh.faces.get_mut(&fid) {
+            face.shading = mesh_model::FaceShading::Smooth;
+        }
+    }
+    for eid in plan.sharp_edges {
+        if let Some(edge) = mesh.edges.get_mut(&eid) {
+            edge.crease = 1.0;
+        }
+    }
+    for eid in plan.soft_edges {
+        if let Some(edge) = mesh.edges.get_mut(&eid) {
+            edge.crease = 0.0;
+        }
+    }
+    Ok(())
+}
+
 fn call_build_character_base(
     session: &mut Session,
     args: &Map<String, Value>,
@@ -2867,8 +2916,21 @@ fn call_build_character_base(
         opts.resolution = r as usize;
     }
     let auto_rig = optional_bool(args, "auto_rig", false)?;
+    let auto_rig_preset_str = optional_str(args, "auto_rig_preset")?.unwrap_or("biped");
+    let biped_preset = match auto_rig_preset_str {
+        "biped" => character_skin::RigPreset::Biped,
+        "hero_biped" => character_skin::RigPreset::HeroBiped,
+        other => {
+            return Err(format!(
+                "invalid rig_and_skin(action='build_character_base') auto_rig_preset {other:?}; expected \"biped\" or \"hero_biped\""
+            )
+            .into());
+        }
+    };
+    let auto_smooth_deg = parse_auto_smooth_deg(args, "build_character_base")?;
 
-    let res = build_character_base(&opts)?;
+    let mut res = build_character_base(&opts)?;
+    apply_auto_smooth_in_place(&mut res.mesh, auto_smooth_deg)?;
     let vertex_count = res.mesh.vertices.len();
     let triangle_count = res.mesh.faces.len();
 
@@ -2906,13 +2968,18 @@ fn call_build_character_base(
     session.reset_game_asset_state();
 
     let mut bone_count = 0usize;
+    let effective_rig_preset_str = if archetype == CharacterArchetype::Quadruped {
+        "spine_chain"
+    } else {
+        auto_rig_preset_str
+    };
     if auto_rig {
         let mesh = session.document.mesh();
         let rev = session.document.revision();
         let (rig_preset, chain_len) = if archetype == CharacterArchetype::Quadruped {
             (character_skin::RigPreset::SpineChain, Some(6))
         } else {
-            (character_skin::RigPreset::Biped, None)
+            (biped_preset, None)
         };
         let bones = character_skin::preset_bones(mesh, rig_preset, chain_len)?;
         let report = character_skin::auto_bind(
@@ -2940,12 +3007,14 @@ fn call_build_character_base(
         "vertex_count": vertex_count,
         "triangle_count": triangle_count,
         "symmetry_error": res.symmetry_error,
+        "auto_smooth_deg": auto_smooth_deg,
         "roles": Value::Object(roles_map),
         "sockets": pack_sockets,
         "auto_rigged": auto_rig,
     });
     if auto_rig && let Some(obj) = out.as_object_mut() {
         obj.insert("bone_count".into(), json!(bone_count));
+        obj.insert("auto_rig_preset".into(), json!(effective_rig_preset_str));
     }
     Ok(ToolSuccess::Json(out))
 }
@@ -3311,8 +3380,10 @@ fn call_sdf_sculpt(session: &mut Session, args: &Map<String, Value>) -> Result<T
     }
     opts.project_to_surface = optional_bool(args, "project_to_surface", opts.project_to_surface)?;
     opts.ground_z = optional_bool(args, "ground_z", opts.ground_z)?;
+    let auto_smooth_deg = parse_auto_smooth_deg(args, "sdf_sculpt")?;
 
-    let res = build_sdf_blend_mesh(&nodes, &opts)?;
+    let mut res = build_sdf_blend_mesh(&nodes, &opts)?;
+    apply_auto_smooth_in_place(&mut res.mesh, auto_smooth_deg)?;
 
     let mut commands = Vec::with_capacity(1 + res.node_labels.len());
     commands.push(DocumentCommand::Operation {
@@ -3355,6 +3426,7 @@ fn call_sdf_sculpt(session: &mut Session, args: &Map<String, Value>) -> Result<T
         "resolution": res.resolution,
         "grid_dims": res.grid_dims,
         "primitive_count": res.primitive_count,
+        "auto_smooth_deg": auto_smooth_deg,
         "labels": Value::Object(labels_map),
     })))
 }

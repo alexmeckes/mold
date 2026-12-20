@@ -6,7 +6,7 @@ use crate::{
     rig::{SkinnedEngineAsset, build_skinned_engine_asset},
 };
 use mesh_document::{
-    Command, Document, EntityKind, ExecutionFailure, Executor, SelectionOperation,
+    Command, Document, EntityKind, EntityRef, ExecutionFailure, Executor, SelectionOperation,
     program::{Source, Target},
 };
 use mesh_model::{
@@ -26,11 +26,11 @@ use mesh_model::{
     frond::FrondParams,
     game::{
         BakeOptions, BakedMaps, CatenaryCableOptions, CharacterBaseOptions, CharacterBaseResult,
-        Edit as GameEdit, FoliageCardOptions, GameOperation, GarmentShellOptions,
-        GarmentShellResult, HairOptions, HeightfieldDiagonal, HighToLowBakeOptions,
-        MirrorWeldOptions, MirrorWeldReport, SculptBrushKind, SculptFalloff, SculptNoiseKind,
-        SculptSymmetry, SdfBlendOptions, SdfBlendResult, SdfNode, SmartUvOptions, SmartUvReport,
-        Surface, bake_high_to_low, bake_procedural_maps, build_catenary_cable,
+        CharacterPaintResult, CharacterPaintSpec, Edit as GameEdit, FoliageCardOptions,
+        GameOperation, GarmentShellOptions, GarmentShellResult, HairOptions, HeightfieldDiagonal,
+        HighToLowBakeOptions, MirrorWeldOptions, MirrorWeldReport, SculptBrushKind, SculptFalloff,
+        SculptNoiseKind, SculptSymmetry, SdfBlendOptions, SdfBlendResult, SdfNode, SmartUvOptions,
+        SmartUvReport, Surface, bake_high_to_low, bake_procedural_maps, build_catenary_cable,
         build_character_base, build_character_hair, build_foliage_cards, build_sdf_blend_mesh,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
@@ -43,6 +43,7 @@ use mesh_model::{
             MaterialSynthOptions, SynthesizedMaterialMaps, apply_synthesized_maps_to_material,
             synthesize_pbr_material,
         },
+        synthesize_character_pbr,
         uv::{inspect_smart_uv_report, smart_unwrap_and_pack},
     },
     import::{
@@ -1920,6 +1921,105 @@ impl Model {
         Ok(self)
     }
 
+    /// Synthesize a multi-zone 3D-space and `$role`-driven procedural PBR character texture set
+    /// (albedo, metallic-roughness, OpenGL tangent-space normal, and ambient occlusion PNGs) into
+    /// a single-draw-call material at slot `0` and embed all 4 PNGs on this model.
+    ///
+    /// Automatically runs smart UV unwrapping (`angle_limit_deg = 45.0`, `margin = 0.02`) when
+    /// UV0 is missing, inherits semantic face roles registered on this model when
+    /// `spec.role_faces` is empty, and preserves any attached skeletal rig via non-invalidating
+    /// skin rebinding.
+    pub fn synthesize_character_pbr(
+        &mut self,
+        spec: &CharacterPaintSpec,
+    ) -> Result<CharacterPaintResult> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "synthesize_character_pbr requires a non-empty mesh".into(),
+            ));
+        }
+
+        let has_uvs = self
+            .mesh()
+            .faces
+            .values()
+            .flat_map(|f| f.corner_uvs.iter())
+            .any(|uv| uv[0].abs() > 0.0 || uv[1].abs() > 0.0);
+        if !has_uvs {
+            let faces = self.all_faces("synthesize_character_pbr")?;
+            let texture_size = spec.resolution.clamp(32, 1024);
+            let op = Operation::Game(GameOperation::Edit {
+                faces: faces.clone(),
+                edit: GameEdit::SmartUnwrapPack {
+                    angle_limit_deg: 45.0,
+                    margin: 0.02,
+                    texel_density: None,
+                    texture_size,
+                },
+            });
+            let req_id = self.next_request_id("synthesize_character_pbr_uv");
+            let mut exec = ReferenceExecutor;
+            self.document.apply(req_id, vec![op], &mut exec)?;
+            let report = inspect_smart_uv_report(self.mesh(), &faces, texture_size);
+            self.last_uv_report = Some(report);
+            self.lods.clear();
+            self.baked_maps = None;
+            self.embedded_textures.clear();
+            self.rebind_skin_if_present();
+        }
+
+        let mut effective_spec = spec.clone();
+        if effective_spec.role_faces.is_empty() {
+            for (name, selection) in &self.document.content().selections {
+                let faces: Vec<FaceId> = selection
+                    .entities
+                    .iter()
+                    .filter_map(|e| match *e {
+                        EntityRef::Face(fid) => Some(fid),
+                        _ => None,
+                    })
+                    .collect();
+                if !faces.is_empty() {
+                    effective_spec.role_faces.insert(name.clone(), faces);
+                }
+            }
+        }
+
+        let result = synthesize_character_pbr(self.mesh(), &effective_spec)?;
+
+        if self.mesh().faces.values().any(|f| f.material != 0) {
+            let all_faces = self.all_faces("synthesize_character_pbr")?;
+            let req_id = self.next_request_id("synthesize_character_pbr_mat");
+            let mut exec = ReferenceExecutor;
+            self.document.apply(
+                req_id,
+                vec![Operation::SetMaterial {
+                    faces: all_faces,
+                    material: 0,
+                }],
+                &mut exec,
+            )?;
+            self.lods.clear();
+            self.rebind_skin_if_present();
+        }
+
+        let mat_name = result
+            .material
+            .name
+            .clone()
+            .unwrap_or_else(|| "character_pbr".to_owned());
+        self.material_names.retain(|k, v| *v != 0 || k == &mat_name);
+        self.material_names.insert(mat_name, 0);
+        self.materials.insert(0, result.material.clone());
+        for (uri, png_bytes) in &result.embedded_textures {
+            self.embedded_textures
+                .insert(uri.clone(), png_bytes.clone());
+        }
+        self.prune_unused_embedded_textures();
+        self.lods.clear();
+        Ok(result)
+    }
+
     /// Synthesize procedural UV-space PBR texture maps (albedo, metallic-roughness, tangent-space
     /// normal, and ambient occlusion) without mutating this model, returning the raw PNG buffers
     /// and summary statistics.
@@ -2111,8 +2211,8 @@ impl Model {
         Ok(self)
     }
 
-    /// Generate a skeleton from a built-in [`RigPreset`] (`Biped`, `SpineChain`, or `Hinge`) and
-    /// automatically bind normalized skinning weights to this model.
+    /// Generate a skeleton from a built-in [`RigPreset`] (`Biped`, `HeroBiped`, `SpineChain`, or
+    /// `Hinge`) and automatically bind normalized skinning weights to this model.
     pub fn auto_rig_preset(
         self,
         preset: RigPreset,

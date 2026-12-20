@@ -63,6 +63,7 @@ pub mod engine;
 pub mod error;
 pub mod pack;
 mod rig;
+pub mod runtime;
 mod scene;
 
 pub use assembly::Assembly;
@@ -77,6 +78,10 @@ pub use pack::{
     inspect_moldpack_index, load_moldpack_asset, load_moldpack_scene, read_moldpack,
 };
 pub use rig::{EngineBone, EngineMorphTarget, SkinnedEngineAsset};
+pub use runtime::{
+    CharacterAnimator, CrossfadeState, PlaybackState, WorldCapsule, animator_from_moldpack_asset,
+    animator_from_moldpack_file,
+};
 pub use scene::{EngineInstance, EngineScene, Scene};
 
 // Key re-exported geometry kernel types so callers rarely need to import `mesh_model` directly.
@@ -112,8 +117,10 @@ pub use mesh_model::{
     deform::Deformation,
     frond::{self, FrondParams, LeafletArrangement},
     game::{
-        BakeOptions, BakedMaps, CableStyle, CatenaryCableOptions, CharacterArchetype,
-        CharacterBaseOptions, CharacterBaseResult, CharacterPose, CharacterSocket,
+        BakeOptions, BakedMaps, BeltPaintSpec, CableStyle, CatenaryCableOptions,
+        CharacterArchetype, CharacterBaseOptions, CharacterBaseResult, CharacterPaintPreset,
+        CharacterPaintResult, CharacterPaintSpec, CharacterPose, CharacterSocket,
+        CharacterZoneMaterial, CharacterZoneRule, CharacterZoneTarget, FacialPaintSpec,
         FoliageCardAsset, FoliageCardKind, FoliageCardOptions, GarmentShellOptions,
         GarmentShellResult, HairAsset, HairGeometryMode, HairOptions, HairStyle,
         HighToLowBakeOptions, MirrorAxis, MirrorWeldOptions, MirrorWeldReport, SculptBrushKind,
@@ -129,6 +136,7 @@ pub use mesh_model::{
             DecalKind, DecalSpec, MaterialPreset, MaterialSynthOptions, SynthesizedMaterialMaps,
             TopCoatKind,
         },
+        synthesize_character_pbr,
         world_kit::{
             ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
             TiledTerrainOptions, TiledTerrainOutput, build_modular_kit, build_tiled_terrain,
@@ -168,16 +176,18 @@ pub use mesh_model::{
 pub mod prelude {
     pub use crate::{
         AlphaMode, AnimationPreset, Assembly, AssemblyAtlasOptions, AssemblyAtlasReport,
-        AutoCollisionMode, AutoRigReport, AutoSkinOptions, BakeOptions, BakedMaps, Bone,
-        BoneCapsule, BoneSummary, BooleanKind, BranchGraphEdge, BranchGraphNode,
+        AutoCollisionMode, AutoRigReport, AutoSkinOptions, BakeOptions, BakedMaps, BeltPaintSpec,
+        Bone, BoneCapsule, BoneSummary, BooleanKind, BranchGraphEdge, BranchGraphNode,
         BranchGraphNodeKind, BranchGraphParams, BranchGraphStation, BranchNetworkArm,
         BranchNetworkParams, BranchNetworkStation, BuildingRoofParams, CableStyle, CarveKind,
-        CarvePathOptions, CarvePathReport, CarvePathStats, CatenaryCableOptions,
+        CarvePathOptions, CarvePathReport, CarvePathStats, CatenaryCableOptions, CharacterAnimator,
         CharacterArchetype, CharacterAuditOptions, CharacterAuditReport, CharacterBaseOptions,
-        CharacterBaseResult, CharacterPose, CharacterSocket, ClearanceClassification,
-        ClearancePairReport, ClearanceReport, Clip, ColliderMesh, CutSide, DecalKind, DecalSpec,
-        Deformation, EdgeId, EmbeddedTextures, EngineAsset, EngineBone, EngineInstance, EngineMesh,
-        EngineMorphTarget, EngineScene, ExclusionZone, FaceId, FoliageCardAsset, FoliageCardKind,
+        CharacterBaseResult, CharacterPaintPreset, CharacterPaintResult, CharacterPaintSpec,
+        CharacterPose, CharacterSocket, CharacterZoneMaterial, CharacterZoneRule,
+        CharacterZoneTarget, ClearanceClassification, ClearancePairReport, ClearanceReport, Clip,
+        ColliderMesh, CrossfadeState, CutSide, DecalKind, DecalSpec, Deformation, EdgeId,
+        EmbeddedTextures, EngineAsset, EngineBone, EngineInstance, EngineMesh, EngineMorphTarget,
+        EngineScene, ExclusionZone, FaceId, FacialPaintSpec, FoliageCardAsset, FoliageCardKind,
         FoliageCardOptions, FrondParams, GarmentShellOptions, GarmentShellResult, HairAsset,
         HairGeometryMode, HairOptions, HairStyle, HighToLowBakeOptions, ImportOptions,
         ImportReport, IsotropicRemeshOptions, IsotropicRemeshReport, IsotropicRemeshStats,
@@ -189,9 +199,9 @@ pub mod prelude {
         MoldPackBuilder, MoldPackHeader, MoldPackIndex, MorphDelta, MorphPreset, MorphTarget,
         NamedHole, PackAsset, PackBone, PackCollider, PackEntryRef, PackMesh, PackMorphTarget,
         PackRagdollCapsule, PackScene, PackSceneInstance, PackSkin, PackSocket, PackSubMesh,
-        PackTexture, PbrMaterial, PlantRosetteParams, PolyMesh, Pose, PoseReport, PoseStressSample,
-        ProfileShape, RagdollOptions, RagdollSpec, RepairOptions, RepairReport, RepairStats,
-        Result, RigPreset, RoofFootprint, RoofStyle, RootFlareLobe, RootFlareParams,
+        PackTexture, PbrMaterial, PlantRosetteParams, PlaybackState, PolyMesh, Pose, PoseReport,
+        PoseStressSample, ProfileShape, RagdollOptions, RagdollSpec, RepairOptions, RepairReport,
+        RepairStats, Result, RigPreset, RoofFootprint, RoofStyle, RootFlareLobe, RootFlareParams,
         RootMotionDelta, RootMotionResult, RosetteBlade, ScatterOptions, Scene, SceneAsset,
         SceneGlbSummary, SceneGraph, SceneInstance, SculptBrushKind, SculptFalloff,
         SculptNoiseKind, SculptSymmetry, SdfBlendOptions, SdfBlendResult, SdfBoolOp, SdfNode,
@@ -203,8 +213,9 @@ pub mod prelude {
         TiledTerrainOptions, TiledTerrainOutput, TopCoatKind, TwoBoneIkResult, VertexColorMode,
         VertexColorOptions, VertexColorReport, VertexColorStats, VertexId, WallOpening,
         WallOpeningPosition, WallPathParams, WeightTransferMode, WeightTransferOptions,
-        WeightTransferReport, attach_rigid_to_bone, attach_rigid_to_bone_by_name, audit_character,
-        bake_assembly_atlas, bake_vertex_colors, blend_clips_to_clip, blend_poses,
+        WeightTransferReport, WorldCapsule, animator_from_moldpack_asset,
+        animator_from_moldpack_file, attach_rigid_to_bone, attach_rigid_to_bone_by_name,
+        audit_character, bake_assembly_atlas, bake_vertex_colors, blend_clips_to_clip, blend_poses,
         blend_poses_masked, build_catenary_cable, build_character_base, build_character_hair,
         build_foliage_cards, build_modular_kit, build_sdf_blend_mesh, build_tiled_terrain,
         carve_heightfield_path, evaluate_clip_pose, evaluate_skinned_mesh_for_preview,
@@ -213,6 +224,6 @@ pub mod prelude {
         isotropic_remesh, load_moldpack_asset, load_moldpack_scene, mirror_morph_target,
         mirror_skin_weights, mirror_weld_mesh, pair_symmetric_bone, preset_bones,
         procedural_morph_target_for_skin, read_moldpack, skin_matrices_for_pose, solve_two_bone_ik,
-        transfer_skin_weights,
+        synthesize_character_pbr, transfer_skin_weights,
     };
 }

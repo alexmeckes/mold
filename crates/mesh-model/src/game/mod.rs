@@ -29,6 +29,12 @@ pub use character_base::{
     CharacterArchetype, CharacterBaseOptions, CharacterBaseResult, CharacterPose, CharacterSocket,
     GarmentShellOptions, GarmentShellResult, build_character_base, extract_garment_shell,
 };
+pub mod character_paint;
+pub use character_paint::{
+    BeltPaintSpec, CharacterPaintPreset, CharacterPaintResult, CharacterPaintSpec,
+    CharacterZoneMaterial, CharacterZoneRule, CharacterZoneTarget, FacialPaintSpec,
+    synthesize_character_pbr,
+};
 pub mod world_kit;
 pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,

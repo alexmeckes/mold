@@ -231,6 +231,71 @@ impl Session {
         self.character_ragdoll = None;
         self.character_sockets.clear();
     }
+    /// Preserves an active `character_skin` binding across pure attribute/UV/normal/material
+    /// metadata edits when vertex IDs, 3D positions (within `1e-12`), and face topology are
+    /// completely unchanged. Returns `true` if a valid rig was preserved on the current revision.
+    pub(crate) fn preserve_character_skin_if_geometry_unchanged(
+        &mut self,
+        prev_mesh: &mesh_model::PolyMesh,
+    ) -> bool {
+        let Some(skin) = self.character_skin.as_ref() else {
+            return false;
+        };
+        let new_mesh = self.document.mesh();
+        let new_rev = self.document.revision();
+
+        if prev_mesh.vertices.len() != new_mesh.vertices.len()
+            || prev_mesh.faces.len() != new_mesh.faces.len()
+        {
+            return false;
+        }
+        let verts_identical = prev_mesh.vertices.iter().zip(new_mesh.vertices.iter()).all(
+            |((old_id, old_p), (new_id, new_p))| {
+                old_id == new_id
+                    && (0..3).all(|k| (f64::from(old_p[k]) - f64::from(new_p[k])).abs() <= 1e-12)
+            },
+        );
+        if !verts_identical {
+            return false;
+        }
+        let faces_identical = prev_mesh.faces.iter().zip(new_mesh.faces.iter()).all(
+            |((old_id, old_f), (new_id, new_f))| {
+                old_id == new_id
+                    && old_f.vertices == new_f.vertices
+                    && old_f.hole_starts == new_f.hole_starts
+            },
+        );
+        if !faces_identical {
+            return false;
+        }
+
+        let rebound = mesh_model::spatial::with_intersection_audit_reuse(|| {
+            mesh_model::spatial::remember_validated_mesh(prev_mesh);
+            mesh_model::spatial::remember_validated_mesh(new_mesh);
+            if skin.binding.source_revision == new_rev && prev_mesh == new_mesh {
+                return mesh_model::character_skin::validate(new_mesh, new_rev, skin)
+                    .ok()
+                    .map(|()| None);
+            }
+            if mesh_model::character_skin::validate(prev_mesh, skin.binding.source_revision, skin)
+                .is_err()
+            {
+                return None;
+            }
+            mesh_model::character_skin::rebind(new_mesh, new_rev, skin)
+                .ok()
+                .map(Some)
+        });
+
+        match rebound {
+            Some(Some(updated)) => {
+                self.character_skin = Some(updated);
+                true
+            }
+            Some(None) => true,
+            None => false,
+        }
+    }
     fn session_mode(&self) -> &'static str {
         if self.asset.is_some() {
             "asset"
