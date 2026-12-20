@@ -101,12 +101,12 @@ fn locks(d: &Definition, values: &[u32]) -> Result<BTreeSet<u32>, ModelError> {
 fn selected(d: &Definition, values: &[u32]) -> Result<BTreeSet<usize>, ModelError> {
     let out: BTreeSet<_> = values.iter().map(|&v| v as usize).collect();
     if out.is_empty()
-        || out.len() > 4096
+        || out.len() > 32_768
         || out.len() != values.len()
         || out.iter().any(|&v| v >= d.weights.len())
     {
         return Err(invalid(
-            "weight selection requires 1..4096 unique live ordered vertex indices",
+            "weight selection requires 1..32768 unique live ordered vertex indices",
         ));
     }
     Ok(out)

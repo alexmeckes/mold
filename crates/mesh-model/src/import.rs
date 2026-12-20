@@ -3883,6 +3883,7 @@ fn build_imported_character_skin(
     final_vertex_sources: &[Vec<usize>],
     import_scale: f64,
     center_offset: [f64; 3],
+    allow_open_skin: bool,
 ) -> Option<character_skin::Definition> {
     let bone_count = active.joint_nodes.len();
     if bone_count == 0
@@ -4143,19 +4144,38 @@ fn build_imported_character_skin(
         center_offset,
     );
 
-    let mut def = character_skin::bind(mesh, 0, bones, weights).ok()?;
-    def.morph_targets = morph_targets;
-    def.clips = clips;
-    if character_skin::validate(mesh, 0, &def).is_ok() {
-        return Some(def);
+    match character_skin::bind(mesh, 0, bones.clone(), weights.clone()) {
+        Ok(mut def) => {
+            def.morph_targets = morph_targets;
+            def.clips = clips;
+            if character_skin::validate(mesh, 0, &def).is_ok() {
+                return Some(def);
+            }
+            def.clips.clear();
+            if character_skin::validate(mesh, 0, &def).is_ok() {
+                return Some(def);
+            }
+            def.morph_targets.clear();
+            character_skin::validate(mesh, 0, &def).ok()?;
+            Some(def)
+        }
+        Err(_) if allow_open_skin && !bones.is_empty() && weights.len() == mesh.vertices.len() => {
+            Some(character_skin::Definition {
+                version: 1,
+                binding: character_skin::Binding {
+                    source_revision: 0,
+                    vertex_count: mesh.vertices.len(),
+                    topology_fingerprint: String::new(),
+                    rest_fingerprint: String::new(),
+                },
+                bones,
+                weights,
+                morph_targets,
+                clips,
+            })
+        }
+        Err(_) => None,
     }
-    def.clips.clear();
-    if character_skin::validate(mesh, 0, &def).is_ok() {
-        return Some(def);
-    }
-    def.morph_targets.clear();
-    character_skin::validate(mesh, 0, &def).ok()?;
-    Some(def)
 }
 
 pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport, ModelError> {
@@ -4347,6 +4367,7 @@ pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
         }
     }
 
+    let allow_open_skin = !skip_hole_fill_materials.is_empty() || options.allow_self_intersections;
     let skin = active_skin.and_then(|active| {
         build_imported_character_skin(
             &doc,
@@ -4362,6 +4383,7 @@ pub fn import_glb(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
             &final_vertex_sources,
             options.scale,
             center_offset,
+            allow_open_skin,
         )
     });
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""33-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""34-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), zero-parse streaming indexed MOLDPAK1 binary
@@ -4048,6 +4048,142 @@ def bench_phase33_quad_retopo_compose_2dc_hero_and_spring_chain(
     }
 
 
+def bench_phase34_motion_library_and_cross_proportion_retarget(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """Workflow #34: Phase 34 game locomotion & combat motion library (run_cycle, sword_slash, bow_draw, jump_land) on a 22-bone Heroic character -> cross-proportion retarget_clip(retarget_all=True) onto a 1.40 m Stout 22-bone character -> skinned GLB export + sword_slash pose_sheet render."""
+    # 1. Build 22-bone Heroic A-pose character and author 4 Phase 34 locomotion/combat clips.
+    hero = sess.call(
+        "rig_and_skin",
+        {
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "resolution": 22,
+            "auto_rig": True,
+            "auto_rig_preset": "hero_biped",
+        },
+    )["data"]
+    assert hero.get("status") == "ok", f"build_character_base(heroic) failed: {hero}"
+    assert int(hero.get("bone_count", 0)) == 22, f"expected 22 hero_biped bones: {hero}"
+
+    for preset, duration in (
+        ("run_cycle", 0.75),
+        ("sword_slash", 0.85),
+        ("bow_draw", 1.1),
+        ("jump_land", 1.0),
+    ):
+        clip_res = sess.call(
+            "rig_and_skin",
+            {
+                "action": "add_procedural_clip",
+                "anim_preset": preset,
+                "duration": duration,
+                "amplitude": 0.85,
+            },
+        )["data"]
+        assert clip_res.get("status") == "ok", f"add_procedural_clip({preset}) failed: {clip_res}"
+
+    hero_motions_glb = sess.work_dir / "hero_motions.glb"
+    sess.call(
+        "rig_and_skin",
+        {"action": "export_skinned_glb", "path": str(hero_motions_glb)},
+    )
+    assert hero_motions_glb.exists(), "expected exported hero_motions.glb"
+    hero_glb_bytes = hero_motions_glb.read_bytes()
+    assert len(hero_glb_bytes) > 20 and hero_glb_bytes[:4] == b"glTF", "invalid hero_motions.glb"
+    hero_json_len = struct.unpack_from("<I", hero_glb_bytes, 12)[0]
+    hero_doc = json.loads(hero_glb_bytes[20 : 20 + hero_json_len].decode("utf-8"))
+    assert len(hero_doc.get("animations") or []) == 4, (
+        f"expected 4 animations in hero_motions.glb: {hero_doc.get('animations')}"
+    )
+
+    # 2. Reset and build 1.40 m Stout ally with 22-bone hero_biped rig.
+    sess.call("undo_redo", {"action": "reset"})
+    stout = sess.call(
+        "rig_and_skin",
+        {
+            "action": "build_character_base",
+            "archetype": "stout",
+            "pose": "a_pose",
+            "height": 1.40,
+            "resolution": 22,
+            "auto_rig": True,
+            "auto_rig_preset": "hero_biped",
+        },
+    )["data"]
+    assert stout.get("status") == "ok", f"build_character_base(stout) failed: {stout}"
+    assert int(stout.get("bone_count", 0)) == 22, f"expected 22 stout hero_biped bones: {stout}"
+
+    # 3. Retarget all 4 clips from Heroic (1.75 m) onto Stout (1.40 m).
+    retarget = sess.call(
+        "rig_and_skin",
+        {
+            "action": "retarget_clip",
+            "source_glb_path": str(hero_motions_glb),
+            "retarget_all": True,
+        },
+    )["data"]
+    assert retarget.get("status") == "ok", f"retarget_clip failed: {retarget}"
+    matched_bones = int(retarget.get("matched_bones", 0))
+    root_height_scale = float(retarget.get("root_height_scale", 1.0))
+    total_clips = int(retarget.get("total_clips", 0))
+    assert matched_bones == 22, f"expected matched_bones == 22, got {matched_bones}: {retarget}"
+    assert root_height_scale < 0.85, (
+        f"expected root_height_scale < 0.85, got {root_height_scale:.4f}: {retarget}"
+    )
+    assert total_clips == 4, f"expected total_clips == 4, got {total_clips}: {retarget}"
+
+    # 4. Export stout_retargeted.glb and render sword_slash pose_sheet.
+    stout_glb = sess.work_dir / "stout_retargeted.glb"
+    sess.call(
+        "rig_and_skin",
+        {"action": "export_skinned_glb", "path": str(stout_glb)},
+    )
+    assert stout_glb.exists(), "expected exported stout_retargeted.glb"
+    stout_glb_bytes = stout_glb.read_bytes()
+    assert len(stout_glb_bytes) > 20 and stout_glb_bytes[:4] == b"glTF", (
+        "invalid stout_retargeted.glb"
+    )
+    stout_json_len = struct.unpack_from("<I", stout_glb_bytes, 12)[0]
+    stout_doc = json.loads(stout_glb_bytes[20 : 20 + stout_json_len].decode("utf-8"))
+    assert len((stout_doc.get("skins") or [{}])[0].get("joints") or []) == 22
+    assert len(stout_doc.get("animations") or []) == 4
+
+    pose_sheet_path = sess.work_dir / "phase34_stout_sword_slash_pose_sheet.png"
+    sess.call(
+        "render_preview",
+        {
+            "view": "pose_sheet",
+            "clip_name": "sword_slash",
+            "size": 256,
+            "aa": False,
+            "path": str(pose_sheet_path),
+        },
+    )
+    pose_sheet_png = pose_sheet_path.read_bytes()
+    assert len(pose_sheet_png) > 64 and pose_sheet_png.startswith(PNG_MAGIC), (
+        "invalid Phase 34 sword_slash pose_sheet PNG"
+    )
+
+    if sess.preview_dir is not None:
+        sess.preview_dir.mkdir(parents=True, exist_ok=True)
+        (sess.preview_dir / "34_stout_sword_slash_pose_sheet.png").write_bytes(pose_sheet_png)
+
+    metrics = (
+        f"retarget=22b({matched_bones}) scale={root_height_scale:.3f} clips={total_clips} "
+        f"stout_glb={len(stout_glb_bytes)}B pose_sheet={len(pose_sheet_png)}B"
+    )
+    return metrics, {
+        "matched_bones": matched_bones,
+        "root_height_scale": root_height_scale,
+        "total_clips": total_clips,
+        "hero_glb_bytes": len(hero_glb_bytes),
+        "stout_glb_bytes": len(stout_glb_bytes),
+        "pose_sheet_png_bytes": len(pose_sheet_png),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -4108,6 +4244,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     (
         "phase33_quad_retopo_compose_2dc_hero_and_spring_chain",
         bench_phase33_quad_retopo_compose_2dc_hero_and_spring_chain,
+    ),
+    (
+        "phase34_motion_library_and_cross_proportion_retarget",
+        bench_phase34_motion_library_and_cross_proportion_retarget,
     ),
 ]
 
@@ -4201,7 +4341,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 33-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 34-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",
