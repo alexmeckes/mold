@@ -131,9 +131,9 @@ rounded edge, explicit warped quad, normal splits and dissolve. All use the exis
 CPU planning/validation plus actual GPU recipe construction; no performance or
 scaling claim is made.
 
-See [verification](../artifacts/quad-enclosure/verification.md), the
+See verification (`artifacts/quad-enclosure/verification.md`, archived), the
 [program](../artifacts/quad-enclosure/enclosure-program.json), and
-[recorded report](../artifacts/quad-enclosure/report.json).
+recorded report (`artifacts/quad-enclosure/report.json`, archived).
 
 ## Curved control-cage editing (explicit reprofile)
 

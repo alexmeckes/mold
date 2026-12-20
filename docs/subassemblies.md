@@ -157,7 +157,7 @@ Run its driver into a fresh ignored directory:
 python3 scripts/verify_subassemblies.py --out artifacts/local/my-subassemblies
 ```
 
-The [retained reference acceptance](../artifacts/subassemblies/README.md) records
+The retained reference acceptance (`artifacts/subassemblies/README.md`, archived) records
 focused tests, the three-hatch workflow, exact source/geometry checks and limitations.
 
 Placement-only batches can reuse current-document preparation and regenerate affected

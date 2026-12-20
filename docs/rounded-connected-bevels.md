@@ -52,7 +52,7 @@ below checks retained charts and generated-channel policy with distinct cap
 palettes. Remote geometry and channels remain unchanged. The [straight connected chamfer](connected-bevel.md)
 and [edited opening rim](edited-opening-rims.md) tools retain separate contracts.
 
-The [equipment housing fixture](../artifacts/rounded-connected-bevels/README.md)
+The equipment housing fixture (`artifacts/rounded-connected-bevels/README.md`, archived)
 combines an angled shoulder, a side grip recess, a removable service plate on
 four reusable standoffs and three independently finished openings. Count-checked
 semantic edge bounds select the housing network. Dimensions and bevel width
@@ -74,5 +74,5 @@ supporting source planes. They remain sampled transitions without a universal
 rolling-ball construction. The final housing material selects every cavity-wall
 face; earlier rounding outputs alone do not include newly generated region walls.
 
-See the [verification record](../artifacts/rounded-connected-bevels/verification.md)
+See the verification record (`artifacts/rounded-connected-bevels/verification.md`, archived)
 for the execution evidence and limits of the recorded attempt.

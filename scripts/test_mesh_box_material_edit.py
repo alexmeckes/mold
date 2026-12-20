@@ -11,14 +11,14 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'sdk/python'))
-from mesh_author import _surface_geometry, revise
-from mesh_box_check import _expected
-from mesh_box_material import (_boundary_signature, _represented_box_material,
+from mold._legacy.mesh_author import _surface_geometry, revise
+from mold._legacy.mesh_box_check import _expected
+from mold._legacy.mesh_box_material import (_boundary_signature, _represented_box_material,
                                _require_box_material_change)
-from mesh_dimension_edit import edit_dimension, edit_dimensions
-from mesh_drawing import build_drawing
-from mesh_kernel import Client
-from mesh_program import ProgramDocument
+from mold._legacy.mesh_dimension_edit import edit_dimension, edit_dimensions
+from mold._legacy.mesh_drawing import build_drawing
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_program import ProgramDocument
 
 BINARY = Path(os.environ.get('MESH_TEST_BINARY', ROOT/'target/release/mesh-cli')).resolve()
 
@@ -176,8 +176,8 @@ class BoxMaterialEditTests(unittest.TestCase):
         built = self.build(drawing)
         source = Path(built['paths']['native'])
         before = source.read_bytes()
-        with patch('mesh_dimension_edit.check_export', side_effect=ValueError('original surface audit')), \
-                patch('mesh_dimension_edit._require_box_material_change') as material:
+        with patch('mold._legacy.mesh_dimension_edit.check_export', side_effect=ValueError('original surface audit')), \
+                patch('mold._legacy.mesh_dimension_edit._require_box_material_change') as material:
             with self.assertRaisesRegex(ValueError, 'original surface audit'):
                 edit_dimension(source, name='p', expected=.5, value=.625,
                                out=self.path/'rejected', **self.options)

@@ -70,6 +70,8 @@ pub use assembly::Assembly;
 pub use builder::Model;
 pub use engine::{ColliderMesh, EngineAsset, EngineMesh, PbrMaterial, SubMesh};
 pub use error::{MoldError, Result};
+pub use mold_presets as presets;
+pub use mold_runtime;
 pub use pack::{
     MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
     MOLDPAK_VERSION, MoldPack, MoldPackBuilder, MoldPackHeader, MoldPackIndex, PackAsset, PackBone,
@@ -80,8 +82,9 @@ pub use pack::{
 pub use rig::{EngineBone, EngineMorphTarget, SkinnedEngineAsset};
 pub use runtime::{
     CharacterAnimator, CrossfadeState, PlaybackState, SpringChainConfig, StreamedInstance,
-    StreamingDelta, TerrainSample, WorldCapsule, WorldStreamer, animator_from_moldpack_asset,
-    animator_from_moldpack_file, bake_spring_chain_to_clip, world_streamer_from_moldpack_file,
+    StreamingDelta, TerrainSample, WorldCapsule, WorldStreamer, WorldStreamerConfig,
+    animator_from_moldpack_asset, animator_from_moldpack_file, bake_spring_chain_to_clip,
+    world_streamer_from_moldpack_file,
 };
 pub use scene::{EngineInstance, EngineScene, Scene};
 
@@ -217,19 +220,19 @@ pub mod prelude {
         TiledTerrainOptions, TiledTerrainOutput, TopCoatKind, TwoBoneIkResult, VertexColorMode,
         VertexColorOptions, VertexColorReport, VertexColorStats, VertexId, WallOpening,
         WallOpeningPosition, WallPathParams, WeightTransferMode, WeightTransferOptions,
-        WeightTransferReport, WorldCapsule, WorldStreamer, animator_from_moldpack_asset,
-        animator_from_moldpack_file, attach_rigid_to_bone, attach_rigid_to_bone_by_name,
-        audit_character, bake_assembly_atlas, bake_spring_chain_to_clip, bake_vertex_colors,
-        blend_clips_to_clip, blend_poses, blend_poses_masked, build_catenary_cable,
-        build_character_base, build_character_hair, build_foliage_cards, build_modular_kit,
-        build_sdf_blend_mesh, build_tiled_terrain, carve_heightfield_path,
-        compose_skinned_character, evaluate_clip_pose, evaluate_skinned_mesh_for_preview,
-        extract_garment_shell, extract_root_motion, fit_ragdoll_capsules,
-        frame_from_translation_euler_deg, inspect_moldpack, inspect_moldpack_index,
-        isotropic_remesh, load_moldpack_asset, load_moldpack_scene, mirror_morph_target,
-        mirror_skin_weights, mirror_weld_mesh, pair_symmetric_bone, preset_bones,
-        procedural_morph_target_for_skin, quad_retopo_mesh, read_moldpack, skin_matrices_for_pose,
-        solve_two_bone_ik, synthesize_character_pbr, transfer_skin_weights,
+        WeightTransferReport, WorldCapsule, WorldStreamer, WorldStreamerConfig,
+        animator_from_moldpack_asset, animator_from_moldpack_file, attach_rigid_to_bone,
+        attach_rigid_to_bone_by_name, audit_character, bake_assembly_atlas,
+        bake_spring_chain_to_clip, bake_vertex_colors, blend_clips_to_clip, blend_poses,
+        blend_poses_masked, build_catenary_cable, build_character_base, build_character_hair,
+        build_foliage_cards, build_modular_kit, build_sdf_blend_mesh, build_tiled_terrain,
+        carve_heightfield_path, compose_skinned_character, evaluate_clip_pose,
+        evaluate_skinned_mesh_for_preview, extract_garment_shell, extract_root_motion,
+        fit_ragdoll_capsules, frame_from_translation_euler_deg, inspect_moldpack,
+        inspect_moldpack_index, isotropic_remesh, load_moldpack_asset, load_moldpack_scene,
+        mirror_morph_target, mirror_skin_weights, mirror_weld_mesh, pair_symmetric_bone,
+        preset_bones, procedural_morph_target_for_skin, quad_retopo_mesh, read_moldpack,
+        skin_matrices_for_pose, solve_two_bone_ik, synthesize_character_pbr, transfer_skin_weights,
         world_streamer_from_moldpack_file,
     };
 }

@@ -13,9 +13,10 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'sdk/python'), str(ROOT / 'scripts')]
-from mesh_handoff import check_handoff
-from mesh_export_checks import check_export
-import mesh_handoff
+from mold._legacy import install_legacy_aliases; install_legacy_aliases()
+from mold._legacy.mesh_handoff import check_handoff
+from mold._legacy.mesh_export_checks import check_export
+from mold._legacy import mesh_handoff
 import check_handoff as runner
 import seal_delivery
 

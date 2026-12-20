@@ -13,8 +13,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'sdk/python'))
 from mesh import check_delivery_receipt
-from mesh_obj_check import check_obj
-from mesh_receipt import MAX_RECEIPT_BYTES
+from mold._legacy.mesh_obj_check import check_obj
+from mold._legacy.mesh_receipt import MAX_RECEIPT_BYTES
 
 
 class ReceiptTests(unittest.TestCase):
@@ -70,7 +70,7 @@ class ReceiptTests(unittest.TestCase):
                                               (True, True, False), (True, True, True)):
             path, _ = self.make(revised=revised, source_edit=source_edit, checks=checks)
             before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.directory.iterdir()}
-            with patch('mesh_kernel.Client', side_effect=AssertionError('engine forbidden')):
+            with patch('mold._legacy.mesh_kernel.Client', side_effect=AssertionError('engine forbidden')):
                 result = check_delivery_receipt(path)
             self.assertTrue(result['ok'])
             self.assertFalse(result['receipt_authenticated'])
@@ -153,7 +153,7 @@ class ReceiptTests(unittest.TestCase):
         for prefix in ('../old-location/', 'C:\\old-location\\'):
             report['paths'] = {key: prefix+name for key,name in names.items()}
             path.write_text(json.dumps(report))
-            with patch('mesh_receipt.os.O_NOFOLLOW', 0, create=True):
+            with patch('mold._legacy.mesh_receipt.os.O_NOFOLLOW', 0, create=True):
                 self.assertTrue(check_delivery_receipt(path)['ok'])
 
     def test_json_limits_duplicate_nonfinite_and_receipt_symlink(self):

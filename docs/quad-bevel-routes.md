@@ -143,5 +143,5 @@ preview/replay, late rejection rollback, undo/redo and native continuation.
 It compares all saved stage meshes and paired GLBs. Raw protocol/native histories
 remain under ignored `artifacts/local/`; retain only selected evidence for review.
 
-See the [retained verification report](../artifacts/quad-bevel-routes/verification.md)
+See the retained verification report (`artifacts/quad-bevel-routes/verification.md`, archived)
 for measured topology, executor parity, export validation and visual limitations.

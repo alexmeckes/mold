@@ -128,7 +128,7 @@ mesh and attribute equality. A completed report establishes only this small
 fixture's scope; larger concave assemblies and general Boolean support remain
 outside this contract.
 
-The [retained run](../artifacts/precise-solid-union/README.md) passes both states
+The retained run (`artifacts/precise-solid-union/README.md`, archived) passes both states
 on explicit CPU reference and Apple M5 Pro / Metal with exact mesh/attribute and
 GLB equality. Both are closed connected solids; the largest independent volume
 error is `2.6645352591003757e-15`. Six focused geometry/document/CLI tests pass,

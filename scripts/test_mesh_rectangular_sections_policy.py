@@ -7,9 +7,9 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'sdk/python'))
-from mesh_dimension_policy import dimension_policy_from_spec, retained_dimension_policy
-from mesh_panel_check import check_panels
-from mesh_solid_policy import _signed_volume
+from mold._legacy.mesh_dimension_policy import dimension_policy_from_spec, retained_dimension_policy
+from mold._legacy.mesh_panel_check import check_panels
+from mold._legacy.mesh_solid_policy import _signed_volume
 
 
 def example():
@@ -29,7 +29,7 @@ class RectangularSectionsPolicyTests(unittest.TestCase):
             checks, cage = result['checks'], result['export_checks']['panels']
             self.assertEqual((checks['components'], checks['boundary_loop_count'],
                               checks['euler_characteristic']), (1, 0, 2))
-            from mesh_measure import _specification
+            from mold._legacy.mesh_measure import _specification
             _specification(checks)
             self.assertGreater(checks['volume']['min'], 0)
             self.assertEqual((len(cage['vertices']), len(cage['faces'])), (12, 10))

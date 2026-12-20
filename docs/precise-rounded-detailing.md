@@ -123,7 +123,7 @@ reproduce the tested checkout; it contains no binary copy. Exact CPU/actual-GPU 
 is a separate gate from independent geometry; an unexecuted driver establishes
 no acceptance or performance claim.
 
-The [retained paired acceptance](../artifacts/precise-rounded-detailing/README.md)
+The retained paired acceptance (`artifacts/precise-rounded-detailing/README.md`, archived)
 passes all four cases and 24 stages on explicit CPU reference and actual Apple M5
 Pro / Metal, with exact mesh/field/role/source/GLB/request agreement and verified
 source, executable and original fixture hashes. Worst canonical volume error is

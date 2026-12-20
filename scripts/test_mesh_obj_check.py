@@ -12,8 +12,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "sdk" / "python"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts" / "oracles"))
 from python_export_checks import mesh_obj_check as oracle
-import mesh_obj_check
-from mesh_obj_check import ObjCheckError, check_obj, read_obj
+from mold._legacy import mesh_obj_check
+from mold._legacy.mesh_obj_check import ObjCheckError, check_obj, read_obj
 
 
 BOX_POINTS = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0),

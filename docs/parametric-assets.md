@@ -132,7 +132,7 @@ all-assets correctness claim follows from this bounded example.
 
 ## Recorded building result
 
-The [retained report and before/after gallery](../artifacts/parametric-assets/README.md)
+The retained report and before/after gallery (`artifacts/parametric-assets/README.md`, archived)
 record one explicit CPU reference workflow. Its baseline matches the retained
 local-parts baseline exactly. The combined edit changes five source meshes and
 three instance frames, while eight source documents preserve IDs, revisions and

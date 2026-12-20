@@ -163,8 +163,8 @@ production closed roof shell.
 
 ## Recorded acceptance
 
-The [retained verification](../artifacts/rail-guided-surfaces/README.md) and
-[paired workflow summary](../artifacts/rail-guided-surfaces/workflow/summary.json)
+The retained verification (`artifacts/rail-guided-surfaces/README.md`, archived) and
+paired workflow summary (`artifacts/rail-guided-surfaces/workflow/summary.json`, archived)
 record passing baseline and changed controls on explicit CPU reference and actual
 Apple M5 Pro / Metal. Meshes, IDs, assemblies and GLB bytes agree exactly across
 executors. Maximum vertex error is 3.662109378410605e-6 under the frozen 2e-5

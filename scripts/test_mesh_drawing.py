@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'sdk/python'))
-from mesh_drawing import compile_drawing, build_drawing
+from mold._legacy.mesh_drawing import compile_drawing, build_drawing
 
 
 def examples():
@@ -75,7 +75,7 @@ class DrawingTests(unittest.TestCase):
 
     def test_wrapper_preserves_drawing(self):
         spec,bounds,_ = examples()[0]
-        with patch('mesh_drawing.build',return_value={'ok':True}) as build:
+        with patch('mold._legacy.mesh_drawing.build',return_value={'ok':True}) as build:
             self.assertTrue(build_drawing(spec,parameter_bounds=bounds,binary='mesh-cli')['ok'])
         self.assertEqual(build.call_args.kwargs['dimension_policy'],spec)
         self.assertTrue(build.call_args.kwargs['verify'])

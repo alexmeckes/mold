@@ -10,11 +10,11 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'sdk/python'))
 from mesh import build_drawing, check_delivery_receipt
-import mesh_box_face_edit as edits
-from mesh_dimension_policy import read_saved_dimension_target
-from mesh_kernel import Client
-from mesh_material_intervals import check_material_intervals
-from mesh_source_edit import ProgramSourceDocument
+from mold._legacy import mesh_box_face_edit as edits
+from mold._legacy.mesh_dimension_policy import read_saved_dimension_target
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_material_intervals import check_material_intervals
+from mold._legacy.mesh_source_edit import ProgramSourceDocument
 
 BINARY = Path(os.environ.get('MESH_TEST_BINARY', ROOT/'target/release/mesh-cli')).resolve()
 
@@ -118,7 +118,7 @@ class BoxFacesEditTests(unittest.TestCase):
                 return check(before, after)
             kwargs['_check_revised'] = checked
             return real_patch(*args, **kwargs)
-        with patch('mesh_box_face_edit.patch_source', side_effect=tamper):
+        with patch('mold._legacy.mesh_box_face_edit.patch_source', side_effect=tamper):
             with self.assertRaisesRegex(ValueError, 'attributes'):
                 self.edit(source, [change('cutters', 'x', 'max', 2, 2.5)], name='rejected')
         self.assertFalse((self.path/'rejected').exists())
@@ -130,7 +130,7 @@ class BoxFacesEditTests(unittest.TestCase):
         def race(*args, **kwargs):
             source.write_bytes(source.read_bytes()+b'\n')
             return real_patch(*args, **kwargs)
-        with patch('mesh_box_face_edit.patch_source', side_effect=race):
+        with patch('mold._legacy.mesh_box_face_edit.patch_source', side_effect=race):
             with self.assertRaisesRegex(ValueError, 'Source changed'):
                 self.edit(source, [change('cutters', 'x', 'max', 2, 2.5)], name='rejected')
         self.assertFalse((self.path/'rejected').exists())

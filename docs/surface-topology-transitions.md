@@ -149,6 +149,6 @@ to 5.221310° against the independent analytic target. Convex-turn and tapered-e
 height errors also regress. These measurements establish the bounded editable
 primitives and an interior improvement, not a general junction-quality win.
 
-See the [verification report](../artifacts/surface-topology-transitions/verification.md)
+See the verification report (`artifacts/surface-topology-transitions/verification.md`, archived)
 for all twelve backend pairs, native recovery, export validation and fixed-grid
 quality results, including regressions.

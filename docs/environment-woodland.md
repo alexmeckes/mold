@@ -48,5 +48,5 @@ or each other in assembly; this is not a global collision-free vegetation system
 No smooth botanical growth, wind animation or packed foliage texture atlas is
 implied. Optimization remains paused. Both cases pass on explicit CPU reference and
 Apple M5 Pro / Metal with exact meshes, IDs, assemblies and paired GLBs; see
-[retained verification](../artifacts/vegetation-modeling/verification.md) for
+retained verification (`artifacts/vegetation-modeling/verification.md`, archived) for
 checks, visual review and the two corrected verifier assumptions.

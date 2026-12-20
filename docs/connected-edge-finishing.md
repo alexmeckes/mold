@@ -24,7 +24,7 @@ charts follow the operation's documented interpolation policy; generated patches
 have explicit chart/color policies. Remote geometry and attributes are preserved.
 Existing bevel and opening-rim operations retain their separate contracts.
 
-The [armored hatch fixture](../artifacts/connected-edge-finishing/README.md) combines
+The armored hatch fixture (`artifacts/connected-edge-finishing/README.md`, archived) combines
 a concave frame network, a closing rail with a partial chamfer chain, a removable
 vented cover and repeated fasteners. Its two vents are subdivided before different
 front/back rims are applied. Acceptance checks parameter replay, failed edits,
@@ -35,6 +35,6 @@ Assembly places separate components together. This does not Boolean-union them,
 provide a seal, or guarantee collision-free cover removal. Legacy extrusion and
 loop cuts run before optional attribute authoring; their contracts are unchanged.
 
-The [verification record](../artifacts/connected-edge-finishing/verification.md)
+The verification record (`artifacts/connected-edge-finishing/verification.md`, archived)
 includes measured geometry errors, actual export/import evidence and reviewed
 limitations.

@@ -80,7 +80,7 @@ Python retains Rust acceptance and compares the returned reports with separate
 Rust inspections after native save/load. A successful script exit means reports
 were produced; read `accepted` for the acceptance outcome.
 
-The [recorded workflow](../artifacts/quality-lod-pipeline/README.md) includes
+The recorded workflow (`artifacts/quality-lod-pipeline/README.md`, archived) includes
 exact policies, source and binary hashes, results, and verification scope.
 
 For the focused flip-first comparison, run
@@ -91,5 +91,5 @@ at its two-triangle floor, while opt-in flips permit acceptance and GLB export.
 The driver requires exact independent Rust quality/attribute reports, native
 candidate roundtrip, unchanged source identity/revision/mesh, and an independent
 saved-GLB check. It writes only to a fresh `artifacts/local/` directory.
-See the [recorded comparison](../artifacts/flip-quality-pipeline/README.md) for
+See the recorded comparison (`artifacts/flip-quality-pipeline/README.md`, archived) for
 the unchanged policy, exact reports and validation scope.

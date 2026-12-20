@@ -93,7 +93,7 @@ these sections in an editable asset. The
 execution, native continuation and geometry checks in a fresh local directory.
 Its measurements describe finite represented geometry and do not establish a
 performance or analytic continuity guarantee.
-See the [recorded verification](../artifacts/curved-profile-sections/verification.md)
+See the recorded verification (`artifacts/curved-profile-sections/verification.md`, archived)
 for CPU/Metal parity, recovery, fixed-view captures and the measured shape tradeoffs.
 
 The receiver forms the legacy channeled sheet into a centered `0.0625` shell first,

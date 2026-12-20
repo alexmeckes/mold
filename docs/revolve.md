@@ -100,7 +100,7 @@ certificate; GPU readback still undergoes the normal publication validation.
 
 ## Acceptance workflow
 
-The [bushing program](../artifacts/flanged-bushing/bushing-program.json) starts with
+The bushing program (`artifacts/flanged-bushing/bushing-program.json`, archived) starts with
 a six-corner cross-section in XY and revolves it around Y. It creates an open bore,
 a larger flange and a smaller body with a shoulder. The workflow edits radii and
 height, rejects axis crossing atomically, recovers, saves/reopens and edits again,
@@ -130,8 +130,8 @@ cargo test --release --workspace
 ```
 
 The driver records one attempt and refuses to overwrite an existing report.
-See [verification](../artifacts/flanged-bushing/verification.md) and
-[report](../artifacts/flanged-bushing/report.json) for results.
+See verification (`artifacts/flanged-bushing/verification.md`, archived) and
+report (`artifacts/flanged-bushing/report.json`, archived) for results.
 
 The later [sweep](sweep-and-constructors.md) and [solid modeling](solid-modeling.md)
 slices implement open sweeps, matched lofts and bounded convex-input Booleans. Smooth

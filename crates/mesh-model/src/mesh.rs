@@ -275,6 +275,12 @@ pub enum ModelError {
     Unsupported(String),
 }
 
+impl From<mold_runtime::RuntimeError> for ModelError {
+    fn from(err: mold_runtime::RuntimeError) -> Self {
+        Self::Invalid(err.to_string())
+    }
+}
+
 pub(crate) fn invalid(s: impl Into<String>) -> ModelError {
     ModelError::Invalid(s.into())
 }

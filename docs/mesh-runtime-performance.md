@@ -61,9 +61,9 @@ rerun drivers into their evidence directories.
 
 ## Recorded measurements
 
-The [accepted report](../benchmarks/mesh-runtime-performance-2026-11-01.json) retains
+The accepted report (`benchmarks/mesh-runtime-performance-2026-11-01.json`, archived) retains
 every raw sample, request/result hash, binary hash and check outcome. The
-[compressed evidence](../benchmarks/mesh-runtime-performance-2026-11-01-evidence.tar.gz)
+compressed evidence (`benchmarks/mesh-runtime-performance-2026-11-01-evidence.tar.gz`, archived)
 contains the before/after source files, fixtures, exported/native files, test logs,
 profiling sample and benchmark drivers. No executables are retained in the archive.
 

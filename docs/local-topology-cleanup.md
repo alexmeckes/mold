@@ -134,12 +134,12 @@ open faceted forearm patch; it does not establish solid thickness or rendered
 appearance. Topology planning and publication validation remain on CPU.
 Optimization is paused.
 
-The [retained report](../artifacts/local-topology-cleanup/summary.json) records
+The retained report (`artifacts/local-topology-cleanup/summary.json`, archived) records
 33 passing focused CPU tests plus the eight-stage workflow on CPU reference and
 Apple M5 Pro / Metal. Every stage mesh matches exactly and both native checkpoints
 reopen exactly. The final patch has 33 vertices, 34 logical faces and 56 represented
 triangles. Sampled rotation deviation is about 0.007735 against the authored
 0.03125 bound; this measurement is separate from the operation's conservative
-height-bound audit. The [compressed evidence](../artifacts/local-topology-cleanup/evidence.tar.gz)
+height-bound audit. The compressed evidence (`artifacts/local-topology-cleanup/evidence.tar.gz`, archived)
 contains logs, transcripts, meshes, checkpoints, viewers, source and binary hashes.
 Full workspace/GPU suites and private native capability unit tests were not run.

@@ -413,9 +413,9 @@ fn edge_path_owned_remaps_keep_asymmetric_section_indices_for_both_adapters() {
                                 center[1] + up_sign * tangent[0] * section[0],
                                 center[2] + up_sign * section[1],
                             ];
-                            for k in 0..3 {
+                            for (k, &expected_k) in expected.iter().enumerate() {
                                 assert!(
-                                    (f64::from(mesh.vertices[id][k]) - expected[k]).abs() < 5e-7
+                                    (f64::from(mesh.vertices[id][k]) - expected_k).abs() < 5e-7
                                 );
                             }
                         }

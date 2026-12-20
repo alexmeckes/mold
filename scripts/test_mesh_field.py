@@ -9,9 +9,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
-from mesh_field import surface_program
-from mesh_kernel import Client
-from mesh_program import Parameter, ProgramDocument
+from mold._legacy.mesh_field import surface_program
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_program import Parameter, ProgramDocument
 
 
 class FieldTests(unittest.TestCase):
@@ -36,7 +36,7 @@ class FieldTests(unittest.TestCase):
             (root / "first" / "notes.txt").write_text("keep")
             env = dict(os.environ, PYTHONPATH=str(ROOT / "sdk/python"))
             def cli(mode, out, *args):
-                raw = subprocess.check_output([sys.executable, "-m", "mesh_field", mode,
+                raw = subprocess.check_output([sys.executable, "-m", "mold._legacy.mesh_field", mode,
                     "--binary", binary, "--reference", "--out", root / out, *args], env=env)
                 return json.loads(raw)
             initial = cli("build", "first", "--xyz", "u", "v", "rise*(u+v)", "--segments",

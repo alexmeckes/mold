@@ -130,13 +130,13 @@ The [spring workflow](../scripts/review_helix_spring.py) sweeps a 12-sided
 circular wire of diameter 0.10, caps both ends and edits the pitch. Build the
 release CLI and run `python3 scripts/review_helix_spring.py` to reproduce it.
 
-Compare the [0.30-pitch spring](../artifacts/helix-spring/compressed.html)
-with the [0.45-pitch spring](../artifacts/helix-spring/extended.html).
+Compare the 0.30-pitch spring (`artifacts/helix-spring/compressed.html`, archived)
+with the 0.45-pitch spring (`artifacts/helix-spring/extended.html`, archived).
 The upper centerline endpoint rose from 1.20 to 1.80. The XY coordinates
-of all 49 stations stayed fixed. The [verification report](../artifacts/helix-spring/comparison.json)
+of all 49 stations stayed fixed. The verification report (`artifacts/helix-spring/comparison.json`, archived)
 includes the wire radius error at each setting and the executor comparison.
-Use the [editable program](../artifacts/helix-spring/program.json) to change the
-pitch again, or import the [extended spring GLB](../artifacts/helix-spring/spring.glb).
+Use the editable program (`artifacts/helix-spring/program.json`, archived) to change the
+pitch again, or import the extended spring GLB (`artifacts/helix-spring/spring.glb`, archived).
 
 For a hollow hose with two socket ferrules, the [editable pitch
 example](examples/helical-hose/dense-fixed-turns.json) retains 133 helical
@@ -149,7 +149,7 @@ To change the **turn count**, the [fractional-turn hose
 example](examples/helical-hose/fractional-turns.json) drives the positions of
 two sampled walls with one parameter and closes their ends with quad bridges.
 Its cap planes were checked at 1.375, 1.5 and 1.4375 turns with fixed radius
-and pitch. [Physical checks and native recovery](../benchmarks/agent-modeling/spring-discovery-development/helical-hose-transfer.json)
+and pitch. Physical checks and native recovery (`benchmarks/agent-modeling/spring-discovery-development/helical-hose-transfer.json`, archived)
 
 ### Circular arc paths
 
@@ -184,13 +184,13 @@ on the sweep step when the hole is named `bore`. The
 [coolant elbow workflow](../scripts/review_coolant_elbow.py) checks the
 inlet geometry, wall diameters and a clear path through the triangulated bore.
 
-Compare the [90° elbow](../artifacts/coolant-elbow-arc/elbow-90.html) and
-[135° elbow](../artifacts/coolant-elbow-arc/elbow-135.html). Both have a 0.50
+Compare the 90° elbow (`artifacts/coolant-elbow-arc/elbow-90.html`, archived) and
+135° elbow (`artifacts/coolant-elbow-arc/elbow-135.html`, archived). Both have a 0.50
 bend radius, 0.20 outer diameter and 0.14 bore. The original 13 centerline
 stations and all 32 inlet vertices matched exactly after the edit. The
-[verification report](../artifacts/coolant-elbow-arc/comparison.json) records
-both executors. Use the [editable program](../artifacts/coolant-elbow-arc/program.json)
-to change the angle, or import the [135° GLB](../artifacts/coolant-elbow-arc/elbow.glb).
+verification report (`artifacts/coolant-elbow-arc/comparison.json`, archived) records
+both executors. Use the editable program (`artifacts/coolant-elbow-arc/program.json`, archived)
+to change the angle, or import the 135° GLB (`artifacts/coolant-elbow-arc/elbow.glb`, archived).
 
 ### Curvature transitions for tracks and guide rails
 
@@ -224,7 +224,7 @@ The [editable guideway program](examples/clothoid-guideway/program.json) couples
 this path to a rectangular rail section. On all three tested track shapes, its
 49 source stations agreed with an independent arc-length integration within
 4.83 × 10⁻¹³ m. The default sweep's worst corner missed its ideal position
-by approximately 0.50 mm. [Path and section measurements](../benchmarks/agent-modeling/guideway-development/curve-and-default-sweep.json)
+by approximately 0.50 mm. Path and section measurements (`benchmarks/agent-modeling/guideway-development/curve-and-default-sweep.json`, archived)
 
 For modular track whose cross-sections must stay square to the ideal curve,
 set `station_frames` on the sweep that consumes the clothoid:
@@ -242,7 +242,7 @@ Choose one frame source per sweep. Explicit endpoint directions and
 
 In the [three-pose track example](examples/clothoid-guideway/analytic-program.json),
 the largest physical corner error was 0.067 μm with analytic station frames.
-[Measurements across all 49 rings](../benchmarks/agent-modeling/guideway-development/analytic-section-frames.json)
+Measurements across all 49 rings (`benchmarks/agent-modeling/guideway-development/analytic-section-frames.json`, archived)
 
 For a circular bend, use `station_frames:"analytic_arc"` on the sweep and
 refer directly to a `define_arc` in the same scope:
@@ -344,7 +344,7 @@ too many stations, the error reports the count. A different subsequence might
 still meet both limits. Inspect either path by name with `inspect_document_path`.
 
 The cable workflow used 35 of 257 source stations in both poses. Its maximum
-represented centerline deviation was 0.489 mm. [Measured two-pose workflow](../benchmarks/agent-modeling/hanging-cable-development/dense-design-path.json)
+represented centerline deviation was 0.489 mm. Measured two-pose workflow (`benchmarks/agent-modeling/hanging-cable-development/dense-design-path.json`, archived)
 
 ## Consume paths
 
@@ -395,7 +395,7 @@ undo/redo and current-state checkpoint rules apply.
 
 ## Verified service corridor
 
-The [retained workflow](../artifacts/path-shaping/README.md) passes baseline and
+The retained workflow (`artifacts/path-shaping/README.md`, archived) passes baseline and
 changed variants on explicit CPU reference and actual Apple M5 Pro / Metal with
 exact meshes, IDs, assemblies and GLB bytes. The
 [program fixture](examples/path-shaping/program.json) composes exact endpoint

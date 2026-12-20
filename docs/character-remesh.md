@@ -163,18 +163,18 @@ CARGO_PROFILE_RELEASE_LTO=off cargo test --release -p mesh-model --test characte
 See [agent recovery and transactions](agent-guide.md) and
 [contributing checks](../CONTRIBUTING.md).
 
-The [retained remesh acceptance report](../artifacts/organic-character-tools/remesh-final/report.json)
+The retained remesh acceptance report (`artifacts/organic-character-tools/remesh-final/report.json`, archived)
 records a frozen CLI run of curved split, collapse and redistribution fixtures on
 both explicit CPU reference and actual Apple M5 Pro / Metal recipe execution.
 Twelve mesh/prediction snapshots match across executors, including native reopen
 and semantic continuation, and the three GLB pairs are byte-identical. Independent
 projected-area, protected-edge, pinned-position and field checks pass. All three
 fixtures truthfully remain unconverged under their fixed boundaries or edit cap.
-The [six GLB validation reports](../artifacts/organic-character-tools/remesh-final/glb-validation-summary.json)
+The six GLB validation reports (`artifacts/organic-character-tools/remesh-final/glb-validation-summary.json`, archived)
 have zero errors and zero warnings; each has three informational unused UV/tangent
 notices. These are bounded correctness checks, with no performance claim.
 
-The [supplemental multipass report](../artifacts/organic-character-tools/remesh-multipass-final/report.json)
+The supplemental multipass report (`artifacts/organic-character-tools/remesh-multipass-final/report.json`, archived)
 exercises three passes, 24 successful splits and 34 moved vertices on one curved
 40-triangle patch, producing 88 triangles. The exact CPU/Metal meshes, prediction
 and complete final ancestry maps match; all 40 source-face ancestries survive, with

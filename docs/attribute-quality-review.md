@@ -2,7 +2,7 @@
 
 The [review driver](../scripts/review_attribute_quality.py) reuses the frozen
 curved pod and chamfered housing from
-[the retained two-asset archive](../benchmarks/mesh-deep-lod-assets-2026-10-31-evidence.tar.gz).
+the retained two-asset archive (`benchmarks/mesh-deep-lod-assets-2026-10-31-evidence.tar.gz`, archived).
 It reads exactly `measured/{curved_pod,hard_surface_housing}/source.json` and
 `lod-75.json`, plus their existing policy and sampled-quality reports. The
 representative candidates have 180 and 324 represented triangles, respectively.

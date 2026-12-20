@@ -9,11 +9,11 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
-from mesh_author import build, revise
-from mesh_delivery import _hash
-from mesh_indexed import Parameter, Program, ring_solid
-from mesh_kernel import Client
-from mesh_output import program_digest, verify_reopen, publish_pair
+from mold._legacy.mesh_author import build, revise
+from mold._legacy.mesh_delivery import _hash
+from mold._legacy.mesh_indexed import Parameter, Program, ring_solid
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_output import program_digest, verify_reopen, publish_pair
 
 
 class PublicationTests(unittest.TestCase):
@@ -77,7 +77,7 @@ class NativeReceiptTests(unittest.TestCase):
             self.assertEqual(json.loads(Path(first['paths']['receipt']).read_text()), first)
             source = Path(first['paths']['native'])
             digest = _hash(source)
-            with patch('mesh_output.os.replace', wraps=os.replace) as promote:
+            with patch('mold._legacy.mesh_output.os.replace', wraps=os.replace) as promote:
                 second = revise(source, {'height': 1.5}, binary=binary, reference=True,
                                 verify=True, receipt=True, out=root/'second')
             promote.assert_called_once()
@@ -102,7 +102,7 @@ class NativeReceiptTests(unittest.TestCase):
                 result = verify_reopen(client, native, obj)
                 self.assertFalse(result['submitted_export_from_second_fresh_process'])
                 self.assertEqual(before_stat, obj.stat())
-            with patch('mesh_author.verify_reopen', side_effect=ValueError('verification failed')):
+            with patch('mold._legacy.mesh_author.verify_reopen', side_effect=ValueError('verification failed')):
                 with self.assertRaisesRegex(ValueError, 'verification failed'):
                     revise(source, {'height': 1.5}, binary=binary, reference=True,
                            verify=True, out=root/'failed')

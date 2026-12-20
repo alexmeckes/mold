@@ -38,7 +38,7 @@ blink and smile poses with 3,920-quad subdivision, exports and native continuati
 Independent checks cover outside fields, oriented faces, profile/harmonic targets,
 finite bending, topology and actual retained subdivision stencils.
 
-[Recorded verification](../artifacts/quad-shape-control/verification.md) reports
+Recorded verification (`artifacts/quad-shape-control/verification.md`, archived) reports
 30 exact CPU/Metal mesh pairs, 12 byte-identical GLB pairs and all 24 exports valid
 without errors/warnings. The finite cheek bending metric falls about 30% with the
 same pose controls. The full workspace passes 1,370 Rust tests, with no failures

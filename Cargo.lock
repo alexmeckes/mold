@@ -508,6 +508,8 @@ version = "0.1.0"
 dependencies = [
  "mesh-core",
  "mikktspace",
+ "mold-presets",
+ "mold-runtime",
  "num-bigint",
  "num-rational",
  "num-traits",
@@ -516,17 +518,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
-]
-
-[[package]]
-name = "mesh-prototype"
-version = "0.1.0"
-dependencies = [
- "mesh-core",
- "mesh-gpu",
- "mesh-reference",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -572,8 +563,27 @@ dependencies = [
  "mesh-core",
  "mesh-document",
  "mesh-model",
+ "mold-presets",
+ "mold-runtime",
  "serde",
  "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "mold-presets"
+version = "0.1.0"
+dependencies = [
+ "schemars",
+ "serde",
+]
+
+[[package]]
+name = "mold-runtime"
+version = "0.1.0"
+dependencies = [
+ "schemars",
+ "serde",
  "thiserror",
 ]
 

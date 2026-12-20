@@ -62,7 +62,7 @@ The copy must retain its physical triangulation and pass orientation checks.
 The engine checks both the intended and published meshes for contact under the
 ordinary two-million candidate-pair bound. Independent fixtures place a protected triangle so that rounding hides one
 crossing and introduces another. Both crossings roll back the edit. A successful
-copy can then be thickened with `variable_shell`. [Intended crossing](../benchmarks/overnight-modeling-2026-12-05/copy-face-region/intended-contact.json) · [Published crossing](../benchmarks/overnight-modeling-2026-12-05/copy-face-region/published-contact.json)
+copy can then be thickened with `variable_shell`. Intended crossing (`benchmarks/overnight-modeling-2026-12-05/copy-face-region/intended-contact.json`, archived) · Published crossing (`benchmarks/overnight-modeling-2026-12-05/copy-face-region/published-contact.json`, archived)
 
 ## Fields and names
 

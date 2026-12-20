@@ -124,11 +124,11 @@ source edge. Refining the boundary before the 0.125 inset violates that guard on
 this fixture. The workflow insets first, then refines the original boundary,
 keeping its source coordinates, cut outline, inset width and extrusion unchanged.
 
-The [retained report](../artifacts/surface-triangle-cutting/summary.json) records
+The retained report (`artifacts/surface-triangle-cutting/summary.json`, archived) records
 38 passing focused CPU tests and one paired workflow on CPU reference and Apple
 M5 Pro / Metal. All seven stage meshes match exactly and both native checkpoints
 reopen exactly. The final open patch has 47 vertices, 55 logical faces and 81
-represented triangles. The [compressed evidence](../artifacts/surface-triangle-cutting/evidence.tar.gz)
+represented triangles. The compressed evidence (`artifacts/surface-triangle-cutting/evidence.tar.gz`, archived)
 includes both ordering attempts, transcripts, meshes, checkpoints, viewers, logs
 and source/binary hashes. Full workspace/GPU suites and private native capability
 unit tests were not run.

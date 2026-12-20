@@ -6,10 +6,10 @@ import tempfile
 import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
-from mesh_cells import cell_solid
-from mesh_program import Parameter, Program
-from mesh_author import build, revise
-from mesh_kernel import KernelError
+from mold._legacy.mesh_cells import cell_solid
+from mold._legacy.mesh_program import Parameter, Program
+from mold._legacy.mesh_author import build, revise
+from mold._legacy.mesh_kernel import KernelError
 
 
 class CellsTests(unittest.TestCase):
@@ -83,8 +83,8 @@ class CellsTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('MESH_TEST_BINARY'), 'Set MESH_TEST_BINARY for native tests')
     def test_native_moving_plate_after_fresh_reopen(self):
-        from mesh_kernel import Client
-        from mesh_program import ProgramDocument
+        from mold._legacy.mesh_kernel import Client
+        from mold._legacy.mesh_program import ProgramDocument
         position = Parameter('plate_bottom', .6, .2, 1.4)
         program = Program().add('plate',cell_solid([0,1],[0,2],
                                   [position,position.ref(offset=.06)],[(0,0,0)]))

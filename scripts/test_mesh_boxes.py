@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
-from mesh_boxes import box_solid
-from mesh_program import Parameter, Program
-from mesh_author import build, revise
+from mold._legacy.mesh_boxes import box_solid
+from mold._legacy.mesh_program import Parameter, Program
+from mold._legacy.mesh_author import build, revise
 
 
 def box(lo, hi):
@@ -91,7 +91,7 @@ class BoxesTests(unittest.TestCase):
                  [box([0]*3,[20]*3)]*100 +
                  [box([2*i+1]*3,[2*i+2]*3) for i in range(6)])
         for boxes in cases:
-            with self.subTest(count=len(boxes)), patch('mesh_boxes.cell_solid') as emit:
+            with self.subTest(count=len(boxes)), patch('mold._legacy.mesh_boxes.cell_solid') as emit:
                 with self.assertRaises(ValueError):
                     box_solid(boxes)
                 emit.assert_not_called()

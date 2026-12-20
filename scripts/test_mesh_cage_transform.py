@@ -11,8 +11,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
 import mesh
-from mesh_cage_edit import transform_indexed_region
-from mesh_kernel import Client, KernelError
+from mold._legacy.mesh_cage_edit import transform_indexed_region
+from mold._legacy.mesh_kernel import Client, KernelError
 
 IDENTITY = [[1,0,0,0],[0,1,0,0],[0,0,1,0]]
 
@@ -28,7 +28,7 @@ def drawing():
 
 class TransformEvidenceTests(unittest.TestCase):
     def test_sparse_exception_requires_one_normalized_transform_domain(self):
-        from mesh_source_edit import patch_source
+        from mold._legacy.mesh_source_edit import patch_source
         domain = dict(step='body', group='all', where=None, count=4,
                       matrix=[[float(value) for value in row] for row in IDENTITY],
                       original_local_indices=[0,1,2,3],
@@ -52,7 +52,7 @@ class TransformEvidenceTests(unittest.TestCase):
         multiple = deepcopy(evidence)
         multiple['target_domains'].append(deepcopy(domain))
         cases.append(multiple)
-        with patch('mesh_source_edit.Client') as client:
+        with patch('mold._legacy.mesh_source_edit.Client') as client:
             for invalid in cases:
                 with self.subTest(evidence=invalid), self.assertRaisesRegex(
                         ValueError, 'Invalid indexed .*selection evidence'):
@@ -202,7 +202,7 @@ class CageTransformTests(unittest.TestCase):
     def test_late_verification_failure_is_atomic(self):
         source = self.source()
         frozen = source.read_bytes()
-        with patch('mesh_export_checks.check_export', side_effect=ValueError('injected export policy failure')):
+        with patch('mold._legacy.mesh_export_checks.check_export', side_effect=ValueError('injected export policy failure')):
             with self.assertRaisesRegex(ValueError, 'injected export policy'):
                 self.transform(source)
         self.assertEqual(source.read_bytes(), frozen)
@@ -228,12 +228,12 @@ class CageTransformTests(unittest.TestCase):
 
     def test_source_hash_guard_rejects_race(self):
         source = self.source()
-        import mesh_cage_edit
+        from mold._legacy import mesh_cage_edit
         real_patch = mesh_cage_edit.patch_source
         def racing_patch(*args, **kwargs):
             source.write_bytes(source.read_bytes()+b'\n')
             return real_patch(*args, **kwargs)
-        with patch('mesh_cage_edit.patch_source', side_effect=racing_patch):
+        with patch('mold._legacy.mesh_cage_edit.patch_source', side_effect=racing_patch):
             with self.assertRaisesRegex(ValueError, 'Source changed'):
                 self.transform(source)
         self.assertFalse((self.directory/'edited').exists())

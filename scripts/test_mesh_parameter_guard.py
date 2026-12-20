@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
-from mesh_author import build, revise
-from mesh_parameter_guard import check_parameter_expectations, parameter_value, parse_parameter_value
-from mesh_solid_cli import _updates
+from mold._legacy.mesh_author import build, revise
+from mold._legacy.mesh_parameter_guard import check_parameter_expectations, parameter_value, parse_parameter_value
+from mold._legacy.mesh_solid_cli import _updates
 
 
 class ParameterGuardTests(unittest.TestCase):
@@ -51,7 +51,7 @@ class ParameterGuardTests(unittest.TestCase):
                                          ({'width': .7}, {'width': float('nan')}),
                                          ({'width': 2**53+1}, {'width': .5})):
                     with self.subTest(verify=verify, values=values, expected=expected):
-                        with patch('mesh_author.Client') as client, patch('mesh_author.ProgramDocument') as document, patch('mesh_author._publish') as publish:
+                        with patch('mold._legacy.mesh_author.Client') as client, patch('mold._legacy.mesh_author.ProgramDocument') as document, patch('mold._legacy.mesh_author._publish') as publish:
                             document.return_value.load.return_value = snapshot
                             with self.assertRaises(ValueError):
                                 revise(source, values, expected_parameters=expected,

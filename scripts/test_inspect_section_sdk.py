@@ -10,7 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'sdk/python'))
-from mesh_kernel import Client, Preview, KernelError
+from mold._legacy.mesh_kernel import Client, Preview, KernelError
 
 TARGET = dict(source=dict(kind='output', step='housing', role='faces'),
               entity_kind='face', min_count=37, max_count=37)

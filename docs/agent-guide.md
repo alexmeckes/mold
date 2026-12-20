@@ -282,7 +282,7 @@ the owning layer; do not weaken a guard or fit a fixture to make an example pass
 | Change configured GPU recipe execution | [`mesh-gpu/src/modeling.rs`](../crates/mesh-gpu/src/modeling.rs), [execution boundary](modeling-foundation.md#execution-and-publication) |
 | Work on the historical triangle/candidate experiments | `mesh-core`, `mesh-reference`, `mesh-prototype`; [prototype guide](prototype-usage.md) |
 
-CLI orchestration stays in [`main.rs`](../crates/mesh-cli/src/main.rs); runtime
+CLI orchestration stays in [`mesh-cli/src/lib.rs`](../crates/mesh-cli/src/lib.rs) (with thin binary entry points [`bin/mold.rs`](../crates/mesh-cli/src/bin/mold.rs) and [`bin/mesh-cli.rs`](../crates/mesh-cli/src/bin/mesh-cli.rs)); runtime
 capability assembly lives in [`capabilities.rs`](../crates/mesh-cli/src/capabilities.rs).
 
 The direct model operation, document selection operation and program edit are
@@ -655,11 +655,11 @@ controls must regenerate together. Each batch validates all updates and regenera
 once; individual commands still regenerate separately. Native history retains the
 batch and requires `precise_feature_batch_edits_v1`. The 64 MiB checkpoint bound
 still applies, including when saving a returned baseline.
-The [retained detailed-enclosure cycle](../artifacts/precise-solid-detailing/README.md)
+The retained detailed-enclosure cycle (`artifacts/precise-solid-detailing/README.md`, archived)
 checks the original source controls, frozen floor targets, batched detail edits,
 recovery and returned native reopening on reference and Metal. Use its exact
 reports for acceptance claims; it does not establish general curved solid editing.
-The [rounded extension](../artifacts/precise-rounded-detailing/README.md) keeps those
+The rounded extension (`artifacts/precise-rounded-detailing/README.md`, archived) keeps those
 same original source/control domains and adds sampled profiles and fillets.
 
 ## Extend an operation across layers

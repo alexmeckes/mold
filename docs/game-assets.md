@@ -86,12 +86,12 @@ chord. Coordinates that exceed the limit reject the edit.
 
 Run `python3 scripts/review_rounded_box.py` after building the release CLI to
 exercise the [battery housing workflow](../scripts/review_rounded_box.py) on the
-reference and wgpu executors. In the [recorded comparison](../artifacts/rounded-box-battery/comparison.json),
+reference and wgpu executors. In the recorded comparison (`artifacts/rounded-box-battery/comparison.json`, archived),
 increasing the radius from 0.25 to 0.4375 preserved the outer dimensions and
 all 16 positions on the recessed panel floor. A radius of 0.6875 left too little
 room for the panel. The program rejected that revision at the pocket step.
-[Open the finished housing](../artifacts/rounded-box-battery/housing.html) or reuse its
-[editable program](../artifacts/rounded-box-battery/program.json).
+Open the finished housing (`artifacts/rounded-box-battery/housing.html`, archived) or reuse its
+editable program (`artifacts/rounded-box-battery/program.json`, archived).
 
 ### Quad sphere helmets
 
@@ -124,11 +124,11 @@ faces. Its `front` and `back` outputs refer to the outer and inner skins.
 Thickness measures the distance between corresponding skin vertices. Run
 `python3 scripts/review_quad_sphere.py` with the release CLI built to check
 the visor perimeter and thickness before and after widening. In the
-[recorded run](../artifacts/quad-sphere-helmet/comparison.json), the outer width
+recorded run (`artifacts/quad-sphere-helmet/comparison.json`, archived), the outer width
 changed from 1.75 to 2.125. Both versions had a single 12-edge visor opening.
 All 95 corresponding vertex pairs were within 0.00000005 units of the requested
-0.125 thickness. [View the helmet](../artifacts/quad-sphere-helmet/helmet.html)
-or [reuse its editable program](../artifacts/quad-sphere-helmet/program.json).
+0.125 thickness. View the helmet (`artifacts/quad-sphere-helmet/helmet.html`, archived)
+or reuse its editable program (`artifacts/quad-sphere-helmet/program.json`, archived).
 
 ### Spherical cap sensors
 
@@ -160,14 +160,14 @@ battery housing. A surface socket snaps the sensor's rim center onto the named
 recess floor. The sensor and housing are separately editable parts. Run
 `python3 scripts/review_spherical_cap.py` with the release CLI built.
 
-Compare the [0.2-rise sensor](../artifacts/spherical-cap-sensor/low.html) with
-the [0.4-rise sensor](../artifacts/spherical-cap-sensor/high.html). Both use a
+Compare the 0.2-rise sensor (`artifacts/spherical-cap-sensor/low.html`, archived) with
+the 0.4-rise sensor (`artifacts/spherical-cap-sensor/high.html`, archived). Both use a
 1.0-diameter rim. All 32 mounted rim positions matched exactly across both
 rises and both base modes. The open sensor had one boundary loop and the flat
-base closed it. The [verification report](../artifacts/spherical-cap-sensor/comparison.json)
+base closed it. The verification report (`artifacts/spherical-cap-sensor/comparison.json`, archived)
 records both executors. To reuse the raised version, apply the
-[assembly commands](../artifacts/spherical-cap-sensor/assembly-commands.json)
-to a fresh asset session or import the [GLB](../artifacts/spherical-cap-sensor/sensor.glb).
+assembly commands (`artifacts/spherical-cap-sensor/assembly-commands.json`, archived)
+to a fresh asset session or import the GLB (`artifacts/spherical-cap-sensor/sensor.glb`, archived).
 
 ## Joining and thickness
 
@@ -382,5 +382,5 @@ milestone does not claim device-resident algorithms or a speed improvement.
 The [kit program](../artifacts/game-assets/kit-program.json) creates a doorway,
 thickened wall, ramp and chamfered crate with material IDs, UV0/UV1 and colors.
 The [rock program](../artifacts/game-assets/rock-program.json) exercises a displaced
-icosphere and measurable LOD reduction. See [verification](../artifacts/game-assets/verification.md)
+icosphere and measurable LOD reduction. See verification (`artifacts/game-assets/verification.md`, archived)
 for the actual tests, adapter and external export validation.

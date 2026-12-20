@@ -44,7 +44,7 @@ replayed as one transaction and compared exactly; that produces a new history,
 not lossless history compaction. Derived subdivided geometry is exported as
 snapshots, HTML and GLB under the existing native checkpoint size bound.
 
-See the [recorded verification](../artifacts/local-quad-contours/verification.md)
+See the recorded verification (`artifacts/local-quad-contours/verification.md`, archived)
 for the actual CPU/Metal comparisons, test results and reviewed exports.
 
 [Local support-row insertion](partial-quad-strip-insertion.md) adds a bounded open

@@ -9,13 +9,13 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
-from mesh_edit_info import edit_info, select_step
-from mesh_editable import editable_box, editable_loft, editable_prism
-from mesh_grid_solid import height_grid_solid
-from mesh_indexed import indexed_surface
-from mesh_kernel import Client
-from mesh_program import Parameter, Program, ProgramDocument
-from mesh_surface_plan import SurfacePlan
+from mold._legacy.mesh_edit_info import edit_info, select_step
+from mold._legacy.mesh_editable import editable_box, editable_loft, editable_prism
+from mold._legacy.mesh_grid_solid import height_grid_solid
+from mold._legacy.mesh_indexed import indexed_surface
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_program import Parameter, Program, ProgramDocument
+from mold._legacy.mesh_surface_plan import SurfacePlan
 
 BINARY = os.environ.get("MESH_CLI") or os.environ.get("MESH_TEST_BINARY")
 

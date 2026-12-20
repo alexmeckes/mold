@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"sdk/python"))
-from mesh_quality import assess_mesh_quality
+from mold._legacy.mesh_quality import assess_mesh_quality
 
 
 OPTIONS = {"max_samples_per_direction": 256, "max_triangle_tests": 2000000,

@@ -10,7 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sdk/python'))
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'oracles'))
 from python_export_checks import mesh_material_intervals as material
-from mesh_material_intervals import check_material_intervals
+from mold._legacy.mesh_material_intervals import check_material_intervals
 
 _DEFAULT = object()
 

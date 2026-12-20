@@ -2277,11 +2277,10 @@ mod tests {
                 blended[1] += f64::from(inf.weight) * ty;
                 blended[2] += f64::from(inf.weight) * tz;
             }
-            for k in 0..3 {
+            for (k, &blended_k) in blended.iter().enumerate() {
                 assert!(
-                    (blended[k] - f64::from(deformed.positions[vi][k])).abs() <= 1e-5,
-                    "vertex {vi} axis {k}: matrix={} vs deform={}",
-                    blended[k],
+                    (blended_k - f64::from(deformed.positions[vi][k])).abs() <= 1e-5,
+                    "vertex {vi} axis {k}: matrix={blended_k} vs deform={}",
                     deformed.positions[vi][k]
                 );
             }

@@ -52,7 +52,7 @@ In the initial mixed-component release, the same height-3 housing with the plane
 at 1.25 kept the original mesh and returned a precision diagnostic. The largest
 permitted local error at the reported vertex was 4.35641e-8, while binary32
 publication required a 5.56310e-8 displacement. The full transaction left the
-published geometry intact. [Recorded edit controls](../benchmarks/overnight-modeling-2026-12-05/mixed-component-trim/pose-survey.json)
+published geometry intact. Recorded edit controls (`benchmarks/overnight-modeling-2026-12-05/mixed-component-trim/pose-survey.json`, archived)
 
 ```python
 import json

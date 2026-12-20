@@ -15,10 +15,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
-from mesh_kernel import Client, KernelError
-from mesh_program import Program, output_target
-from mesh_source_edit import ProgramSourceDocument, main, _read, MAX_REQUEST_BYTES
-from mesh_output import save_full_history, verify_reopen
+from mold._legacy.mesh_kernel import Client, KernelError
+from mold._legacy.mesh_program import Program, output_target
+from mold._legacy.mesh_source_edit import ProgramSourceDocument, main, _read, MAX_REQUEST_BYTES
+from mold._legacy.mesh_output import save_full_history, verify_reopen
 import mesh
 
 
@@ -384,7 +384,7 @@ class InputTests(unittest.TestCase):
                 path.write_text(json.dumps(value))
             result = {'paths': {'native': 'delivery/native'}, 'changed_field_count': 0}
             captured = io.StringIO()
-            with patch('mesh_source_edit.patch_source', return_value=result) as workflow, redirect_stdout(captured):
+            with patch('mold._legacy.mesh_source_edit.patch_source', return_value=result) as workflow, redirect_stdout(captured):
                 self.assertEqual(main(['patch', '--source', 'source.json', '--patch', str(paths[0]),
                                        '--checks', str(paths[1]), '--export-checks', str(paths[2]),
                                        '--out', 'delivery', '--reference', '--verify-reopen', '--receipt']), 0)
@@ -392,7 +392,7 @@ class InputTests(unittest.TestCase):
                                              out=Path('delivery'), reference=True, verify=True, receipt=True,
                                              checks=values[1], export_checks=values[2])
             self.assertEqual(captured.getvalue(), json.dumps(result) + '\n')
-            with patch('mesh_source_edit.patch_source', side_effect=ValueError('guard mismatch')), redirect_stderr(io.StringIO()) as error:
+            with patch('mold._legacy.mesh_source_edit.patch_source', side_effect=ValueError('guard mismatch')), redirect_stderr(io.StringIO()) as error:
                 self.assertEqual(main(['patch', '--source', 'source.json', '--patch', str(paths[0])]), 1)
             self.assertEqual(json.loads(error.getvalue()),
                              {'ok': False, 'error_type': 'ValueError', 'error': 'guard mismatch'})

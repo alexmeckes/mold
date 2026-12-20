@@ -125,7 +125,7 @@ failure atomicity, undo/redo, checkpoint reopening, and decoded GLB positions an
 roof thickness. CPU/Metal agreement supplements those geometric checks. The
 original ordinary-f32 failures remain in their retained evidence.
 
-The [retained workflow](../artifacts/precise-surface-solids/README.md) passes both
+The retained workflow (`artifacts/precise-surface-solids/README.md`, archived) passes both
 original parameter sets on CPU reference and actual Apple M5 Pro / Metal, with
 exact meshes, IDs and GLB bytes. The original 8e-7 thickness gate passes before
 and after export. Recovery, failure atomicity and the old precise native

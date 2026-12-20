@@ -41,7 +41,7 @@ python3 scripts/verify_curved_character.py --binary target/release/mesh-cli \
 python3 scripts/check.py gpu --out artifacts/local/curved-character-check-new
 ```
 
-The [recorded verification](../artifacts/curved-character-modeling/verification.md)
+The recorded verification (`artifacts/curved-character-modeling/verification.md`, archived)
 includes exact CPU/Metal snapshots and validated GLB exports.
 
 An inset resamples coherent source fields at guide positions; it does not preserve

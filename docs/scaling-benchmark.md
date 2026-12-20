@@ -71,10 +71,10 @@ The 8,192-triangle × 32-branch sensitivity runs at patch sizes 32 and 128 both 
 
 Raw manifests, all warmup/measured trials, stage timings, p95, failures, and source fingerprints:
 
-- [Main 16/64/128 grid matrix, patch size 64](../benchmarks/scaling-m5-pro-p64.json).
-- [128-branch run](../benchmarks/scaling-m5-pro-128branches.json).
-- [Large mesh and capacity failures](../benchmarks/scaling-m5-pro-large-capacity.json).
-- [Patch size 32](../benchmarks/scaling-m5-pro-p32.json) and [patch size 128](../benchmarks/scaling-m5-pro-p128.json).
+- Main 16/64/128 grid matrix, patch size 64 (`benchmarks/scaling-m5-pro-p64.json`, archived).
+- 128-branch run (`benchmarks/scaling-m5-pro-128branches.json`, archived).
+- Large mesh and capacity failures (`benchmarks/scaling-m5-pro-large-capacity.json`, archived).
+- Patch size 32 (`benchmarks/scaling-m5-pro-p32.json`, archived) and patch size 128 (`benchmarks/scaling-m5-pro-p128.json`, archived).
 
 Review removed artificially slow dense lookup/copying, moved pipeline construction into setup, fixed upload completion accounting, removed report serialization from timed regions, corrected peak estimates, and preserved failed warmups. Independent tests cover all eight private patch slots, four dependent steps, mixed valid/invalid branches, seams, unchanged bits, and repeated downloads. No production topology layout is selected, and the full M1 scaling gate is not achieved.
 

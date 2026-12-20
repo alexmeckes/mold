@@ -139,5 +139,5 @@ normal deviation of 33.3176 degrees at the shared branch junction. These retaine
 deviations make the finite shape loss visible; the construction carries no smooth
 quality guarantee.
 
-The [verification report](../artifacts/authored-surface-paths/verification.md)
+The verification report (`artifacts/authored-surface-paths/verification.md`, archived)
 records executor details, native recovery, finite measurements and visual review.

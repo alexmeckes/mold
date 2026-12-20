@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdk/python"))
-from mesh_kernel import Client
+from mold._legacy.mesh_kernel import Client
 
 class AssetCommandDiscoveryTests(unittest.TestCase):
     def test_scoped_discovery_transport_and_invalid_scope(self):

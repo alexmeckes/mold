@@ -16,13 +16,13 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'sdk/python'))
 import mesh
-from mesh_dimension_policy import retained_dimension_policy, prepare_dimension_policy
-from mesh_measure import dimension_cli_options
-from mesh_output import save_full_history, verify_reopen
-from mesh_solid_cli import main as solid_main
-from mesh_source_edit import main as source_main
-from mesh_kernel import Client
-from mesh_program import ProgramDocument
+from mold._legacy.mesh_dimension_policy import retained_dimension_policy, prepare_dimension_policy
+from mold._legacy.mesh_measure import dimension_cli_options
+from mold._legacy.mesh_output import save_full_history, verify_reopen
+from mold._legacy.mesh_solid_cli import main as solid_main
+from mold._legacy.mesh_source_edit import main as source_main
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_program import ProgramDocument
 
 
 def target():
@@ -130,7 +130,7 @@ class TargetTests(unittest.TestCase):
         changed['dimensions']['reach'] = 3
         for response in (dict(identity, target_revision=8, target=target()),
                          dict(identity, target_revision=9, target=changed)):
-            with patch('mesh_output.Client') as other, patch('mesh_output.ProgramDocument') as document:
+            with patch('mold._legacy.mesh_output.Client') as other, patch('mold._legacy.mesh_output.ProgramDocument') as document:
                 document.return_value.load.return_value = identity
                 other.return_value.__enter__.return_value.call.side_effect = [
                     {'backend': 'explicit-reference', 'adapter': None}, response]

@@ -37,7 +37,9 @@ pub struct ClosedPathPatternInspection {
 fn resource(snapshot: &Snapshot, r: &PatternResource) -> Result<Vec<[f64; 3]>> {
     name(&r.part)?;
     name(&r.name)?;
-    r.frame.validate().map_err(DocumentError::Model)?;
+    r.frame
+        .validate()
+        .map_err(|e| DocumentError::Model(e.into()))?;
     if r.kind != PatternResourceKind::Curve {
         return Err(part_invalid(
             &r.part,

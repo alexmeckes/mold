@@ -9,6 +9,8 @@ description = "Ergonomic Rust facade for procedural CAD/game-asset modeling and 
 mesh-core.workspace = true
 mesh-model.workspace = true
 mesh-document.workspace = true
+mold-presets.workspace = true
+mold-runtime.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 

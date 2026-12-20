@@ -5481,7 +5481,7 @@ mod rounding_tests {
             1.0,
             -1.0,
             0.125,
-            3.1415927,
+            std::f32::consts::PI,
             -1024.5,
             f32::from_bits(0x3f80_0001),
             f32::from_bits(1),

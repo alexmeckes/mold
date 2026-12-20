@@ -192,10 +192,11 @@ fn missing_protected_vertex_and_segment_are_reported_for_valid_candidates() {
     }
     let r = audit(&source, &c);
     assert!(!r.passed);
-    assert!(r
-        .vertex_hotspots
-        .iter()
-        .any(|w| w.reasons.contains(&FailureReason::MissingVertex)));
+    assert!(
+        r.vertex_hotspots
+            .iter()
+            .any(|w| w.reasons.contains(&FailureReason::MissingVertex))
+    );
     let mut source = plane(true);
     let diagonal = source
         .edges
@@ -206,9 +207,11 @@ fn missing_protected_vertex_and_segment_are_reported_for_valid_candidates() {
     let r = audit(&source, &plane(false));
     assert!(!r.passed);
     assert_eq!(r.failed_edges, 1);
-    assert!(r.edge_hotspots[0]
-        .reasons
-        .contains(&FailureReason::MissingEdge));
+    assert!(
+        r.edge_hotspots[0]
+            .reasons
+            .contains(&FailureReason::MissingEdge)
+    );
 }
 #[test]
 fn channel_availability_global_labels_position_bits_and_witness_bounds() {
@@ -226,9 +229,11 @@ fn channel_availability_global_labels_position_bits_and_witness_bounds() {
     let mut c = source.clone();
     c.vertices.get_mut(&VertexId(1)).unwrap()[0] = -0.;
     let r = audit(&source, &c);
-    assert!(r.vertex_hotspots[0]
-        .reasons
-        .contains(&FailureReason::PositionChanged));
+    assert!(
+        r.vertex_hotspots[0]
+            .reasons
+            .contains(&FailureReason::PositionChanged)
+    );
     let mut c = source.clone();
     for f in c.faces.values_mut() {
         f.material = 7;

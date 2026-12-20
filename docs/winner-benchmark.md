@@ -17,7 +17,7 @@ Times are host wall times, not GPU shader timestamps. Reported GPU bytes describ
 
 ## Reviewed results: Apple M5 Pro / Metal
 
-October 20, 2026, release Rust 1.98.1, wgpu 30.0.1, patch size 64. The [full matrix](../benchmarks/winner-m5-pro-p64.json) retains 288 attempts: five measured trials and one warmup for each condition. All 96 CPU attempts and all 96 shared-GPU attempts passed the independent oracle and one-winner counters. Dense GPU passed 78 attempts and hit 18 capacity failures, including warmups. No correctness mismatch occurred. Five-sample p95 is the largest sample, not a well-estimated tail.
+October 20, 2026, release Rust 1.98.1, wgpu 30.0.1, patch size 64. The full matrix (`benchmarks/winner-m5-pro-p64.json`, archived) retains 288 attempts: five measured trials and one warmup for each condition. All 96 CPU attempts and all 96 shared-GPU attempts passed the independent oracle and one-winner counters. Dense GPU passed 78 attempts and hit 18 capacity failures, including warmups. No correctness mismatch occurred. Five-sample p95 is the largest sample, not a well-estimated tail.
 
 Median total milliseconds, including candidate construction, selection, selected mesh materialization/readback, and one full validation:
 
@@ -42,7 +42,7 @@ Median total milliseconds, including candidate construction, selection, selected
 
 These runs do not demonstrate a repeatable GPU latency advantage. The approximately 0.3% shared-GPU lead at 131,072 faces and one candidate is smaller than observed run variation. Conditions are shuffled within each trial, but grid sizes and branch counts progress in the configured order; ordinary desktop activity, cache state, and thermal state were not controlled. Nonmonotonic validation times across candidate counts must not be interpreted as algorithmic scaling.
 
-A [repeat of the largest mesh](../benchmarks/winner-m5-pro-large-repeat.json) used ten measured trials and two retained warmups per condition. All 60 runnable attempts passed; the 12 dense/128-candidate attempts retained the same capacity failure. The small single-candidate lead did not repeat:
+A repeat of the largest mesh (`benchmarks/winner-m5-pro-large-repeat.json`, archived) used ten measured trials and two retained warmups per condition. All 60 runnable attempts passed; the 12 dense/128-candidate attempts retained the same capacity failure. The small single-candidate lead did not repeat:
 
 | Candidates | CPU median / p95 ms | GPU shared median / p95 ms | GPU dense median / p95 ms |
 | ---: | ---: | ---: | ---: |

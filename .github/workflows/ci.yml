@@ -29,11 +29,13 @@ jobs:
         if: runner.os != 'Windows'
         run: cargo fmt --all --check
 
-      - name: Run Clippy
-        run: cargo clippy --workspace --lib --bins -- -D warnings
+      - name: Run strict Clippy across all workspace targets
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
-      - name: Build mesh-cli (release)
-        run: cargo build --release -p mesh-cli
+      - name: Build mesh-cli (release) and compile-check mold examples
+        run: |
+          cargo build --locked --release -p mesh-cli
+          cargo check --locked --release -p mold --examples
 
       - name: Upload mesh-cli binary
         uses: actions/upload-artifact@v4
@@ -42,6 +44,8 @@ jobs:
           path: |
             target/release/mesh-cli
             target/release/mesh-cli.exe
+            target/release/mold
+            target/release/mold.exe
           if-no-files-found: error
 
   rust-tests:
@@ -55,11 +59,21 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Run core/reference/model/document tests
-        run: cargo test --release -p mesh-core -p mesh-reference -p mesh-model -p mesh-document
+      - name: Run core, kernel, render, runtime, presets, and facade tests
+        run: >
+          cargo test --locked --release
+          -p mesh-core
+          -p mesh-reference
+          -p mesh-model
+          -p mesh-document
+          -p mesh-render
+          -p mold-runtime
+          -p mold-presets
+          -p mold
 
-      - name: Run mesh-cli MCP integration tests
-        run: cargo test --release -p mesh-cli --test mcp
+      - name: Run all CPU-safe mesh-cli integration tests
+        # Skips tests that explicitly require a hardware GPU adapter on headless CI runners.
+        run: cargo test --locked --release -p mesh-cli -- --skip gpu --skip device_regeneration
 
   python-sdk-tests:
     name: Python SDK & Script Tests (${{ matrix.os }})
@@ -82,9 +96,9 @@ jobs:
           name: mesh-cli-${{ matrix.os }}
           path: target/release
 
-      - name: Mark mesh-cli executable on Unix
+      - name: Mark binaries executable on Unix
         if: runner.os != 'Windows'
-        run: chmod +x target/release/mesh-cli
+        run: chmod +x target/release/mesh-cli target/release/mold
 
       - name: Install Python SDK (editable)
         run: python -m pip install -e sdk/python

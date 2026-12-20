@@ -195,6 +195,7 @@ pub mod collision;
 pub mod quality;
 use serde::{Deserialize, Serialize};
 pub mod bevel;
+pub mod bevel_planner;
 pub mod bevel_profile;
 pub mod boolean;
 pub mod closed_path_feature;

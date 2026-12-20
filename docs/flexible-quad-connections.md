@@ -137,5 +137,5 @@ the complete closed mesh has 78 quad faces. Existing
 [authored irregular fills](irregular-quad-fill.md) remain appropriate for custom
 connectivity, and the [fixed 2:1 bridge](quad-transition-bridge.md) remains supported.
 
-See the [retained verification report](../artifacts/flexible-quad-connections/verification.md)
+See the retained verification report (`artifacts/flexible-quad-connections/verification.md`, archived)
 for the CPU/Metal workflow, independent geometry checks and full regression result.

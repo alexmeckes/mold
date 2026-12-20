@@ -9,8 +9,8 @@ import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sdk/python'))
 import mesh
-from mesh_cage_edit import move_indexed_region, _replacement
-from mesh_kernel import Client
+from mold._legacy.mesh_cage_edit import move_indexed_region, _replacement
+from mold._legacy.mesh_kernel import Client
 
 
 class CageEditTests(unittest.TestCase):
@@ -95,12 +95,12 @@ class CageEditTests(unittest.TestCase):
 
     def test_source_race_rejected(self):
         source = self.source()
-        import mesh_cage_edit
+        from mold._legacy import mesh_cage_edit
         real = mesh_cage_edit.patch_source
         def race(*args,**kwargs):
             source.write_bytes(source.read_bytes()+b'\n')
             return real(*args,**kwargs)
-        with patch('mesh_cage_edit.patch_source',side_effect=race):
+        with patch('mold._legacy.mesh_cage_edit.patch_source',side_effect=race):
             with self.assertRaisesRegex(ValueError,'Source changed'):
                 self.move(source)
         self.assertFalse((self.directory/'edited').exists())

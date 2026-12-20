@@ -150,6 +150,6 @@ the derived baseline also matched the original finished geometry and GLB bytes.
 The six fresh continuation exports passed Khronos validation with no errors or
 warnings. The rejected high-detail checkpoint remains separately recorded.
 
-See the [recorded verification](../artifacts/extended-profiles/verification.md) for
+See the recorded verification (`artifacts/extended-profiles/verification.md`, archived) for
 executor evidence, independent geometry checks, finite quality tradeoffs and the
 complete Blender endpoint comparison.

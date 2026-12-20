@@ -3553,10 +3553,9 @@ mod pair_preparation_tests {
             let av = [VertexId(1), VertexId(2), VertexId(3)];
             let mut bv = [VertexId(4), VertexId(5), VertexId(6)];
             // Exercise every allowed shared simplex, with exact coordinate identity.
-            for k in 0..case % 4 {
-                b[k] = a[k].clone();
-                bv[k] = av[k];
-            }
+            let shared = case % 4;
+            b[..shared].clone_from_slice(&a[..shared]);
+            bv[..shared].copy_from_slice(&av[..shared]);
             if [&a, &b].iter().any(|t| {
                 icross(&isub(&t[1], &t[0]), &isub(&t[2], &t[0]))
                     .iter()

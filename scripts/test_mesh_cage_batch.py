@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sdk/python'))
 import mesh
-from mesh_cage_edit import move_indexed_region, move_indexed_regions
-from mesh_kernel import Client
+from mold._legacy.mesh_cage_edit import move_indexed_region, move_indexed_regions
+from mold._legacy.mesh_kernel import Client
 
 
 class CageBatchTests(unittest.TestCase):
@@ -120,12 +120,12 @@ class CageBatchTests(unittest.TestCase):
 
     def test_source_guard_rejects_after_planning_without_delivery(self):
         source = self.source()
-        import mesh_cage_edit
+        from mold._legacy import mesh_cage_edit
         real_patch = mesh_cage_edit.patch_source
         def changed_source(*args, **kwargs):
             source.write_bytes(source.read_bytes() + b'\n')
             return real_patch(*args, **kwargs)
-        with patch('mesh_cage_edit.patch_source', side_effect=changed_source):
+        with patch('mold._legacy.mesh_cage_edit.patch_source', side_effect=changed_source):
             with self.assertRaisesRegex(ValueError, 'Source changed'):
                 self.move(source,[self.top(),dict(axis='y',count=4,group='front',delta=-.25)])
         self.assertFalse((self.directory/'edited').exists())

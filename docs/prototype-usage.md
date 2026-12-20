@@ -35,7 +35,7 @@ Executed October 20, 2026 on Apple M5 Pro / Metal, macOS 26.6.2, Rust 1.98.1, wg
 | 2,048 | 32 two-edit branches, sequential | 56.174 ms | 107.838 ms |
 | 32,768 | One local edit | 10.282 ms | 30.341 ms |
 
-Raw trials, p95, CPU reference timings, and manifest: [grid 32 results](../benchmarks/apple-m5-pro-grid32.json), [grid 128 local results](../benchmarks/apple-m5-pro-grid128-local.json). Timings exclude setup/upload, independent oracle comparisons, and the extra isolation downloads as described above. There is no native document or durable commit in this prototype. These are initial measurements, not a scaling or speedup gate: validation work differs between paths, only one adapter was tested, and no competing layout exists yet.
+Raw trials, p95, CPU reference timings, and manifest: grid 32 results (`benchmarks/apple-m5-pro-grid32.json`, archived), grid 128 local results (`benchmarks/apple-m5-pro-grid128-local.json`, archived). Timings exclude setup/upload, independent oracle comparisons, and the extra isolation downloads as described above. There is no native document or durable commit in this prototype. These are initial measurements, not a scaling or speedup gate: validation work differs between paths, only one adapter was tested, and no competing layout exists yet.
 
 Review validation passed `cargo fmt --all --check`, strict workspace Clippy, and 16 workspace tests, including five real-GPU integration tests. Review fixes covered reversed-edge interpolation, bounded fixture/CLI inputs, empty-batch semantics, bit preservation outside edits, dispatch capacity checks, and explicit benchmark limitations.
 

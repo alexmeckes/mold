@@ -69,9 +69,7 @@ fn ideal_cap_rejects_coplanar_contact_despite_published_rounding_gap() {
     let source = housing();
     let contact = with_triangle(&source, sheet(0.));
     validate(&contact).unwrap();
-    let error = trim(&contact, &source, params())
-        .err()
-        .expect("ideal cap contact accepted");
+    let error = trim(&contact, &source, params()).expect_err("ideal cap contact accepted");
     assert!(error.to_string().contains("exact cap contacts"), "{error}");
     // No cap is authored in this control; the unrelated interior sheet survives.
     let mut p = params();
@@ -115,9 +113,7 @@ fn exact_cap_rejects_transverse_point_and_edge_contacts() {
         }
         let contact = with_triangle(&source, points);
         validate(&contact).unwrap();
-        let error = trim(&contact, &source, params())
-            .err()
-            .expect("cap contact accepted");
+        let error = trim(&contact, &source, params()).expect_err("cap contact accepted");
         let message = error.to_string();
         assert!(
             message.contains("contact") || message.contains("intersection"),

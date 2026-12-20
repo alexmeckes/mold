@@ -16,12 +16,12 @@ height through the live precise stack:
 target/release/mesh-cli run --reference < docs/examples/precise-connections.jsonl
 ```
 
-The [retained connection acceptance](../artifacts/precise-connections/README.md)
+The retained connection acceptance (`artifacts/precise-connections/README.md`, archived)
 passes all four frozen cases and 24 baseline/changed/returned stages on explicit
 CPU reference and actual Apple M5 Pro / Metal, with exact paired meshes, fields,
 roles, immutable sources, GLBs and normalized requests. The
-[complete report](../artifacts/precise-connections/summary.json) records the bounded
-scope. The earlier [constructor intake](../artifacts/precise-constructors/README.md)
+complete report (`artifacts/precise-connections/summary.json`, archived) records the bounded
+scope. The earlier constructor intake (`artifacts/precise-constructors/README.md`, archived)
 intentionally retained five separated components; that historical result is not
 a current joined-duct limitation. The new workflow joins its original three duct
 parts while preserving the exact accepted sources and parameter cycle.
@@ -204,7 +204,7 @@ for each read-only check. The 600-second client response allowance changes no
 engine geometry, work, precision or native-byte bound. A later unexecuted reproduction attempt
 establishes no additional acceptance or performance claim.
 
-The [paired acceptance](../artifacts/precise-connections/summary.json) passes
+The paired acceptance (`artifacts/precise-connections/summary.json`, archived) passes
 private previews/discard, successful prepare/commit, replay, 32 rejected-edit
 atomicity checks, native continuation, undo/redo and exact canonical baseline
 restoration. Baseline and returned native states reopen byte-identically; changed
@@ -231,7 +231,7 @@ external joins, both bores and separate supports are coherent. Browser interacti
 and material/UV appearance acceptance remain unexecuted. This bounded result does
 not establish analytic smooth surfaces, arbitrary topology, performance gains or
 cross-backend portability. Source tests and the full-workspace outcome are
-reported separately in the [retained evidence](../artifacts/precise-connections/README.md).
+reported separately in the retained evidence (`artifacts/precise-connections/README.md`, archived).
 
 The existing [geometry renderer](../scripts/render_precise_constructors.py) reads
 actual GLB triangles and produces front/back views, fixed-center closeups and a

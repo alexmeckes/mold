@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
-from mesh_solid_cli import main, program_from_spec
+from mold._legacy.mesh_solid_cli import main, program_from_spec
 
 
 def port_plate():
@@ -77,7 +77,7 @@ class DrawingRouteTests(unittest.TestCase):
                    "outline": [[0, 0], [2, 0], [2, 1], [1, .5], [0, 1]],
                    "height": .5, "tolerance": 1e-5,
                    "volume_tolerance": 1e-4, "max_triangles": 32}
-        with tempfile.TemporaryDirectory() as temp, patch("mesh_drawing.build_drawing", return_value={"ok": True}) as build:
+        with tempfile.TemporaryDirectory() as temp, patch("mold._legacy.mesh_drawing.build_drawing", return_value={"ok": True}) as build:
             spec = Path(temp) / "drawing.json"
             for include_dimensions in (False, True):
                 literal = dict(drawing)
@@ -133,7 +133,7 @@ class IndexedTransformRouteTests(unittest.TestCase):
 
     def test_inline_file_and_stdin_dispatch(self):
         expected = [[0.,-1.,0.,1.],[1.,0.,0.,-1.],[0.,0.,1.,.25]]
-        with patch("mesh_cage_edit.transform_indexed_region", create=True,
+        with patch("mold._legacy.mesh_cage_edit.transform_indexed_region", create=True,
                    return_value={"ok": True}) as transform, tempfile.TemporaryDirectory() as temp:
             arguments = self.arguments()
             for source in ("inline", "file", "stdin"):
@@ -151,7 +151,7 @@ class IndexedTransformRouteTests(unittest.TestCase):
                     binary="kernel", reference=True, require_convex=True, out=Path("edited"))
 
     def test_matrix_and_selector_validation_before_dispatch(self):
-        with patch("mesh_cage_edit.transform_indexed_region", create=True) as transform:
+        with patch("mold._legacy.mesh_cage_edit.transform_indexed_region", create=True) as transform:
             for matrix in ("[]", "[[1,0,0,0]]", "[[true,0,0,0],[0,1,0,0],[0,0,1,0]]",
                            "[[9007199254740993,0,0,0],[0,1,0,0],[0,0,1,0]]",
                            "[[9007199254740993.0,0,0,0],[0,1,0,0],[0,0,1,0]]",
@@ -174,7 +174,7 @@ class IndexedTransformRouteTests(unittest.TestCase):
             transform.assert_not_called()
 
     def test_discovery_exposes_transform(self):
-        from mesh_drawing import describe_drawing
+        from mold._legacy.mesh_drawing import describe_drawing
         description = describe_drawing("indexed_cage")
         self.assertIn("transform-indexed-region", description["edit_path"]["literal_coordinates"])
         kinds = {entry["kind"]: entry for entry in describe_drawing()["kinds"]}
@@ -210,8 +210,8 @@ class NativeCliTests(unittest.TestCase):
 
     def test_public_inspect_exact_step_and_dimension_target(self):
         import mesh
-        from mesh_kernel import Client
-        from mesh_source_edit import ProgramSourceDocument
+        from mold._legacy.mesh_kernel import Client
+        from mold._legacy.mesh_source_edit import ProgramSourceDocument
         directory = Path(tempfile.mkdtemp(dir=self.out))
         built = mesh.build(mesh.Program().add('body','box',size=[1.,2.,3.]),
                            binary=self.binary,reference=True,out=directory/'build')
@@ -368,7 +368,7 @@ class NativeCliTests(unittest.TestCase):
         (directory / "unrelated.txt").write_text("keep")
         spec = self.out / "failure-input.json"
         spec.write_text(json.dumps(port_plate()))
-        with patch("mesh_solid_cli.SolidDocument.export_obj", side_effect=OSError("injected export failure")), \
+        with patch("mold._legacy.mesh_solid_cli.SolidDocument.export_obj", side_effect=OSError("injected export failure")), \
                 contextlib.redirect_stderr(io.StringIO()) as stderr:
             result = main(["build", "--binary", str(self.binary), "--reference", "--spec", str(spec),
                            "--out", str(directory)])

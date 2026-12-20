@@ -1,76 +1,8 @@
 //! Reusable parts and rigid socket placement, independent of modeling history.
 use super::*;
 mod translation_precision;
+pub use mold_runtime::Frame;
 pub use translation_precision::{OffsetTranslation, validate_offset_translation};
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Frame {
-    pub translation: [f32; 3],
-    pub rotation: [[f32; 3]; 3],
-}
-impl Default for Frame {
-    fn default() -> Self {
-        Self {
-            translation: [0.; 3],
-            rotation: IDENTITY,
-        }
-    }
-}
-impl Frame {
-    pub fn validate(&self) -> Result<(), ModelError> {
-        if self
-            .translation
-            .iter()
-            .chain(self.rotation.iter().flatten())
-            .any(|x| !x.is_finite())
-        {
-            return Err(invalid("assembly frame must be finite"));
-        }
-        for i in 0..3 {
-            for j in 0..3 {
-                let d = (0..3)
-                    .map(|k| self.rotation[k][i] as f64 * self.rotation[k][j] as f64)
-                    .sum::<f64>();
-                if (d - if i == j { 1. } else { 0. }).abs() > 1e-5 {
-                    return Err(invalid("assembly frame requires orthonormal rotation"));
-                }
-            }
-        }
-        let a = self.rotation[0].map(f64::from);
-        let b = self.rotation[1].map(f64::from);
-        let c = self.rotation[2].map(f64::from);
-        if dot(a, cross(b, c)) < 0.99999 {
-            return Err(invalid("assembly rotation must preserve handedness"));
-        }
-        Ok(())
-    }
-    pub fn transform_point(&self, p: [f32; 3]) -> [f32; 3] {
-        std::array::from_fn(|i| {
-            self.translation[i] + (0..3).map(|j| self.rotation[i][j] * p[j]).sum::<f32>()
-        })
-    }
-    pub fn compose(&self, b: &Self) -> Self {
-        Self {
-            translation: self.transform_point(b.translation),
-            rotation: std::array::from_fn(|i| {
-                std::array::from_fn(|j| {
-                    (0..3).map(|k| self.rotation[i][k] * b.rotation[k][j]).sum()
-                })
-            }),
-        }
-    }
-    pub fn inverse(&self) -> Self {
-        let rotation = std::array::from_fn(|i| std::array::from_fn(|j| self.rotation[j][i]));
-        Self {
-            translation: std::array::from_fn(|i| {
-                -(0..3)
-                    .map(|j| rotation[i][j] * self.translation[j])
-                    .sum::<f32>()
-            }),
-            rotation,
-        }
-    }
-}
 /// Convert authored f64 frame components once, with an explicit absolute
 /// per-component conversion bound. Rotation validity remains independently guarded.
 pub fn checked_frame(

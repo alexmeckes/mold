@@ -2,7 +2,7 @@
 
 Two frozen fixtures exercise QEM and quad-aware reduction at 75%, 50% and 25%
 of their original triangle counts. This diagnostic pass changes no kernel behavior
-or quality policy. The [retained report](../benchmarks/mesh-deep-lod-assets-2026-10-31.json)
+or quality policy. The retained report (`benchmarks/mesh-deep-lod-assets-2026-10-31.json`, archived)
 records measurements, audits, provenance and profiling limits.
 
 The subsequent [LOD diagnostics API](lod-diagnostics.md) adds preflight feasibility,
@@ -89,7 +89,7 @@ comparisons are opt-in and were not used for the reported unprofiled measurement
 This run compiled the harness directly with pinned `rustc` against the existing
 release model rlib to avoid rebuilding the workspace. Exact linkage, hashes and
 commands are recorded in the report. Full outputs and sampled stacks are retained
-in a [compressed evidence archive](../benchmarks/mesh-deep-lod-assets-2026-10-31-evidence.tar.gz).
+in a compressed evidence archive (`benchmarks/mesh-deep-lod-assets-2026-10-31-evidence.tar.gz`, archived).
 Additional independent checks cover triangle counts, target flags, displacement
 bounds, positive signed volume, closed genus-zero topology and sampling coverage.
 Formatting and documentation links were checked. Full workspace tests, GPU tests,

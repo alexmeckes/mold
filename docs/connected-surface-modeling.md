@@ -144,8 +144,8 @@ python3 scripts/verify_connected_surfaces.py --mode both --out artifacts/local/m
 ```
 
 **Acceptance is partial.** The three bounded primitives are implemented. The
-[retained verification](../artifacts/connected-surface-modeling/README.md) separates
-the [primitive workflow](../artifacts/connected-surface-modeling/primitive-workflow/summary.json)
+retained verification (`artifacts/connected-surface-modeling/README.md`, archived) separates
+the primitive workflow (`artifacts/connected-surface-modeling/primitive-workflow/summary.json`, archived)
 from the failed finished canopy. The primitive-only workflow passes baseline and
 changed controls on explicit CPU reference and actual Apple M5 Pro / Metal with
 exact meshes, IDs, assemblies and GLB bytes. It omits only the shell step: the
@@ -166,8 +166,8 @@ python3 scripts/verify_connected_surface_primitives.py --mode both --out artifac
 ```
 
 The original finished canopy rejects at `quad_shell` **before staging** on both
-actual executors: [CPU report](../artifacts/connected-surface-modeling/connected-surfaces-reference-2/summary.json)
-and [Metal report](../artifacts/connected-surface-modeling/connected-surfaces-gpu-2/summary.json).
+actual executors: CPU report (`artifacts/connected-surface-modeling/connected-surfaces-reference-2/summary.json`, archived)
+and Metal report (`artifacts/connected-surface-modeling/connected-surfaces-gpu-2/summary.json`, archived).
 Baseline thickness 0.1 produces target
 `[2.4175721600259523, 4.44551924711307, 0.1364017636888172]` at local feature
 `0.10000000149011612`. Its nearest-f32 Y error is `2.0021359059541055e-7`, above
@@ -184,11 +184,11 @@ U-section thickness-0.1 control rejects while a distinct 0.25 control passes;
 that positive control does not clear the original canopy rejection.
 
 The final primitive run verifies all 967 frozen source hashes and its executable
-hash in the [post-run audit](../artifacts/connected-surface-modeling/primitive-workflow/post-run-hash-audit.json).
+hash in the post-run audit (`artifacts/connected-surface-modeling/primitive-workflow/post-run-hash-audit.json`, archived).
 Maximum coordinate error is `1.0656095845718028e-6` under `2e-5`; maximum area
 error is `1.7209692042552405e-6` under `2e-4`; unrelated closed-component volume
 error is `7.152557407463789e-9` under `2e-5`. These measurements apply to the
-unshelled primitive workflow. The [legacy compatibility proof](../artifacts/connected-surface-modeling/checks/legacy/report.json)
+unshelled primitive workflow. The legacy compatibility proof (`artifacts/connected-surface-modeling/checks/legacy/report.json`, archived)
 loads the old baseline and changed checkpoints exactly and regenerates their
 triangle meshes, IDs and attributes exactly through the new constructors.
 
@@ -198,7 +198,7 @@ program preallocation-bound test and two GPU-crate tests. The latter use explici
 CPU reference and actual Apple M5 Pro / Metal; the Metal test records 31
 dispatches. Quick integration passes formatting, strict workspace Clippy, release
 CLI build, reference smoke and 332 Python tests. See the
-[retained verification](../artifacts/connected-surface-modeling/README.md) for
+retained verification (`artifacts/connected-surface-modeling/README.md`, archived) for
 executor scope and exact logs.
 
 Visual review is unavailable because browser use is disabled in Work settings.

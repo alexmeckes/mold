@@ -136,11 +136,11 @@ Actual GPU/reference equality is a separate gate from the geometry oracle. An
 unexecuted driver establishes no acceptance, performance or portability claim;
 recorded results belong in [verification history](verification-history.md).
 
-The retained [paired intake acceptance](../artifacts/precise-constructors/README.md)
+The retained paired intake acceptance (`artifacts/precise-constructors/README.md`, archived)
 passes baseline, changed and returned states on CPU reference and Apple M5 Pro /
 Metal, with exact meshes, fields, roles, sources, GLBs and normalized requests.
 The five parts remain separate. Canonical baseline geometry, attributes and named
 memberships restore exactly; generated IDs, revisions and history advance.
-See the [metrics](../artifacts/precise-constructors/acceptance-metrics.json) and
-[check scope](../artifacts/precise-constructors/coverage-summary.json) for precise
+See the metrics (`artifacts/precise-constructors/acceptance-metrics.json`, archived) and
+check scope (`artifacts/precise-constructors/coverage-summary.json`, archived) for precise
 gates and verification boundaries. Optimization remains paused.

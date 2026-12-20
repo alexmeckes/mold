@@ -92,9 +92,9 @@ the pinned toolchain, lockfile and identical release settings; this pass uses
 
 ## Recorded results
 
-The [accepted report](../benchmarks/mesh-incremental-parameters-2026-11-01.json)
+The accepted report (`benchmarks/mesh-incremental-parameters-2026-11-01.json`, archived)
 contains every timing sample, input/result hash and verification outcome. The
-[evidence archive](../benchmarks/mesh-incremental-parameters-2026-11-01-evidence.tar.gz)
+evidence archive (`benchmarks/mesh-incremental-parameters-2026-11-01-evidence.tar.gz`, archived)
 retains before/after source, drivers, actual fixture/native files and logs, excluding
 executables. Local Apple M5 Pro CPU medians are:
 

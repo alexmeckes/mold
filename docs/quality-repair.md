@@ -95,5 +95,5 @@ the housing exercises source repair. A subsequent guarded LOD is assessed agains
 the original archived source. Read `accepted` and the individual repair/LOD
 outcomes; a successful script exit only means reports were produced.
 
-See the [recorded workflow](../artifacts/quality-repair/README.md) for the exact
+See the recorded workflow (`artifacts/quality-repair/README.md`, archived) for the exact
 results, source identities, policies and verification scope.

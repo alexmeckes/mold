@@ -13,6 +13,10 @@ pub enum MoldError {
     #[error(transparent)]
     Document(#[from] mesh_document::DocumentError),
 
+    /// Standalone runtime (`MOLDPAK1`, streaming, animation, IK) error.
+    #[error(transparent)]
+    Runtime(#[from] mold_runtime::RuntimeError),
+
     /// Filesystem or I/O error.
     #[error(transparent)]
     Io(#[from] std::io::Error),

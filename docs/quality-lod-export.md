@@ -87,7 +87,7 @@ directory. It independently checks the saved GLB using Rust `verify_export`,
 compares that report with the pre-write check, and verifies the source is unchanged.
 Read `accepted` and `exported`; process success means reports were produced.
 
-See the [recorded results](../artifacts/quality-lod-export/README.md) for policies,
+See the recorded results (`artifacts/quality-lod-export/README.md`, archived) for policies,
 source and file hashes, and verification scope.
 
 ## Optional final-candidate UV quality gate
@@ -133,10 +133,10 @@ See the [pipeline example and focused driver](quality-lod-pipeline.md).
 The [frozen-panel driver](../scripts/review_flip_quality_pipeline.py) also requires
 the owned fidelity gate to pass with two checked triangles, six checked corners
 and zero mismatches, retaining its full report without changing source or limits.
-The [fidelity evidence](../artifacts/glb-fidelity/README.md) records that run and
+The fidelity evidence (`artifacts/glb-fidelity/README.md`, archived) records that run and
 the deliberate corruption tests.
 
-The [tangent and PBR fidelity evidence](../artifacts/tangent-pbr-fidelity/README.md)
+The tangent and PBR fidelity evidence (`artifacts/tangent-pbr-fidelity/README.md`, archived)
 records the expanded gate and its focused corruption checks.
 
 ## Explicit embedded PNG textures
@@ -182,7 +182,7 @@ The output path must not already exist. The retained input is read without modif
 For the complete CPU reference workflow with source checks, run
 `PYTHONPATH=sdk/python python3 scripts/review_textured_quality_export.py` after
 building the release CLI and `attribute_review_import` example. It writes fresh
-local evidence; see [embedded PNG export evidence](../artifacts/embedded-png-export/README.md).
+local evidence; see embedded PNG export evidence (`artifacts/embedded-png-export/README.md`, archived).
 
 ## Verify an existing quality GLB
 
@@ -224,5 +224,5 @@ candidate attributes or embedded texture correspondence.
 Python uses `mesh.verify_quality_lod_export(client, path, options,
 expected_revision=revision, texture_files=texture_files)` without file I/O.
 The [saved-file review driver](../scripts/review_saved_quality_export.py) records
-fresh CPU reference evidence; see the [saved GLB fidelity record](../artifacts/saved-glb-fidelity/README.md).
+fresh CPU reference evidence; see the saved GLB fidelity record (`artifacts/saved-glb-fidelity/README.md`, archived).
 Transport checks run with `python3 scripts/test_mesh_quality_export_verify.py`.

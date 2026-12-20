@@ -82,5 +82,5 @@ Use a fresh output directory. Baseline failures and new results are kept separat
 workflow equality alone is not an independent geometric correctness proof because
 both executors share the CPU planner.
 
-[Retained verification](../artifacts/rounded-edge-modeling/verification.md) records
+Retained verification (`artifacts/rounded-edge-modeling/verification.md`, archived) records
 the exact tests, executors, baseline failures and accepted frozen workflows.

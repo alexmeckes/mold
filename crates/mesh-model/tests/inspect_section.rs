@@ -1,5 +1,5 @@
 use mesh_model::{
-    plane_trim::{inspect_section, Plane},
+    plane_trim::{Plane, inspect_section},
     *,
 };
 use num_rational::BigRational as R;
@@ -157,10 +157,12 @@ fn ordinary_sections_keep_independent_regions_holes_and_frozen_target_domain() {
     };
     let first = read(&both, &faces(&source), &plane);
     assert_eq!(first.regions.len(), 1);
-    assert!(first.regions[0]
-        .source_faces
-        .iter()
-        .all(|id| source.faces.contains_key(id)));
+    assert!(
+        first.regions[0]
+            .source_faces
+            .iter()
+            .all(|id| source.faces.contains_key(id))
+    );
     let all = read(&both, &faces(&both), &plane);
     assert_eq!(all.frame, first.frame);
     assert_eq!(all.regions.len(), 2);
@@ -235,10 +237,12 @@ fn ordinary_section_uses_undeclared_warped_quads_actual_physical_diagonal() {
     assert_eq!(report.regions.len(), 1);
     assert!(report.regions[0].holes.is_empty());
     assert_eq!(report.regions[0].outer.len(), 5); // Includes the noncollinear diagonal kink.
-    assert!(report.regions[0]
-        .outer
-        .iter()
-        .any(|p| (0..3).all(|k| (p[k] - expected[k]).abs() < 1e-13)));
+    assert!(
+        report.regions[0]
+            .outer
+            .iter()
+            .any(|p| (0..3).all(|k| (p[k] - expected[k]).abs() < 1e-13))
+    );
 }
 #[test]
 fn ordinary_section_rejects_incomplete_nontransverse_invalid_and_overbudget_sources() {

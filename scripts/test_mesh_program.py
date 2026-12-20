@@ -8,9 +8,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk" / "python"))
-from mesh_kernel import Client, KernelError
-from mesh_program import Parameter, Program, ProgramDocument, output_target
-from mesh_profile import Parameter as ProfileParameter, ProfileDocument, Sketch
+from mold._legacy.mesh_kernel import Client, KernelError
+from mold._legacy.mesh_program import Parameter, Program, ProgramDocument, output_target
+from mold._legacy.mesh_profile import Parameter as ProfileParameter, ProfileDocument, Sketch
 
 
 class ProgramTests(unittest.TestCase):

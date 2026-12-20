@@ -1,6 +1,6 @@
 # Editable grip, curved guard and hollow socket
 
-The [construction program](../artifacts/mesh-shaping/program.json) exercises all four
+The construction program (`artifacts/mesh-shaping/program.json`, archived) exercises all four
 [mesh shaping operations](README.md#modeling-contracts) in a small game-modeling fixture.
 It creates a solid grip with an attached curved guard and a separate hollow socket.
 The guard has an open end; the socket is deliberately separated by a gap. This is a
@@ -42,17 +42,17 @@ characteristic 0.
 
 ## Verification and reproduction
 
-The [verification driver](../artifacts/mesh-shaping/verify.py) checks independently
+The verification driver (`artifacts/mesh-shaping/verify.py`, archived) checks independently
 calculated heel and spin sample positions, the uninflated shell volume, normal
 offset targets, socket radii and annulus volume. It checks manifold winding,
 component topology, attached attributes, private preview, replay, rejected
 regeneration, undo/redo and native continuation. The native continuation comparison
 ignores newly allocated IDs while preserving the attributed geometric graph.
 
-The [recorded verification](../artifacts/mesh-shaping/verification.md) includes the
-[passing workflow report](../artifacts/mesh-shaping/verified/report.json), exact
+The recorded verification (`artifacts/mesh-shaping/verification.md`, archived) includes the
+passing workflow report (`artifacts/mesh-shaping/verified/report.json`, archived), exact
 CPU/Metal mesh comparisons, validated GLB exports and
-[isometric view](../artifacts/mesh-shaping/verified/grip-isometric.png).
+isometric view (`artifacts/mesh-shaping/verified/grip-isometric.png`, archived).
 
 Run in a fresh output directory from the workspace root:
 

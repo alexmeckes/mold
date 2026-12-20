@@ -8,8 +8,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk" / "python"))
-from mesh_kernel import Client, KernelError
-from mesh_polygon import IndexedMesh, PolygonDocument
+from mold._legacy.mesh_kernel import Client, KernelError
+from mold._legacy.mesh_polygon import IndexedMesh, PolygonDocument
 
 
 FAKE = '''#!/usr/bin/env python3

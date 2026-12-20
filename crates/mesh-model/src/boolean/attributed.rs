@@ -508,7 +508,7 @@ mod tests {
         let empty = PolyMesh::default();
         assert!(
             Charts::new(&m, &empty)
-                .reject_coalescing(&[polygon.clone()], &mut budget())
+                .reject_coalescing(std::slice::from_ref(&polygon), &mut budget())
                 .unwrap_err()
                 .to_string()
                 .contains("coalescing")

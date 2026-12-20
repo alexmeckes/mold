@@ -8,9 +8,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
-from mesh_editable import editable_box, editable_loft, editable_prism
-from mesh_kernel import Client
-from mesh_program import Program, ProgramDocument, output_target
+from mold._legacy.mesh_editable import editable_box, editable_loft, editable_prism
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_program import Program, ProgramDocument, output_target
 
 BINARY = os.environ.get("MESH_CLI") or os.environ.get("MESH_TEST_BINARY")
 POINTS = [(0, 0), (2, 0), (0, 1)]

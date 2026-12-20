@@ -26,6 +26,6 @@ fixtures supplement visual review, exact reference/Metal comparisons, native
 continuation and GLB validation. Recorded prior evidence remains unchanged.
 
 The implementation and retained acceptance are described in the
-[verification notes](../artifacts/anatomy-modeling-tools/verification.md).
+verification notes (`artifacts/anatomy-modeling-tools/verification.md`, archived).
 The glove fixture is an authored open fingerless back sheet matched to rest-hand
 dimensions, not a closed collision-fitted garment.

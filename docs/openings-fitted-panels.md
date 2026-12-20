@@ -33,7 +33,7 @@ presence reject atomically.
 
 ## Cosmetic receiver workflow
 
-The [acceptance fixture](../artifacts/openings-fitted-panels/README.md) constructs a
+The acceptance fixture (`artifacts/openings-fitted-panels/README.md`, archived) constructs a
 fictional sci-fi receiver with a complete rounded rectangular port, a removable
 curved side panel, a fitted grip pad, four projected fasteners and an attributed
 rounded rail. It is a game prop in arbitrary model units with no working mechanism.
@@ -44,5 +44,5 @@ them.
 Parameter replay changes body length/depth, rim width and panel clearance. Acceptance
 checks GPU/reference meshes under the existing tolerance, panel/target distances,
 channel preservation, open port, atomic failure, undo/redo, native continuation,
-exported corner associations and engine import. See the [verification record](../artifacts/openings-fitted-panels/verification.md)
+exported corner associations and engine import. See the verification record (`artifacts/openings-fitted-panels/verification.md`, archived)
 for measured results and artifact provenance.

@@ -11,9 +11,9 @@ from unittest.mock import Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
-from mesh_solid_cli import main
-from mesh_moves import compile_moves
-from mesh_surface_plan import SurfacePlan
+from mold._legacy.mesh_solid_cli import main
+from mold._legacy.mesh_moves import compile_moves
+from mold._legacy.mesh_surface_plan import SurfacePlan
 
 
 class SurfaceCliTests(unittest.TestCase):

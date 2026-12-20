@@ -24,7 +24,7 @@ class DimensionPolicyTests(unittest.TestCase):
                 self.assertEqual(p['export_checks']['panels']['tolerance'], 1e-6)
 
     def test_interval_is_within_requested_error(self):
-        from mesh_dimension_policy import _volume_interval
+        from mold._legacy.mesh_dimension_policy import _volume_interval
         center, tol = F(1,3), 1e-12
         interval = _volume_interval(center, tol)
         self.assertLessEqual(F(interval['min']), center)
@@ -50,7 +50,7 @@ class DimensionPolicyTests(unittest.TestCase):
         self.assertEqual(p['checks']['samples'], {})
 
     def test_dispatcher(self):
-        from mesh_dimension_policy import dimension_policy_from_spec
+        from mold._legacy.mesh_dimension_policy import dimension_policy_from_spec
         spec = dict(kind='simple_prism', outline=[[0,0],[1,0],[0,1]],
                     height=2, tolerance=0, volume_tolerance=0, max_triangles=8)
         self.assertEqual(dimension_policy_from_spec(spec)['checks']['volume'],
@@ -61,7 +61,7 @@ class DimensionPolicyTests(unittest.TestCase):
                 dimension_policy_from_spec(bad)
 
     def test_named_hole_width_and_guards(self):
-        from mesh_dimension_policy import dimension_policy_from_spec
+        from mold._legacy.mesh_dimension_policy import dimension_policy_from_spec
         target = dict(kind="rectangular_profile", dimensions={"width": .5}, axis="Z",
             interval=[0,1], outer={"min":[-2,-2],"max":[2,2]},
             holes=[{"min":[{"parameter":"width","scale":-.5,"offset":1},-.5],

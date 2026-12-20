@@ -52,7 +52,7 @@ It uses the existing private preview, commit, replay, replacement regeneration,
 live undo/redo, current-state checkpoint reopen and GLB recovery checks. Explicit
 reference and actual GPU executors must agree exactly on mesh content, IDs,
 assemblies and GLB bytes. Position and volume bounds stay fixed at 0.0002.
-The [retained passing report](../artifacts/reusable-curves-profiles/README.md)
+The retained passing report (`artifacts/reusable-curves-profiles/README.md`, archived)
 records both variants on explicit reference and actual Apple M5 Pro / Metal,
 exact executor agreement and unchanged unrelated content. Maximum section error
 is 6.181222467205316e-8 under the fixed 0.0002 bound. Focused checks and quick
@@ -107,6 +107,6 @@ constructs the section frames at all 25 rings.
 Load the fixture as a `define_program` transaction. Changing `bend` from
 `0.6` to `1.0` moves the tip 0.4 model units sideways while keeping the
 mounting section fixed. A separate `width` edit changes the cross-section
-dimensions. The [workflow report](../benchmarks/agent-modeling/keyed-leg-edit-development/physical-workflow.json)
+dimensions. The workflow report (`benchmarks/agent-modeling/keyed-leg-edit-development/physical-workflow.json`, archived)
 records independent corner and dimension checks for all three shapes and
 matching represented meshes on the reference and wgpu executors.

@@ -197,7 +197,7 @@ limit; the 4,096-retained-transaction limit is unchanged.
 
 ## Verification scope
 
-The [solid detailing workflow](../artifacts/precise-solid-detailing/README.md)
+The solid detailing workflow (`artifacts/precise-solid-detailing/README.md`, archived)
 passes the original enclosure's combined source/detail/rim batch cycle on CPU
 reference and Metal. All authored controls and source triangle domains remain
 fixed across baseline, changed and returned states; the largest checkpoint is
@@ -219,7 +219,7 @@ evaluation contract and separate f32-consumer diagnostic described in
 [precise surface solids](precise-surface-solids.md#explicit-game-export).
 Earlier panel/Y surface-quality limitations remain open.
 
-The [retained workflow](../artifacts/precise-feature-stack/README.md) passes on CPU
+The retained workflow (`artifacts/precise-feature-stack/README.md`, archived) passes on CPU
 reference and Apple M5 Pro / Metal. Both executors agree exactly on all three
 meshes, named outputs, immutable source snapshots and GLBs for the same normalized
 requests. The final baseline matches its original geometry, attributes and output
@@ -228,7 +228,7 @@ error peaks at 1.4218709798452522e-7, below the original 8e-7 gate. The retained
 metadata verifies 979 source hashes and the executable hash. Earlier original
 precise and shell/place checkpoints also reopen with unchanged native bytes.
 
-The [complete verification](../artifacts/precise-feature-stack/checks/coverage-summary.json)
+The complete verification (`artifacts/precise-feature-stack/checks/coverage-summary.json`, archived)
 passes 2,284 Rust tests in one workspace invocation (six existing manual diagnostics
 ignored), doc tests, 344 Python tests, strict Clippy and CPU/actual-Metal integration
 smoke. The [eight-request example](examples/precise-feature-stack.jsonl) also passes

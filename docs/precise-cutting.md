@@ -140,7 +140,7 @@ JSON exceeds the limit; compact JSON must also fit. No history pruning or source
 rounding establishes a size pass.
 
 The [frozen fixture](../scripts/precise_cut_intake.py) SHA-binds the original
-[accepted joined intake](../artifacts/precise-connections/README.md), preserving
+accepted joined intake (`artifacts/precise-connections/README.md`, archived), preserving
 its dimensions, eight-corner elbow, `16 → 24 → 16` collar cycle and original
 supports. The [independent oracle](../scripts/precise_cut_oracle.py) integrates
 signed clipped triangle chains with algebraic cap fans, independently of engine
@@ -154,8 +154,8 @@ only a completed retained report establishes workflow acceptance.
 
 ## Recorded scope
 
-The [retained report](../artifacts/precise-cutting/README.md) and
-[summary](../artifacts/precise-cutting/summary.json) distinguish completed checks
+The retained report (`artifacts/precise-cutting/README.md`, archived) and
+summary (`artifacts/precise-cutting/summary.json`, archived) distinguish completed checks
 from the interrupted original-intake run. Three small fixtures pass full CPU
 reference/Metal recovery. The original intake baseline passes full recovery;
 changed geometry, attributes, export, the initial two-transaction checkpoint and

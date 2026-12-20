@@ -625,3 +625,176 @@ pub fn import_obj(
         options: options.clone(),
     })
 }
+
+fn obj_material_token(
+    slot: u32,
+    materials: &BTreeMap<u32, crate::game::export::Material>,
+) -> String {
+    if let Some(name) = materials.get(&slot).and_then(|m| m.name.as_deref())
+        && !name.is_empty()
+        && !name.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return name.to_owned();
+    }
+    format!("material_{slot}")
+}
+
+/// Export a validated [`PolyMesh`] into a deterministic Wavefront `.obj` string preserving
+/// polygon faces, corner UVs, split corner normals, and `usemtl` material tokens.
+pub fn mesh_to_obj_string(
+    mesh: &PolyMesh,
+    materials: &BTreeMap<u32, crate::game::export::Material>,
+) -> Result<String, crate::ModelError> {
+    use std::fmt::Write;
+
+    if mesh.faces.is_empty() || mesh.vertices.is_empty() {
+        return Err(crate::invalid("cannot export an empty mesh to OBJ"));
+    }
+    crate::validate(mesh)?;
+    let (triangulation, normals) = crate::shading::triangulate_with_corner_normals(mesh)?;
+
+    let mut slots: BTreeMap<VertexId, usize> = BTreeMap::new();
+    for (i, &id) in triangulation.vertex_ids.iter().enumerate() {
+        slots.insert(id, i + 1);
+    }
+
+    let total_corners: usize = mesh.faces.values().map(|f| f.vertices.len()).sum();
+    let estimated_bytes = 256 + mesh.vertices.len() * 32 + total_corners * 24 + normals.len() * 128;
+    let mut text = String::with_capacity(estimated_bytes);
+    text.push_str("# Mold owned mesh kernel; polygon OBJ; corner UVs and material groups\n");
+
+    for p in mesh.vertices.values() {
+        let _ = writeln!(text, "v {} {} {}", p[0], p[1], p[2]);
+    }
+    for f in mesh.faces.values() {
+        for uv in &f.corner_uvs {
+            let _ = writeln!(text, "vt {} {}", uv[0], uv[1]);
+        }
+    }
+    for tri in &normals {
+        for n in tri {
+            let _ = writeln!(text, "vn {} {} {}", n[0], n[1], n[2]);
+        }
+    }
+
+    let mut corner = 1usize;
+    let mut triangle_offset = 0usize;
+    let mut normal_slots: Vec<usize> = Vec::new();
+    let mut corner_lookup: BTreeMap<VertexId, usize> = BTreeMap::new();
+
+    for (id, f) in &mesh.faces {
+        let mat_token = obj_material_token(f.material, materials);
+        let _ = writeln!(text, "usemtl {mat_token}");
+
+        let mut triangle_end = triangle_offset;
+        while triangle_end < triangulation.triangle_faces.len()
+            && triangulation.triangle_faces[triangle_end] == *id
+        {
+            triangle_end += 1;
+        }
+        let face_tris = &triangulation.mesh.triangles[triangle_offset..triangle_end];
+        let use_map = f.vertices.len() > 8;
+        if use_map {
+            corner_lookup.clear();
+            for (k, &vid) in f.vertices.iter().enumerate() {
+                corner_lookup.insert(vid, k);
+            }
+        }
+        let corner_index = |v_slot: u32, map: &BTreeMap<VertexId, usize>| -> usize {
+            let vid = triangulation.vertex_ids[v_slot as usize];
+            if use_map {
+                map[&vid]
+            } else {
+                f.vertices
+                    .iter()
+                    .position(|&v| v == vid)
+                    .expect("triangulated vertex belongs to face")
+            }
+        };
+
+        if f.hole_starts.is_empty() && f.quad_diagonal.is_none() {
+            normal_slots.clear();
+            normal_slots.resize(f.vertices.len(), 0);
+            for (i, triangle) in face_tris.iter().enumerate() {
+                for (j, &v_slot) in triangle.iter().enumerate() {
+                    let k = corner_index(v_slot, &corner_lookup);
+                    if normal_slots[k] == 0 {
+                        normal_slots[k] = (triangle_offset + i) * 3 + j + 1;
+                    }
+                }
+            }
+            text.push('f');
+            for (k, v) in f.vertices.iter().enumerate() {
+                let _ = write!(text, " {}/{}/{}", slots[v], corner + k, normal_slots[k]);
+            }
+            text.push('\n');
+        } else {
+            for (i, triangle) in face_tris.iter().enumerate() {
+                text.push('f');
+                for (j, &v_slot) in triangle.iter().enumerate() {
+                    let k = corner_index(v_slot, &corner_lookup);
+                    let _ = write!(
+                        text,
+                        " {}/{}/{}",
+                        v_slot as usize + 1,
+                        corner + k,
+                        (triangle_offset + i) * 3 + j + 1
+                    );
+                }
+                text.push('\n');
+            }
+        }
+
+        corner += f.vertices.len();
+        triangle_offset = triangle_end;
+    }
+
+    Ok(text)
+}
+
+/// Export a validated [`PolyMesh`] to a Wavefront `.obj` file on disk, returning the number of
+/// UTF-8 bytes written.
+pub fn write_obj(
+    mesh: &PolyMesh,
+    materials: &BTreeMap<u32, crate::game::export::Material>,
+    path: impl AsRef<std::path::Path>,
+) -> Result<usize, crate::ModelError> {
+    let text = mesh_to_obj_string(mesh, materials)?;
+    std::fs::write(path.as_ref(), &text)
+        .map_err(|e| crate::invalid(format!("failed to write OBJ file: {e}")))?;
+    Ok(text.len())
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::*;
+    use crate::{Operation, Primitive, evaluate_reference, plan};
+
+    #[test]
+    fn mesh_to_obj_string_roundtrips_box_and_material_names() {
+        let mesh = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box {
+                    size: [2.0, 1.0, 3.0],
+                }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let mut materials = BTreeMap::new();
+        materials.insert(
+            0,
+            crate::game::export::Material {
+                name: Some("hull_steel".into()),
+                ..Default::default()
+            },
+        );
+        let obj = mesh_to_obj_string(&mesh, &materials).unwrap();
+        assert!(obj.contains("usemtl hull_steel\n"));
+        let imported = import_obj(&obj, &ImportOptions::default(), 1).unwrap();
+        assert_eq!(imported.mesh.vertices.len(), mesh.vertices.len());
+        assert_eq!(imported.mesh.faces.len(), mesh.faces.len());
+        assert!(mesh_to_obj_string(&PolyMesh::default(), &materials).is_err());
+    }
+}

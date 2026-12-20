@@ -1,6 +1,6 @@
 # Editable robot elbow housing
 
-The [construction program](../artifacts/elbow-primitives/program.json) combines
+The construction program (`artifacts/elbow-primitives/program.json`, archived) combines
 four modeling primitives in one connected armor housing. It uses semantic queries,
 count-checked secondary targets and named outputs throughout; generated IDs are
 never authored into the program. Optimization is paused.
@@ -46,17 +46,17 @@ execution. GPU initialization failure is a failure, never a fallback. Use
 during a run: the driver freezes and rechecks binary, program and driver hashes.
 Use `--binary PATH` to supply a frozen executable copy.
 
-The [retained report](../artifacts/elbow-primitives/verified/report.json) records
+The retained report (`artifacts/elbow-primitives/verified/report.json`, archived) records
 independent profile-plane, Coons, cubic guide, sampled normal/thickness, attributed
 skin, topology and export checks. Eighteen full attributed mesh snapshots per
 backend cover source/result stages and both parameter cases. Preview isolation,
 request replay, actual geometric rejection during program replacement, rollback,
 undo/redo, native reopening and continued regeneration are also checked.
 
-The [GPU viewer](../artifacts/elbow-primitives/verified/gpu/viewer.html),
-[GLB](../artifacts/elbow-primitives/verified/gpu/elbow.glb) and
-[native editable checkpoint](../artifacts/elbow-primitives/verified/gpu/document.json)
+The GPU viewer (`artifacts/elbow-primitives/verified/gpu/viewer.html`, archived),
+GLB (`artifacts/elbow-primitives/verified/gpu/elbow.glb`, archived) and
+native editable checkpoint (`artifacts/elbow-primitives/verified/gpu/document.json`, archived)
 are the default model. Run the driver to create fresh alternatives. Full workspace
-and schema checks are linked from the [evidence guide](../artifacts/elbow-primitives/README.md).
+and schema checks are linked from the evidence guide (`artifacts/elbow-primitives/README.md`, archived).
 This is bounded modeling correctness evidence; it establishes neither GPU speedup
 nor additional native Blender parity.

@@ -6,8 +6,8 @@ import sys
 import tempfile
 import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'sdk/python'))
-from mesh_plane_profile_policy import plane_capped_profile_policy, check_plane_capped_profile
-from mesh_export_checks import check_export
+from mold._legacy.mesh_plane_profile_policy import plane_capped_profile_policy, check_plane_capped_profile
+from mold._legacy.mesh_export_checks import check_export
 
 
 def target():

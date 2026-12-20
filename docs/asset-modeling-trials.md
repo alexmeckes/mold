@@ -11,7 +11,7 @@ Optimization remains paused. All trials used explicit CPU reference execution.
 | Door/window wall module | Thirteen separate parts form the asset. Openings, wall volume, recessed door, sill and the 3 → 3.3 height edit pass. Reopening the baseline and applying the same edit reproduces the taller source mesh exactly. | [Brief and trial](examples/asset-trials/building/README.md) |
 | Creature head | Closed loft, muzzle sculpt and volume relaxation pass; 32 end-ring vertices stay fixed, symmetry is retained, and muzzle displacement is about 0.175. Two eye instances complete the assembly; source geometry and resolved assembly reopen exactly. | [Trial ledger](examples/asset-trials/organic/TRIAL.md) |
 
-The [retained report](../artifacts/asset-modeling-trials/README.md) includes review
+The retained report (`artifacts/asset-modeling-trials/README.md`, archived) includes review
 images, the exact binary scope, a compact result summary and compressed evidence.
 These are modest assets, not a complete character, textured production pack or
 general modeling benchmark. Passing geometry checks does not establish appearance

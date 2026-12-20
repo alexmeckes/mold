@@ -110,7 +110,7 @@ This milestone makes no performance or GPU-scaling claim.
 
 ## Retained acceptance
 
-The [root report](../artifacts/profile-solid-construction/verification.md) records
+The root report (`artifacts/profile-solid-construction/verification.md`, archived) records
 three frozen cases passing every gate on CPU and Apple M5 Pro/Metal. The additional
 combined-control enclosure completes recovery with exact CPU/GPU meshes and GLB,
 but misses its frozen volume gate: error 4.14335e-6 versus 2e-6 allowed. Every vertex
@@ -120,6 +120,6 @@ partial. Focused verification passes 136 distinct Rust and 179 Python tests.
 
 The separate [precise profile-solid path](precise-profile-solids.md) now accepts
 the original combined edit with its unchanged canonical position/volume gates.
-Its [retained verification](../artifacts/precise-profile-solids/README.md) uses
+Its retained verification (`artifacts/precise-profile-solids/README.md`, archived) uses
 authored f64 profiles and precise feature stacks. This is a separate API path;
 the ordinary f32 result and historical failure above remain unchanged.

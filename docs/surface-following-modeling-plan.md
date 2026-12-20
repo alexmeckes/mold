@@ -53,5 +53,5 @@ Native reload checks use that editable cage, keeping within the existing 64 MiB
 checkpoint bound. Subdivided surfaces are exported as snapshots, HTML and GLB;
 the final head's native checkpoint exceeds the bound even with one transaction.
 
-See the [recorded verification](../artifacts/surface-following-modeling/verification.md)
+See the recorded verification (`artifacts/surface-following-modeling/verification.md`, archived)
 for head/armor outputs, independent checks, API execution and native size limits.

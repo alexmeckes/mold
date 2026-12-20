@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"sdk/python"))
-from mesh_attribute_preservation import assess_attribute_preservation, require_attribute_preservation, _SCOPE
+from mold._legacy.mesh_attribute_preservation import assess_attribute_preservation, require_attribute_preservation, _SCOPE
 
 REVISION = 2**63+3
 MESH = {"vertices": {str(i): [0, 0, 0] for i in (1, 2, 2**64-1)},

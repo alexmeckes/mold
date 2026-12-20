@@ -119,6 +119,6 @@ retired request IDs and start new history at their saved revision.
 ## Verification
 
 The [courtyard workflow](environment-courtyard.md) combines the operations and
-current-state recovery on two frozen terrain/footprint cases. The [retained report](../artifacts/terrain-site-modeling/verification.md)
+current-state recovery on two frozen terrain/footprint cases. The retained report (`artifacts/terrain-site-modeling/verification.md`, archived)
 records independent geometry checks and exact CPU/Metal meshes, IDs, assemblies
 and GLB exports, with the supported scope kept explicit.

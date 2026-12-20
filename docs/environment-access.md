@@ -86,11 +86,11 @@ endpoint controls. Native tests separately cover sloped and reversed wall steps,
 rotated stairs, invalid targets and strict displacement rejection.
 
 Actual retained outcomes are recorded in the
-[verification report](../artifacts/site-access-modeling/verification.md).
+verification report (`artifacts/site-access-modeling/verification.md`, archived).
 
 ## Accepted run
 
 Baseline and changed cases pass on explicit reference and actual Apple M5 Pro /
 Metal, with exact meshes, entity IDs, assemblies and all four paired GLBs. Both
-represented approach slopes pass the strict 0.16 bound. See the [retained report](../artifacts/site-access-modeling/verification.md)
+represented approach slopes pass the strict 0.16 bound. See the retained report (`artifacts/site-access-modeling/verification.md`, archived)
 for exact source/executable hashes, review fixes, recovery and verification scope.

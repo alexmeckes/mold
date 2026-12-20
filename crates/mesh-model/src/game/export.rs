@@ -2,74 +2,8 @@
 use super::*;
 use serde_json::{Value, json};
 mod textures;
+pub use mold_runtime::{AlphaMode, Material, TextureReference};
 pub use textures::{EmbeddedTextures, validate_embedded_textures};
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum AlphaMode {
-    #[default]
-    Opaque,
-    Mask,
-    Blend,
-}
-/// External URI relative to the GLB; resources must be distributed beside the asset.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct TextureReference {
-    pub uri: String,
-    #[serde(default)]
-    pub tex_coord: u32,
-}
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Material {
-    pub base_color: [f32; 4],
-    pub metallic: f32,
-    pub roughness: f32,
-    pub double_sided: bool,
-    #[serde(default)]
-    pub alpha_mode: Option<AlphaMode>,
-    #[serde(default = "default_cutoff")]
-    pub alpha_cutoff: f32,
-    #[serde(default)]
-    pub base_color_texture: Option<TextureReference>,
-    #[serde(default)]
-    pub metallic_roughness_texture: Option<TextureReference>,
-    #[serde(default)]
-    pub normal_texture: Option<TextureReference>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    #[serde(default)]
-    pub emissive_factor: [f32; 3],
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub normal_scale: Option<f32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub occlusion_texture: Option<TextureReference>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub occlusion_strength: Option<f32>,
-}
-fn default_cutoff() -> f32 {
-    0.5
-}
-impl Default for Material {
-    fn default() -> Self {
-        Self {
-            base_color: [0.7, 0.7, 0.7, 1.],
-            metallic: 0.,
-            roughness: 0.8,
-            double_sided: false,
-            alpha_mode: None,
-            alpha_cutoff: 0.5,
-            base_color_texture: None,
-            metallic_roughness_texture: None,
-            normal_texture: None,
-            name: None,
-            emissive_factor: [0.; 3],
-            normal_scale: None,
-            occlusion_texture: None,
-            occlusion_strength: None,
-        }
-    }
-}
 
 pub struct BundleLod<'a> {
     pub level: usize,

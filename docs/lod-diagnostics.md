@@ -157,7 +157,7 @@ quality advantage is implied.
 
 ## Frozen game-asset verification
 
-The [retained report](../benchmarks/mesh-lod-diagnostics-2026-10-31.json) records
+The retained report (`benchmarks/mesh-lod-diagnostics-2026-10-31.json`, archived) records
 27 passing focused CPU tests and one rerun of the two
 [frozen game assets](deep-lod-assets.md). All six complete LOD outputs match the
 prior retained outputs exactly after removing the new diagnostics field, including
@@ -184,6 +184,6 @@ Verification used the pinned release CPU build and explicit-reference CLI. One
 test initially assumed isolated vertices were valid; the existing validator
 correctly rejects them. The test expectation was corrected and the assessment
 tests rerun; no geometry guard changed. Logs and complete fixture data are retained
-in the [compressed evidence](../benchmarks/mesh-lod-diagnostics-2026-10-31-evidence.tar.gz).
+in the compressed evidence (`benchmarks/mesh-lod-diagnostics-2026-10-31-evidence.tar.gz`, archived).
 Full workspace/GPU tests, native replay and rendered appearance acceptance were
 not run for these read-only diagnostic additions. No speedup is claimed.

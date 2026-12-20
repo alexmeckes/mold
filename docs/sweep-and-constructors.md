@@ -42,12 +42,12 @@ Example low-level JSONL command:
 Constructor trigonometry and shared revolve evaluation generate host-side primitive
 constants. Existing GPU literal recipes construct the returned mesh from those
 constants, as for the existing cylinder. This does not claim GPU trigonometry.
-See the [constructor report](../artifacts/primitive-constructors/report.json) and
-individual viewers for [sphere](../artifacts/primitive-constructors/sphere.html),
-[cone](../artifacts/primitive-constructors/cone.html),
-[frustum](../artifacts/primitive-constructors/frustum.html),
-[torus](../artifacts/primitive-constructors/torus.html) and
-[capsule](../artifacts/primitive-constructors/capsule.html).
+See the constructor report (`artifacts/primitive-constructors/report.json`, archived) and
+individual viewers for sphere (`artifacts/primitive-constructors/sphere.html`, archived),
+cone (`artifacts/primitive-constructors/cone.html`, archived),
+frustum (`artifacts/primitive-constructors/frustum.html`, archived),
+torus (`artifacts/primitive-constructors/torus.html`, archived) and
+capsule (`artifacts/primitive-constructors/capsule.html`, archived).
 
 ## Sweep geometry contract
 
@@ -155,8 +155,8 @@ cargo fmt --all -- --check
 
 Drivers retain JSONL commands/responses and refuse to overwrite existing attempt
 evidence. They are deterministic API controllers, not live-model success benchmarks.
-See [verification](../artifacts/bent-hollow-tube/verification.md) and the
-[tube report](../artifacts/bent-hollow-tube/report.json). Matched lofts and bounded
+See verification (`artifacts/bent-hollow-tube/verification.md`, archived) and the
+tube report (`artifacts/bent-hollow-tube/report.json`, archived). Matched lofts and bounded
 convex-input Booleans are now available in [solid modeling](solid-modeling.md).
 Closed-path transport, automatic sampling, mitered elbows, general concave-input
 Booleans and exact curved geometry remain future work.

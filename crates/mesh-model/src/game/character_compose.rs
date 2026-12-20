@@ -2294,8 +2294,11 @@ mod tests {
         {
             let mut cur = Some(head_bone_idx);
             while let Some(bi) = cur {
-                for k in 0..3 {
-                    head_world[k] += body_skin.bones[bi].rest_local.translation[k];
+                for (dst, &src) in head_world
+                    .iter_mut()
+                    .zip(&body_skin.bones[bi].rest_local.translation)
+                {
+                    *dst += src;
                 }
                 cur = body_skin.bones[bi].parent.map(|p| p as usize);
             }

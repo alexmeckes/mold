@@ -41,28 +41,7 @@ pub struct MorphTarget {
     pub name: String,
     pub deltas: Vec<MorphDelta>,
 }
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Pose {
-    /// Absolute local transforms; empty means all rest transforms.
-    #[serde(default)]
-    pub local_transforms: Vec<Frame>,
-    #[serde(default)]
-    pub morph_weights: BTreeMap<String, f32>,
-}
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct PoseKey {
-    pub time: f32,
-    pub pose: Pose,
-}
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Clip {
-    pub name: String,
-    /// Discrete STEP keys. No continuous-time safety claim.
-    pub keys: Vec<PoseKey>,
-}
+pub use mold_runtime::{Clip, Pose, PoseKey};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {

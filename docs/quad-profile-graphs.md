@@ -128,6 +128,6 @@ Downstream bending, shelling and finite subdivision retain their own precision,
 contact and resource limits. Profile construction does not guarantee that every
 width/depth/thickness combination can be shelled or subdivided without rejection.
 
-The [recorded forearm verification](../artifacts/quad-profile-graphs/verification.md)
+The recorded forearm verification (`artifacts/quad-profile-graphs/verification.md`, archived)
 includes independent geometry checks, CPU/Metal comparisons, native continuation
 and reviewed snapshots.

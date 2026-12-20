@@ -7,9 +7,9 @@ import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sdk/python'))
 import mesh
-from mesh_kernel import Client
-from mesh_prism_edit import edit_prism_corner
-from mesh_source_edit import patch_source
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_prism_edit import edit_prism_corner
+from mold._legacy.mesh_source_edit import patch_source
 
 
 class PrismEditTests(unittest.TestCase):
@@ -147,12 +147,12 @@ class PrismEditTests(unittest.TestCase):
             patch_source(source, [], binary=self.binary, reference=True,
                          out=self.directory/'rejected', expected_source_sha256='0'*64)
         self.assertFalse((self.directory/'rejected').exists())
-        import mesh_prism_edit
+        from mold._legacy import mesh_prism_edit
         real_patch = mesh_prism_edit.patch_source
         def raced(*args, **kwargs):
             source.write_bytes(source.read_bytes()+b'\n')
             return real_patch(*args, **kwargs)
-        with patch('mesh_prism_edit.patch_source', side_effect=raced):
+        with patch('mold._legacy.mesh_prism_edit.patch_source', side_effect=raced):
             with self.assertRaisesRegex(ValueError, 'Source changed'):
                 self.edit(source)
         self.assertFalse((self.directory/'edited').exists())

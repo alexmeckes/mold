@@ -96,9 +96,9 @@ reference execution and JSONL transport/decoding, not GPU-kernel throughput.
 
 ## Recorded results
 
-The [accepted report](../benchmarks/mesh-incremental-placement-2026-11-01.json)
+The accepted report (`benchmarks/mesh-incremental-placement-2026-11-01.json`, archived)
 retains all timings, exact hashes and verification scope. The
-[evidence archive](../benchmarks/mesh-incremental-placement-2026-11-01-evidence.tar.gz)
+evidence archive (`benchmarks/mesh-incremental-placement-2026-11-01-evidence.tar.gz`, archived)
 contains before/after source, driver snapshots, native inputs/outputs and logs.
 Executables are identified by hash but excluded from the retained archive.
 

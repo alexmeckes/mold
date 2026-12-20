@@ -231,7 +231,7 @@ concentrated end transitions remain visible after one subdivision step; it is no
 an automatic production-quality shoulder asset or a smooth-limit guarantee.
 
 Recorded workflow results and exact limits are collected in the
-[verification report](../artifacts/controlled-curved-bevels/verification.md).
+verification report (`artifacts/controlled-curved-bevels/verification.md`, archived).
 
 For longer two-arm joins, actual interior station cuts and distributed quad endings,
 see [connected curved bevels](connected-curved-bevels.md). Those are separate bounded

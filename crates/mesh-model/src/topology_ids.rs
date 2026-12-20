@@ -236,8 +236,10 @@ mod tests {
     }
     #[test]
     fn id_ranges_entity_budget_still_precedes_nonfinite_and_id_errors() {
-        let mut m = PolyMesh::default();
-        m.vertices = (1..=100001).map(|id| (VertexId(id), [0.; 3])).collect();
+        let mut m = PolyMesh {
+            vertices: (1..=100001).map(|id| (VertexId(id), [0.; 3])).collect(),
+            ..PolyMesh::default()
+        };
         m.vertices.insert(VertexId(1), [f32::NAN, 0., 0.]);
         assert!(
             crate::validate_topology(&m)

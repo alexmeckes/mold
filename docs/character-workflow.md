@@ -1,6 +1,6 @@
 # A reproducible stylized bust workflow
 
-The authored [bust program](../artifacts/character-foundations/program.json) uses a
+The authored bust program (`artifacts/character-foundations/program.json`, archived) uses a
 closed sixteen-sample loft through torso, shoulders, neck, jaw, cheeks and cranium.
 A count-checked head selection receives a replayable grab stroke with an explicit
 X symmetry plane. The neck ring stays pinned and a separate jaw group has a 0.2
@@ -22,7 +22,7 @@ request, so its exit status alone does not prove success. This example is an
 explicit CPU reference session. Its subdivision request returns a derived mesh
 and unchanged cage, without replacing the document's editable coarse mesh.
 
-The [acceptance driver](../artifacts/character-foundations/driver.py) runs a broader
+The acceptance driver (`artifacts/character-foundations/driver.py`, archived) runs a broader
 workflow with a frozen CLI executable, checks its SHA-256 before and after, and
 refuses an existing output directory. The default runs both explicit reference and
 actual GPU recipe execution; a GPU failure remains a failure. Choose a fresh path
@@ -71,12 +71,12 @@ continuous limit-surface sculpting remain outside these bounded operations. See
 [character API](character-api.md) and [skinning](character-skinning.md) for contracts
 and persistent derived-state behavior.
 
-The original retained [driver](../artifacts/character-foundations/driver-initial.py)
+The original retained driver (`artifacts/character-foundations/driver-initial.py`, archived)
 observed one f32 ULP of executor variation from ordinary affine placement upstream
 of retopology projection; its original report remains failed and unchanged. The
 revised placement uses the existing character masked-transform planner to publish
 the same audited represented coordinates before projection. The focused
-[retopology verifier](../artifacts/character-foundations/verify-retopo.py) accepts
+retopology verifier (`artifacts/character-foundations/verify-retopo.py`, archived) accepts
 the final GPU bust mesh snapshot (which matches its native checkpoint payload)
 and reruns only the corrected ring recipe against the same frozen executable:
 

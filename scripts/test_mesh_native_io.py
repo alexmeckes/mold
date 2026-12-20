@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sdk/python"))
-from mesh_native_io import fingerprint, snapshot
+from mold._legacy.mesh_native_io import fingerprint, snapshot
 
 
 class NativeIO(unittest.TestCase):

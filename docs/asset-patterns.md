@@ -117,7 +117,7 @@ clearance certificate or GPU execution is implied.
 
 ## Recorded result
 
-The [retained vent report and gallery](../artifacts/asset-patterns/README.md) record
+The retained vent report and gallery (`artifacts/asset-patterns/README.md`, archived) record
 33 passing focused Rust tests and one CPU reference workflow. Five→seven louvers
 reuse one exported source mesh, with width and tilt updated atomically. Maximum
 world-corner error is below `2.94e-8` under the original `1e-5` gate. The selected

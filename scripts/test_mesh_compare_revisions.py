@@ -13,11 +13,11 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'sdk/python'))
-from mesh_revision_compare import compare_revisions, _equal, compare_fields
-from mesh_dimension_edit import edit_dimension
-from mesh_drawing import build_drawing, compile_drawing
-from mesh_kernel import Client
-from mesh_program import ProgramDocument
+from mold._legacy.mesh_revision_compare import compare_revisions, _equal, compare_fields
+from mold._legacy.mesh_dimension_edit import edit_dimension
+from mold._legacy.mesh_drawing import build_drawing, compile_drawing
+from mold._legacy.mesh_kernel import Client
+from mold._legacy.mesh_program import ProgramDocument
 
 BINARY = Path(os.environ.get('MESH_TEST_BINARY', ROOT/'target/release/mesh-cli')).resolve()
 
@@ -217,7 +217,7 @@ class NativeCompareTests(unittest.TestCase):
                              dict(target_revision=None, present=False, current=False))
 
     def test_source_change_during_load_rejects(self):
-        import mesh_revision_compare as comparator
+        from mold._legacy import mesh_revision_compare as comparator
         source = self.directory/'racing-source.json'
         source.write_bytes(self.before.read_bytes())
         original_read = comparator._read

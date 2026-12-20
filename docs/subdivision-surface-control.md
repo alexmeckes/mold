@@ -143,6 +143,6 @@ Validation checks the cage and requested finite samples. It does not certify
 every unsampled part of the refined surface. Evaluate subdivision and inspect
 the intended poses before accepting a complete asset.
 
-The [connected head verification](../artifacts/subdivision-surface-control/verification.md)
+The connected head verification (`artifacts/subdivision-surface-control/verification.md`, archived)
 records cheek, eyelid and lip edits, native continuation, partial blink and smile,
 exact CPU/Metal comparison and visual limitations.

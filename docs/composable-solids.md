@@ -170,5 +170,5 @@ reject degenerate and tangent cutters atomically, check stale references, undo/r
 request replay, save/reopen/edit and exports. CPU model tests also cover cavity opening,
 refilling, nonconvex intersections and incorrect shell nesting.
 
-The [recorded acceptance report](../artifacts/composable-bracket/verification.md)
+The recorded acceptance report (`artifacts/composable-bracket/verification.md`, archived)
 describes the workflow, review fixes, reproduction commands and retained evidence.

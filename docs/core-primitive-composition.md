@@ -67,7 +67,7 @@ for successful outputs, plus matching rejection signatures. The earlier retained
 acceptance was unfulfilled. The driver now requires full acceptance by default;
 use `--expect-protected-seam-rejection` only to reproduce that historical check
 with an older binary.
-See [retained results](../artifacts/core-primitive-composition/README.md) for the
+See retained results (`artifacts/core-primitive-composition/README.md`, archived) for the
 specific hardware, binary and limitations; this is a bounded fixture suite, not
 universal composition support.
 

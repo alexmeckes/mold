@@ -74,7 +74,7 @@ per part and applies the engine's Z-up to Y-up root conversion.
 
 ## Acceptance and limits
 
-The [retained report](../artifacts/environment-cottage/verification.md) records
+The retained report (`artifacts/environment-cottage/verification.md`, archived) records
 CPU/Metal construction, exact source/assembly/GLB comparison, positive closed
 part audits, nine doorway probes, six fence-opening probes, bounded tree-edge
 versus roof-plane checks, request replay and native reopening. Export checks

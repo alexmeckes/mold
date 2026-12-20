@@ -172,7 +172,7 @@ execution with actual GPU construction:
 python3 scripts/verify_quad_profile_network.py --out artifacts/local/my-profiled-receiver
 ```
 
-See the [recorded verification](../artifacts/quad-profile-networks/verification.md)
+See the recorded verification (`artifacts/quad-profile-networks/verification.md`, archived)
 for executor details, independent checks and retained receiver artifacts.
 
 Bending, shelling and subdivision retain their own input, precision and contact
