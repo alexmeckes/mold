@@ -147,11 +147,12 @@ impl std::io::Write for Fnv1a64 {
     }
 }
 fn binding(source: &PolyMesh, revision: u64) -> Result<Binding, ModelError> {
-    binding_with_triangulation(source, revision).map(|(b, _)| b)
+    binding_with_triangulation_inner(source, revision, false).map(|(b, _)| b)
 }
-fn binding_with_triangulation(
+fn binding_with_triangulation_inner(
     source: &PolyMesh,
     revision: u64,
+    allow_subtool_overlap: bool,
 ) -> Result<(Binding, Triangulation), ModelError> {
     if source.vertices.is_empty()
         || source.vertices.len() > 100_000
@@ -201,7 +202,11 @@ fn binding_with_triangulation(
             "character requires a nonempty cage with <=100000 vertices",
         ));
     }
-    crate::validate(source)?;
+    if allow_subtool_overlap {
+        crate::validate_topology(source)?;
+    } else {
+        crate::validate(source)?;
+    }
     let t = triangulate(source)?;
     if t.mesh.triangles.len() > 200_000 {
         return Err(unsupported("character triangle budget 200000"));
@@ -272,8 +277,28 @@ pub fn bind(
     bones: Vec<Bone>,
     weights: Vec<Vec<Influence>>,
 ) -> Result<Definition, ModelError> {
+    bind_inner(source, revision, bones, weights, false)
+}
+/// Multi-subtool character binding: validates full mesh topology and weights
+/// while permitting intentional 3D overlap between layered armor/weapon subtools.
+pub(crate) fn bind_multi_subtool(
+    source: &PolyMesh,
+    revision: u64,
+    bones: Vec<Bone>,
+    weights: Vec<Vec<Influence>>,
+) -> Result<Definition, ModelError> {
+    bind_inner(source, revision, bones, weights, true)
+}
+fn bind_inner(
+    source: &PolyMesh,
+    revision: u64,
+    bones: Vec<Bone>,
+    weights: Vec<Vec<Influence>>,
+    allow_subtool_overlap: bool,
+) -> Result<Definition, ModelError> {
     let count = bones.len();
-    let computed_binding = binding(source, revision)?;
+    let (computed_binding, _) =
+        binding_with_triangulation_inner(source, revision, allow_subtool_overlap)?;
     let d = Definition {
         version: 1,
         binding: computed_binding.clone(),
@@ -327,17 +352,40 @@ pub(crate) fn validate_pose(d: &Definition, p: &Pose) -> Result<(), ModelError> 
 pub fn validate(source: &PolyMesh, revision: u64, d: &Definition) -> Result<(), ModelError> {
     validate_and_triangulate(source, revision, d).map(|_| ())
 }
+pub(crate) fn validate_multi_subtool(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+) -> Result<(), ModelError> {
+    validate_and_triangulate_multi_subtool(source, revision, d).map(|_| ())
+}
 pub(crate) fn validate_and_triangulate(
     source: &PolyMesh,
     revision: u64,
     d: &Definition,
+) -> Result<(Binding, Triangulation), ModelError> {
+    validate_and_triangulate_inner(source, revision, d, false)
+}
+pub(crate) fn validate_and_triangulate_multi_subtool(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+) -> Result<(Binding, Triangulation), ModelError> {
+    validate_and_triangulate_inner(source, revision, d, true)
+}
+fn validate_and_triangulate_inner(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+    allow_subtool_overlap: bool,
 ) -> Result<(Binding, Triangulation), ModelError> {
     if d.version != 1 {
         return Err(invalid(
             "unsupported character definition version; expected 1",
         ));
     }
-    let (computed_binding, t) = binding_with_triangulation(source, revision)?;
+    let (computed_binding, t) =
+        binding_with_triangulation_inner(source, revision, allow_subtool_overlap)?;
     validate_definition_with_binding(&computed_binding, d)?;
     Ok((computed_binding, t))
 }
@@ -1558,7 +1606,7 @@ pub fn transfer_weights(
 mod auto_rig;
 pub use auto_rig::*;
 mod export;
-pub use export::glb;
+pub use export::{glb, glb_with_textures, glb_with_textures_multi_subtool};
 mod physics;
 pub use physics::*;
 mod transfer;

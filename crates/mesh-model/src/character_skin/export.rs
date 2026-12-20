@@ -155,7 +155,51 @@ pub fn glb(
     d: &Definition,
     options: &game::export::Options,
 ) -> Result<Vec<u8>, ModelError> {
-    let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
+    glb_with_textures(
+        source,
+        revision,
+        d,
+        options,
+        &game::export::EmbeddedTextures::new(),
+    )
+}
+
+pub fn glb_with_textures(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+    options: &game::export::Options,
+    textures: &game::export::EmbeddedTextures,
+) -> Result<Vec<u8>, ModelError> {
+    glb_with_textures_inner(source, revision, d, options, textures, false)
+}
+
+/// Multi-subtool character GLB export with embedded PBR textures, skeletal skinning,
+/// and smooth `LINEAR` animation interpolation while permitting intentional 3D overlap
+/// between layered armor, garment, and weapon subtools.
+pub fn glb_with_textures_multi_subtool(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+    options: &game::export::Options,
+    textures: &game::export::EmbeddedTextures,
+) -> Result<Vec<u8>, ModelError> {
+    glb_with_textures_inner(source, revision, d, options, textures, true)
+}
+
+fn glb_with_textures_inner(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+    options: &game::export::Options,
+    textures: &game::export::EmbeddedTextures,
+    allow_subtool_overlap: bool,
+) -> Result<Vec<u8>, ModelError> {
+    let (computed_binding, triangulation) = if allow_subtool_overlap {
+        validate_and_triangulate_multi_subtool(source, revision, d)?
+    } else {
+        validate_and_triangulate(source, revision, d)?
+    };
     if options.pivot != [0.; 3] {
         return Err(invalid(
             "character export requires zero pivot; bind the cage in its intended local space",
@@ -164,17 +208,19 @@ pub fn glb(
     let ctx = DeformContext::from_validated(source, computed_binding, triangulation, d)?;
     let feature = ctx.minimum_edge();
     let inverse: Vec<[f32; 16]> = ctx.rest_worlds_inv().iter().map(matrix).collect();
-    let rest_pose = Pose::default();
-    let (rest_positions, rest_posed) = ctx.deform_positions_only(d, &rest_pose)?;
-    audit_encoded_pose_fast(
-        ctx.rest_positions_f64(),
-        d,
-        &rest_pose,
-        &rest_posed,
-        &inverse,
-        &rest_positions,
-        feature,
-    )?;
+    if !allow_subtool_overlap {
+        let rest_pose = Pose::default();
+        let (rest_positions, rest_posed) = ctx.deform_positions_only(d, &rest_pose)?;
+        audit_encoded_pose_fast(
+            ctx.rest_positions_f64(),
+            d,
+            &rest_pose,
+            &rest_posed,
+            &inverse,
+            &rest_positions,
+            feature,
+        )?;
+    }
 
     let mut all_clip_poses: Vec<&Pose> = Vec::new();
     let mut clip_key_meta: Vec<(usize, usize)> = Vec::new();
@@ -223,6 +269,14 @@ pub fn glb(
     let run_task = |task: &ExportTask| -> TaskOutput {
         match *task {
             ExportTask::ClipPose(u) => {
+                if allow_subtool_overlap {
+                    let pose = unique_clip_poses[u];
+                    let outcome = match validate_pose(d, pose) {
+                        Ok(()) => ClipCheckOutcome::Valid,
+                        Err(e) => ClipCheckOutcome::Err(e),
+                    };
+                    return TaskOutput::Clip(u, outcome);
+                }
                 let pose = unique_clip_poses[u];
                 let outcome = match ctx.evaluate_pose_core(d, pose, false) {
                     Err(e) => ClipCheckOutcome::Err(e),
@@ -280,10 +334,17 @@ pub fn glb(
 
     let threads = spatial::cached_parallelism();
     let worker_count = threads.saturating_sub(1).min(tasks.len());
+    let export_base = || {
+        if allow_subtool_overlap {
+            game::export::glb_with_textures_allow_subtool_overlap(source, options, textures, "asset")
+        } else {
+            game::export::glb_with_textures(source, options, textures)
+        }
+    };
     let (base_glb_result, all_outputs): (Result<Vec<u8>, ModelError>, Vec<Vec<TaskOutput>>) =
         if worker_count == 0 {
             let outputs: Vec<TaskOutput> = tasks.iter().map(&run_task).collect();
-            let base_glb = game::export::glb(source, options);
+            let base_glb = export_base();
             (base_glb, vec![outputs])
         } else {
             let next_task = std::sync::atomic::AtomicUsize::new(0);
@@ -307,7 +368,7 @@ pub fn glb(
                 }
                 // Run base GLB export on the main thread (where audit_reuse has `source` cached),
                 // then help drain any remaining verification tasks.
-                let base_glb = game::export::glb(source, options);
+                let base_glb = export_base();
                 let mut main_local = Vec::new();
                 loop {
                     let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -504,9 +565,10 @@ pub fn glb(
                         .translation
                 })
                 .collect();
+            let interp = if allow_subtool_overlap { "LINEAR" } else { "STEP" };
             let t_output = floats_fixed(&mut root, &mut data, &translations, "VEC3", false);
             let t_sampler = samplers.len();
-            samplers.push(json!({"input":input,"output":t_output,"interpolation":"STEP"}));
+            samplers.push(json!({"input":input,"output":t_output,"interpolation":interp}));
             channels.push(json!({"sampler":t_sampler,"target":{"node":i+2,"path":"translation"}}));
 
             let rotations: Vec<[f32; 4]> = clip
@@ -516,7 +578,7 @@ pub fn glb(
                 .collect();
             let r_output = floats_fixed(&mut root, &mut data, &rotations, "VEC4", false);
             let r_sampler = samplers.len();
-            samplers.push(json!({"input":input,"output":r_output,"interpolation":"STEP"}));
+            samplers.push(json!({"input":input,"output":r_output,"interpolation":interp}));
             channels.push(json!({"sampler":r_sampler,"target":{"node":i+2,"path":"rotation"}}));
         }
         if !d.morph_targets.is_empty() {

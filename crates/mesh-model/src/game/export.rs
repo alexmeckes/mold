@@ -46,6 +46,8 @@ pub struct Material {
     pub occlusion_texture: Option<TextureReference>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub occlusion_strength: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_texture: Option<TextureReference>,
 }
 fn default_cutoff() -> f32 {
     0.5
@@ -67,6 +69,7 @@ impl Default for Material {
             normal_scale: None,
             occlusion_texture: None,
             occlusion_strength: None,
+            emissive_texture: None,
         }
     }
 }
@@ -411,12 +414,26 @@ pub fn glb_with_textures_named(
     validate_asset_name(asset_name)?;
     validate(m)?;
     validate_embedded_textures(m, options, textures)?;
-    glb_encoded(m, options, textures, asset_name)
+    glb_encoded_inner(m, options, textures, asset_name, false)
+}
+/// Multi-subtool character GLB export: enforces full topological manifoldness,
+/// consistent face orientation, valid UVs, and embedded texture bounds while
+/// allowing intentional 3D overlap between layered armor, garment, and weapon subtools.
+pub fn glb_with_textures_allow_subtool_overlap(
+    m: &PolyMesh,
+    options: &Options,
+    textures: &EmbeddedTextures,
+    asset_name: &str,
+) -> Result<Vec<u8>, ModelError> {
+    validate_asset_name(asset_name)?;
+    crate::validate_topology(m)?;
+    validate_embedded_textures(m, options, textures)?;
+    glb_encoded_inner(m, options, textures, asset_name, true)
 }
 /// Same-call reuse after an assembly exporter has validated its immutable part
 /// meshes. Public entry points always validate arbitrary caller-owned meshes.
 pub(super) fn glb_validated(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
-    glb_encoded(m, options, &EmbeddedTextures::new(), "asset")
+    glb_encoded_inner(m, options, &EmbeddedTextures::new(), "asset", false)
 }
 /// Shared authored option guards for encoding and independent saved-file checks.
 pub(crate) fn validate_options(m: &PolyMesh, options: &Options) -> Result<(), ModelError> {
@@ -439,6 +456,7 @@ pub(crate) fn validate_options(m: &PolyMesh, options: &Options) -> Result<(), Mo
             &mat.metallic_roughness_texture,
             &mat.normal_texture,
             &mat.occlusion_texture,
+            &mat.emissive_texture,
         ]
         .into_iter()
         .flatten()
@@ -573,6 +591,7 @@ fn build_material_json<'a>(
         ),
         (&mat.normal_texture, "normalTexture", false),
         (&mat.occlusion_texture, "occlusionTexture", false),
+        (&mat.emissive_texture, "emissiveTexture", false),
     ] {
         if let Some(texture) = texture {
             let image_index = if let Some(bytes) = embedded.get(&texture.uri) {
@@ -824,11 +843,12 @@ fn write_visual_primitive(
         }
     }))
 }
-fn glb_encoded(
+fn glb_encoded_inner(
     m: &PolyMesh,
     options: &Options,
     embedded: &EmbeddedTextures,
     asset_name: &str,
+    use_bundle_tangents: bool,
 ) -> Result<Vec<u8>, ModelError> {
     validate_options(m, options)?;
     let (normals, face_tris) = shading::corner_normals_with_face_triangles(m)?;
@@ -858,8 +878,11 @@ fn glb_encoded(
             .get(&material)
             .cloned()
             .unwrap_or_default();
-        let (tangents, mikk_compatible) =
-            material_tangent_frames(m, &normals, &tris, mat.normal_texture.is_some())?;
+        let (tangents, mikk_compatible) = if use_bundle_tangents {
+            bundle_tangent_frames(m, &normals, &tris)?
+        } else {
+            material_tangent_frames(m, &normals, &tris, mat.normal_texture.is_some())?
+        };
         let mat_index = materials.len();
         let has_transparent_vertex_color = has_colors
             && m.faces.iter().any(|(id, f)| {

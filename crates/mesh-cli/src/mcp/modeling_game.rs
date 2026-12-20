@@ -947,6 +947,7 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         emissive_factor: emissive,
         normal_scale,
         occlusion_strength,
+        emissive_texture: None,
     };
 
     Ok(ParsedMaterialSpec {

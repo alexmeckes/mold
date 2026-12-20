@@ -23,6 +23,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 mod assembly_verb;
 #[path = "modeling_cad.rs"]
 mod cad;
+#[path = "modeling_character.rs"]
+mod character_verb;
 #[path = "modeling_game.rs"]
 mod game;
 #[path = "modeling_import.rs"]
@@ -52,6 +54,7 @@ pub(crate) struct CompiledVerb {
 pub(crate) fn is_modeling_tool(name: &str) -> bool {
     assembly_verb::is_assembly_tool(name)
         || cad::is_cad_tool(name)
+        || character_verb::is_character_tool(name)
         || game::is_game_tool(name)
         || import_verbs::is_import_tool(name)
         || rig_verb::is_rig_tool(name)
@@ -330,6 +333,7 @@ pub(crate) fn definitions() -> Vec<Value> {
     defs.extend(cad::definitions());
     defs.extend(game::definitions());
     defs.extend(import_verbs::definitions());
+    defs.extend(character_verb::definitions());
     defs.extend(rig_verb::definitions());
     defs.extend(scene_verb::definitions());
     defs.extend(sculpt::definitions());
@@ -3584,6 +3588,9 @@ pub(crate) fn call(
             import_verbs::call_import_tool(session, other, args)
         }
         other if rig_verb::is_rig_tool(other) => rig_verb::call_rig_tool(session, other, args),
+        other if character_verb::is_character_tool(other) => {
+            character_verb::call_character_tool(session, other, args)
+        }
         other if scene_verb::is_scene_tool(other) => {
             scene_verb::call_scene_tool(session, other, args)
         }
