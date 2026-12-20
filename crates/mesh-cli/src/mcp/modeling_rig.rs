@@ -176,6 +176,7 @@ fn rig_and_skin_schema_part_a() -> Value {
                 "quad_retopo",
                 "compose_character",
                 "bake_spring_chain",
+                "retarget_clip",
                 "export_skinned_glb",
                 "export_skinned_moldpack",
                 "inspect",
@@ -275,7 +276,15 @@ fn rig_and_skin_schema_part_a() -> Value {
                 "walk_cycle",
                 "wind_sway",
                 "hinge_swing",
-                "attack_swing"
+                "attack_swing",
+                "run_cycle",
+                "jump_land",
+                "crouch_idle",
+                "dodge_roll",
+                "sword_slash",
+                "bow_draw",
+                "hit_react",
+                "death_collapse"
             ],
             "description": "Procedural animation clip preset for action='add_procedural_clip'."
         },
@@ -339,7 +348,7 @@ fn rig_and_skin_schema_part_b() -> Value {
         },
         "clip_name": {
             "type": "string",
-            "description": "Named animation clip for action='test_pose', 'extract_root_motion', 'bake_spring_chain', output name for 'blend_clips', or optional custom clip name for 'add_procedural_clip'."
+            "description": "Named animation clip for action='test_pose', 'extract_root_motion', 'bake_spring_chain', 'retarget_clip' (optional; defaults to first clip in source GLB when 'retarget_all' is false), output name for 'blend_clips', or optional custom clip name for 'add_procedural_clip'."
         },
         "time": {
             "type": "number",
@@ -448,7 +457,7 @@ fn rig_and_skin_schema_part_c() -> Value {
     json!({
         "source_glb_path": {
             "type": "string",
-            "description": "Path to a rigged source body .glb whose skin weights are transferred onto the active mesh for action='transfer_weights' (mutually exclusive with 'target_glb_path'), or whose skeleton (and optional clips) is reused for action='attach_rigid' (mutually exclusive with 'preset')."
+            "description": "Path to a rigged source body .glb whose skin weights are transferred onto the active mesh for action='transfer_weights' (mutually exclusive with 'target_glb_path'), whose skeleton (and optional clips) is reused for action='attach_rigid' (mutually exclusive with 'preset'), or whose skeletal animation clip(s) are retargeted onto the active rig for action='retarget_clip'."
         },
         "target_glb_path": {
             "type": "string",
@@ -800,7 +809,7 @@ fn rig_and_skin_schema_part_f() -> Value {
         },
         "output_clip_name": {
             "type": "string",
-            "description": "Optional output clip name for action='bake_spring_chain' (replaces 'clip_name' in-place when omitted)."
+            "description": "Optional output clip name for action='bake_spring_chain' (replaces 'clip_name' in-place when omitted) or action='retarget_clip' (renames a single retargeted clip; disallowed with 'retarget_all=true')."
         },
         "stiffness": {
             "type": "number",
@@ -840,6 +849,31 @@ fn rig_and_skin_schema_part_f() -> Value {
     })
 }
 
+fn rig_and_skin_schema_part_g() -> Value {
+    json!({
+        "retarget_all": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, retarget every animation clip in 'source_glb_path' in one call for action='retarget_clip' (default false; disallowed with 'clip_name' or 'output_clip_name')."
+        },
+        "scale_root_translation": {
+            "type": "boolean",
+            "default": true,
+            "description": "Scale root-bone translation deltas proportionally to target/source root height for action='retarget_clip' (default true)."
+        },
+        "preserve_morph_weights": {
+            "type": "boolean",
+            "default": true,
+            "description": "Copy morph target weight tracks whose names exist in the active rig for action='retarget_clip' (default true)."
+        },
+        "bone_map": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Optional explicit source_bone_name -> target_bone_name mapping overrides for action='retarget_clip'."
+        }
+    })
+}
+
 fn rig_and_skin_schema() -> Value {
     let mut props = Map::new();
     for part in [
@@ -849,6 +883,7 @@ fn rig_and_skin_schema() -> Value {
         rig_and_skin_schema_part_d(),
         rig_and_skin_schema_part_e(),
         rig_and_skin_schema_part_f(),
+        rig_and_skin_schema_part_g(),
     ] {
         if let Value::Object(m) = part {
             props.extend(m);
@@ -865,7 +900,7 @@ fn rig_and_skin_schema() -> Value {
 pub(super) fn definitions() -> Vec<Value> {
     vec![tool_def(
         "rig_and_skin",
-        "Build parametric organic character base meshes ('build_character_base': heroic/stylized/athletic/stout/quadruped in A-pose or T-pose with semantic anatomical face roles, sockets, and smooth organic shading), sculpt watertight smooth-blended SDF meshes ('sdf_sculpt'), convert triangle meshes to quad-dominant organic topology with optional automatic skin weight retransfer ('quad_retopo'), extract zero-poke-through double-walled garment shells with automatic body weight transfer ('extract_garment_shell'), auto-rig and linear-blend skin the active mesh with a skeleton preset ('biped', 'hero_biped', 'spine_chain', 'hinge') or custom world-space bones, smooth skin weights, transfer body-to-garment weights ('transfer_weights'), rigidly attach armor/helmets to a bone ('attach_rigid'), mirror L/R skin weights ('mirror_weights') and morph targets ('mirror_morph'), generate surface-snapped alpha-cutout or stylized clump hair/beard/eyebrows/fur ('add_hair'), author attachment sockets ('add_socket'), author geometry-validated STEP or procedural animation clips, bake secondary spring-bone chain physics into clips ('bake_spring_chain'), author procedural (including 7 facial presets) or explicit sparse morph targets, evaluate pose/clip/morph deformation diagnostics, fit per-bone ragdoll/hitbox capsules ('fit_ragdoll'), SLERP-blend animation clips ('blend_clips'), extract root motion into in-place clips ('extract_root_motion'), solve analytic 2-bone IK ('solve_two_bone_ik'), compose a rigged body plus skinned/rigid garment, armor, and alpha-card hair parts into a single multi-material skinned character GLB and indexed MOLDPAK1 with optional opaque PBR atlasing ('compose_character'), export verified skinned glTF 2.0 (.glb) or extended streaming MOLDPAK1 (.moldpack with ragdoll & sockets via 'export_skinned_moldpack'), inspect rig state, or clear the active rig.",
+        "Build parametric organic character base meshes ('build_character_base': heroic/stylized/athletic/stout/quadruped in A-pose or T-pose with semantic anatomical face roles, sockets, and smooth organic shading), sculpt watertight smooth-blended SDF meshes ('sdf_sculpt'), convert triangle meshes to quad-dominant organic topology with optional automatic skin weight retransfer ('quad_retopo'), extract zero-poke-through double-walled garment shells with automatic body weight transfer ('extract_garment_shell'), auto-rig and linear-blend skin the active mesh with a skeleton preset ('biped', 'hero_biped', 'spine_chain', 'hinge') or custom world-space bones, smooth skin weights, transfer body-to-garment weights ('transfer_weights'), rigidly attach armor/helmets to a bone ('attach_rigid'), mirror L/R skin weights ('mirror_weights') and morph targets ('mirror_morph'), generate surface-snapped alpha-cutout or stylized clump hair/beard/eyebrows/fur ('add_hair'), author attachment sockets ('add_socket'), author geometry-validated STEP or procedural animation clips (including locomotion, combat, and reaction presets), retarget skeletal animation clips across proportions and skeleton tiers from a source GLB ('retarget_clip'), bake secondary spring-bone chain physics into clips ('bake_spring_chain'), author procedural (including 7 facial presets) or explicit sparse morph targets, evaluate pose/clip/morph deformation diagnostics, fit per-bone ragdoll/hitbox capsules ('fit_ragdoll'), SLERP-blend animation clips ('blend_clips'), extract root motion into in-place clips ('extract_root_motion'), solve analytic 2-bone IK ('solve_two_bone_ik'), compose a rigged body plus skinned/rigid garment, armor, and alpha-card hair parts into a single multi-material skinned character GLB and indexed MOLDPAK1 with optional opaque PBR atlasing ('compose_character'), export verified skinned glTF 2.0 (.glb) or extended streaming MOLDPAK1 (.moldpack with ragdoll & sockets via 'export_skinned_moldpack'), inspect rig state, or clear the active rig.",
         rig_and_skin_schema(),
         false,
     )]
@@ -905,8 +940,16 @@ fn parse_anim_preset(name: &str) -> Result<character_skin::AnimationPreset> {
         "wind_sway" => Ok(character_skin::AnimationPreset::WindSway),
         "hinge_swing" => Ok(character_skin::AnimationPreset::HingeSwing),
         "attack_swing" => Ok(character_skin::AnimationPreset::AttackSwing),
+        "run_cycle" => Ok(character_skin::AnimationPreset::RunCycle),
+        "jump_land" => Ok(character_skin::AnimationPreset::JumpLand),
+        "crouch_idle" => Ok(character_skin::AnimationPreset::CrouchIdle),
+        "dodge_roll" => Ok(character_skin::AnimationPreset::DodgeRoll),
+        "sword_slash" => Ok(character_skin::AnimationPreset::SwordSlash),
+        "bow_draw" => Ok(character_skin::AnimationPreset::BowDraw),
+        "hit_react" => Ok(character_skin::AnimationPreset::HitReact),
+        "death_collapse" => Ok(character_skin::AnimationPreset::DeathCollapse),
         other => Err(format!(
-            "invalid rig_and_skin anim_preset {other:?}; expected \"idle_breathe\", \"walk_cycle\", \"wind_sway\", \"hinge_swing\", or \"attack_swing\""
+            "invalid rig_and_skin anim_preset {other:?}; expected \"idle_breathe\", \"walk_cycle\", \"wind_sway\", \"hinge_swing\", \"attack_swing\", \"run_cycle\", \"jump_land\", \"crouch_idle\", \"dodge_roll\", \"sword_slash\", \"bow_draw\", \"hit_react\", or \"death_collapse\""
         )
         .into()),
     }
@@ -2293,7 +2336,13 @@ fn call_transfer_weights(session: &mut Session, args: &Map<String, Value>) -> Re
             let src_bytes = std::fs::read(src_path).map_err(|e| {
                 format!("rig_and_skin(action='transfer_weights') failed to read {src_path:?}: {e}")
             })?;
-            let src_import = import_glb(&src_bytes, &ImportOptions::default())?;
+            let src_import = import_glb(
+        &src_bytes,
+        &ImportOptions {
+            allow_self_intersections: true,
+            ..ImportOptions::default()
+        },
+    )?;
             let src_skin = src_import.skin.ok_or_else(|| {
                 format!("source GLB {src_path:?} does not contain a skeletal skin definition")
             })?;
@@ -2441,7 +2490,13 @@ fn call_attach_rigid(session: &mut Session, args: &Map<String, Value>) -> Result
         let src_bytes = std::fs::read(src_path).map_err(|e| {
             format!("rig_and_skin(action='attach_rigid') failed to read {src_path:?}: {e}")
         })?;
-        let src_import = import_glb(&src_bytes, &ImportOptions::default())?;
+        let src_import = import_glb(
+            &src_bytes,
+            &ImportOptions {
+                allow_self_intersections: true,
+                ..ImportOptions::default()
+            },
+        )?;
         let src_skin = src_import.skin.ok_or_else(|| {
             format!("source GLB {src_path:?} does not contain a skeletal skin definition")
         })?;
@@ -2748,6 +2803,22 @@ fn call_add_hair(session: &mut Session, args: &Map<String, Value>) -> Result<Too
             )?
         };
         super::super::tools::write_bytes_atomic(Path::new(out_path), &glb_bytes)?;
+        if !replace {
+            return Ok(ToolSuccess::Json(json!({
+                "status": "ok",
+                "action": "add_hair",
+                "hair_style": hair_style_str,
+                "geometry_mode": geometry_mode_str,
+                "strand_count": asset.strand_count,
+                "triangle_count": asset.triangle_count,
+                "is_alpha_masked": asset.is_alpha_masked,
+                "snapped_to_surface": asset.snapped_to_surface,
+                "embedded_textures": asset.embedded_textures.len(),
+                "material_slot": 0,
+                "export_glb_path": out_path,
+                "rig_preserved": session.character_skin.is_some(),
+            })));
+        }
     }
 
     let target_slot = if replace || session.document.mesh().faces.is_empty() {
@@ -4474,6 +4545,168 @@ fn call_bake_spring_chain(session: &mut Session, args: &Map<String, Value>) -> R
     })))
 }
 
+fn parse_bone_map(args: &Map<String, Value>) -> Result<BTreeMap<String, String>> {
+    let Some(val) = args.get("bone_map").filter(|v| !v.is_null()) else {
+        return Ok(BTreeMap::new());
+    };
+    let obj = val.as_object().ok_or(
+        "rig_and_skin(action='retarget_clip') 'bone_map' must be an object mapping source bone names to target bone names",
+    )?;
+    let mut map = BTreeMap::new();
+    for (src_name, dst_val) in obj {
+        let src_trimmed = src_name.trim();
+        let dst_trimmed = dst_val
+            .as_str()
+            .ok_or_else(|| {
+                format!(
+                    "rig_and_skin(action='retarget_clip') bone_map[{src_name:?}] must be a string"
+                )
+            })?
+            .trim();
+        if src_trimmed.is_empty() || dst_trimmed.is_empty() {
+            return Err(
+                "rig_and_skin(action='retarget_clip') 'bone_map' keys and values must be non-empty"
+                    .into(),
+            );
+        }
+        map.insert(src_trimmed.to_owned(), dst_trimmed.to_owned());
+    }
+    Ok(map)
+}
+
+fn optional_non_empty_str(
+    args: &Map<String, Value>,
+    key: &str,
+    action: &str,
+) -> Result<Option<String>> {
+    match optional_str(args, key)? {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(
+                    format!("rig_and_skin(action='{action}') '{key}' must be non-empty").into(),
+                );
+            }
+            Ok(Some(trimmed.to_owned()))
+        }
+        None => Ok(None),
+    }
+}
+
+fn call_retarget_clip(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "rig_and_skin")?;
+    let target_def = active_skin(session)?;
+    let mesh = session.document.mesh();
+    let rev = session.document.revision();
+    character_skin::validate(mesh, rev, target_def)?;
+
+    let source_glb_path = require_str(args, "source_glb_path")?.trim().to_owned();
+    if source_glb_path.is_empty() {
+        return Err(
+            "rig_and_skin(action='retarget_clip') 'source_glb_path' must be non-empty".into(),
+        );
+    }
+    let retarget_all = optional_bool(args, "retarget_all", false)?;
+    let clip_name = optional_non_empty_str(args, "clip_name", "retarget_clip")?;
+    let output_clip_name = optional_non_empty_str(args, "output_clip_name", "retarget_clip")?;
+    if retarget_all && clip_name.is_some() {
+        return Err(
+            "rig_and_skin(action='retarget_clip') cannot combine 'retarget_all=true' with 'clip_name'"
+                .into(),
+        );
+    }
+    if retarget_all && output_clip_name.is_some() {
+        return Err(
+            "rig_and_skin(action='retarget_clip') cannot combine 'retarget_all=true' with 'output_clip_name'"
+                .into(),
+        );
+    }
+
+    let scale_root_translation = optional_bool(args, "scale_root_translation", true)?;
+    let preserve_morph_weights = optional_bool(args, "preserve_morph_weights", true)?;
+    let bone_map = parse_bone_map(args)?;
+
+    let src_bytes = std::fs::read(&source_glb_path).map_err(|e| {
+        format!("rig_and_skin(action='retarget_clip') failed to read {source_glb_path:?}: {e}")
+    })?;
+    let src_import = import_glb(
+        &src_bytes,
+        &ImportOptions {
+            allow_self_intersections: true,
+            ..ImportOptions::default()
+        },
+    )?;
+    let src_def = src_import.skin.ok_or_else(|| {
+        format!("source GLB {source_glb_path:?} does not contain a skeletal skin definition")
+    })?;
+    if src_def.clips.is_empty() {
+        return Err(format!(
+            "source GLB {source_glb_path:?} does not contain any animation clips to retarget"
+        )
+        .into());
+    }
+
+    let selected_clips: Vec<&character_skin::Clip> = if retarget_all {
+        src_def.clips.iter().collect()
+    } else if let Some(ref name) = clip_name {
+        let found = src_def
+            .clips
+            .iter()
+            .find(|c| c.name == *name)
+            .ok_or_else(|| {
+                let available: Vec<&str> = src_def.clips.iter().map(|c| c.name.as_str()).collect();
+                format!(
+                    "rig_and_skin(action='retarget_clip') unknown source clip {name:?} in {source_glb_path:?} (available: {available:?})"
+                )
+            })?;
+        vec![found]
+    } else {
+        vec![&src_def.clips[0]]
+    };
+
+    let mut updated = target_def.clone();
+    let mut reports: Vec<character_skin::RetargetReport> = Vec::with_capacity(selected_clips.len());
+    for src_clip in selected_clips {
+        let opts = character_skin::RetargetOptions {
+            bone_map: bone_map.clone(),
+            scale_root_translation,
+            preserve_morph_weights,
+            output_clip_name: if retarget_all {
+                None
+            } else {
+                output_clip_name.clone()
+            },
+        };
+        let (retargeted, report) =
+            character_skin::retarget_clip(&src_def.bones, target_def, src_clip, &opts)?;
+        if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == retargeted.name) {
+            *existing = retargeted;
+        } else {
+            updated.clips.push(retargeted);
+        }
+        reports.push(report);
+    }
+
+    character_skin::validate(mesh, rev, &updated)?;
+    let total_clips = updated.clips.len();
+    session.character_skin = Some(updated);
+
+    let first = &reports[0];
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "retarget_clip",
+        "source_glb_path": source_glb_path,
+        "clip_name": first.clip_name,
+        "retargeted_clips": reports,
+        "matched_bones": first.matched_bones,
+        "skipped_source_bones": first.skipped_source_bones,
+        "root_height_scale": first.root_height_scale,
+        "keyframes": first.keyframes,
+        "copied_morph_tracks": first.copied_morph_tracks,
+        "total_clips": total_clips,
+    })))
+}
+
 fn call_clear(session: &mut Session) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "rig_and_skin")?;
     session.character_skin = None;
@@ -4517,12 +4750,13 @@ pub(super) fn call_rig_tool(
         "quad_retopo" => call_quad_retopo(session, args),
         "compose_character" => call_compose_character(session, args),
         "bake_spring_chain" => call_bake_spring_chain(session, args),
+        "retarget_clip" => call_retarget_clip(session, args),
         "export_skinned_glb" => call_export_skinned_glb(session, args),
         "export_skinned_moldpack" => call_export_skinned_moldpack(session, args),
         "inspect" => call_inspect(session),
         "clear" => call_clear(session),
         other => Err(format!(
-            "invalid rig_and_skin action {other:?}; expected \"auto_rig\", \"smooth_weights\", \"add_clip\", \"add_procedural_clip\", \"add_morph_target\", \"test_pose\", \"fit_ragdoll\", \"blend_clips\", \"extract_root_motion\", \"solve_two_bone_ik\", \"transfer_weights\", \"attach_rigid\", \"mirror_weights\", \"mirror_morph\", \"add_hair\", \"build_character_base\", \"extract_garment_shell\", \"sdf_sculpt\", \"add_socket\", \"quad_retopo\", \"compose_character\", \"bake_spring_chain\", \"export_skinned_glb\", \"export_skinned_moldpack\", \"inspect\", or \"clear\""
+            "invalid rig_and_skin action {other:?}; expected \"auto_rig\", \"smooth_weights\", \"add_clip\", \"add_procedural_clip\", \"add_morph_target\", \"test_pose\", \"fit_ragdoll\", \"blend_clips\", \"extract_root_motion\", \"solve_two_bone_ik\", \"transfer_weights\", \"attach_rigid\", \"mirror_weights\", \"mirror_morph\", \"add_hair\", \"build_character_base\", \"extract_garment_shell\", \"sdf_sculpt\", \"add_socket\", \"quad_retopo\", \"compose_character\", \"bake_spring_chain\", \"retarget_clip\", \"export_skinned_glb\", \"export_skinned_moldpack\", \"inspect\", or \"clear\""
         )
         .into()),
     }

@@ -1,13 +1,14 @@
 #![forbid(unsafe_code)]
 //! End-to-end **Primitive** Vertical Slice Pack Compiler & **Kiln** Zero-Alloc Runtime Harness
-//! (Phase 33).
+//! (Phase 34).
 //!
 //! Compiles a complete playable vertical-slice `.moldpack` containing:
 //! 1. `2×2` seam-matched river-carved `COLOR_0` streaming terrain (`build_tiled_terrain`).
 //! 2. 7-piece 1-draw-call modular ruin kit (`build_modular_kit`).
 //! 3. 22-bone `HeroBiped` `Heroic` hero painted with `CharacterPaintPreset::FrontierRanger`
-//!    (4-PNG single-draw-call PBR), 3 facial morphs (`Smile`, `Snarl`, `Shock`), 2 looping clips
-//!    (`IdleBreathe`, `WalkCycle`), 22 ragdoll capsules, and 6 anatomical sockets.
+//!    (4-PNG single-draw-call PBR), 3 facial morphs (`Smile`, `Snarl`, `Shock`), 4 procedural
+//!    clips (`IdleBreathe`, `WalkCycle`, `RunCycle`, `SwordSlash`), 22 ragdoll capsules, and
+//!    6 anatomical sockets.
 //! 4. Fitted zero-poke-through garment tunic (`extract_garment_shell` + `transfer_skin_weights_from`).
 //! 5. Surface-snapped `AlphaCards` hair (`HairStyle::SweptBack`).
 //! 6. Rigidly head-attached helmet (`attach_rigid_to_bone("head")`).
@@ -15,17 +16,20 @@
 //!    (`dressed_ranger_hero`) composed via [`compose_skinned_character`].
 //! 8. `TimberWolf`-painted organic quadruped companion (`CharacterArchetype::Quadruped` +
 //!    `CharacterPaintPreset::TimberWolf`).
+//! 9. `1.40 m` `Stout` ally (`stout_scout`, 22-bone `HeroBiped`) with cross-proportion retargeted
+//!    `run_cycle` and `sword_slash` clips via [`retarget_clip`].
 //!
 //! Packs everything into one single indexed `.moldpack` (`flags == 3` — `MOLDPAK_FLAG_INDEXED |
 //! MOLDPAK_FLAG_EXTENDED_SKIN`) via [`MoldPackBuilder::to_bytes_indexed`], then benchmarks:
 //! - `MoldPack::inspect_index` latency (`µs`)
 //! - Lazy single-asset streaming (`MoldPack::load_asset_by_name`) for a terrain tile, ruin piece,
-//!   and the hero (`µs`)
+//!   composed hero, and retargeted `stout_scout` (`µs`)
 //! - Kiln [`WorldStreamer`] (`from_moldpack_bytes` -> `update_camera([0.0, 0.0, 1.5], 20.0, 40.0)`
 //!   -> 1,000 `sample_terrain_height(x, y)` queries in `µs/sample`)
-//! - Zero-allocation [`CharacterAnimator`] with attached secondary-motion [`SpringChainConfig`]
-//!   (`add_spring_chain`) stepping 1,000 frames of `play_clip("idle_breathe")` ->
-//!   `crossfade_to("walk_cycle", 0.35)` -> live terrain-sampled `sample_terrain_height` feeding
+//! - Zero-allocation [`CharacterAnimator`] stepping 1,000 frames of 3-sample `BlendSpace2D`
+//!   (`idle_breathe` / `walk_cycle` / `run_cycle`) + masked upper-body `sword_slash` overlay +
+//!   live 4-bone `apply_look_at` (`neck`/`head`/`eye_l`/`eye_r`) + secondary-motion
+//!   [`SpringChainConfig`] + live terrain-sampled `sample_terrain_height` feeding
 //!   `apply_two_bone_ik("leg_l", "shin_l", "foot_l", ...)` -> `socket_world_matrix("hand_r_grip")`
 //!   -> `ragdoll_world_capsules()` (`µs/frame`).
 //!
@@ -113,8 +117,8 @@ fn main() -> Result<()> {
     assert_eq!(kit.pieces.len(), 7);
     assert_eq!(kit.embedded_textures.len(), 4);
 
-    // 3. 22-bone HeroBiped Heroic hero painted with FrontierRanger + 3 facial morphs + 2 clips +
-    //    22 ragdoll capsules + 6 anatomical sockets.
+    // 3. 22-bone HeroBiped Heroic hero painted with FrontierRanger + 3 facial morphs + 4 clips
+    //    (IdleBreathe, WalkCycle, RunCycle, SwordSlash) + 22 ragdoll capsules + 6 anatomical sockets.
     let hero_start = Instant::now();
     let (mut hero, hero_base) = Model::character_base(CharacterBaseOptions {
         archetype: CharacterArchetype::Heroic,
@@ -136,6 +140,8 @@ fn main() -> Result<()> {
     let mut hero = hero.auto_rig_preset(RigPreset::HeroBiped, None, AutoSkinOptions::default())?;
     hero.add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.80, None)?
         .add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.65, None)?
+        .add_procedural_clip(AnimationPreset::RunCycle, 0.75, 0.85, None)?
+        .add_procedural_clip(AnimationPreset::SwordSlash, 0.85, 0.85, None)?
         .add_procedural_morph_target(MorphPreset::Smile, "smile", 0.75)?
         .add_procedural_morph_target(MorphPreset::Snarl, "snarl", 0.65)?
         .add_procedural_morph_target(MorphPreset::Shock, "shock", 0.65)?;
@@ -146,7 +152,7 @@ fn main() -> Result<()> {
     let hero_skinned = hero.to_skinned_engine_asset("frontier_ranger_hero")?;
     assert_eq!(hero_skinned.bones.len(), 22);
     assert_eq!(hero_skinned.morph_targets.len(), 3);
-    assert_eq!(hero_skinned.clips.len(), 2);
+    assert_eq!(hero_skinned.clips.len(), 4);
     assert_eq!(hero_skinned.asset.embedded_textures.len(), 4);
 
     let hero_sockets: Vec<PackSocket> = hero_base
@@ -334,6 +340,70 @@ fn main() -> Result<()> {
     let wolf_asset = wolf.to_engine_asset("timber_wolf_companion")?;
     let wolf_ms = wolf_start.elapsed().as_secs_f64() * 1_000.0;
 
+    // 7b. 1.40 m Stout ally (`stout_scout`, 22-bone HeroBiped) receiving cross-proportion
+    //     retargeted `run_cycle` + `sword_slash` clips from the Heroic hero via `retarget_clip`.
+    let stout_start = Instant::now();
+    let (mut stout_model, _stout_base) = Model::character_base(CharacterBaseOptions {
+        archetype: CharacterArchetype::Stout,
+        pose: CharacterPose::APose,
+        height: 1.40,
+        resolution: 22,
+        ..CharacterBaseOptions::for_archetype(CharacterArchetype::Stout)
+    })?;
+    stout_model.synthesize_character_pbr(&CharacterPaintSpec {
+        preset: CharacterPaintPreset::ArmoredKnight,
+        material_name: "stout_scout_armor".to_owned(),
+        resolution: 64,
+        seed: 34,
+        ..CharacterPaintSpec::default()
+    })?;
+    let stout_model =
+        stout_model.auto_rig_preset(RigPreset::HeroBiped, None, AutoSkinOptions::default())?;
+    let hero_def = hero.skin_definition().expect("hero skin definition");
+    let stout_def = stout_model
+        .skin_definition()
+        .expect("stout_scout skin definition");
+    let hero_run = hero_def
+        .clips
+        .iter()
+        .find(|c| c.name == "run_cycle")
+        .expect("hero run_cycle clip");
+    let hero_slash = hero_def
+        .clips
+        .iter()
+        .find(|c| c.name == "sword_slash")
+        .expect("hero sword_slash clip");
+    let (stout_run, stout_run_report) = retarget_clip(
+        &hero_def.bones,
+        stout_def,
+        hero_run,
+        &RetargetOptions::default(),
+    )?;
+    let (stout_slash, stout_slash_report) = retarget_clip(
+        &hero_def.bones,
+        stout_def,
+        hero_slash,
+        &RetargetOptions::default(),
+    )?;
+    assert_eq!(stout_run_report.matched_bones, 22);
+    assert!(
+        stout_run_report.root_height_scale < 0.85,
+        "expected Stout root_height_scale < 0.85, got {}",
+        stout_run_report.root_height_scale
+    );
+    assert_eq!(stout_slash_report.matched_bones, 22);
+    assert!(
+        stout_slash_report.root_height_scale < 0.85,
+        "expected Stout root_height_scale < 0.85, got {}",
+        stout_slash_report.root_height_scale
+    );
+    let stout_ragdoll = stout_model.fit_ragdoll(RagdollOptions::default())?;
+    let mut stout_skinned = stout_model.to_skinned_engine_asset("stout_scout")?;
+    stout_skinned.clips = vec![stout_run, stout_slash];
+    assert_eq!(stout_skinned.bones.len(), 22);
+    assert_eq!(stout_skinned.clips.len(), 2);
+    let stout_ms = stout_start.elapsed().as_secs_f64() * 1_000.0;
+
     // 8. Pack EVERYTHING into ONE single indexed `.moldpack` (`flags == 3`).
     let pack_start = Instant::now();
     let mut builder = MoldPackBuilder::new();
@@ -345,7 +415,8 @@ fn main() -> Result<()> {
         .add_asset(&hair_asset)
         .add_skinned_asset(&helmet_skinned)
         .add_pack_asset(composed_hero.pack_asset.clone())
-        .add_asset(&wolf_asset);
+        .add_asset(&wolf_asset)
+        .add_skinned_asset_extended(&stout_skinned, Some(&stout_ragdoll), &[]);
 
     let pack_bytes = builder.to_bytes_indexed()?;
     let pack_path = out_dir.join("primitive_vertical_slice.moldpack");
@@ -362,10 +433,10 @@ fn main() -> Result<()> {
         MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN
     );
     assert_eq!(idx.header.flags, 3);
-    assert_eq!(idx.assets.len(), 17); // 4 terrain tiles + 7 ruin pieces + 5 character/companion assets + 1 unified 2dc hero
+    assert_eq!(idx.assets.len(), 18); // 4 terrain tiles + 7 ruin pieces + 5 hero/gear/wolf + 1 unified 2dc hero + 1 retargeted stout_scout
     assert_eq!(idx.scenes.len(), 2);
 
-    // Verify lazy single-asset streaming (µs) for terrain tile, ruin piece, and composed hero.
+    // Verify lazy single-asset streaming (µs) for terrain tile, ruin piece, composed hero, and stout_scout.
     let tile_stream_start = Instant::now();
     let streamed_tile = MoldPack::load_asset_by_name(&pack_bytes, "tile_1_1")?;
     let tile_stream_us = tile_stream_start.elapsed().as_secs_f64() * 1_000_000.0;
@@ -391,6 +462,20 @@ fn main() -> Result<()> {
             .ragdoll_capsules
             .len(),
         22
+    );
+
+    let stout_stream_start = Instant::now();
+    let streamed_stout = MoldPack::load_asset_by_name(&pack_bytes, "stout_scout")?;
+    let stout_stream_us = stout_stream_start.elapsed().as_secs_f64() * 1_000_000.0;
+    assert_eq!(streamed_stout.name, "stout_scout");
+    assert_eq!(
+        streamed_stout
+            .skin
+            .as_ref()
+            .expect("stout_scout skin")
+            .clips
+            .len(),
+        2
     );
 
     // 9. Kiln WorldStreamer: lazy camera-driven streaming + 1,000 terrain height queries.
@@ -426,8 +511,10 @@ fn main() -> Result<()> {
     let us_per_terrain_sample = terrain_query_total_us / (terrain_queries as f64);
     assert!(terrain_height_sum.is_finite());
 
-    // 10. Kiln zero-allocation CharacterAnimator 1,000-frame runtime harness with live terrain IK
-    //     and secondary-motion spring bone chain.
+    // 10. Kiln zero-allocation CharacterAnimator 1,000-frame runtime harness:
+    //     3-sample BlendSpace2D (idle_breathe / walk_cycle / run_cycle) + masked upper-body
+    //     sword_slash overlay + live 4-bone apply_look_at (neck/head/eye_l/eye_r) + spring chain +
+    //     live terrain-sampled 2-bone foot IK.
     let composed_skin = streamer
         .loaded_asset("dressed_ranger_hero")
         .expect("dressed_ranger_hero streamed")
@@ -438,6 +525,41 @@ fn main() -> Result<()> {
     assert_eq!(anim.skin_matrices().len(), 22);
     assert_eq!(anim.morph_weights().len(), 3);
     assert_eq!(anim.ragdoll_world_capsules().len(), 22);
+
+    anim.add_blend_space_2d(
+        "locomotion",
+        vec![
+            BlendSpace2DSample {
+                clip_name: "idle_breathe".to_owned(),
+                coords: [0.0, 0.0],
+            },
+            BlendSpace2DSample {
+                clip_name: "walk_cycle".to_owned(),
+                coords: [0.5, 0.0],
+            },
+            BlendSpace2DSample {
+                clip_name: "run_cycle".to_owned(),
+                coords: [1.0, 0.0],
+            },
+        ],
+    )?;
+    anim.play_blend_space_2d("locomotion", [0.0, 0.0], true)?;
+
+    const UPPER_BODY_MASK: &[&str] = &[
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "clavicle_l",
+        "arm_l",
+        "forearm_l",
+        "hand_l",
+        "clavicle_r",
+        "arm_r",
+        "forearm_r",
+        "hand_r",
+    ];
+    anim.play_overlay_clip("sword_slash", UPPER_BODY_MASK, 0.85, true)?;
 
     anim.add_spring_chain(SpringChainConfig {
         name: "arm_l_cloth".to_owned(),
@@ -467,21 +589,32 @@ fn main() -> Result<()> {
         .expect("hero ground sample")
         .height;
 
-    anim.play_clip("idle_breathe", true)?;
     anim.set_morph_weight("smile", 0.35)?;
+    let look_cfg = LookAtConfig::default();
 
     let frames: usize = 1_000;
     let dt = 1.0_f32 / 60.0_f32;
     let mut max_ik_err = 0.0_f32;
+    let mut look_bones_min = usize::MAX;
+    let mut look_yaw_checksum = 0.0_f64;
     let mut socket_checksum = 0.0_f64;
     let mut capsule_checksum = 0.0_f64;
 
     let runtime_start = Instant::now();
     for frame in 0..frames {
-        if frame == 250 {
-            anim.crossfade_to("walk_cycle", 0.35, true)?;
-        }
+        let speed = 0.5 + 0.5 * ((frame as f32) * 0.015).sin();
+        anim.set_blend_space_coords([speed, 0.0]);
         anim.tick(dt);
+
+        // Live 4-bone head/neck/eye look-at tracking a moving world target.
+        let look_target = [
+            0.75 * ((frame as f32) * 0.02).sin(),
+            2.4,
+            1.55 + 0.18 * ((frame as f32) * 0.03).cos(),
+        ];
+        let look = anim.apply_look_at(look_target, &look_cfg)?;
+        look_bones_min = look_bones_min.min(look.bones_affected);
+        look_yaw_checksum += f64::from(look.applied_yaw_rad);
 
         // Sample live terrain height under the stepping foot and feed it straight into 2-bone IK.
         let leg_pos = mat4_translation(&anim.bone_world_matrix("leg_l").unwrap());
@@ -523,14 +656,19 @@ fn main() -> Result<()> {
         max_ik_err < 1e-3,
         "expected IK reach_error < 1e-3 across 1,000 frames, got {max_ik_err}"
     );
+    assert_eq!(
+        look_bones_min, 4,
+        "expected apply_look_at to drive neck, head, eye_l, eye_r (4 bones)"
+    );
+    assert!(look_yaw_checksum.is_finite());
     assert!(socket_checksum.is_finite());
     assert!(capsule_checksum.is_finite());
-    assert!(!anim.is_crossfading());
-    assert_eq!(anim.active_clip(), Some("walk_cycle"));
+    assert_eq!(anim.active_blend_space(), Some("locomotion"));
+    assert_eq!(anim.active_overlay_clip(), Some("sword_slash"));
 
     let total_ms = total_start.elapsed().as_secs_f64() * 1_000.0;
 
-    println!("Primitive Vertical Slice Pack & Kiln Runtime Harness (Phase 33)");
+    println!("Primitive Vertical Slice Pack & Kiln Runtime Harness (Phase 34)");
     println!("================================================================================");
     println!(
         "Pack File       : {} ({:.1} KiB | flags={} | {} assets | {} scenes)",
@@ -559,7 +697,7 @@ fn main() -> Result<()> {
         "{:<28} {:>10.2}ms {:>36}",
         "3. 22b Hero + FrontierPBR",
         hero_ms,
-        format!("22b 3m 2c 22cap 6sock ({}z 4png)", hero_paint.zones_painted)
+        format!("22b 3m 4c 22cap 6sock ({}z 4png)", hero_paint.zones_painted)
     );
     println!(
         "{:<28} {:>10.2}ms {:>36}",
@@ -592,14 +730,23 @@ fn main() -> Result<()> {
     );
     println!(
         "{:<28} {:>10.2}ms {:>36}",
+        "7b. Stout Scout Retarget",
+        stout_ms,
+        format!(
+            "1.40m 22b 2c scale={:.3}",
+            stout_run_report.root_height_scale
+        )
+    );
+    println!(
+        "{:<28} {:>10.2}ms {:>36}",
         "8. Indexed MOLDPAK1 Write",
         pack_ms,
         format!("flags=3 ({:.1} KiB)", pack_bytes.len() as f64 / 1024.0)
     );
     println!("--------------------------------------------------------------------------------");
     println!(
-        "Index & Lazy Stream : inspect_index={:.1} us | tile_1_1={:.1} us | kit_archway={:.1} us | 2dc_hero={:.1} us",
-        idx_us, tile_stream_us, ruin_stream_us, hero_stream_us
+        "Index & Lazy Stream : inspect_index={:.1} us | tile_1_1={:.1} us | kit_archway={:.1} us | 2dc_hero={:.1} us | stout={:.1} us",
+        idx_us, tile_stream_us, ruin_stream_us, hero_stream_us, stout_stream_us
     );
     println!(
         "Kiln WorldStreamer  : update_camera={:.2} ms ({} loaded) | terrain_height={:.3} us/sample (1000q)",
@@ -608,7 +755,7 @@ fn main() -> Result<()> {
         us_per_terrain_sample
     );
     println!(
-        "Kiln Runtime (1000f): {:.2} us/frame ({:.2} ms total) | max_ik_err={:.2e} | 22 mats + spring + terrain IK",
+        "Kiln Runtime (1000f): {:.2} us/frame ({:.2} ms total) | max_ik_err={:.2e} | BS2D+overlay+look_at(4b)+spring+IK",
         us_per_frame,
         runtime_total_us / 1_000.0,
         max_ik_err

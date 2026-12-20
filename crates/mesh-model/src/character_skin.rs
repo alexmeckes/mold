@@ -1561,6 +1561,8 @@ mod export;
 pub use export::{glb, glb_with_textures};
 mod physics;
 pub use physics::*;
+pub mod retarget;
+pub use retarget::*;
 pub mod runtime;
 pub use runtime::*;
 mod transfer;

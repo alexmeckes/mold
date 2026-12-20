@@ -3,9 +3,13 @@
 //!
 //! - [`CharacterAnimator`]: streams a single skinned asset directly out of an indexed `MOLDPAK1`
 //!   binary buffer or file without decoding other assets or scenes in the pack, then evaluates
-//!   smooth C¹ cosine crossfades, analytic two-bone IK, zero-allocation secondary-motion spring
-//!   bone chains ([`SpringChainConfig`]), bone/socket world matrices, and synchronized ragdoll
-//!   world capsules in-place with zero per-frame heap allocations.
+//!   smooth C¹ cosine crossfades, 2D locomotion blendspaces ([`BlendSpace2DSample`]), masked
+//!   upper-body overlay clips, analytic two-bone IK, head & eye look-at ([`LookAtConfig`],
+//!   [`LookAtResult`]), zero-allocation secondary-motion spring bone chains
+//!   ([`SpringChainConfig`]), bone/socket world matrices, and synchronized ragdoll world capsules
+//!   in-place with zero per-frame heap allocations.
+//! - [`retarget_clip`]: cross-proportion and cross-tier skeletal animation clip retargeting
+//!   ([`RetargetOptions`], [`RetargetReport`]).
 //! - [`WorldStreamer`]: opens an indexed `MOLDPAK1` directory without loading heavy meshes or
 //!   textures, streams/evicts scene assets by camera distance with hysteresis, selects LODs by
 //!   distance, and answers `< 1 µs` 2D uniform-grid terrain height/normal queries
@@ -16,9 +20,10 @@ use crate::pack::MoldPack;
 use std::path::Path;
 
 pub use mesh_model::character_skin::TwoBoneIkResult;
+pub use mesh_model::character_skin::retarget::{RetargetOptions, RetargetReport, retarget_clip};
 pub use mesh_model::character_skin::runtime::{
-    CharacterAnimator, CrossfadeState, PlaybackState, SpringChainConfig, WorldCapsule,
-    bake_spring_chain_to_clip,
+    BlendSpace2DSample, CharacterAnimator, CrossfadeState, LookAtConfig, LookAtResult,
+    PlaybackState, SpringChainConfig, WorldCapsule, bake_spring_chain_to_clip,
 };
 pub use mesh_model::world_streamer::{
     StreamedInstance, StreamingDelta, TerrainSample, WorldStreamer,

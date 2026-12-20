@@ -1,6 +1,7 @@
-//! Zero-allocation runtime skeletal animation, smooth crossfade blending,
-//! socket tracking, ragdoll world-capsule synchronization, and analytic two-bone IK
-//! controller consuming [`PackSkin`] straight from `MOLDPAK1`.
+//! Zero-allocation runtime skeletal animation, 2D locomotion blendspaces, masked
+//! upper-body overlays, smooth crossfade blending, socket tracking, ragdoll
+//! world-capsule synchronization, analytic two-bone IK, secondary spring-bone
+//! chains, and head/eye look-at solver consuming [`PackSkin`] straight from `MOLDPAK1`.
 use super::{
     Clip, Definition, MAX_BONES, Pose, PoseKey, TwoBoneIkResult, inverse_bind_matrices,
     solve_two_bone_ik, valid_name, validate_frame, validate_pose,
@@ -41,11 +42,97 @@ pub struct CrossfadeState {
     pub duration_sec: f32,
 }
 
+/// A single animation clip sample placed at 2D coordinates inside a locomotion blendspace.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct BlendSpace2DSample {
+    pub clip_name: String,
+    pub coords: [f32; 2],
+}
+
+/// Configuration for the zero-allocation runtime head & eye look-at solver.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default)]
+pub struct LookAtConfig {
+    /// Overall look-at blend weight in `0.0..=1.0` (default `1.0`).
+    pub weight: f32,
+    /// Fraction of yaw/pitch distributed to `neck` in `0.0..=1.0` (default `0.30`).
+    pub neck_share: f32,
+    /// Fraction of yaw/pitch distributed to `head` in `0.0..=1.0` (default `0.70`).
+    pub head_share: f32,
+    /// Fraction of residual gaze angle distributed to `eye_l`/`eye_r` in `0.0..=1.0` (default `1.0`).
+    pub eye_share: f32,
+    /// Maximum horizontal yaw deflection in radians (`> 0.0`, default `1.15`).
+    pub max_yaw_rad: f32,
+    /// Maximum vertical pitch deflection in radians (`> 0.0`, default `0.65`).
+    pub max_pitch_rad: f32,
+    /// Maximum per-eye gaze deflection in radians (`> 0.0`, default `0.45`).
+    pub max_eye_angle_rad: f32,
+    /// Character local forward axis (default `[0.0, 1.0, 0.0]` — Mold `+Y` character front).
+    pub forward_axis: [f32; 3],
+}
+
+impl Default for LookAtConfig {
+    fn default() -> Self {
+        Self {
+            weight: 1.0,
+            neck_share: 0.30,
+            head_share: 0.70,
+            eye_share: 1.0,
+            max_yaw_rad: 1.15,
+            max_pitch_rad: 0.65,
+            max_eye_angle_rad: 0.45,
+            forward_axis: [0.0, 1.0, 0.0],
+        }
+    }
+}
+
+/// Result summary returned by [`CharacterAnimator::apply_look_at`].
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct LookAtResult {
+    pub applied_yaw_rad: f32,
+    pub applied_pitch_rad: f32,
+    pub clamped: bool,
+    pub bones_affected: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct BlendSpace2DResolvedSample {
+    clip_index: usize,
+    coords: [f64; 2],
+    first_time: f64,
+    duration: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct BlendSpace2DRuntime {
+    name: String,
+    samples: Vec<BlendSpace2DResolvedSample>,
+    weights: Vec<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct BlendSpace2DPlayback {
+    space_index: usize,
+    coords: [f32; 2],
+    phase: f64,
+    looping: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct OverlayState {
+    clip_index: usize,
+    time_sec: f32,
+    speed: f32,
+    weight: f32,
+    looping: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 enum ActivePlayback {
     Rest,
     Playing(PlaybackState),
     Crossfading(CrossfadeState),
+    BlendSpace2D(BlendSpace2DPlayback),
 }
 
 /// Configuration for a zero-allocation secondary-motion spring bone chain.
@@ -115,11 +202,15 @@ pub struct CharacterAnimator {
     blend_frames_a: Vec<Frame>,
     blend_frames_b: Vec<Frame>,
     #[serde(default)]
+    overlay_frames: Vec<Frame>,
+    #[serde(default)]
     spring_base_local_frames: Vec<Frame>,
     skin_matrices: Vec<[f32; 16]>,
     morph_weights: Vec<f32>,
     morph_weights_a: Vec<f32>,
     morph_weights_b: Vec<f32>,
+    #[serde(default)]
+    overlay_morphs: Vec<f32>,
     morph_overrides: Vec<Option<f32>>,
     /// Per-clip, per-keyframe pre-resolved `(morph_index, weight)` pairs for zero-alloc evaluation.
     clip_key_morphs: Vec<Vec<Vec<(usize, f32)>>>,
@@ -128,6 +219,14 @@ pub struct CharacterAnimator {
     ragdoll_world: Vec<WorldCapsule>,
     #[serde(default)]
     spring_chains: Vec<SpringChainRuntime>,
+    #[serde(default)]
+    blend_spaces: Vec<BlendSpace2DRuntime>,
+    #[serde(default)]
+    blend_space_index_by_name: BTreeMap<String, usize>,
+    #[serde(default)]
+    overlay_mask: Vec<bool>,
+    #[serde(default)]
+    overlay: Option<OverlayState>,
     bone_index_by_name: BTreeMap<String, usize>,
     clip_index_by_name: BTreeMap<String, usize>,
     socket_index_by_name: BTreeMap<String, usize>,
@@ -338,6 +437,112 @@ fn quat_mul_f64(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
 }
 
 #[inline]
+fn quat_from_axis_angle_f64(axis: [f64; 3], angle_rad: f64) -> [f64; 4] {
+    let half = 0.5 * angle_rad;
+    let (s, c) = half.sin_cos();
+    quat_normalize_f64([axis[0] * s, axis[1] * s, axis[2] * s, c])
+}
+
+fn compute_blend_space_weights(
+    samples: &[BlendSpace2DResolvedSample],
+    coords: [f32; 2],
+    weights_out: &mut [f64],
+) {
+    debug_assert_eq!(samples.len(), weights_out.len());
+    const EXACT_DIST_EPS: f64 = 1e-6;
+    const IDW_EPS: f64 = 1e-12;
+
+    let cx = f64::from(coords[0]);
+    let cy = f64::from(coords[1]);
+
+    let mut exact_hit: Option<(usize, f64)> = None;
+    for (i, sample) in samples.iter().enumerate() {
+        let dx = cx - sample.coords[0];
+        let dy = cy - sample.coords[1];
+        let dist = (dx * dx + dy * dy).sqrt();
+        if dist < EXACT_DIST_EPS && exact_hit.is_none_or(|(_, best_d)| dist < best_d) {
+            exact_hit = Some((i, dist));
+        }
+    }
+
+    if let Some((hit_idx, _)) = exact_hit {
+        weights_out.fill(0.0);
+        weights_out[hit_idx] = 1.0;
+        return;
+    }
+
+    let mut sum = 0.0_f64;
+    for (i, sample) in samples.iter().enumerate() {
+        let dx = cx - sample.coords[0];
+        let dy = cy - sample.coords[1];
+        let dist_sq = dx * dx + dy * dy;
+        let w = 1.0 / (dist_sq + IDW_EPS);
+        weights_out[i] = w;
+        sum += w;
+    }
+
+    if sum > 0.0 && sum.is_finite() {
+        let inv_sum = 1.0 / sum;
+        for w in weights_out.iter_mut() {
+            *w *= inv_sum;
+        }
+    } else if !weights_out.is_empty() {
+        weights_out.fill(0.0);
+        weights_out[0] = 1.0;
+    }
+}
+
+fn validate_look_at_config(config: &LookAtConfig) -> Result<[f64; 3], ModelError> {
+    if !config.weight.is_finite() || !(0.0..=1.0).contains(&config.weight) {
+        return Err(invalid(format!(
+            "LookAtConfig weight must be finite in 0.0..=1.0 (got {})",
+            config.weight
+        )));
+    }
+    if !config.neck_share.is_finite() || !(0.0..=1.0).contains(&config.neck_share) {
+        return Err(invalid(format!(
+            "LookAtConfig neck_share must be finite in 0.0..=1.0 (got {})",
+            config.neck_share
+        )));
+    }
+    if !config.head_share.is_finite() || !(0.0..=1.0).contains(&config.head_share) {
+        return Err(invalid(format!(
+            "LookAtConfig head_share must be finite in 0.0..=1.0 (got {})",
+            config.head_share
+        )));
+    }
+    if !config.eye_share.is_finite() || !(0.0..=1.0).contains(&config.eye_share) {
+        return Err(invalid(format!(
+            "LookAtConfig eye_share must be finite in 0.0..=1.0 (got {})",
+            config.eye_share
+        )));
+    }
+    if !config.max_yaw_rad.is_finite() || config.max_yaw_rad <= 0.0 {
+        return Err(invalid(format!(
+            "LookAtConfig max_yaw_rad must be finite and > 0.0 (got {})",
+            config.max_yaw_rad
+        )));
+    }
+    if !config.max_pitch_rad.is_finite() || config.max_pitch_rad <= 0.0 {
+        return Err(invalid(format!(
+            "LookAtConfig max_pitch_rad must be finite and > 0.0 (got {})",
+            config.max_pitch_rad
+        )));
+    }
+    if !config.max_eye_angle_rad.is_finite() || config.max_eye_angle_rad <= 0.0 {
+        return Err(invalid(format!(
+            "LookAtConfig max_eye_angle_rad must be finite and > 0.0 (got {})",
+            config.max_eye_angle_rad
+        )));
+    }
+    if config.forward_axis.iter().any(|v| !v.is_finite()) {
+        return Err(invalid("LookAtConfig forward_axis must be finite"));
+    }
+    vec3_normalize_f64(config.forward_axis.map(f64::from))
+        .ok_or_else(|| invalid("LookAtConfig forward_axis must be non-zero"))
+}
+
+#[inline]
 fn frame_point_f64(f: &Frame, p: [f64; 3]) -> [f64; 3] {
     let r = f.rotation.map(|row| row.map(f64::from));
     let v = mat3_vec_f64(r, p);
@@ -443,16 +648,26 @@ fn transform_point_mat4(m: &[f32; 16], p: [f32; 3]) -> [f32; 3] {
     [x as f32, y as f32, z as f32]
 }
 
-fn advance_playback(state: &mut PlaybackState, clip: &Clip, dt_sec: f32) {
+fn advance_clip_time(time_sec: &mut f32, speed: f32, looping: bool, clip: &Clip, dt_sec: f32) {
     let first_t = f64::from(clip.keys[0].time);
     let last_t = f64::from(clip.keys[clip.keys.len() - 1].time);
     let duration = last_t - first_t;
-    let next_t = f64::from(state.time_sec) + f64::from(dt_sec) * f64::from(state.speed);
-    if state.looping && duration > 0.0 {
-        state.time_sec = (first_t + (next_t - first_t).rem_euclid(duration)) as f32;
+    let next_t = f64::from(*time_sec) + f64::from(dt_sec) * f64::from(speed);
+    if looping && duration > 0.0 {
+        *time_sec = (first_t + (next_t - first_t).rem_euclid(duration)) as f32;
     } else {
-        state.time_sec = next_t.clamp(first_t, last_t) as f32;
+        *time_sec = next_t.clamp(first_t, last_t) as f32;
     }
+}
+
+fn advance_playback(state: &mut PlaybackState, clip: &Clip, dt_sec: f32) {
+    advance_clip_time(
+        &mut state.time_sec,
+        state.speed,
+        state.looping,
+        clip,
+        dt_sec,
+    );
 }
 
 fn sample_clip_into(
@@ -742,6 +957,7 @@ impl CharacterAnimator {
         let world_frames = rest_local_frames.clone();
         let blend_frames_a = rest_local_frames.clone();
         let blend_frames_b = rest_local_frames.clone();
+        let overlay_frames = rest_local_frames.clone();
         let spring_base_local_frames = rest_local_frames.clone();
 
         let mut animator = Self {
@@ -751,16 +967,22 @@ impl CharacterAnimator {
             world_frames,
             blend_frames_a,
             blend_frames_b,
+            overlay_frames,
             spring_base_local_frames,
             skin_matrices: vec![IDENTITY_MAT4; bone_count],
             morph_weights: vec![0.0_f32; morph_count],
             morph_weights_a: vec![0.0_f32; morph_count],
             morph_weights_b: vec![0.0_f32; morph_count],
+            overlay_morphs: vec![0.0_f32; morph_count],
             morph_overrides: vec![None; morph_count],
             clip_key_morphs,
             socket_local_frames,
             ragdoll_world,
             spring_chains: Vec::new(),
+            blend_spaces: Vec::new(),
+            blend_space_index_by_name: BTreeMap::new(),
+            overlay_mask: vec![false; bone_count],
+            overlay: None,
             bone_index_by_name,
             clip_index_by_name,
             socket_index_by_name,
@@ -1004,6 +1226,24 @@ impl CharacterAnimator {
         let from = match std::mem::replace(&mut self.playback, ActivePlayback::Rest) {
             ActivePlayback::Playing(p) => p,
             ActivePlayback::Crossfading(cf) => cf.to,
+            ActivePlayback::BlendSpace2D(bs) => {
+                let space = &mut self.blend_spaces[bs.space_index];
+                compute_blend_space_weights(&space.samples, bs.coords, &mut space.weights);
+                let best_idx = space
+                    .weights
+                    .iter()
+                    .enumerate()
+                    .max_by(|a, b| a.1.total_cmp(b.1))
+                    .map(|(i, _)| i)
+                    .unwrap_or(0);
+                let sample = &space.samples[best_idx];
+                PlaybackState {
+                    clip_name: self.skin.clips[sample.clip_index].name.clone(),
+                    time_sec: (sample.first_time + bs.phase * sample.duration) as f32,
+                    speed: 1.0,
+                    looping: bs.looping,
+                }
+            }
             ActivePlayback::Rest => PlaybackState {
                 clip_name: String::new(),
                 time_sec: 0.0,
@@ -1019,6 +1259,205 @@ impl CharacterAnimator {
         });
         self.evaluate();
         Ok(())
+    }
+
+    /// Registers a validated 2D locomotion blendspace, pre-resolving clip indices and durations
+    /// and pre-allocating weight buffers once so [`CharacterAnimator::tick`],
+    /// [`CharacterAnimator::evaluate`], and [`CharacterAnimator::set_blend_space_coords`]
+    /// perform zero heap allocations.
+    pub fn add_blend_space_2d(
+        &mut self,
+        name: &str,
+        samples: Vec<BlendSpace2DSample>,
+    ) -> Result<(), ModelError> {
+        valid_name(name)?;
+        if self.blend_space_index_by_name.contains_key(name) {
+            return Err(invalid(format!("duplicate blendspace name '{name}'")));
+        }
+        if samples.len() < 2 {
+            return Err(invalid(format!(
+                "BlendSpace2D '{name}' requires at least 2 samples, got {}",
+                samples.len()
+            )));
+        }
+
+        let mut resolved = Vec::with_capacity(samples.len());
+        for sample in &samples {
+            if !sample.coords[0].is_finite() || !sample.coords[1].is_finite() {
+                return Err(invalid(format!(
+                    "BlendSpace2D '{name}' sample '{}' coordinates must be finite",
+                    sample.clip_name
+                )));
+            }
+            let &clip_index = self
+                .clip_index_by_name
+                .get(&sample.clip_name)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "BlendSpace2D '{name}' references unknown clip '{}'",
+                        sample.clip_name
+                    ))
+                })?;
+            let clip = &self.skin.clips[clip_index];
+            let first_time = f64::from(clip.keys[0].time);
+            let last_time = f64::from(clip.keys[clip.keys.len() - 1].time);
+            let duration = (last_time - first_time).max(0.0);
+            resolved.push(BlendSpace2DResolvedSample {
+                clip_index,
+                coords: [f64::from(sample.coords[0]), f64::from(sample.coords[1])],
+                first_time,
+                duration,
+            });
+        }
+
+        let weights = vec![0.0_f64; resolved.len()];
+        let idx = self.blend_spaces.len();
+        self.blend_spaces.push(BlendSpace2DRuntime {
+            name: name.to_owned(),
+            samples: resolved,
+            weights,
+        });
+        self.blend_space_index_by_name.insert(name.to_owned(), idx);
+        Ok(())
+    }
+
+    /// Activates the named 2D blendspace at normalized phase `0.0` with `coords` and evaluates
+    /// immediately with zero heap allocations.
+    pub fn play_blend_space_2d(
+        &mut self,
+        name: &str,
+        coords: [f32; 2],
+        looping: bool,
+    ) -> Result<(), ModelError> {
+        if !coords[0].is_finite() || !coords[1].is_finite() {
+            return Err(invalid(format!(
+                "play_blend_space_2d '{name}' coordinates must be finite"
+            )));
+        }
+        let &space_index = self
+            .blend_space_index_by_name
+            .get(name)
+            .ok_or_else(|| invalid(format!("unknown blendspace '{name}'")))?;
+        self.playback = ActivePlayback::BlendSpace2D(BlendSpace2DPlayback {
+            space_index,
+            coords,
+            phase: 0.0,
+            looping,
+        });
+        self.evaluate();
+        Ok(())
+    }
+
+    /// Updates the active 2D blendspace coordinates in-place with zero heap allocations.
+    /// Non-finite coordinate inputs are safely ignored.
+    pub fn set_blend_space_coords(&mut self, coords: [f32; 2]) {
+        if !coords[0].is_finite() || !coords[1].is_finite() {
+            return;
+        }
+        if let ActivePlayback::BlendSpace2D(ref mut state) = self.playback {
+            state.coords = coords;
+            self.evaluate();
+        }
+    }
+
+    /// Name of the currently active 2D blendspace, if any.
+    pub fn active_blend_space(&self) -> Option<&str> {
+        match &self.playback {
+            ActivePlayback::BlendSpace2D(bs) => self
+                .blend_spaces
+                .get(bs.space_index)
+                .map(|s| s.name.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Starts a masked upper-body / partial-skeleton overlay clip blended over the active base
+    /// locomotion pose. Resolves `bone_names` into the pre-allocated `overlay_mask` so per-frame
+    /// [`CharacterAnimator::tick`] and [`CharacterAnimator::evaluate`] perform zero allocations.
+    pub fn play_overlay_clip(
+        &mut self,
+        clip_name: &str,
+        bone_names: &[&str],
+        weight: f32,
+        looping: bool,
+    ) -> Result<(), ModelError> {
+        let &clip_index = self
+            .clip_index_by_name
+            .get(clip_name)
+            .ok_or_else(|| invalid(format!("unknown overlay animation clip '{clip_name}'")))?;
+        if !weight.is_finite() || !(0.0..=1.0).contains(&weight) {
+            return Err(invalid(format!(
+                "play_overlay_clip weight must be finite in 0.0..=1.0 (got {weight})"
+            )));
+        }
+        if bone_names.is_empty() {
+            return Err(invalid(format!(
+                "play_overlay_clip '{clip_name}' requires at least one masked bone"
+            )));
+        }
+        for &bone_name in bone_names {
+            if !self.bone_index_by_name.contains_key(bone_name) {
+                return Err(invalid(format!(
+                    "play_overlay_clip '{clip_name}' references unknown bone '{bone_name}'"
+                )));
+            }
+        }
+
+        let bone_count = self.rest_local_frames.len();
+        let morph_count = self.morph_weights.len();
+        if self.overlay_mask.len() != bone_count {
+            self.overlay_mask.resize(bone_count, false);
+        }
+        if self.overlay_frames.len() != bone_count {
+            self.overlay_frames = self.rest_local_frames.clone();
+        }
+        if self.overlay_morphs.len() != morph_count {
+            self.overlay_morphs.resize(morph_count, 0.0);
+        }
+
+        self.overlay_mask.fill(false);
+        for &bone_name in bone_names {
+            if let Some(&bi) = self.bone_index_by_name.get(bone_name) {
+                self.overlay_mask[bi] = true;
+            }
+        }
+        self.overlay = Some(OverlayState {
+            clip_index,
+            time_sec: 0.0,
+            speed: 1.0,
+            weight,
+            looping,
+        });
+        self.evaluate();
+        Ok(())
+    }
+
+    /// Updates the active overlay clip blend weight (clamped to `0.0..=1.0`) with zero heap
+    /// allocations. Non-finite inputs are safely ignored.
+    pub fn set_overlay_weight(&mut self, weight: f32) {
+        if !weight.is_finite() {
+            return;
+        }
+        if let Some(ref mut ov) = self.overlay {
+            ov.weight = weight.clamp(0.0, 1.0);
+            self.evaluate();
+        }
+    }
+
+    /// Clears the active masked overlay clip and restores the pure base pose with zero heap
+    /// allocations.
+    pub fn clear_overlay(&mut self) {
+        self.overlay = None;
+        self.overlay_mask.fill(false);
+        self.evaluate();
+    }
+
+    /// Name of the currently active masked overlay clip, if any.
+    pub fn active_overlay_clip(&self) -> Option<&str> {
+        self.overlay
+            .as_ref()
+            .and_then(|ov| self.skin.clips.get(ov.clip_index))
+            .map(|c| c.name.as_str())
     }
 
     /// Sets an explicit runtime morph-target weight override (validated finite, unknown names rejected).
@@ -1065,12 +1504,34 @@ impl CharacterAnimator {
                     completed_crossfade = true;
                 }
             }
+            ActivePlayback::BlendSpace2D(bs) => {
+                if let Some(space) = self.blend_spaces.get_mut(bs.space_index) {
+                    compute_blend_space_weights(&space.samples, bs.coords, &mut space.weights);
+                    let mut eff_dur = 0.0_f64;
+                    for (sample, &w) in space.samples.iter().zip(&space.weights) {
+                        eff_dur += w * sample.duration;
+                    }
+                    if eff_dur > 1e-6 && dt_sec > 0.0 {
+                        let next_phase = bs.phase + f64::from(dt_sec) / eff_dur;
+                        if bs.looping {
+                            bs.phase = next_phase.rem_euclid(1.0);
+                        } else {
+                            bs.phase = next_phase.clamp(0.0, 1.0);
+                        }
+                    }
+                }
+            }
         }
         if completed_crossfade
             && let ActivePlayback::Crossfading(cf) =
                 std::mem::replace(&mut self.playback, ActivePlayback::Rest)
         {
             self.playback = ActivePlayback::Playing(cf.to);
+        }
+        if let Some(ref mut ov) = self.overlay
+            && let Some(clip) = self.skin.clips.get(ov.clip_index)
+        {
+            advance_clip_time(&mut ov.time_sec, ov.speed, ov.looping, clip, dt_sec);
         }
         self.evaluate_animation_local();
         if !self.spring_chains.is_empty() && dt_sec > 0.0 {
@@ -1171,6 +1632,107 @@ impl CharacterAnimator {
                         + alpha * f64::from(self.morph_weights_b[mi]))
                         as f32;
                     self.morph_weights[mi] = self.morph_overrides[mi].unwrap_or(blended);
+                }
+            }
+            ActivePlayback::BlendSpace2D(bs) => {
+                let space_index = bs.space_index;
+                let coords = bs.coords;
+                let phase = bs.phase;
+                let looping = bs.looping;
+
+                if let Some(space) = self.blend_spaces.get_mut(space_index) {
+                    compute_blend_space_weights(&space.samples, coords, &mut space.weights);
+                    let sample_count = space.samples.len();
+                    let mut acc_weight = 0.0_f64;
+                    self.morph_weights_b.fill(0.0);
+
+                    for s_idx in 0..sample_count {
+                        let (clip_index, first_time, duration, w) = {
+                            let s = &self.blend_spaces[space_index].samples[s_idx];
+                            let w = self.blend_spaces[space_index].weights[s_idx];
+                            (s.clip_index, s.first_time, s.duration, w)
+                        };
+                        if w <= 1e-5 {
+                            continue;
+                        }
+                        let sample_t = (first_time + phase * duration) as f32;
+                        sample_clip_into(
+                            &self.rest_local_frames,
+                            &self.skin.clips[clip_index],
+                            &self.clip_key_morphs[clip_index],
+                            sample_t,
+                            looping,
+                            &mut self.blend_frames_a,
+                            &mut self.morph_weights_a,
+                        );
+
+                        if acc_weight == 0.0 {
+                            self.local_frames.clone_from_slice(&self.blend_frames_a);
+                            self.morph_weights_b.copy_from_slice(&self.morph_weights_a);
+                            acc_weight = w;
+                        } else {
+                            let next_weight = acc_weight + w;
+                            let alpha = (w / next_weight).clamp(0.0, 1.0);
+                            for i in 0..bone_count {
+                                self.local_frames[i] = blend_frame_fast(
+                                    &self.local_frames[i],
+                                    &self.blend_frames_a[i],
+                                    alpha,
+                                );
+                            }
+                            let one_minus = 1.0 - alpha;
+                            for mi in 0..morph_count {
+                                self.morph_weights_b[mi] = (one_minus
+                                    * f64::from(self.morph_weights_b[mi])
+                                    + alpha * f64::from(self.morph_weights_a[mi]))
+                                    as f32;
+                            }
+                            acc_weight = next_weight;
+                        }
+                    }
+
+                    if acc_weight == 0.0 {
+                        self.local_frames.clone_from_slice(&self.rest_local_frames);
+                        self.morph_weights_b.fill(0.0);
+                    }
+                    for mi in 0..morph_count {
+                        self.morph_weights[mi] =
+                            self.morph_overrides[mi].unwrap_or(self.morph_weights_b[mi]);
+                    }
+                } else {
+                    self.local_frames.clone_from_slice(&self.rest_local_frames);
+                    for mi in 0..morph_count {
+                        self.morph_weights[mi] = self.morph_overrides[mi].unwrap_or(0.0);
+                    }
+                }
+            }
+        }
+
+        // Apply optional masked upper-body / partial-skeleton overlay with zero heap allocations.
+        if let Some(ov) = &self.overlay
+            && ov.weight > 0.0
+            && self.overlay_frames.len() == bone_count
+            && self.overlay_mask.len() == bone_count
+            && self.overlay_morphs.len() == morph_count
+            && ov.clip_index < self.skin.clips.len()
+        {
+            let clip_index = ov.clip_index;
+            let time_sec = ov.time_sec;
+            let looping = ov.looping;
+            let weight = f64::from(ov.weight.clamp(0.0, 1.0));
+            sample_clip_into(
+                &self.rest_local_frames,
+                &self.skin.clips[clip_index],
+                &self.clip_key_morphs[clip_index],
+                time_sec,
+                looping,
+                &mut self.overlay_frames,
+                &mut self.overlay_morphs,
+            );
+            for i in 0..bone_count {
+                if self.overlay_mask[i] {
+                    self.local_frames[i] =
+                        blend_frame_fast(&self.local_frames[i], &self.overlay_frames[i], weight);
                 }
             }
         }
@@ -1343,6 +1905,16 @@ impl CharacterAnimator {
         }
     }
 
+    fn propagate_world_frames_from(&mut self, start_idx: usize) {
+        let bone_count = self.skin.bones.len();
+        for j in start_idx..bone_count {
+            self.world_frames[j] = match self.skin.bones[j].parent {
+                Some(p) => compose_frame_f64(&self.world_frames[p as usize], &self.local_frames[j]),
+                None => self.local_frames[j].clone(),
+            };
+        }
+    }
+
     fn recompute_world_and_outputs(&mut self) {
         let bone_count = self.skin.bones.len();
         for i in 0..bone_count {
@@ -1450,6 +2022,246 @@ impl CharacterAnimator {
         Ok(solved)
     }
 
+    /// Aims the character's `neck`, `head`, and optional `eye_l`/`eye_r` bones toward
+    /// `target_world` within anatomical yaw/pitch/eye limits, refreshing `world_frames`,
+    /// `skin_matrices`, and `ragdoll_world` capsules in-place with zero heap allocations.
+    pub fn apply_look_at(
+        &mut self,
+        target_world: [f32; 3],
+        config: &LookAtConfig,
+    ) -> Result<LookAtResult, ModelError> {
+        if target_world.iter().any(|v| !v.is_finite()) {
+            return Err(invalid("apply_look_at target_world must be finite"));
+        }
+        let fwd_local = validate_look_at_config(config)?;
+
+        let neck_idx = self.bone_index_by_name.get("neck").copied();
+        let head_idx = self.bone_index_by_name.get("head").copied();
+        let eye_l_idx = self.bone_index_by_name.get("eye_l").copied();
+        let eye_r_idx = self.bone_index_by_name.get("eye_r").copied();
+
+        let anchor_idx = head_idx.or(neck_idx).ok_or_else(|| {
+            invalid("apply_look_at requires at least a 'head' or 'neck' bone in skeleton")
+        })?;
+
+        let weight = f64::from(config.weight);
+        if weight <= 0.0 {
+            return Ok(LookAtResult {
+                applied_yaw_rad: 0.0,
+                applied_pitch_rad: 0.0,
+                clamped: false,
+                bones_affected: 0,
+            });
+        }
+
+        let target_w = target_world.map(f64::from);
+        let anchor_pos = self.world_frames[anchor_idx].translation.map(f64::from);
+        let to_target_w = [
+            target_w[0] - anchor_pos[0],
+            target_w[1] - anchor_pos[1],
+            target_w[2] - anchor_pos[2],
+        ];
+        let Some(target_dir_w) = vec3_normalize_f64(to_target_w) else {
+            return Ok(LookAtResult {
+                applied_yaw_rad: 0.0,
+                applied_pitch_rad: 0.0,
+                clamped: false,
+                bones_affected: 0,
+            });
+        };
+
+        // Construct an exact right-handed local heading basis (right, fwd, up) with world Z-up.
+        let up_hint = if fwd_local[2].abs() < 0.95 {
+            [0.0, 0.0, 1.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let right_local = vec3_normalize_f64(cross(fwd_local, up_hint)).unwrap_or([1.0, 0.0, 0.0]);
+        let up_local = vec3_normalize_f64(cross(right_local, fwd_local)).unwrap_or([0.0, 0.0, 1.0]);
+
+        let r_ref = self.world_frames[anchor_idx]
+            .rotation
+            .map(|row| row.map(f64::from));
+        let dir_ref = mat3_vec_f64(transpose_mat3_f64(r_ref), target_dir_w);
+
+        let x = dot(dir_ref, right_local);
+        let y = dot(dir_ref, fwd_local);
+        let z = dot(dir_ref, up_local);
+        let horiz = (x * x + y * y).sqrt();
+
+        let raw_yaw = x.atan2(y);
+        let raw_pitch = z.atan2(horiz);
+
+        let max_yaw = f64::from(config.max_yaw_rad);
+        let max_pitch = f64::from(config.max_pitch_rad);
+        let clamped_yaw = raw_yaw.clamp(-max_yaw, max_yaw);
+        let clamped_pitch = raw_pitch.clamp(-max_pitch, max_pitch);
+        let mut clamped =
+            (raw_yaw - clamped_yaw).abs() > 1e-9 || (raw_pitch - clamped_pitch).abs() > 1e-9;
+
+        let (eff_neck_share, eff_head_share) = match (neck_idx, head_idx) {
+            (Some(_), Some(_)) => {
+                let sum = f64::from(config.neck_share) + f64::from(config.head_share);
+                if sum > 1.0 {
+                    (
+                        f64::from(config.neck_share) / sum,
+                        f64::from(config.head_share) / sum,
+                    )
+                } else {
+                    (f64::from(config.neck_share), f64::from(config.head_share))
+                }
+            }
+            (Some(_), None) => (
+                (f64::from(config.neck_share) + f64::from(config.head_share)).clamp(0.0, 1.0),
+                0.0,
+            ),
+            (None, Some(_)) => (
+                0.0,
+                (f64::from(config.neck_share) + f64::from(config.head_share)).clamp(0.0, 1.0),
+            ),
+            (None, None) => (0.0, 0.0),
+        };
+
+        let neck_yaw = clamped_yaw * weight * eff_neck_share;
+        let neck_pitch = clamped_pitch * weight * eff_neck_share;
+        let head_yaw = clamped_yaw * weight * eff_head_share;
+        let head_pitch = clamped_pitch * weight * eff_head_share;
+        let total_yaw = neck_yaw + head_yaw;
+        let total_pitch = neck_pitch + head_pitch;
+
+        let up_w = vec3_normalize_f64(mat3_vec_f64(r_ref, up_local)).unwrap_or([0.0, 0.0, 1.0]);
+        let right_w =
+            vec3_normalize_f64(mat3_vec_f64(r_ref, right_local)).unwrap_or([1.0, 0.0, 0.0]);
+
+        // Snapshot head's original world rotation before rotating neck so neck+head compose
+        // without gimbal drift.
+        let r_head_orig_w =
+            head_idx.map(|hi| self.world_frames[hi].rotation.map(|row| row.map(f64::from)));
+
+        let mut bones_affected = 0usize;
+
+        if let Some(ni) = neck_idx
+            && eff_neck_share > 0.0
+        {
+            let q_delta_w = quat_mul_f64(
+                quat_from_axis_angle_f64(up_w, -neck_yaw),
+                quat_from_axis_angle_f64(right_w, neck_pitch),
+            );
+            let r_delta_w = mat3_from_quat_f64(q_delta_w);
+            let r_neck_old_w = self.world_frames[ni].rotation.map(|row| row.map(f64::from));
+            let r_neck_new_w =
+                mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(r_delta_w, r_neck_old_w)));
+            let r_neck_local = match self.skin.bones[ni].parent {
+                Some(p) => {
+                    let r_parent = self.world_frames[p as usize]
+                        .rotation
+                        .map(|row| row.map(f64::from));
+                    mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(
+                        transpose_mat3_f64(r_parent),
+                        r_neck_new_w,
+                    )))
+                }
+                None => r_neck_new_w,
+            };
+            self.local_frames[ni].rotation = r_neck_local.map(|row| row.map(|v| v as f32));
+            self.propagate_world_frames_from(ni);
+            bones_affected += 1;
+        }
+
+        if let Some(hi) = head_idx
+            && eff_head_share > 0.0
+        {
+            let q_total_w = quat_mul_f64(
+                quat_from_axis_angle_f64(up_w, -total_yaw),
+                quat_from_axis_angle_f64(right_w, total_pitch),
+            );
+            let r_total_w = mat3_from_quat_f64(q_total_w);
+            let r_head_old_w = r_head_orig_w
+                .unwrap_or_else(|| self.world_frames[hi].rotation.map(|row| row.map(f64::from)));
+            let r_head_new_w =
+                mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(r_total_w, r_head_old_w)));
+            let r_head_local = match self.skin.bones[hi].parent {
+                Some(p) => {
+                    let r_parent = self.world_frames[p as usize]
+                        .rotation
+                        .map(|row| row.map(f64::from));
+                    mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(
+                        transpose_mat3_f64(r_parent),
+                        r_head_new_w,
+                    )))
+                }
+                None => r_head_new_w,
+            };
+            self.local_frames[hi].rotation = r_head_local.map(|row| row.map(|v| v as f32));
+            self.propagate_world_frames_from(hi);
+            bones_affected += 1;
+        }
+
+        // Aim optional eye_l and eye_r bones toward the remaining angle to target_world.
+        let eye_eff = weight * f64::from(config.eye_share);
+        let max_eye = f64::from(config.max_eye_angle_rad);
+        if eye_eff > 0.0 {
+            for eye_opt in [eye_l_idx, eye_r_idx] {
+                let Some(ei) = eye_opt else { continue };
+                let eye_pos = self.world_frames[ei].translation.map(f64::from);
+                let eye_to_target_raw = [
+                    target_w[0] - eye_pos[0],
+                    target_w[1] - eye_pos[1],
+                    target_w[2] - eye_pos[2],
+                ];
+                let Some(eye_to_target) = vec3_normalize_f64(eye_to_target_raw) else {
+                    continue;
+                };
+                let r_eye_w = self.world_frames[ei].rotation.map(|row| row.map(f64::from));
+                let eye_fwd_w =
+                    vec3_normalize_f64(mat3_vec_f64(r_eye_w, fwd_local)).unwrap_or(fwd_local);
+
+                let cos_ang = dot(eye_fwd_w, eye_to_target).clamp(-1.0, 1.0);
+                let ang = cos_ang.acos();
+                let desired_eye_ang = ang * eye_eff;
+                let applied_eye_ang = if desired_eye_ang > max_eye {
+                    clamped = true;
+                    max_eye
+                } else {
+                    desired_eye_ang
+                };
+
+                if applied_eye_ang > 1e-7 {
+                    let axis = vec3_normalize_f64(cross(eye_fwd_w, eye_to_target))
+                        .unwrap_or_else(|| orthogonal_unit_f64(eye_fwd_w));
+                    let r_eye_delta_w =
+                        mat3_from_quat_f64(quat_from_axis_angle_f64(axis, applied_eye_ang));
+                    let r_eye_new_w = mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(
+                        r_eye_delta_w,
+                        r_eye_w,
+                    )));
+                    let r_eye_local = match self.skin.bones[ei].parent {
+                        Some(p) => {
+                            let r_parent = self.world_frames[p as usize]
+                                .rotation
+                                .map(|row| row.map(f64::from));
+                            mat3_from_quat_f64(quat_from_mat3_f64(mul_mat3_f64(
+                                transpose_mat3_f64(r_parent),
+                                r_eye_new_w,
+                            )))
+                        }
+                        None => r_eye_new_w,
+                    };
+                    self.local_frames[ei].rotation = r_eye_local.map(|row| row.map(|v| v as f32));
+                }
+                bones_affected += 1;
+            }
+        }
+
+        self.recompute_world_and_outputs();
+        Ok(LookAtResult {
+            applied_yaw_rad: total_yaw as f32,
+            applied_pitch_rad: total_pitch as f32,
+            clamped,
+            bones_affected,
+        })
+    }
+
     /// GPU-ready column-major 4×4 skinning matrices (`W_i * IBM_i`) aligned 1:1 with `skin.bones`.
     pub fn skin_matrices(&self) -> &[[f32; 16]] {
         &self.skin_matrices
@@ -1486,10 +2298,11 @@ impl CharacterAnimator {
         &self.skin
     }
 
-    /// Name of the active clip (or the target clip while crossfading), or `None` at rest.
+    /// Name of the active clip (or the target clip while crossfading), or `None` at rest or
+    /// when a 2D blendspace is active.
     pub fn active_clip(&self) -> Option<&str> {
         match &self.playback {
-            ActivePlayback::Rest => None,
+            ActivePlayback::Rest | ActivePlayback::BlendSpace2D(_) => None,
             ActivePlayback::Playing(p) => Some(p.clip_name.as_str()),
             ActivePlayback::Crossfading(cf) => Some(cf.to.clip_name.as_str()),
         }
@@ -2262,6 +3075,433 @@ mod tests {
         assert!(
             max_variation_across_keys > 0.01,
             "baked clip should retain animated motion across keyframes, got var={max_variation_across_keys}"
+        );
+    }
+
+    fn build_hero_pack_skin_with_combat() -> PackSkin {
+        let mesh = subdivided_box([1.8, 0.8, 1.8], 4);
+        let bones = preset_bones(&mesh, RigPreset::HeroBiped, None).unwrap();
+        let mut def = auto_bind(&mesh, 1, bones, &AutoSkinOptions::default())
+            .unwrap()
+            .definition;
+
+        let idle = procedural_clip(&def, AnimationPreset::IdleBreathe, 1.6, 1.0, None).unwrap();
+        let walk = procedural_clip(&def, AnimationPreset::WalkCycle, 1.2, 1.0, None).unwrap();
+        let attack = procedural_clip(&def, AnimationPreset::AttackSwing, 0.8, 1.0, None).unwrap();
+        def.clips.push(idle);
+        def.clips.push(walk);
+        def.clips.push(attack);
+
+        for (preset, name) in [(MorphPreset::Smile, "smile"), (MorphPreset::Shock, "shock")] {
+            let target =
+                procedural_morph_target_for_skin(&mesh, Some(&def), preset, name, 0.8).unwrap();
+            add_or_replace_morph_target(&mesh, 1, &mut def, target).unwrap();
+        }
+
+        let ragdoll = fit_ragdoll_capsules(&mesh, &def, &RagdollOptions::default()).unwrap();
+        let pack_capsules: Vec<PackRagdollCapsule> = ragdoll
+            .capsules
+            .iter()
+            .map(PackRagdollCapsule::from_bone_capsule)
+            .collect();
+
+        let mut asset = pack_asset_from_mesh(
+            "hero_combat_22",
+            &mesh,
+            &[],
+            &[],
+            &BTreeMap::new(),
+            &EmbeddedTextures::new(),
+            Some(&def),
+        )
+        .unwrap();
+        asset.skin.as_mut().unwrap().ragdoll_capsules = pack_capsules;
+        asset.skin.unwrap()
+    }
+
+    fn max_mat4_diff(a: &[f32; 16], b: &[f32; 16]) -> f32 {
+        a.iter()
+            .zip(b.iter())
+            .map(|(x, y)| (x - y).abs())
+            .fold(0.0_f32, f32::max)
+    }
+
+    fn mat4_forward_y(m: &[f32; 16]) -> [f64; 3] {
+        // Column 1 of column-major 4x4 matrix is R * [0, 1, 0].
+        vec3_normalize_f64([f64::from(m[4]), f64::from(m[5]), f64::from(m[6])])
+            .unwrap_or([0.0, 1.0, 0.0])
+    }
+
+    #[test]
+    fn blend_space_2d_exact_corners_mid_blend_phase_and_zero_panic_coords() {
+        let skin = build_hero_pack_skin_with_combat();
+        let mut anim = CharacterAnimator::from_pack_skin(skin.clone()).unwrap();
+        let mut ref_idle = CharacterAnimator::from_pack_skin(skin.clone()).unwrap();
+        let mut ref_walk = CharacterAnimator::from_pack_skin(skin).unwrap();
+
+        let samples = vec![
+            BlendSpace2DSample {
+                clip_name: "idle_breathe".into(),
+                coords: [0.0, 0.0],
+            },
+            BlendSpace2DSample {
+                clip_name: "walk_cycle".into(),
+                coords: [0.5, 0.0],
+            },
+            BlendSpace2DSample {
+                clip_name: "attack_swing".into(),
+                coords: [1.0, 0.0],
+            },
+        ];
+
+        // Validation errors.
+        assert!(anim.add_blend_space_2d("", samples.clone()).is_err());
+        assert!(
+            anim.add_blend_space_2d("too_few", vec![samples[0].clone()])
+                .is_err()
+        );
+        assert!(
+            anim.add_blend_space_2d(
+                "bad_clip",
+                vec![
+                    samples[0].clone(),
+                    BlendSpace2DSample {
+                        clip_name: "missing_clip".into(),
+                        coords: [1.0, 0.0],
+                    },
+                ]
+            )
+            .is_err()
+        );
+        assert!(
+            anim.add_blend_space_2d(
+                "nan_coords",
+                vec![
+                    samples[0].clone(),
+                    BlendSpace2DSample {
+                        clip_name: "walk_cycle".into(),
+                        coords: [f32::NAN, 0.0],
+                    },
+                ]
+            )
+            .is_err()
+        );
+
+        anim.add_blend_space_2d("locomotion", samples.clone())
+            .unwrap();
+        assert!(
+            anim.add_blend_space_2d("locomotion", samples).is_err(),
+            "duplicate blendspace name must error"
+        );
+        assert_eq!(anim.active_blend_space(), None);
+        assert!(
+            anim.play_blend_space_2d("unknown", [0.0, 0.0], true)
+                .is_err()
+        );
+        assert!(
+            anim.play_blend_space_2d("locomotion", [f32::INFINITY, 0.0], true)
+                .is_err()
+        );
+
+        // 1. Exact corner match at [0, 0] -> matches idle_breathe cleanly across ticks.
+        anim.play_blend_space_2d("locomotion", [0.0, 0.0], true)
+            .unwrap();
+        assert_eq!(anim.active_blend_space(), Some("locomotion"));
+        assert_eq!(anim.active_clip(), None);
+        ref_idle.play_clip("idle_breathe", true).unwrap();
+        ref_walk.play_clip("walk_cycle", true).unwrap();
+
+        anim.tick(0.4);
+        ref_idle.tick(0.4);
+        for (a, b) in anim.skin_matrices().iter().zip(ref_idle.skin_matrices()) {
+            assert!(
+                max_mat4_diff(a, b) < 1e-4,
+                "blendspace at exact corner [0, 0] must match idle_breathe"
+            );
+        }
+
+        // 2. Smooth mid-blend at [0.25, 0.0] differs from both pure idle_breathe and pure walk_cycle.
+        anim.play_blend_space_2d("locomotion", [0.25, 0.0], true)
+            .unwrap();
+        anim.tick(0.35);
+        // At phase = 0.35 / eff_dur, compare against both corners at the same phase.
+        ref_idle.play_clip("idle_breathe", true).unwrap();
+        ref_idle.tick(0.40);
+        ref_walk.play_clip("walk_cycle", true).unwrap();
+        ref_walk.tick(0.30);
+
+        let mid_leg = anim.bone_world_matrix("leg_l").unwrap();
+        let idle_leg = ref_idle.bone_world_matrix("leg_l").unwrap();
+        let walk_leg = ref_walk.bone_world_matrix("leg_l").unwrap();
+        let full_diff = rotation_angle_between_mat4(&idle_leg, &walk_leg);
+        let diff_from_idle = rotation_angle_between_mat4(&mid_leg, &idle_leg);
+        let diff_from_walk = rotation_angle_between_mat4(&mid_leg, &walk_leg);
+        assert!(
+            diff_from_idle > 0.02
+                && diff_from_walk > 0.02
+                && diff_from_idle < full_diff
+                && diff_from_walk < full_diff,
+            "mid-blend [0.25, 0] must smoothly blend between idle and walk (full={full_diff:.4}, diff_idle={diff_from_idle:.4}, diff_walk={diff_from_walk:.4})"
+        );
+
+        // 3. Phase progresses via tick(dt) and set_blend_space_coords ignores non-finite inputs safely.
+        let mats_before_tick = anim.skin_matrices().to_vec();
+        anim.tick(0.2);
+        assert_ne!(
+            anim.skin_matrices(),
+            mats_before_tick.as_slice(),
+            "tick(dt) must advance blendspace phase"
+        );
+
+        let mats_valid = anim.skin_matrices().to_vec();
+        anim.set_blend_space_coords([f32::NAN, 0.0]);
+        anim.set_blend_space_coords([0.5, f32::NEG_INFINITY]);
+        assert_eq!(
+            anim.skin_matrices(),
+            mats_valid.as_slice(),
+            "non-finite coords in set_blend_space_coords must be safely ignored"
+        );
+
+        anim.set_blend_space_coords([0.5, 0.0]);
+        assert!(
+            anim.skin_matrices()
+                .iter()
+                .all(|m| m.iter().all(|v| v.is_finite())),
+            "skin matrices must stay finite after set_blend_space_coords"
+        );
+    }
+
+    #[test]
+    fn masked_upper_body_overlay_preserves_lower_body_and_clears_cleanly() {
+        let skin = build_hero_pack_skin_with_combat();
+        let mut anim = CharacterAnimator::from_pack_skin(skin.clone()).unwrap();
+        let mut pure_walk = CharacterAnimator::from_pack_skin(skin.clone()).unwrap();
+        let mut pure_attack = CharacterAnimator::from_pack_skin(skin).unwrap();
+
+        assert_eq!(anim.active_overlay_clip(), None);
+
+        // Validation errors.
+        assert!(
+            anim.play_overlay_clip("missing", &["arm_r"], 1.0, false)
+                .is_err()
+        );
+        assert!(
+            anim.play_overlay_clip("attack_swing", &["arm_r"], 1.5, false)
+                .is_err()
+        );
+        assert!(
+            anim.play_overlay_clip("attack_swing", &[], 1.0, false)
+                .is_err()
+        );
+        assert!(
+            anim.play_overlay_clip("attack_swing", &["unknown_bone"], 1.0, false)
+                .is_err()
+        );
+
+        anim.play_clip("walk_cycle", true).unwrap();
+        pure_walk.play_clip("walk_cycle", true).unwrap();
+        pure_attack.play_clip("attack_swing", false).unwrap();
+
+        anim.play_overlay_clip(
+            "attack_swing",
+            &["chest", "arm_r", "forearm_r", "hand_r"],
+            1.0,
+            false,
+        )
+        .unwrap();
+        assert_eq!(anim.active_overlay_clip(), Some("attack_swing"));
+
+        // Advance into the peak of the attack swing (t = 0.4s of 0.8s clip).
+        anim.tick(0.4);
+        pure_walk.tick(0.4);
+        pure_attack.tick(0.4);
+
+        // Lower-body bones must match pure walk_cycle bit-exact!
+        for lower_bone in [
+            "root", "leg_l", "shin_l", "foot_l", "leg_r", "shin_r", "foot_r",
+        ] {
+            let idx = anim.bone_index_by_name[lower_bone];
+            assert_eq!(
+                anim.local_frames[idx], pure_walk.local_frames[idx],
+                "lower-body bone '{lower_bone}' local frame must match pure walk_cycle bit-exact"
+            );
+            assert_eq!(
+                anim.bone_world_matrix(lower_bone).unwrap(),
+                pure_walk.bone_world_matrix(lower_bone).unwrap(),
+                "lower-body bone '{lower_bone}' world matrix must match pure walk_cycle bit-exact"
+            );
+        }
+
+        // Upper-body masked bones must diverge cleanly from pure walk_cycle toward attack_swing.
+        let arm_overlay = anim.bone_world_matrix("arm_r").unwrap();
+        let arm_walk = pure_walk.bone_world_matrix("arm_r").unwrap();
+        let forearm_overlay = anim.bone_world_matrix("forearm_r").unwrap();
+        let forearm_walk = pure_walk.bone_world_matrix("forearm_r").unwrap();
+        let arm_div = rotation_angle_between_mat4(&arm_overlay, &arm_walk);
+        let forearm_div = rotation_angle_between_mat4(&forearm_overlay, &forearm_walk);
+        assert!(
+            arm_div > 0.08,
+            "masked arm_r must diverge cleanly toward attack_swing, got {arm_div:.4} rad"
+        );
+        assert!(
+            forearm_div > 0.08,
+            "masked forearm_r must diverge cleanly toward attack_swing, got {forearm_div:.4} rad"
+        );
+
+        for masked_bone in ["chest", "arm_r", "forearm_r", "hand_r"] {
+            let idx = anim.bone_index_by_name[masked_bone];
+            assert_eq!(
+                anim.local_frames[idx], pure_attack.local_frames[idx],
+                "at overlay weight 1.0, masked '{masked_bone}' local frame must match pure attack_swing"
+            );
+        }
+
+        // Partial weight 0.5 blends smoothly between walk and attack; non-finite ignored.
+        let arm_idx = anim.bone_index_by_name["arm_r"];
+        anim.set_overlay_weight(f32::NAN);
+        assert_eq!(
+            anim.local_frames[arm_idx],
+            pure_attack.local_frames[arm_idx]
+        );
+
+        anim.set_overlay_weight(0.5);
+        let arm_half = anim.bone_world_matrix("arm_r").unwrap();
+        let half_from_walk = rotation_angle_between_mat4(&arm_half, &arm_walk);
+        let half_from_full = rotation_angle_between_mat4(&arm_half, &arm_overlay);
+        assert!(
+            half_from_walk > 0.03
+                && half_from_full > 0.03
+                && half_from_walk < arm_div
+                && half_from_full < arm_div,
+            "weight=0.5 must blend halfway between walk and attack (arm_div={arm_div:.4}, from_walk={half_from_walk:.4}, from_full={half_from_full:.4})"
+        );
+
+        // Non-looping overlay clamps cleanly past clip end without panicking.
+        anim.tick(2.0);
+        pure_walk.tick(2.0);
+        assert!(
+            anim.skin_matrices()
+                .iter()
+                .all(|m| m.iter().all(|v| v.is_finite()))
+        );
+
+        // clear_overlay restores pure walk_cycle bit-exact across all 22 bones!
+        anim.clear_overlay();
+        assert_eq!(anim.active_overlay_clip(), None);
+        assert_eq!(anim.skin_matrices(), pure_walk.skin_matrices());
+    }
+
+    #[test]
+    fn look_at_solver_head_neck_eyes_clamping_and_output_refresh() {
+        let skin = build_hero_pack_skin();
+        let mut anim = CharacterAnimator::from_pack_skin(skin).unwrap();
+
+        let cfg = LookAtConfig::default();
+
+        // Validation errors.
+        assert!(anim.apply_look_at([f32::NAN, 1.0, 1.0], &cfg).is_err());
+        assert!(
+            anim.apply_look_at(
+                [0.8, 2.0, 1.9],
+                &LookAtConfig {
+                    weight: 1.5,
+                    ..LookAtConfig::default()
+                }
+            )
+            .is_err()
+        );
+        assert!(
+            anim.apply_look_at(
+                [0.8, 2.0, 1.9],
+                &LookAtConfig {
+                    max_yaw_rad: 0.0,
+                    ..LookAtConfig::default()
+                }
+            )
+            .is_err()
+        );
+
+        let target = [0.8_f32, 2.0, 1.9];
+        let head_before_m = anim.bone_world_matrix("head").unwrap();
+        let head_pos_before = mat4_translation(&head_before_m);
+        let head_fwd_before = mat4_forward_y(&head_before_m);
+        let desired_dir_before = vec3_normalize_f64([
+            f64::from(target[0] - head_pos_before[0]),
+            f64::from(target[1] - head_pos_before[1]),
+            f64::from(target[2] - head_pos_before[2]),
+        ])
+        .unwrap();
+        let align_before = dot(head_fwd_before, desired_dir_before);
+
+        let mats_before = anim.skin_matrices().to_vec();
+        let caps_before = anim.ragdoll_world_capsules().to_vec();
+
+        let res = anim.apply_look_at(target, &cfg).unwrap();
+        assert_eq!(
+            res.bones_affected, 4,
+            "22-bone HeroBiped must affect neck, head, eye_l, eye_r"
+        );
+        assert!(
+            !res.clamped,
+            "reachable target (+0.8, +2.0, +1.9) should not clamp"
+        );
+        assert!(res.applied_yaw_rad.abs() > 0.2);
+        assert!(res.applied_pitch_rad.abs() > 0.2);
+
+        let head_after_m = anim.bone_world_matrix("head").unwrap();
+        let head_pos_after = mat4_translation(&head_after_m);
+        let head_fwd_after = mat4_forward_y(&head_after_m);
+        let desired_dir_after = vec3_normalize_f64([
+            f64::from(target[0] - head_pos_after[0]),
+            f64::from(target[1] - head_pos_after[1]),
+            f64::from(target[2] - head_pos_after[2]),
+        ])
+        .unwrap();
+        let align_after = dot(head_fwd_after, desired_dir_after);
+        assert!(
+            align_after > 0.99 && align_after > align_before + 0.15,
+            "head forward must aim closely at target (before={align_before:.4}, after={align_after:.4})"
+        );
+
+        // Verify skin_matrices and ragdoll_world_capsules refreshed cleanly.
+        let head_idx = anim.bone_index_by_name["head"];
+        assert_ne!(anim.skin_matrices()[head_idx], mats_before[head_idx]);
+        assert!(
+            anim.skin_matrices()
+                .iter()
+                .all(|m| m.iter().all(|v| v.is_finite()))
+        );
+        let cap_disp = dist3(
+            anim.ragdoll_world_capsules()[head_idx].start,
+            caps_before[head_idx].start,
+        )
+        .max(dist3(
+            anim.ragdoll_world_capsules()[head_idx].end,
+            caps_before[head_idx].end,
+        ));
+        assert!(
+            cap_disp > 1e-4,
+            "head ragdoll world capsule must update after apply_look_at, got disp={cap_disp}"
+        );
+
+        // Extreme rear target must clamp cleanly within max_yaw_rad.
+        anim.evaluate();
+        let rear_res = anim.apply_look_at([0.1, -3.0, 0.75], &cfg).unwrap();
+        assert!(
+            rear_res.clamped,
+            "extreme rear target must report clamped == true"
+        );
+        assert_eq!(rear_res.bones_affected, 4);
+        assert!(
+            rear_res.applied_yaw_rad.abs() <= cfg.max_yaw_rad + 1e-5,
+            "applied_yaw_rad {} must not exceed max_yaw_rad {}",
+            rear_res.applied_yaw_rad,
+            cfg.max_yaw_rad
+        );
+        assert!(
+            anim.skin_matrices()
+                .iter()
+                .all(|m| m.iter().all(|v| v.is_finite()))
         );
     }
 }

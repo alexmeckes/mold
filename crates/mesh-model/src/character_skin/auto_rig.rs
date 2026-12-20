@@ -26,6 +26,14 @@ pub enum AnimationPreset {
     WindSway,
     HingeSwing,
     AttackSwing,
+    RunCycle,
+    JumpLand,
+    CrouchIdle,
+    DodgeRoll,
+    SwordSlash,
+    BowDraw,
+    HitReact,
+    DeathCollapse,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -1024,7 +1032,10 @@ pub fn skin_matrices_for_pose(def: &Definition, pose: &Pose) -> Vec<[f32; 16]> {
         .collect()
 }
 
-/// Generates a deterministic, geometry-safe looping skeletal animation [`Clip`] for `preset`.
+/// Generates a deterministic, geometry-safe skeletal animation [`Clip`] for `preset`.
+///
+/// Cyclic presets produce seamless loops (`keys.first().pose == keys.last().pose`);
+/// one-shot presets such as [`AnimationPreset::DeathCollapse`] finish in their terminal pose.
 pub fn procedural_clip(
     def: &Definition,
     preset: AnimationPreset,
@@ -1054,17 +1065,98 @@ pub fn procedural_clip(
             AnimationPreset::WindSway => "wind_sway",
             AnimationPreset::HingeSwing => "hinge_swing",
             AnimationPreset::AttackSwing => "attack_swing",
+            AnimationPreset::RunCycle => "run_cycle",
+            AnimationPreset::JumpLand => "jump_land",
+            AnimationPreset::CrouchIdle => "crouch_idle",
+            AnimationPreset::DodgeRoll => "dodge_roll",
+            AnimationPreset::SwordSlash => "sword_slash",
+            AnimationPreset::BowDraw => "bow_draw",
+            AnimationPreset::HitReact => "hit_react",
+            AnimationPreset::DeathCollapse => "death_collapse",
         },
     };
     valid_name(clip_name)?;
 
     const KEY_COUNT: usize = 9;
     const ATTACK_PROFILE: [f64; KEY_COUNT] = [0.0, -0.45, -0.80, 0.25, 1.00, 0.75, 0.35, 0.10, 0.0];
+    const JUMP_Z_PROFILE: [f64; KEY_COUNT] =
+        [0.0, -0.09, 0.14, 0.26, 0.30, 0.12, -0.10, -0.03, 0.0];
+    const JUMP_CROUCH_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 1.0, -0.25, 0.0, 0.0, 0.15, 1.05, 0.30, 0.0];
+    const JUMP_TUCK_PROFILE: [f64; KEY_COUNT] = [0.0, 0.0, 0.20, 0.90, 1.00, 0.35, 0.0, 0.0, 0.0];
+    const JUMP_ARM_PROFILE: [f64; KEY_COUNT] =
+        [0.0, -0.65, 0.85, 1.00, 0.90, 0.45, -0.35, -0.10, 0.0];
+    const ROLL_PITCH_PROFILE: [f64; KEY_COUNT] = [
+        0.0, -35.0, -105.0, -180.0, -255.0, -320.0, -352.0, -360.0, 0.0,
+    ];
+    const ROLL_CANT_PROFILE: [f64; KEY_COUNT] = [0.0, 10.0, 18.0, 12.0, -6.0, -8.0, -3.0, 0.0, 0.0];
+    const ROLL_Z_PROFILE: [f64; KEY_COUNT] =
+        [0.0, -0.11, -0.22, -0.25, -0.21, -0.14, -0.07, -0.02, 0.0];
+    const ROLL_TUCK_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 0.55, 1.00, 1.00, 0.90, 0.55, 0.30, 0.10, 0.0];
+    const SLASH_WIND_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 0.65, 1.00, -0.25, -1.00, -0.80, -0.35, -0.10, 0.0];
+    const SLASH_RAISE_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 0.70, 1.00, 0.25, -0.55, -0.45, -0.15, 0.0, 0.0];
+    const SLASH_LUNGE_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 0.15, 0.25, 0.75, 1.00, 0.65, 0.25, 0.08, 0.0];
+    const BOW_STANCE_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 0.70, 0.95, 1.00, 1.00, 0.95, 0.75, 0.30, 0.0];
+    const BOW_DRAW_PROFILE: [f64; KEY_COUNT] = [0.0, 0.35, 0.75, 1.00, 1.00, 0.35, 0.15, 0.05, 0.0];
+    const BOW_RECOIL_PROFILE: [f64; KEY_COUNT] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.00, 0.35, 0.0, 0.0];
+    const HIT_RECOIL_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 0.90, 1.00, 0.65, 0.15, -0.15, -0.05, 0.0, 0.0];
+    const HIT_FLAIL_PROFILE: [f64; KEY_COUNT] = [0.0, 1.00, 0.85, 0.45, 0.15, 0.05, 0.0, 0.0, 0.0];
+    const DEATH_Z_PROFILE: [f64; KEY_COUNT] =
+        [0.0, -0.04, -0.15, -0.27, -0.37, -0.43, -0.41, -0.43, -0.43];
+    const DEATH_Y_PROFILE: [f64; KEY_COUNT] =
+        [0.0, -0.04, -0.10, -0.18, -0.24, -0.28, -0.28, -0.29, -0.29];
+    const DEATH_RX_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 10.0, 22.0, 46.0, 70.0, 84.0, 82.0, 87.0, 88.0];
+    const DEATH_RY_PROFILE: [f64; KEY_COUNT] = [0.0, 3.0, 7.0, 13.0, 17.0, 18.0, 16.0, 16.0, 16.0];
+    const DEATH_STAGGER_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 1.00, 0.65, 0.25, 0.05, 0.0, 0.0, 0.0, 0.0];
+    const DEATH_BUCKLE_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 0.20, 0.90, 0.65, 0.35, 0.20, 0.22, 0.18, 0.18];
+    const DEATH_SLACK_PROFILE: [f64; KEY_COUNT] =
+        [0.0, 0.10, 0.35, 0.65, 0.85, 1.00, 0.95, 1.00, 1.00];
 
     let bone_names: BTreeSet<&str> = def.bones.iter().map(|b| b.name.as_str()).collect();
     let has = |n: &str| bone_names.contains(n);
     let amp = f64::from(amplitude);
     let n_bones = def.bones.len();
+    let is_cyclic = !matches!(preset, AnimationPreset::DeathCollapse);
+
+    // Derive scale-invariant height and left/right X polarity from the rest skeleton
+    // so both 13-bone Biped (-X left) and 22-bone HeroBiped (+X left) articulate identically.
+    let rest_worlds = rest_world_frames(&def.bones);
+    let root_idx = def
+        .bones
+        .iter()
+        .position(|b| b.parent.is_none())
+        .unwrap_or(0);
+    let root_pos = rest_worlds[root_idx].translation;
+    let mut min_z = f64::INFINITY;
+    let mut max_z = f64::NEG_INFINITY;
+    for wf in &rest_worlds {
+        min_z = min_z.min(wf.translation[2]);
+        max_z = max_z.max(wf.translation[2]);
+    }
+    let rig_scale = (max_z - min_z).max(root_pos[2].abs() * 1.5).max(0.25);
+    let l_side = def
+        .bones
+        .iter()
+        .position(|b| b.name == "arm_l")
+        .or_else(|| def.bones.iter().position(|b| b.name == "leg_l"))
+        .map_or(1.0_f64, |idx| {
+            if rest_worlds[idx].translation[0] >= root_pos[0] {
+                1.0
+            } else {
+                -1.0
+            }
+        });
+    let r_side = -l_side;
+    let clamp_deg = |deg: f64, max_abs: f64| deg.clamp(-max_abs, max_abs);
 
     let mut keys: Vec<PoseKey> = Vec::with_capacity(KEY_COUNT);
     for (i, &attack_s) in ATTACK_PROFILE.iter().enumerate() {
@@ -1084,7 +1176,7 @@ pub fn procedural_clip(
             ));
         }
 
-        if i == KEY_COUNT - 1 {
+        if is_cyclic && i == KEY_COUNT - 1 {
             keys.push(PoseKey {
                 time,
                 pose: keys[0].pose.clone(),
@@ -1094,10 +1186,16 @@ pub fn procedural_clip(
 
         let wave = (2.0 * PI * u).sin();
         let pulse = 0.5 * (1.0 - (2.0 * PI * u).cos());
-        let mut deltas: BTreeMap<String, ([f32; 3], [f64; 3])> = BTreeMap::new();
+        let mut rot_deltas: BTreeMap<String, [f64; 3]> = BTreeMap::new();
+        let mut xform_deltas: BTreeMap<String, ([f32; 3], [f64; 3])> = BTreeMap::new();
+        let mut set_xform = |bone: &str, trans: [f32; 3], rot_deg: [f64; 3]| {
+            if has(bone) {
+                xform_deltas.insert(bone.to_owned(), (trans, rot_deg));
+            }
+        };
         let mut set_rot = |bone: &str, rot_deg: [f64; 3]| {
             if has(bone) {
-                deltas.insert(bone.to_owned(), ([0.0; 3], rot_deg));
+                rot_deltas.insert(bone.to_owned(), rot_deg);
             }
         };
 
@@ -1291,8 +1389,916 @@ pub fn procedural_clip(
                     }
                 }
             }
+            AnimationPreset::RunCycle => {
+                let bob = 0.5 * (1.0 - (4.0 * PI * u).cos());
+                let lift_l = wave.max(0.0);
+                let lift_r = (-wave).max(0.0);
+                if has("leg_l") || has("leg_r") || has("arm_l") || has("arm_r") {
+                    let root_z = (0.028 * rig_scale * amp.min(1.8) * bob) as f32;
+                    set_xform(
+                        "root",
+                        [0.0, 0.0, root_z],
+                        [
+                            clamp_deg(-4.0 * amp, 12.0),
+                            clamp_deg(3.0 * amp * wave, 10.0),
+                            clamp_deg(l_side * 6.0 * amp * wave, 16.0),
+                        ],
+                    );
+                    set_rot(
+                        "spine",
+                        [
+                            clamp_deg(-4.0 * amp, 12.0),
+                            clamp_deg(-2.0 * amp * wave, 8.0),
+                            clamp_deg(-l_side * 4.5 * amp * wave, 14.0),
+                        ],
+                    );
+                    set_rot(
+                        "chest",
+                        [
+                            clamp_deg(-3.5 * amp, 12.0),
+                            clamp_deg(-1.8 * amp * wave, 8.0),
+                            clamp_deg(-l_side * 5.5 * amp * wave, 15.0),
+                        ],
+                    );
+                    set_rot(
+                        "neck",
+                        [
+                            clamp_deg(3.5 * amp, 12.0),
+                            0.0,
+                            clamp_deg(l_side * 2.5 * amp * wave, 10.0),
+                        ],
+                    );
+                    set_rot(
+                        "head",
+                        [
+                            clamp_deg(4.0 * amp, 12.0),
+                            0.0,
+                            clamp_deg(l_side * 2.5 * amp * wave, 10.0),
+                        ],
+                    );
+                    set_rot("jaw", [clamp_deg(2.5 * amp * pulse, 8.0), 0.0, 0.0]);
+                    set_rot(
+                        "clavicle_l",
+                        [
+                            0.0,
+                            -l_side * clamp_deg(1.8 * amp * wave, 7.0),
+                            l_side * clamp_deg(-4.0 * amp * wave, 12.0),
+                        ],
+                    );
+                    set_rot(
+                        "clavicle_r",
+                        [
+                            0.0,
+                            -r_side * clamp_deg(-1.8 * amp * wave, 7.0),
+                            r_side * clamp_deg(4.0 * amp * wave, 12.0),
+                        ],
+                    );
+                    set_rot(
+                        "leg_l",
+                        [
+                            clamp_deg(12.5 * amp * wave + 2.0 * amp * lift_l, 20.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "shin_l",
+                        [
+                            clamp_deg(
+                                -7.5 * amp * (0.30 + 0.70 * lift_r) - 2.5 * amp * lift_l,
+                                16.0,
+                            ),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "foot_l",
+                        [
+                            clamp_deg(6.5 * amp * wave - 2.5 * amp * lift_r, 14.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "leg_r",
+                        [
+                            clamp_deg(-12.5 * amp * wave + 2.0 * amp * lift_r, 20.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "shin_r",
+                        [
+                            clamp_deg(
+                                -7.5 * amp * (0.30 + 0.70 * lift_l) - 2.5 * amp * lift_r,
+                                16.0,
+                            ),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "foot_r",
+                        [
+                            clamp_deg(-6.5 * amp * wave - 2.5 * amp * lift_l, 14.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "arm_l",
+                        [
+                            clamp_deg(-13.5 * amp * wave, 20.0),
+                            -l_side * clamp_deg(2.5 * amp, 8.0),
+                            0.0,
+                        ],
+                    );
+                    set_rot("forearm_l", [clamp_deg(-7.5 * amp * wave, 14.0), 0.0, 0.0]);
+                    set_rot("hand_l", [clamp_deg(-4.0 * amp * wave, 10.0), 0.0, 0.0]);
+                    set_rot(
+                        "arm_r",
+                        [
+                            clamp_deg(13.5 * amp * wave, 20.0),
+                            -r_side * clamp_deg(2.5 * amp, 8.0),
+                            0.0,
+                        ],
+                    );
+                    set_rot("forearm_r", [clamp_deg(7.5 * amp * wave, 14.0), 0.0, 0.0]);
+                    set_rot("hand_r", [clamp_deg(4.0 * amp * wave, 10.0), 0.0, 0.0]);
+                } else if has("lid") {
+                    set_rot("lid", [clamp_deg(24.0 * amp * pulse, 45.0), 0.0, 0.0]);
+                } else if n_bones == 1 {
+                    set_rot(
+                        &def.bones[0].name,
+                        [0.0, clamp_deg(14.0 * amp * wave, 35.0), 0.0],
+                    );
+                } else {
+                    let per_bone = (11.0 / ((n_bones - 1) as f64).sqrt()).clamp(3.0, 11.0);
+                    for b in 1..n_bones {
+                        let phase = 2.0 * PI * (u - 0.16 * (b as f64));
+                        set_rot(
+                            &def.bones[b].name,
+                            [
+                                clamp_deg(-3.0 * amp, 10.0),
+                                clamp_deg(per_bone * amp * phase.sin(), 25.0),
+                                clamp_deg(0.5 * per_bone * amp * phase.cos(), 20.0),
+                            ],
+                        );
+                    }
+                }
+            }
+            AnimationPreset::JumpLand => {
+                let rz_off = JUMP_Z_PROFILE[i];
+                let crouch = JUMP_CROUCH_PROFILE[i];
+                let tuck = JUMP_TUCK_PROFILE[i];
+                let arm_up = JUMP_ARM_PROFILE[i];
+                if has("root") || has("leg_l") || has("leg_r") || has("spine") {
+                    let root_z = (rz_off * rig_scale * amp.min(1.8)) as f32;
+                    set_xform(
+                        "root",
+                        [0.0, 0.0, root_z],
+                        [
+                            clamp_deg(-1.5 * amp * crouch - 1.5 * amp * tuck, 8.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "spine",
+                        [
+                            clamp_deg(-2.5 * amp * crouch - 2.0 * amp * tuck, 10.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "chest",
+                        [
+                            clamp_deg(-2.0 * amp * crouch - 1.5 * amp * tuck, 10.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "neck",
+                        [
+                            clamp_deg(2.0 * amp * crouch + 1.5 * amp * tuck, 8.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot("head", [clamp_deg(2.0 * amp * crouch, 8.0), 0.0, 0.0]);
+                    set_rot("jaw", [clamp_deg(2.5 * amp * tuck, 8.0), 0.0, 0.0]);
+                    set_rot(
+                        "clavicle_l",
+                        [
+                            0.0,
+                            -l_side * clamp_deg(3.0 * amp * arm_up.max(0.0), 10.0),
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "clavicle_r",
+                        [
+                            0.0,
+                            -r_side * clamp_deg(3.0 * amp * arm_up.max(0.0), 10.0),
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "arm_l",
+                        [
+                            clamp_deg(6.5 * amp * arm_up, 14.0),
+                            -l_side * clamp_deg(8.0 * amp * arm_up.max(0.0) + 1.5 * amp, 16.0),
+                            0.0,
+                        ],
+                    );
+                    set_rot("forearm_l", [clamp_deg(4.5 * amp * arm_up, 10.0), 0.0, 0.0]);
+                    set_rot("hand_l", [clamp_deg(3.5 * amp * arm_up, 10.0), 0.0, 0.0]);
+                    set_rot(
+                        "arm_r",
+                        [
+                            clamp_deg(6.5 * amp * arm_up, 14.0),
+                            -r_side * clamp_deg(8.0 * amp * arm_up.max(0.0) + 1.5 * amp, 16.0),
+                            0.0,
+                        ],
+                    );
+                    set_rot("forearm_r", [clamp_deg(4.5 * amp * arm_up, 10.0), 0.0, 0.0]);
+                    set_rot("hand_r", [clamp_deg(3.5 * amp * arm_up, 10.0), 0.0, 0.0]);
+                    let hip_flex = clamp_deg(
+                        5.5 * amp * crouch.max(0.0) + 8.5 * amp * tuck
+                            - 3.0 * amp * (-crouch).max(0.0),
+                        14.0,
+                    );
+                    let knee_bend =
+                        clamp_deg(-5.5 * amp * crouch.max(0.0) - 8.5 * amp * tuck, 14.0);
+                    let ankle_flex =
+                        clamp_deg(3.5 * amp * crouch.max(0.0) - 5.0 * amp * tuck, 12.0);
+                    set_rot("leg_l", [hip_flex, 0.0, 0.0]);
+                    set_rot("shin_l", [knee_bend, 0.0, 0.0]);
+                    set_rot("foot_l", [ankle_flex, 0.0, 0.0]);
+                    set_rot("leg_r", [hip_flex, 0.0, 0.0]);
+                    set_rot("shin_r", [knee_bend, 0.0, 0.0]);
+                    set_rot("foot_r", [ankle_flex, 0.0, 0.0]);
+                } else {
+                    let root_z = (rz_off * rig_scale * amp.min(1.5)) as f32;
+                    set_xform(
+                        &def.bones[0].name,
+                        [0.0, 0.0, root_z],
+                        [clamp_deg(-8.0 * amp * crouch, 20.0), 0.0, 0.0],
+                    );
+                }
+            }
+            AnimationPreset::CrouchIdle => {
+                let c = amp.min(1.5);
+                if has("root") || has("leg_l") || has("leg_r") || has("spine") {
+                    let root_z = ((-0.12 * c + 0.012 * amp * pulse) * rig_scale) as f32;
+                    set_xform(
+                        "root",
+                        [0.0, 0.0, root_z],
+                        [clamp_deg(-4.0 * c, 12.0), 0.0, 0.0],
+                    );
+                    set_rot(
+                        "spine",
+                        [
+                            clamp_deg(-9.5 * c + 2.5 * amp * pulse, 20.0),
+                            0.0,
+                            clamp_deg(1.5 * amp * wave, 8.0),
+                        ],
+                    );
+                    set_rot(
+                        "chest",
+                        [
+                            clamp_deg(-7.5 * c + 3.5 * amp * pulse, 18.0),
+                            0.0,
+                            clamp_deg(1.5 * amp * wave, 8.0),
+                        ],
+                    );
+                    set_rot(
+                        "neck",
+                        [
+                            clamp_deg(7.5 * c - 2.0 * amp * pulse, 16.0),
+                            0.0,
+                            clamp_deg(-amp * wave, 8.0),
+                        ],
+                    );
+                    set_rot(
+                        "head",
+                        [
+                            clamp_deg(6.5 * c - 2.0 * amp * pulse, 16.0),
+                            0.0,
+                            clamp_deg(-1.5 * amp * wave, 8.0),
+                        ],
+                    );
+                    set_rot("jaw", [clamp_deg(1.5 * amp * pulse, 6.0), 0.0, 0.0]);
+                    set_rot(
+                        "clavicle_l",
+                        [
+                            0.0,
+                            -l_side * clamp_deg(1.8 * amp * pulse, 8.0),
+                            l_side * clamp_deg(3.0 * c, 10.0),
+                        ],
+                    );
+                    set_rot(
+                        "clavicle_r",
+                        [
+                            0.0,
+                            -r_side * clamp_deg(1.8 * amp * pulse, 8.0),
+                            r_side * clamp_deg(3.0 * c, 10.0),
+                        ],
+                    );
+                    set_rot(
+                        "arm_l",
+                        [
+                            0.0,
+                            -l_side * clamp_deg(-4.0 * c + 2.0 * amp * pulse, 14.0),
+                            l_side * clamp_deg(14.0 * c + 2.5 * amp * pulse, 26.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_l",
+                        [
+                            0.0,
+                            0.0,
+                            l_side * clamp_deg(20.0 * c + 3.0 * amp * pulse, 34.0),
+                        ],
+                    );
+                    set_rot("hand_l", [clamp_deg(3.0 * amp * wave, 12.0), 0.0, 0.0]);
+                    set_rot(
+                        "arm_r",
+                        [
+                            0.0,
+                            -r_side * clamp_deg(-4.0 * c + 2.0 * amp * pulse, 14.0),
+                            r_side * clamp_deg(14.0 * c + 2.5 * amp * pulse, 26.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_r",
+                        [
+                            0.0,
+                            0.0,
+                            r_side * clamp_deg(20.0 * c + 3.0 * amp * pulse, 34.0),
+                        ],
+                    );
+                    set_rot("hand_r", [clamp_deg(-3.0 * amp * wave, 12.0), 0.0, 0.0]);
+                    let hip_flex = clamp_deg(20.0 * c - 2.0 * amp * pulse, 36.0);
+                    let knee_bend = clamp_deg(-26.0 * c + 2.5 * amp * pulse, 42.0);
+                    let ankle_flex = clamp_deg(9.0 * c - 1.0 * amp * pulse, 20.0);
+                    set_rot("leg_l", [hip_flex, 0.0, 0.0]);
+                    set_rot("shin_l", [knee_bend, 0.0, 0.0]);
+                    set_rot("foot_l", [ankle_flex, 0.0, 0.0]);
+                    set_rot("leg_r", [hip_flex, 0.0, 0.0]);
+                    set_rot("shin_r", [knee_bend, 0.0, 0.0]);
+                    set_rot("foot_r", [ankle_flex, 0.0, 0.0]);
+                } else {
+                    let root_z = ((-0.08 * c + 0.01 * amp * pulse) * rig_scale) as f32;
+                    set_xform(
+                        &def.bones[0].name,
+                        [0.0, 0.0, root_z],
+                        [clamp_deg(-6.0 * c + 2.0 * amp * pulse, 18.0), 0.0, 0.0],
+                    );
+                }
+            }
+            AnimationPreset::DodgeRoll => {
+                let pitch = ROLL_PITCH_PROFILE[i];
+                let cant = ROLL_CANT_PROFILE[i];
+                let z_off = ROLL_Z_PROFILE[i];
+                let tuck = ROLL_TUCK_PROFILE[i];
+                let c = amp.min(1.5);
+                if has("root") || has("spine") || has("chest") {
+                    let root_z = (z_off * rig_scale * c) as f32;
+                    set_xform("root", [0.0, 0.0, root_z], [pitch, r_side * cant * c, 0.0]);
+                    set_rot(
+                        "spine",
+                        [
+                            clamp_deg(-12.0 * amp * tuck, 24.0),
+                            0.0,
+                            l_side * clamp_deg(5.5 * amp * tuck, 14.0),
+                        ],
+                    );
+                    set_rot(
+                        "chest",
+                        [
+                            clamp_deg(-12.0 * amp * tuck, 24.0),
+                            0.0,
+                            l_side * clamp_deg(5.5 * amp * tuck, 14.0),
+                        ],
+                    );
+                    set_rot("neck", [clamp_deg(-9.0 * amp * tuck, 18.0), 0.0, 0.0]);
+                    set_rot("head", [clamp_deg(-9.0 * amp * tuck, 18.0), 0.0, 0.0]);
+                    set_rot("jaw", [clamp_deg(2.0 * amp * tuck, 8.0), 0.0, 0.0]);
+                    set_rot(
+                        "clavicle_l",
+                        [0.0, 0.0, l_side * clamp_deg(5.0 * amp * tuck, 14.0)],
+                    );
+                    set_rot(
+                        "clavicle_r",
+                        [0.0, 0.0, r_side * clamp_deg(5.0 * amp * tuck, 14.0)],
+                    );
+                    set_rot(
+                        "arm_l",
+                        [
+                            0.0,
+                            -l_side * clamp_deg(-6.0 * amp * tuck, 16.0),
+                            l_side * clamp_deg(18.0 * amp * tuck, 30.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_l",
+                        [0.0, 0.0, l_side * clamp_deg(22.0 * amp * tuck, 36.0)],
+                    );
+                    set_rot("hand_l", [clamp_deg(6.0 * amp * tuck, 14.0), 0.0, 0.0]);
+                    set_rot(
+                        "arm_r",
+                        [
+                            0.0,
+                            -r_side * clamp_deg(-6.0 * amp * tuck, 16.0),
+                            r_side * clamp_deg(18.0 * amp * tuck, 30.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_r",
+                        [0.0, 0.0, r_side * clamp_deg(22.0 * amp * tuck, 36.0)],
+                    );
+                    set_rot("hand_r", [clamp_deg(6.0 * amp * tuck, 14.0), 0.0, 0.0]);
+                    let hip_tuck = clamp_deg(22.0 * amp * tuck, 36.0);
+                    let knee_tuck = clamp_deg(-26.0 * amp * tuck, 42.0);
+                    let foot_tuck = clamp_deg(-9.0 * amp * tuck, 18.0);
+                    set_rot("leg_l", [hip_tuck, 0.0, 0.0]);
+                    set_rot("shin_l", [knee_tuck, 0.0, 0.0]);
+                    set_rot("foot_l", [foot_tuck, 0.0, 0.0]);
+                    set_rot("leg_r", [hip_tuck, 0.0, 0.0]);
+                    set_rot("shin_r", [knee_tuck, 0.0, 0.0]);
+                    set_rot("foot_r", [foot_tuck, 0.0, 0.0]);
+                } else {
+                    let root_z = (z_off * rig_scale * c) as f32;
+                    set_xform(&def.bones[0].name, [0.0, 0.0, root_z], [pitch, 0.0, 0.0]);
+                }
+            }
+            AnimationPreset::SwordSlash => {
+                let wind = SLASH_WIND_PROFILE[i];
+                let raise = SLASH_RAISE_PROFILE[i];
+                let lunge = SLASH_LUNGE_PROFILE[i];
+                let slash_hit = (-wind).max(0.0);
+                if has("arm_r") || has("forearm_r") || has("spine") || has("chest") {
+                    let root_z = (-0.025 * rig_scale * amp.min(1.5) * lunge) as f32;
+                    set_xform(
+                        "root",
+                        [0.0, 0.0, root_z],
+                        [
+                            clamp_deg(1.5 * amp * slash_hit, 6.0),
+                            0.0,
+                            l_side * clamp_deg(4.5 * amp * wind, 12.0),
+                        ],
+                    );
+                    set_rot(
+                        "spine",
+                        [
+                            clamp_deg(3.0 * amp * slash_hit - 2.0 * amp * wind.max(0.0), 10.0),
+                            0.0,
+                            l_side * clamp_deg(4.5 * amp * wind, 12.0),
+                        ],
+                    );
+                    set_rot(
+                        "chest",
+                        [
+                            clamp_deg(3.5 * amp * slash_hit - 2.0 * amp * wind.max(0.0), 10.0),
+                            0.0,
+                            l_side * clamp_deg(5.5 * amp * wind, 12.0),
+                        ],
+                    );
+                    set_rot(
+                        "neck",
+                        [
+                            clamp_deg(-1.5 * amp * slash_hit, 8.0),
+                            0.0,
+                            -l_side * clamp_deg(3.0 * amp * wind, 10.0),
+                        ],
+                    );
+                    set_rot(
+                        "head",
+                        [
+                            clamp_deg(-1.5 * amp * slash_hit, 8.0),
+                            0.0,
+                            -l_side * clamp_deg(3.5 * amp * wind, 10.0),
+                        ],
+                    );
+                    set_rot("jaw", [clamp_deg(3.0 * amp * slash_hit, 8.0), 0.0, 0.0]);
+                    set_rot(
+                        "clavicle_r",
+                        [
+                            clamp_deg(2.0 * amp * slash_hit, 8.0),
+                            -r_side * clamp_deg(4.0 * amp * raise.max(0.0), 10.0),
+                            r_side * clamp_deg(-2.5 * amp * wind, 8.0),
+                        ],
+                    );
+                    set_rot(
+                        "arm_r",
+                        [
+                            clamp_deg(12.0 * amp * slash_hit - 6.0 * amp * wind.max(0.0), 18.0),
+                            -r_side * clamp_deg(8.0 * amp * raise.max(0.0) + 2.0 * amp, 16.0),
+                            r_side * clamp_deg(-5.0 * amp * wind, 10.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_r",
+                        [
+                            clamp_deg(7.5 * amp * slash_hit - 3.5 * amp * wind.max(0.0), 14.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "hand_r",
+                        [
+                            clamp_deg(5.5 * amp * slash_hit - 3.0 * amp * wind.max(0.0), 12.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "clavicle_l",
+                        [0.0, 0.0, l_side * clamp_deg(3.0 * amp * wind, 10.0)],
+                    );
+                    set_rot(
+                        "arm_l",
+                        [
+                            clamp_deg(-4.0 * amp * lunge, 12.0),
+                            -l_side * clamp_deg(2.5 * amp * lunge, 8.0),
+                            0.0,
+                        ],
+                    );
+                    set_rot("forearm_l", [clamp_deg(-4.0 * amp * lunge, 12.0), 0.0, 0.0]);
+                    set_rot(
+                        "hand_l",
+                        [clamp_deg(-3.0 * amp * slash_hit, 10.0), 0.0, 0.0],
+                    );
+                    set_rot("leg_l", [clamp_deg(6.5 * amp * lunge, 14.0), 0.0, 0.0]);
+                    set_rot("shin_l", [clamp_deg(-6.5 * amp * lunge, 14.0), 0.0, 0.0]);
+                    set_rot("foot_l", [clamp_deg(3.5 * amp * lunge, 10.0), 0.0, 0.0]);
+                    set_rot("leg_r", [clamp_deg(-5.0 * amp * lunge, 14.0), 0.0, 0.0]);
+                    set_rot("shin_r", [clamp_deg(-5.0 * amp * lunge, 14.0), 0.0, 0.0]);
+                    set_rot("foot_r", [clamp_deg(-4.0 * amp * lunge, 14.0), 0.0, 0.0]);
+                } else if has("lid") {
+                    set_rot(
+                        "lid",
+                        [
+                            clamp_deg(28.0 * amp * slash_hit - 10.0 * amp * wind.max(0.0), 45.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                } else {
+                    let target_bone = if n_bones > 1 {
+                        &def.bones[n_bones - 1].name
+                    } else {
+                        &def.bones[0].name
+                    };
+                    set_rot(
+                        target_bone,
+                        [
+                            clamp_deg(18.0 * amp * slash_hit, 35.0),
+                            0.0,
+                            clamp_deg(14.0 * amp * wind, 30.0),
+                        ],
+                    );
+                }
+            }
+            AnimationPreset::BowDraw => {
+                let stance = BOW_STANCE_PROFILE[i];
+                let draw = BOW_DRAW_PROFILE[i];
+                let recoil = BOW_RECOIL_PROFILE[i];
+                if has("arm_l") || has("arm_r") || has("spine") || has("chest") {
+                    set_rot(
+                        "root",
+                        [0.0, 0.0, l_side * clamp_deg(8.0 * amp * stance, 18.0)],
+                    );
+                    set_rot(
+                        "spine",
+                        [
+                            clamp_deg(-2.0 * amp * stance + 3.0 * amp * recoil, 10.0),
+                            0.0,
+                            l_side * clamp_deg(10.0 * amp * stance, 20.0),
+                        ],
+                    );
+                    set_rot(
+                        "chest",
+                        [
+                            clamp_deg(2.5 * amp * recoil, 10.0),
+                            0.0,
+                            l_side * clamp_deg(12.0 * amp * stance - 2.0 * amp * recoil, 22.0),
+                        ],
+                    );
+                    set_rot(
+                        "neck",
+                        [0.0, 0.0, -l_side * clamp_deg(9.0 * amp * stance, 18.0)],
+                    );
+                    set_rot(
+                        "head",
+                        [
+                            clamp_deg(2.0 * amp * recoil, 8.0),
+                            0.0,
+                            -l_side * clamp_deg(11.0 * amp * stance, 20.0),
+                        ],
+                    );
+                    set_rot("jaw", [clamp_deg(2.5 * amp * recoil, 8.0), 0.0, 0.0]);
+                    // Left bow arm: extended steady forward toward target.
+                    set_rot(
+                        "clavicle_l",
+                        [
+                            0.0,
+                            -l_side * clamp_deg(4.0 * amp * stance, 12.0),
+                            l_side * clamp_deg(4.0 * amp * stance, 12.0),
+                        ],
+                    );
+                    set_rot(
+                        "arm_l",
+                        [
+                            clamp_deg(6.0 * amp * stance, 14.0),
+                            -l_side * clamp_deg(14.0 * amp * stance + 3.0 * amp * recoil, 24.0),
+                            l_side * clamp_deg(9.0 * amp * stance, 18.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_l",
+                        [0.0, 0.0, l_side * clamp_deg(4.0 * amp * stance, 12.0)],
+                    );
+                    set_rot(
+                        "hand_l",
+                        [
+                            clamp_deg(3.0 * amp * recoil, 10.0),
+                            0.0,
+                            l_side * clamp_deg(4.0 * amp * stance, 12.0),
+                        ],
+                    );
+                    // Right draw arm: pulls bowstring back toward cheek, snaps back on release.
+                    set_rot(
+                        "clavicle_r",
+                        [
+                            0.0,
+                            -r_side * clamp_deg(4.0 * amp * stance, 10.0),
+                            r_side * clamp_deg(-4.0 * amp * draw - 2.5 * amp * recoil, 12.0),
+                        ],
+                    );
+                    set_rot(
+                        "arm_r",
+                        [
+                            clamp_deg(5.0 * amp * draw, 12.0),
+                            -r_side * clamp_deg(13.0 * amp * stance + 4.0 * amp * recoil, 24.0),
+                            r_side * clamp_deg(-6.0 * amp * draw - 5.0 * amp * recoil, 18.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_r",
+                        [
+                            0.0,
+                            0.0,
+                            r_side * clamp_deg(13.0 * amp * draw - 5.0 * amp * recoil, 22.0),
+                        ],
+                    );
+                    set_rot(
+                        "hand_r",
+                        [
+                            clamp_deg(5.0 * amp * draw - 6.0 * amp * recoil, 16.0),
+                            0.0,
+                            r_side * clamp_deg(4.0 * amp * draw, 12.0),
+                        ],
+                    );
+                    set_rot("leg_l", [clamp_deg(5.0 * amp * stance, 14.0), 0.0, 0.0]);
+                    set_rot("shin_l", [clamp_deg(-6.0 * amp * stance, 16.0), 0.0, 0.0]);
+                    set_rot("foot_l", [clamp_deg(3.0 * amp * stance, 10.0), 0.0, 0.0]);
+                    set_rot("leg_r", [clamp_deg(-4.0 * amp * stance, 14.0), 0.0, 0.0]);
+                    set_rot("shin_r", [clamp_deg(-5.0 * amp * stance, 16.0), 0.0, 0.0]);
+                    set_rot("foot_r", [clamp_deg(-2.0 * amp * stance, 10.0), 0.0, 0.0]);
+                } else {
+                    let target_bone = if n_bones > 1 {
+                        &def.bones[1].name
+                    } else {
+                        &def.bones[0].name
+                    };
+                    set_rot(
+                        target_bone,
+                        [
+                            clamp_deg(6.0 * amp * recoil, 18.0),
+                            0.0,
+                            clamp_deg(16.0 * amp * draw, 32.0),
+                        ],
+                    );
+                }
+            }
+            AnimationPreset::HitReact => {
+                let hit = HIT_RECOIL_PROFILE[i];
+                let flail = HIT_FLAIL_PROFILE[i];
+                let hit_pos = hit.max(0.0);
+                if has("spine") || has("chest") || has("head") || has("root") {
+                    let c = amp.min(1.5);
+                    set_xform(
+                        "root",
+                        [
+                            0.0,
+                            (-0.04 * rig_scale * c * hit_pos) as f32,
+                            (-0.03 * rig_scale * c * hit_pos) as f32,
+                        ],
+                        [
+                            clamp_deg(6.0 * amp * hit, 16.0),
+                            0.0,
+                            l_side * clamp_deg(5.0 * amp * hit, 14.0),
+                        ],
+                    );
+                    set_rot(
+                        "spine",
+                        [
+                            clamp_deg(10.0 * amp * hit, 22.0),
+                            0.0,
+                            l_side * clamp_deg(5.0 * amp * hit, 14.0),
+                        ],
+                    );
+                    set_rot(
+                        "chest",
+                        [
+                            clamp_deg(12.0 * amp * hit, 24.0),
+                            0.0,
+                            l_side * clamp_deg(6.0 * amp * hit, 16.0),
+                        ],
+                    );
+                    set_rot("neck", [clamp_deg(11.0 * amp * hit, 22.0), 0.0, 0.0]);
+                    set_rot(
+                        "head",
+                        [
+                            clamp_deg(13.0 * amp * hit, 24.0),
+                            r_side * clamp_deg(5.0 * amp * flail, 14.0),
+                            0.0,
+                        ],
+                    );
+                    set_rot("jaw", [clamp_deg(6.0 * amp * flail, 14.0), 0.0, 0.0]);
+                    set_rot(
+                        "clavicle_l",
+                        [
+                            0.0,
+                            -l_side * clamp_deg(5.0 * amp * flail, 12.0),
+                            l_side * clamp_deg(-4.0 * amp * flail, 12.0),
+                        ],
+                    );
+                    set_rot(
+                        "clavicle_r",
+                        [
+                            0.0,
+                            -r_side * clamp_deg(5.0 * amp * flail, 12.0),
+                            r_side * clamp_deg(-4.0 * amp * flail, 12.0),
+                        ],
+                    );
+                    set_rot(
+                        "arm_l",
+                        [
+                            0.0,
+                            -l_side * clamp_deg(16.0 * amp * flail, 30.0),
+                            l_side * clamp_deg(-10.0 * amp * flail, 22.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_l",
+                        [0.0, 0.0, l_side * clamp_deg(12.0 * amp * flail, 26.0)],
+                    );
+                    set_rot("hand_l", [clamp_deg(8.0 * amp * flail, 18.0), 0.0, 0.0]);
+                    set_rot(
+                        "arm_r",
+                        [
+                            0.0,
+                            -r_side * clamp_deg(16.0 * amp * flail, 30.0),
+                            r_side * clamp_deg(-10.0 * amp * flail, 22.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_r",
+                        [0.0, 0.0, r_side * clamp_deg(12.0 * amp * flail, 26.0)],
+                    );
+                    set_rot("hand_r", [clamp_deg(8.0 * amp * flail, 18.0), 0.0, 0.0]);
+                    set_rot("leg_l", [clamp_deg(9.0 * amp * hit_pos, 22.0), 0.0, 0.0]);
+                    set_rot("shin_l", [clamp_deg(-12.0 * amp * hit_pos, 26.0), 0.0, 0.0]);
+                    set_rot("foot_l", [clamp_deg(5.0 * amp * hit_pos, 14.0), 0.0, 0.0]);
+                    set_rot("leg_r", [clamp_deg(9.0 * amp * hit_pos, 22.0), 0.0, 0.0]);
+                    set_rot("shin_r", [clamp_deg(-12.0 * amp * hit_pos, 26.0), 0.0, 0.0]);
+                    set_rot("foot_r", [clamp_deg(5.0 * amp * hit_pos, 14.0), 0.0, 0.0]);
+                } else {
+                    set_rot(
+                        &def.bones[0].name,
+                        [clamp_deg(16.0 * amp * hit, 32.0), 0.0, 0.0],
+                    );
+                }
+            }
+            AnimationPreset::DeathCollapse => {
+                let z_off = DEATH_Z_PROFILE[i];
+                let y_off = DEATH_Y_PROFILE[i];
+                let rx = DEATH_RX_PROFILE[i];
+                let ry = DEATH_RY_PROFILE[i];
+                let stagger = DEATH_STAGGER_PROFILE[i];
+                let buckle = DEATH_BUCKLE_PROFILE[i];
+                let slack = DEATH_SLACK_PROFILE[i];
+                let c = amp.min(1.5);
+                if has("root") || has("spine") || has("chest") {
+                    set_xform(
+                        "root",
+                        [
+                            0.0,
+                            (y_off * rig_scale * c) as f32,
+                            (z_off * rig_scale * c) as f32,
+                        ],
+                        [rx * amp.min(1.15), r_side * ry * amp.min(1.3), 0.0],
+                    );
+                    set_rot(
+                        "spine",
+                        [
+                            clamp_deg(9.0 * amp * stagger - 3.0 * amp * slack, 20.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "chest",
+                        [
+                            clamp_deg(10.0 * amp * stagger - 3.0 * amp * slack, 22.0),
+                            0.0,
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "neck",
+                        [
+                            clamp_deg(10.0 * amp * stagger - 4.0 * amp * slack, 20.0),
+                            r_side * clamp_deg(6.0 * amp * slack, 14.0),
+                            0.0,
+                        ],
+                    );
+                    set_rot(
+                        "head",
+                        [
+                            clamp_deg(12.0 * amp * stagger - 3.0 * amp * slack, 22.0),
+                            r_side * clamp_deg(10.0 * amp * slack, 20.0),
+                            l_side * clamp_deg(8.0 * amp * slack, 18.0),
+                        ],
+                    );
+                    set_rot("jaw", [clamp_deg(5.5 * amp * slack, 12.0), 0.0, 0.0]);
+                    set_rot(
+                        "clavicle_l",
+                        [0.0, -l_side * clamp_deg(4.0 * amp * stagger, 12.0), 0.0],
+                    );
+                    set_rot(
+                        "clavicle_r",
+                        [0.0, -r_side * clamp_deg(4.0 * amp * stagger, 12.0), 0.0],
+                    );
+                    set_rot(
+                        "arm_l",
+                        [
+                            0.0,
+                            -l_side * clamp_deg(14.0 * amp * stagger - 6.0 * amp * slack, 28.0),
+                            l_side * clamp_deg(-8.0 * amp * stagger + 6.0 * amp * slack, 20.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_l",
+                        [0.0, 0.0, l_side * clamp_deg(12.0 * amp * slack, 24.0)],
+                    );
+                    set_rot("hand_l", [clamp_deg(6.0 * amp * slack, 14.0), 0.0, 0.0]);
+                    set_rot(
+                        "arm_r",
+                        [
+                            0.0,
+                            -r_side * clamp_deg(14.0 * amp * stagger - 4.0 * amp * slack, 28.0),
+                            r_side * clamp_deg(-8.0 * amp * stagger + 10.0 * amp * slack, 22.0),
+                        ],
+                    );
+                    set_rot(
+                        "forearm_r",
+                        [0.0, 0.0, r_side * clamp_deg(14.0 * amp * slack, 26.0)],
+                    );
+                    set_rot("hand_r", [clamp_deg(6.0 * amp * slack, 14.0), 0.0, 0.0]);
+                    set_rot("leg_l", [clamp_deg(18.0 * amp * buckle, 32.0), 0.0, 0.0]);
+                    set_rot("shin_l", [clamp_deg(-24.0 * amp * buckle, 38.0), 0.0, 0.0]);
+                    set_rot("foot_l", [clamp_deg(-10.0 * amp * slack, 20.0), 0.0, 0.0]);
+                    set_rot("leg_r", [clamp_deg(14.0 * amp * buckle, 28.0), 0.0, 0.0]);
+                    set_rot("shin_r", [clamp_deg(-18.0 * amp * buckle, 34.0), 0.0, 0.0]);
+                    set_rot("foot_r", [clamp_deg(-12.0 * amp * slack, 20.0), 0.0, 0.0]);
+                } else {
+                    set_xform(
+                        &def.bones[0].name,
+                        [
+                            0.0,
+                            (y_off * rig_scale * c) as f32,
+                            (z_off * rig_scale * c) as f32,
+                        ],
+                        [rx * amp.min(1.15), 0.0, 0.0],
+                    );
+                }
+            }
         }
 
+        let mut deltas: BTreeMap<String, ([f32; 3], [f64; 3])> = rot_deltas
+            .into_iter()
+            .map(|(k, r)| (k, ([0.0; 3], r)))
+            .collect();
+        deltas.extend(xform_deltas);
         let pose = pose_from_bone_deltas(def, &deltas, BTreeMap::new())?;
         keys.push(PoseKey { time, pose });
     }
@@ -2511,5 +3517,150 @@ mod tests {
             t_arm_drop < 0.08,
             "T-pose arms should stay horizontal, got |drop|={t_arm_drop}"
         );
+    }
+
+    #[test]
+    fn locomotion_and_combat_presets_work_on_hero_biped_and_13_bone_biped() {
+        use crate::game::{
+            CharacterArchetype, CharacterBaseOptions, CharacterPose, build_character_base,
+        };
+
+        let presets = [
+            (AnimationPreset::RunCycle, "run_cycle", true),
+            (AnimationPreset::JumpLand, "jump_land", true),
+            (AnimationPreset::CrouchIdle, "crouch_idle", true),
+            (AnimationPreset::DodgeRoll, "dodge_roll", true),
+            (AnimationPreset::SwordSlash, "sword_slash", true),
+            (AnimationPreset::BowDraw, "bow_draw", true),
+            (AnimationPreset::HitReact, "hit_react", true),
+            (AnimationPreset::DeathCollapse, "death_collapse", false),
+        ];
+
+        // Verify exact snake_case serde roundtrip for all 8 new variants.
+        for &(preset, expected_name, _) in &presets {
+            let encoded = serde_json::to_string(&preset).unwrap();
+            assert_eq!(encoded, format!("\"{expected_name}\""));
+            let decoded: AnimationPreset = serde_json::from_str(&encoded).unwrap();
+            assert_eq!(decoded, preset);
+        }
+
+        let character = build_character_base(&CharacterBaseOptions {
+            archetype: CharacterArchetype::Heroic,
+            pose: CharacterPose::APose,
+            height: 1.80,
+            resolution: 18,
+            ..CharacterBaseOptions::default()
+        })
+        .unwrap();
+        let opts = AutoSkinOptions::default();
+
+        let hero_def = auto_bind(
+            &character.mesh,
+            1,
+            preset_bones(&character.mesh, RigPreset::HeroBiped, None).unwrap(),
+            &opts,
+        )
+        .unwrap()
+        .definition;
+        let biped_def = auto_bind(
+            &character.mesh,
+            1,
+            preset_bones(&character.mesh, RigPreset::Biped, None).unwrap(),
+            &opts,
+        )
+        .unwrap()
+        .definition;
+        assert_eq!(hero_def.bones.len(), 22);
+        assert_eq!(biped_def.bones.len(), 13);
+
+        for (rig_label, base_def) in [("hero_biped_22", &hero_def), ("biped_13", &biped_def)] {
+            let mut combined_def = base_def.clone();
+            for &(preset, expected_name, is_cyclic) in &presets {
+                let clip = procedural_clip(base_def, preset, 1.0, 1.0, None).unwrap();
+                assert_eq!(clip.name, expected_name, "rig={rig_label}");
+                assert_eq!(clip.keys.len(), 9, "rig={rig_label} preset={expected_name}");
+                assert_eq!(clip.keys.first().unwrap().time, 0.0);
+                assert_eq!(clip.keys.last().unwrap().time, 1.0);
+                assert!(
+                    clip.keys.windows(2).all(|w| w[0].time < w[1].time),
+                    "rig={rig_label} preset={expected_name} timestamps must strictly increase"
+                );
+
+                if is_cyclic {
+                    assert_eq!(
+                        clip.keys.first().unwrap().pose,
+                        clip.keys.last().unwrap().pose,
+                        "rig={rig_label} preset={expected_name} must loop seamlessly"
+                    );
+                } else {
+                    assert_ne!(
+                        clip.keys.first().unwrap().pose,
+                        clip.keys.last().unwrap().pose,
+                        "rig={rig_label} preset={expected_name} must end in collapsed pose"
+                    );
+                    let rest_root_z = base_def.bones[0].rest_local.translation[2];
+                    let end_root_z =
+                        clip.keys.last().unwrap().pose.local_transforms[0].translation[2];
+                    assert!(
+                        end_root_z.is_finite()
+                            && end_root_z < rest_root_z - 0.3
+                            && end_root_z > -0.5,
+                        "rig={rig_label} death_collapse end root Z out of range: {end_root_z} (rest={rest_root_z})"
+                    );
+                }
+
+                // Verify distinct non-trivial bone motion across keyframes.
+                let moved_bones = (0..base_def.bones.len())
+                    .filter(|&bi| {
+                        clip.keys
+                            .iter()
+                            .any(|k| k.pose.local_transforms[bi] != base_def.bones[bi].rest_local)
+                    })
+                    .count();
+                assert!(
+                    moved_bones >= 8,
+                    "rig={rig_label} preset={expected_name} moved too few bones: {moved_bones}"
+                );
+
+                // On 22-bone HeroBiped, verify hero-specific bones (clavicles, hands, feet, jaw) animate cleanly.
+                if base_def.bones.len() == 22 {
+                    for &extra_idx in &[5usize, 8, 11, 12, 15, 18, 21] {
+                        let extra_moved = clip.keys.iter().any(|k| {
+                            k.pose.local_transforms[extra_idx]
+                                != base_def.bones[extra_idx].rest_local
+                        });
+                        assert!(
+                            extra_moved,
+                            "HeroBiped preset={expected_name} should animate {}",
+                            base_def.bones[extra_idx].name
+                        );
+                    }
+                }
+
+                // Validate every keyframe deformation on real character mesh (no collapsed/reversed/intersecting triangles).
+                for key in &clip.keys {
+                    let deformed = deform(&character.mesh, 1, base_def, &key.pose).unwrap();
+                    assert!(
+                        deformed.report.geometry_valid,
+                        "rig={rig_label} preset={expected_name} invalid geometry at t={}: {:?}",
+                        key.time, deformed.report
+                    );
+                }
+
+                combined_def.clips.push(clip);
+            }
+
+            validate(&character.mesh, 1, &combined_def).unwrap();
+            let bytes = glb(
+                &character.mesh,
+                1,
+                &combined_def,
+                &game::export::Options::default(),
+            )
+            .unwrap();
+            let summary = verify_skinned_glb(&bytes).unwrap();
+            assert_eq!(summary.joint_count, base_def.bones.len());
+            assert_eq!(summary.animation_count, presets.len());
+        }
     }
 }

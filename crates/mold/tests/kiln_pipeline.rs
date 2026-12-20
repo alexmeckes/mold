@@ -3887,3 +3887,327 @@ fn phase33_quad_retopo_composed_2dc_hero_spring_bones_and_world_streamer() -> mo
 
     Ok(())
 }
+
+#[test]
+fn phase34_motion_library_retarget_blendspace2d_overlay_and_look_at() -> Result<()> {
+    fn mat4_pos(m: &[f32; 16]) -> [f32; 3] {
+        [m[12], m[13], m[14]]
+    }
+    fn mat4_col1(m: &[f32; 16]) -> [f32; 3] {
+        // Column 1 is the transformed local +Y (forward) axis.
+        [m[4], m[5], m[6]]
+    }
+    fn dist3(a: [f32; 3], b: [f32; 3]) -> f32 {
+        let dx = f64::from(a[0] - b[0]);
+        let dy = f64::from(a[1] - b[1]);
+        let dz = f64::from(a[2] - b[2]);
+        (dx * dx + dy * dy + dz * dz).sqrt() as f32
+    }
+    fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    }
+    fn normalize3(v: [f32; 3]) -> [f32; 3] {
+        let len = dot3(v, v).sqrt().max(1e-8);
+        [v[0] / len, v[1] / len, v[2] / len]
+    }
+
+    // 1. Build 1.80 m Heroic 22-bone HeroBiped character and validate all 8 new Phase 34
+    //    AnimationPresets (plus IdleBreathe & WalkCycle for the BlendSpace2D).
+    let (hero_base, _) = Model::character_base(CharacterBaseOptions {
+        archetype: CharacterArchetype::Heroic,
+        pose: CharacterPose::APose,
+        height: 1.80,
+        resolution: 22,
+        ..CharacterBaseOptions::default()
+    })?;
+    let mut hero =
+        hero_base.auto_rig_preset(RigPreset::HeroBiped, None, AutoSkinOptions::default())?;
+
+    hero.add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.80, None)?
+        .add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.65, None)?;
+
+    let new_presets = [
+        (AnimationPreset::RunCycle, "run_cycle", 0.75_f32, true),
+        (AnimationPreset::JumpLand, "jump_land", 1.0, true),
+        (AnimationPreset::CrouchIdle, "crouch_idle", 1.8, true),
+        (AnimationPreset::DodgeRoll, "dodge_roll", 0.9, true),
+        (AnimationPreset::SwordSlash, "sword_slash", 0.85, true),
+        (AnimationPreset::BowDraw, "bow_draw", 1.1, true),
+        (AnimationPreset::HitReact, "hit_react", 0.65, true),
+        (AnimationPreset::DeathCollapse, "death_collapse", 1.2, false),
+    ];
+    for &(preset, expected_name, duration, is_looping) in &new_presets {
+        hero.add_procedural_clip(preset, duration, 0.85, None)?;
+        let clip = hero
+            .skin_definition()
+            .expect("hero skin")
+            .clips
+            .iter()
+            .find(|c| c.name == expected_name)
+            .unwrap_or_else(|| panic!("missing generated clip '{expected_name}'"));
+        assert!(clip.keys.len() >= 2);
+        if is_looping {
+            assert_eq!(
+                clip.keys.first().unwrap().pose,
+                clip.keys.last().unwrap().pose,
+                "cyclic preset '{expected_name}' must loop seamlessly"
+            );
+        } else {
+            assert_ne!(
+                clip.keys.first().unwrap().pose,
+                clip.keys.last().unwrap().pose,
+                "one-shot preset '{expected_name}' must end in a terminal pose"
+            );
+        }
+    }
+    let hero_skin = hero.skin_definition().expect("hero skin").clone();
+    assert_eq!(hero_skin.bones.len(), 22);
+    assert_eq!(hero_skin.clips.len(), 10);
+
+    // 2. Cross-proportion retargeting: Heroic (1.80 m, 22-bone) -> Stout (1.40 m, 22-bone).
+    let (stout_base, _) = Model::character_base(CharacterBaseOptions {
+        archetype: CharacterArchetype::Stout,
+        pose: CharacterPose::APose,
+        height: 1.40,
+        resolution: 22,
+        ..CharacterBaseOptions::for_archetype(CharacterArchetype::Stout)
+    })?;
+    let stout_22 =
+        stout_base.auto_rig_preset(RigPreset::HeroBiped, None, AutoSkinOptions::default())?;
+    let stout_22_skin = stout_22.skin_definition().expect("stout 22 skin");
+
+    for clip_name in ["run_cycle", "sword_slash", "jump_land", "death_collapse"] {
+        let src_clip = hero_skin
+            .clips
+            .iter()
+            .find(|c| c.name == clip_name)
+            .expect("source clip");
+        let (retargeted, report) = retarget_clip(
+            &hero_skin.bones,
+            stout_22_skin,
+            src_clip,
+            &RetargetOptions::default(),
+        )?;
+        assert_eq!(report.clip_name, clip_name);
+        assert_eq!(report.matched_bones, 22);
+        assert!(report.skipped_source_bones.is_empty());
+        assert!(
+            report.root_height_scale > 0.60 && report.root_height_scale < 0.85,
+            "expected Stout/Heroic root_height_scale in (0.60, 0.85), got {}",
+            report.root_height_scale
+        );
+        assert_eq!(report.keyframes, src_clip.keys.len());
+        let mut stout_with_clip = stout_22_skin.clone();
+        stout_with_clip.clips.push(retargeted.clone());
+        mesh_model::character_skin::validate(
+            stout_22.mesh(),
+            stout_22.revision(),
+            &stout_with_clip,
+        )?;
+        let reports = mesh_model::character_skin::validate_clip_poses(
+            stout_22.mesh(),
+            stout_22.revision(),
+            stout_22_skin,
+            &retargeted,
+        )?;
+        assert!(
+            reports.iter().all(|r| {
+                r.collapsed_triangles.is_empty() && r.undefined_orientation_triangles.is_empty()
+            }),
+            "retargeted 22-bone clip '{clip_name}' must deform without collapsed/degenerate triangles on Stout target"
+        );
+    }
+
+    // 3. Cross-tier retargeting: Heroic (22-bone HeroBiped) -> Stout (13-bone Biped).
+    let (stout_13_base, _) = Model::character_base(CharacterBaseOptions {
+        archetype: CharacterArchetype::Stout,
+        pose: CharacterPose::APose,
+        height: 1.40,
+        resolution: 22,
+        ..CharacterBaseOptions::for_archetype(CharacterArchetype::Stout)
+    })?;
+    let stout_13 =
+        stout_13_base.auto_rig_preset(RigPreset::Biped, None, AutoSkinOptions::default())?;
+    let stout_13_skin = stout_13.skin_definition().expect("stout 13 skin");
+    assert_eq!(stout_13_skin.bones.len(), 13);
+
+    let run_src = hero_skin
+        .clips
+        .iter()
+        .find(|c| c.name == "run_cycle")
+        .expect("run_cycle");
+    let (retargeted_13, report_13) = retarget_clip(
+        &hero_skin.bones,
+        stout_13_skin,
+        run_src,
+        &RetargetOptions {
+            output_clip_name: Some("stout_run_13".to_owned()),
+            ..RetargetOptions::default()
+        },
+    )?;
+    assert_eq!(retargeted_13.name, "stout_run_13");
+    assert_eq!(report_13.matched_bones, 13);
+    assert_eq!(report_13.skipped_source_bones.len(), 9);
+    assert!(report_13.root_height_scale < 0.85);
+    let mut stout_13_with_clip = stout_13_skin.clone();
+    stout_13_with_clip.clips.push(retargeted_13.clone());
+    mesh_model::character_skin::validate(
+        stout_13.mesh(),
+        stout_13.revision(),
+        &stout_13_with_clip,
+    )?;
+    let reports_13 = mesh_model::character_skin::validate_clip_poses(
+        stout_13.mesh(),
+        stout_13.revision(),
+        stout_13_skin,
+        &retargeted_13,
+    )?;
+    assert!(reports_13.iter().all(|r| {
+        r.collapsed_triangles.is_empty() && r.undefined_orientation_triangles.is_empty()
+    }));
+
+    // 4. Pack 22-bone hero into indexed MOLDPAK1 and verify CharacterAnimator BlendSpace2D,
+    //    masked upper-body overlay, and 4-bone apply_look_at (neck, head, eye_l, eye_r).
+    let hero_ragdoll = hero.fit_ragdoll(RagdollOptions::default())?;
+    let hero_skinned = hero.to_skinned_engine_asset("phase34_hero")?;
+    let mut pack_builder = MoldPackBuilder::new();
+    pack_builder.add_skinned_asset_extended(&hero_skinned, Some(&hero_ragdoll), &[]);
+    let pack_bytes = pack_builder.to_bytes_indexed()?;
+
+    let mut anim = animator_from_moldpack_asset(&pack_bytes, "phase34_hero")?;
+    anim.add_blend_space_2d(
+        "locomotion",
+        vec![
+            BlendSpace2DSample {
+                clip_name: "idle_breathe".to_owned(),
+                coords: [0.0, 0.0],
+            },
+            BlendSpace2DSample {
+                clip_name: "walk_cycle".to_owned(),
+                coords: [0.5, 0.0],
+            },
+            BlendSpace2DSample {
+                clip_name: "run_cycle".to_owned(),
+                coords: [1.0, 0.0],
+            },
+        ],
+    )?;
+    anim.play_blend_space_2d("locomotion", [0.0, 0.0], true)?;
+    assert_eq!(anim.active_blend_space(), Some("locomotion"));
+
+    // Advance into the stride and compare idle [0,0], mid-blend [0.75,0], and full run [1,0].
+    for _ in 0..12 {
+        anim.tick(1.0 / 60.0);
+    }
+    anim.set_blend_space_coords([0.0, 0.0]);
+    let foot_at_idle = mat4_pos(&anim.bone_world_matrix("foot_l").unwrap());
+    anim.set_blend_space_coords([0.75, 0.0]);
+    let foot_at_mid = mat4_pos(&anim.bone_world_matrix("foot_l").unwrap());
+    anim.set_blend_space_coords([1.0, 0.0]);
+    let foot_at_run = mat4_pos(&anim.bone_world_matrix("foot_l").unwrap());
+    assert!(
+        dist3(foot_at_idle, foot_at_run) > 1e-3,
+        "BlendSpace2D must transition foot stride between idle_breathe and run_cycle"
+    );
+    assert!(
+        dist3(foot_at_mid, foot_at_idle) > 1e-4 && dist3(foot_at_mid, foot_at_run) > 1e-4,
+        "BlendSpace2D midpoint [0.75, 0.0] must produce a distinct intermediate pose"
+    );
+
+    // 5. Masked upper-body overlay (`sword_slash`): lower body stays locked to base locomotion
+    //    while upper body (`hand_r`) executes the slash.
+    const UPPER_BODY_MASK: &[&str] = &[
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "clavicle_l",
+        "arm_l",
+        "forearm_l",
+        "hand_l",
+        "clavicle_r",
+        "arm_r",
+        "forearm_r",
+        "hand_r",
+    ];
+    let mut base_only = anim.clone();
+    anim.play_overlay_clip("sword_slash", UPPER_BODY_MASK, 1.0, true)?;
+    assert_eq!(anim.active_overlay_clip(), Some("sword_slash"));
+
+    for _ in 0..18 {
+        base_only.tick(1.0 / 60.0);
+        anim.tick(1.0 / 60.0);
+    }
+    let leg_base = mat4_pos(&base_only.bone_world_matrix("foot_l").unwrap());
+    let leg_overlay = mat4_pos(&anim.bone_world_matrix("foot_l").unwrap());
+    assert!(
+        dist3(leg_base, leg_overlay) < 1e-5,
+        "masked upper-body overlay must not perturb lower-body foot_l (diff={})",
+        dist3(leg_base, leg_overlay)
+    );
+    let hand_base = mat4_pos(&base_only.bone_world_matrix("hand_r").unwrap());
+    let hand_overlay = mat4_pos(&anim.bone_world_matrix("hand_r").unwrap());
+    assert!(
+        dist3(hand_base, hand_overlay) > 0.03,
+        "masked sword_slash overlay must visibly swing hand_r (diff={})",
+        dist3(hand_base, hand_overlay)
+    );
+
+    anim.set_overlay_weight(0.5);
+    let hand_half = mat4_pos(&anim.bone_world_matrix("hand_r").unwrap());
+    assert!(dist3(hand_half, hand_base) > 1e-3 && dist3(hand_half, hand_overlay) > 1e-3);
+
+    anim.clear_overlay();
+    assert_eq!(anim.active_overlay_clip(), None);
+    let hand_cleared = mat4_pos(&anim.bone_world_matrix("hand_r").unwrap());
+    assert!(
+        dist3(hand_cleared, hand_base) < 1e-5,
+        "clear_overlay must restore exact base locomotion pose"
+    );
+
+    // 6. Live 4-bone `apply_look_at` on `neck`, `head`, `eye_l`, `eye_r`.
+    let mut look_anim = animator_from_moldpack_asset(&pack_bytes, "phase34_hero")?;
+    let head_pos_before = mat4_pos(&look_anim.bone_world_matrix("head").unwrap());
+    let head_fwd_before = normalize3(mat4_col1(&look_anim.bone_world_matrix("head").unwrap()));
+    let eye_l_before = look_anim.bone_world_matrix("eye_l").unwrap();
+    let eye_r_before = look_anim.bone_world_matrix("eye_r").unwrap();
+
+    let target = [1.1_f32, 2.5, head_pos_before[2] + 0.35];
+    let to_target = normalize3([
+        target[0] - head_pos_before[0],
+        target[1] - head_pos_before[1],
+        target[2] - head_pos_before[2],
+    ]);
+    let look_cfg = LookAtConfig::default();
+    let look = look_anim.apply_look_at(target, &look_cfg)?;
+    assert_eq!(look.bones_affected, 4);
+    assert!(!look.clamped);
+    assert!(look.applied_yaw_rad > 0.15);
+    assert!(look.applied_pitch_rad > 0.05);
+
+    let head_fwd_after = normalize3(mat4_col1(&look_anim.bone_world_matrix("head").unwrap()));
+    assert!(
+        dot3(head_fwd_after, to_target) > dot3(head_fwd_before, to_target) + 0.05,
+        "head forward vector must align closer to look target"
+    );
+    assert_ne!(
+        look_anim.bone_world_matrix("eye_l").unwrap(),
+        eye_l_before,
+        "eye_l must rotate toward look target"
+    );
+    assert_ne!(
+        look_anim.bone_world_matrix("eye_r").unwrap(),
+        eye_r_before,
+        "eye_r must rotate toward look target"
+    );
+
+    // Extreme behind-character target must clamp cleanly within anatomical limits.
+    let mut clamped_anim = animator_from_moldpack_asset(&pack_bytes, "phase34_hero")?;
+    let clamped_res = clamped_anim.apply_look_at([-2.0, -3.0, 2.5], &look_cfg)?;
+    assert_eq!(clamped_res.bones_affected, 4);
+    assert!(clamped_res.clamped);
+    assert!(clamped_res.applied_yaw_rad.abs() <= look_cfg.max_yaw_rad + 1e-4);
+    assert!(clamped_res.applied_pitch_rad.abs() <= look_cfg.max_pitch_rad + 1e-4);
+
+    Ok(())
+}
