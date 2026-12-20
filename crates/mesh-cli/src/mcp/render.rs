@@ -17,6 +17,7 @@ pub(crate) enum CameraView {
     Top,
     Bottom,
     QuadSheet,
+    CharacterTurnaround,
 }
 
 impl CameraView {
@@ -30,8 +31,9 @@ impl CameraView {
             "top" => Ok(Self::Top),
             "bottom" => Ok(Self::Bottom),
             "quad_sheet" => Ok(Self::QuadSheet),
+            "character_turnaround" => Ok(Self::CharacterTurnaround),
             _ => Err(format!(
-                "unknown render_preview view {name:?}; expected one of three_quarter, front, back, left, right, top, bottom, quad_sheet"
+                "unknown render_preview view {name:?}; expected one of three_quarter, front, back, left, right, top, bottom, quad_sheet, character_turnaround"
             )
             .into()),
         }
@@ -47,6 +49,7 @@ impl CameraView {
             Self::Top => "top",
             Self::Bottom => "bottom",
             Self::QuadSheet => "quad_sheet",
+            Self::CharacterTurnaround => "character_turnaround",
         }
     }
 
@@ -60,6 +63,7 @@ impl CameraView {
             Self::Top => "TOP",
             Self::Bottom => "BOTTOM",
             Self::QuadSheet => "QUAD",
+            Self::CharacterTurnaround => "TURNAROUND",
         }
     }
 }
@@ -332,9 +336,22 @@ fn normalize(v: [f32; 3]) -> [f32; 3] {
     }
 }
 
+fn basis_from_eye(eye_dir: [f32; 3], world_up: [f32; 3]) -> Basis {
+    let fwd = normalize(eye_dir);
+    let right = normalize(cross(world_up, fwd));
+    let up = normalize(cross(fwd, right));
+    Basis { right, up, fwd }
+}
+
+fn head_three_quarter_basis() -> Basis {
+    basis_from_eye([0.78, -1.15, 0.32], [0.0, 0.0, 1.0])
+}
+
 fn view_basis(view: CameraView) -> Basis {
     let (eye_dir, world_up) = match view {
-        CameraView::ThreeQuarter | CameraView::QuadSheet => ([1.0, -1.25, 0.95], [0.0, 0.0, 1.0]),
+        CameraView::ThreeQuarter | CameraView::QuadSheet | CameraView::CharacterTurnaround => {
+            ([1.0, -1.25, 0.95], [0.0, 0.0, 1.0])
+        }
         CameraView::Front => ([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]),
         CameraView::Back => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
         CameraView::Left => ([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
@@ -342,10 +359,7 @@ fn view_basis(view: CameraView) -> Basis {
         CameraView::Top => ([0.0, 0.0, 1.0], [0.0, 1.0, 0.0]),
         CameraView::Bottom => ([0.0, 0.0, -1.0], [0.0, -1.0, 0.0]),
     };
-    let fwd = normalize(eye_dir);
-    let right = normalize(cross(world_up, fwd));
-    let up = normalize(cross(fwd, right));
-    Basis { right, up, fwd }
+    basis_from_eye(eye_dir, world_up)
 }
 
 const CLAY_COLOR: [f32; 3] = [0.76, 0.71, 0.65];
@@ -3000,11 +3014,51 @@ fn rasterize_tile_buffer(
     section_plane: Option<&ClipPlane>,
     label_gutter: usize,
 ) -> Option<(Framebuffer, Projection, usize)> {
+    rasterize_tile_buffer_custom(
+        dest_height,
+        mesh,
+        triangulation,
+        corner_normals,
+        view_basis(view),
+        &triangulation.mesh.positions,
+        vp,
+        wireframe,
+        shading,
+        materials,
+        pbr_table,
+        margin_scale,
+        aa,
+        ao,
+        perspective,
+        section_plane,
+        label_gutter,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rasterize_tile_buffer_custom(
+    dest_height: usize,
+    mesh: &PolyMesh,
+    triangulation: &mesh_model::Triangulation,
+    corner_normals: &[[[f32; 3]; 3]],
+    basis: Basis,
+    fit_positions: &[[f32; 3]],
+    vp: Viewport,
+    wireframe: bool,
+    shading: ShadingMode,
+    materials: &BTreeMap<u32, ViewMaterial>,
+    pbr_table: &PreparedPbrTable<'_>,
+    margin_scale: f32,
+    aa: bool,
+    ao: bool,
+    perspective: bool,
+    section_plane: Option<&ClipPlane>,
+    label_gutter: usize,
+) -> Option<(Framebuffer, Projection, usize)> {
     if triangulation.mesh.positions.is_empty() || triangulation.mesh.triangles.is_empty() {
         return None;
     }
     let ss = if aa { 2 } else { 1 };
-    let basis = view_basis(view);
     let gutter = label_gutter.min(vp.w / 3);
 
     // 1:1 projection for HUD / margin-routed callout overlay alignment.
@@ -3014,13 +3068,7 @@ fn rasterize_tile_buffer(
         w: vp.w - 2 * gutter,
         h: vp.h,
     };
-    let proj_1x = Projection::fit(
-        &triangulation.mesh.positions,
-        basis,
-        &fit_vp_1x,
-        margin_scale,
-        perspective,
-    );
+    let proj_1x = Projection::fit(fit_positions, basis, &fit_vp_1x, margin_scale, perspective);
 
     // Supersampled tile framebuffer and matching projection derived from proj_1x in O(1).
     let tile_w = vp.w * ss;
@@ -3874,7 +3922,487 @@ fn encode_png(fb: &Framebuffer) -> Result<Vec<u8>> {
     Ok(png_bytes)
 }
 
+fn point_in_any_rect(x: i32, y: i32, rects: &[[i32; 4]]) -> bool {
+    rects
+        .iter()
+        .any(|r| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
+}
+
+fn head_closeup_fit_corners(positions: &[[f32; 3]], bounds: ([f32; 3], [f32; 3])) -> [[f32; 3]; 8] {
+    let (lo, hi) = bounds;
+    let height = (hi[2] - lo[2]).max(1e-4);
+    let z_lo = hi[2] - 0.38 * height;
+    let z_hi = hi[2];
+    let x_mid = 0.5 * (lo[0] + hi[0]);
+    let max_half_x = 0.34 * height;
+
+    let mut ux_lo = f32::INFINITY;
+    let mut ux_hi = f32::NEG_INFINITY;
+    let mut uy_lo = f32::INFINITY;
+    let mut uy_hi = f32::NEG_INFINITY;
+    let mut matched = false;
+    for &p in positions {
+        if p[2] >= z_lo && (p[0] - x_mid).abs() <= max_half_x {
+            ux_lo = ux_lo.min(p[0]);
+            ux_hi = ux_hi.max(p[0]);
+            uy_lo = uy_lo.min(p[1]);
+            uy_hi = uy_hi.max(p[1]);
+            matched = true;
+        }
+    }
+
+    let (mut fx_lo, mut fx_hi, mut fy_lo, mut fy_hi) = if matched {
+        (ux_lo, ux_hi, uy_lo, uy_hi)
+    } else {
+        (
+            lo[0].max(x_mid - max_half_x),
+            hi[0].min(x_mid + max_half_x),
+            lo[1],
+            hi[1],
+        )
+    };
+
+    let min_half = 0.14 * height;
+    if fx_hi - fx_lo < 2.0 * min_half {
+        let cx = 0.5 * (fx_lo + fx_hi);
+        fx_lo = cx - min_half;
+        fx_hi = cx + min_half;
+    }
+    if fy_hi - fy_lo < 2.0 * min_half {
+        let cy = 0.5 * (fy_lo + fy_hi);
+        fy_lo = cy - min_half;
+        fy_hi = cy + min_half;
+    }
+
+    [
+        [fx_lo, fy_lo, z_lo],
+        [fx_hi, fy_lo, z_lo],
+        [fx_lo, fy_hi, z_lo],
+        [fx_hi, fy_hi, z_lo],
+        [fx_lo, fy_lo, z_hi],
+        [fx_hi, fy_lo, z_hi],
+        [fx_lo, fy_hi, z_hi],
+        [fx_hi, fy_hi, z_hi],
+    ]
+}
+
+fn draw_turnaround_centerline(
+    fb: &mut Framebuffer,
+    proj: &Projection,
+    vp: Viewport,
+    bounds: ([f32; 3], [f32; 3]),
+    occupied: &[[i32; 4]],
+) {
+    let (lo, hi) = bounds;
+    let y_mid = 0.5 * (lo[1] + hi[1]);
+    let top = proj.project([0.0, y_mid, hi[2]]);
+    let bot = proj.project([0.0, y_mid, lo[2]]);
+    let cx = (0.5 * (top[0] + bot[0])).round() as i32;
+    let vx0 = vp.x0 as i32;
+    let vx1 = (vp.x0 + vp.w) as i32;
+    let vy0 = vp.y0 as i32;
+    let vy1 = (vp.y0 + vp.h) as i32;
+    if cx < vx0 + 4 || cx > vx1 - 4 {
+        return;
+    }
+    let y_start = (top[1].min(bot[1]).floor() as i32 - 6).max(vy0 + 3);
+    let y_end = (top[1].max(bot[1]).ceil() as i32 + 6).min(vy1 - 3);
+    for y in y_start..=y_end {
+        if (y - y_start) % 8 < 4 && !point_in_any_rect(cx, y, occupied) {
+            fb.blend_pixel(cx, y, [112, 196, 240], 110);
+        }
+    }
+}
+
+fn draw_turnaround_height_ruler(
+    fb: &mut Framebuffer,
+    proj: &Projection,
+    vp: Viewport,
+    bounds: ([f32; 3], [f32; 3]),
+    show_fraction_labels: bool,
+    occupied: &[[i32; 4]],
+) {
+    let (lo, hi) = bounds;
+    let height = hi[2] - lo[2];
+    if !height.is_finite() || height <= 1e-6 || vp.w < 64 || vp.h < 64 {
+        return;
+    }
+    let x_mid = 0.5 * (lo[0] + hi[0]);
+    let y_mid = 0.5 * (lo[1] + hi[1]);
+    let mut tick_ys = [0.0f32; 9];
+    for (k, slot) in tick_ys.iter_mut().enumerate() {
+        let z = lo[2] + height * (k as f32 / 8.0);
+        *slot = proj.project([x_mid, y_mid, z])[1];
+    }
+
+    let vx0 = vp.x0 as i32;
+    let vx1 = (vp.x0 + vp.w) as i32;
+    let vy0 = vp.y0 as i32;
+    let vy1 = (vp.y0 + vp.h) as i32;
+    let rx = vx0 + 5;
+    let spine_top = (tick_ys[8].min(tick_ys[0]).round() as i32).clamp(vy0 + 3, vy1 - 3);
+    let spine_bot = (tick_ys[0].max(tick_ys[8]).round() as i32).clamp(vy0 + 3, vy1 - 3);
+    for y in spine_top..=spine_bot {
+        if !point_in_any_rect(rx, y, occupied) {
+            fb.blend_pixel(rx, y, [132, 168, 204], 150);
+        }
+    }
+
+    let step_px = (tick_ys[0] - tick_ys[8]).abs() / 8.0;
+    let mut last_label_y: Option<i32> = None;
+
+    for (k, &ty_f) in tick_ys.iter().enumerate() {
+        let ty = ty_f.round() as i32;
+        if ty < vy0 + 3 || ty > vy1 - 3 {
+            continue;
+        }
+        let is_ground = k == 0;
+        let is_major = k == 0 || k == 4 || k == 8;
+        let tick_len = if is_major { 6 } else { 4 };
+        let tick_rgb = if is_ground {
+            [242, 206, 118]
+        } else if is_major {
+            [194, 224, 250]
+        } else {
+            [142, 178, 212]
+        };
+
+        let (guide_rgb, guide_alpha) = if is_ground {
+            ([228, 188, 96], 88u8)
+        } else if is_major {
+            ([132, 182, 224], 46u8)
+        } else {
+            ([126, 162, 198], 24u8)
+        };
+        for x in (rx + tick_len + 1)..(vx1 - 4) {
+            if (is_ground || (x - rx) % 4 < 2) && !point_in_any_rect(x, ty, occupied) {
+                fb.blend_pixel(x, ty, guide_rgb, guide_alpha);
+            }
+        }
+
+        for dx in 0..=tick_len {
+            let px = rx + dx;
+            if !point_in_any_rect(px, ty, occupied) {
+                fb.blend_pixel(px, ty, tick_rgb, 210);
+            }
+        }
+
+        let should_label = if show_fraction_labels {
+            if vp.w >= 150 && step_px >= 10.5 {
+                true
+            } else if vp.w >= 110 && step_px >= 7.5 {
+                k.is_multiple_of(2)
+            } else {
+                is_major
+            }
+        } else if vp.w >= 150 && step_px >= 12.0 {
+            k.is_multiple_of(2)
+        } else {
+            is_major
+        };
+
+        if should_label && vp.w >= 96 {
+            let label = if show_fraction_labels && vp.w >= 128 {
+                format!("{k}/8")
+            } else {
+                format!("{k}")
+            };
+            let (lw, lh) = measure_text(&label, 1);
+            let lx = rx + tick_len + 3;
+            let ly = (ty - lh / 2).clamp(vy0 + 3, vy1 - lh - 3);
+            let label_rect = [lx - 1, ly - 1, lw + 2, lh + 2];
+            let overlaps_occ = occupied.iter().any(|&occ| rects_overlap(label_rect, occ));
+            let overlaps_prev = last_label_y.is_some_and(|prev| (ly - prev).abs() < lh + 2);
+            if !overlaps_occ && !overlaps_prev && lx + lw < vx1 - 4 {
+                fb.fill_rect_alpha(lx - 1, ly - 1, lw + 2, lh + 2, [14, 18, 26], 165);
+                fb.draw_text(lx, ly, &label, tick_rgb, 1);
+                last_label_y = Some(ly);
+            }
+        }
+    }
+}
+
+pub(crate) fn render_character_turnaround_png(
+    mesh: &PolyMesh,
+    opts: &RenderOptions<'_>,
+) -> Result<RenderOutput> {
+    if !(MIN_SIZE..=MAX_SIZE).contains(&opts.size) {
+        return Err(format!("render_preview size must be in {MIN_SIZE}..={MAX_SIZE}").into());
+    }
+    let clip_plane = match opts.section_plane {
+        Some((origin, normal)) => Some(ClipPlane::new(origin, normal)?),
+        None => None,
+    };
+
+    let (triangulation, corner_normals) =
+        mesh_model::shading::triangulate_with_corner_normals(mesh)?;
+    let decoded_textures = if opts.shading == ShadingMode::Material {
+        decode_referenced_textures(opts.pbr_materials, opts.embedded_textures)
+    } else {
+        BTreeMap::new()
+    };
+    let pbr_table = if opts.shading == ShadingMode::Material {
+        PreparedPbrTable::build(opts.pbr_materials, &decoded_textures)
+    } else {
+        PreparedPbrTable::empty()
+    };
+    let bounds = mesh_bounds(mesh);
+    let dim_header = format_bounds_header(bounds);
+
+    let width = opts.size as usize;
+    let height = opts.size as usize;
+    let has_geometry =
+        !triangulation.mesh.positions.is_empty() && !triangulation.mesh.triangles.is_empty();
+    let mut fb = if has_geometry {
+        Framebuffer::new_unfilled_canvas(width, height)
+    } else {
+        Framebuffer::new(width, height)
+    };
+    let has_labels = opts.labels && !opts.role_labels.is_empty();
+    let margin_scale = if opts.annotate || has_labels {
+        1.28
+    } else {
+        1.15
+    };
+
+    let half_w = width / 2;
+    let half_h = height / 2;
+    let head_corners = bounds.map(|b| head_closeup_fit_corners(&triangulation.mesh.positions, b));
+
+    #[derive(Clone, Copy)]
+    struct TurnaroundPanel {
+        badge: &'static str,
+        basis: Basis,
+        vp: Viewport,
+        is_head_closeup: bool,
+        show_dims: bool,
+        show_centerline: bool,
+        ruler_mode: Option<bool>,
+        show_triad: bool,
+        show_labels: bool,
+    }
+
+    let panels = [
+        TurnaroundPanel {
+            badge: "FRONT",
+            basis: view_basis(CameraView::Front),
+            vp: Viewport {
+                x0: 0,
+                y0: 0,
+                w: half_w,
+                h: half_h,
+            },
+            is_head_closeup: false,
+            show_dims: true,
+            show_centerline: true,
+            ruler_mode: Some(true),
+            show_triad: false,
+            show_labels: has_labels,
+        },
+        TurnaroundPanel {
+            badge: "SIDE",
+            basis: view_basis(CameraView::Right),
+            vp: Viewport {
+                x0: half_w,
+                y0: 0,
+                w: width - half_w,
+                h: half_h,
+            },
+            is_head_closeup: false,
+            show_dims: false,
+            show_centerline: false,
+            ruler_mode: Some(false),
+            show_triad: false,
+            show_labels: false,
+        },
+        TurnaroundPanel {
+            badge: "BACK",
+            basis: view_basis(CameraView::Back),
+            vp: Viewport {
+                x0: 0,
+                y0: half_h,
+                w: half_w,
+                h: height - half_h,
+            },
+            is_head_closeup: false,
+            show_dims: false,
+            show_centerline: true,
+            ruler_mode: None,
+            show_triad: true,
+            show_labels: false,
+        },
+        TurnaroundPanel {
+            badge: "3/4 HEAD",
+            basis: head_three_quarter_basis(),
+            vp: Viewport {
+                x0: half_w,
+                y0: half_h,
+                w: width - half_w,
+                h: height - half_h,
+            },
+            is_head_closeup: true,
+            show_dims: false,
+            show_centerline: false,
+            ruler_mode: None,
+            show_triad: true,
+            show_labels: false,
+        },
+    ];
+
+    let tri_ref = &triangulation;
+    let norm_ref = &corner_normals;
+    let pbr_ref = &pbr_table;
+    let clip_ref = clip_plane.as_ref();
+    let head_corners_ref = head_corners.as_ref();
+
+    let render_panel = |panel: TurnaroundPanel| {
+        let fit_positions: &[[f32; 3]] = if panel.is_head_closeup {
+            match head_corners_ref {
+                Some(corners) => corners.as_slice(),
+                None => tri_ref.mesh.positions.as_slice(),
+            }
+        } else {
+            tri_ref.mesh.positions.as_slice()
+        };
+        let panel_margin = if panel.is_head_closeup {
+            if opts.annotate { 1.22 } else { 1.12 }
+        } else {
+            margin_scale
+        };
+        let gutter = label_gutter_px(panel.vp, panel.show_labels);
+        rasterize_tile_buffer_custom(
+            height,
+            mesh,
+            tri_ref,
+            norm_ref,
+            panel.basis,
+            fit_positions,
+            panel.vp,
+            opts.wireframe,
+            opts.shading,
+            opts.materials,
+            pbr_ref,
+            panel_margin,
+            opts.aa,
+            opts.ao,
+            opts.perspective,
+            clip_ref,
+            gutter,
+        )
+    };
+
+    let rendered_panels: [Option<(Framebuffer, Projection, usize)>; 4] = std::thread::scope(|s| {
+        let h1 = s.spawn(|| render_panel(panels[1]));
+        let h2 = s.spawn(|| render_panel(panels[2]));
+        let h3 = s.spawn(|| render_panel(panels[3]));
+        let p0 = render_panel(panels[0]);
+        [
+            p0,
+            h1.join()
+                .expect("character_turnaround render thread panicked"),
+            h2.join()
+                .expect("character_turnaround render thread panicked"),
+            h3.join()
+                .expect("character_turnaround render thread panicked"),
+        ]
+    });
+
+    for (panel, rendered) in panels.into_iter().zip(rendered_panels) {
+        let proj = rendered.map(|(tile_fb, proj_1x, ss)| {
+            fb.blit_tile(&tile_fb, panel.vp, ss);
+            proj_1x
+        });
+        let mut occupied = Vec::new();
+        if opts.annotate {
+            let (bw, bh) = fb.draw_badge(
+                panel.vp.x0 as i32 + 6,
+                panel.vp.y0 as i32 + 6,
+                panel.badge,
+                [245, 248, 252],
+                [15, 20, 28],
+                215,
+                Some([96, 118, 148]),
+                1,
+            );
+            occupied.push([
+                panel.vp.x0 as i32 + 4,
+                panel.vp.y0 as i32 + 4,
+                bw + 4,
+                bh + 4,
+            ]);
+            if panel.show_dims
+                && let Some(header) = &dim_header
+            {
+                let (tw, _) = measure_text(header, 1);
+                let dw = tw + 8;
+                let dx = (panel.vp.x0 + panel.vp.w) as i32 - dw - 6;
+                if dx > panel.vp.x0 as i32 + bw + 10 {
+                    let (dbw, dbh) = fb.draw_badge(
+                        dx,
+                        panel.vp.y0 as i32 + 6,
+                        header,
+                        [190, 224, 255],
+                        [15, 20, 28],
+                        210,
+                        Some([78, 118, 160]),
+                        1,
+                    );
+                    occupied.push([dx - 2, panel.vp.y0 as i32 + 4, dbw + 4, dbh + 4]);
+                }
+            }
+            if panel.show_triad {
+                occupied.push(draw_axis_triad(&mut fb, panel.basis, panel.vp));
+            }
+            if let (Some(p), Some(b)) = (proj.as_ref(), bounds) {
+                if panel.show_centerline {
+                    draw_turnaround_centerline(&mut fb, p, panel.vp, b, &occupied);
+                }
+                if let Some(show_fraction_labels) = panel.ruler_mode {
+                    draw_turnaround_height_ruler(
+                        &mut fb,
+                        p,
+                        panel.vp,
+                        b,
+                        show_fraction_labels,
+                        &occupied,
+                    );
+                }
+            }
+        }
+        if panel.show_labels
+            && let Some(ref p) = proj
+        {
+            let _ = draw_role_callouts(&mut fb, p, panel.vp, opts.role_labels, &mut occupied);
+        }
+    }
+
+    fb.draw_divider_vline(half_w);
+    fb.draw_divider_hline(half_h);
+    fb.draw_divider_hline(0);
+    if height > 1 {
+        fb.draw_divider_hline(height - 1);
+    }
+    fb.draw_divider_vline(0);
+    if width > 1 {
+        fb.draw_divider_vline(width - 1);
+    }
+
+    let png_bytes = encode_png(&fb)?;
+    Ok(RenderOutput {
+        png_bytes,
+        width: opts.size,
+        height: opts.size,
+        view: CameraView::CharacterTurnaround.as_str(),
+        triangle_count: triangulation.mesh.triangles.len(),
+        vertex_count: mesh.vertices.len(),
+        bounds,
+    })
+}
+
 pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<RenderOutput> {
+    if opts.view == CameraView::CharacterTurnaround {
+        return render_character_turnaround_png(mesh, opts);
+    }
     if !(MIN_SIZE..=MAX_SIZE).contains(&opts.size) {
         return Err(format!("render_preview size must be in {MIN_SIZE}..={MAX_SIZE}").into());
     }
@@ -4218,7 +4746,10 @@ pub(crate) fn render_variant_grid_png(
             total_tris += triangulation.mesh.triangles.len();
             total_verts += mesh.vertices.len();
 
-            let render_view = if tile.view == CameraView::QuadSheet {
+            let render_view = if matches!(
+                tile.view,
+                CameraView::QuadSheet | CameraView::CharacterTurnaround
+            ) {
                 CameraView::ThreeQuarter
             } else {
                 tile.view
@@ -5111,6 +5642,156 @@ mod tests {
         assert!(
             cutout_bg_inside_card > 100,
             "expected studio background pixels visible inside card silhouette, got {cutout_bg_inside_card}"
+        );
+    }
+
+    #[test]
+    fn character_turnaround_renders_valid_four_panel_png_with_head_closeup() {
+        assert_eq!(
+            CameraView::parse("character_turnaround").expect("parse character_turnaround"),
+            CameraView::CharacterTurnaround
+        );
+        assert_eq!(
+            CameraView::CharacterTurnaround.as_str(),
+            "character_turnaround"
+        );
+        assert_eq!(CameraView::CharacterTurnaround.badge_label(), "TURNAROUND");
+
+        // Build a tall humanoid-proportioned figure (torso + shoulders + distinct head block)
+        // with distinct materials: slot 0 = cool blue lower body, slot 1 = warm red head/upper cap.
+        let mut body = make_box([0.55, 0.32, 1.35]);
+        let top_faces = mesh_model::select_normal(&body, [0.0, 0.0, 1.0], 0.99).expect("top face");
+        let inset_plan = mesh_model::plan(
+            &body,
+            &Operation::Inset {
+                face: top_faces[0],
+                distance: 0.08,
+            },
+        )
+        .expect("head neck inset");
+        body = mesh_model::evaluate_reference(&inset_plan).expect("inset mesh");
+        let cap_face = inset_plan.output_roles["cap"][0];
+        let ext_plan = mesh_model::plan(
+            &body,
+            &Operation::Extrude {
+                faces: vec![cap_face],
+                offset: [0.0, 0.0, 0.45],
+            },
+        )
+        .expect("head extrude");
+        let mut mesh = mesh_model::evaluate_reference(&ext_plan).expect("character mesh");
+
+        // Shift so feet rest at Z = 0.0 and tag head faces (z >= 0.72 * total height) with material 1.
+        let (lo, hi) = mesh_bounds(&mesh).expect("character bounds");
+        for pos in mesh.vertices.values_mut() {
+            pos[2] -= lo[2];
+        }
+        let total_h = hi[2] - lo[2];
+        let head_z_thresh = total_h * 0.72;
+        for face in mesh.faces.values_mut() {
+            let avg_z = face
+                .vertices
+                .iter()
+                .filter_map(|v| mesh.vertices.get(v))
+                .map(|p| p[2])
+                .sum::<f32>()
+                / (face.vertices.len().max(1) as f32);
+            face.material = if avg_z >= head_z_thresh { 1 } else { 0 };
+        }
+
+        let mut materials = BTreeMap::new();
+        materials.insert(
+            0u32,
+            ViewMaterial {
+                base_color: Some(vec![0.14, 0.36, 0.88]),
+                metallic: Some(0.0),
+                roughness: Some(0.75),
+                base_color_texture: None,
+            },
+        );
+        materials.insert(
+            1u32,
+            ViewMaterial {
+                base_color: Some(vec![0.92, 0.22, 0.14]),
+                metallic: Some(0.0),
+                roughness: Some(0.65),
+                base_color_texture: None,
+            },
+        );
+
+        let opts = RenderOptions {
+            view: CameraView::CharacterTurnaround,
+            size: 256,
+            wireframe: false,
+            annotate: true,
+            shading: ShadingMode::Material,
+            materials: &materials,
+            aa: true,
+            ao: true,
+            ..Default::default()
+        };
+
+        let out1 = render_character_turnaround_png(&mesh, &opts).expect("turnaround render 1");
+        let out2 = render_png(&mesh, &opts).expect("turnaround render 2 via render_png");
+        assert_eq!(&out1.png_bytes[0..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(out1.view, "character_turnaround");
+        assert_eq!((out1.width, out1.height), (256, 256));
+        assert_eq!(
+            out1.png_bytes, out2.png_bytes,
+            "character_turnaround must be bit-exact deterministic across parallel runs"
+        );
+
+        let (w, h, rgba) = decode_rgba(&out1.png_bytes);
+        assert_eq!((w, h), (256, 256));
+        let half = 128usize;
+
+        // Verify central divider lines are drawn crisply.
+        let vdiv_idx = (64 * 256 + half) * 4;
+        assert_eq!(&rgba[vdiv_idx..vdiv_idx + 4], &[74, 84, 102, 255]);
+        let hdiv_idx = (half * 256 + 64) * 4;
+        assert_eq!(&rgba[hdiv_idx..hdiv_idx + 4], &[74, 84, 102, 255]);
+
+        // Count warm red (head material 1) and cool blue (body material 0) pixels per quadrant.
+        let count_quad = |x0: usize, y0: usize| -> (usize, usize) {
+            let mut red = 0usize;
+            let mut blue = 0usize;
+            for y in (y0 + 22)..(y0 + half - 4) {
+                for x in (x0 + 4)..(x0 + half - 4) {
+                    let idx = (y * 256 + x) * 4;
+                    let r = i32::from(rgba[idx]);
+                    let g = i32::from(rgba[idx + 1]);
+                    let b = i32::from(rgba[idx + 2]);
+                    if r >= 130 && r - b >= 45 && r - g >= 35 {
+                        red += 1;
+                    }
+                    if b >= 120 && b - r >= 45 {
+                        blue += 1;
+                    }
+                }
+            }
+            (red, blue)
+        };
+
+        let (front_red, front_blue) = count_quad(0, 0);
+        let (side_red, side_blue) = count_quad(half, 0);
+        let (back_red, back_blue) = count_quad(0, half);
+        let (head_red, _head_blue) = count_quad(half, half);
+
+        assert!(
+            front_red > 20 && front_blue > 100,
+            "FRONT panel must show both head and body: red={front_red}, blue={front_blue}"
+        );
+        assert!(
+            side_red > 20 && side_blue > 80,
+            "SIDE panel must show both head and body: red={side_red}, blue={side_blue}"
+        );
+        assert!(
+            back_red > 20 && back_blue > 100,
+            "BACK panel must show both head and body: red={back_red}, blue={back_blue}"
+        );
+        assert!(
+            head_red > front_red * 2,
+            "3/4 HEAD closeup must frame the upper ~38% much larger than full-body FRONT: head_red={head_red}, front_red={front_red}"
         );
     }
 }

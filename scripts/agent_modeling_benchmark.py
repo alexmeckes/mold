@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""29-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
+"""30-part end-to-end agent modeling benchmark suite over ``mesh-cli mcp --reference``.
 
 Exercises CAD, mechanical, organic, sculpting & high-to-low PBR baking, game-asset
 (PBR/auto-smooth/UV/baked-maps/LOD/collision/GLB), zero-parse streaming indexed MOLDPAK1 binary
-asset/assembly/scene packs & PBR/decal/alpha-cutout/COLOR_0/assembly/scene software
-``render_preview``, auto-published primitive cardinal roles (``$top``/``$side``), procedural PBR
-material texture synthesis (albedo/metallic-roughness/normal/AO + 3D-projected decals embedded in
-GLB), world-building (architecture/modular 1-draw-call level kits/catenary cables/foliage/
-alpha-cutout foliage cards/terrain, seam-matched N x M streaming tiled terrain & spline path
-carving with COLOR_0 vertex colors), parallel variant trade-study, multi-part assembly & clearance
-auditing with flush ``gap=0.0`` single-draw-call texture atlas baking, binary/ASCII STL & 3MF
-export, OBJ/STL/3MF/GLB mesh import & watertight repair (including crossed-card foliage GLB
+asset/assembly/scene packs & PBR/decal/alpha-cutout/COLOR_0/assembly/scene/character_turnaround
+software ``render_preview``, auto-published primitive cardinal roles (``$top``/``$side``),
+procedural PBR material texture synthesis (albedo/metallic-roughness/normal/AO + 3D-projected
+decals embedded in GLB), world-building (architecture/modular 1-draw-call level kits/catenary
+cables/foliage/alpha-cutout foliage cards/terrain, seam-matched N x M streaming tiled terrain &
+spline path carving with COLOR_0 vertex colors), parallel variant trade-study, multi-part assembly
+& clearance auditing with flush ``gap=0.0`` single-draw-call texture atlas baking, binary/ASCII STL
+& 3MF export, OBJ/STL/3MF/GLB mesh import & watertight repair (including crossed-card foliage GLB
 roundtrip), isotropic surface remeshing, rotated-primitive exact Booleans, lossless GLB
-skin/morph/animation/texture roundtrip, automatic rigging/skinning/animation/ragdoll capsule
+skin/morph/animation/texture roundtrip, automatic rigging/skinning/facial morphs/body-to-garment
+weight transfer/rigid armor attach/L-R weight & morph mirroring/procedural hair cards & clumps/
+symmetry mirror-weld/character readiness auditing/procedural animation clips/ragdoll capsule
 fitting/SLERP clip blending/root-motion extraction/2-bone IK & skinned GLB export, instanced
 multi-asset biome scene composition & Poisson-disk scatter with deduplicated GLB & MOLDPAK1 export,
 f64 precision bridge, high-density spatial query, and deduplicated binary checkpoint workflows
@@ -3329,6 +3331,160 @@ def bench_phase29_tiled_terrain_modular_kit_ragdoll_ik(
     }
 
 
+def bench_phase30_character_mirror_weld_hair_transfer_audit_turnaround(
+    sess: BenchSession,
+) -> tuple[str, dict[str, Any]]:
+    """Workflow #30: symmetry mirror_weld, biped rig + facial morphs + mirror_morph/weights, character_audit, 4-panel character_turnaround, surface-snapped alpha_cards hair, body->garment weight transfer & rigid helmet attach."""
+    # 1. Half-body box on x in [0, 0.4] -> mirror_weld(axis='x') -> symmetric watertight body.
+    sess.call("build_primitive", {"kind": "box", "size": [0.4, 0.36, 1.8]})
+    sess.call("transform_or_pattern", {"mode": "translate", "offset": [0.2, 0.0, 0.9]})
+    mirror = sess.call("transform_or_pattern", {"mode": "mirror_weld", "axis": "x"})["data"]
+    assert mirror.get("status") == "ok", f"mirror_weld failed: {mirror}"
+    assert mirror.get("closed_manifold") is True, f"expected closed_manifold=True: {mirror}"
+    welded = int(mirror.get("welded_center_vertices", 0))
+    assert welded >= 4, f"expected >= 4 welded center vertices: {mirror}"
+
+    # 2. Subdivide + ground on Z=0 -> biped auto_rig + clips + facial morphs + L/R mirroring.
+    sess.call("subdivide_or_smooth", {"levels": 2})
+    full = sess.call("inspect_scene", {"view": "full"})["data"]
+    min_z = float((full.get("mesh") or {}).get("bounds", {}).get("min", [0.0, 0.0, 0.0])[2])
+    if abs(min_z) > 1e-6:
+        sess.call("transform_or_pattern", {"mode": "translate", "offset": [0.0, 0.0, -min_z]})
+
+    sess.call("rig_and_skin", {"action": "auto_rig", "preset": "biped"})
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_procedural_clip",
+            "anim_preset": "idle_breathe",
+            "duration": 2.0,
+            "amplitude": 0.8,
+        },
+    )
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.65,
+        },
+    )
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_morph_target",
+            "morph_name": "smile",
+            "morph_preset": "smile",
+            "strength": 0.75,
+        },
+    )
+    sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_morph_target",
+            "morph_name": "blink_l",
+            "morph_preset": "blink_l",
+            "strength": 0.8,
+        },
+    )
+    mir_morph = sess.call(
+        "rig_and_skin",
+        {
+            "action": "mirror_morph",
+            "source_morph_name": "blink_l",
+            "morph_name": "blink_r",
+        },
+    )["data"]
+    assert int(mir_morph.get("total_morph_targets", 0)) == 3, f"mirror_morph failed: {mir_morph}"
+    assert int(mir_morph.get("vertex_deltas", 0)) > 0, f"expected blink_r deltas: {mir_morph}"
+
+    mir_w = sess.call("rig_and_skin", {"action": "mirror_weights"})["data"]
+    assert int(mir_w.get("paired_bones", 0)) == 8, f"mirror_weights failed: {mir_w}"
+
+    # 3. Quantitative character_audit + 4-panel character_turnaround PNG + export rigged body GLB.
+    audit = sess.call("check_quality", {"mode": "character_audit"})["data"]
+    assert audit.get("is_grounded") is True, f"character_audit not grounded: {audit}"
+    assert audit.get("watertight") is True, f"character_audit not watertight: {audit}"
+    assert audit.get("animation_ready") is True, f"character_audit not animation_ready: {audit}"
+
+    turnaround_path = sess.work_dir / "phase30_character_turnaround.png"
+    sess.call(
+        "render_preview",
+        {
+            "view": "character_turnaround",
+            "shading": "material",
+            "size": 256,
+            "path": str(turnaround_path),
+        },
+    )
+    turnaround_png = turnaround_path.read_bytes()
+    assert len(turnaround_png) > 64 and turnaround_png.startswith(PNG_MAGIC), (
+        "invalid character_turnaround PNG"
+    )
+
+    body_glb = sess.work_dir / "phase30_body.glb"
+    sess.call("rig_and_skin", {"action": "export_skinned_glb", "path": str(body_glb)})
+    assert body_glb.exists(), "expected exported body GLB"
+
+    # 4. Surface-snapped alpha_cards hair.
+    hair = sess.call(
+        "rig_and_skin",
+        {
+            "action": "add_hair",
+            "hair_style": "swept_back",
+            "geometry_mode": "alpha_cards",
+            "snap_to_active": True,
+            "replace": True,
+            "texture_resolution": 64,
+        },
+    )["data"]
+    assert hair.get("is_alpha_masked") is True, f"expected alpha_masked hair: {hair}"
+    assert hair.get("snapped_to_surface") is True, f"expected surface-snapped hair: {hair}"
+    assert int(hair.get("embedded_textures", 0)) >= 1, f"expected >= 1 hair PNG: {hair}"
+
+    # 5. Transfer body skin weights onto a fitted garment shell.
+    sess.call("undo_redo", {"action": "reset"})
+    sess.call("build_primitive", {"kind": "box", "size": [0.90, 0.48, 1.88]})
+    sess.call("transform_or_pattern", {"mode": "translate", "offset": [0.0, 0.0, 0.90]})
+    sess.call("subdivide_or_smooth", {"levels": 1})
+    xfer = sess.call(
+        "rig_and_skin",
+        {"action": "transfer_weights", "source_glb_path": str(body_glb)},
+    )["data"]
+    xfer_verts = int(xfer.get("transferred_vertices", 0))
+    assert xfer_verts > 0, f"transfer_weights failed: {xfer}"
+    assert int(xfer.get("bones", 0)) == 13, f"expected 13 transferred bones: {xfer}"
+
+    # 6. Rigid helmet bone attach.
+    sess.call("undo_redo", {"action": "reset"})
+    sess.call("build_primitive", {"kind": "box", "size": [0.32, 0.32, 0.28]})
+    rigid = sess.call(
+        "rig_and_skin",
+        {"action": "attach_rigid", "bone_name": "head", "preset": "biped"},
+    )["data"]
+    bound_verts = int(rigid.get("bound_vertices", 0))
+    assert bound_verts > 0 and rigid.get("bone_name") == "head", f"attach_rigid failed: {rigid}"
+
+    if sess.preview_dir is not None:
+        sess.preview_dir.mkdir(parents=True, exist_ok=True)
+        (sess.preview_dir / "30_character_turnaround.png").write_bytes(turnaround_png)
+
+    metrics = (
+        f"mirror_weld={welded}v morphs=3 sym_bones=8 hair={hair['triangle_count']}tri/1png "
+        f"xfer={xfer_verts}v rigid_head={bound_verts}v audit=ready"
+    )
+    return metrics, {
+        "welded_center_vertices": welded,
+        "mirrored_bones": int(mir_w["paired_bones"]),
+        "hair_triangles": int(hair["triangle_count"]),
+        "hair_embedded_textures": int(hair["embedded_textures"]),
+        "transferred_vertices": xfer_verts,
+        "rigid_bound_vertices": bound_verts,
+        "turnaround_png_bytes": len(turnaround_png),
+    }
+
+
 BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]]] = [
     ("enclosure_recessed_boss", bench_enclosure_recessed_boss),
     ("drilled_flange_bracket", bench_drilled_flange_bracket),
@@ -3373,6 +3529,10 @@ BENCHMARKS: list[tuple[str, Callable[[BenchSession], tuple[str, dict[str, Any]]]
     (
         "phase29_tiled_terrain_modular_kit_ragdoll_ik",
         bench_phase29_tiled_terrain_modular_kit_ragdoll_ik,
+    ),
+    (
+        "phase30_character_mirror_weld_hair_transfer_audit_turnaround",
+        bench_phase30_character_mirror_weld_hair_transfer_audit_turnaround,
     ),
 ]
 
@@ -3466,7 +3626,7 @@ def render_markdown_scorecard(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run the 29-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
+        description="Run the 30-part end-to-end agent modeling benchmark suite over mesh-cli mcp --reference."
     )
     parser.add_argument(
         "--binary",

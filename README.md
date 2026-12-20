@@ -8,7 +8,7 @@
 
 | Benchmark | Latency | Notes |
 | --- | ---: | --- |
-| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 29-part suite adding auto-published `$top`/`$side` primitive cardinal roles, PBR/UV/LOD (with localized exact QEM simplification), world-building (including seam-matched `N × M` streaming `tiled_heightfield` terrains, grid-snapping 7-piece 1-draw-call `modular_kit` level kits, spline road/river/plateau terrain carving with `COLOR_0` vertex color splatting, catenary cables/chains, and alpha-cutout RGBA PNG foliage cards), streaming indexed `MOLDPAK1` binary asset/assembly/scene packs (`export_moldpack`, `assemble_parts`/`build_scene` `export_moldpack_path`) & PBR/decal/alpha-cutout/`COLOR_0`/assembly/scene software `render_preview` (`source="active"|"assembly"|"scene"`, `shading="material"` / `"vcolor"`), sculpting, assemblies (with flush `gap=0.0` single-draw-call texture atlas baking), rotated-primitive exact Booleans, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips, embedded PNG textures & crossed-card double-sided `MASK` foliage roundtrip), watertight repair & sliver-safe isotropic surface remeshing (`remesh_mesh`), automatic rigging/skinning/morph targets/procedural animation clips/ragdoll capsule fitting/SLERP clip blending/root-motion extraction/2-bone IK with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` & `.moldpack` export, and procedural PBR texture synthesis with 3D-projected decals embedded in `.glb` export |
+| 15-part end-to-end agent modeling suite (74 MCP calls + PNG/GLB/OBJ/binary) | **0.42 s** | 15/15 PASS (`~150 ms` compute excluding 15 process launches); `scripts/agent_modeling_benchmark.py` now covers a 30-part suite adding auto-published `$top`/`$side` primitive cardinal roles, PBR/UV/LOD (with localized exact QEM simplification), world-building (including seam-matched `N × M` streaming `tiled_heightfield` terrains, grid-snapping 7-piece 1-draw-call `modular_kit` level kits, spline road/river/plateau terrain carving with `COLOR_0` vertex color splatting, catenary cables/chains, and alpha-cutout RGBA PNG foliage cards), streaming indexed `MOLDPAK1` binary asset/assembly/scene packs (`export_moldpack`, `assemble_parts`/`build_scene` `export_moldpack_path`) & PBR/decal/alpha-cutout/`COLOR_0`/assembly/scene/4-panel `character_turnaround` software `render_preview` (`source="active"|"assembly"|"scene"`, `shading="material"` / `"vcolor"`), sculpting, assemblies (with flush `gap=0.0` single-draw-call texture atlas baking), rotated-primitive exact Booleans, full lossless OBJ/STL/3MF/GLB import (including `.glb` skins, morph targets, animation clips, embedded PNG textures & crossed-card double-sided `MASK` foliage roundtrip), watertight repair & sliver-safe isotropic surface remeshing (`remesh_mesh`), Phase 30 character modeling toolkit (symmetry `mirror_weld`, body→garment weight transfer, rigid bone attach, L/R weight & morph mirroring, 7 facial morph presets, 9-style surface-snapped alpha-card & stylized-clump hair/beard/eyebrows/fur generator, quantitative `character_audit`, and 4-panel `character_turnaround` critique sheets), automatic rigging/skinning/morph targets/procedural animation clips/ragdoll capsule fitting/SLERP clip blending/root-motion extraction/2-bone IK with skinned `.glb` export, instanced multi-asset scene/scatter with deduplicated `.glb` & `.moldpack` export, and procedural PBR texture synthesis with 3D-projected decals embedded in `.glb` export |
 | Exact solid Booleans (`box − 24-seg cyl ∪ box`) | **17.25 ms** | Exact rational/i128 BSP + `0` self-intersections |
 | 4-hole drilled flange (`boolean_op` + `bevel_edges` all) | **26.2 ms** | Single-pass batched difference (`9.05 ms`) + chamfer (`17.15 ms`) |
 | 4-view `quad_sheet` PNG (256px, 2× SSAA + 8-dir SSAO + callouts) | **4.48 ms** | Pure-Rust multi-threaded software rasterizer (`13.21 ms` at 512px) |
@@ -88,7 +88,7 @@ MCP server exposing **50 curated tools** — including **33 flat modeling, isotr
 (`select_geometry`, `extrude_faces`, `inset_faces` with optional chained `depth` pocket/boss,
 `bevel_edges` supporting holed/drilled solids, single-pass batched and rotated-primitive hardened `boolean_op(tools=[...])`,
 `sketch_extrude` with holes, `revolve_profile`, `loft_sections`, `sweep_profile`, `shell_solid`,
-`plane_cut`, `transform_or_pattern`, `subdivide_or_smooth`, `deform_mesh`, `set_auto_smooth`,
+`plane_cut`, `transform_or_pattern` (including symmetry `mode="mirror_weld"` with automatic center-seam welding and interior cap removal), `subdivide_or_smooth`, `deform_mesh`, `set_auto_smooth`,
 `assign_material`, `synthesize_material` with multi-core `std::thread::scope` parallel synthesis across 6 zero-dep procedural PBR presets (`painted_metal`,
 `brushed_metal`, `weathered_stone`, `wood_grain`, `concrete`, `scifi_panel`), optional directional `top_coat` layering (`snow`, `moss`, `dust`, `rust_streaks`), and 3D-projected PBR `decals` (`bolt_ring`, `vent_grille`, `warning_stripe`, `crack_impact`, `scorch_mark`, `carved_rune`, `panel_seam`) outputting embedded
 albedo, glTF metallic-roughness, tangent-space normal, and AO PNGs, `unwrap_and_pack_uvs`,
@@ -109,20 +109,24 @@ support, `remesh_mesh` for deterministic sliver-safe Botsch-Kobbelt isotropic su
 collapse, valence-6 flip, tangential smoothing & surface re-projection with sharp feature-crease
 preservation and undo/redo),
 and `rig_and_skin` for automatic Laplacian bone weighting with `biped`/`spine_chain`/`hinge`
-presets or custom skeletons, weight smoothing, pose/morph deformation validation, authored STEP and
-procedural looping animation clips (`AnimationPreset`: `idle_breathe`, `walk_cycle`, `wind_sway`,
-`hinge_swing`, `attack_swing`), procedural or sparse morph targets / blend shapes (`MorphPreset`,
-`action="add_morph_target"`), per-bone ragdoll/hitbox capsule fitting (`action="fit_ragdoll"`),
+presets or custom skeletons, weight smoothing, body→garment weight transfer (`action="transfer_weights"`),
+rigid armor/helmet bone attachment (`action="attach_rigid"`), L/R skin-weight & morph mirroring
+(`action="mirror_weights"`, `action="mirror_morph"`), 9-style surface-snapped alpha-cutout card &
+watertight stylized-clump hair/beard/eyebrows/fur generation (`action="add_hair"`), pose/morph deformation
+validation, authored STEP and procedural looping animation clips (`AnimationPreset`: `idle_breathe`,
+`walk_cycle`, `wind_sway`, `hinge_swing`, `attack_swing`), procedural (including 7 facial presets:
+`blink_l`, `blink_r`, `smile`, `snarl`, `shock`, `mouth_open`, `cheek_puff`) or sparse morph targets / blend
+shapes (`MorphPreset`, `action="add_morph_target"`), per-bone ragdoll/hitbox capsule fitting (`action="fit_ragdoll"`),
 continuous SLERP clip blending (`action="blend_clips"`), root-motion extraction (`action="extract_root_motion"`),
 exact analytic 2-bone IK (`action="solve_two_bone_ik"`), and glTF 2.0 `skins` + `JOINTS_0`/`WEIGHTS_0` + `targets` + animated
 `weights` skinned `.glb` export), plus `discover_operations`,
-`describe_tool_contract`, `inspect_scene`, `measure_geometry`, `check_quality`, `build_primitive`
+`describe_tool_contract`, `inspect_scene`, `measure_geometry`, `check_quality` (including `mode="character_audit"` for Z=0 grounding, X=0 symmetry, watertightness, skin-weight coverage, and clip stress auditing), `build_primitive`
 (auto-publishing `$top`/`$bottom`/`$front`/`$back`/`$right`/`$left` on boxes and `$top`/`$bottom`/`$side` on cylinders/cones),
 `apply_operations`, `prepare_edit`, `commit_edit`, `discard_edit`, `undo_redo` (with instant `action="reset"` for multi-asset sessions without server restart),
 `define_or_edit_program`, `manage_asset_or_precise` (with `auto_bake` and `quantize_to_standard`),
 `render_preview` (`source="active"|"assembly"|"scene"`, CAD-grade 2× SSAA + SSAO cavity shading, perspective/orthographic cameras,
 coral cross-section `section_plane` cutaways, margin-routed semantic role callout pins, 2×2 quad
-sheets, `lod_level` inspection, and `clay`/`normals`/`material`/`vcolor` shading — including
+sheets, 4-panel `view="character_turnaround"` critique sheets with FRONT/SIDE/BACK/3/4 HEAD + 8-head ruler & X=0 centerline, `lod_level` inspection, and `clay`/`normals`/`material`/`vcolor` shading — including
 embedded PBR albedo/metallic-roughness/normal/AO PNG texture sampling, 3D-projected decals,
 alpha-cutout `AlphaMode::Mask` foliage cards, and `COLOR_0` vertex colors), `explore_variants`
 (one-call parallel variant grids with flat `steps` and commit-ready tokens), `export_mesh`
@@ -200,10 +204,14 @@ Rust game engines (such as **Kiln**) and CAD/3D-printing pipelines can embed Mol
 `dust`, `rust_streaks` — and 3D-projected PBR decals via `DecalKind`/`DecalSpec` for albedo + glTF metallic-roughness +
 tangent normal + AO PNGs), procedural `COLOR_0` vertex color baking (`Model::bake_vertex_colors`),
 spline terrain path carving (`Model::carve_terrain_path`), seam-matched `N × M` streaming tiled terrain (`build_tiled_terrain`), grid-snapping 7-piece 1-draw-call modular level kits (`build_modular_kit`), gravity-sagging catenary cables/chains (`Model::catenary_cable`),
-and alpha-cutout RGBA PNG foliage cards (`Model::foliage_cards`), auto-rigged/skinned animated
-characters with morph targets, procedural looping clips, ragdoll capsule fitting, continuous pose/clip blending, root-motion extraction, and analytic 2-bone IK (`Model::auto_rig`,
-`Model::add_procedural_clip` with `AnimationPreset`, `Model::blend_clips`, `Model::extract_root_motion`, `Model::fit_ragdoll`, `solve_two_bone_ik`, `Model::add_procedural_morph_target` with
-`MorphPreset`, `Model::add_morph_target_from_mesh` / `morph_target_from_meshes`,
+and alpha-cutout RGBA PNG foliage cards (`Model::foliage_cards`), character authoring & rigging
+(`Model::mirror_weld`, `Model::character_hair` across 9 hair/beard/eyebrow/fur styles in `AlphaCards` or
+watertight `StylizedClumps`, `Model::auto_rig`, `Model::transfer_skin_weights_from`,
+`Model::attach_rigid_to_bone`, `Model::mirror_skin_weights`, `Model::mirror_morph_target`,
+`Model::audit_character`, `Model::add_procedural_clip` with `AnimationPreset`, `Model::blend_clips`,
+`Model::extract_root_motion`, `Model::fit_ragdoll`, `solve_two_bone_ik`,
+`Model::add_procedural_morph_target` with 7 facial `MorphPreset` expressions,
+`Model::add_morph_target_from_mesh` / `morph_target_from_meshes`,
 `Model::to_skinned_glb_bytes`, and `mold::SkinnedEngineAsset` + `mold::EngineMorphTarget`),
 instanced multi-asset worlds (`mold::Scene` with heightfield grounding, Bridson Poisson-disk
 slope/height/exclusion scatter, `mold::EngineScene`, and deduplicated instanced `.glb` export), and
@@ -270,13 +278,14 @@ fn build_crate_asset() -> mold::Result<EngineAsset> {
 }
 ```
 
-Run the end-to-end **Kiln / Primitive** zero-parse examples — the biome showcase (256×256 procedural PBR crate + convex hull, 4-bone rigged animated totem, and 38-instance 30×30 biome scene in **`180.4 ms`** release), the GLB asset pack demo (rigged+morphed+2-clip `guardian.glb`, decaled+snow+LOD+`UCX_` `rune_monolith.glb`, single-draw-call 3-part `relic_pedestal_atlas.glb`, and `manifest.json`), the zero-parse `MOLDPAK1` runtime loader demo (5 biome assets + instanced `EngineScene` packed into one `.moldpack` binary with timed header inspection and checksum-verified buffer decode), or the Phase 29 streaming world & character physics demo (2×2 river-carved tiled terrain + 7-piece 1-draw-call modular ruin kit + 13-capsule ragdoll + SLERP clip blending + analytic 2-bone foot-grounding IK, backed by Deep Perf Pass #3 bit-exact optimizations):
+Run the end-to-end **Kiln / Primitive** zero-parse examples — the biome showcase (256×256 procedural PBR crate + convex hull, 4-bone rigged animated totem, and 38-instance 30×30 biome scene in **`180.4 ms`** release), the GLB asset pack demo (rigged+morphed+2-clip `guardian.glb`, decaled+snow+LOD+`UCX_` `rune_monolith.glb`, single-draw-call 3-part `relic_pedestal_atlas.glb`, and `manifest.json`), the zero-parse `MOLDPAK1` runtime loader demo (5 biome assets + instanced `EngineScene` packed into one `.moldpack` binary with timed header inspection and checksum-verified buffer decode), the Phase 29 streaming world & character physics demo (2×2 river-carved tiled terrain + 7-piece 1-draw-call modular ruin kit + 13-capsule ragdoll + SLERP clip blending + analytic 2-bone foot-grounding IK, backed by Deep Perf Pass #3 bit-exact optimizations), or the Phase 30 character authoring demo (half-torso `mirror_weld`, biped rig + facial morphs + L/R mirroring, tunic weight transfer, rigid helmet attachment, surface-snapped alpha-card hair & stylized beard clumps, and quantitative `audit_character`):
 
 ```sh
 cargo run --locked --release -p mold --example primitive_biome -- artifacts/local/primitive_biome
 cargo run --locked --release -p mold --example primitive_pack -- artifacts/local/primitive_pack
 cargo run --locked --release -p mold --example kiln_loader -- artifacts/local/primitive_biome.moldpack
 cargo run --locked --release -p mold --example kiln_world_demo -- artifacts/local/kiln_world_demo
+cargo run --locked --release -p mold --example kiln_character_demo -- artifacts/local/kiln_character_demo
 ```
 
 ## Model from Python
@@ -440,7 +449,7 @@ checks bounded native BMesh behavior, without claiming Blender parity.
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material` with `DecalKind`/`DecalSpec` projected decals, `Model::bake_vertex_colors`, `Model::carve_terrain_path`, `build_tiled_terrain`, `build_modular_kit`, `Model::catenary_cable`, `Model::foliage_cards`, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture & crossed-card roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`add_procedural_clip`/`blend_clips`/`extract_root_motion`/`fit_ragdoll`/`solve_two_bone_ik`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly` with flush `gap=0.0` `bake_atlas`/`write_atlas_glb`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh` with `COLOR_0`, `ColliderMesh`, `MoldPackBuilder`/`MoldPack`/`MoldPackIndex`/`read_moldpack`/`inspect_moldpack`/`inspect_moldpack_index`/`load_moldpack_asset`/`load_moldpack_scene` streaming `MOLDPAK1` binary packs, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
+| `crates/mold` | Embeddable Rust library API (`Model`, `Model::synthesize_material` with `DecalKind`/`DecalSpec` projected decals, `Model::bake_vertex_colors`, `Model::carve_terrain_path`, `build_tiled_terrain`, `build_modular_kit`, `Model::catenary_cable`, `Model::foliage_cards`, `Model::mirror_weld`, `Model::character_hair`, `Model::import_bytes`/`from_obj_*`/`from_stl_*`/`from_3mf_*`/`from_glb_*` with full `.glb` skin/morph/clip/texture & crossed-card roundtrip, `Model::repair`, `Model::remesh`/`remesh_with_report`, `Model::auto_rig`/`transfer_skin_weights_from`/`attach_rigid_to_bone`/`mirror_skin_weights`/`mirror_morph_target`/`audit_character`/`add_procedural_clip`/`blend_clips`/`extract_root_motion`/`fit_ragdoll`/`solve_two_bone_ik`/`add_procedural_morph_target`/`add_morph_target_from_mesh`/`to_skinned_glb_bytes`, `Scene`, `EngineScene`, `Assembly` with flush `gap=0.0` `bake_atlas`/`write_atlas_glb`, `PbrMaterial`, `EngineAsset`, `SkinnedEngineAsset`, `EngineMorphTarget`, `EngineMesh` with `COLOR_0`, `ColliderMesh`, `MoldPackBuilder`/`MoldPack`/`MoldPackIndex`/`read_moldpack`/`inspect_moldpack`/`inspect_moldpack_index`/`load_moldpack_asset`/`load_moldpack_scene` streaming `MOLDPAK1` binary packs, `.glb`/skinned `.glb`/instanced scene `.glb`/`.stl`/`.3mf` export) |
 | [`mesh-model`](crates/mesh-model/README.md) | Logical polygons, geometry planning, queries, validation, OBJ and CPU recipe oracle |
 | [`mesh-document`](crates/mesh-document/README.md) | Selections, transactions, parameters, replay, history and persistence |
 | [`mesh-cli`](crates/mesh-cli/src/protocol.rs) | GPU-default JSONL interface, inspection, exports and demo |

@@ -86,6 +86,10 @@ pub struct OperationPlan {
     /// Ordinary affine plans retain the original multiply/add evaluation.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub literal_positions: bool,
+    /// Opt-in flag for open self-intersecting card meshes (alpha-cutout hair/foliage cards)
+    /// loaded via `GameOperation::LoadMesh { allow_self_intersections: true }`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_self_intersections: bool,
     pub positions: Vec<PositionRecipe>,
     pub faces: Vec<FaceRecipe>,
     pub output_roles: BTreeMap<String, Vec<FaceId>>,
@@ -108,7 +112,11 @@ pub(crate) fn copy_recipe(v: VertexId) -> PositionRecipe {
 
 /// Independent CPU recipe oracle, used for planning checks and tests only.
 pub fn evaluate_reference(plan: &OperationPlan) -> Result<PolyMesh, ModelError> {
-    validate(&plan.source)?;
+    if plan.allow_self_intersections {
+        crate::validate_topology(&plan.source)?;
+    } else {
+        validate(&plan.source)?;
+    }
     evaluate_with_validated_source(plan)
 }
 
@@ -371,6 +379,10 @@ pub(crate) fn evaluate_with_validated_source(plan: &OperationPlan) -> Result<Pol
             evaluate_face(r, &plan.topology.faces[&r.face])?;
         }
     }
-    validate(&m)?;
+    if plan.allow_self_intersections {
+        crate::validate_topology(&m)?;
+    } else {
+        validate(&m)?;
+    }
     Ok(m)
 }

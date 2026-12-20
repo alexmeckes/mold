@@ -7983,3 +7983,296 @@ fn mcp_phase29_tiled_terrain_modular_kit_ragdoll_and_blend_clips() {
     );
     let _ = std::fs::remove_dir_all(&out_dir);
 }
+
+#[test]
+fn mcp_phase30_mirror_weld_hair_transfer_facial_morphs_audit_and_turnaround() {
+    let png_magic = [0x89u8, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("phase30-character-toolkit");
+
+    // 1. Verify tools/list remains pinned at exactly 50 curated tools.
+    let tools_resp = client.request("tools/list", json!({}));
+    let tools = tools_resp["result"]["tools"]
+        .as_array()
+        .expect("tools/list array");
+    assert_eq!(tools.len(), 50, "expected exactly 50 MCP tools");
+
+    // 2. Build a half-box on x in [0, 0.4] -> mirror_weld(axis='x') -> symmetric watertight solid.
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [0.4, 0.36, 1.8]
+        }),
+    );
+    client.call_tool_json(
+        "transform_or_pattern",
+        json!({
+            "mode": "translate",
+            "offset": [0.2, 0.0, 0.9]
+        }),
+    );
+    let mirror_res = client.call_tool_json(
+        "transform_or_pattern",
+        json!({
+            "mode": "mirror_weld",
+            "axis": "x"
+        }),
+    );
+    assert_eq!(mirror_res["status"], json!("ok"), "{mirror_res}");
+    assert_eq!(mirror_res["mode"], json!("mirror_weld"), "{mirror_res}");
+    assert_eq!(mirror_res["closed_manifold"], json!(true), "{mirror_res}");
+    assert!(
+        mirror_res["welded_center_vertices"].as_u64().unwrap_or(0) >= 4,
+        "expected welded center seam vertices: {mirror_res}"
+    );
+
+    let full_after_mirror = client.call_tool_json("inspect_scene", json!({ "view": "full" }));
+    let min_x = full_after_mirror["mesh"]["bounds"]["min"][0]
+        .as_f64()
+        .expect("bounds min x");
+    let max_x = full_after_mirror["mesh"]["bounds"]["max"][0]
+        .as_f64()
+        .expect("bounds max x");
+    assert!(
+        (min_x - (-0.4)).abs() < 1e-4 && (max_x - 0.4).abs() < 1e-4,
+        "expected symmetric X bounds [-0.4, 0.4], got [{min_x}, {max_x}]"
+    );
+
+    // 3. Subdivide, ground on Z=0, auto_rig(biped), add idle_breathe + walk_cycle,
+    //    add facial morphs smile & blink_l, mirror_morph(blink_l -> blink_r), mirror_weights,
+    //    audit via check_quality(character_audit), render 4-panel character_turnaround,
+    //    and export rigged body .glb.
+    client.call_tool_json("subdivide_or_smooth", json!({ "levels": 2 }));
+    let full_subdiv = client.call_tool_json("inspect_scene", json!({ "view": "full" }));
+    let min_z = full_subdiv["mesh"]["bounds"]["min"][2]
+        .as_f64()
+        .expect("subdiv min z");
+    if min_z.abs() > 1e-6 {
+        client.call_tool_json(
+            "transform_or_pattern",
+            json!({
+                "mode": "translate",
+                "offset": [0.0, 0.0, -min_z]
+            }),
+        );
+    }
+
+    let rigged = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "auto_rig",
+            "preset": "biped"
+        }),
+    );
+    assert_eq!(rigged["status"], json!("ok"), "{rigged}");
+    assert_eq!(rigged["bone_count"], json!(13), "{rigged}");
+
+    client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "idle_breathe",
+            "duration": 2.0,
+            "amplitude": 0.8
+        }),
+    );
+    client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2,
+            "amplitude": 0.65
+        }),
+    );
+    let smile_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "smile",
+            "morph_preset": "smile",
+            "strength": 0.75
+        }),
+    );
+    assert_eq!(smile_res["status"], json!("ok"), "{smile_res}");
+    assert_eq!(smile_res["geometry_valid"], json!(true), "{smile_res}");
+
+    let blink_l_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "blink_l",
+            "morph_preset": "blink_l",
+            "strength": 0.8
+        }),
+    );
+    assert_eq!(blink_l_res["status"], json!("ok"), "{blink_l_res}");
+    assert_eq!(blink_l_res["geometry_valid"], json!(true), "{blink_l_res}");
+
+    let blink_r_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "mirror_morph",
+            "source_morph_name": "blink_l",
+            "morph_name": "blink_r"
+        }),
+    );
+    assert_eq!(blink_r_res["status"], json!("ok"), "{blink_r_res}");
+    assert_eq!(blink_r_res["morph_name"], json!("blink_r"), "{blink_r_res}");
+    assert!(
+        blink_r_res["vertex_deltas"].as_u64().unwrap_or(0) > 0,
+        "expected non-zero mirrored blink_r deltas: {blink_r_res}"
+    );
+    assert_eq!(
+        blink_r_res["total_morph_targets"],
+        json!(3),
+        "{blink_r_res}"
+    );
+
+    let mw_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "mirror_weights"
+        }),
+    );
+    assert_eq!(mw_res["status"], json!("ok"), "{mw_res}");
+    assert_eq!(mw_res["paired_bones"], json!(8), "{mw_res}");
+    assert!(
+        mw_res["mirrored_vertices"].as_u64().unwrap_or(0) > 0,
+        "{mw_res}"
+    );
+
+    let audit_res = client.call_tool_json(
+        "check_quality",
+        json!({
+            "mode": "character_audit"
+        }),
+    );
+    assert_eq!(audit_res["status"], json!("ok"), "{audit_res}");
+    assert_eq!(audit_res["is_grounded"], json!(true), "{audit_res}");
+    assert_eq!(audit_res["watertight"], json!(true), "{audit_res}");
+    assert_eq!(audit_res["animation_ready"], json!(true), "{audit_res}");
+    assert_eq!(audit_res["audit"]["bone_count"], json!(13), "{audit_res}");
+    assert_eq!(audit_res["audit"]["morph_count"], json!(3), "{audit_res}");
+    assert_eq!(audit_res["audit"]["clip_count"], json!(2), "{audit_res}");
+
+    let turnaround_png_path = out_dir.join("phase30_character_turnaround.png");
+    let turnaround = client.call_tool(
+        "render_preview",
+        json!({
+            "view": "character_turnaround",
+            "shading": "material",
+            "size": 256,
+            "path": turnaround_png_path.to_str().unwrap()
+        }),
+    );
+    assert_ne!(
+        turnaround["isError"], true,
+        "character_turnaround render_preview failed: {turnaround}"
+    );
+    let turnaround_bytes =
+        std::fs::read(&turnaround_png_path).expect("read character_turnaround PNG");
+    assert!(
+        turnaround_bytes.len() > 64 && turnaround_bytes.starts_with(&png_magic),
+        "invalid turnaround PNG header"
+    );
+    let tw = u32::from_be_bytes(turnaround_bytes[16..20].try_into().unwrap());
+    let th = u32::from_be_bytes(turnaround_bytes[20..24].try_into().unwrap());
+    assert_eq!((tw, th), (256, 256));
+
+    let body_glb_path = out_dir.join("phase30_rigged_body.glb");
+    let body_export = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "export_skinned_glb",
+            "path": body_glb_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(body_export["status"], json!("ok"), "{body_export}");
+    assert!(body_glb_path.exists());
+
+    // 4. Surface-snapped AlphaCards hair via rig_and_skin(action='add_hair').
+    let hair_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_hair",
+            "hair_style": "swept_back",
+            "geometry_mode": "alpha_cards",
+            "snap_to_active": true,
+            "replace": true,
+            "texture_resolution": 64
+        }),
+    );
+    assert_eq!(hair_res["status"], json!("ok"), "{hair_res}");
+    assert_eq!(hair_res["is_alpha_masked"], json!(true), "{hair_res}");
+    assert_eq!(hair_res["snapped_to_surface"], json!(true), "{hair_res}");
+    assert!(
+        hair_res["embedded_textures"].as_u64().unwrap_or(0) >= 1,
+        "expected >= 1 embedded hair texture: {hair_res}"
+    );
+
+    // 5. Transfer weights from exported rigged body .glb onto a garment mesh.
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [0.90, 0.48, 1.88]
+        }),
+    );
+    client.call_tool_json(
+        "transform_or_pattern",
+        json!({
+            "mode": "translate",
+            "offset": [0.0, 0.0, 0.90]
+        }),
+    );
+    client.call_tool_json("subdivide_or_smooth", json!({ "levels": 1 }));
+    let xfer_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "transfer_weights",
+            "source_glb_path": body_glb_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(xfer_res["status"], json!("ok"), "{xfer_res}");
+    assert!(
+        xfer_res["transferred_vertices"].as_u64().unwrap_or(0) > 0,
+        "{xfer_res}"
+    );
+    assert_eq!(xfer_res["bones"], json!(13), "{xfer_res}");
+    assert_eq!(xfer_res["clips"], json!(2), "{xfer_res}");
+
+    // 6. Rigid bone attachment on a helmet box via rig_and_skin(action='attach_rigid').
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_primitive",
+        json!({
+            "kind": "box",
+            "size": [0.32, 0.32, 0.28]
+        }),
+    );
+    let rigid_res = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "attach_rigid",
+            "bone_name": "head",
+            "preset": "biped"
+        }),
+    );
+    assert_eq!(rigid_res["status"], json!("ok"), "{rigid_res}");
+    assert_eq!(rigid_res["bone_name"], json!("head"), "{rigid_res}");
+    assert!(
+        rigid_res["bound_vertices"].as_u64().unwrap_or(0) > 0,
+        "{rigid_res}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}

@@ -2925,3 +2925,176 @@ fn phase29_tiled_terrain_modular_kit_ragdoll_ik_and_blending() -> mold::Result<(
 
     Ok(())
 }
+
+#[test]
+fn phase30_character_mirror_weld_hair_weight_transfer_facial_morphs_and_audit() -> mold::Result<()>
+{
+    // 1. Half-body on +X -> mirror_weld(X) into watertight symmetric solid + undo/redo check.
+    let mut half_body = Model::box_solid([0.35, 0.30, 1.80])?.translate([0.175, 0.0, 0.90])?;
+    let mirror_rep = half_body.mirror_weld(MirrorWeldOptions::default())?;
+    assert!(mirror_rep.closed_manifold);
+    assert_eq!(mirror_rep.source_faces, 5);
+    assert_eq!(mirror_rep.mirrored_faces, 5);
+    assert_eq!(mirror_rep.welded_center_vertices, 4);
+    let (mir_lo, mir_hi) = half_body.bounds().expect("mirrored bounds");
+    assert!((mir_lo[0] - (-0.35)).abs() < 1e-4);
+    assert!((mir_hi[0] - 0.35).abs() < 1e-4);
+    assert!(half_body.undo()?);
+    assert_eq!(half_body.mesh().faces.len(), 6);
+    assert!(half_body.redo()?);
+    assert_eq!(half_body.mesh().faces.len(), 10);
+
+    // 2. Subdivide + ground on Z = 0 -> Biped rig, clips, all 7 facial morphs (including
+    //    mirror_morph_target blink_l -> blink_r), and mirror_skin_weights.
+    let mut hero = half_body.subdivide(2)?;
+    let (lo, _) = hero.bounds().expect("subdivided hero bounds");
+    if lo[2].abs() > 1e-6 {
+        hero = hero.translate([0.0, 0.0, -lo[2]])?;
+    }
+    let (hero_lo, hero_hi) = hero.bounds().expect("grounded hero bounds");
+    let hero_height = hero_hi[2] - hero_lo[2];
+
+    let mut hero = hero.auto_rig_preset(RigPreset::Biped, None, AutoSkinOptions::default())?;
+    hero.add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.80, None)?
+        .add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.65, None)?
+        .add_procedural_morph_target(MorphPreset::Smile, "smile", 0.75)?
+        .add_procedural_morph_target(MorphPreset::Snarl, "snarl", 0.65)?
+        .add_procedural_morph_target(MorphPreset::Shock, "shock", 0.65)?
+        .add_procedural_morph_target(MorphPreset::MouthOpen, "mouth_open", 0.75)?
+        .add_procedural_morph_target(MorphPreset::CheekPuff, "cheek_puff", 0.75)?
+        .add_procedural_morph_target(MorphPreset::BlinkL, "blink_l", 0.80)?
+        .mirror_morph_target("blink_l", "blink_r", 1e-3)?;
+
+    let mw_rep = hero.mirror_skin_weights(MirrorWeightsOptions::default())?;
+    assert_eq!(mw_rep.paired_bones, 8);
+    assert!(mw_rep.mirrored_vertices > 0);
+    assert!(mw_rep.centerline_vertices > 0);
+    assert!(mw_rep.max_mirror_match_distance < 1e-4);
+
+    let hero_def = hero.skin_definition().expect("hero skin definition");
+    assert_eq!(hero_def.bones.len(), 13);
+    assert_eq!(hero_def.clips.len(), 2);
+    assert_eq!(hero_def.morph_targets.len(), 7);
+    let hero_skinned = hero.to_skinned_engine_asset("phase30_hero")?;
+    assert_eq!(hero_skinned.morph_targets.len(), 7);
+    for mt in &hero_skinned.morph_targets {
+        assert_eq!(
+            mt.position_deltas.len(),
+            hero_skinned.asset.lod0.positions.len()
+        );
+    }
+
+    // 3. Fitted bodysuit shell -> transfer_skin_weights_from(SmoothNearestSurface) + skinned GLB.
+    let mut garment = Model::box_solid([0.92, 0.50, hero_height + 0.44])?
+        .subdivide(2)?
+        .translate([0.0, 0.0, hero_lo[2] + 0.5 * hero_height])?;
+    let xfer_rep = garment.transfer_skin_weights_from(&hero, WeightTransferOptions::default())?;
+    assert_eq!(xfer_rep.transferred_vertices, garment.mesh().vertices.len());
+    assert_eq!(xfer_rep.mode, WeightTransferMode::SmoothNearestSurface);
+    assert!(xfer_rep.max_surface_distance > 0.0);
+    let garment_def = garment.skin_definition().expect("garment skin definition");
+    assert_eq!(garment_def.bones.len(), 13);
+    assert_eq!(garment_def.clips.len(), 2);
+    let garment_glb = garment.to_skinned_glb_bytes()?;
+    let garment_summary = mesh_model::character_skin::verify_skinned_glb(&garment_glb)?;
+    assert_eq!(garment_summary.joint_count, 13);
+    assert_eq!(garment_summary.animation_count, 2);
+
+    // 4. Rigid helmet prop -> 100% bound to "head" bone via attach_rigid_to_bone.
+    let head_z = hero_lo[2] + 0.90 * hero_height;
+    let bones = hero_def.bones.clone();
+    let mut helmet = Model::box_solid([0.34, 0.34, 0.28])?
+        .subdivide(1)?
+        .translate([0.0, 0.0, head_z])?;
+    helmet.attach_rigid_to_bone(&bones, "head")?;
+    let helmet_def = helmet.skin_definition().expect("helmet rigid skin");
+    let head_idx = bones.iter().position(|b| b.name == "head").unwrap() as u32;
+    assert!(
+        helmet_def
+            .weights
+            .iter()
+            .all(|w| w.len() == 1 && w[0].bone == head_idx && (w[0].weight - 1.0).abs() < 1e-6)
+    );
+
+    // 5. Surface-snapped AlphaCards hair + StylizedClumps beard via Model::character_hair.
+    let hair_cards = Model::character_hair(
+        HairOptions {
+            style: HairStyle::SweptBack,
+            geometry_mode: HairGeometryMode::AlphaCards,
+            head_center: [0.0, 0.0, head_z],
+            head_radius: 0.14,
+            strand_count: 14,
+            texture_resolution: 64,
+            seed: 30,
+            ..HairOptions::default()
+        },
+        Some(&hero),
+    )?;
+    assert_eq!(hair_cards.embedded_textures().len(), 1);
+    assert!(hair_cards.triangle_count()? > 0);
+    let hair_glb = hair_cards.to_glb_bytes("swept_hair")?;
+    assert_eq!(&hair_glb[0..4], b"glTF");
+    let hair_json_len = u32::from_le_bytes(hair_glb[12..16].try_into().unwrap()) as usize;
+    let hair_doc: serde_json::Value = serde_json::from_slice(&hair_glb[20..20 + hair_json_len])
+        .expect("hair GLB JSON chunk must parse");
+    assert_eq!(
+        hair_doc["materials"][0]["alphaMode"],
+        serde_json::json!("MASK")
+    );
+    assert_eq!(
+        hair_doc["materials"][0]["doubleSided"],
+        serde_json::json!(true)
+    );
+    assert_eq!(hair_doc["images"].as_array().map(Vec::len), Some(1));
+
+    let beard_clumps = Model::character_hair(
+        HairOptions {
+            style: HairStyle::Beard,
+            geometry_mode: HairGeometryMode::StylizedClumps,
+            head_center: [0.0, 0.0, head_z],
+            head_radius: 0.14,
+            strand_count: 10,
+            seed: 31,
+            ..HairOptions::default()
+        },
+        Some(&hero),
+    )?;
+    assert!(beard_clumps.triangle_count()? > 0);
+    assert_eq!(beard_clumps.self_intersections()?, 0);
+    let beard_glb = beard_clumps.to_glb_bytes("hero_beard")?;
+    let beard_check = mesh_model::export_checks::check_glb_bytes(&beard_glb)
+        .expect("check_glb_bytes must parse beard clumps GLB");
+    assert_eq!(beard_check["ok"], serde_json::json!(true), "{beard_check}");
+
+    // 6. Quantitative character readiness audit on body and fitted garment.
+    let audit = hero.audit_character(None, CharacterAuditOptions::default())?;
+    assert!(audit.is_grounded, "expected grounded body: {audit:?}");
+    assert!(audit.watertight, "expected watertight body: {audit:?}");
+    assert!(
+        audit.animation_ready,
+        "expected animation_ready body: {audit:?}"
+    );
+    assert!(
+        audit.symmetry_max_error < 1e-4,
+        "expected X=0 symmetric body, got {}",
+        audit.symmetry_max_error
+    );
+    assert_eq!(audit.bone_count, 13);
+    assert_eq!(audit.morph_count, 7);
+    assert_eq!(audit.clip_count, 2);
+    assert!(!audit.pose_stress_samples.is_empty());
+    assert!(audit.pose_stress_samples.iter().all(|s| s.valid));
+
+    let garment_audit = garment.audit_character(Some(&hero), CharacterAuditOptions::default())?;
+    assert!(
+        garment_audit.animation_ready,
+        "expected animation_ready garment: {garment_audit:?}"
+    );
+    assert_eq!(
+        garment_audit.garment_poke_through_vertices,
+        Some(0),
+        "expected 0 garment poke-through vertices: {garment_audit:?}"
+    );
+
+    Ok(())
+}

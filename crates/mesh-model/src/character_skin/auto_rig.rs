@@ -37,6 +37,13 @@ pub enum MorphPreset {
     TwistZ,
     BulgeCenter,
     DamageDent,
+    BlinkL,
+    BlinkR,
+    Smile,
+    Snarl,
+    Shock,
+    MouthOpen,
+    CheekPuff,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -1099,9 +1106,212 @@ pub fn morph_target_from_meshes(
     Ok(MorphTarget { name, deltas })
 }
 
+struct FacialRegion {
+    center: [f64; 3],
+    radius: [f64; 3],
+    scale: f64,
+}
+
+fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn facial_region_bounds(
+    positions: &[[f32; 3]],
+    skin: Option<&Definition>,
+    min: [f64; 3],
+    max: [f64; 3],
+    size: [f64; 3],
+    diag: f64,
+) -> FacialRegion {
+    let [sx, sy, sz] = size;
+    let min_r = (0.04 * diag).max(1e-5);
+
+    let sub_aabb = |z_cut: f64| -> Option<([f64; 3], [f64; 3])> {
+        let mut hmin = [f64::INFINITY; 3];
+        let mut hmax = [f64::NEG_INFINITY; 3];
+        let mut count = 0usize;
+        for pos in positions {
+            let p = pos.map(f64::from);
+            if p[2] >= z_cut {
+                for k in 0..3 {
+                    hmin[k] = hmin[k].min(p[k]);
+                    hmax[k] = hmax[k].max(p[k]);
+                }
+                count += 1;
+            }
+        }
+        (count >= 4).then_some((hmin, hmax))
+    };
+
+    let (hmin, hmax) = if let Some(def) = skin
+        && let Some(head_idx) = def.bones.iter().position(|b| b.name == "head").or_else(|| {
+            def.bones
+                .iter()
+                .position(|b| b.name.eq_ignore_ascii_case("head"))
+        }) {
+        let rest_world = world64(def, &Pose::default());
+        let head_pos = rest_world[head_idx].translation;
+        let neck_z = def
+            .bones
+            .iter()
+            .position(|b| b.name == "neck")
+            .or_else(|| {
+                def.bones
+                    .iter()
+                    .position(|b| b.name.eq_ignore_ascii_case("neck"))
+            })
+            .map(|idx| rest_world[idx].translation[2]);
+        let z_cut = if let Some(nz) = neck_z {
+            nz
+        } else if head_pos[2] > min[2] + 0.55 * sz {
+            (head_pos[2] - (max[2] - head_pos[2]).max(0.06 * sz)).max(min[2])
+        } else {
+            min[2]
+        };
+        if let Some(bounds) = sub_aabb(z_cut) {
+            bounds
+        } else {
+            let r = (max[2] - head_pos[2]).max(0.08 * sz).max(min_r);
+            (
+                [head_pos[0] - r, head_pos[1] - r, head_pos[2] - r],
+                [head_pos[0] + r, head_pos[1] + r, head_pos[2] + r],
+            )
+        }
+    } else if sy > 1e-9 && sz / sy >= 2.8 {
+        sub_aabb(min[2] + 0.84 * sz).unwrap_or((min, max))
+    } else {
+        (min, max)
+    };
+
+    let center = std::array::from_fn(|k| 0.5 * (hmin[k] + hmax[k]));
+    let radius = [
+        (0.5 * (hmax[0] - hmin[0])).max(min_r).min(sx.max(min_r)),
+        (0.5 * (hmax[1] - hmin[1])).max(min_r).min(sy.max(min_r)),
+        (0.5 * (hmax[2] - hmin[2])).max(min_r).min(sz.max(min_r)),
+    ];
+    let scale = radius[0].min(radius[1]).min(radius[2]).max(min_r);
+    FacialRegion {
+        center,
+        radius,
+        scale,
+    }
+}
+
+fn facial_morph_offset(
+    preset: MorphPreset,
+    p: [f64; 3],
+    n: [f64; 3],
+    head: &FacialRegion,
+    s: f64,
+) -> [f64; 3] {
+    let [rx, ry, rz] = head.radius;
+    let nx = (p[0] - head.center[0]) / rx;
+    // Mold uses Z-up, -Y forward; ny = +1 at the front of the face.
+    let ny = -(p[1] - head.center[1]) / ry;
+    let nz = (p[2] - head.center[2]) / rz;
+
+    // Exclude vertices well outside the head bounding region (e.g. torso/limbs on full bipeds).
+    if nz < -1.25 || nz > 1.25 || nx.abs() > 1.35 || ny < -1.25 {
+        return [0.0, 0.0, 0.0];
+    }
+    let head_envelope = smoothstep(-1.25, -0.95, nz) * (1.0 - smoothstep(1.05, 1.35, nx.abs()));
+    let front_mask = ((ny + 0.15) / 1.15).clamp(0.0, 1.0).powi(2) * head_envelope;
+    if front_mask <= 1e-9 {
+        return [0.0, 0.0, 0.0];
+    }
+
+    match preset {
+        MorphPreset::BlinkL => {
+            let side = smoothstep(-0.05, 0.15, nx);
+            let gx = (nx - 0.34) / 0.42;
+            let gz = (nz - 0.16) / 0.38;
+            let g = (-(gx * gx + gz * gz)).exp() * front_mask * side;
+            let close_dir = ((nz - 0.08) / 0.38).clamp(-0.30, 1.0);
+            [0.0, 0.025 * ry * s * g, -0.10 * rz * s * g * close_dir]
+        }
+        MorphPreset::BlinkR => {
+            let side = smoothstep(-0.05, 0.15, -nx);
+            let gx = (nx + 0.34) / 0.42;
+            let gz = (nz - 0.16) / 0.38;
+            let g = (-(gx * gx + gz * gz)).exp() * front_mask * side;
+            let close_dir = ((nz - 0.08) / 0.38).clamp(-0.30, 1.0);
+            [0.0, 0.025 * ry * s * g, -0.10 * rz * s * g * close_dir]
+        }
+        MorphPreset::Smile => {
+            let cx = (nx.abs() - 0.36) / 0.36;
+            let cz = (nz + 0.34) / 0.34;
+            let g_corner = (-(cx * cx + cz * cz)).exp() * front_mask;
+            let chx = (nx.abs() - 0.46) / 0.38;
+            let chz = (nz + 0.08) / 0.34;
+            let g_cheek = (-(chx * chx + chz * chz)).exp() * front_mask;
+            [
+                0.065 * rx * s * nx * g_corner,
+                0.045 * ry * s * g_corner - 0.045 * ry * s * g_cheek,
+                0.095 * rz * s * g_corner + 0.045 * rz * s * g_cheek,
+            ]
+        }
+        MorphPreset::Snarl => {
+            let lx = (nx.abs() - 0.20) / 0.34;
+            let lz = (nz + 0.22) / 0.34;
+            let g_lip = (-(lx * lx + lz * lz)).exp() * front_mask;
+            let bx = (nx.abs() - 0.24) / 0.36;
+            let bz = (nz - 0.34) / 0.34;
+            let g_brow = (-(bx * bx + bz * bz)).exp() * front_mask;
+            [
+                -0.045 * rx * s * nx * g_brow + 0.030 * rx * s * nx * g_lip,
+                -0.055 * ry * s * g_lip - 0.035 * ry * s * g_brow,
+                0.085 * rz * s * g_lip - 0.070 * rz * s * g_brow,
+            ]
+        }
+        MorphPreset::Shock => {
+            let bx = nx / 0.55;
+            let bz = (nz - 0.38) / 0.28;
+            let g_brow = (-(bx * bx + bz * bz)).exp() * front_mask;
+            let jx = nx / 0.45;
+            let jz = (nz + 0.48) / 0.34;
+            let g_jaw = (-(jx * jx + jz * jz)).exp() * front_mask;
+            [
+                -0.045 * rx * s * nx * g_jaw,
+                -0.030 * ry * s * g_brow + 0.030 * ry * s * g_jaw,
+                0.095 * rz * s * g_brow - 0.110 * rz * s * g_jaw,
+            ]
+        }
+        MorphPreset::MouthOpen => {
+            let jx = nx / 0.52;
+            let jz = (nz + 0.52) / 0.38;
+            let g_jaw = (-(jx * jx + jz * jz)).exp() * front_mask;
+            let gate = smoothstep(0.12, 0.47, -nz);
+            let w = g_jaw * gate;
+            [0.0, 0.040 * ry * s * w, -0.120 * rz * s * w]
+        }
+        MorphPreset::CheekPuff => {
+            let cx = (nx.abs() - 0.56) / 0.38;
+            let cz = (nz + 0.18) / 0.36;
+            let g_cheek = (-(cx * cx + cz * cz)).exp() * front_mask;
+            let mag = 0.110 * head.scale * s * g_cheek;
+            [n[0] * mag, n[1] * mag, 0.5 * n[2] * mag]
+        }
+        _ => [0.0, 0.0, 0.0],
+    }
+}
+
 /// Generates a deterministic, geometry-safe procedural [`MorphTarget`] from a [`MorphPreset`].
 pub fn procedural_morph_target(
     source: &PolyMesh,
+    preset: MorphPreset,
+    name: impl Into<String>,
+    strength: f32,
+) -> Result<MorphTarget, ModelError> {
+    procedural_morph_target_for_skin(source, None, preset, name, strength)
+}
+
+/// Generates a deterministic, geometry-safe procedural [`MorphTarget`] from a [`MorphPreset`],
+/// optionally using a character [`Definition`]'s `"head"`/`"neck"` bones to localize facial presets.
+pub fn procedural_morph_target_for_skin(
+    source: &PolyMesh,
+    skin: Option<&Definition>,
     preset: MorphPreset,
     name: impl Into<String>,
     strength: f32,
@@ -1168,6 +1378,18 @@ pub fn procedural_morph_target(
             }
         }
     }
+
+    let facial_region = matches!(
+        preset,
+        MorphPreset::BlinkL
+            | MorphPreset::BlinkR
+            | MorphPreset::Smile
+            | MorphPreset::Snarl
+            | MorphPreset::Shock
+            | MorphPreset::MouthOpen
+            | MorphPreset::CheekPuff
+    )
+    .then(|| facial_region_bounds(&tri.mesh.positions, skin, min, max, size, diag));
 
     let s = f64::from(strength);
     let noise_eps = 1e-7 * diag.max(1.0);
@@ -1237,6 +1459,18 @@ pub fn procedural_morph_target(
                 let falloff = (-dist_sq / (radius * radius)).exp();
                 let mag = -0.10 * min_extent * s * falloff;
                 [n[0] * mag, n[1] * mag, n[2] * mag]
+            }
+            MorphPreset::BlinkL
+            | MorphPreset::BlinkR
+            | MorphPreset::Smile
+            | MorphPreset::Snarl
+            | MorphPreset::Shock
+            | MorphPreset::MouthOpen
+            | MorphPreset::CheekPuff => {
+                let head = facial_region
+                    .as_ref()
+                    .expect("facial region computed for facial morph presets");
+                facial_morph_offset(preset, p, n, head, s)
             }
         };
 

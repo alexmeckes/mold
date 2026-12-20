@@ -5,7 +5,7 @@ use crate::{
         modeling,
         render::{
             CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RoleLabel, ShadingMode,
-            render_png, view_materials_from_session,
+            render_character_turnaround_png, render_png, view_materials_from_session,
         },
         variants::{DEFAULT_TILE_SIZE, MAX_TILE_SIZE, MIN_TILE_SIZE, tool_explore_variants},
     },
@@ -226,13 +226,13 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "check_quality",
-            "Run read-only quality and verification checks: preflight, mesh_quality, uv_quality, lod_feasibility, attribute_preservation, or verify_export. Note: mode='preflight' dry-runs a specific `request` (DocumentCommand / Operation dry-run: { kind: 'direct', operation } or { kind: 'target', target, operation }) before mutation; full mesh validity, bounds, volume, Euler characteristic, and watertightness metrics are returned by inspect_scene(view='full', detail='compact'), and triangle shape metrics by check_quality(mode='mesh_quality').",
+            "Run read-only quality and verification checks: preflight, mesh_quality, uv_quality, lod_feasibility, attribute_preservation, verify_export, or character_audit. Note: mode='preflight' dry-runs a specific `request` (DocumentCommand / Operation dry-run: { kind: 'direct', operation } or { kind: 'target', target, operation }) before mutation; mode='character_audit' runs character readiness diagnostics (Z=0 foot grounding, watertightness, skin-weight coverage, animation stretch/clipping, and warnings) on the active mesh and optional character skin; full mesh validity, bounds, volume, Euler characteristic, and watertightness metrics are returned by inspect_scene(view='full', detail='compact'), and triangle shape metrics by check_quality(mode='mesh_quality').",
             json!({
                 "type": "object",
                 "properties": {
                     "mode": {
                         "type": "string",
-                        "enum": ["preflight", "mesh_quality", "uv_quality", "lod_feasibility", "attribute_preservation", "verify_export"]
+                        "enum": ["preflight", "mesh_quality", "uv_quality", "lod_feasibility", "attribute_preservation", "verify_export", "character_audit"]
                     },
                     "expected_revision": { "type": "integer", "minimum": 0 },
                     "request": { "type": "object", "description": "Required for mode='preflight' (PreflightRequest: { kind: 'direct', operation: <Operation> } or { kind: 'target', target: <Target>, operation: <SelectionOperation> }) or mode='verify_export' (ExportCheckRequest)." },
@@ -243,7 +243,10 @@ pub(crate) fn definitions() -> Value {
                     "token": { "type": "string", "description": "Optional prepared preview token for uv_quality or attribute_preservation." },
                     "targets": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "Decreasing triangle targets for lod_feasibility." },
                     "max_error": { "type": "number", "description": "Optional max vertex displacement error for lod_feasibility." },
-                    "method": { "type": "string", "description": "Optional LOD method (midpoint, qem, quad_aware) for lod_feasibility." }
+                    "method": { "type": "string", "description": "Optional LOD method (midpoint, qem, quad_aware) for lod_feasibility." },
+                    "ground_tolerance": { "type": "number", "minimum": 0.0, "description": "Optional Z=0 foot grounding tolerance in model units for mode='character_audit'." },
+                    "clip_sample_steps": { "type": "integer", "minimum": 1, "description": "Optional number of sampled frames per animation clip for mode='character_audit'." },
+                    "max_allowed_stretch": { "type": "number", "minimum": 1.0, "description": "Optional maximum allowed edge stretch ratio during animation checks for mode='character_audit'." }
                 },
                 "required": ["mode"],
                 "additionalProperties": false
@@ -396,7 +399,7 @@ pub(crate) fn definitions() -> Value {
         ),
         tool_def(
             "render_preview",
-            "Render a visual preview of the published mesh, a prepared preview token, or the latest build_scene/assemble_parts composition (source='active'|'scene'|'assembly'). format='png' returns a native MCP image/png content block with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material/vcolor shading (including embedded PBR albedo/MR/normal/AO textures, decals, alpha-cutout foliage cards, and COLOR_0 vertex colors); format='html' writes an interactive standalone HTML viewer.",
+            "Render a visual preview of the published mesh, a prepared preview token, or the latest build_scene/assemble_parts composition (source='active'|'scene'|'assembly'). format='png' returns a native MCP image/png content block supporting single views, 2x2 quad_sheet, and 4-panel character_turnaround critique sheets (FRONT with X=0 centerline & 8-head proportion ruler, SIDE with height ticks, BACK with centerline, and 3/4 HEAD closeup), with optional 2x2 AA, crevice AO, perspective/orthographic projection, cutaway section_plane, HUD annotations, semantic face role callouts, and clay/normals/material/vcolor shading (including embedded PBR albedo/MR/normal/AO textures, decals, alpha-cutout foliage cards, and COLOR_0 vertex colors); format='html' writes an interactive standalone HTML viewer.",
             json!({
                 "type": "object",
                 "properties": {
@@ -409,8 +412,9 @@ pub(crate) fn definitions() -> Value {
                     "format": { "type": "string", "enum": ["png", "html"], "default": "png" },
                     "view": {
                         "type": "string",
-                        "enum": ["three_quarter", "front", "back", "left", "right", "top", "bottom", "quad_sheet"],
-                        "default": "three_quarter"
+                        "enum": ["three_quarter", "front", "back", "left", "right", "top", "bottom", "quad_sheet", "character_turnaround"],
+                        "default": "three_quarter",
+                        "description": "Camera view preset: single orthographic/perspective view, 2x2 'quad_sheet', or 4-panel 'character_turnaround' critique sheet (FRONT/SIDE/BACK/3/4 HEAD with 8-head ruler and X=0 centerline)."
                     },
                     "size": { "type": "integer", "minimum": MIN_SIZE, "maximum": MAX_SIZE, "default": DEFAULT_SIZE },
                     "wireframe": { "type": "boolean", "default": false },
@@ -1514,6 +1518,108 @@ fn tool_check_quality(
                 .ok_or("check_quality(mode='verify_export') requires 'request'")?;
             let request = serde_json::from_value(req_val)?;
             exec_req(session, Request::VerifyExport { request })?
+        }
+        "character_audit" => {
+            if session.session_mode() != "ordinary" {
+                return Err(format!(
+                    "check_quality(mode='character_audit') requires ordinary session mode (currently {})",
+                    session.session_mode()
+                )
+                .into());
+            }
+            session.guard(expected_revision)?;
+            let opt_obj = match args.get("options") {
+                None | Some(Value::Null) => None,
+                Some(Value::Object(map)) => Some(map),
+                Some(_) => return Err("field \"options\" must be an object".into()),
+            };
+            let ground_tolerance = match optional_f32(args, "ground_tolerance")? {
+                Some(v) => Some(v),
+                None => match opt_obj {
+                    Some(map) => optional_f32(map, "ground_tolerance")?,
+                    None => None,
+                },
+            };
+            let clip_sample_steps = match optional_u64(args, "clip_sample_steps")? {
+                Some(v) => Some(v),
+                None => match opt_obj {
+                    Some(map) => optional_u64(map, "clip_sample_steps")?,
+                    None => None,
+                },
+            };
+            let max_allowed_stretch = match optional_f32(args, "max_allowed_stretch")? {
+                Some(v) => Some(v),
+                None => match opt_obj {
+                    Some(map) => optional_f32(map, "max_allowed_stretch")?,
+                    None => None,
+                },
+            };
+
+            let mut opts = mesh_model::character_skin::CharacterAuditOptions::default();
+            if let Some(gt) = ground_tolerance {
+                if !gt.is_finite() || gt < 0.0 {
+                    return Err(
+                        "field \"ground_tolerance\" must be a finite nonnegative number".into(),
+                    );
+                }
+                opts.ground_tolerance = gt;
+            }
+            if let Some(steps) = clip_sample_steps {
+                let steps_usize = usize::try_from(steps)
+                    .map_err(|_| "field \"clip_sample_steps\" exceeds usize range")?;
+                if steps_usize == 0 {
+                    return Err("field \"clip_sample_steps\" must be at least 1".into());
+                }
+                opts.clip_sample_steps = steps_usize;
+            }
+            if let Some(stretch) = max_allowed_stretch {
+                if !stretch.is_finite() || stretch < 1.0 {
+                    return Err(
+                        "field \"max_allowed_stretch\" must be a finite number >= 1.0".into(),
+                    );
+                }
+                opts.max_allowed_stretch = stretch;
+            }
+
+            let report = mesh_model::character_skin::audit_character(
+                session.document.mesh(),
+                session.character_skin.as_ref(),
+                None,
+                &opts,
+            )?;
+            let audit_json = serde_json::to_value(&report)?;
+            let is_grounded = audit_json
+                .get("is_grounded")
+                .or_else(|| {
+                    audit_json
+                        .get("grounding")
+                        .and_then(|g| g.get("is_grounded"))
+                })
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let watertight = audit_json
+                .get("watertight")
+                .or_else(|| audit_json.get("is_watertight"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let animation_ready = audit_json
+                .get("animation_ready")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let warnings = audit_json
+                .get("warnings")
+                .cloned()
+                .unwrap_or_else(|| json!([]));
+            json!({
+                "status": "ok",
+                "mode": "character_audit",
+                "revision": session.document.revision(),
+                "is_grounded": is_grounded,
+                "watertight": watertight,
+                "animation_ready": animation_ready,
+                "warnings": warnings,
+                "audit": audit_json,
+            })
         }
         other => return Err(format!("unknown check_quality mode {other:?}").into()),
     };
@@ -2633,6 +2739,14 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                 }
             };
 
+            let render_for_view = |mesh: &PolyMesh, opts: &RenderOptions<'_>| {
+                if opts.view == CameraView::CharacterTurnaround {
+                    render_character_turnaround_png(mesh, opts)
+                } else {
+                    render_png(mesh, opts)
+                }
+            };
+
             let (rendered, entity_scope, role_labels) = if let Some(comp) = &composition {
                 let opts = RenderOptions {
                     view,
@@ -2650,7 +2764,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     embedded_textures: &comp.embedded_textures,
                     role_labels: &[],
                 };
-                (render_png(&comp.mesh, &opts)?, source, Vec::new())
+                (render_for_view(&comp.mesh, &opts)?, source, Vec::new())
             } else {
                 let (mesh, entity_scope, role_labels) = if let Some(lvl) = lod_level
                     && lvl >= 1
@@ -2682,7 +2796,11 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     embedded_textures: &session.embedded_textures,
                     role_labels: &role_labels,
                 };
-                (render_png(mesh.as_ref(), &opts)?, entity_scope, role_labels)
+                (
+                    render_for_view(mesh.as_ref(), &opts)?,
+                    entity_scope,
+                    role_labels,
+                )
             };
             let saved_path = if let Some(path_str) = optional_str(args, "path")? {
                 std::fs::write(path_str, &rendered.png_bytes)?;

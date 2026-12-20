@@ -267,14 +267,20 @@ pub(crate) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "transform_or_pattern",
-            "Translate, rotate, scale, mirror, or pattern (linear_array, radial_array) the entire mesh or a named selection in one atomic transaction.",
+            "Translate, rotate, scale, mirror, mirror_weld (symmetry mirror with automatic center-seam welding and interior cap removal), or pattern (linear_array, radial_array) the entire mesh or a named selection in one atomic transaction.",
             json!({
                 "type": "object",
                 "properties": {
-                    "mode": { "type": "string", "enum": ["translate", "rotate", "scale", "mirror", "linear_array", "radial_array"] },
+                    "mode": { "type": "string", "enum": ["translate", "rotate", "scale", "mirror", "mirror_weld", "linear_array", "radial_array"] },
                     "target": { "type": "string", "description": "Optional selection/output name (auto-prefixed with '$') or 'all' (default: all vertices/faces of the mesh)." },
                     "offset": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "Translation vector for translate (or spacing alias for linear_array)." },
-                    "axis": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "Rotation or radial_array axis direction (default [0, 0, 1])." },
+                    "axis": {
+                        "description": "Rotation or radial_array axis direction [x, y, z] (default [0, 0, 1]), or cardinal symmetry plane axis ('x', 'y', 'z', or unit vector; default 'x') for mode='mirror_weld'.",
+                        "oneOf": [
+                            { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+                            { "type": "string", "enum": ["x", "y", "z"] }
+                        ]
+                    },
                     "origin": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "Pivot or plane origin (default [0, 0, 0])." },
                     "angle_deg": { "type": "number", "description": "Rotation angle in degrees for rotate, or step angle for radial_array (default 360 / count)." },
                     "scale": {
@@ -286,6 +292,10 @@ pub(crate) fn definitions() -> Vec<Value> {
                     },
                     "plane_normal": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "Mirror plane normal for mode='mirror'." },
                     "keep_original": { "type": "boolean", "default": true, "description": "Whether mode='mirror' keeps the original component." },
+                    "keep_positive": { "type": "boolean", "default": true, "description": "Retain positive half-space when source straddles the symmetry plane for mode='mirror_weld' (default true)." },
+                    "clip_center": { "type": "boolean", "default": true, "description": "Clip faces straddling the symmetry plane at axis == 0 for mode='mirror_weld' (default true)." },
+                    "weld_tolerance": { "type": "number", "minimum": 0.0, "default": 0.001, "description": "Symmetry-plane snap and weld tolerance for mode='mirror_weld' (default 1e-3)." },
+                    "offset_mirrored_uv": { "type": "boolean", "default": false, "description": "Offset mirrored UVs by +0.5 in U for unique texture painting for mode='mirror_weld' (default false)." },
                     "count": { "type": "integer", "minimum": 1, "maximum": 16, "description": "Total instance count (including original) for linear_array or radial_array." },
                     "spacing": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "Per-instance offset vector for mode='linear_array'." },
                     "output_prefix": { "type": "string" },
@@ -3142,9 +3152,34 @@ fn compile_transform_or_pattern(
                 count,
             }
         }
+        "mirror_weld" => {
+            let opts = parse_mirror_weld_options(args)?;
+            let report = mesh_model::game::mirror_weld_mesh(&content.mesh, &opts)?;
+            let mut extra = Map::new();
+            extra.insert("status".into(), json!("ok"));
+            extra.insert("mode".into(), json!("mirror_weld"));
+            extra.insert("source_faces".into(), json!(report.source_faces));
+            extra.insert("mirrored_faces".into(), json!(report.mirrored_faces));
+            extra.insert(
+                "welded_center_vertices".into(),
+                json!(report.welded_center_vertices),
+            );
+            extra.insert("closed_manifold".into(), json!(report.closed_manifold));
+            return Ok(CompiledVerb {
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                        mesh: Box::new(report.mesh),
+                        replace: true,
+                        allow_self_intersections: false,
+                    }),
+                    output_prefix,
+                }],
+                extra_metadata: extra,
+            });
+        }
         other => {
             return Err(format!(
-                "invalid transform_or_pattern mode {other:?}; expected translate, rotate, scale, mirror, linear_array, or radial_array"
+                "invalid transform_or_pattern mode {other:?}; expected translate, rotate, scale, mirror, mirror_weld, linear_array, or radial_array"
             )
             .into());
         }
@@ -3383,12 +3418,154 @@ fn execute_compiled_verb(
     })
 }
 
+fn parse_mirror_weld_axis(args: &Map<String, Value>) -> Result<mesh_model::game::MirrorAxis> {
+    match args.get("axis") {
+        None | Some(Value::Null) => Ok(mesh_model::game::MirrorAxis::X),
+        Some(Value::String(s)) => match s.trim().to_ascii_lowercase().as_str() {
+            "x" => Ok(mesh_model::game::MirrorAxis::X),
+            "y" => Ok(mesh_model::game::MirrorAxis::Y),
+            "z" => Ok(mesh_model::game::MirrorAxis::Z),
+            other => Err(format!(
+                "invalid mirror_weld axis {other:?}; expected \"x\", \"y\", or \"z\""
+            )
+            .into()),
+        },
+        Some(v) => {
+            let arr: [f64; 3] = serde_json::from_value(v.clone()).map_err(|e| {
+                format!("field \"axis\" for mode='mirror_weld' must be \"x\"|\"y\"|\"z\" or [x, y, z]: {e}")
+            })?;
+            let unit = normalize_f64(arr, "mirror_weld axis")?;
+            let ax = unit[0].abs();
+            let ay = unit[1].abs();
+            let az = unit[2].abs();
+            if ax >= ay && ax >= az {
+                Ok(mesh_model::game::MirrorAxis::X)
+            } else if ay >= ax && ay >= az {
+                Ok(mesh_model::game::MirrorAxis::Y)
+            } else {
+                Ok(mesh_model::game::MirrorAxis::Z)
+            }
+        }
+    }
+}
+
+fn parse_mirror_weld_options(
+    args: &Map<String, Value>,
+) -> Result<mesh_model::game::MirrorWeldOptions> {
+    let axis = parse_mirror_weld_axis(args)?;
+    let keep_positive = optional_bool(args, "keep_positive", true)?;
+    let clip_center = optional_bool(args, "clip_center", true)?;
+    let weld_tolerance_f64 = optional_f64(args, "weld_tolerance")?.unwrap_or(1e-3);
+    if !weld_tolerance_f64.is_finite() || weld_tolerance_f64 < 0.0 {
+        return Err(format!(
+            "transform_or_pattern(mode='mirror_weld') 'weld_tolerance' must be finite and >= 0 (got {weld_tolerance_f64})"
+        )
+        .into());
+    }
+    let weld_tolerance = weld_tolerance_f64 as f32;
+    if !weld_tolerance.is_finite() || weld_tolerance < 0.0 {
+        return Err(
+            "transform_or_pattern(mode='mirror_weld') 'weld_tolerance' exceeds finite f32 range"
+                .into(),
+        );
+    }
+    let offset_mirrored_uv = optional_bool(args, "offset_mirrored_uv", false)?;
+    Ok(mesh_model::game::MirrorWeldOptions {
+        axis,
+        keep_positive,
+        clip_center,
+        weld_tolerance,
+        offset_mirrored_uv,
+    })
+}
+
+fn tool_mirror_weld(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "transform_or_pattern")?;
+    let prepare_only = optional_bool(args, "prepare_only", false)?;
+    let detail = match optional_str(args, "detail")? {
+        None | Some("compact") => ResponseDetail::Compact,
+        Some("full") => ResponseDetail::Full,
+        Some(other) => {
+            return Err(
+                format!("invalid detail {other:?}; expected \"compact\" or \"full\"").into(),
+            );
+        }
+    };
+    let expected_revision =
+        optional_u64(args, "expected_revision")?.unwrap_or_else(|| session.active_revision());
+    session.guard(expected_revision)?;
+    let request_id = optional_str(args, "request_id")?
+        .map(str::to_owned)
+        .unwrap_or_else(|| session.next_mcp_request_id("mirror_weld"));
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+
+    let opts = parse_mirror_weld_options(args)?;
+    let report = mesh_model::game::mirror_weld_mesh(session.document.mesh(), &opts)?;
+    let source_faces = report.source_faces;
+    let mirrored_faces = report.mirrored_faces;
+    let welded_center_vertices = report.welded_center_vertices;
+    let closed_manifold = report.closed_manifold;
+
+    let commands = vec![DocumentCommand::Operation {
+        operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+            mesh: Box::new(report.mesh),
+            replace: true,
+            allow_self_intersections: false,
+        }),
+        output_prefix,
+    }];
+    let before_rev = session.document.revision();
+    let req = if prepare_only {
+        Request::Prepare {
+            detail,
+            request_id,
+            expected_revision,
+            commands,
+        }
+    } else {
+        Request::Apply {
+            detail,
+            request_id,
+            expected_revision,
+            commands,
+        }
+    };
+    let res = session
+        .execute(req)
+        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+    let after_rev = session.document.revision();
+    if !prepare_only && after_rev != before_rev {
+        session.lods.clear();
+        session.colliders.clear();
+        session.character_skin = None;
+    }
+
+    let mut payload = json!({
+        "status": "ok",
+        "mode": "mirror_weld",
+        "source_faces": source_faces,
+        "mirrored_faces": mirrored_faces,
+        "welded_center_vertices": welded_center_vertices,
+        "closed_manifold": closed_manifold,
+        "revision": after_rev,
+        "document_id": session.document.id(),
+    });
+    if let (Some(token), Some(obj)) = (res.get("token").cloned(), payload.as_object_mut()) {
+        obj.insert("token".into(), token);
+    }
+    Ok(ToolSuccess::Json(payload))
+}
+
 #[inline(never)]
 pub(crate) fn call(
     session: &mut Session,
     name: &str,
     args: &Map<String, Value>,
 ) -> Result<ToolSuccess> {
+    if name == "transform_or_pattern" && optional_str(args, "mode")? == Some("mirror_weld") {
+        return tool_mirror_weld(session, args);
+    }
     match name {
         "select_geometry" => tool_select_geometry(session, args),
         "extrude_faces"
