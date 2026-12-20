@@ -28,17 +28,18 @@ use mesh_model::{
         BakeOptions, BakedMaps, CatenaryCableOptions, CharacterBaseOptions, CharacterBaseResult,
         CharacterPaintResult, CharacterPaintSpec, Edit as GameEdit, FoliageCardOptions,
         GameOperation, GarmentShellOptions, GarmentShellResult, HairOptions, HeightfieldDiagonal,
-        HighToLowBakeOptions, MirrorWeldOptions, MirrorWeldReport, SculptBrushKind, SculptFalloff,
-        SculptNoiseKind, SculptSymmetry, SdfBlendOptions, SdfBlendResult, SdfNode, SmartUvOptions,
-        SmartUvReport, Surface, bake_high_to_low, bake_procedural_maps, build_catenary_cable,
-        build_character_base, build_character_hair, build_foliage_cards, build_sdf_blend_mesh,
+        HighToLowBakeOptions, MirrorWeldOptions, MirrorWeldReport, QuadRetopoOptions,
+        QuadRetopoResult, SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry,
+        SdfBlendOptions, SdfBlendResult, SdfNode, SmartUvOptions, SmartUvReport, Surface,
+        bake_high_to_low, bake_procedural_maps, build_catenary_cable, build_character_base,
+        build_character_hair, build_foliage_cards, build_sdf_blend_mesh,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
         export::{
             AlphaMode, EmbeddedTextures, Material, Options as ExportOptions, TextureReference,
         },
-        extract_garment_shell, mirror_weld_mesh,
+        extract_garment_shell, mirror_weld_mesh, quad_retopo_mesh,
         synth::{
             MaterialSynthOptions, SynthesizedMaterialMaps, apply_synthesized_maps_to_material,
             synthesize_pbr_material,
@@ -780,6 +781,47 @@ impl Model {
     pub fn remesh(&mut self, options: IsotropicRemeshOptions) -> Result<&mut Self> {
         let _stats = self.remesh_with_report(options)?;
         Ok(self)
+    }
+
+    /// Retopologize the active mesh into a validated quad-dominant organic mesh using
+    /// curvature-aligned triangle pairing, optional X-symmetry coupling, and local coplanarity
+    /// projection.
+    ///
+    /// Commits atomically through the document transaction log with full undo/redo support.
+    /// When the model is rigged, active skin weights, skeleton bones, and animation clips are
+    /// cleanly re-transferred onto the retopologized mesh; preserved UV0 coordinates and embedded
+    /// PBR textures are kept.
+    pub fn quad_retopo(&mut self, options: &QuadRetopoOptions) -> Result<QuadRetopoResult> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "quad_retopo requires a non-empty mesh".into(),
+            ));
+        }
+        let prev_mesh = self.mesh().clone();
+        let prev_skin = self.skin.clone();
+        let prev_textures = self.embedded_textures.clone();
+        let result = quad_retopo_mesh(self.mesh(), options)?;
+        self.commit_operation(
+            "quad_retopo",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(result.mesh.clone()),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+        )?;
+        self.embedded_textures = prev_textures;
+        self.prune_unused_embedded_textures();
+        if let Some(ref old_skin) = prev_skin {
+            let (transferred, _) = character_skin::transfer_skin_weights(
+                &prev_mesh,
+                old_skin,
+                self.mesh(),
+                self.revision(),
+                &character_skin::WeightTransferOptions::default(),
+            )?;
+            self.skin = Some(transferred);
+        }
+        Ok(result)
     }
 
     /// Translate all vertices of the model by `offset`.
@@ -2422,6 +2464,11 @@ impl Model {
     /// Borrow the attached skinning and animation [`character_skin::Definition`], if rigged.
     pub fn skin_definition(&self) -> Option<&character_skin::Definition> {
         self.skin.as_ref()
+    }
+
+    /// Borrow the PBR material definitions stored on this model, keyed by face material slot ID.
+    pub fn materials(&self) -> &BTreeMap<u32, Material> {
+        &self.materials
     }
 
     /// Borrow the embedded PNG textures stored on this model (e.g. from procedural PBR synthesis,

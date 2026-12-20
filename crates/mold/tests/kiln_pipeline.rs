@@ -3486,3 +3486,404 @@ fn phase32_character_pbr_paint_22bone_hero_rig_and_zero_alloc_runtime_animator()
 
     Ok(())
 }
+
+#[test]
+fn phase33_quad_retopo_composed_2dc_hero_spring_bones_and_world_streamer() -> mold::Result<()> {
+    fn mat4_pos(m: &[f32; 16]) -> [f32; 3] {
+        [m[12], m[13], m[14]]
+    }
+    fn dist3(a: [f32; 3], b: [f32; 3]) -> f32 {
+        let dx = f64::from(a[0] - b[0]);
+        let dy = f64::from(a[1] - b[1]);
+        let dz = f64::from(a[2] - b[2]);
+        (dx * dx + dy * dy + dz * dz).sqrt() as f32
+    }
+    fn bone_rest_world(bones: &[EngineBone], index: usize) -> [f32; 3] {
+        let mut p = [0.0_f64; 3];
+        let mut cur = Some(index);
+        while let Some(i) = cur {
+            let b = &bones[i];
+            p[0] += f64::from(b.rest_translation[0]);
+            p[1] += f64::from(b.rest_translation[1]);
+            p[2] += f64::from(b.rest_translation[2]);
+            cur = b.parent.map(|parent| parent as usize);
+        }
+        [p[0] as f32, p[1] as f32, p[2] as f32]
+    }
+
+    // 1. Heroic A-pose base -> FrontierRanger PBR -> 22-bone HeroBiped -> WalkCycle clip
+    //    -> Model::quad_retopo verifying quad_ratio > 0.35, symmetry preserved, and skin
+    //    weights cleanly re-transferred.
+    let (mut hero, base_res) = Model::character_base(CharacterBaseOptions {
+        archetype: CharacterArchetype::Heroic,
+        pose: CharacterPose::APose,
+        resolution: 22,
+        ..CharacterBaseOptions::default()
+    })?;
+    let paint = hero.synthesize_character_pbr(&CharacterPaintSpec {
+        preset: CharacterPaintPreset::FrontierRanger,
+        material_name: "frontier_ranger".into(),
+        resolution: 128,
+        seed: 33,
+        ..CharacterPaintSpec::default()
+    })?;
+    assert_eq!(paint.embedded_textures.len(), 4);
+
+    let mut hero = hero.auto_rig_preset(RigPreset::HeroBiped, None, AutoSkinOptions::default())?;
+    hero.add_procedural_clip(AnimationPreset::WalkCycle, 1.2, 0.65, None)?;
+
+    // Extract tunic BEFORE quad_retopo (since role_faces reference base FaceIds).
+    let mut tunic_faces = Vec::new();
+    tunic_faces.extend_from_slice(&base_res.role_faces["torso"]);
+    tunic_faces.extend_from_slice(&base_res.role_faces["pelvis"]);
+    let mut tunic = hero
+        .extract_garment_shell(
+            &tunic_faces,
+            GarmentShellOptions {
+                ease: 0.016,
+                thickness: 0.008,
+                hem_flare: 0.012,
+                smooth_iterations: 1,
+            },
+        )?
+        .assign_material_all(
+            "ranger_tunic",
+            PbrMaterial::new("ranger_tunic", [0.22, 0.34, 0.24, 1.0]).roughness(0.82),
+        )?;
+    let tunic_xfer = tunic.transfer_skin_weights_from(&hero, WeightTransferOptions::default())?;
+    assert_eq!(tunic_xfer.transferred_vertices, tunic.mesh().vertices.len());
+
+    // Retopologize the rigged hero into a quad-dominant organic mesh.
+    let retopo = hero.quad_retopo(&QuadRetopoOptions::default())?;
+    assert!(
+        retopo.quad_ratio > 0.35,
+        "expected quad_ratio > 0.35, got {:.3} (quads={}, tris={})",
+        retopo.quad_ratio,
+        retopo.quad_count,
+        retopo.triangle_count
+    );
+    assert!(retopo.quad_count > 0);
+    assert!(retopo.mean_quad_quality > 0.5);
+    assert_eq!(hero.embedded_textures().len(), 4);
+
+    let retopo_skin = hero
+        .skin_definition()
+        .expect("quad_retopo must re-transfer active skin weights");
+    assert_eq!(retopo_skin.bones.len(), 22);
+    assert_eq!(retopo_skin.weights.len(), hero.mesh().vertices.len());
+    assert_eq!(retopo_skin.clips.len(), 1);
+
+    let audit = hero.audit_character(None, CharacterAuditOptions::default())?;
+    assert!(audit.watertight, "quad-retopo hero must remain watertight");
+    assert!(audit.has_skin);
+    assert_eq!(audit.bone_count, 22);
+    assert!(
+        audit.max_weight_sum_error < 1e-4,
+        "re-transferred skin weights must be normalized, got {}",
+        audit.max_weight_sum_error
+    );
+    assert!(
+        audit.symmetry_max_error < 2e-2,
+        "quad_retopo must preserve X-symmetry, got max_err={}",
+        audit.symmetry_max_error
+    );
+
+    // 2. Bake spring-bone secondary motion into a validated clip via `bake_spring_chain_to_clip`.
+    let spring_cfg = SpringChainConfig {
+        name: "arm_l_spring".into(),
+        bone_names: vec!["arm_l".into(), "forearm_l".into(), "hand_l".into()],
+        stiffness: 16.0,
+        damping: 0.20,
+        gravity: [0.0, 0.0, -9.81],
+        wind: [5.0, 2.0, 0.0],
+        max_angle_rad: 0.60,
+    };
+    let walk_clip = retopo_skin.clips[0].clone();
+    let baked_spring_clip = bake_spring_chain_to_clip(retopo_skin, &walk_clip, &spring_cfg, 2)?;
+    assert_eq!(baked_spring_clip.name, walk_clip.name);
+    assert_eq!(baked_spring_clip.keys.len(), walk_clip.keys.len());
+
+    // Add a second clip (IdleBreathe) and facial morph onto hero so composed hero has 2 clips + 1 morph.
+    hero.add_procedural_clip(AnimationPreset::IdleBreathe, 2.0, 0.80, None)?
+        .add_procedural_morph_target(MorphPreset::Smile, "smile", 0.75)?;
+    let mut hero_skin = hero.skin_definition().expect("hero skin").clone();
+    hero_skin.clips[0] = baked_spring_clip;
+
+    // 3. Build helmet + AlphaCards hair and compose 4 parts via `compose_skinned_character`.
+    let (hero_lo, hero_hi) = hero.bounds().expect("hero bounds");
+    let head_z = hero_lo[2] + 0.915 * (hero_hi[2] - hero_lo[2]);
+    let helmet = Model::box_solid([0.26, 0.26, 0.20])?
+        .chamfer_outer_caps(0.03)?
+        .translate([0.0, 0.0, head_z + 0.05])?
+        .assign_material_all(
+            "steel_helm",
+            PbrMaterial::new("steel_helm", [0.58, 0.60, 0.64, 1.0])
+                .metallic(0.85)
+                .roughness(0.30),
+        )?;
+    let hair = Model::character_hair(
+        HairOptions {
+            style: HairStyle::SweptBack,
+            geometry_mode: HairGeometryMode::AlphaCards,
+            head_center: [0.0, 0.0, head_z],
+            head_radius: 0.115,
+            strand_count: 14,
+            texture_resolution: 64,
+            seed: 33,
+            ..HairOptions::default()
+        },
+        Some(&hero),
+    )?;
+    assert_eq!(hair.embedded_textures().len(), 1);
+
+    let hero_skinned_ref = hero.to_skinned_engine_asset("ref_hero")?;
+    let pack_sockets: Vec<PackSocket> = base_res
+        .sockets
+        .iter()
+        .map(|s| {
+            let bone_index = hero_skinned_ref
+                .bones
+                .iter()
+                .position(|b| b.name == s.bone_name)
+                .unwrap_or(0);
+            let bw = bone_rest_world(&hero_skinned_ref.bones, bone_index);
+            PackSocket {
+                name: s.name.clone(),
+                bone_index: bone_index as u32,
+                bone_name: hero_skinned_ref.bones[bone_index].name.clone(),
+                local_translation: [
+                    s.position[0] as f32 - bw[0],
+                    s.position[1] as f32 - bw[1],
+                    s.position[2] as f32 - bw[2],
+                ],
+                local_rotation_quat: s.rotation_quat,
+            }
+        })
+        .collect();
+
+    let body_part = CharacterPartInput {
+        name: "body".into(),
+        mesh: hero.mesh().clone(),
+        skin: Some(hero_skin),
+        rigid_bone_name: None,
+        materials: hero.materials().clone(),
+        embedded_textures: hero.embedded_textures().clone(),
+        allow_self_intersections: false,
+    };
+    let attachments = vec![
+        CharacterPartInput {
+            name: "tunic".into(),
+            mesh: tunic.mesh().clone(),
+            skin: Some(tunic.skin_definition().expect("tunic skin").clone()),
+            rigid_bone_name: None,
+            materials: tunic.materials().clone(),
+            embedded_textures: tunic.embedded_textures().clone(),
+            allow_self_intersections: false,
+        },
+        CharacterPartInput {
+            name: "helmet".into(),
+            mesh: helmet.mesh().clone(),
+            skin: None,
+            rigid_bone_name: Some("head".into()),
+            materials: helmet.materials().clone(),
+            embedded_textures: helmet.embedded_textures().clone(),
+            allow_self_intersections: false,
+        },
+        CharacterPartInput {
+            name: "hair".into(),
+            mesh: hair.mesh().clone(),
+            skin: None,
+            rigid_bone_name: Some("head".into()),
+            materials: hair.materials().clone(),
+            embedded_textures: hair.embedded_textures().clone(),
+            allow_self_intersections: true,
+        },
+    ];
+
+    let composed = compose_skinned_character(
+        &body_part,
+        &attachments,
+        &ComposeCharacterOptions {
+            name: "dressed_ranger_p33".into(),
+            atlas_opaque_materials: true,
+            atlas_resolution: 256,
+            include_ragdoll: true,
+            sockets: pack_sockets,
+        },
+    )?;
+    assert_eq!(composed.part_count, 4);
+    assert_eq!(composed.draw_calls, 2);
+    assert_eq!(composed.opaque_slots, 1);
+    assert_eq!(composed.alpha_mask_slots, 1);
+    assert_eq!(&composed.glb_bytes[0..4], b"glTF");
+
+    // Verify glTF 2.0 structure of composed GLB.
+    let glb_json_len = u32::from_le_bytes(composed.glb_bytes[12..16].try_into().unwrap()) as usize;
+    let glb_doc: serde_json::Value =
+        serde_json::from_slice(&composed.glb_bytes[20..20 + glb_json_len])
+            .expect("composed GLB JSON");
+    assert_eq!(glb_doc["asset"]["version"], serde_json::json!("2.0"));
+    assert_eq!(
+        glb_doc["skins"][0]["joints"].as_array().map(Vec::len),
+        Some(22)
+    );
+    assert_eq!(glb_doc["materials"].as_array().map(Vec::len), Some(2));
+    assert_eq!(glb_doc["animations"].as_array().map(Vec::len), Some(2));
+    assert_eq!(
+        glb_doc["materials"][0]["alphaMode"],
+        serde_json::json!("OPAQUE")
+    );
+    assert_eq!(
+        glb_doc["materials"][1]["alphaMode"],
+        serde_json::json!("MASK")
+    );
+
+    // 4. Pack 2x2 tiled terrain (with 2 LODs) + composed 2dc hero into indexed MOLDPAK1 (flags==3).
+    let terrain = build_tiled_terrain(&TiledTerrainOptions {
+        tiles_x: 2,
+        tiles_y: 2,
+        tile_size: 8.0,
+        subdivisions_per_tile: 8,
+        height_scale: 1.4,
+        seed: 33,
+        origin: [0.0, 0.0, 0.0],
+        carve_kind: Some(CarveKind::River),
+        path_points: vec![[-7.0, -2.0], [0.0, 0.5], [7.0, 2.0]],
+        path_width: 2.0,
+        path_depth: 0.8,
+        path_bank_slope: 0.75,
+        vertex_color_mode: Some(VertexColorMode::TerrainSplat),
+        material_preset: MaterialPreset::WeatheredStone,
+        top_coat: Some(TopCoatKind::Moss),
+        texture_resolution: 64,
+        lod_ratios: vec![0.5, 0.25],
+        build_colliders: true,
+        scene_name: "p33_terrain".into(),
+    })?;
+
+    let mut pack_builder = MoldPackBuilder::new();
+    pack_builder
+        .add_pack(&terrain.pack)
+        .add_pack_asset(composed.pack_asset.clone());
+    let pack_bytes = pack_builder.to_bytes_indexed()?;
+    let idx = MoldPack::inspect_index(&pack_bytes)?;
+    assert_eq!(
+        idx.header.flags,
+        MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN
+    );
+    assert_eq!(idx.header.flags, 3);
+
+    // Also exercise `world_streamer_from_moldpack_file`.
+    let tmp_path = std::env::temp_dir().join(format!(
+        "mold_phase33_world_{}.moldpack",
+        std::process::id()
+    ));
+    std::fs::write(&tmp_path, &pack_bytes)?;
+    let streamer_from_file = world_streamer_from_moldpack_file(&tmp_path)?;
+    let _ = std::fs::remove_file(&tmp_path);
+    assert_eq!(streamer_from_file.index().assets.len(), 5);
+
+    // 5. WorldStreamer: lazy camera streaming, select_lod, and < 2 µs terrain height sampling
+    //    feeding CharacterAnimator::apply_two_bone_ik + live CharacterAnimator::add_spring_chain.
+    let mut streamer = WorldStreamer::from_moldpack_bytes(pack_bytes)?;
+    assert!(streamer.loaded_asset_names().is_empty());
+
+    let delta = streamer.update_camera([0.0, 0.0, 1.5], 20.0, 40.0)?;
+    assert_eq!(delta.loaded.len(), 5);
+    assert!(delta.unloaded.is_empty());
+    assert_eq!(delta.active_asset_count, 5);
+
+    assert_eq!(streamer.select_lod("tile_0_0", 5.0, &[12.0, 30.0]), Some(0));
+    assert_eq!(
+        streamer.select_lod("tile_0_0", 18.0, &[12.0, 30.0]),
+        Some(1)
+    );
+    assert_eq!(
+        streamer.select_lod("tile_0_0", 45.0, &[12.0, 30.0]),
+        Some(2)
+    );
+
+    let queries = 1_000usize;
+    let t_start = std::time::Instant::now();
+    let mut height_acc = 0.0_f64;
+    for i in 0..queries {
+        let x = -6.5 + 13.0 * ((i % 32) as f32 / 31.0);
+        let y = -6.5 + 13.0 * ((i / 32) as f32 / 31.0);
+        let sample = streamer
+            .sample_terrain_height(x, y)
+            .expect("terrain height must hit 2x2 grid");
+        assert!(sample.height.is_finite());
+        assert!(sample.normal[2] > 0.1);
+        height_acc += f64::from(sample.height);
+    }
+    let us_per_sample = (t_start.elapsed().as_secs_f64() * 1_000_000.0) / (queries as f64);
+    assert!(height_acc.is_finite());
+    assert!(us_per_sample.is_finite() && us_per_sample >= 0.0);
+    #[cfg(not(debug_assertions))]
+    assert!(
+        us_per_sample < 2.0,
+        "expected sample_terrain_height < 2.0 us/sample in release, got {us_per_sample:.3} us/sample"
+    );
+
+    // Live spring chain + terrain-sampled 2-bone foot IK on the streamed composed 2dc hero.
+    let streamed_skin = streamer
+        .loaded_asset("dressed_ranger_p33")
+        .expect("dressed_ranger_p33 loaded")
+        .skin
+        .clone()
+        .expect("dressed_ranger_p33 skin");
+    let mut anim = CharacterAnimator::from_pack_skin(streamed_skin)?;
+    anim.add_spring_chain(SpringChainConfig {
+        name: "live_arm_l".into(),
+        bone_names: vec!["arm_l".into(), "forearm_l".into(), "hand_l".into()],
+        stiffness: 18.0,
+        damping: 0.20,
+        gravity: [0.0, 0.0, -9.81],
+        wind: [4.0, 1.5, 0.0],
+        max_angle_rad: 0.55,
+    })?;
+    assert_eq!(anim.spring_chain_count(), 1);
+    anim.play_clip("walk_cycle", true)?;
+    anim.set_morph_weight("smile", 0.5)?;
+    let hand_before = mat4_pos(&anim.bone_world_matrix("hand_l").unwrap());
+    for _ in 0..30 {
+        anim.tick(1.0 / 60.0);
+    }
+    let hand_after = mat4_pos(&anim.bone_world_matrix("hand_l").unwrap());
+    assert!(
+        dist3(hand_before, hand_after) > 1e-4,
+        "live spring chain + clip must move hand_l"
+    );
+
+    // Feed sampled terrain height directly into `apply_two_bone_ik`.
+    let ground_center = streamer
+        .sample_terrain_height(1.0, 1.0)
+        .expect("center sample")
+        .height;
+    let foot_ground = streamer
+        .sample_terrain_height(1.0, 1.12)
+        .expect("foot sample")
+        .height;
+    let leg_pos = mat4_pos(&anim.bone_world_matrix("leg_l").unwrap());
+    let shin_pos = mat4_pos(&anim.bone_world_matrix("shin_l").unwrap());
+    let foot_pos = mat4_pos(&anim.bone_world_matrix("foot_l").unwrap());
+    let max_reach = (dist3(leg_pos, shin_pos) + dist3(shin_pos, foot_pos)) * 0.92;
+    let target_z = (foot_pos[2] + (foot_ground - ground_center).clamp(-0.12, 0.12))
+        .clamp(leg_pos[2] - 0.88 * max_reach, leg_pos[2] - 0.35 * max_reach);
+    let target = [leg_pos[0], leg_pos[1] + 0.12, target_z];
+    let ik = anim.apply_two_bone_ik("leg_l", "shin_l", "foot_l", target, [0.0, 1.0, 0.0])?;
+    assert!(!ik.clamped, "terrain foot IK target must be reachable");
+    assert!(
+        ik.reach_error < 1e-3,
+        "expected IK reach_error < 1e-3, got {}",
+        ik.reach_error
+    );
+
+    // Evict far camera to confirm WorldStreamer hysteresis eviction.
+    let evict = streamer.update_camera([500.0, 500.0, 0.0], 20.0, 40.0)?;
+    assert_eq!(evict.unloaded.len(), 5);
+    assert_eq!(evict.active_asset_count, 0);
+    assert!(streamer.sample_terrain_height(0.0, 0.0).is_none());
+
+    Ok(())
+}

@@ -172,6 +172,7 @@ pub mod targeted_collapse;
 pub mod vertex_bevel;
 pub mod vertex_slide;
 pub mod wireframe;
+pub mod world_streamer;
 /// Attribute policy for newly generated isolated prismatic bevel strips.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,

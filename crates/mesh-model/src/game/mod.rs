@@ -35,6 +35,12 @@ pub use character_paint::{
     CharacterZoneMaterial, CharacterZoneRule, CharacterZoneTarget, FacialPaintSpec,
     synthesize_character_pbr,
 };
+pub mod quad_retopo;
+pub use quad_retopo::{QuadRetopoOptions, QuadRetopoResult, quad_retopo_mesh};
+pub mod character_compose;
+pub use character_compose::{
+    CharacterPartInput, ComposeCharacterOptions, ComposedCharacterResult, compose_skinned_character,
+};
 pub mod world_kit;
 pub use world_kit::{
     ModularKitOptions, ModularKitOutput, ModularPiece, ModularPieceKind, TerrainTile,
