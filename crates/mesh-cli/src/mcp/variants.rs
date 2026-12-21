@@ -158,7 +158,9 @@ fn parse_variants(session: &mut Session, args: &Map<String, Value>) -> Result<Ve
                     .ok_or_else(|| {
                         format!("variants[{idx}].steps[{sidx}] requires string field 'op'")
                     })?;
-                if !modeling::is_modeling_tool(&op) {
+                if !modeling::is_modeling_tool(&op)
+                    && !matches!(op.as_str(), "build_primitive" | "mirror_weld")
+                {
                     return Err(
                         format!("variants[{idx}].steps[{sidx}] has unsupported op {op:?}").into(),
                     );
@@ -355,12 +357,16 @@ pub(crate) fn tool_explore_variants(
     for (name, outcome) in evaluated {
         match outcome {
             Ok(entry) => {
-                let mesh = &entry.preview().mesh;
+                let preview = entry.preview();
+                let mesh = &preview.mesh;
                 let vertices = mesh.vertices.len();
                 let faces = mesh.faces.len();
                 let edges = mesh.edges.len();
                 let bounds = mesh_bounds(mesh);
                 let size = bounds.map(|(lo, hi)| [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]]);
+                let material_count = preview.game_assets.materials.len();
+                let lod_count = preview.game_assets.lods.len();
+                let collider_count = preview.game_assets.colliders.len();
                 let token = session.allocate_pending_token(base_revision)?;
                 session.pending.insert(token.clone(), entry);
                 let stats_line = format!("V:{vertices} F:{faces}");
@@ -373,6 +379,9 @@ pub(crate) fn tool_explore_variants(
                     "edges": edges,
                     "bounds": bounds.map(|(lo, hi)| json!({"min": lo, "max": hi})),
                     "size": size,
+                    "material_count": material_count,
+                    "lod_count": lod_count,
+                    "collider_count": collider_count,
                     "error": Value::Null,
                 });
                 records.push(VariantRecord {

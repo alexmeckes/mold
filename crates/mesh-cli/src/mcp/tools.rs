@@ -48,59 +48,25 @@ pub(crate) struct CachedAssembly {
     pub part_textures: BTreeMap<String, BTreeMap<String, Vec<u8>>>,
 }
 
-#[derive(Default)]
-struct SessionCompositionCache {
-    scene: Option<CachedScene>,
-    assembly: Option<CachedAssembly>,
+pub(crate) fn store_session_scene(session: &mut Session, scene: CachedScene) {
+    session.cached_scene = Some(scene);
 }
 
-static SESSION_COMPOSITIONS: std::sync::OnceLock<
-    std::sync::Mutex<BTreeMap<String, SessionCompositionCache>>,
-> = std::sync::OnceLock::new();
-
-fn composition_cache() -> &'static std::sync::Mutex<BTreeMap<String, SessionCompositionCache>> {
-    SESSION_COMPOSITIONS.get_or_init(|| std::sync::Mutex::new(BTreeMap::new()))
+pub(crate) fn store_session_assembly(session: &mut Session, assembly: CachedAssembly) {
+    session.cached_assembly = Some(assembly);
 }
 
-pub(crate) fn store_session_scene(session: &Session, scene: CachedScene) {
-    let mut map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.entry(session.asset_token_namespace.clone())
-        .or_default()
-        .scene = Some(scene);
+fn load_session_scene(session: &Session) -> Option<&CachedScene> {
+    session.cached_scene.as_ref()
 }
 
-pub(crate) fn store_session_assembly(session: &Session, assembly: CachedAssembly) {
-    let mut map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.entry(session.asset_token_namespace.clone())
-        .or_default()
-        .assembly = Some(assembly);
+fn load_session_assembly(session: &Session) -> Option<&CachedAssembly> {
+    session.cached_assembly.as_ref()
 }
 
-fn load_session_scene(session: &Session) -> Option<CachedScene> {
-    let map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.get(&session.asset_token_namespace)
-        .and_then(|entry| entry.scene.clone())
-}
-
-fn load_session_assembly(session: &Session) -> Option<CachedAssembly> {
-    let map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.get(&session.asset_token_namespace)
-        .and_then(|entry| entry.assembly.clone())
-}
-
-fn clear_session_compositions(session: &Session) {
-    let mut map = composition_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    map.remove(&session.asset_token_namespace);
+fn clear_session_compositions(session: &mut Session) {
+    session.cached_scene = None;
+    session.cached_assembly = None;
 }
 
 pub(crate) fn is_known_tool(name: &str) -> bool {
@@ -515,6 +481,7 @@ pub(crate) fn definitions() -> Value {
                                             "op": {
                                                 "type": "string",
                                                 "enum": [
+                                                    "build_primitive",
                                                     "select_geometry",
                                                     "extrude_faces",
                                                     "inset_faces",
@@ -522,7 +489,9 @@ pub(crate) fn definitions() -> Value {
                                                     "boolean_op",
                                                     "sketch_extrude",
                                                     "transform_or_pattern",
+                                                    "mirror_weld",
                                                     "subdivide_or_smooth",
+                                                    "remesh_mesh",
                                                     "revolve_profile",
                                                     "loft_sections",
                                                     "sweep_profile",
@@ -532,6 +501,8 @@ pub(crate) fn definitions() -> Value {
                                                     "assign_material",
                                                     "unwrap_and_pack_uvs",
                                                     "set_auto_smooth",
+                                                    "generate_lods",
+                                                    "build_collision_hull",
                                                     "build_architecture",
                                                     "build_foliage",
                                                     "build_terrain",
@@ -758,7 +729,7 @@ fn lossless_arguments_from_line(raw_line: Option<&str>) -> Result<Option<Value>>
         .cloned())
 }
 
-fn build_primitive_from_args(args: &Map<String, Value>) -> Result<Primitive> {
+pub(crate) fn build_primitive_from_args(args: &Map<String, Value>) -> Result<Primitive> {
     let kind = require_str(args, "kind")?;
     match kind {
         "box" => {
@@ -1179,6 +1150,7 @@ fn tool_inspect_scene(session: &mut Session, args: &Map<String, Value>) -> Resul
                             "colliders": session.colliders.len(),
                             "embedded_textures": session.embedded_textures.len(),
                             "has_high_poly": session.high_poly_source.is_some(),
+                            "scene_nodes": session.scene_graph().nodes.len(),
                         }),
                     );
                 }
@@ -2634,7 +2606,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
             let cached = load_session_scene(session).ok_or(
                 "render_preview(source='scene') requires an active scene; call build_scene first",
             )?;
-            Some(merge_scene_for_render(&cached)?)
+            Some(merge_scene_for_render(cached)?)
         }
         "assembly" => {
             if token.is_some() || lod_level.is_some_and(|l| l >= 1) {
@@ -2643,21 +2615,57 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         .into(),
                 );
             }
-            let cached = if let Some(cached) = load_session_assembly(session) {
-                cached
+            let cached: Cow<'_, CachedAssembly> = if let Some(cached) =
+                load_session_assembly(session)
+            {
+                Cow::Borrowed(cached)
+            } else if !session.scene_graph().nodes.is_empty() {
+                let sg = session.scene_graph();
+                let world = sg.resolve_world_transforms()?;
+                let mut parts = BTreeMap::new();
+                let mut instances = Vec::with_capacity(sg.nodes.len());
+                let mut part_materials = BTreeMap::new();
+                let mut part_textures = BTreeMap::new();
+                for (name, node) in &sg.nodes {
+                    parts.insert(
+                        name.clone(),
+                        mesh_model::assembly::ResolvedPart {
+                            mesh: node.mesh.clone(),
+                            pivot: [0.0, 0.0, 0.0],
+                            sockets: BTreeMap::new(),
+                        },
+                    );
+                    if !node.game_assets.materials.is_empty() {
+                        part_materials.insert(name.clone(), node.game_assets.materials.clone());
+                    }
+                    if !node.game_assets.embedded_textures.is_empty() {
+                        part_textures
+                            .insert(name.clone(), node.game_assets.embedded_textures.clone());
+                    }
+                    instances.push(mesh_model::assembly::ResolvedInstance {
+                        name: name.clone(),
+                        part: name.clone(),
+                        frame: world.get(name).cloned().unwrap_or_default(),
+                    });
+                }
+                Cow::Owned(CachedAssembly {
+                    output: mesh_model::assembly::Output { parts, instances },
+                    part_materials,
+                    part_textures,
+                })
             } else if let Some(asset) = &session.asset {
-                CachedAssembly {
+                Cow::Owned(CachedAssembly {
                     output: asset.resolve()?,
                     part_materials: BTreeMap::new(),
                     part_textures: BTreeMap::new(),
-                }
+                })
             } else {
                 return Err(
                     "render_preview(source='assembly') requires an active assembly; call assemble_parts first"
                         .into(),
                 );
             };
-            Some(merge_assembly_for_render(&cached)?)
+            Some(merge_assembly_for_render(cached.as_ref())?)
         }
         _ => unreachable!(),
     };

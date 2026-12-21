@@ -11,7 +11,11 @@ use mesh_model::{
         SceneGraph, SceneInstance, export_scene_glb, quat_from_euler_deg, quat_to_matrix_col_major,
         sample_surface_height, scatter_on_surface, scene_bounds, verify_scene_glb,
     },
+    world_compiler::{
+        HlodOptions, NavMeshBakeOptions, bake_chunk_hlod, bake_navmesh, bake_trimesh_bvh,
+    },
 };
+use mold_runtime::{MOLDPAK_FLAG_WORLD_PHYSICS_NAV, WorldPhysicsNav};
 use std::{
     f64::consts::{PI, TAU},
     path::Path,
@@ -351,11 +355,128 @@ fn build_scene_schema() -> Value {
             "export_moldpack_path": {
                 "type": "string",
                 "description": "Optional file path to export a verified indexed MOLDPAK1 binary scene container with all referenced prototypes and placed instances."
+            },
+            "bake_navmesh": {
+                "type": "boolean",
+                "default": false,
+                "description": "Bake a Recast-style Z-up convex-polygon NavMesh from the composed scene and embed it in MOLDPAK1 (MOLDPAK_FLAG_WORLD_PHYSICS_NAV)."
+            },
+            "bake_trimesh_bvh": {
+                "type": "boolean",
+                "default": false,
+                "description": "Bake a flat SAH-BVH2 static TrimeshBvh physics collider from the composed scene and embed it in MOLDPAK1."
+            },
+            "bake_chunk_hlod": {
+                "type": "boolean",
+                "default": false,
+                "description": "Merge and QEM-simplify composed scene instances into a single-draw-call chunk HLOD."
+            },
+            "navmesh_cell_size": {
+                "type": "number",
+                "exclusiveMinimum": 0.0,
+                "default": 0.5,
+                "description": "Horizontal voxel cell size in world units for bake_navmesh (default 0.5)."
+            },
+            "hlod_target_triangles": {
+                "type": "integer",
+                "minimum": 4,
+                "default": 256,
+                "description": "Target maximum triangle count for bake_chunk_hlod (default 256)."
             }
         },
         "required": ["assets"],
         "additionalProperties": false
     })
+}
+
+fn transform_point_trs(
+    p: [f32; 3],
+    translation: [f32; 3],
+    q: [f32; 4],
+    scale: [f32; 3],
+) -> [f32; 3] {
+    let sx = f64::from(p[0]) * f64::from(scale[0]);
+    let sy = f64::from(p[1]) * f64::from(scale[1]);
+    let sz = f64::from(p[2]) * f64::from(scale[2]);
+    let [qx, qy, qz, qw] = q.map(f64::from);
+    // Rotate [sx, sy, sz] by unit quaternion q.
+    let tx = 2.0 * (qy * sz - qz * sy);
+    let ty = 2.0 * (qz * sx - qx * sz);
+    let tz = 2.0 * (qx * sy - qy * sx);
+    let rx = sx + qw * tx + (qy * tz - qz * ty);
+    let ry = sy + qw * ty + (qz * tx - qx * tz);
+    let rz = sz + qw * tz + (qx * ty - qy * tx);
+    [
+        (rx + f64::from(translation[0])) as f32,
+        (ry + f64::from(translation[1])) as f32,
+        (rz + f64::from(translation[2])) as f32,
+    ]
+}
+
+fn quat_to_rotation_mat3(q: [f32; 4]) -> [[f32; 3]; 3] {
+    let [x, y, z, w] = q.map(f64::from);
+    let norm = (x * x + y * y + z * z + w * w).sqrt();
+    let (x, y, z, w) = if norm > 1e-12 && norm.is_finite() {
+        (x / norm, y / norm, z / norm, w / norm)
+    } else {
+        (0.0, 0.0, 0.0, 1.0)
+    };
+    let xx = x * x;
+    let yy = y * y;
+    let zz = z * z;
+    let xy = x * y;
+    let xz = x * z;
+    let yz = y * z;
+    let wx = w * x;
+    let wy = w * y;
+    let wz = w * z;
+    [
+        [
+            (1.0 - 2.0 * (yy + zz)) as f32,
+            (2.0 * (xy - wz)) as f32,
+            (2.0 * (xz + wy)) as f32,
+        ],
+        [
+            (2.0 * (xy + wz)) as f32,
+            (1.0 - 2.0 * (xx + zz)) as f32,
+            (2.0 * (yz - wx)) as f32,
+        ],
+        [
+            (2.0 * (xz - wy)) as f32,
+            (2.0 * (yz + wx)) as f32,
+            (1.0 - 2.0 * (xx + yy)) as f32,
+        ],
+    ]
+}
+
+fn merge_scene_instances_to_polymesh(graph: &SceneGraph) -> PolyMesh {
+    let mut merged = PolyMesh::default();
+    let mut next_vid = 1u64;
+    let mut next_fid = 1u64;
+    for inst in &graph.instances {
+        let Some(asset) = graph.assets.get(&inst.asset) else {
+            continue;
+        };
+        let mut vmap = BTreeMap::new();
+        for (&old_vid, &p) in &asset.mesh.vertices {
+            let new_vid = mesh_model::VertexId(next_vid);
+            next_vid += 1;
+            vmap.insert(old_vid, new_vid);
+            merged.vertices.insert(
+                new_vid,
+                transform_point_trs(p, inst.translation, inst.rotation_quat, inst.scale),
+            );
+        }
+        for face in asset.mesh.faces.values() {
+            let new_fid = mesh_model::FaceId(next_fid);
+            next_fid += 1;
+            let mut cloned = face.clone();
+            cloned.vertices = face.vertices.iter().map(|v| vmap[v]).collect();
+            merged.faces.insert(new_fid, cloned);
+        }
+    }
+    merged.next_id = next_vid.max(next_fid);
+    merged
 }
 
 pub(super) fn definitions() -> Vec<Value> {
@@ -1207,6 +1328,100 @@ pub(super) fn call_scene_tool(
         "instances_preview": instances_preview,
     });
 
+    let bake_navmesh_flag = optional_bool(args, "bake_navmesh", false)?;
+    let bake_trimesh_bvh_flag = optional_bool(args, "bake_trimesh_bvh", false)?;
+    let bake_chunk_hlod_flag = optional_bool(args, "bake_chunk_hlod", false)?;
+    let navmesh_cell_size = optional_f64(args, "navmesh_cell_size")?.unwrap_or(0.5) as f32;
+    if !navmesh_cell_size.is_finite() || navmesh_cell_size <= 0.0 {
+        return Err("build_scene 'navmesh_cell_size' must be finite and positive".into());
+    }
+    let hlod_target_triangles =
+        optional_u32(args, "hlod_target_triangles")?.unwrap_or(256) as usize;
+    if hlod_target_triangles < 4 {
+        return Err("build_scene 'hlod_target_triangles' must be >= 4".into());
+    }
+
+    let mut world_physics_nav = WorldPhysicsNav::default();
+    let mut world_compiler_json = Map::new();
+    if (bake_navmesh_flag || bake_trimesh_bvh_flag || bake_chunk_hlod_flag)
+        && !graph.instances.is_empty()
+    {
+        let merged_world_mesh = merge_scene_instances_to_polymesh(&graph);
+        if bake_trimesh_bvh_flag {
+            let bvh = bake_trimesh_bvh(&merged_world_mesh)?;
+            world_compiler_json.insert(
+                "trimesh_bvh".into(),
+                json!({
+                    "triangles": bvh.indices.len(),
+                    "vertices": bvh.positions.len(),
+                    "nodes": bvh.nodes.len(),
+                }),
+            );
+            world_physics_nav
+                .trimesh_bvhs
+                .insert(pack_scene_name.to_owned(), bvh);
+        }
+        if bake_navmesh_flag {
+            let nav_opts = NavMeshBakeOptions {
+                cell_size: navmesh_cell_size,
+                ..NavMeshBakeOptions::default()
+            };
+            let nav = bake_navmesh(&merged_world_mesh, &nav_opts)?;
+            world_compiler_json.insert(
+                "navmesh".into(),
+                json!({
+                    "polygons": nav.polys.len(),
+                    "vertices": nav.vertices.len(),
+                    "portals": nav.portals.len(),
+                    "cell_size": navmesh_cell_size,
+                }),
+            );
+            world_physics_nav
+                .navmeshes
+                .insert(pack_scene_name.to_owned(), nav);
+        }
+        if bake_chunk_hlod_flag {
+            let hlod_pairs: Vec<(&PolyMesh, mold_runtime::Frame)> = graph
+                .instances
+                .iter()
+                .filter_map(|inst| {
+                    let asset = graph.assets.get(&inst.asset)?;
+                    Some((
+                        &asset.mesh,
+                        mold_runtime::Frame {
+                            translation: inst.translation,
+                            rotation: quat_to_rotation_mat3(inst.rotation_quat),
+                        },
+                    ))
+                })
+                .collect();
+            if !hlod_pairs.is_empty() {
+                let hlod_mesh = bake_chunk_hlod(
+                    &hlod_pairs,
+                    &HlodOptions {
+                        target_triangles: hlod_target_triangles,
+                        ..HlodOptions::default()
+                    },
+                )?;
+                let hlod_tris = mesh_model::triangulate(&hlod_mesh)
+                    .map(|t| t.mesh.triangles.len())
+                    .unwrap_or(hlod_mesh.faces.len());
+                world_compiler_json.insert(
+                    "chunk_hlod".into(),
+                    json!({
+                        "vertices": hlod_mesh.vertices.len(),
+                        "faces": hlod_mesh.faces.len(),
+                        "triangles": hlod_tris,
+                        "target_triangles": hlod_target_triangles,
+                    }),
+                );
+            }
+        }
+    }
+    if !world_compiler_json.is_empty() {
+        response["world_compiler"] = Value::Object(world_compiler_json);
+    }
+
     if let Some(glb_path) = optional_str(args, "export_glb_path")? {
         let glb_path = glb_path.trim();
         if glb_path.is_empty() {
@@ -1274,16 +1489,25 @@ pub(super) fn call_scene_tool(
             assets: pack_assets,
             scenes: vec![pack_scene],
         };
-        let bytes = pack.to_bytes()?;
+        let has_world_data =
+            !world_physics_nav.trimesh_bvhs.is_empty() || !world_physics_nav.navmeshes.is_empty();
+        let bytes = if has_world_data {
+            pack.to_bytes_with_world_data(&world_physics_nav)?
+        } else {
+            pack.to_bytes()?
+        };
         let hdr = MoldPack::inspect_header(&bytes)?;
         super::super::tools::write_bytes_atomic(Path::new(moldpack_path), &bytes)?;
         let indexed = (hdr.flags & MOLDPAK_FLAG_INDEXED) != 0;
+        let has_world_physics_nav = (hdr.flags & MOLDPAK_FLAG_WORLD_PHYSICS_NAV) != 0;
         response["moldpack"] = json!({
             "path": moldpack_path,
             "format": "moldpack",
             "magic": "MOLDPAK1",
             "version": hdr.version,
             "indexed": indexed,
+            "has_world_physics_nav": has_world_physics_nav,
+            "flags": hdr.flags,
             "bytes": bytes.len(),
             "content_hash": format!("{:016x}", hdr.content_hash),
             "asset_count": hdr.asset_count,

@@ -160,6 +160,8 @@ struct Session {
     next_token: u64,
     asset_token_namespace: String,
     mcp_request_counter: u64,
+    pub(crate) cached_scene: Option<mcp::tools::CachedScene>,
+    pub(crate) cached_assembly: Option<mcp::tools::CachedAssembly>,
 }
 
 impl std::ops::Deref for Session {
@@ -190,7 +192,12 @@ impl Session {
             pending: BTreeMap::new(),
             next_token: 0,
             mcp_request_counter: 0,
+            cached_scene: None,
+            cached_assembly: None,
         })
+    }
+    pub(crate) fn scene_graph(&self) -> &mesh_document::SceneGraph {
+        self.document.scene_graph()
     }
     pub(crate) fn active_content_revision(&self) -> u64 {
         self.document.content_revision()

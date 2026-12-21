@@ -2203,31 +2203,7 @@ fn compile_transform_or_pattern(
                 count,
             }
         }
-        "mirror_weld" => {
-            let opts = parse_mirror_weld_options(args)?;
-            let report = mesh_model::game::mirror_weld_mesh(&content.mesh, &opts)?;
-            let mut extra = Map::new();
-            extra.insert("status".into(), json!("ok"));
-            extra.insert("mode".into(), json!("mirror_weld"));
-            extra.insert("source_faces".into(), json!(report.source_faces));
-            extra.insert("mirrored_faces".into(), json!(report.mirrored_faces));
-            extra.insert(
-                "welded_center_vertices".into(),
-                json!(report.welded_center_vertices),
-            );
-            extra.insert("closed_manifold".into(), json!(report.closed_manifold));
-            return Ok(CompiledVerb {
-                commands: vec![DocumentCommand::Operation {
-                    operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
-                        mesh: Box::new(report.mesh),
-                        replace: true,
-                        allow_self_intersections: false,
-                    }),
-                    output_prefix,
-                }],
-                extra_metadata: extra,
-            });
-        }
+        "mirror_weld" => return compile_mirror_weld(content, args),
         other => {
             return Err(format!(
                 "invalid transform_or_pattern mode {other:?}; expected translate, rotate, scale, mirror, mirror_weld, linear_array, or radial_array"
@@ -2328,13 +2304,735 @@ fn compile_subdivide_or_smooth(
     })
 }
 
-/// Shared flat-verb compiler used by the 32 top-level MCP modeling verbs and `explore_variants` `steps`.
+fn compile_mirror_weld(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+    let opts = parse_mirror_weld_options(args)?;
+    let report = mesh_model::game::mirror_weld_mesh(&content.mesh, &opts)?;
+    let mut extra = Map::new();
+    extra.insert("status".into(), json!("ok"));
+    extra.insert("mode".into(), json!("mirror_weld"));
+    extra.insert("source_faces".into(), json!(report.source_faces));
+    extra.insert("mirrored_faces".into(), json!(report.mirrored_faces));
+    extra.insert(
+        "welded_center_vertices".into(),
+        json!(report.welded_center_vertices),
+    );
+    extra.insert("closed_manifold".into(), json!(report.closed_manifold));
+    Ok(CompiledVerb {
+        commands: vec![DocumentCommand::Operation {
+            operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                mesh: Box::new(report.mesh),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+            output_prefix,
+        }],
+        extra_metadata: extra,
+    })
+}
+
+fn compile_build_primitive(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    let primitive = crate::mcp::tools::build_primitive_from_args(args)?;
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+    let mut commands = vec![DocumentCommand::Operation {
+        operation: Operation::Primitive(primitive.clone()),
+        output_prefix,
+    }];
+    if content.mesh.faces.is_empty() && matches!(primitive, Primitive::Box { .. }) {
+        for (role, normal) in [
+            ("top", [0.0, 0.0, 1.0]),
+            ("bottom", [0.0, 0.0, -1.0]),
+            ("front", [0.0, 1.0, 0.0]),
+            ("back", [0.0, -1.0, 0.0]),
+            ("right", [1.0, 0.0, 0.0]),
+            ("left", [-1.0, 0.0, 0.0]),
+        ] {
+            commands.push(DocumentCommand::SelectNormal {
+                name: role.to_owned(),
+                normal,
+                min_dot: 0.9,
+            });
+        }
+    }
+    Ok(CompiledVerb {
+        commands,
+        extra_metadata: Map::new(),
+    })
+}
+
+fn parse_unit_f32_arg(args: &Map<String, Value>, key: &str, default: f64) -> Result<f32> {
+    let val = optional_f64(args, key)?.unwrap_or(default);
+    if !val.is_finite() || !(0.0..=1.0).contains(&val) {
+        return Err(format!("field {key:?} must be in 0.0..=1.0 (got {val})").into());
+    }
+    Ok(val as f32)
+}
+
+fn parse_texture_ref_arg(
+    args: &Map<String, Value>,
+    key: &str,
+) -> Result<Option<mesh_model::game::export::TextureReference>> {
+    let Some(uri) = optional_str(args, key)? else {
+        return Ok(None);
+    };
+    if uri.is_empty() || uri.len() > 4096 || uri.chars().any(char::is_control) {
+        return Err(format!(
+            "field {key:?} must be a non-empty URI (<= 4096 chars, no control chars)"
+        )
+        .into());
+    }
+    Ok(Some(mesh_model::game::export::TextureReference {
+        uri: uri.to_owned(),
+        tex_coord: 0,
+    }))
+}
+
+fn compile_assign_material_transactional(
+    content: &Content,
+    args: &Map<String, Value>,
+) -> Result<CompiledVerb> {
+    use mesh_model::game::export::{AlphaMode, Material};
+
+    let raw_name = require_str(args, "name")?.trim();
+    if raw_name.is_empty() || raw_name.len() > 128 {
+        return Err("assign_material 'name' must be a non-empty string (<= 128 chars)".into());
+    }
+    let name = raw_name.to_owned();
+
+    let base_color: [f32; 4] = match args.get("base_color") {
+        None | Some(Value::Null) => [0.8, 0.8, 0.8, 1.0],
+        Some(v) => {
+            let arr: Vec<f64> = serde_json::from_value(v.clone())
+                .map_err(|e| format!("field \"base_color\" must be [r,g,b] or [r,g,b,a]: {e}"))?;
+            if !matches!(arr.len(), 3 | 4) {
+                return Err("field \"base_color\" must have 3 or 4 components in 0..=1".into());
+            }
+            if arr
+                .iter()
+                .any(|x| !x.is_finite() || !(0.0..=1.0).contains(x))
+            {
+                return Err("field \"base_color\" components must be finite and in 0..=1".into());
+            }
+            [
+                arr[0] as f32,
+                arr[1] as f32,
+                arr[2] as f32,
+                arr.get(3).copied().unwrap_or(1.0) as f32,
+            ]
+        }
+    };
+    let metallic = parse_unit_f32_arg(args, "metallic", 0.0)?;
+    let roughness = parse_unit_f32_arg(args, "roughness", 0.5)?;
+    let emissive: [f32; 3] = match args.get("emissive") {
+        None | Some(Value::Null) => [0.0, 0.0, 0.0],
+        Some(v) => {
+            let arr: [f64; 3] = serde_json::from_value(v.clone())
+                .map_err(|e| format!("field \"emissive\" must be [r, g, b]: {e}"))?;
+            if arr
+                .iter()
+                .any(|x| !x.is_finite() || !(0.0..=1.0).contains(x))
+            {
+                return Err("field \"emissive\" components must be finite and in 0..=1".into());
+            }
+            [arr[0] as f32, arr[1] as f32, arr[2] as f32]
+        }
+    };
+    let double_sided = optional_bool(args, "double_sided", false)?;
+    let alpha_mode = match optional_str(args, "alpha_mode")?.unwrap_or("opaque") {
+        "opaque" => AlphaMode::Opaque,
+        "mask" => AlphaMode::Mask,
+        "blend" => AlphaMode::Blend,
+        other => {
+            return Err(format!(
+                "invalid alpha_mode {other:?}; expected \"opaque\", \"mask\", or \"blend\""
+            )
+            .into());
+        }
+    };
+    let alpha_cutoff = match optional_f64(args, "alpha_cutoff")? {
+        Some(v) => {
+            if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                return Err(format!("field \"alpha_cutoff\" must be in 0..=1 (got {v})").into());
+            }
+            v as f32
+        }
+        None => 0.5,
+    };
+    let base_color_texture = parse_texture_ref_arg(args, "base_color_texture")?;
+    let metallic_roughness_texture = parse_texture_ref_arg(args, "metallic_roughness_texture")?;
+    let normal_texture = parse_texture_ref_arg(args, "normal_texture")?;
+    let occlusion_texture = parse_texture_ref_arg(args, "occlusion_texture")?;
+    let normal_scale = match optional_f64(args, "normal_scale")? {
+        Some(v) => {
+            if !v.is_finite() || v < 0.0 {
+                return Err(format!("field \"normal_scale\" must be >= 0 (got {v})").into());
+            }
+            Some(v as f32)
+        }
+        None => None,
+    };
+    let occlusion_strength = match optional_f64(args, "occlusion_strength")? {
+        Some(v) => {
+            if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                return Err(
+                    format!("field \"occlusion_strength\" must be in 0..=1 (got {v})").into(),
+                );
+            }
+            Some(v as f32)
+        }
+        None => None,
+    };
+
+    let target_opt = optional_str(args, "target")?;
+    let faces_opt = parse_face_ids_arg(args)?;
+    if target_opt.is_some() && faces_opt.is_some() {
+        return Err("assign_material accepts either 'target' or 'faces', not both".into());
+    }
+    let (faces, targeting_all) = if let Some(explicit) = faces_opt {
+        if explicit.is_empty() {
+            return Err("assign_material 'faces' must be non-empty".into());
+        }
+        let unique: BTreeSet<FaceId> = explicit.iter().copied().collect();
+        let all = !content.mesh.faces.is_empty() && unique.len() == content.mesh.faces.len();
+        (explicit, all)
+    } else {
+        match target_opt {
+            None | Some("all") | Some("$all") => {
+                if content.mesh.faces.is_empty() {
+                    return Err(
+                        "assign_material requires a non-empty mesh; build geometry first".into(),
+                    );
+                }
+                (content.mesh.faces.keys().copied().collect(), true)
+            }
+            Some(target_name) => {
+                let resolved = match resolve_target_faces(content, Some(target_name)) {
+                    Ok(f) => f,
+                    Err(_) => resolve_named_entities(content, target_name)?
+                        .into_iter()
+                        .filter_map(|e| match e {
+                            EntityRef::Face(id) => Some(id),
+                            _ => None,
+                        })
+                        .collect(),
+                };
+                if resolved.is_empty() {
+                    return Err(format!(
+                        "assign_material target {target_name:?} resolved zero faces"
+                    )
+                    .into());
+                }
+                let unique: BTreeSet<FaceId> = resolved.iter().copied().collect();
+                let all = unique.len() == content.mesh.faces.len();
+                (resolved, all)
+            }
+        }
+    };
+
+    let assets = &content.game_assets;
+    let slot = if let Some(explicit) = optional_u32(args, "slot")? {
+        explicit
+    } else if let Some(&existing) = assets.material_names.get(&name) {
+        existing
+    } else if targeting_all {
+        if assets.materials.is_empty() {
+            0
+        } else {
+            assets
+                .materials
+                .keys()
+                .copied()
+                .max()
+                .and_then(|m| m.checked_add(1))
+                .ok_or("material slot counter exhausted")?
+        }
+    } else if assets.materials.is_empty() {
+        let slot_zero_in_use = content.mesh.faces.values().any(|f| f.material == 0);
+        u32::from(slot_zero_in_use)
+    } else {
+        assets
+            .materials
+            .keys()
+            .copied()
+            .max()
+            .and_then(|m| m.checked_add(1))
+            .ok_or("material slot counter exhausted")?
+    };
+
+    let material = Material {
+        base_color,
+        metallic,
+        roughness,
+        double_sided,
+        alpha_mode: Some(alpha_mode),
+        alpha_cutoff,
+        base_color_texture,
+        metallic_roughness_texture,
+        normal_texture,
+        occlusion_texture,
+        name: Some(name.clone()),
+        emissive_factor: emissive,
+        normal_scale,
+        occlusion_strength,
+        ..Material::default()
+    };
+
+    let mut updated_assets = assets.clone();
+    updated_assets
+        .material_names
+        .retain(|k, v| *v != slot || k == &name);
+    updated_assets.materials.insert(slot, material);
+    updated_assets.material_names.insert(name.clone(), slot);
+
+    let mut extra = Map::new();
+    extra.insert("slot".into(), json!(slot));
+    extra.insert("name".into(), json!(name));
+    extra.insert("assigned_faces".into(), json!(faces.len()));
+    Ok(CompiledVerb {
+        commands: vec![
+            DocumentCommand::Operation {
+                operation: Operation::SetMaterial {
+                    faces,
+                    material: slot,
+                },
+                output_prefix: None,
+            },
+            DocumentCommand::SetGameAssets {
+                state: Box::new(updated_assets),
+            },
+        ],
+        extra_metadata: extra,
+    })
+}
+
+fn compile_remesh_mesh(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    if content.mesh.faces.is_empty() || content.mesh.vertices.is_empty() {
+        return Err(
+            "remesh_mesh requires a non-empty active mesh; build or import geometry first".into(),
+        );
+    }
+    let mode = optional_str(args, "mode")?.unwrap_or("isotropic");
+    let output_prefix = optional_str(args, "output_prefix")?
+        .map(str::to_owned)
+        .or_else(|| Some("remeshed".to_owned()));
+
+    let remeshed_mesh = match mode {
+        "voxel_shrinkwrap" => {
+            let resolution = optional_u32(args, "resolution")?.unwrap_or(48);
+            if !(12..=128).contains(&resolution) {
+                return Err(format!(
+                    "remesh_mesh(mode='voxel_shrinkwrap') 'resolution' must be in 12..=128 (got {resolution})"
+                )
+                .into());
+            }
+            let offset_f64 = optional_f64(args, "offset")?.unwrap_or(0.0);
+            if !offset_f64.is_finite() {
+                return Err("remesh_mesh 'offset' must be finite".into());
+            }
+            let shell_thickness = match optional_f64(args, "shell_thickness")? {
+                None => None,
+                Some(v) => {
+                    if !v.is_finite() || v <= 0.0 {
+                        return Err(format!(
+                            "remesh_mesh 'shell_thickness' must be finite and > 0 (got {v})"
+                        )
+                        .into());
+                    }
+                    Some(v as f32)
+                }
+            };
+            let opts = mesh_model::game::VoxelRemeshOptions {
+                resolution: resolution as usize,
+                offset: offset_f64 as f32,
+                shell_thickness,
+                ..Default::default()
+            };
+            mesh_model::game::voxel_remesh_mesh(&content.mesh, &opts)?.mesh
+        }
+        "isotropic" => {
+            let target_edge_length = match optional_f64(args, "target_edge_length")? {
+                None => None,
+                Some(v) => {
+                    if !v.is_finite() || v <= 0.0 {
+                        return Err(format!(
+                            "remesh_mesh 'target_edge_length' must be > 0 (got {v})"
+                        )
+                        .into());
+                    }
+                    Some(v as f32)
+                }
+            };
+            let iterations = optional_u32(args, "iterations")?.unwrap_or(5);
+            if !(1..=20).contains(&iterations) {
+                return Err(format!(
+                    "remesh_mesh 'iterations' must be in 1..=20 (got {iterations})"
+                )
+                .into());
+            }
+            let feature_angle_deg = optional_f64(args, "feature_angle_deg")?.unwrap_or(30.0);
+            if !feature_angle_deg.is_finite() || !(0.0..=180.0).contains(&feature_angle_deg) {
+                return Err(format!(
+                    "remesh_mesh 'feature_angle_deg' must be in 0..=180 (got {feature_angle_deg})"
+                )
+                .into());
+            }
+            let relaxation = optional_f64(args, "relaxation")?.unwrap_or(0.5);
+            if !relaxation.is_finite() || !(0.0..=1.0).contains(&relaxation) {
+                return Err(format!(
+                    "remesh_mesh 'relaxation' must be in 0..=1 (got {relaxation})"
+                )
+                .into());
+            }
+            let project_to_surface = optional_bool(args, "project_to_surface", true)?;
+            let max_triangles = optional_u64(args, "max_triangles")?.unwrap_or(50_000);
+            if !(100..=250_000).contains(&max_triangles) {
+                return Err(format!(
+                    "remesh_mesh 'max_triangles' must be in 100..=250000 (got {max_triangles})"
+                )
+                .into());
+            }
+            let opts = mesh_model::remesh::IsotropicRemeshOptions {
+                target_edge_length,
+                iterations,
+                feature_angle_deg: feature_angle_deg as f32,
+                relaxation: relaxation as f32,
+                project_to_surface,
+                max_triangles: max_triangles as usize,
+            };
+            mesh_model::remesh::isotropic_remesh(&content.mesh, &opts)?.mesh
+        }
+        other => {
+            return Err(format!(
+                "invalid remesh_mesh mode {other:?}; expected \"isotropic\" or \"voxel_shrinkwrap\""
+            )
+            .into());
+        }
+    };
+
+    let mut commands = vec![DocumentCommand::Operation {
+        operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+            mesh: Box::new(remeshed_mesh),
+            replace: true,
+            allow_self_intersections: false,
+        }),
+        output_prefix,
+    }];
+    if !content.game_assets.lods.is_empty()
+        || !content.game_assets.colliders.is_empty()
+        || content.game_assets.character_skin.is_some()
+    {
+        let mut updated_assets = content.game_assets.clone();
+        updated_assets.lods.clear();
+        updated_assets.colliders.clear();
+        updated_assets.character_skin = None;
+        commands.push(DocumentCommand::SetGameAssets {
+            state: Box::new(updated_assets),
+        });
+    }
+
+    let mut extra = Map::new();
+    extra.insert("mode".into(), json!(mode));
+    Ok(CompiledVerb {
+        commands,
+        extra_metadata: extra,
+    })
+}
+
+fn compile_generate_lods(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    use mesh_model::game::derived::{LodMethod, LodOptions, lod_chain_with_options};
+
+    let source = &content.mesh;
+    if source.faces.is_empty() || source.vertices.is_empty() {
+        return Err("generate_lods requires a non-empty mesh; build geometry first".into());
+    }
+    let source_triangles = mesh_model::triangulate(source)?.mesh.triangles.len();
+    if source_triangles == 0 {
+        return Err("generate_lods requires a mesh with at least 1 triangle".into());
+    }
+
+    let ratios_opt = args.get("ratios").filter(|v| !v.is_null());
+    let targets_opt = args.get("targets").filter(|v| !v.is_null());
+    if ratios_opt.is_some() && targets_opt.is_some() {
+        return Err("generate_lods accepts either 'ratios' or 'targets', not both".into());
+    }
+    let targets: Vec<usize> = if let Some(tval) = targets_opt {
+        let raw: Vec<u64> = serde_json::from_value(tval.clone())
+            .map_err(|e| format!("field \"targets\" must be an array of positive integers: {e}"))?;
+        if !(1..=8).contains(&raw.len()) {
+            return Err(format!(
+                "generate_lods 'targets' requires 1..=8 levels (got {})",
+                raw.len()
+            )
+            .into());
+        }
+        let mut parsed = Vec::with_capacity(raw.len());
+        for &n in &raw {
+            let count = usize::try_from(n).map_err(|_| "LOD target exceeds usize")?;
+            if count < 4 {
+                return Err(format!("generate_lods target must be >= 4 (got {count})").into());
+            }
+            parsed.push(count);
+        }
+        if parsed.windows(2).any(|w| w[1] >= w[0]) {
+            return Err("generate_lods 'targets' must be strictly decreasing".into());
+        }
+        parsed
+    } else {
+        let ratios: Vec<f64> = if let Some(rval) = ratios_opt {
+            serde_json::from_value(rval.clone())
+                .map_err(|e| format!("field \"ratios\" must be an array of numbers: {e}"))?
+        } else {
+            vec![0.5, 0.25]
+        };
+        if !(1..=8).contains(&ratios.len()) {
+            return Err(format!(
+                "generate_lods 'ratios' requires 1..=8 levels (got {})",
+                ratios.len()
+            )
+            .into());
+        }
+        for &r in &ratios {
+            if !r.is_finite() || r <= 0.05 || r >= 0.99 {
+                return Err(format!(
+                    "generate_lods ratios must be finite and in (0.05, 0.99) (got {r})"
+                )
+                .into());
+            }
+        }
+        let max_target = source_triangles.saturating_sub(1).max(4);
+        let mut derived = Vec::with_capacity(ratios.len());
+        for r in ratios {
+            let raw = ((source_triangles as f64) * r).round() as usize;
+            let clamped = raw.clamp(4, max_target);
+            match derived.last().copied() {
+                Some(prev) if clamped >= prev => {
+                    if prev > 4 {
+                        derived.push(prev - 1);
+                    }
+                }
+                _ => derived.push(clamped),
+            }
+        }
+        if derived.is_empty() {
+            derived.push(source_triangles.clamp(1, 4));
+        }
+        derived
+    };
+
+    let method = match optional_str(args, "method")?.unwrap_or("qem") {
+        "qem" => LodMethod::Qem,
+        "quad_aware" => LodMethod::QuadAware,
+        "midpoint" => LodMethod::Midpoint,
+        other => {
+            return Err(format!(
+                "invalid generate_lods method {other:?}; expected \"qem\", \"quad_aware\", or \"midpoint\""
+            )
+            .into());
+        }
+    };
+    let preserve_material_boundaries = optional_bool(args, "preserve_material_boundaries", true)?;
+    let default_diag = mesh_bounds_f64(source).map_or(1.0, |(lo, hi)| {
+        let dx = hi[0] - lo[0];
+        let dy = hi[1] - lo[1];
+        let dz = hi[2] - lo[2];
+        (dx * dx + dy * dy + dz * dz).sqrt().max(1.0)
+    });
+    let max_error = optional_f64(args, "max_error")?.unwrap_or(default_diag) as f32;
+    if !max_error.is_finite() || max_error <= 0.0 {
+        return Err("generate_lods 'max_error' must be finite and positive".into());
+    }
+    let lod_options = LodOptions {
+        method,
+        attribute_weight: if preserve_material_boundaries {
+            1.0
+        } else {
+            0.0
+        },
+        ..LodOptions::default()
+    };
+    let quality_lods = lod_chain_with_options(source, &targets, max_error, &lod_options)?;
+    let stored_lods: Vec<mesh_document::DocumentLod> = quality_lods
+        .into_iter()
+        .enumerate()
+        .map(|(idx, q)| mesh_document::DocumentLod {
+            level: idx + 1,
+            target_triangles: q.lod.requested_triangles,
+            actual_triangles: q.lod.actual_triangles,
+            mesh: q.lod.mesh,
+            max_distance_error: q.max_cluster_error as f32,
+            max_normal_error_deg: 0.0,
+            source_revision: 0,
+        })
+        .collect();
+    let lod_count = stored_lods.len();
+    let mut updated_assets = content.game_assets.clone();
+    updated_assets.lods = stored_lods;
+
+    let mut extra = Map::new();
+    extra.insert("lod_count".into(), json!(lod_count));
+    Ok(CompiledVerb {
+        commands: vec![DocumentCommand::SetGameAssets {
+            state: Box::new(updated_assets),
+        }],
+        extra_metadata: extra,
+    })
+}
+
+fn compile_build_collision_hull(
+    content: &Content,
+    args: &Map<String, Value>,
+) -> Result<CompiledVerb> {
+    use mesh_model::collision::{
+        AutoCollisionMode, VhacdOptions, decompose_convex_vhacd, fit_collision,
+    };
+
+    let source = &content.mesh;
+    if source.faces.is_empty() || source.vertices.is_empty() {
+        return Err("build_collision_hull requires a non-empty mesh; build geometry first".into());
+    }
+    let mode_str = optional_str(args, "mode")?.unwrap_or("convex_hull");
+    let mode = match mode_str {
+        "convex_hull" => AutoCollisionMode::ConvexHull,
+        "box" => AutoCollisionMode::Box,
+        "obb" => AutoCollisionMode::Obb,
+        "capsule" => AutoCollisionMode::Capsule,
+        "compound_convex" => AutoCollisionMode::CompoundConvex,
+        "vhacd" => AutoCollisionMode::Vhacd,
+        other => {
+            return Err(format!(
+                "invalid build_collision_hull mode {other:?}; expected convex_hull, box, obb, capsule, compound_convex, or vhacd"
+            )
+            .into());
+        }
+    };
+    let max_parts = optional_u32(args, "max_parts")?.unwrap_or(8);
+    if !(1..=32).contains(&max_parts) {
+        return Err(format!(
+            "build_collision_hull 'max_parts' must be in 1..=32 (got {max_parts})"
+        )
+        .into());
+    }
+    let max_hull_vertices = optional_u32(args, "max_hull_vertices")?.unwrap_or(32);
+    if !(8..=64).contains(&max_hull_vertices) {
+        return Err(format!(
+            "build_collision_hull 'max_hull_vertices' must be in 8..=64 (got {max_hull_vertices})"
+        )
+        .into());
+    }
+    let max_concavity = optional_f64(args, "max_concavity")?.unwrap_or(0.03);
+    if !max_concavity.is_finite() || !(0.0..=1.0).contains(&max_concavity) {
+        return Err(format!(
+            "build_collision_hull 'max_concavity' must be in 0..=1 (got {max_concavity})"
+        )
+        .into());
+    }
+    let resolution_splits = optional_u32(args, "resolution_splits")?.unwrap_or(8);
+    if !(1..=32).contains(&resolution_splits) {
+        return Err(format!(
+            "build_collision_hull 'resolution_splits' must be in 1..=32 (got {resolution_splits})"
+        )
+        .into());
+    }
+    let min_thickness_f64 = optional_f64(args, "min_thickness")?.unwrap_or(0.01);
+    if !min_thickness_f64.is_finite() || min_thickness_f64 <= 0.0 {
+        return Err("build_collision_hull 'min_thickness' must be positive".into());
+    }
+    let name_prefix = optional_str(args, "name_prefix")?.unwrap_or("asset").trim();
+    if name_prefix.is_empty() || name_prefix.len() > 64 {
+        return Err(
+            "build_collision_hull 'name_prefix' must be a non-empty string (<= 64 chars)".into(),
+        );
+    }
+    let append = optional_bool(args, "append", false)?;
+
+    let fitted_parts = if mode == AutoCollisionMode::Vhacd {
+        let vhacd_opts = VhacdOptions {
+            max_hulls: max_parts as usize,
+            max_concavity,
+            max_vertices_per_hull: max_hull_vertices as usize,
+            resolution_splits: resolution_splits as usize,
+        };
+        let mut parts = decompose_convex_vhacd(source, &vhacd_opts)?;
+        for (idx, part) in parts.iter_mut().enumerate() {
+            part.name = format!("UCX_{name_prefix}_{idx:02}");
+        }
+        parts
+    } else {
+        fit_collision(
+            source,
+            mode,
+            max_parts as usize,
+            max_hull_vertices as usize,
+            min_thickness_f64 as f32,
+            name_prefix,
+        )?
+        .parts
+    };
+
+    let new_colliders: Vec<mesh_document::DocumentCollider> = fitted_parts
+        .into_iter()
+        .map(|part| {
+            let bounds = mesh_bounds_f64(&part.mesh).map_or(([0.0; 3], [0.0; 3]), |(lo, hi)| {
+                (
+                    [lo[0] as f32, lo[1] as f32, lo[2] as f32],
+                    [hi[0] as f32, hi[1] as f32, hi[2] as f32],
+                )
+            });
+            mesh_document::DocumentCollider {
+                name: part.name,
+                kind: part.kind,
+                mesh: part.mesh,
+                bounds,
+                source_revision: 0,
+            }
+        })
+        .collect();
+    let collider_count = new_colliders.len();
+    let mut updated_assets = content.game_assets.clone();
+    if append {
+        updated_assets.colliders.extend(new_colliders);
+    } else {
+        updated_assets.colliders = new_colliders;
+    }
+
+    let mut extra = Map::new();
+    extra.insert("mode".into(), json!(mode_str));
+    extra.insert("collider_count".into(), json!(collider_count));
+    Ok(CompiledVerb {
+        commands: vec![DocumentCommand::SetGameAssets {
+            state: Box::new(updated_assets),
+        }],
+        extra_metadata: extra,
+    })
+}
+
+fn mesh_bounds_f64(mesh: &PolyMesh) -> Option<([f64; 3], [f64; 3])> {
+    let mut iter = mesh.vertices.values();
+    let first = iter.next()?;
+    let mut lo = [
+        f64::from(first[0]),
+        f64::from(first[1]),
+        f64::from(first[2]),
+    ];
+    let mut hi = lo;
+    for p in iter {
+        for k in 0..3 {
+            let v = f64::from(p[k]);
+            lo[k] = lo[k].min(v);
+            hi[k] = hi[k].max(v);
+        }
+    }
+    Some((lo, hi))
+}
+
+/// Shared flat-verb compiler used by top-level MCP modeling verbs and `explore_variants` `steps`.
 pub(crate) fn compile_verb(
     content: &Content,
     verb: &str,
     args: &Map<String, Value>,
 ) -> Result<CompiledVerb> {
     match verb {
+        "build_primitive" => compile_build_primitive(content, args),
         "select_geometry" => compile_select_geometry(args),
         "extrude_faces" => compile_extrude_faces(content, args),
         "inset_faces" => compile_inset_faces(content, args),
@@ -2342,7 +3040,12 @@ pub(crate) fn compile_verb(
         "boolean_op" => compile_boolean_op(content, args),
         "sketch_extrude" => compile_sketch_extrude(args),
         "transform_or_pattern" => compile_transform_or_pattern(content, args),
+        "mirror_weld" => compile_mirror_weld(content, args),
         "subdivide_or_smooth" => compile_subdivide_or_smooth(content, args),
+        "assign_material" => compile_assign_material_transactional(content, args),
+        "remesh_mesh" => compile_remesh_mesh(content, args),
+        "generate_lods" => compile_generate_lods(content, args),
+        "build_collision_hull" => compile_build_collision_hull(content, args),
         other if cad::is_cad_tool(other) => cad::compile_cad_verb(content, other, args),
         other if game::is_compiled_game_verb(other) => {
             game::compile_game_verb(content, other, args)
