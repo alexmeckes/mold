@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 pub const MAX_BONES: usize = 256;
 pub const MAX_INFLUENCES: usize = 4;
 pub const MAX_MORPHS: usize = 64;
-pub const MAX_KEYS: usize = 1024;
+pub const MAX_KEYS: usize = 16_384;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Binding {
@@ -420,7 +420,9 @@ fn validate_definition_with_binding(
         valid_name(&c.name)?;
         key_count += c.keys.len();
         if !names.insert(&c.name) || c.keys.is_empty() || key_count > MAX_KEYS {
-            return Err(invalid("unique clips require keys; total key budget 1024"));
+            return Err(invalid(format!(
+                "unique clips require keys; total key budget {MAX_KEYS}"
+            )));
         }
         for k in &c.keys {
             if !k.time.is_finite() || k.time < 0. {

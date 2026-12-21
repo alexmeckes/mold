@@ -554,6 +554,7 @@ mod tests {
                     tex_coord: 0,
                 }),
                 occlusion_strength: Some(0.9),
+                ..Material::default()
             },
         );
 

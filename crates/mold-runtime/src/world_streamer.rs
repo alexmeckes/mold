@@ -516,7 +516,7 @@ pub struct WorldStreamer {
     source: Box<dyn PackSource>,
     index: MoldPackIndex,
     asset_index: BTreeMap<String, PackEntryRef>,
-    extended_skin: bool,
+    header_flags: u32,
     instances: Vec<StreamedInstance>,
     loaded_assets: BTreeMap<String, PackAsset>,
     asset_bounds: BTreeMap<String, ([f32; 3], [f32; 3])>,
@@ -545,7 +545,7 @@ impl WorldStreamer {
     /// meshes, textures, and skins unloaded until demanded.
     pub fn from_source<S: PackSource + 'static>(mut source: S) -> RuntimeResult<Self> {
         let index = MoldPack::inspect_index_from_source(&mut source)?;
-        let extended_skin = index.extended_skin();
+        let header_flags = index.header.flags;
 
         let mut asset_index = BTreeMap::new();
         for entry in &index.assets {
@@ -584,7 +584,7 @@ impl WorldStreamer {
             source: Box::new(source),
             index,
             asset_index,
-            extended_skin,
+            header_flags,
             instances,
             loaded_assets: BTreeMap::new(),
             asset_bounds: BTreeMap::new(),
@@ -690,8 +690,11 @@ impl WorldStreamer {
                 .get(name)
                 .ok_or_else(|| invalid(format!("MOLDPAK1 asset '{name}' not found in index")))?
                 .clone();
-            let asset =
-                MoldPack::load_asset_by_ref(self.source.as_mut(), &entry, self.extended_skin)?;
+            let asset = MoldPack::load_asset_by_ref_with_flags(
+                self.source.as_mut(),
+                &entry,
+                self.header_flags,
+            )?;
             self.update_instance_bounds_for_asset(name, &asset);
             self.loaded_assets.insert(name.to_owned(), asset);
             if self.is_terrain_asset(name) {
@@ -781,8 +784,11 @@ impl WorldStreamer {
                 .get(&name)
                 .expect("checked in to_load filter")
                 .clone();
-            let asset =
-                MoldPack::load_asset_by_ref(self.source.as_mut(), &entry, self.extended_skin)?;
+            let asset = MoldPack::load_asset_by_ref_with_flags(
+                self.source.as_mut(),
+                &entry,
+                self.header_flags,
+            )?;
             self.update_instance_bounds_for_asset(&name, &asset);
             self.loaded_assets.insert(name.clone(), asset);
             if self.is_terrain_asset(&name) {

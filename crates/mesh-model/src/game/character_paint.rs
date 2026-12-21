@@ -2995,6 +2995,7 @@ fn synthesize_character_pbr_with_workers(
             tex_coord: 0,
         }),
         occlusion_strength: Some(1.0),
+        ..Material::default()
     };
 
     let mut embedded_textures = EmbeddedTextures::new();

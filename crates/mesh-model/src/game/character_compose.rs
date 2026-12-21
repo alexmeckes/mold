@@ -810,6 +810,7 @@ fn bake_opaque_pbr_atlas(
             tex_coord: 0,
         }),
         occlusion_strength: any_ao.then_some(1.0),
+        ..Material::default()
     };
 
     Ok((atlas_mat, embedded, tile_rects))

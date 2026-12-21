@@ -225,6 +225,7 @@ impl PbrMaterial {
             name: Some(self.name),
             emissive_factor: self.emissive,
             normal_scale: self.normal_scale,
+            ..Material::default()
         }
     }
 }

@@ -948,6 +948,7 @@ fn parse_material_spec(args: &Map<String, Value>) -> Result<ParsedMaterialSpec> 
         emissive_factor: emissive,
         normal_scale,
         occlusion_strength,
+        ..Material::default()
     };
 
     Ok(ParsedMaterialSpec {

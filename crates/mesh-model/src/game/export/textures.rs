@@ -41,6 +41,7 @@ pub fn validate_embedded_textures(
                 &mat.metallic_roughness_texture,
                 &mat.normal_texture,
                 &mat.occlusion_texture,
+                &mat.emissive_texture,
             ]
         })
         .flatten()

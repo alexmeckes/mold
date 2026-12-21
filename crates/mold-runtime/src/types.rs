@@ -136,6 +136,45 @@ pub struct TextureReference {
     pub tex_coord: u32,
 }
 
+fn default_uv_scale() -> [f32; 2] {
+    [1.0, 1.0]
+}
+
+/// 2D UV transform corresponding to glTF 2.0 `KHR_texture_transform`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct UvTransform {
+    #[serde(default)]
+    pub offset: [f32; 2],
+    #[serde(default)]
+    pub rotation: f32,
+    #[serde(default = "default_uv_scale")]
+    pub scale: [f32; 2],
+}
+
+impl Default for UvTransform {
+    fn default() -> Self {
+        Self {
+            offset: [0.0, 0.0],
+            rotation: 0.0,
+            scale: [1.0, 1.0],
+        }
+    }
+}
+
+/// Clearcoat layer parameters corresponding to glTF 2.0 `KHR_materials_clearcoat`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ClearcoatSpec {
+    /// Clearcoat intensity in `0.0..=1.0`.
+    pub factor: f32,
+    /// Clearcoat roughness in `0.0..=1.0`.
+    #[serde(default)]
+    pub roughness: f32,
+}
+
 /// glTF 2.0 compatible metallic-roughness PBR material definition.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
@@ -165,6 +204,31 @@ pub struct Material {
     pub occlusion_texture: Option<TextureReference>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub occlusion_strength: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_texture: Option<TextureReference>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_strength: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uv_transform: Option<UvTransform>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clearcoat: Option<ClearcoatSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transmission_factor: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ior: Option<f32>,
+}
+
+impl Material {
+    /// Returns `true` when any extended PBR material field (`emissive_texture`,
+    /// `emissive_strength`, `uv_transform`, `clearcoat`, `transmission_factor`, or `ior`) is set.
+    pub fn has_extensions(&self) -> bool {
+        self.emissive_texture.is_some()
+            || self.emissive_strength.is_some()
+            || self.uv_transform.is_some()
+            || self.clearcoat.is_some()
+            || self.transmission_factor.is_some()
+            || self.ior.is_some()
+    }
 }
 
 /// Type alias for PBR materials stored inside `MOLDPAK1` packs.
@@ -191,6 +255,12 @@ impl Default for Material {
             normal_scale: None,
             occlusion_texture: None,
             occlusion_strength: None,
+            emissive_texture: None,
+            emissive_strength: None,
+            uv_transform: None,
+            clearcoat: None,
+            transmission_factor: None,
+            ior: None,
         }
     }
 }
