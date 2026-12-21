@@ -3,7 +3,7 @@
 use super::*;
 use mesh_model::FaceShading;
 use mesh_model::{
-    collision::{AutoCollisionMode, fit_collision},
+    collision::{AutoCollisionMode, VhacdOptions, decompose_convex_vhacd, fit_collision},
     deform::{Deformation, LatticeOutside},
     game::{
         Edit as GameEdit, GameOperation, HighToLowBakeOptions, Projection as UvProjection,
@@ -150,14 +150,20 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "unwrap_and_pack_uvs",
-            "Generate and pack clean, non-overlapping UV0 coordinates via smart angle-based unwrap+pack (default), box/planar/cylindrical projection, LSCM conformal unwrap, or pack_only, and return a uv_report on commit.",
+            "Generate and pack clean, non-overlapping UV0 or lightmap UV1 coordinates via smart angle-based unwrap+pack (default), seam-aware sparse CG LSCM + multi-angle raster packing ('lscm'), box/planar/cylindrical projection, bounded conformal unwrap, or pack_only, and return a uv_report on commit.",
             json!({
                 "type": "object",
                 "properties": {
                     "mode": {
                         "type": "string",
-                        "enum": ["smart", "box", "planar", "cylindrical", "conformal", "pack_only"],
+                        "enum": ["smart", "lscm", "box", "planar", "cylindrical", "conformal", "pack_only"],
                         "default": "smart"
+                    },
+                    "channel": {
+                        "type": "integer",
+                        "enum": [0, 1],
+                        "default": 0,
+                        "description": "Target UV channel: 0 = primary UV0 (default), 1 = secondary lightmap UV1 (preserves UV0 bit-for-bit)."
                     },
                     "target": {
                         "type": "string",
@@ -171,17 +177,23 @@ pub(super) fn definitions() -> Vec<Value> {
                         "default": 45.0,
                         "description": "Dihedral angle threshold in degrees for mode='smart'."
                     },
+                    "auto_seam_dihedral_deg": {
+                        "type": "number",
+                        "minimum": 1.0,
+                        "maximum": 179.0,
+                        "description": "Optional dihedral angle threshold in degrees (1..=179) for automatic sharp-edge seam cuts in mode='lscm'."
+                    },
                     "margin": {
                         "type": "number",
                         "minimum": 0.0,
                         "maximum": 0.25,
                         "default": 0.02,
-                        "description": "UV island padding margin in UV units for mode='smart' or 'pack_only'."
+                        "description": "UV island padding margin in UV units for mode='smart', 'lscm', or 'pack_only'."
                     },
                     "texel_density": {
                         "type": "number",
                         "exclusiveMinimum": 0.0,
-                        "description": "Optional target texel density (px/unit) for mode='smart'."
+                        "description": "Optional target texel density (px/unit) for mode='smart' or 'lscm'."
                     },
                     "texture_size": {
                         "type": "integer",
@@ -263,13 +275,13 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "build_collision_hull",
-            "Fit physics collision proxy geometry (convex_hull, box, obb, capsule, or compound_convex) to the active mesh and cache the colliders on the session for engine-ready GLB export.",
+            "Fit physics collision proxy geometry (convex_hull, box, obb, capsule, compound_convex, or clipped-mesh volumetric vhacd) to the active mesh and cache the colliders on the session for engine-ready GLB export.",
             json!({
                 "type": "object",
                 "properties": {
                     "mode": {
                         "type": "string",
-                        "enum": ["convex_hull", "box", "obb", "capsule", "compound_convex"],
+                        "enum": ["convex_hull", "box", "obb", "capsule", "compound_convex", "vhacd"],
                         "default": "convex_hull"
                     },
                     "max_parts": {
@@ -277,7 +289,21 @@ pub(super) fn definitions() -> Vec<Value> {
                         "minimum": 1,
                         "maximum": 32,
                         "default": 8,
-                        "description": "Maximum convex parts for mode='compound_convex'."
+                        "description": "Maximum convex parts for mode='compound_convex' or 'vhacd'."
+                    },
+                    "max_concavity": {
+                        "type": "number",
+                        "minimum": 0.0,
+                        "maximum": 1.0,
+                        "default": 0.03,
+                        "description": "Target normalized volumetric concavity threshold in 0..=1 for mode='vhacd' (default 0.03)."
+                    },
+                    "resolution_splits": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 32,
+                        "default": 8,
+                        "description": "Candidate split quantiles sampled per axis in 1..=32 for mode='vhacd' (default 8)."
                     },
                     "max_hull_vertices": {
                         "type": "integer",
@@ -1088,6 +1114,13 @@ fn compile_unwrap_and_pack_uvs(
         resolve_faces_for_game(content, args, "unwrap_and_pack_uvs", false)?;
     let face_count = faces.len();
     let mode = optional_str(args, "mode")?.unwrap_or("smart");
+    let channel = optional_u32(args, "channel")?.unwrap_or(0);
+    if channel > 1 {
+        return Err(format!(
+            "unwrap_and_pack_uvs 'channel' must be 0 (UV0) or 1 (UV1) (got {channel})"
+        )
+        .into());
+    }
     let texture_size = optional_u32(args, "texture_size")?.unwrap_or(1024);
     if !(64..=16384).contains(&texture_size) {
         return Err(format!(
@@ -1097,8 +1130,79 @@ fn compile_unwrap_and_pack_uvs(
     }
 
     let mut commands = Vec::new();
+    let mut lscm_report_json: Option<Value> = None;
     match mode {
+        "lscm" => {
+            let margin = optional_f64(args, "margin")?.unwrap_or(0.01);
+            if !(0.0..=0.25).contains(&margin) {
+                return Err(format!(
+                    "unwrap_and_pack_uvs 'margin' must be in 0..=0.25 (got {margin})"
+                )
+                .into());
+            }
+            let texel_density = match optional_f64(args, "texel_density")? {
+                Some(td) => {
+                    if td <= 0.0 {
+                        return Err("unwrap_and_pack_uvs 'texel_density' must be positive".into());
+                    }
+                    let td_f32 = td as f32;
+                    if !td_f32.is_finite() || td_f32 <= 0.0 {
+                        return Err(
+                            "unwrap_and_pack_uvs 'texel_density' exceeds finite positive f32"
+                                .into(),
+                        );
+                    }
+                    Some(td_f32)
+                }
+                None => None,
+            };
+            let auto_seam_dihedral_deg = match optional_f64(args, "auto_seam_dihedral_deg")? {
+                Some(deg) => {
+                    if !deg.is_finite() || !(1.0..=179.0).contains(&deg) {
+                        return Err(format!(
+                            "unwrap_and_pack_uvs 'auto_seam_dihedral_deg' must be in 1..=179 (got {deg})"
+                        )
+                        .into());
+                    }
+                    Some(deg as f32)
+                }
+                None => Some(65.0),
+            };
+            let lscm_opts = mesh_model::game::uv::lscm::LscmUnwrapOptions {
+                channel: channel as u8,
+                auto_seam_dihedral_deg,
+                margin: margin as f32,
+                texture_size,
+                texel_density,
+                ..Default::default()
+            };
+            let mut unwrapped = content.mesh.clone();
+            let rep = if _targeting_all {
+                mesh_model::game::uv::lscm::unwrap_lscm_and_pack_all(&mut unwrapped, &lscm_opts)?
+            } else {
+                mesh_model::game::uv::lscm::unwrap_lscm_and_pack(
+                    &mut unwrapped,
+                    &faces,
+                    &lscm_opts,
+                )?
+            };
+            lscm_report_json = Some(serde_json::to_value(&rep)?);
+            commands.push(DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(unwrapped),
+                    replace: true,
+                    allow_self_intersections: false,
+                }),
+                output_prefix: None,
+            });
+        }
         "smart" => {
+            if channel != 0 {
+                return Err(
+                    "unwrap_and_pack_uvs 'channel'=1 (UV1) requires mode='lscm', 'box', 'planar', 'cylindrical', 'conformal', or 'pack_only'"
+                        .into(),
+                );
+            }
             let angle_limit = optional_f64(args, "angle_limit_deg")?.unwrap_or(45.0);
             if !(1.0..=89.0).contains(&angle_limit) {
                 return Err(format!(
@@ -1156,7 +1260,7 @@ fn compile_unwrap_and_pack_uvs(
                     faces,
                     edit: GameEdit::ProjectUv {
                         projection: UvProjection::Box { scale: scale_f32 },
-                        channel: 0,
+                        channel,
                     },
                 }),
                 output_prefix: None,
@@ -1191,7 +1295,7 @@ fn compile_unwrap_and_pack_uvs(
                     faces,
                     edit: GameEdit::ProjectUv {
                         projection: UvProjection::Planar { origin, u, v },
-                        channel: 0,
+                        channel,
                     },
                 }),
                 output_prefix: None,
@@ -1230,7 +1334,7 @@ fn compile_unwrap_and_pack_uvs(
                                 radius,
                                 height,
                             },
-                            channel: 0,
+                            channel,
                         },
                     }),
                     output_prefix: None,
@@ -1259,7 +1363,7 @@ fn compile_unwrap_and_pack_uvs(
                                 radius,
                                 height,
                             },
-                            channel: 0,
+                            channel,
                         },
                     }),
                     output_prefix: None,
@@ -1279,7 +1383,7 @@ fn compile_unwrap_and_pack_uvs(
                 operation: Operation::Game(GameOperation::Edit {
                     faces,
                     edit: GameEdit::ConformalUv {
-                        channel: 0,
+                        channel,
                         pins: Vec::new(),
                     },
                 }),
@@ -1299,7 +1403,7 @@ fn compile_unwrap_and_pack_uvs(
                     faces,
                     edit: GameEdit::PackUv {
                         padding: margin as f32,
-                        channel: 0,
+                        channel,
                     },
                 }),
                 output_prefix: None,
@@ -1307,7 +1411,7 @@ fn compile_unwrap_and_pack_uvs(
         }
         other => {
             return Err(format!(
-                "invalid unwrap_and_pack_uvs mode {other:?}; expected smart, box, planar, cylindrical, conformal, or pack_only"
+                "invalid unwrap_and_pack_uvs mode {other:?}; expected smart, lscm, box, planar, cylindrical, conformal, or pack_only"
             )
             .into());
         }
@@ -1315,8 +1419,12 @@ fn compile_unwrap_and_pack_uvs(
 
     let mut extra = Map::new();
     extra.insert("mode".into(), json!(mode));
+    extra.insert("channel".into(), json!(channel));
     extra.insert("face_count".into(), json!(face_count));
     extra.insert("texture_size".into(), json!(texture_size));
+    if let Some(rep_json) = lscm_report_json {
+        extra.insert("lscm_uv_report".into(), rep_json);
+    }
     Ok(CompiledVerb {
         commands,
         extra_metadata: extra,
@@ -1355,20 +1463,33 @@ fn call_unwrap_and_pack_uvs(
         .as_ref()
         .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
     if let (Some(faces), ToolSuccess::Json(Value::Object(obj))) = (resolved_faces, &mut outcome) {
-        let report = inspect_smart_uv_report(session.document.mesh(), &faces, texture_size);
-        obj.insert(
-            "uv_report".into(),
-            json!({
-                "chart_count": report.chart_count,
-                "seam_edge_count": report.seam_edge_count,
-                "utilization": report.utilization,
-                "min_texel_density": report.min_texel_density,
-                "max_texel_density": report.max_texel_density,
-                "density_ratio": report.density_ratio,
-                "overlap_count": report.overlap_count,
-                "out_of_tile_count": report.out_of_tile_count,
-            }),
-        );
+        let channel = optional_u32(args, "channel")?.unwrap_or(0);
+        if let Some(lscm_rep) = obj.remove("lscm_uv_report") {
+            obj.insert("uv_report".into(), lscm_rep);
+        } else if channel == 1 {
+            let report = mesh_model::game::uv::lscm::inspect_uv_channel_report(
+                session.document.mesh(),
+                &faces,
+                1,
+                texture_size,
+            )?;
+            obj.insert("uv_report".into(), serde_json::to_value(&report)?);
+        } else {
+            let report = inspect_smart_uv_report(session.document.mesh(), &faces, texture_size);
+            obj.insert(
+                "uv_report".into(),
+                json!({
+                    "chart_count": report.chart_count,
+                    "seam_edge_count": report.seam_edge_count,
+                    "utilization": report.utilization,
+                    "min_texel_density": report.min_texel_density,
+                    "max_texel_density": report.max_texel_density,
+                    "density_ratio": report.density_ratio,
+                    "overlap_count": report.overlap_count,
+                    "out_of_tile_count": report.out_of_tile_count,
+                }),
+            );
+        }
         if rig_preserved {
             obj.insert("rig_preserved".into(), json!(true));
         }
@@ -1714,9 +1835,10 @@ fn call_build_collision_hull(
         "obb" => AutoCollisionMode::Obb,
         "capsule" => AutoCollisionMode::Capsule,
         "compound_convex" => AutoCollisionMode::CompoundConvex,
+        "vhacd" => AutoCollisionMode::Vhacd,
         other => {
             return Err(format!(
-                "invalid build_collision_hull mode {other:?}; expected convex_hull, box, obb, capsule, or compound_convex"
+                "invalid build_collision_hull mode {other:?}; expected convex_hull, box, obb, capsule, compound_convex, or vhacd"
             )
             .into());
         }
@@ -1734,6 +1856,21 @@ fn call_build_collision_hull(
     if !(8..=64).contains(&max_hull_vertices) {
         return Err(format!(
             "build_collision_hull 'max_hull_vertices' must be in 8..=64 (got {max_hull_vertices})"
+        )
+        .into());
+    }
+
+    let max_concavity = optional_f64(args, "max_concavity")?.unwrap_or(0.03);
+    if !max_concavity.is_finite() || !(0.0..=1.0).contains(&max_concavity) {
+        return Err(format!(
+            "build_collision_hull 'max_concavity' must be in 0..=1 (got {max_concavity})"
+        )
+        .into());
+    }
+    let resolution_splits = optional_u32(args, "resolution_splits")?.unwrap_or(8);
+    if !(1..=32).contains(&resolution_splits) {
+        return Err(format!(
+            "build_collision_hull 'resolution_splits' must be in 1..=32 (got {resolution_splits})"
         )
         .into());
     }
@@ -1756,20 +1893,51 @@ fn call_build_collision_hull(
     let append = optional_bool(args, "append", false)?;
 
     let source_revision = session.document.revision();
-    let fitted = fit_collision(
-        source,
-        mode,
-        max_parts as usize,
-        max_hull_vertices as usize,
-        min_thickness,
-        name_prefix,
-    )?;
+    let (fitted_parts, total_volume, containment_ratio, aggregate_bounds) =
+        if mode == AutoCollisionMode::Vhacd {
+            let vhacd_opts = VhacdOptions {
+                max_hulls: max_parts as usize,
+                max_concavity,
+                max_vertices_per_hull: max_hull_vertices as usize,
+                resolution_splits: resolution_splits as usize,
+            };
+            let mut parts = decompose_convex_vhacd(source, &vhacd_opts)?;
+            for (idx, part) in parts.iter_mut().enumerate() {
+                part.name = format!("UCX_{name_prefix}_{idx:02}");
+            }
+            let out = mesh_model::collision::fitted_parts_to_output(&parts);
+            let vol: f64 = parts
+                .iter()
+                .map(|p| {
+                    let b = &p.bounds;
+                    f64::from(b.max[0] - b.min[0]).max(0.0)
+                        * f64::from(b.max[1] - b.min[1]).max(0.0)
+                        * f64::from(b.max[2] - b.min[2]).max(0.0)
+                })
+                .sum();
+            (parts, vol, 1.0_f32, out.bounds)
+        } else {
+            let fitted = fit_collision(
+                source,
+                mode,
+                max_parts as usize,
+                max_hull_vertices as usize,
+                min_thickness,
+                name_prefix,
+            )?;
+            (
+                fitted.parts,
+                fitted.total_volume,
+                fitted.containment_ratio,
+                fitted.bounds,
+            )
+        };
 
     let mut total_triangles = 0usize;
-    let mut part_rows = Vec::with_capacity(fitted.parts.len());
-    let mut new_colliders = Vec::with_capacity(fitted.parts.len());
+    let mut part_rows = Vec::with_capacity(fitted_parts.len());
+    let mut new_colliders = Vec::with_capacity(fitted_parts.len());
 
-    for part in fitted.parts {
+    for part in fitted_parts {
         let vertices = part.mesh.vertices.len();
         let faces = part.mesh.faces.len();
         let triangles = mesh_triangle_count(&part.mesh);
@@ -1817,9 +1985,9 @@ fn call_build_collision_hull(
         "collider_count": fitted_count,
         "session_collider_count": session.colliders.len(),
         "total_triangles": total_triangles,
-        "total_volume": fitted.total_volume,
-        "containment_ratio": fitted.containment_ratio,
-        "bounds": fitted.bounds,
+        "total_volume": total_volume,
+        "containment_ratio": containment_ratio,
+        "bounds": aggregate_bounds,
         "source_revision": source_revision,
         "parts": part_rows,
     })))

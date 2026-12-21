@@ -135,13 +135,14 @@ pub(crate) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "bevel_edges",
-            "Chamfer (segments=1) or round-bevel (segments>1) sharp edges from a named edge/face selection or all sharp edges of the current mesh. Automatically falls back to exact planar-cap chamfers on rounded-rectangle, circular, and tessellated-arc perimeters.",
+            "Chamfer (segments=1) or round-bevel (segments>1) sharp edges from a named edge/face selection or all sharp edges of the current mesh. Automatically falls back to exact planar-cap chamfers on rounded-rectangle, circular, and tessellated-arc perimeters; set auto_clamp=true to safely clamp oversized bevel widths and fall back to general-topology beveling on valence-4+, holed, or Boolean seam edges.",
             json!({
                 "type": "object",
                 "properties": {
                     "target": { "type": "string", "description": "Edge or face selection/output name (e.g. '$top', '$body.edges.top_outer', '$body.faces'), or 'all' (default: all sharp edges of the mesh)." },
                     "width": { "type": "number", "exclusiveMinimum": 0.0, "description": "Positive bevel width." },
                     "segments": { "type": "integer", "minimum": 1, "maximum": 16, "default": 1, "description": "1 = flat chamfer (connected_bevel or planar_cap_chamfer); 2..=16 = rounded_bevel." },
+                    "auto_clamp": { "type": "boolean", "default": false, "description": "Safely clamp oversized bevel widths and enable general-topology bevel fallback for valence-4+, holed, or Boolean seam edges (default false)." },
                     "output_prefix": { "type": "string" },
                     "prepare_only": { "type": "boolean", "default": false },
                     "expected_revision": { "type": "integer", "minimum": 0 },
@@ -1241,6 +1242,7 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
     if !(1..=16).contains(&segments) {
         return Err("bevel_edges 'segments' must be in 1..=16".into());
     }
+    let auto_clamp = optional_bool(args, "auto_clamp", false)?;
     let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
 
     let (bevel_target, edges, allow_partial_filter): (BevelTarget, Vec<EdgeId>, bool) =
@@ -1317,6 +1319,35 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
                 )
             {
                 return Ok(compiled);
+            }
+            if auto_clamp {
+                let res = mesh_model::general_bevel::general_bevel_edges(
+                    &content.mesh,
+                    comp,
+                    width_f32,
+                    segments,
+                    true,
+                )?;
+                let mut extra = Map::new();
+                extra.insert("kernel_op".into(), json!(res.strategy));
+                extra.insert("beveled_edge_count".into(), json!(comp.len()));
+                extra.insert("segments".into(), json!(res.segments));
+                extra.insert("requested_width".into(), json!(res.requested_width));
+                extra.insert("applied_width".into(), json!(res.applied_width));
+                extra.insert("clamped".into(), json!(res.clamped));
+                extra.insert("bevel_face_count".into(), json!(res.bevel_faces.len()));
+                extra.insert("corner_face_count".into(), json!(res.corner_faces.len()));
+                return Ok(CompiledVerb {
+                    commands: vec![DocumentCommand::Operation {
+                        operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                            mesh: Box::new(res.mesh),
+                            replace: true,
+                            allow_self_intersections: false,
+                        }),
+                        output_prefix,
+                    }],
+                    extra_metadata: extra,
+                });
             }
             // Preserve the kernel's exact diagnostic for an explicit edge selection.
             let primary = if segments == 1 {
@@ -1462,6 +1493,35 @@ fn compile_bevel_edges(content: &Content, args: &Map<String, Value>) -> Result<C
     }
 
     if planned_ops.is_empty() {
+        if auto_clamp {
+            let res = mesh_model::general_bevel::general_bevel_edges(
+                &content.mesh,
+                &edges,
+                width_f32,
+                segments,
+                true,
+            )?;
+            let mut extra = Map::new();
+            extra.insert("kernel_op".into(), json!(res.strategy));
+            extra.insert("beveled_edge_count".into(), json!(edges.len()));
+            extra.insert("segments".into(), json!(res.segments));
+            extra.insert("requested_width".into(), json!(res.requested_width));
+            extra.insert("applied_width".into(), json!(res.applied_width));
+            extra.insert("clamped".into(), json!(res.clamped));
+            extra.insert("bevel_face_count".into(), json!(res.bevel_faces.len()));
+            extra.insert("corner_face_count".into(), json!(res.corner_faces.len()));
+            return Ok(CompiledVerb {
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                        mesh: Box::new(res.mesh),
+                        replace: true,
+                        allow_self_intersections: false,
+                    }),
+                    output_prefix,
+                }],
+                extra_metadata: extra,
+            });
+        }
         // Fall back to emitting the primary op on the first component so the kernel returns its exact diagnostic.
         let primary = if segments == 1 {
             Operation::ConnectedBevel {

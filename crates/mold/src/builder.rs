@@ -10,8 +10,8 @@ use mesh_document::{
     program::{Source, Target},
 };
 use mesh_model::{
-    BooleanKind, FaceId, FaceShading, Operation, OperationPlan, PolyFace, PolyMesh, Primitive,
-    Profile, ProfileHole as NamedHole, ProfileShape, RegionAttributePolicy, VertexId,
+    BooleanKind, EdgeId, FaceId, FaceShading, Operation, OperationPlan, PolyFace, PolyMesh,
+    Primitive, Profile, ProfileHole as NamedHole, ProfileShape, RegionAttributePolicy, VertexId,
     arap_deform::{Handle as ArapHandle, Params as ArapParams, VolumeParams as ArapVolumeParams},
     boolean::CutSide,
     branch_graph::BranchGraphParams,
@@ -21,7 +21,7 @@ use mesh_model::{
         self, AnimationPreset, AutoSkinOptions, Clip, MorphPreset, PoseKey, RigPreset,
     },
     character_weights::{self, WeightNormalization, WeightSmooth},
-    collision::{AutoCollisionMode, fit_collision},
+    collision::{AutoCollisionMode, VhacdOptions, decompose_convex_vhacd, fit_collision},
     deform::Deformation,
     frond::FrondParams,
     game::{
@@ -31,22 +31,29 @@ use mesh_model::{
         HighToLowBakeOptions, MirrorWeldOptions, MirrorWeldReport, QuadRetopoOptions,
         QuadRetopoResult, SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry,
         SdfBlendOptions, SdfBlendResult, SdfNode, SmartUvOptions, SmartUvReport, Surface,
-        bake_high_to_low, bake_procedural_maps, build_catenary_cable, build_character_base,
-        build_character_hair, build_foliage_cards, build_sdf_blend_mesh,
+        VoxelRemeshOptions, VoxelRemeshResult, bake_high_to_low, bake_procedural_maps,
+        build_catenary_cable, build_character_base, build_character_hair, build_foliage_cards,
+        build_sdf_blend_mesh,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
         },
         export::{
             AlphaMode, EmbeddedTextures, Material, Options as ExportOptions, TextureReference,
         },
-        extract_garment_shell, mirror_weld_mesh, quad_retopo_mesh,
+        extract_garment_shell, mirror_weld_mesh, quad_retopo_mesh, shell_closed_solid,
         synth::{
             MaterialSynthOptions, SynthesizedMaterialMaps, apply_synthesized_maps_to_material,
             synthesize_pbr_material,
         },
         synthesize_character_pbr,
-        uv::{inspect_smart_uv_report, smart_unwrap_and_pack},
+        uv::{
+            inspect_smart_uv_report,
+            lscm::{LscmUnwrapOptions, LscmUnwrapReport, unwrap_lscm_and_pack_all},
+            smart_unwrap_and_pack,
+        },
+        voxel_remesh_mesh,
     },
+    general_bevel::{GeneralBevelResult, general_bevel_edges},
     import::{
         ImportOptions, ImportReport, RepairOptions, RepairStats, import_3mf,
         import_bytes as import_mesh_bytes, import_glb, import_obj, import_stl, repair_mesh,
@@ -2234,6 +2241,125 @@ impl Model {
             .collect();
         self.last_containment = Some(fitted.containment_ratio);
         Ok(self)
+    }
+
+    /// Repair, offset, or hollow the active mesh via Voxel Mesh-to-SDF Shrinkwrap & Marching
+    /// Tetrahedra, replacing the active geometry transactionally.
+    pub fn voxel_remesh(&mut self, options: &VoxelRemeshOptions) -> Result<VoxelRemeshResult> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "voxel_remesh requires a non-empty mesh".into(),
+            ));
+        }
+        let result = voxel_remesh_mesh(self.mesh(), options)?;
+        self.commit_operation(
+            "voxel_remesh",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(result.mesh.clone()),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+        )?;
+        Ok(result)
+    }
+
+    /// Hollow a closed solid strictly inward with wall thickness `thickness` at voxel grid
+    /// resolution `resolution`, preserving the outer surface while creating a watertight cavity.
+    pub fn shell_closed_solid(
+        &mut self,
+        thickness: f32,
+        resolution: u32,
+    ) -> Result<VoxelRemeshResult> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "shell_closed_solid requires a non-empty mesh".into(),
+            ));
+        }
+        let result = shell_closed_solid(self.mesh(), thickness, resolution as usize)?;
+        self.commit_operation(
+            "shell_closed_solid",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(result.mesh.clone()),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+        )?;
+        Ok(result)
+    }
+
+    /// Decompose the active mesh into clipped-mesh volumetric VHACD convex hulls and append them
+    /// to `self.colliders`, returning the number of appended hulls.
+    pub fn vhacd_colliders(&mut self, options: &VhacdOptions) -> Result<usize> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "vhacd_colliders requires a non-empty mesh".into(),
+            ));
+        }
+        let parts = decompose_convex_vhacd(self.mesh(), options)?;
+        let count = parts.len();
+        self.colliders
+            .extend(parts.into_iter().map(|part| ModelCollider {
+                name: part.name,
+                kind: part.kind,
+                mesh: part.mesh,
+            }));
+        Ok(count)
+    }
+
+    /// Bevel `edges` using Mold's specialized exact bevel planners with automatic safe width
+    /// clamping and general-topology fallback for valence-4+, holed, or Boolean seam edges.
+    pub fn general_bevel(
+        &mut self,
+        edges: &[EdgeId],
+        width: f32,
+        segments: u32,
+        auto_clamp: bool,
+    ) -> Result<GeneralBevelResult> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "general_bevel requires a non-empty mesh".into(),
+            ));
+        }
+        let result = general_bevel_edges(self.mesh(), edges, width, segments, auto_clamp)?;
+        self.commit_operation(
+            "general_bevel",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(result.mesh.clone()),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+        )?;
+        Ok(result)
+    }
+
+    /// Unwrap and pack `UV0` or lightmap `UV1` using the seam-aware sparse Conjugate-Gradient
+    /// LSCM unwrapper and multi-angle conservative raster-footprint packer.
+    pub fn unwrap_lscm_uv(&mut self, options: &LscmUnwrapOptions) -> Result<LscmUnwrapReport> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "unwrap_lscm_uv requires a non-empty mesh".into(),
+            ));
+        }
+        let mut unwrapped = self.mesh().clone();
+        let report = unwrap_lscm_and_pack_all(&mut unwrapped, options)?;
+        let req_id = self.next_request_id("unwrap_lscm_uv");
+        let mut exec = ReferenceExecutor;
+        self.document.apply(
+            req_id,
+            vec![Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(unwrapped),
+                replace: true,
+                allow_self_intersections: false,
+            })],
+            &mut exec,
+        )?;
+        if options.channel == 0 {
+            self.lods.clear();
+            self.baked_maps = None;
+            self.embedded_textures.clear();
+        }
+        self.rebind_skin_if_present();
+        Ok(report)
     }
 
     /// Automatically compute normalized linear-blend skinning weights for `bones` and attach the

@@ -10216,3 +10216,138 @@ fn mcp_render_preview_custom_camera_focus_role_and_debug_overlays() {
         "expected clean exit code 0; stderr={stderr_text}"
     );
 }
+
+#[test]
+fn mcp_tier12_voxel_remesh_vhacd_auto_clamp_bevel_and_lscm_uv1() {
+    let mut client = McpClient::spawn();
+    let _ = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "tier12-wireup-test", "version": "0.1.0" }
+        }),
+    );
+    client.send_notification("notifications/initialized", json!({}));
+
+    // 1. Build a 1x1x1 box and run bevel_edges with an intentionally oversized width (5.0)
+    //    using auto_clamp=true -> clamps cleanly below 0.5 and stays watertight.
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [1.0, 1.0, 1.0] }),
+    );
+    let bevel = client.call_tool_json(
+        "bevel_edges",
+        json!({
+            "width": 5.0,
+            "segments": 1,
+            "auto_clamp": true
+        }),
+    );
+    assert_eq!(bevel["clamped"], json!(true), "{bevel}");
+    assert!(
+        bevel["applied_width"].as_f64().unwrap_or(5.0) < 0.5,
+        "expected oversized bevel width to be auto-clamped < 0.5: {bevel}"
+    );
+
+    // 2. Unwrap UV0 with sparse LSCM (mode='lscm', channel=0), then generate independent
+    //    lightmap UV1 (mode='lscm', channel=1) with 0 overlaps & 0 flips.
+    let uv0 = client.call_tool_json(
+        "unwrap_and_pack_uvs",
+        json!({
+            "mode": "lscm",
+            "channel": 0,
+            "auto_seam_dihedral_deg": 45.0,
+            "margin": 0.01
+        }),
+    );
+    assert_eq!(uv0["mode"], json!("lscm"), "{uv0}");
+    assert_eq!(uv0["channel"], json!(0), "{uv0}");
+    assert_eq!(uv0["uv_report"]["overlap_count"], json!(0), "{uv0}");
+    assert_eq!(
+        uv0["uv_report"]["flipped_triangle_count"],
+        json!(0),
+        "{uv0}"
+    );
+
+    let uv1 = client.call_tool_json(
+        "unwrap_and_pack_uvs",
+        json!({
+            "mode": "lscm",
+            "channel": 1,
+            "auto_seam_dihedral_deg": 45.0,
+            "margin": 0.02
+        }),
+    );
+    assert_eq!(uv1["mode"], json!("lscm"), "{uv1}");
+    assert_eq!(uv1["channel"], json!(1), "{uv1}");
+    assert_eq!(uv1["uv_report"]["channel"], json!(1), "{uv1}");
+    assert_eq!(uv1["uv_report"]["overlap_count"], json!(0), "{uv1}");
+    assert_eq!(
+        uv1["uv_report"]["flipped_triangle_count"],
+        json!(0),
+        "{uv1}"
+    );
+
+    // 3. Carve a concave doorway arch via Boolean difference and fit clipped-mesh VHACD colliders.
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [3.0, 0.8, 2.4] }),
+    );
+    client.call_tool_json(
+        "boolean_op",
+        json!({
+            "operation": "difference",
+            "tool": {
+                "kind": "box",
+                "size": [1.2, 1.4, 1.6],
+                "center": [0.0, 0.0, -0.4]
+            }
+        }),
+    );
+    let vhacd = client.call_tool_json(
+        "build_collision_hull",
+        json!({
+            "mode": "vhacd",
+            "max_parts": 8,
+            "max_concavity": 0.02,
+            "resolution_splits": 8,
+            "name_prefix": "arch"
+        }),
+    );
+    assert_eq!(vhacd["mode"], json!("vhacd"), "{vhacd}");
+    assert!(
+        vhacd["collider_count"].as_u64().unwrap_or(0) >= 2,
+        "concave doorway arch should decompose into >= 2 VHACD hulls: {vhacd}"
+    );
+
+    // 4. Voxel Mesh-to-SDF shrinkwrap remesh with inward shelling (shell_thickness > 0).
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    client.call_tool_json(
+        "build_primitive",
+        json!({ "kind": "box", "size": [2.0, 2.0, 2.0] }),
+    );
+    let remeshed = client.call_tool_json(
+        "remesh_mesh",
+        json!({
+            "mode": "voxel_shrinkwrap",
+            "resolution": 24,
+            "offset": 0.05,
+            "shell_thickness": 0.25
+        }),
+    );
+    assert_eq!(remeshed["status"], json!("ok"), "{remeshed}");
+    assert_eq!(remeshed["mode"], json!("voxel_shrinkwrap"), "{remeshed}");
+    assert!(
+        remeshed["stats"]["output_triangles"].as_u64().unwrap_or(0) >= 100,
+        "expected watertight voxel shell mesh: {remeshed}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+}
