@@ -1,11 +1,14 @@
 //! Zero-dependency procedural PBR texture baker (AO, curvature, tangent-space normal).
 use super::*;
 
+/// Maximum supported square bake texture resolution in pixels (`4096×4096`).
+pub const MAX_BAKE_SIZE: u32 = 4096;
+
 /// Parameters controlling procedural PBR map baking into UV0 space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BakeOptions {
-    /// Output square texture resolution in pixels (`64..=1024`, default `256`).
+    /// Output square texture resolution in pixels (`64..=4096`, default `256`).
     pub resolution: u32,
     /// Number of deterministic cosine-weighted hemisphere rays per texel (`4..=64`, default `16`).
     pub ao_samples: u32,
@@ -194,6 +197,7 @@ struct BuildTri {
 
 #[derive(Clone, Copy)]
 struct BvhHit {
+    t: f64,
     u: f64,
     v: f64,
     orig_idx: u32,
@@ -215,7 +219,7 @@ struct BvhNode {
     is_leaf: bool,
 }
 
-struct Bvh {
+pub(super) struct Bvh {
     nodes: Vec<BvhNode>,
     tris: Vec<BvhTri>,
 }
@@ -455,6 +459,7 @@ impl Bvh {
                     {
                         best_t = t;
                         best_hit = Some(BvhHit {
+                            t,
                             u,
                             v,
                             orig_idx: tri.orig_idx,
@@ -513,6 +518,16 @@ impl Bvh {
                 }
             }
         }
+    }
+
+    pub(super) fn closest_hit_pub(
+        &self,
+        origin: [f64; 3],
+        dir: [f64; 3],
+        t_min: f64,
+        t_max: f64,
+    ) -> Option<f64> {
+        self.closest_hit(origin, dir, t_min, t_max)
     }
 }
 
@@ -1140,8 +1155,8 @@ fn encode_baked_pngs(
 }
 
 fn validate_bake_options(options: &BakeOptions) -> Result<(), ModelError> {
-    if !(64..=1024).contains(&options.resolution) {
-        return Err(invalid("bake resolution must be in 64..=1024"));
+    if !(64..=MAX_BAKE_SIZE).contains(&options.resolution) {
+        return Err(invalid("bake resolution must be in 64..=4096"));
     }
     if !(4..=64).contains(&options.ao_samples) {
         return Err(invalid("bake ao_samples must be in 4..=64"));
@@ -2271,6 +2286,1531 @@ fn bake_high_to_low_with_workers(
     })
 }
 
+// ============================================================================
+// Shared Internal Helpers for Composable Material Graph (`material_graph.rs`)
+// ============================================================================
+
+pub(super) fn build_mesh_bvh_for_graph(triangulation: &Triangulation) -> Bvh {
+    build_mesh_bvh(triangulation)
+}
+
+pub(super) fn cosine_hemisphere_for_graph(count: u32) -> Vec<[f64; 3]> {
+    cosine_hemisphere_samples(count)
+}
+
+pub(super) fn encode_rgb_png_pub(resolution: u32, rgb: &[u8]) -> Result<Vec<u8>, ModelError> {
+    encode_rgb_png(resolution, rgb)
+}
+
+pub(super) fn tangents_for_graph(
+    triangulation: &Triangulation,
+    corner_normals: &[[[f32; 3]; 3]],
+) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
+    tangents_for_triangulation(triangulation, corner_normals)
+}
+
+pub(super) fn compute_vertex_curvatures_for_graph(triangulation: &Triangulation) -> Vec<f64> {
+    compute_soup_vertex_curvatures(&triangulation.mesh.positions, &triangulation.mesh.triangles)
+}
+
+pub(super) fn dilate_rgb_map(res: usize, passes: u32, mask: &[u8], rgb: &mut [u8]) {
+    if passes == 0 || res == 0 || rgb.len() != res * res * 3 || mask.len() != res * res {
+        return;
+    }
+    let mut filled: Vec<bool> = mask.iter().map(|&m| m != 0).collect();
+    dilate_maps(res, passes, &mut filled, Some(rgb), None, None);
+}
+
+fn dilate_gray_map(res: usize, passes: u32, mask: &[bool], gray: &mut [u8]) {
+    if passes == 0 || res == 0 || gray.len() != res * res || mask.len() != res * res {
+        return;
+    }
+    let total = res * res;
+    let mut filled = mask.to_vec();
+    let mut updates: Vec<(usize, u8)> = Vec::with_capacity(res.saturating_mul(16));
+
+    let avg_neighbors = |x: usize, y: usize, filled: &[bool], buf: &[u8]| -> Option<u8> {
+        let y_lo = y.saturating_sub(1);
+        let y_hi = (y + 1).min(res - 1);
+        let x_lo = x.saturating_sub(1);
+        let x_hi = (x + 1).min(res - 1);
+        let mut sum = 0u32;
+        let mut cnt = 0u32;
+        for ny in y_lo..=y_hi {
+            let row = ny * res;
+            for nx in x_lo..=x_hi {
+                if nx == x && ny == y {
+                    continue;
+                }
+                let nidx = row + nx;
+                if filled[nidx] {
+                    sum += u32::from(buf[nidx]);
+                    cnt += 1;
+                }
+            }
+        }
+        (cnt > 0).then(|| ((sum + cnt / 2) / cnt) as u8)
+    };
+
+    for y in 0..res {
+        let row = y * res;
+        for x in 0..res {
+            let idx = row + x;
+            if !filled[idx]
+                && let Some(v) = avg_neighbors(x, y, &filled, gray)
+            {
+                updates.push((idx, v));
+            }
+        }
+    }
+    if updates.is_empty() {
+        return;
+    }
+    for &(idx, v) in &updates {
+        filled[idx] = true;
+        gray[idx] = v;
+    }
+    if passes == 1 {
+        return;
+    }
+
+    let mut queued = vec![false; total];
+    let mut candidates = Vec::<usize>::with_capacity(updates.len().saturating_mul(2));
+    for _ in 1..passes {
+        candidates.clear();
+        for &(idx, _) in &updates {
+            let y = idx / res;
+            let x = idx - y * res;
+            let y_lo = y.saturating_sub(1);
+            let y_hi = (y + 1).min(res - 1);
+            let x_lo = x.saturating_sub(1);
+            let x_hi = (x + 1).min(res - 1);
+            for ny in y_lo..=y_hi {
+                let row = ny * res;
+                for nx in x_lo..=x_hi {
+                    let nidx = row + nx;
+                    if !filled[nidx] && !queued[nidx] {
+                        queued[nidx] = true;
+                        candidates.push(nidx);
+                    }
+                }
+            }
+        }
+        if candidates.is_empty() {
+            break;
+        }
+        updates.clear();
+        for &idx in &candidates {
+            queued[idx] = false;
+            let y = idx / res;
+            let x = idx - y * res;
+            if let Some(v) = avg_neighbors(x, y, &filled, gray) {
+                updates.push((idx, v));
+            }
+        }
+        if updates.is_empty() {
+            break;
+        }
+        for &(idx, v) in &updates {
+            filled[idx] = true;
+            gray[idx] = v;
+        }
+    }
+}
+
+fn encode_gray_as_rgb_png(resolution: u32, gray: &[u8]) -> Result<Vec<u8>, ModelError> {
+    let mut rgb = Vec::with_capacity(gray.len() * 3);
+    for &v in gray {
+        rgb.push(v);
+        rgb.push(v);
+        rgb.push(v);
+    }
+    encode_rgb_png(resolution, &rgb)
+}
+
+fn compute_soup_vertex_curvatures(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> Vec<f64> {
+    let n_verts = positions.len();
+    if n_verts == 0 {
+        return Vec::new();
+    }
+    let mut v_normals = vec![[0.0_f64; 3]; n_verts];
+    let mut directed_edges = Vec::<(u32, u32)>::with_capacity(triangles.len().saturating_mul(6));
+    for tri in triangles {
+        let i0 = tri[0] as usize;
+        let i1 = tri[1] as usize;
+        let i2 = tri[2] as usize;
+        if i0 >= n_verts || i1 >= n_verts || i2 >= n_verts {
+            continue;
+        }
+        let p0 = positions[i0].map(f64::from);
+        let p1 = positions[i1].map(f64::from);
+        let p2 = positions[i2].map(f64::from);
+        let n = cross(sub64(p1, p0), sub64(p2, p0));
+        for vi in [i0, i1, i2] {
+            v_normals[vi][0] += n[0];
+            v_normals[vi][1] += n[1];
+            v_normals[vi][2] += n[2];
+        }
+        let pairs = [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])];
+        for (a, b) in pairs {
+            if a != b {
+                directed_edges.push((a, b));
+                directed_edges.push((b, a));
+            }
+        }
+    }
+    for vn in &mut v_normals {
+        *vn = normalize64(*vn).unwrap_or([0.0, 0.0, 1.0]);
+    }
+    directed_edges.sort_unstable();
+    directed_edges.dedup();
+
+    let mut sum = vec![0.0_f64; n_verts];
+    let mut count = vec![0u32; n_verts];
+    for &(a, b) in &directed_edges {
+        let ia = a as usize;
+        let ib = b as usize;
+        let pa = positions[ia].map(f64::from);
+        let pb = positions[ib].map(f64::from);
+        let d = sub64(pb, pa);
+        let len = dot(d, d).sqrt();
+        if len <= 1e-12 {
+            continue;
+        }
+        let dir = [d[0] / len, d[1] / len, d[2] / len];
+        let dn = sub64(v_normals[ib], v_normals[ia]);
+        let k = dot(dn, dir);
+        sum[ia] += k;
+        count[ia] += 1;
+    }
+
+    let mut curv = vec![0.0_f64; n_verts];
+    for i in 0..n_verts {
+        if count[i] > 0 {
+            let avg = sum[i] / f64::from(count[i]);
+            curv[i] = (avg * 2.0).tanh().clamp(-1.0, 1.0);
+        }
+    }
+    curv
+}
+
+// ============================================================================
+// Studio-Grade 4K Dirty-Sculpt Extended Baker
+// ============================================================================
+
+/// High-poly geometry source for [`bake_extended_maps`].
+///
+/// Unlike [`bake_high_to_low`], [`bake_extended_maps`] accepts dirty, open,
+/// non-manifold, or self-intersecting high-poly meshes and raw triangle soups
+/// without running manifold topology validation on the high-poly source.
+pub enum HighPolySource<'a> {
+    /// Any [`PolyMesh`] (including dirty/non-manifold sculpts; not topology-validated).
+    Mesh(&'a PolyMesh),
+    /// A raw triangle soup with optional per-vertex RGBA colors (`[r, g, b, a]` in `0..=1`)
+    /// and optional per-triangle material IDs (`u32`).
+    DirtySoup {
+        positions: &'a [[f32; 3]],
+        triangles: &'a [[u32; 3]],
+        vertex_colors: Option<&'a [[f32; 4]]>,
+        face_materials: Option<&'a [u32]>,
+    },
+}
+
+/// Configuration for [`bake_extended_maps`], supporting up to 4K (`4096px`), 2×2 SSAA,
+/// dirty high-poly triangle soups, and all studio map types.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExtendedBakeOptions {
+    /// Output square texture resolution (`64..=MAX_BAKE_SIZE`, default `512`).
+    pub resolution: u32,
+    /// Enable 2×2 supersampling antialiasing (4 sub-texel samples averaged per texel).
+    pub ssaa_2x2: bool,
+    /// Number of deterministic cosine-weighted hemisphere rays per sample (`4..=64`, default `16`).
+    pub ao_samples: u32,
+    /// Maximum ambient-occlusion & bent-normal ray distance. `None` uses `0.35 * bbox_diag`.
+    pub ao_radius: Option<f32>,
+    /// Maximum interior ray distance for thickness / SSS baking. `None` uses `0.5 * bbox_diag`.
+    pub thickness_radius: Option<f32>,
+    /// Outward offset along the low-poly smooth normal before casting inward cage rays.
+    /// `None` uses `0.08 * bbox_diag`.
+    pub cage_distance: Option<f32>,
+    /// Maximum inward ray distance past the low-poly surface. `None` uses `0.25 * bbox_diag`.
+    pub max_ray_distance: Option<f32>,
+    /// Maximum signed displacement distance mapped to `[0, 1]` in the height map (`0.5` = zero offset).
+    /// `None` uses `cage_distance`.
+    pub height_scale: Option<f32>,
+    /// Number of 8-neighbor UV gutter dilation passes (`0..=16`, default `4`).
+    pub dilation_px: u32,
+    /// Bake tangent-space normal map.
+    pub bake_normal: bool,
+    /// Bake ambient-occlusion map.
+    pub bake_ao: bool,
+    /// Bake high-poly curvature map.
+    pub bake_curvature: bool,
+    /// Bake signed height / displacement map (`0.5` = zero displacement).
+    pub bake_height: bool,
+    /// Bake interior thickness / SSS map (inverted-normal interior raycast).
+    pub bake_thickness: bool,
+    /// Bake tangent-space bent normal map (average unoccluded hemisphere direction).
+    pub bake_bent_normal: bool,
+    /// Bake deterministic distinct RGB material/color-ID map from high-poly material IDs.
+    pub bake_color_id: bool,
+    /// Transfer high-poly vertex colors / material base colors into low-poly UV0 albedo map.
+    pub transfer_albedo: bool,
+    /// Transfer high-poly material metallic-roughness (glTF `G=roughness, B=metallic`) into UV0.
+    pub transfer_metallic_roughness: bool,
+    /// Transfer high-poly material emissive color into UV0.
+    pub transfer_emissive: bool,
+}
+
+impl Default for ExtendedBakeOptions {
+    fn default() -> Self {
+        Self {
+            resolution: 512,
+            ssaa_2x2: false,
+            ao_samples: 16,
+            ao_radius: None,
+            thickness_radius: None,
+            cage_distance: None,
+            max_ray_distance: None,
+            height_scale: None,
+            dilation_px: 4,
+            bake_normal: true,
+            bake_ao: true,
+            bake_curvature: true,
+            bake_height: true,
+            bake_thickness: true,
+            bake_bent_normal: true,
+            bake_color_id: true,
+            transfer_albedo: true,
+            transfer_metallic_roughness: true,
+            transfer_emissive: false,
+        }
+    }
+}
+
+/// Studio-grade extended bake output: PNG-encoded maps plus raw RGB/grayscale buffers
+/// ready for direct BC1/BC4/BC5 KTX2 compression or glTF 2.0 embedding.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExtendedBakedMaps {
+    pub resolution: u32,
+    pub normal_png: Option<Vec<u8>>,
+    pub ao_png: Option<Vec<u8>>,
+    pub curvature_png: Option<Vec<u8>>,
+    pub height_png: Option<Vec<u8>>,
+    pub thickness_png: Option<Vec<u8>>,
+    pub bent_normal_png: Option<Vec<u8>>,
+    pub color_id_png: Option<Vec<u8>>,
+    pub albedo_png: Option<Vec<u8>>,
+    pub metallic_roughness_png: Option<Vec<u8>>,
+    pub emissive_png: Option<Vec<u8>>,
+    /// Raw 8-bit RGB (`resolution * resolution * 3`) buffers for zero-decode BC1/BC5 encoding.
+    pub normal_rgb: Option<Vec<u8>>,
+    pub bent_normal_rgb: Option<Vec<u8>>,
+    pub color_id_rgb: Option<Vec<u8>>,
+    pub albedo_rgb: Option<Vec<u8>>,
+    pub metallic_roughness_rgb: Option<Vec<u8>>,
+    pub emissive_rgb: Option<Vec<u8>>,
+    /// Raw 8-bit grayscale (`resolution * resolution`) buffers for zero-decode BC4 encoding.
+    pub ao_gray: Option<Vec<u8>>,
+    pub curvature_gray: Option<Vec<u8>>,
+    pub height_gray: Option<Vec<u8>>,
+    pub thickness_gray: Option<Vec<u8>>,
+    pub coverage: f32,
+    pub mean_ao: f32,
+    pub mean_thickness: f32,
+    pub hit_rate: f32,
+    pub rasterized_texels: usize,
+}
+
+struct PreparedHighSoup {
+    positions: Vec<[f32; 3]>,
+    triangles: Vec<[u32; 3]>,
+    vertex_normals: Vec<[f64; 3]>,
+    vertex_curvatures: Vec<f64>,
+    tri_corner_colors: Option<Vec<[[f32; 4]; 3]>>,
+    tri_materials: Vec<u32>,
+    bvh: Bvh,
+}
+
+fn extract_high_poly_soup(
+    source: HighPolySource<'_>,
+    need_curvature: bool,
+) -> Result<PreparedHighSoup, ModelError> {
+    let mut positions: Vec<[f32; 3]>;
+    let mut triangles: Vec<[u32; 3]>;
+    let mut tri_materials: Vec<u32>;
+
+    let tri_corner_colors: Option<Vec<[[f32; 4]; 3]>> = match source {
+        HighPolySource::DirtySoup {
+            positions: src_pos,
+            triangles: src_tris,
+            vertex_colors,
+            face_materials,
+        } => {
+            if src_pos.is_empty() || src_tris.is_empty() {
+                return Err(invalid(
+                    "bake_extended_maps requires non-empty high-poly positions and triangles",
+                ));
+            }
+            if let Some(vc) = vertex_colors
+                && vc.len() != src_pos.len()
+            {
+                return Err(invalid(
+                    "bake_extended_maps DirtySoup vertex_colors length must match positions length",
+                ));
+            }
+            if let Some(fm) = face_materials
+                && fm.len() != src_tris.len()
+            {
+                return Err(invalid(
+                    "bake_extended_maps DirtySoup face_materials length must match triangles length",
+                ));
+            }
+            positions = src_pos.to_vec();
+            triangles = Vec::with_capacity(src_tris.len());
+            tri_materials = Vec::with_capacity(src_tris.len());
+            let mut corner_cols = vertex_colors.map(|_| Vec::with_capacity(src_tris.len()));
+
+            for (ti, &tri) in src_tris.iter().enumerate() {
+                let i0 = tri[0] as usize;
+                let i1 = tri[1] as usize;
+                let i2 = tri[2] as usize;
+                if i0 >= positions.len() || i1 >= positions.len() || i2 >= positions.len() {
+                    continue;
+                }
+                let p0 = positions[i0];
+                let p1 = positions[i1];
+                let p2 = positions[i2];
+                if !p0.iter().all(|v| v.is_finite())
+                    || !p1.iter().all(|v| v.is_finite())
+                    || !p2.iter().all(|v| v.is_finite())
+                {
+                    continue;
+                }
+                let cr = cross(
+                    sub64(p1.map(f64::from), p0.map(f64::from)),
+                    sub64(p2.map(f64::from), p0.map(f64::from)),
+                );
+                if dot(cr, cr) <= 1e-24 {
+                    continue;
+                }
+                triangles.push(tri);
+                tri_materials.push(face_materials.map_or(0, |fm| fm[ti]));
+                if let (Some(vc), Some(out_cols)) = (vertex_colors, corner_cols.as_mut()) {
+                    out_cols.push([vc[i0], vc[i1], vc[i2]]);
+                }
+            }
+            corner_cols
+        }
+        HighPolySource::Mesh(mesh) => {
+            if mesh.vertices.is_empty() || mesh.faces.is_empty() {
+                return Err(invalid(
+                    "bake_extended_maps requires a non-empty high-poly mesh",
+                ));
+            }
+            // Deliberately do NOT call `validate(mesh)` so dirty, open, non-manifold,
+            // or self-intersecting sculpts bake seamlessly.
+            positions = Vec::with_capacity(mesh.vertices.len());
+            let mut vid_to_idx: BTreeMap<VertexId, u32> = BTreeMap::new();
+            for (&vid, &p) in &mesh.vertices {
+                if p.iter().all(|v| v.is_finite()) {
+                    let idx = positions.len() as u32;
+                    positions.push(p);
+                    vid_to_idx.insert(vid, idx);
+                }
+            }
+            let has_colors = !mesh.game_attributes.colors.is_empty();
+            triangles = Vec::with_capacity(mesh.faces.len().saturating_mul(2));
+            tri_materials = Vec::with_capacity(mesh.faces.len().saturating_mul(2));
+            let mut corner_cols =
+                has_colors.then(|| Vec::with_capacity(mesh.faces.len().saturating_mul(2)));
+
+            for (fid, face) in &mesh.faces {
+                let n = face.vertices.len();
+                if n < 3 {
+                    continue;
+                }
+                let Some(&i0) = vid_to_idx.get(&face.vertices[0]) else {
+                    continue;
+                };
+                let face_cols = mesh
+                    .game_attributes
+                    .colors
+                    .get(fid)
+                    .filter(|c| c.len() == n);
+                let p0 = positions[i0 as usize].map(f64::from);
+                for k in 1..(n - 1) {
+                    let (Some(&i1), Some(&i2)) = (
+                        vid_to_idx.get(&face.vertices[k]),
+                        vid_to_idx.get(&face.vertices[k + 1]),
+                    ) else {
+                        continue;
+                    };
+                    let p1 = positions[i1 as usize].map(f64::from);
+                    let p2 = positions[i2 as usize].map(f64::from);
+                    let cr = cross(sub64(p1, p0), sub64(p2, p0));
+                    if dot(cr, cr) <= 1e-24 {
+                        continue;
+                    }
+                    triangles.push([i0, i1, i2]);
+                    tri_materials.push(face.material);
+                    if let Some(out_cols) = corner_cols.as_mut() {
+                        if let Some(fc) = face_cols {
+                            out_cols.push([fc[0], fc[k], fc[k + 1]]);
+                        } else {
+                            out_cols.push([[1.0; 4]; 3]);
+                        }
+                    }
+                }
+            }
+            corner_cols
+        }
+    };
+
+    if triangles.is_empty() {
+        return Err(invalid(
+            "bake_extended_maps high-poly source produced zero valid non-degenerate triangles",
+        ));
+    }
+
+    let mut vertex_normals = vec![[0.0_f64; 3]; positions.len()];
+    let mut build_tris = Vec::with_capacity(triangles.len());
+    for (ti, tri) in triangles.iter().enumerate() {
+        let i0 = tri[0] as usize;
+        let i1 = tri[1] as usize;
+        let i2 = tri[2] as usize;
+        let p0 = positions[i0].map(f64::from);
+        let p1 = positions[i1].map(f64::from);
+        let p2 = positions[i2].map(f64::from);
+        let e1 = sub64(p1, p0);
+        let e2 = sub64(p2, p0);
+        let n = cross(e1, e2);
+        for vi in [i0, i1, i2] {
+            vertex_normals[vi][0] += n[0];
+            vertex_normals[vi][1] += n[1];
+            vertex_normals[vi][2] += n[2];
+        }
+        let min = [
+            p0[0].min(p1[0]).min(p2[0]),
+            p0[1].min(p1[1]).min(p2[1]),
+            p0[2].min(p1[2]).min(p2[2]),
+        ];
+        let max = [
+            p0[0].max(p1[0]).max(p2[0]),
+            p0[1].max(p1[1]).max(p2[1]),
+            p0[2].max(p1[2]).max(p2[2]),
+        ];
+        let centroid = [
+            (p0[0] + p1[0] + p2[0]) / 3.0,
+            (p0[1] + p1[1] + p2[1]) / 3.0,
+            (p0[2] + p1[2] + p2[2]) / 3.0,
+        ];
+        build_tris.push(BuildTri {
+            p0,
+            e1,
+            e2,
+            min,
+            max,
+            centroid,
+            orig_idx: ti as u32,
+        });
+    }
+    for vn in &mut vertex_normals {
+        *vn = normalize64(*vn).unwrap_or([0.0, 0.0, 1.0]);
+    }
+    let vertex_curvatures = if need_curvature {
+        compute_soup_vertex_curvatures(&positions, &triangles)
+    } else {
+        Vec::new()
+    };
+    let bvh = Bvh::build(build_tris);
+
+    Ok(PreparedHighSoup {
+        positions,
+        triangles,
+        vertex_normals,
+        vertex_curvatures,
+        tri_corner_colors,
+        tri_materials,
+        bvh,
+    })
+}
+
+/// Deterministic, visually distinct RGB color for a material ID (golden-ratio HSV spacing).
+#[inline]
+fn material_id_to_rgb(mat_id: u32) -> [u8; 3] {
+    let idx = f64::from(mat_id.wrapping_add(1));
+    let h = (idx * 0.618_033_988_749_895).fract();
+    let s = 0.78_f64;
+    let v = 0.88_f64;
+    let h6 = h * 6.0;
+    let sector = h6.floor() as i32;
+    let f = h6 - f64::from(sector);
+    let p = v * (1.0 - s);
+    let q = v * (1.0 - s * f);
+    let t = v * (1.0 - s * (1.0 - f));
+    let (r, g, b) = match sector.rem_euclid(6) {
+        0 => (v, t, p),
+        1 => (q, v, p),
+        2 => (p, v, t),
+        3 => (p, q, v),
+        4 => (t, p, v),
+        _ => (v, p, q),
+    };
+    [float_to_u8(r), float_to_u8(g), float_to_u8(b)]
+}
+
+fn validate_extended_bake_options(options: &ExtendedBakeOptions) -> Result<(), ModelError> {
+    if !(64..=MAX_BAKE_SIZE).contains(&options.resolution) {
+        return Err(invalid("extended bake resolution must be in 64..=4096"));
+    }
+    if !(4..=64).contains(&options.ao_samples) {
+        return Err(invalid("extended bake ao_samples must be in 4..=64"));
+    }
+    if options.dilation_px > 16 {
+        return Err(invalid("extended bake dilation_px must be <= 16"));
+    }
+    for (name, val) in [
+        ("ao_radius", options.ao_radius),
+        ("thickness_radius", options.thickness_radius),
+        ("cage_distance", options.cage_distance),
+        ("max_ray_distance", options.max_ray_distance),
+        ("height_scale", options.height_scale),
+    ] {
+        if let Some(v) = val
+            && (!v.is_finite() || v <= 0.0)
+        {
+            return Err(invalid(format!(
+                "extended bake {name} must be finite and positive"
+            )));
+        }
+    }
+    Ok(())
+}
+
+struct ExtendedBandOut<'a> {
+    filled: &'a mut [bool],
+    normal: Option<&'a mut [u8]>,
+    ao: Option<&'a mut [u8]>,
+    curvature: Option<&'a mut [u8]>,
+    height: Option<&'a mut [u8]>,
+    thickness: Option<&'a mut [u8]>,
+    bent_normal: Option<&'a mut [u8]>,
+    color_id: Option<&'a mut [u8]>,
+    albedo: Option<&'a mut [u8]>,
+    mr: Option<&'a mut [u8]>,
+    emissive: Option<&'a mut [u8]>,
+}
+
+struct ExtendedBandStats {
+    rasterized: usize,
+    hits: usize,
+    ao_sum: f64,
+    thickness_sum: f64,
+}
+
+/// Studio-grade high-poly to low-poly texture baker supporting up to 4K (`4096px`),
+/// optional 2×2 SSAA, dirty/non-manifold high-poly triangle soups, and full map sets:
+/// tangent-space normals, AO, curvature, signed height/displacement, interior thickness/SSS,
+/// tangent-space bent normals, material/color-ID, and high→low albedo / metallic-roughness /
+/// emissive transfer.
+pub fn bake_extended_maps(
+    low_poly: &PolyMesh,
+    high_poly: HighPolySource<'_>,
+    high_poly_materials: Option<&BTreeMap<u32, crate::game::export::Material>>,
+    options: &ExtendedBakeOptions,
+) -> Result<ExtendedBakedMaps, ModelError> {
+    validate_extended_bake_options(options)?;
+    if low_poly.faces.is_empty() || low_poly.vertices.is_empty() {
+        return Err(invalid(
+            "bake_extended_maps requires a non-empty low-poly mesh",
+        ));
+    }
+    validate(low_poly)?;
+
+    let (low_tri, low_corner_normals) = crate::shading::triangulate_with_corner_normals(low_poly)?;
+    let low_tri_count = low_tri.mesh.triangles.len();
+    if low_tri_count == 0 || low_corner_normals.len() != low_tri_count {
+        return Err(invalid(
+            "bake_extended_maps low-poly triangulation/attribute count mismatch",
+        ));
+    }
+
+    let need_tangents = options.bake_normal || options.bake_bent_normal;
+    let low_tangents = if need_tangents {
+        tangents_for_triangulation(&low_tri, &low_corner_normals)?
+    } else {
+        Vec::new()
+    };
+
+    let high = extract_high_poly_soup(high_poly, options.bake_curvature)?;
+
+    let bbox_diag = mesh_bbox_diag(&low_tri.mesh.positions).max(1e-4);
+    let cage_dist = options
+        .cage_distance
+        .map(f64::from)
+        .unwrap_or_else(|| (0.08 * bbox_diag).max(1e-4));
+    let max_ray_dist = options
+        .max_ray_distance
+        .map(f64::from)
+        .unwrap_or_else(|| (0.25 * bbox_diag).max(1e-4));
+    let height_scale = options
+        .height_scale
+        .map(f64::from)
+        .unwrap_or(cage_dist)
+        .max(1e-5);
+    let ao_radius = options
+        .ao_radius
+        .map(f64::from)
+        .unwrap_or_else(|| (0.35 * bbox_diag).max(1e-4));
+    let thickness_radius = options
+        .thickness_radius
+        .map(f64::from)
+        .unwrap_or_else(|| (0.50 * bbox_diag).max(1e-4));
+    let ray_eps = (1e-4 * bbox_diag).max(1e-5);
+    let ray_max = cage_dist + max_ray_dist;
+
+    let need_hemi = options.bake_ao || options.bake_bent_normal || options.bake_thickness;
+    let hemi_dirs = if need_hemi {
+        cosine_hemisphere_samples(options.ao_samples)
+    } else {
+        Vec::new()
+    };
+
+    let res = options.resolution as usize;
+    let res_f = f64::from(options.resolution);
+    let total_texels = res * res;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    let workers = worker_count().min(res);
+    #[cfg(target_arch = "wasm32")]
+    let workers = 1usize;
+
+    let rows_per_worker = res.div_ceil(workers);
+    let band_count = res.div_ceil(rows_per_worker);
+    let res_i = res as i64;
+
+    let mut raster_tris = Vec::with_capacity(low_tri_count);
+    let mut tri_data = Vec::with_capacity(low_tri_count);
+    let mut band_bins: Vec<Vec<u32>> = vec![Vec::new(); band_count];
+
+    for (ti, tri) in low_tri.mesh.triangles.iter().enumerate() {
+        let idx0 = tri[0] as usize;
+        let idx1 = tri[1] as usize;
+        let idx2 = tri[2] as usize;
+        let p0 = low_tri.mesh.positions[idx0].map(f64::from);
+        let p1 = low_tri.mesh.positions[idx1].map(f64::from);
+        let p2 = low_tri.mesh.positions[idx2].map(f64::from);
+        let Some(n_g_low) = normalize64(cross(sub64(p1, p0), sub64(p2, p0))) else {
+            continue;
+        };
+
+        let uv = low_tri.mesh.corner_uvs[ti];
+        let uv0 = [f64::from(uv[0][0]), f64::from(uv[0][1])];
+        let uv1 = [f64::from(uv[1][0]), f64::from(uv[1][1])];
+        let uv2 = [f64::from(uv[2][0]), f64::from(uv[2][1])];
+
+        let du1 = uv1[0] - uv0[0];
+        let dv1 = uv1[1] - uv0[1];
+        let du2 = uv2[0] - uv0[0];
+        let dv2 = uv2[1] - uv0[1];
+        let denom = du1 * dv2 - dv1 * du2;
+        if !denom.is_finite() || denom.abs() <= 1e-14 {
+            continue;
+        }
+        let inv_denom = 1.0 / denom;
+
+        let min_u = uv0[0].min(uv1[0]).min(uv2[0]);
+        let max_u = uv0[0].max(uv1[0]).max(uv2[0]);
+        let min_v = uv0[1].min(uv1[1]).min(uv2[1]);
+        let max_v = uv0[1].max(uv1[1]).max(uv2[1]);
+        if max_u < 0.0 || min_u > 1.0 || max_v < 0.0 || min_v > 1.0 {
+            continue;
+        }
+
+        let x_min = ((min_u * res_f).floor() as i64).clamp(0, res_i - 1) as usize;
+        let x_max = ((max_u * res_f).ceil() as i64).clamp(0, res_i - 1) as usize;
+        let y_min = (((1.0 - max_v) * res_f).floor() as i64).clamp(0, res_i - 1) as usize;
+        let y_max = (((1.0 - min_v) * res_f).ceil() as i64).clamp(0, res_i - 1) as usize;
+
+        let ns = low_corner_normals[ti];
+        let ns0 = normalize64(ns[0].map(f64::from)).unwrap_or(n_g_low);
+        let ns1 = normalize64(ns[1].map(f64::from)).unwrap_or(n_g_low);
+        let ns2 = normalize64(ns[2].map(f64::from)).unwrap_or(n_g_low);
+
+        let (tan0, tan1, tan2) = if need_tangents {
+            let tan = low_tangents[ti];
+            (
+                tan[0].map(f64::from),
+                tan[1].map(f64::from),
+                tan[2].map(f64::from),
+            )
+        } else {
+            (
+                [1.0, 0.0, 0.0, 1.0],
+                [1.0, 0.0, 0.0, 1.0],
+                [1.0, 0.0, 0.0, 1.0],
+            )
+        };
+
+        let local_idx = raster_tris.len() as u32;
+        raster_tris.push(RasterTri {
+            uv0,
+            du1,
+            dv1,
+            du2,
+            dv2,
+            inv_denom,
+            x_min,
+            x_max,
+            y_min,
+            y_max,
+        });
+        tri_data.push(HighToLowTriData {
+            p0,
+            p1,
+            p2,
+            n_g_low,
+            ns0,
+            ns1,
+            ns2,
+            tan0,
+            tan1,
+            tan2,
+        });
+
+        let b0 = y_min / rows_per_worker;
+        let b1 = (y_max / rows_per_worker).min(band_count - 1);
+        for bin in &mut band_bins[b0..=b1] {
+            bin.push(local_idx);
+        }
+    }
+
+    let mut filled = vec![false; total_texels];
+    let mut normal_rgb = options.bake_normal.then(|| {
+        let mut buf = vec![0u8; total_texels * 3];
+        for px in buf.as_chunks_mut::<3>().0 {
+            *px = [128, 128, 255];
+        }
+        buf
+    });
+    let mut ao_gray = options.bake_ao.then(|| vec![255u8; total_texels]);
+    let mut curvature_gray = options.bake_curvature.then(|| vec![128u8; total_texels]);
+    let mut height_gray = options.bake_height.then(|| vec![128u8; total_texels]);
+    let mut thickness_gray = options.bake_thickness.then(|| vec![255u8; total_texels]);
+    let mut bent_normal_rgb = options.bake_bent_normal.then(|| {
+        let mut buf = vec![0u8; total_texels * 3];
+        for px in buf.as_chunks_mut::<3>().0 {
+            *px = [128, 128, 255];
+        }
+        buf
+    });
+    let mut color_id_rgb = options.bake_color_id.then(|| vec![0u8; total_texels * 3]);
+    let mut albedo_rgb = options
+        .transfer_albedo
+        .then(|| vec![200u8; total_texels * 3]);
+    let mut mr_rgb = options.transfer_metallic_roughness.then(|| {
+        let mut buf = vec![0u8; total_texels * 3];
+        for px in buf.as_chunks_mut::<3>().0 {
+            *px = [0, 128, 0];
+        }
+        buf
+    });
+    let mut emissive_rgb = options
+        .transfer_emissive
+        .then(|| vec![0u8; total_texels * 3]);
+
+    let ssaa_offsets: &[(f64, f64)] = if options.ssaa_2x2 {
+        &[(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)]
+    } else {
+        &[(0.5, 0.5)]
+    };
+
+    let raster_tris_ref = &raster_tris;
+    let tri_data_ref = &tri_data;
+    let high_ref = &high;
+    let hemi_ref = &hemi_dirs;
+
+    let process_band = |y_start: usize,
+                        band_rows: usize,
+                        band_tris: &[u32],
+                        mut out: ExtendedBandOut<'_>|
+     -> ExtendedBandStats {
+        let y_end = (y_start + band_rows).min(res);
+        let actual_rows = y_end.saturating_sub(y_start);
+        if actual_rows == 0 || band_tris.is_empty() {
+            return ExtendedBandStats {
+                rasterized: 0,
+                hits: 0,
+                ao_sum: 0.0,
+                thickness_sum: 0.0,
+            };
+        }
+
+        // Rasterize low-poly UV0 hits for every SSAA sub-sample slot in this band.
+        let n_sub = ssaa_offsets.len();
+        let mut sub_hits = vec![vec![TexelHit::EMPTY; actual_rows * res]; n_sub];
+        for &rt_idx in band_tris {
+            let rt = raster_tris_ref[rt_idx as usize];
+            let ry0 = rt.y_min.max(y_start);
+            let ry1 = rt.y_max.min(y_end - 1);
+            if ry0 > ry1 {
+                continue;
+            }
+            for (si, &(ox, oy)) in ssaa_offsets.iter().enumerate() {
+                let grid = &mut sub_hits[si];
+                for y in ry0..=ry1 {
+                    let v = 1.0 - (y as f64 + oy) / res_f;
+                    let row_off = (y - y_start) * res;
+                    for x in rt.x_min..=rt.x_max {
+                        let slot = row_off + x;
+                        if grid[slot].tri != u32::MAX {
+                            continue;
+                        }
+                        let u = (x as f64 + ox) / res_f;
+                        let du = u - rt.uv0[0];
+                        let dv = v - rt.uv0[1];
+                        let b1 = (du * rt.dv2 - dv * rt.du2) * rt.inv_denom;
+                        let b2 = (rt.du1 * dv - rt.dv1 * du) * rt.inv_denom;
+                        let b0 = 1.0 - b1 - b2;
+                        if b0 >= -1e-4 && b1 >= -1e-4 && b2 >= -1e-4 {
+                            let c0 = b0.max(0.0);
+                            let c1 = b1.max(0.0);
+                            let c2 = b2.max(0.0);
+                            let s = c0 + c1 + c2;
+                            if s > 0.0 {
+                                grid[slot] = TexelHit {
+                                    tri: rt_idx,
+                                    b0: c0 / s,
+                                    b1: c1 / s,
+                                    b2: c2 / s,
+                                };
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut rasterized = 0usize;
+        let mut hit_texels = 0usize;
+        let mut ao_sum = 0.0_f64;
+        let mut thickness_sum = 0.0_f64;
+
+        for local_y in 0..actual_rows {
+            let y = y_start + local_y;
+            let row_off = local_y * res;
+            for x in 0..res {
+                let slot = row_off + x;
+                let mut valid_samples = 0u32;
+                let mut hit_samples = 0u32;
+
+                let mut norm_acc = [0.0_f64; 3];
+                let mut bent_acc = [0.0_f64; 3];
+                let mut ao_acc = 0.0_f64;
+                let mut curv_acc = 0.0_f64;
+                let mut height_acc = 0.0_f64;
+                let mut thick_acc = 0.0_f64;
+                let mut alb_acc = [0.0_f64; 3];
+                let mut rough_acc = 0.0_f64;
+                let mut metal_acc = 0.0_f64;
+                let mut em_acc = [0.0_f64; 3];
+                let mut first_mat_id: Option<u32> = None;
+
+                for (si, grid) in sub_hits.iter().enumerate() {
+                    let th = grid[slot];
+                    if th.tri == u32::MAX {
+                        continue;
+                    }
+                    valid_samples += 1;
+                    let td = tri_data_ref[th.tri as usize];
+                    let b0 = th.b0;
+                    let b1 = th.b1;
+                    let b2 = th.b2;
+
+                    let p_low = [
+                        b0 * td.p0[0] + b1 * td.p1[0] + b2 * td.p2[0],
+                        b0 * td.p0[1] + b1 * td.p1[1] + b2 * td.p2[1],
+                        b0 * td.p0[2] + b1 * td.p1[2] + b2 * td.p2[2],
+                    ];
+                    let n_s_low = normalize64([
+                        b0 * td.ns0[0] + b1 * td.ns1[0] + b2 * td.ns2[0],
+                        b0 * td.ns0[1] + b1 * td.ns1[1] + b2 * td.ns2[1],
+                        b0 * td.ns0[2] + b1 * td.ns1[2] + b2 * td.ns2[2],
+                    ])
+                    .unwrap_or(td.n_g_low);
+
+                    // Cage inward ray first; fallback outward ray from slightly inside.
+                    let inward_origin = add64(p_low, scale64(n_s_low, cage_dist));
+                    let inward_dir = scale64(n_s_low, -1.0);
+                    let (hit_opt, signed_h) = if let Some(hit) =
+                        high_ref
+                            .bvh
+                            .closest_hit_info(inward_origin, inward_dir, 1e-9, ray_max)
+                    {
+                        (Some(hit), cage_dist - hit.t)
+                    } else {
+                        let outward_origin = add64(p_low, scale64(n_s_low, -0.25 * cage_dist));
+                        if let Some(hit) =
+                            high_ref
+                                .bvh
+                                .closest_hit_info(outward_origin, n_s_low, 1e-9, ray_max)
+                        {
+                            (Some(hit), hit.t - 0.25 * cage_dist)
+                        } else {
+                            (None, 0.0)
+                        }
+                    };
+
+                    let Some(hit) = hit_opt else {
+                        norm_acc[2] += 1.0;
+                        bent_acc[2] += 1.0;
+                        ao_acc += 1.0;
+                        curv_acc += 0.5;
+                        height_acc += 0.5;
+                        thick_acc += 1.0;
+                        alb_acc[0] += 0.8;
+                        alb_acc[1] += 0.8;
+                        alb_acc[2] += 0.8;
+                        rough_acc += 0.5;
+                        continue;
+                    };
+                    hit_samples += 1;
+
+                    let hi = hit.orig_idx as usize;
+                    let h_tri = high_ref.triangles[hi];
+                    let h0 = h_tri[0] as usize;
+                    let h1 = h_tri[1] as usize;
+                    let h2 = h_tri[2] as usize;
+                    let hu = hit.u.clamp(0.0, 1.0);
+                    let hv = hit.v.clamp(0.0, 1.0);
+                    let hw = (1.0 - hu - hv).max(0.0);
+                    let h_sum = hw + hu + hv;
+                    let (hb0, hb1, hb2) = if h_sum > 0.0 {
+                        (hw / h_sum, hu / h_sum, hv / h_sum)
+                    } else {
+                        (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+                    };
+
+                    let hp0 = high_ref.positions[h0].map(f64::from);
+                    let hp1 = high_ref.positions[h1].map(f64::from);
+                    let hp2 = high_ref.positions[h2].map(f64::from);
+                    let p_high = [
+                        hb0 * hp0[0] + hb1 * hp1[0] + hb2 * hp2[0],
+                        hb0 * hp0[1] + hb1 * hp1[1] + hb2 * hp2[1],
+                        hb0 * hp0[2] + hb1 * hp1[2] + hb2 * hp2[2],
+                    ];
+
+                    let h_geom =
+                        normalize64(cross(sub64(hp1, hp0), sub64(hp2, hp0))).unwrap_or(n_s_low);
+                    let n_high_raw = normalize64([
+                        hb0 * high_ref.vertex_normals[h0][0]
+                            + hb1 * high_ref.vertex_normals[h1][0]
+                            + hb2 * high_ref.vertex_normals[h2][0],
+                        hb0 * high_ref.vertex_normals[h0][1]
+                            + hb1 * high_ref.vertex_normals[h1][1]
+                            + hb2 * high_ref.vertex_normals[h2][1],
+                        hb0 * high_ref.vertex_normals[h0][2]
+                            + hb1 * high_ref.vertex_normals[h1][2]
+                            + hb2 * high_ref.vertex_normals[h2][2],
+                    ])
+                    .unwrap_or(h_geom);
+                    // Orient high-poly normal into the low-poly hemisphere so flipped soup triangles stay valid.
+                    let n_high = if dot(n_high_raw, n_s_low) < 0.0 {
+                        scale64(n_high_raw, -1.0)
+                    } else {
+                        n_high_raw
+                    };
+
+                    // Low-poly tangent frame (shared by normal & bent-normal maps).
+                    let (t_low, b_low) = if need_tangents {
+                        let t_raw = [
+                            b0 * td.tan0[0] + b1 * td.tan1[0] + b2 * td.tan2[0],
+                            b0 * td.tan0[1] + b1 * td.tan1[1] + b2 * td.tan2[1],
+                            b0 * td.tan0[2] + b1 * td.tan1[2] + b2 * td.tan2[2],
+                        ];
+                        let sign_raw = b0 * td.tan0[3] + b1 * td.tan1[3] + b2 * td.tan2[3];
+                        let sign = if sign_raw < 0.0 { -1.0 } else { 1.0 };
+                        let proj = dot(t_raw, n_s_low);
+                        let t_orth = sub64(t_raw, scale64(n_s_low, proj));
+                        let t_vec =
+                            normalize64(t_orth).unwrap_or_else(|| orthonormal_basis(n_s_low).0);
+                        let b_vec = scale64(cross(n_s_low, t_vec), sign);
+                        (t_vec, b_vec)
+                    } else {
+                        ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                    };
+
+                    if options.bake_normal {
+                        let tx = dot(n_high, t_low);
+                        let ty = dot(n_high, b_low);
+                        let tz = dot(n_high, n_s_low).max(0.0);
+                        let ts_n = normalize64([tx, ty, tz]).unwrap_or([0.0, 0.0, 1.0]);
+                        norm_acc[0] += ts_n[0];
+                        norm_acc[1] += ts_n[1];
+                        norm_acc[2] += ts_n[2];
+                    }
+
+                    if options.bake_ao || options.bake_bent_normal {
+                        let origin = add64(p_high, scale64(n_high, ray_eps));
+                        let (basis_u, basis_v) = orthonormal_basis(n_high);
+                        let (sin_a, cos_a) = texel_angle(
+                            (x as u32) * 2 + (si as u32 & 1),
+                            (y as u32) * 2 + ((si as u32) >> 1),
+                        )
+                        .sin_cos();
+                        let u_rot = [
+                            basis_u[0] * cos_a + basis_v[0] * sin_a,
+                            basis_u[1] * cos_a + basis_v[1] * sin_a,
+                            basis_u[2] * cos_a + basis_v[2] * sin_a,
+                        ];
+                        let v_rot = [
+                            -basis_u[0] * sin_a + basis_v[0] * cos_a,
+                            -basis_u[1] * sin_a + basis_v[1] * cos_a,
+                            -basis_u[2] * sin_a + basis_v[2] * cos_a,
+                        ];
+                        let mut vis_sum = 0.0_f64;
+                        let mut bent_w = [0.0_f64; 3];
+                        for &[lx, ly, lz] in hemi_ref {
+                            let dir = [
+                                u_rot[0] * lx + v_rot[0] * ly + n_high[0] * lz,
+                                u_rot[1] * lx + v_rot[1] * ly + n_high[1] * lz,
+                                u_rot[2] * lx + v_rot[2] * ly + n_high[2] * lz,
+                            ];
+                            let vis = if let Some(hit_t) =
+                                high_ref.bvh.closest_hit(origin, dir, 1e-9, ao_radius)
+                            {
+                                1.0 - (1.0 - hit_t / ao_radius).clamp(0.0, 1.0)
+                            } else {
+                                1.0
+                            };
+                            vis_sum += vis;
+                            if options.bake_bent_normal {
+                                bent_w[0] += dir[0] * vis;
+                                bent_w[1] += dir[1] * vis;
+                                bent_w[2] += dir[2] * vis;
+                            }
+                        }
+                        let ao = (vis_sum / hemi_ref.len() as f64).clamp(0.0, 1.0);
+                        ao_acc += ao;
+                        if options.bake_bent_normal {
+                            let bw = normalize64(bent_w).unwrap_or(n_high);
+                            let bx = dot(bw, t_low);
+                            let by = dot(bw, b_low);
+                            let bz = dot(bw, n_s_low).max(0.0);
+                            let ts_b = normalize64([bx, by, bz]).unwrap_or([0.0, 0.0, 1.0]);
+                            bent_acc[0] += ts_b[0];
+                            bent_acc[1] += ts_b[1];
+                            bent_acc[2] += ts_b[2];
+                        }
+                    }
+
+                    if options.bake_thickness {
+                        let neg_n = scale64(n_high, -1.0);
+                        let origin = add64(p_high, scale64(neg_n, ray_eps));
+                        let (basis_u, basis_v) = orthonormal_basis(neg_n);
+                        let (sin_a, cos_a) = texel_angle(
+                            (x as u32).wrapping_add(17) * 2 + (si as u32 & 1),
+                            (y as u32).wrapping_add(31) * 2 + ((si as u32) >> 1),
+                        )
+                        .sin_cos();
+                        let u_rot = [
+                            basis_u[0] * cos_a + basis_v[0] * sin_a,
+                            basis_u[1] * cos_a + basis_v[1] * sin_a,
+                            basis_u[2] * cos_a + basis_v[2] * sin_a,
+                        ];
+                        let v_rot = [
+                            -basis_u[0] * sin_a + basis_v[0] * cos_a,
+                            -basis_u[1] * sin_a + basis_v[1] * cos_a,
+                            -basis_u[2] * sin_a + basis_v[2] * cos_a,
+                        ];
+                        let mut dist_sum = 0.0_f64;
+                        for &[lx, ly, lz] in hemi_ref {
+                            let dir = [
+                                u_rot[0] * lx + v_rot[0] * ly + neg_n[0] * lz,
+                                u_rot[1] * lx + v_rot[1] * ly + neg_n[1] * lz,
+                                u_rot[2] * lx + v_rot[2] * ly + neg_n[2] * lz,
+                            ];
+                            if let Some(hit_t) =
+                                high_ref
+                                    .bvh
+                                    .closest_hit(origin, dir, 1e-9, thickness_radius)
+                            {
+                                dist_sum += (hit_t / thickness_radius).clamp(0.0, 1.0);
+                            } else {
+                                dist_sum += 1.0;
+                            }
+                        }
+                        thick_acc += (dist_sum / hemi_ref.len() as f64).clamp(0.0, 1.0);
+                    }
+
+                    if options.bake_curvature {
+                        let k_high = (hb0 * high_ref.vertex_curvatures[h0]
+                            + hb1 * high_ref.vertex_curvatures[h1]
+                            + hb2 * high_ref.vertex_curvatures[h2])
+                            .clamp(-1.0, 1.0);
+                        curv_acc += 0.5 + 0.5 * k_high;
+                    }
+
+                    if options.bake_height {
+                        let h_norm = (0.5 + 0.5 * (signed_h / height_scale).clamp(-1.0, 1.0))
+                            .clamp(0.0, 1.0);
+                        height_acc += h_norm;
+                    }
+
+                    let mat_id = high_ref.tri_materials[hi];
+                    if first_mat_id.is_none() {
+                        first_mat_id = Some(mat_id);
+                    }
+                    let mat_opt = high_poly_materials.and_then(|m| m.get(&mat_id));
+
+                    if options.transfer_albedo {
+                        let base = mat_opt.map_or([1.0_f64; 3], |m| {
+                            [
+                                f64::from(m.base_color[0]),
+                                f64::from(m.base_color[1]),
+                                f64::from(m.base_color[2]),
+                            ]
+                        });
+                        let vc = if let Some(cols) = high_ref.tri_corner_colors.as_ref() {
+                            let c = cols[hi];
+                            [
+                                hb0 * f64::from(c[0][0])
+                                    + hb1 * f64::from(c[1][0])
+                                    + hb2 * f64::from(c[2][0]),
+                                hb0 * f64::from(c[0][1])
+                                    + hb1 * f64::from(c[1][1])
+                                    + hb2 * f64::from(c[2][1]),
+                                hb0 * f64::from(c[0][2])
+                                    + hb1 * f64::from(c[1][2])
+                                    + hb2 * f64::from(c[2][2]),
+                            ]
+                        } else {
+                            [1.0; 3]
+                        };
+                        alb_acc[0] += (base[0] * vc[0]).clamp(0.0, 1.0);
+                        alb_acc[1] += (base[1] * vc[1]).clamp(0.0, 1.0);
+                        alb_acc[2] += (base[2] * vc[2]).clamp(0.0, 1.0);
+                    }
+
+                    if options.transfer_metallic_roughness {
+                        rough_acc += mat_opt
+                            .map_or(0.5, |m| f64::from(m.roughness))
+                            .clamp(0.0, 1.0);
+                        metal_acc += mat_opt
+                            .map_or(0.0, |m| f64::from(m.metallic))
+                            .clamp(0.0, 1.0);
+                    }
+
+                    if options.transfer_emissive
+                        && let Some(m) = mat_opt
+                    {
+                        let s = f64::from(m.emissive_strength.unwrap_or(1.0).max(0.0));
+                        em_acc[0] += (f64::from(m.emissive_factor[0]) * s).clamp(0.0, 1.0);
+                        em_acc[1] += (f64::from(m.emissive_factor[1]) * s).clamp(0.0, 1.0);
+                        em_acc[2] += (f64::from(m.emissive_factor[2]) * s).clamp(0.0, 1.0);
+                    }
+                }
+
+                if valid_samples == 0 {
+                    continue;
+                }
+                rasterized += 1;
+                if hit_samples > 0 {
+                    hit_texels += 1;
+                }
+                out.filled[slot] = true;
+                let inv_s = 1.0 / f64::from(valid_samples);
+                let p3 = slot * 3;
+
+                if let Some(buf) = out.normal.as_deref_mut() {
+                    let n = normalize64(norm_acc).unwrap_or([0.0, 0.0, 1.0]);
+                    buf[p3] = float_to_u8(n[0] * 0.5 + 0.5);
+                    buf[p3 + 1] = float_to_u8(n[1] * 0.5 + 0.5);
+                    buf[p3 + 2] = float_to_u8(n[2] * 0.5 + 0.5);
+                }
+                if let Some(buf) = out.ao.as_deref_mut() {
+                    let v = (ao_acc * inv_s).clamp(0.0, 1.0);
+                    ao_sum += v;
+                    buf[slot] = float_to_u8(v);
+                }
+                if let Some(buf) = out.curvature.as_deref_mut() {
+                    buf[slot] = float_to_u8((curv_acc * inv_s).clamp(0.0, 1.0));
+                }
+                if let Some(buf) = out.height.as_deref_mut() {
+                    buf[slot] = float_to_u8((height_acc * inv_s).clamp(0.0, 1.0));
+                }
+                if let Some(buf) = out.thickness.as_deref_mut() {
+                    let v = (thick_acc * inv_s).clamp(0.0, 1.0);
+                    thickness_sum += v;
+                    buf[slot] = float_to_u8(v);
+                }
+                if let Some(buf) = out.bent_normal.as_deref_mut() {
+                    let bn = normalize64(bent_acc).unwrap_or([0.0, 0.0, 1.0]);
+                    buf[p3] = float_to_u8(bn[0] * 0.5 + 0.5);
+                    buf[p3 + 1] = float_to_u8(bn[1] * 0.5 + 0.5);
+                    buf[p3 + 2] = float_to_u8(bn[2] * 0.5 + 0.5);
+                }
+                if let Some(buf) = out.color_id.as_deref_mut() {
+                    let cid = material_id_to_rgb(first_mat_id.unwrap_or(0));
+                    buf[p3] = cid[0];
+                    buf[p3 + 1] = cid[1];
+                    buf[p3 + 2] = cid[2];
+                }
+                if let Some(buf) = out.albedo.as_deref_mut() {
+                    buf[p3] = float_to_u8(alb_acc[0] * inv_s);
+                    buf[p3 + 1] = float_to_u8(alb_acc[1] * inv_s);
+                    buf[p3 + 2] = float_to_u8(alb_acc[2] * inv_s);
+                }
+                if let Some(buf) = out.mr.as_deref_mut() {
+                    buf[p3] = 0;
+                    buf[p3 + 1] = float_to_u8(rough_acc * inv_s);
+                    buf[p3 + 2] = float_to_u8(metal_acc * inv_s);
+                }
+                if let Some(buf) = out.emissive.as_deref_mut() {
+                    buf[p3] = float_to_u8(em_acc[0] * inv_s);
+                    buf[p3 + 1] = float_to_u8(em_acc[1] * inv_s);
+                    buf[p3 + 2] = float_to_u8(em_acc[2] * inv_s);
+                }
+            }
+        }
+
+        ExtendedBandStats {
+            rasterized,
+            hits: hit_texels,
+            ao_sum,
+            thickness_sum,
+        }
+    };
+
+    #[cfg(not(target_arch = "wasm32"))]
+    let total_stats = if band_count > 1 {
+        let mut total_stats = ExtendedBandStats {
+            rasterized: 0,
+            hits: 0,
+            ao_sum: 0.0,
+            thickness_sum: 0.0,
+        };
+        let row_texels = rows_per_worker * res;
+        let row_bytes = row_texels * 3;
+        let mut filled_chunks = filled.chunks_mut(row_texels);
+        let mut norm_chunks = normal_rgb.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
+        let mut ao_chunks = ao_gray.as_deref_mut().map(|b| b.chunks_mut(row_texels));
+        let mut curv_chunks = curvature_gray
+            .as_deref_mut()
+            .map(|b| b.chunks_mut(row_texels));
+        let mut height_chunks = height_gray.as_deref_mut().map(|b| b.chunks_mut(row_texels));
+        let mut thick_chunks = thickness_gray
+            .as_deref_mut()
+            .map(|b| b.chunks_mut(row_texels));
+        let mut bent_chunks = bent_normal_rgb
+            .as_deref_mut()
+            .map(|b| b.chunks_mut(row_bytes));
+        let mut cid_chunks = color_id_rgb.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
+        let mut alb_chunks = albedo_rgb.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
+        let mut mr_chunks = mr_rgb.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
+        let mut em_chunks = emissive_rgb.as_deref_mut().map(|b| b.chunks_mut(row_bytes));
+
+        let mut band_stats: Vec<ExtendedBandStats> = (0..band_count)
+            .map(|_| ExtendedBandStats {
+                rasterized: 0,
+                hits: 0,
+                ao_sum: 0.0,
+                thickness_sum: 0.0,
+            })
+            .collect();
+
+        let process_band_ref = &process_band;
+        std::thread::scope(|scope| {
+            for (chunk_idx, (stats_slot, band_tris)) in
+                band_stats.iter_mut().zip(band_bins.iter()).enumerate()
+            {
+                let Some(f_slice) = filled_chunks.next() else {
+                    continue;
+                };
+                let y_start = chunk_idx * rows_per_worker;
+                let band_rows = f_slice.len() / res;
+                let out = ExtendedBandOut {
+                    filled: f_slice,
+                    normal: norm_chunks.as_mut().and_then(Iterator::next),
+                    ao: ao_chunks.as_mut().and_then(Iterator::next),
+                    curvature: curv_chunks.as_mut().and_then(Iterator::next),
+                    height: height_chunks.as_mut().and_then(Iterator::next),
+                    thickness: thick_chunks.as_mut().and_then(Iterator::next),
+                    bent_normal: bent_chunks.as_mut().and_then(Iterator::next),
+                    color_id: cid_chunks.as_mut().and_then(Iterator::next),
+                    albedo: alb_chunks.as_mut().and_then(Iterator::next),
+                    mr: mr_chunks.as_mut().and_then(Iterator::next),
+                    emissive: em_chunks.as_mut().and_then(Iterator::next),
+                };
+                let band_tris = band_tris.as_slice();
+                scope.spawn(move || {
+                    *stats_slot = process_band_ref(y_start, band_rows, band_tris, out);
+                });
+            }
+        });
+        for st in band_stats {
+            total_stats.rasterized += st.rasterized;
+            total_stats.hits += st.hits;
+            total_stats.ao_sum += st.ao_sum;
+            total_stats.thickness_sum += st.thickness_sum;
+        }
+        total_stats
+    } else {
+        let out = ExtendedBandOut {
+            filled: &mut filled,
+            normal: normal_rgb.as_deref_mut(),
+            ao: ao_gray.as_deref_mut(),
+            curvature: curvature_gray.as_deref_mut(),
+            height: height_gray.as_deref_mut(),
+            thickness: thickness_gray.as_deref_mut(),
+            bent_normal: bent_normal_rgb.as_deref_mut(),
+            color_id: color_id_rgb.as_deref_mut(),
+            albedo: albedo_rgb.as_deref_mut(),
+            mr: mr_rgb.as_deref_mut(),
+            emissive: emissive_rgb.as_deref_mut(),
+        };
+        process_band(0, res, &band_bins[0], out)
+    };
+
+    #[cfg(target_arch = "wasm32")]
+    let total_stats = {
+        let out = ExtendedBandOut {
+            filled: &mut filled,
+            normal: normal_rgb.as_deref_mut(),
+            ao: ao_gray.as_deref_mut(),
+            curvature: curvature_gray.as_deref_mut(),
+            height: height_gray.as_deref_mut(),
+            thickness: thickness_gray.as_deref_mut(),
+            bent_normal: bent_normal_rgb.as_deref_mut(),
+            color_id: color_id_rgb.as_deref_mut(),
+            albedo: albedo_rgb.as_deref_mut(),
+            mr: mr_rgb.as_deref_mut(),
+            emissive: emissive_rgb.as_deref_mut(),
+        };
+        process_band(0, res, &band_bins[0], out)
+    };
+
+    // Gutter dilation over every enabled map using the original rasterized mask.
+    if options.dilation_px > 0 {
+        let mask_u8: Vec<u8> = filled.iter().map(|&f| u8::from(f)).collect();
+        for buf in [
+            normal_rgb.as_deref_mut(),
+            bent_normal_rgb.as_deref_mut(),
+            color_id_rgb.as_deref_mut(),
+            albedo_rgb.as_deref_mut(),
+            mr_rgb.as_deref_mut(),
+            emissive_rgb.as_deref_mut(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            dilate_rgb_map(res, options.dilation_px, &mask_u8, buf);
+        }
+        for buf in [
+            ao_gray.as_deref_mut(),
+            curvature_gray.as_deref_mut(),
+            height_gray.as_deref_mut(),
+            thickness_gray.as_deref_mut(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            dilate_gray_map(res, options.dilation_px, &filled, buf);
+        }
+    }
+
+    let r = options.resolution;
+    let normal_png = normal_rgb
+        .as_deref()
+        .map(|b| encode_rgb_png(r, b))
+        .transpose()?;
+    let ao_png = ao_gray
+        .as_deref()
+        .map(|b| encode_gray_as_rgb_png(r, b))
+        .transpose()?;
+    let curvature_png = curvature_gray
+        .as_deref()
+        .map(|b| encode_gray_as_rgb_png(r, b))
+        .transpose()?;
+    let height_png = height_gray
+        .as_deref()
+        .map(|b| encode_gray_as_rgb_png(r, b))
+        .transpose()?;
+    let thickness_png = thickness_gray
+        .as_deref()
+        .map(|b| encode_gray_as_rgb_png(r, b))
+        .transpose()?;
+    let bent_normal_png = bent_normal_rgb
+        .as_deref()
+        .map(|b| encode_rgb_png(r, b))
+        .transpose()?;
+    let color_id_png = color_id_rgb
+        .as_deref()
+        .map(|b| encode_rgb_png(r, b))
+        .transpose()?;
+    let albedo_png = albedo_rgb
+        .as_deref()
+        .map(|b| encode_rgb_png(r, b))
+        .transpose()?;
+    let metallic_roughness_png = mr_rgb
+        .as_deref()
+        .map(|b| encode_rgb_png(r, b))
+        .transpose()?;
+    let emissive_png = emissive_rgb
+        .as_deref()
+        .map(|b| encode_rgb_png(r, b))
+        .transpose()?;
+
+    let rasterized = total_stats.rasterized;
+    let coverage = (rasterized as f64 / total_texels as f64) as f32;
+    let mean_ao = if options.bake_ao && rasterized > 0 {
+        (total_stats.ao_sum / rasterized as f64) as f32
+    } else {
+        1.0
+    };
+    let mean_thickness = if options.bake_thickness && rasterized > 0 {
+        (total_stats.thickness_sum / rasterized as f64) as f32
+    } else {
+        1.0
+    };
+    let hit_rate = if rasterized > 0 {
+        (total_stats.hits as f64 / rasterized as f64) as f32
+    } else {
+        0.0
+    };
+
+    Ok(ExtendedBakedMaps {
+        resolution: options.resolution,
+        normal_png,
+        ao_png,
+        curvature_png,
+        height_png,
+        thickness_png,
+        bent_normal_png,
+        color_id_png,
+        albedo_png,
+        metallic_roughness_png,
+        emissive_png,
+        normal_rgb,
+        bent_normal_rgb,
+        color_id_rgb,
+        albedo_rgb,
+        metallic_roughness_rgb: mr_rgb,
+        emissive_rgb,
+        ao_gray,
+        curvature_gray,
+        height_gray,
+        thickness_gray,
+        coverage,
+        mean_ao,
+        mean_thickness,
+        hit_rate,
+        rasterized_texels: rasterized,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2446,7 +3986,7 @@ mod tests {
             bake_procedural_maps(
                 &mesh,
                 &BakeOptions {
-                    resolution: 2048,
+                    resolution: 8192,
                     ..BakeOptions::default()
                 },
             )
