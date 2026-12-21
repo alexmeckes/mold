@@ -11,8 +11,8 @@ pub use quality::{
     RejectionCounts, TriangleQualityRepairBudget, TriangleQualityRepairOptions,
     TriangleQualityRepairRejections, TriangleQualityRepairResult, TriangleQualityRepairTermination,
     derive_quality_lod, export_quality_lod, export_quality_lod_with_textures,
-    lod_chain_with_options, repair_mesh_quality, repair_triangle_quality, simplify_with_options,
-    verify_quality_lod_export,
+    lod_chain_with_options, repair_mesh_quality, repair_triangle_quality, simplify_skinned_mesh,
+    simplify_with_options, verify_quality_lod_export,
 };
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]

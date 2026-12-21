@@ -773,6 +773,731 @@ pub fn auto_bind(
     })
 }
 
+/// Configuration for [`auto_bind_voxel_heat`] volumetric geodesic heat-diffusion skinning.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct VoxelHeatBindOptions {
+    /// Grid resolution along the longest padded bounding-box axis (`12..=128`, default `48`).
+    pub resolution: u32,
+    /// Number of interior-only Gauss-Seidel screened heat-diffusion sweeps (`1..=2000`, default `64`).
+    pub diffusion_iterations: u32,
+    /// Maximum number of bone influences kept per vertex (`1..=4`, default `4`).
+    pub max_influences: usize,
+}
+
+impl Default for VoxelHeatBindOptions {
+    fn default() -> Self {
+        Self {
+            resolution: 48,
+            diffusion_iterations: 64,
+            max_influences: 4,
+        }
+    }
+}
+
+struct VoxelHeatTri {
+    a: [f64; 3],
+    b: [f64; 3],
+    c: [f64; 3],
+    lo: [f64; 3],
+    hi: [f64; 3],
+    centroid: [f64; 3],
+    area: f64,
+    area_normal: [f64; 3],
+}
+
+struct VoxelHeatBvhNode {
+    centroid: [f64; 3],
+    radius: f64,
+    area_normal: [f64; 3],
+    left: u32,
+    right: u32,
+    start: u32,
+    count: u32,
+}
+
+struct VoxelHeatBvh {
+    tris: Vec<VoxelHeatTri>,
+    nodes: Vec<VoxelHeatBvhNode>,
+}
+
+impl VoxelHeatBvh {
+    fn build(mut tris: Vec<VoxelHeatTri>) -> Self {
+        let n = tris.len();
+        let mut nodes = Vec::with_capacity(n.saturating_mul(2).max(1));
+        if n > 0 {
+            Self::build_node(&mut tris, &mut nodes, 0, n);
+        }
+        Self { tris, nodes }
+    }
+
+    fn build_node(
+        tris: &mut [VoxelHeatTri],
+        nodes: &mut Vec<VoxelHeatBvhNode>,
+        start: usize,
+        end: usize,
+    ) -> u32 {
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        let mut area_sum = 0.0f64;
+        let mut w_centroid = [0.0f64; 3];
+        let mut area_normal = [0.0f64; 3];
+        for t in &tris[start..end] {
+            for k in 0..3 {
+                lo[k] = lo[k].min(t.lo[k]);
+                hi[k] = hi[k].max(t.hi[k]);
+                w_centroid[k] += t.area * t.centroid[k];
+                area_normal[k] += t.area_normal[k];
+            }
+            area_sum += t.area;
+        }
+        let centroid = if area_sum > 1e-18 {
+            [
+                w_centroid[0] / area_sum,
+                w_centroid[1] / area_sum,
+                w_centroid[2] / area_sum,
+            ]
+        } else {
+            [
+                0.5 * (lo[0] + hi[0]),
+                0.5 * (lo[1] + hi[1]),
+                0.5 * (lo[2] + hi[2]),
+            ]
+        };
+        let mut radius_sq = 0.0f64;
+        for t in &tris[start..end] {
+            for v in [t.a, t.b, t.c] {
+                let d = sub(v, centroid);
+                radius_sq = radius_sq.max(dot(d, d));
+            }
+        }
+        let radius = radius_sq.sqrt();
+        let count = end - start;
+        let idx = nodes.len() as u32;
+        nodes.push(VoxelHeatBvhNode {
+            centroid,
+            radius,
+            area_normal,
+            left: 0,
+            right: 0,
+            start: start as u32,
+            count: count as u32,
+        });
+        if count <= 8 {
+            return idx;
+        }
+        let ext = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+        let axis = if ext[0] >= ext[1] && ext[0] >= ext[2] {
+            0
+        } else if ext[1] >= ext[2] {
+            1
+        } else {
+            2
+        };
+        let mid = start + count / 2;
+        tris[start..end].sort_by(|a, b| {
+            a.centroid[axis]
+                .total_cmp(&b.centroid[axis])
+                .then_with(|| a.centroid[0].total_cmp(&b.centroid[0]))
+                .then_with(|| a.centroid[1].total_cmp(&b.centroid[1]))
+                .then_with(|| a.centroid[2].total_cmp(&b.centroid[2]))
+        });
+        let left = Self::build_node(tris, nodes, start, mid);
+        let right = Self::build_node(tris, nodes, mid, end);
+        nodes[idx as usize].left = left;
+        nodes[idx as usize].right = right;
+        nodes[idx as usize].count = 0;
+        idx
+    }
+
+    fn triangle_solid_angle(p: [f64; 3], t: &VoxelHeatTri) -> f64 {
+        let ra = sub(t.a, p);
+        let rb = sub(t.b, p);
+        let rc = sub(t.c, p);
+        let la = dot(ra, ra).sqrt();
+        let lb = dot(rb, rb).sqrt();
+        let lc = dot(rc, rc).sqrt();
+        if la < 1e-12 || lb < 1e-12 || lc < 1e-12 {
+            return 0.0;
+        }
+        let num = dot(ra, cross(rb, rc));
+        let den = la * lb * lc + dot(ra, rb) * lc + dot(rb, rc) * la + dot(rc, ra) * lb;
+        2.0 * num.atan2(den)
+    }
+
+    fn generalized_winding_number(&self, p: [f64; 3]) -> f64 {
+        if self.nodes.is_empty() {
+            return 0.0;
+        }
+        let mut stack = [0u32; 64];
+        let mut sp = 1usize;
+        stack[0] = 0;
+        let mut omega = 0.0f64;
+        while sp > 0 {
+            sp -= 1;
+            let node = &self.nodes[stack[sp] as usize];
+            if node.count > 0 {
+                let s = node.start as usize;
+                let e = s + node.count as usize;
+                for t in &self.tris[s..e] {
+                    omega += Self::triangle_solid_angle(p, t);
+                }
+                continue;
+            }
+            let d = sub(node.centroid, p);
+            let dist_sq = dot(d, d);
+            // Far-field dipole approximation when strictly separated from node sphere.
+            let thresh = 2.2 * node.radius;
+            if dist_sq > thresh * thresh && dist_sq > 1e-18 {
+                let inv_r3 = 1.0 / (dist_sq * dist_sq.sqrt());
+                omega += dot(node.area_normal, d) * inv_r3;
+                continue;
+            }
+            if sp + 2 <= stack.len() {
+                stack[sp] = node.right;
+                stack[sp + 1] = node.left;
+                sp += 2;
+            } else {
+                // Fallback direct traversal if deep tree ever exceeds fixed stack.
+                let mut dyn_stack = vec![node.right, node.left];
+                while let Some(ni) = dyn_stack.pop() {
+                    let cur = &self.nodes[ni as usize];
+                    if cur.count > 0 {
+                        let s = cur.start as usize;
+                        let e = s + cur.count as usize;
+                        for t in &self.tris[s..e] {
+                            omega += Self::triangle_solid_angle(p, t);
+                        }
+                    } else {
+                        dyn_stack.push(cur.right);
+                        dyn_stack.push(cur.left);
+                    }
+                }
+            }
+        }
+        omega / (4.0 * PI)
+    }
+}
+
+/// Computes volumetric geodesic heat-diffusion skin weights (`auto_bind_voxel_heat`) over an
+/// interior occupancy voxel grid classified via hierarchical BVH + Generalized Winding Numbers.
+///
+/// Exterior air gaps between closely-spaced limbs, legs, arms, or fingers act as zero-flux
+/// barriers so bone heat diffuses strictly through interior mesh volume without cross-limb bleed.
+pub fn auto_bind_voxel_heat(
+    mesh: &PolyMesh,
+    skeleton: &Definition,
+    opts: &VoxelHeatBindOptions,
+) -> Result<super::CharacterSkin, ModelError> {
+    if !(12..=128).contains(&opts.resolution) {
+        return Err(invalid(
+            "auto_bind_voxel_heat resolution must be in 12..=128",
+        ));
+    }
+    if !(1..=2000).contains(&opts.diffusion_iterations) {
+        return Err(invalid(
+            "auto_bind_voxel_heat diffusion_iterations must be in 1..=2000",
+        ));
+    }
+    if !(1..=MAX_INFLUENCES).contains(&opts.max_influences) {
+        return Err(invalid(
+            "auto_bind_voxel_heat max_influences must be in 1..=4",
+        ));
+    }
+    validate_bones(&skeleton.bones)?;
+
+    let (min_b, max_b) = mesh_aabb(mesh)?;
+    let size = sub(max_b, min_b);
+    let max_extent = size[0].max(size[1]).max(size[2]);
+    if !max_extent.is_finite() || max_extent <= 1e-12 {
+        return Err(invalid(
+            "auto_bind_voxel_heat requires non-degenerate mesh bounds",
+        ));
+    }
+
+    let tri_data = triangulate(mesh)?;
+    let mut bvh_tris = Vec::with_capacity(tri_data.mesh.triangles.len());
+    let mut vert_normals = vec![[0.0f64; 3]; tri_data.vertex_ids.len()];
+    for tri in &tri_data.mesh.triangles {
+        let a = tri_data.mesh.positions[tri[0] as usize].map(f64::from);
+        let b = tri_data.mesh.positions[tri[1] as usize].map(f64::from);
+        let c = tri_data.mesh.positions[tri[2] as usize].map(f64::from);
+        let n_raw = cross(sub(b, a), sub(c, a));
+        let area2 = dot(n_raw, n_raw).sqrt();
+        if !area2.is_finite() || area2 <= 1e-18 {
+            continue;
+        }
+        let area_normal = [0.5 * n_raw[0], 0.5 * n_raw[1], 0.5 * n_raw[2]];
+        for &vi in tri {
+            let vn = &mut vert_normals[vi as usize];
+            vn[0] += area_normal[0];
+            vn[1] += area_normal[1];
+            vn[2] += area_normal[2];
+        }
+        let centroid = [
+            (a[0] + b[0] + c[0]) / 3.0,
+            (a[1] + b[1] + c[1]) / 3.0,
+            (a[2] + b[2] + c[2]) / 3.0,
+        ];
+        let lo = [
+            a[0].min(b[0]).min(c[0]),
+            a[1].min(b[1]).min(c[1]),
+            a[2].min(b[2]).min(c[2]),
+        ];
+        let hi = [
+            a[0].max(b[0]).max(c[0]),
+            a[1].max(b[1]).max(c[1]),
+            a[2].max(b[2]).max(c[2]),
+        ];
+        bvh_tris.push(VoxelHeatTri {
+            a,
+            b,
+            c,
+            lo,
+            hi,
+            centroid,
+            area: 0.5 * area2,
+            area_normal,
+        });
+    }
+    for vn in &mut vert_normals {
+        let len = dot(*vn, *vn).sqrt();
+        if len > 1e-12 && len.is_finite() {
+            vn[0] /= len;
+            vn[1] /= len;
+            vn[2] /= len;
+        }
+    }
+    let bvh = VoxelHeatBvh::build(bvh_tris);
+
+    // Build padded voxel grid; cell size derives from longest axis.
+    let res = opts.resolution as usize;
+    let cell = max_extent / (res.saturating_sub(4).max(8) as f64);
+    let pad = 2.0 * cell;
+    let origin = [min_b[0] - pad, min_b[1] - pad, min_b[2] - pad];
+    let dims: [usize; 3] = std::array::from_fn(|k| {
+        (((max_b[k] - min_b[k] + 2.0 * pad) / cell).ceil() as usize).clamp(5, 140)
+    });
+    let [nx, ny, nz] = dims;
+    let total_voxels = nx * ny * nz;
+    let flat = |ix: usize, iy: usize, iz: usize| (iz * ny + iy) * nx + ix;
+    let voxel_center = |ix: usize, iy: usize, iz: usize| {
+        [
+            origin[0] + (ix as f64 + 0.5) * cell,
+            origin[1] + (iy as f64 + 0.5) * cell,
+            origin[2] + (iz as f64 + 0.5) * cell,
+        ]
+    };
+
+    // Classify interior occupancy via hierarchical GWN (> 0.5 = inside solid, <= 0.5 = air barrier).
+    let mut grid_to_active = vec![u32::MAX; total_voxels];
+    let mut active_coords: Vec<[usize; 3]> = Vec::new();
+    let mut active_centers: Vec<[f64; 3]> = Vec::new();
+    for iz in 0..nz {
+        for iy in 0..ny {
+            for ix in 0..nx {
+                let p = voxel_center(ix, iy, iz);
+                if bvh.generalized_winding_number(p) > 0.5 {
+                    let a_idx = active_coords.len() as u32;
+                    grid_to_active[flat(ix, iy, iz)] = a_idx;
+                    active_coords.push([ix, iy, iz]);
+                    active_centers.push(p);
+                }
+            }
+        }
+    }
+
+    if active_coords.is_empty() {
+        return Err(invalid(
+            "auto_bind_voxel_heat found no interior voxels at requested resolution (increase resolution or ensure closed outward-oriented mesh)",
+        ));
+    }
+
+    let n_active = active_coords.len();
+    let bone_count = skeleton.bones.len();
+    let world_frames = rest_world_frames(&skeleton.bones);
+    let heads: Vec<[f64; 3]> = world_frames.iter().map(|f| f.translation).collect();
+    let mut children = vec![Vec::new(); bone_count];
+    for (i, b) in skeleton.bones.iter().enumerate() {
+        if let Some(p) = b.parent {
+            children[p as usize].push(i);
+        }
+    }
+    let segments: Vec<([f64; 3], [f64; 3])> = (0..bone_count)
+        .map(|i| {
+            let head = heads[i];
+            let tail = if !children[i].is_empty() {
+                let count = children[i].len() as f64;
+                let mut sum = [0.0f64; 3];
+                for &c in &children[i] {
+                    for (dst, &src) in sum.iter_mut().zip(&heads[c]) {
+                        *dst += src;
+                    }
+                }
+                sum.map(|v| v / count)
+            } else if let Some(p) = skeleton.bones[i].parent {
+                let parent_head = heads[p as usize];
+                std::array::from_fn(|k| head[k] + 0.35 * (head[k] - parent_head[k]))
+            } else {
+                head
+            };
+            (head, tail)
+        })
+        .collect();
+
+    // Seed interior voxels along every bone segment (clamping to nearest interior voxel if a bone
+    // sample lies slightly outside). When multiple bones touch the same voxel, assign it to the
+    // strictly nearest bone segment for clean Dirichlet boundary conditions.
+    let mut seed_owner: Vec<Option<(usize, f64)>> = vec![None; n_active];
+    let mut bone_seeded = vec![false; bone_count];
+
+    let pos_to_grid = |p: [f64; 3]| -> [usize; 3] {
+        [
+            ((p[0] - origin[0]) / cell)
+                .floor()
+                .clamp(0.0, (nx - 1) as f64) as usize,
+            ((p[1] - origin[1]) / cell)
+                .floor()
+                .clamp(0.0, (ny - 1) as f64) as usize,
+            ((p[2] - origin[2]) / cell)
+                .floor()
+                .clamp(0.0, (nz - 1) as f64) as usize,
+        ]
+    };
+
+    for (b, &(head, tail)) in segments.iter().enumerate() {
+        let seg_vec = sub(tail, head);
+        let seg_len = dot(seg_vec, seg_vec).sqrt();
+        let steps = ((seg_len / (0.35 * cell)).ceil() as usize).max(4);
+        for s in 0..=steps {
+            let t = s as f64 / steps as f64;
+            let p = [
+                head[0] + t * seg_vec[0],
+                head[1] + t * seg_vec[1],
+                head[2] + t * seg_vec[2],
+            ];
+            let [gx, gy, gz] = pos_to_grid(p);
+            let a_idx = grid_to_active[flat(gx, gy, gz)];
+            if a_idx != u32::MAX {
+                let ai = a_idx as usize;
+                let d = point_segment_dist(active_centers[ai], head, tail);
+                let replace = match seed_owner[ai] {
+                    None => true,
+                    Some((prev_b, prev_d)) => {
+                        d < prev_d - 1e-12 || ((d - prev_d).abs() <= 1e-12 && b < prev_b)
+                    }
+                };
+                if replace {
+                    seed_owner[ai] = Some((b, d));
+                }
+                bone_seeded[b] = true;
+            }
+        }
+        if !bone_seeded[b] {
+            // Clamp to globally nearest interior voxel for this bone segment.
+            let mut best: Option<(usize, f64)> = None;
+            for (ai, &center) in active_centers.iter().enumerate() {
+                let d = point_segment_dist(center, head, tail);
+                if best.is_none_or(|(_, bd)| d < bd) {
+                    best = Some((ai, d));
+                }
+            }
+            if let Some((ai, d)) = best {
+                let replace = match seed_owner[ai] {
+                    None => true,
+                    Some((prev_b, prev_d)) => {
+                        d < prev_d - 1e-12 || ((d - prev_d).abs() <= 1e-12 && b < prev_b)
+                    }
+                };
+                if replace {
+                    seed_owner[ai] = Some((b, d));
+                }
+            }
+        }
+    }
+
+    // Build 6-connected interior-only adjacency list (zero flux across exterior air barriers!).
+    let mut adj: Vec<[u32; 6]> = vec![[u32::MAX; 6]; n_active];
+    let mut adj_len: Vec<u8> = vec![0; n_active];
+    for (ai, &[ix, iy, iz]) in active_coords.iter().enumerate() {
+        let mut cnt = 0usize;
+        let offsets: [(isize, isize, isize); 6] = [
+            (-1, 0, 0),
+            (1, 0, 0),
+            (0, -1, 0),
+            (0, 1, 0),
+            (0, 0, -1),
+            (0, 0, 1),
+        ];
+        for (dx, dy, dz) in offsets {
+            let nx_i = ix as isize + dx;
+            let ny_i = iy as isize + dy;
+            let nz_i = iz as isize + dz;
+            if nx_i >= 0
+                && ny_i >= 0
+                && nz_i >= 0
+                && (nx_i as usize) < nx
+                && (ny_i as usize) < ny
+                && (nz_i as usize) < nz
+            {
+                let nb = grid_to_active[flat(nx_i as usize, ny_i as usize, nz_i as usize)];
+                if nb != u32::MAX {
+                    adj[ai][cnt] = nb;
+                    cnt += 1;
+                }
+            }
+        }
+        adj_len[ai] = cnt as u8;
+    }
+
+    // Solve screened discrete heat diffusion per bone via deterministic Gauss-Seidel sweeps:
+    // Dirichlet boundary: u_b = 1.0 on bone b's seed voxels, 0.0 on other bones' seed voxels.
+    // Neumann zero-flux boundary across all exterior air voxels.
+    let absorption = 0.008_f64;
+    let keep_factor = 1.0 - absorption;
+    let mut heat_fields: Vec<Vec<f64>> = Vec::with_capacity(bone_count);
+    for b in 0..bone_count {
+        let mut u = vec![0.0f64; n_active];
+        for (ai, own) in seed_owner.iter().enumerate() {
+            if let Some((ob, _)) = *own
+                && ob == b
+            {
+                u[ai] = 1.0;
+            }
+        }
+        for _ in 0..opts.diffusion_iterations {
+            for ai in 0..n_active {
+                if seed_owner[ai].is_some() {
+                    continue;
+                }
+                let deg = adj_len[ai] as usize;
+                if deg == 0 {
+                    continue;
+                }
+                let mut sum = 0.0f64;
+                for k in 0..deg {
+                    sum += u[adj[ai][k] as usize];
+                }
+                u[ai] = keep_factor * (sum / deg as f64);
+            }
+        }
+        heat_fields.push(u);
+    }
+
+    // Sample normalized heat weights at every mesh vertex by probing strictly inward along
+    // `-0.45 * cell * vertex_normal` so surface vertices read their own limb's interior volume
+    // and never jump across an air gap to an adjacent limb!
+    let v_count = tri_data.vertex_ids.len();
+    let mut cur: Vec<Vec<f64>> = Vec::with_capacity(v_count);
+    for (pos_f32, &vn) in tri_data.mesh.positions.iter().zip(&vert_normals) {
+        let p = pos_f32.map(f64::from);
+        let p_in = [
+            p[0] - 0.45 * cell * vn[0],
+            p[1] - 0.45 * cell * vn[1],
+            p[2] - 0.45 * cell * vn[2],
+        ];
+        let [gx, gy, gz] = pos_to_grid(p_in);
+
+        // First try inverse-distance interpolation over interior voxels in the immediate 3x3x3
+        // neighborhood around `p_in` (filtering out any voxel on the far side of the vertex plane).
+        let mut row = vec![0.0f64; bone_count];
+        let mut w_total = 0.0f64;
+        for dz in -1isize..=1 {
+            let iz = gz as isize + dz;
+            if iz < 0 || (iz as usize) >= nz {
+                continue;
+            }
+            for dy in -1isize..=1 {
+                let iy = gy as isize + dy;
+                if iy < 0 || (iy as usize) >= ny {
+                    continue;
+                }
+                for dx in -1isize..=1 {
+                    let ix = gx as isize + dx;
+                    if ix < 0 || (ix as usize) >= nx {
+                        continue;
+                    }
+                    let a_idx = grid_to_active[flat(ix as usize, iy as usize, iz as usize)];
+                    if a_idx == u32::MAX {
+                        continue;
+                    }
+                    let ai = a_idx as usize;
+                    let vc = active_centers[ai];
+                    let rel_from_surf = sub(vc, p);
+                    // Reject interior voxels on the opposite side of an air gap (strictly outward of surface normal).
+                    if dot(rel_from_surf, vn) > 0.35 * cell {
+                        continue;
+                    }
+                    let d_in = sub(vc, p_in);
+                    let dist = dot(d_in, d_in).sqrt();
+                    let w = 1.0 / (dist + 0.1 * cell);
+                    w_total += w;
+                    for b in 0..bone_count {
+                        row[b] += w * heat_fields[b][ai];
+                    }
+                }
+            }
+        }
+
+        // If 3x3x3 inward probe missed (e.g., thin spire tip), find nearest interior voxel in 5x5x5 or globally.
+        if w_total <= 1e-12 {
+            let mut best: Option<(usize, f64)> = None;
+            for dz in -2isize..=2 {
+                let iz = gz as isize + dz;
+                if iz < 0 || (iz as usize) >= nz {
+                    continue;
+                }
+                for dy in -2isize..=2 {
+                    let iy = gy as isize + dy;
+                    if iy < 0 || (iy as usize) >= ny {
+                        continue;
+                    }
+                    for dx in -2isize..=2 {
+                        let ix = gx as isize + dx;
+                        if ix < 0 || (ix as usize) >= nx {
+                            continue;
+                        }
+                        let a_idx = grid_to_active[flat(ix as usize, iy as usize, iz as usize)];
+                        if a_idx == u32::MAX {
+                            continue;
+                        }
+                        let ai = a_idx as usize;
+                        let d = sub(active_centers[ai], p_in);
+                        let d2 = dot(d, d);
+                        if best.is_none_or(|(_, bd2)| d2 < bd2) {
+                            best = Some((ai, d2));
+                        }
+                    }
+                }
+            }
+            if best.is_none() {
+                for (ai, &vc) in active_centers.iter().enumerate() {
+                    let d = sub(vc, p);
+                    let d2 = dot(d, d);
+                    if best.is_none_or(|(_, bd2)| d2 < bd2) {
+                        best = Some((ai, d2));
+                    }
+                }
+            }
+            if let Some((ai, _)) = best {
+                for b in 0..bone_count {
+                    row[b] = heat_fields[b][ai];
+                }
+            }
+        }
+
+        let row_sum: f64 = row.iter().sum();
+        if row_sum > 1e-12 && row_sum.is_finite() {
+            for val in &mut row {
+                *val /= row_sum;
+            }
+        } else {
+            // Fallback for an unseeded disconnected component: nearest bone segment.
+            let mut best_b = 0usize;
+            let mut best_d = f64::INFINITY;
+            for (b, &(head, tail)) in segments.iter().enumerate() {
+                let d = point_segment_dist(p, head, tail);
+                if d < best_d {
+                    best_d = d;
+                    best_b = b;
+                }
+            }
+            row.fill(0.0);
+            row[best_b] = 1.0;
+        }
+        cur.push(row);
+    }
+
+    // One gentle topological 1-ring smoothing pass strictly along connected mesh edges
+    // (preserves zero cross-limb bleed while removing voxel-staircase jitter).
+    let mut vert_index = BTreeMap::new();
+    for (vi, &vid) in tri_data.vertex_ids.iter().enumerate() {
+        vert_index.insert(vid, vi);
+    }
+    let mut adj_sets = vec![BTreeSet::new(); v_count];
+    for edge in mesh.edges.values() {
+        if let (Some(&a), Some(&b)) = (
+            vert_index.get(&edge.vertices[0]),
+            vert_index.get(&edge.vertices[1]),
+        ) && a != b
+        {
+            adj_sets[a].insert(b);
+            adj_sets[b].insert(a);
+        }
+    }
+    let mut smoothed = vec![vec![0.0f64; bone_count]; v_count];
+    for v in 0..v_count {
+        if adj_sets[v].is_empty() {
+            smoothed[v].copy_from_slice(&cur[v]);
+            continue;
+        }
+        let deg = adj_sets[v].len() as f64;
+        let mut sum = 0.0f64;
+        for b in 0..bone_count {
+            let avg = adj_sets[v].iter().map(|&nb| cur[nb][b]).sum::<f64>() / deg;
+            let val = 0.75 * cur[v][b] + 0.25 * avg;
+            smoothed[v][b] = val;
+            sum += val;
+        }
+        if sum > 1e-12 && sum.is_finite() {
+            for val in &mut smoothed[v] {
+                *val /= sum;
+            }
+        }
+    }
+
+    // Truncate to top `opts.max_influences`, re-normalize, and bind cleanly.
+    let mut weights = Vec::with_capacity(v_count);
+    for row in &smoothed {
+        let mut ranked: Vec<(u32, f64)> = row
+            .iter()
+            .enumerate()
+            .map(|(b, &w)| (b as u32, w))
+            .collect();
+        ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+
+        let mut kept = Vec::with_capacity(opts.max_influences);
+        for (idx, &(bone, w)) in ranked.iter().take(opts.max_influences).enumerate() {
+            if idx == 0 {
+                kept.push((bone, if w > 0.0 { w } else { 1.0 }));
+            } else if w >= 1e-4 {
+                kept.push((bone, w));
+            }
+        }
+        let total: f64 = kept.iter().map(|&(_, w)| w).sum();
+        let mut influences: Vec<Influence> = kept
+            .into_iter()
+            .filter_map(|(bone, w)| {
+                let norm = (w / total) as f32;
+                (norm > 0.0).then_some(Influence { bone, weight: norm })
+            })
+            .collect();
+        if influences.is_empty() {
+            influences.push(Influence {
+                bone: ranked[0].0,
+                weight: 1.0,
+            });
+        }
+        influences.sort_by_key(|inf| inf.bone);
+        weights.push(influences);
+    }
+
+    let mut definition = bind(
+        mesh,
+        skeleton.binding.source_revision,
+        skeleton.bones.clone(),
+        weights,
+    )?;
+    if !skeleton.clips.is_empty() {
+        definition.clips = skeleton.clips.clone();
+    }
+    if !skeleton.morph_targets.is_empty() && skeleton.binding.vertex_count == mesh.vertices.len() {
+        definition.morph_targets = skeleton.morph_targets.clone();
+    }
+    validate(mesh, definition.binding.source_revision, &definition)?;
+    Ok(definition)
+}
+
 /// Summary of a verified glTF 2.0 skinned binary container.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SkinnedGlbSummary {
