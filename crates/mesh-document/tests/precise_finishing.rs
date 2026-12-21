@@ -183,6 +183,7 @@ fn precise_finishing_private_preview_replay_history_and_native_continuation() {
         components: BTreeMap::new(),
         program: None,
         game_assets: Default::default(),
+        scene_graph: Default::default(),
     };
     let mut doc = PreciseDocumentV1::from_legacy(&content).unwrap();
     let commands = vec![Command::ApplyToTarget {

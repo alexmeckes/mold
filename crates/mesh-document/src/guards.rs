@@ -763,6 +763,7 @@ mod tests {
             )]),
             outputs: BTreeMap::new(),
             game_assets: crate::GameAssetState::default(),
+            scene_graph: crate::SceneGraph::default(),
         }
     }
     fn target() -> program::Target {

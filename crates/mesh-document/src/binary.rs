@@ -13,11 +13,13 @@
 use super::{
     Checkpoint, Command, CommitReceipt, Content, DimensionTarget, Document, DocumentCollider,
     DocumentError, DocumentLod, EntityRef, Entry, GameAssetState, HistoryEntry, MAX_FILE_BYTES,
-    NEXT_DOCUMENT, Provenance, Request, Result, Selection, components, guards, native, program,
+    MateConstraint, NEXT_DOCUMENT, Provenance, Request, Result, SceneGraph, SceneNode, Selection,
+    components, guards, native, program,
 };
 use mesh_model::{
     BooleanKind, EdgeId, FaceId, FaceShading, Operation, PolyEdge, PolyFace, PolyMesh,
-    QuadDiagonal, VertexId, character_skin, game::export::Material, moldpack::PackSocket,
+    QuadDiagonal, VertexId, assembly::Frame, character_skin, game::export::Material,
+    moldpack::PackSocket,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -247,6 +249,46 @@ struct BinaryGameAssetState {
 }
 
 #[derive(Serialize)]
+struct BinarySceneNodeRef<'a> {
+    name: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent: Option<&'a str>,
+    mesh: u32,
+    local_transform: &'a Frame,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    game_assets: Option<Box<BinaryGameAssetStateRef<'a>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mate: Option<&'a MateConstraint>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinarySceneNode {
+    name: String,
+    #[serde(default)]
+    parent: Option<String>,
+    mesh: u32,
+    #[serde(default)]
+    local_transform: Frame,
+    #[serde(default)]
+    game_assets: Option<Box<BinaryGameAssetState>>,
+    #[serde(default)]
+    mate: Option<MateConstraint>,
+}
+
+#[derive(Serialize)]
+struct BinarySceneGraphRef<'a> {
+    nodes: BTreeMap<&'a str, BinarySceneNodeRef<'a>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinarySceneGraph {
+    #[serde(default)]
+    nodes: BTreeMap<String, BinarySceneNode>,
+}
+
+#[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 enum BinaryCommandRef<'a> {
     BooleanSolid {
@@ -273,6 +315,9 @@ enum BinaryCommandRef<'a> {
     },
     SetGameAssets {
         state: Box<BinaryGameAssetStateRef<'a>>,
+    },
+    SetSceneGraph {
+        graph: Box<BinarySceneGraphRef<'a>>,
     },
     Raw(&'a Command),
 }
@@ -304,6 +349,9 @@ enum BinaryCommand {
     },
     SetGameAssets {
         state: Box<BinaryGameAssetState>,
+    },
+    SetSceneGraph {
+        graph: Box<BinarySceneGraph>,
     },
     Raw(Box<Command>),
 }
@@ -391,6 +439,8 @@ struct BinaryContentV2Ref<'a> {
     outputs: BTreeMap<&'a str, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     game_assets: Option<Box<BinaryGameAssetStateRef<'a>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scene_graph: Option<Box<BinarySceneGraphRef<'a>>>,
 }
 
 #[derive(Deserialize)]
@@ -407,6 +457,8 @@ struct BinaryContentV2 {
     outputs: BTreeMap<String, String>,
     #[serde(default)]
     game_assets: Option<Box<BinaryGameAssetState>>,
+    #[serde(default)]
+    scene_graph: Option<Box<BinarySceneGraph>>,
 }
 
 #[derive(Serialize)]
@@ -917,6 +969,7 @@ fn content_bit_eq(a: &Content, b: &Content) -> bool {
         && a.outputs == b.outputs
         && a.components == b.components
         && a.game_assets.bit_eq(&b.game_assets)
+        && a.scene_graph.bit_eq(&b.scene_graph, mesh_bit_eq)
         && match (&a.program, &b.program) {
             (None, None) => true,
             (Some(pa), Some(pb)) => {
@@ -1811,6 +1864,9 @@ fn pack_command_ref<'a>(
         Command::SetGameAssets { state } => Ok(BinaryCommandRef::SetGameAssets {
             state: Box::new(pack_game_assets_ref(state, pool, blobs)?),
         }),
+        Command::SetSceneGraph { graph } => Ok(BinaryCommandRef::SetSceneGraph {
+            graph: Box::new(pack_scene_graph_ref(graph, pool, blobs)?),
+        }),
         other => Ok(BinaryCommandRef::Raw(other)),
     }
 }
@@ -1888,6 +1944,9 @@ fn unpack_command(command: BinaryCommand, pool: &[PolyMesh], blobs: &[Vec<u8>]) 
         BinaryCommand::SetGameAssets { state } => Ok(Command::SetGameAssets {
             state: Box::new(unpack_game_assets(*state, pool, blobs)?),
         }),
+        BinaryCommand::SetSceneGraph { graph } => Ok(Command::SetSceneGraph {
+            graph: Box::new(unpack_scene_graph(*graph, pool, blobs, None)?),
+        }),
         BinaryCommand::Raw(command) => Ok(*command),
     }
 }
@@ -1926,6 +1985,69 @@ fn pack_content_v1_ref<'a>(
     })
 }
 
+fn pack_scene_graph_ref<'a>(
+    graph: &'a SceneGraph,
+    pool: &mut MeshPool<'a>,
+    blobs: &mut BlobPool<'a>,
+) -> Result<BinarySceneGraphRef<'a>> {
+    let mut nodes = BTreeMap::new();
+    for (name, node) in &graph.nodes {
+        let mesh = pool.intern(&node.mesh)?;
+        let game_assets = if node.game_assets.is_empty() {
+            None
+        } else {
+            Some(Box::new(pack_game_assets_ref(
+                &node.game_assets,
+                pool,
+                blobs,
+            )?))
+        };
+        nodes.insert(
+            name.as_str(),
+            BinarySceneNodeRef {
+                name: &node.name,
+                parent: node.parent.as_deref(),
+                mesh,
+                local_transform: &node.local_transform,
+                game_assets,
+                mate: node.mate.as_ref(),
+            },
+        );
+    }
+    Ok(BinarySceneGraphRef { nodes })
+}
+
+fn unpack_scene_graph(
+    graph: BinarySceneGraph,
+    pool: &[PolyMesh],
+    blobs: &[Vec<u8>],
+    mut content_pool_refs: Option<&mut [bool]>,
+) -> Result<SceneGraph> {
+    let mut nodes = BTreeMap::new();
+    for (name, node) in graph.nodes {
+        let mesh = match content_pool_refs.as_deref_mut() {
+            Some(refs) => lookup_content_mesh(pool, node.mesh, refs)?,
+            None => lookup_pool_mesh(pool, node.mesh)?,
+        };
+        let game_assets = match node.game_assets {
+            Some(ga) => unpack_game_assets(*ga, pool, blobs)?,
+            None => GameAssetState::default(),
+        };
+        nodes.insert(
+            name,
+            SceneNode {
+                name: node.name,
+                parent: node.parent,
+                mesh,
+                local_transform: node.local_transform,
+                game_assets,
+                mate: node.mate,
+            },
+        );
+    }
+    Ok(SceneGraph { nodes })
+}
+
 fn unpack_content(
     content: BinaryContent,
     pool: &[PolyMesh],
@@ -1946,6 +2068,7 @@ fn unpack_content(
         selections: content.selections,
         outputs: content.outputs,
         game_assets: GameAssetState::default(),
+        scene_graph: SceneGraph::default(),
     })
 }
 
@@ -1971,6 +2094,15 @@ fn pack_content_v2_ref<'a>(
             blobs,
         )?))
     };
+    let scene_graph = if content.scene_graph.is_empty() {
+        None
+    } else {
+        Some(Box::new(pack_scene_graph_ref(
+            &content.scene_graph,
+            pool,
+            blobs,
+        )?))
+    };
     Ok(BinaryContentV2Ref {
         components: &content.components,
         program,
@@ -1978,6 +2110,7 @@ fn pack_content_v2_ref<'a>(
         selections: pack_selections(&content.selections),
         outputs: pack_selections(&content.outputs),
         game_assets,
+        scene_graph,
     })
 }
 
@@ -1999,6 +2132,10 @@ fn unpack_content_v2(
         Some(ga) => unpack_game_assets(*ga, pool, blobs)?,
         None => GameAssetState::default(),
     };
+    let scene_graph = match content.scene_graph {
+        Some(sg) => unpack_scene_graph(*sg, pool, blobs, Some(content_pool_refs))?,
+        None => SceneGraph::default(),
+    };
     Ok(Content {
         components: content.components,
         program,
@@ -2006,6 +2143,7 @@ fn unpack_content_v2(
         selections: unpack_selections(content.selections)?,
         outputs: unpack_selections(content.outputs)?,
         game_assets,
+        scene_graph,
     })
 }
 

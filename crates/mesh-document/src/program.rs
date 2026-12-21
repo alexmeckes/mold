@@ -5,6 +5,8 @@ use mesh_model::{Primitive, queries::Query};
 
 pub const MAX_STEPS: usize = 128;
 pub const MAX_PARAMETERS: usize = 64;
+pub const MAX_EXPR_DEPTH: usize = 16;
+pub const MAX_EXPR_NODES: usize = 64;
 const VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -37,12 +39,51 @@ pub struct PoleRouteParams {
     pub max_distance: Scalar,
 }
 
-/// A literal or a bounded affine reference; no scripting or arbitrary expressions.
+/// Bounded deterministic arithmetic expression AST over [`Scalar`] operands.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ScalarExpr {
+    Add {
+        left: Box<Scalar>,
+        right: Box<Scalar>,
+    },
+    Sub {
+        left: Box<Scalar>,
+        right: Box<Scalar>,
+    },
+    Mul {
+        left: Box<Scalar>,
+        right: Box<Scalar>,
+    },
+    Div {
+        numerator: Box<Scalar>,
+        denominator: Box<Scalar>,
+    },
+    Neg {
+        value: Box<Scalar>,
+    },
+    Min {
+        left: Box<Scalar>,
+        right: Box<Scalar>,
+    },
+    Max {
+        left: Box<Scalar>,
+        right: Box<Scalar>,
+    },
+    Clamp {
+        value: Box<Scalar>,
+        min: Box<Scalar>,
+        max: Box<Scalar>,
+    },
+}
+
+/// A literal, affine parameter reference, or bounded deterministic arithmetic AST expression.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Scalar {
     Literal(f64),
     Parameter(ParameterRef),
+    Expr(ScalarExpr),
 }
 impl Default for Scalar {
     fn default() -> Self {
@@ -1751,17 +1792,262 @@ fn name_valid(name: &str) -> bool {
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 impl Scalar {
-    fn resolve_value(&self, p: &Program) -> Result<f64> {
-        Ok(match self {
-            Scalar::Literal(v) => *v,
-            Scalar::Parameter(r) => {
-                let value = p
-                    .parameters
-                    .get(&r.parameter)
-                    .ok_or_else(|| failure(None, format!("unknown parameter: {}", r.parameter)))?
-                    .value;
-                value * r.scale + r.offset
+    pub fn literal(value: f64) -> Self {
+        Self::Literal(value)
+    }
+
+    pub fn param(name: impl Into<String>) -> Self {
+        Self::Parameter(ParameterRef {
+            parameter: name.into(),
+            scale: 1.0,
+            offset: 0.0,
+        })
+    }
+
+    #[allow(clippy::should_implement_trait)]
+    pub fn add(left: Scalar, right: Scalar) -> Self {
+        Self::Expr(ScalarExpr::Add {
+            left: Box::new(left),
+            right: Box::new(right),
+        })
+    }
+
+    #[allow(clippy::should_implement_trait)]
+    pub fn sub(left: Scalar, right: Scalar) -> Self {
+        Self::Expr(ScalarExpr::Sub {
+            left: Box::new(left),
+            right: Box::new(right),
+        })
+    }
+
+    #[allow(clippy::should_implement_trait)]
+    pub fn mul(left: Scalar, right: Scalar) -> Self {
+        Self::Expr(ScalarExpr::Mul {
+            left: Box::new(left),
+            right: Box::new(right),
+        })
+    }
+
+    #[allow(clippy::should_implement_trait)]
+    pub fn div(numerator: Scalar, denominator: Scalar) -> Self {
+        Self::Expr(ScalarExpr::Div {
+            numerator: Box::new(numerator),
+            denominator: Box::new(denominator),
+        })
+    }
+
+    #[allow(clippy::should_implement_trait)]
+    pub fn neg(value: Scalar) -> Self {
+        Self::Expr(ScalarExpr::Neg {
+            value: Box::new(value),
+        })
+    }
+
+    pub fn min(left: Scalar, right: Scalar) -> Self {
+        Self::Expr(ScalarExpr::Min {
+            left: Box::new(left),
+            right: Box::new(right),
+        })
+    }
+
+    pub fn max(left: Scalar, right: Scalar) -> Self {
+        Self::Expr(ScalarExpr::Max {
+            left: Box::new(left),
+            right: Box::new(right),
+        })
+    }
+
+    pub fn clamp(value: Scalar, min: Scalar, max: Scalar) -> Self {
+        Self::Expr(ScalarExpr::Clamp {
+            value: Box::new(value),
+            min: Box::new(min),
+            max: Box::new(max),
+        })
+    }
+
+    /// Validates expression AST depth (`<= MAX_EXPR_DEPTH`) and node budget (`<= MAX_EXPR_NODES`).
+    pub fn validate_ast(&self) -> Result<usize> {
+        let mut nodes = 0usize;
+        self.validate_ast_inner(1, &mut nodes)?;
+        Ok(nodes)
+    }
+
+    fn validate_ast_inner(&self, depth: usize, nodes: &mut usize) -> Result<()> {
+        if depth > MAX_EXPR_DEPTH {
+            return Err(failure(
+                None,
+                format!("scalar expression exceeds maximum depth {MAX_EXPR_DEPTH}"),
+            ));
+        }
+        *nodes += 1;
+        if *nodes > MAX_EXPR_NODES {
+            return Err(failure(
+                None,
+                format!("scalar expression exceeds maximum node budget {MAX_EXPR_NODES}"),
+            ));
+        }
+        match self {
+            Scalar::Literal(v) => {
+                if !v.is_finite() {
+                    return Err(failure(None, "scalar literal must be finite"));
+                }
             }
+            Scalar::Parameter(r) => {
+                if !r.scale.is_finite() || !r.offset.is_finite() {
+                    return Err(failure(
+                        None,
+                        "parameter reference scale and offset must be finite",
+                    ));
+                }
+            }
+            Scalar::Expr(expr) => match expr {
+                ScalarExpr::Add { left, right }
+                | ScalarExpr::Sub { left, right }
+                | ScalarExpr::Mul { left, right }
+                | ScalarExpr::Min { left, right }
+                | ScalarExpr::Max { left, right } => {
+                    left.validate_ast_inner(depth + 1, nodes)?;
+                    right.validate_ast_inner(depth + 1, nodes)?;
+                }
+                ScalarExpr::Div {
+                    numerator,
+                    denominator,
+                } => {
+                    numerator.validate_ast_inner(depth + 1, nodes)?;
+                    denominator.validate_ast_inner(depth + 1, nodes)?;
+                }
+                ScalarExpr::Neg { value } => {
+                    value.validate_ast_inner(depth + 1, nodes)?;
+                }
+                ScalarExpr::Clamp { value, min, max } => {
+                    value.validate_ast_inner(depth + 1, nodes)?;
+                    min.validate_ast_inner(depth + 1, nodes)?;
+                    max.validate_ast_inner(depth + 1, nodes)?;
+                }
+            },
+        }
+        Ok(())
+    }
+
+    /// Collects all referenced parameter names in deterministic sorted order.
+    pub fn dependencies(&self) -> BTreeSet<String> {
+        let mut out = BTreeSet::new();
+        self.collect_dependencies(&mut out);
+        out
+    }
+
+    fn collect_dependencies(&self, out: &mut BTreeSet<String>) {
+        match self {
+            Scalar::Literal(_) => {}
+            Scalar::Parameter(r) => {
+                out.insert(r.parameter.clone());
+            }
+            Scalar::Expr(expr) => match expr {
+                ScalarExpr::Add { left, right }
+                | ScalarExpr::Sub { left, right }
+                | ScalarExpr::Mul { left, right }
+                | ScalarExpr::Min { left, right }
+                | ScalarExpr::Max { left, right } => {
+                    left.collect_dependencies(out);
+                    right.collect_dependencies(out);
+                }
+                ScalarExpr::Div {
+                    numerator,
+                    denominator,
+                } => {
+                    numerator.collect_dependencies(out);
+                    denominator.collect_dependencies(out);
+                }
+                ScalarExpr::Neg { value } => value.collect_dependencies(out),
+                ScalarExpr::Clamp { value, min, max } => {
+                    value.collect_dependencies(out);
+                    min.collect_dependencies(out);
+                    max.collect_dependencies(out);
+                }
+            },
+        }
+    }
+
+    fn eval_with_lookup<F>(&self, lookup: &F) -> Result<f64>
+    where
+        F: Fn(&str) -> Result<f64>,
+    {
+        self.validate_ast()?;
+        self.eval_inner(lookup)
+    }
+
+    fn eval_inner<F>(&self, lookup: &F) -> Result<f64>
+    where
+        F: Fn(&str) -> Result<f64>,
+    {
+        let value = match self {
+            Scalar::Literal(v) => *v,
+            Scalar::Parameter(r) => lookup(&r.parameter)? * r.scale + r.offset,
+            Scalar::Expr(expr) => match expr {
+                ScalarExpr::Add { left, right } => {
+                    left.eval_inner(lookup)? + right.eval_inner(lookup)?
+                }
+                ScalarExpr::Sub { left, right } => {
+                    left.eval_inner(lookup)? - right.eval_inner(lookup)?
+                }
+                ScalarExpr::Mul { left, right } => {
+                    left.eval_inner(lookup)? * right.eval_inner(lookup)?
+                }
+                ScalarExpr::Div {
+                    numerator,
+                    denominator,
+                } => {
+                    let num = numerator.eval_inner(lookup)?;
+                    let den = denominator.eval_inner(lookup)?;
+                    if !den.is_finite() || den.abs() <= 1e-12 {
+                        return Err(failure(None, "division by zero in scalar expression"));
+                    }
+                    num / den
+                }
+                ScalarExpr::Neg { value } => -value.eval_inner(lookup)?,
+                ScalarExpr::Min { left, right } => {
+                    left.eval_inner(lookup)?.min(right.eval_inner(lookup)?)
+                }
+                ScalarExpr::Max { left, right } => {
+                    left.eval_inner(lookup)?.max(right.eval_inner(lookup)?)
+                }
+                ScalarExpr::Clamp { value, min, max } => {
+                    let v = value.eval_inner(lookup)?;
+                    let lo = min.eval_inner(lookup)?;
+                    let hi = max.eval_inner(lookup)?;
+                    if lo > hi {
+                        return Err(failure(None, "clamp expression requires min <= max"));
+                    }
+                    v.clamp(lo, hi)
+                }
+            },
+        };
+        if !value.is_finite() {
+            return Err(failure(None, "parameter expression is nonfinite"));
+        }
+        Ok(value)
+    }
+
+    /// Evaluates this scalar expression against an explicit parameter value map.
+    pub fn eval(&self, params: &BTreeMap<String, f64>) -> Result<f64> {
+        self.eval_with_lookup(&|name| {
+            let v = params
+                .get(name)
+                .copied()
+                .ok_or_else(|| failure(None, format!("unknown parameter: {name}")))?;
+            if !v.is_finite() {
+                return Err(failure(None, format!("parameter {name} is nonfinite")));
+            }
+            Ok(v)
+        })
+    }
+
+    fn resolve_value(&self, p: &Program) -> Result<f64> {
+        self.eval_with_lookup(&|name| {
+            p.parameters
+                .get(name)
+                .map(|param| param.value)
+                .ok_or_else(|| failure(None, format!("unknown parameter: {name}")))
         })
     }
     pub(crate) fn evaluate_f64(&self, p: &Program) -> Result<f64> {
@@ -3193,6 +3479,22 @@ impl Edit {
     }
 }
 impl Program {
+    /// Atomically appends a new step to an active parametric [`Program`] without baking it,
+    /// validating the resulting program before mutating `self`.
+    pub fn append_step_live(&mut self, step: Step) -> Result<()> {
+        if self.steps.len() >= MAX_STEPS {
+            return Err(failure(
+                Some(&step.name),
+                format!("program already at maximum {MAX_STEPS} steps"),
+            ));
+        }
+        let mut candidate = self.clone();
+        candidate.steps.push(step);
+        candidate.validate()?;
+        self.steps = candidate.steps;
+        Ok(())
+    }
+
     pub fn validate(&self) -> Result<()> {
         if self.version != VERSION
             || self.steps.is_empty()
