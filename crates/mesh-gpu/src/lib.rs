@@ -1,11 +1,14 @@
 #![forbid(unsafe_code)]
 //! Experimental indexed-triangle GPU edge splits with immutable full-copy candidates.
 use mesh_core::{Mesh, SplitRequest};
+pub mod ao_compute;
 pub mod branches;
 pub mod layouts;
 pub mod modeling;
+pub mod pbr_compute;
 mod precise;
 pub mod profiling;
+pub mod sdf_compute;
 use std::sync::{
     atomic::{AtomicU64, Ordering},
     mpsc,
@@ -28,9 +31,14 @@ async fn finish_scopes(scopes: [wgpu::ErrorScopeGuard; 3]) -> Result<(), GpuErro
     error.map_or(Ok(()), |e| Err(GpuError::Device(e)))
 }
 pub const SPLIT_SHADER_SOURCE: &str = include_str!("split.wgsl");
+pub const SDF_GRID_SHADER_SOURCE: &str = include_str!("shaders/sdf_grid.wgsl");
+pub const BVH_AO_SHADER_SOURCE: &str = include_str!("shaders/bvh_ao_bake.wgsl");
+pub const PBR_SYNTH_SHADER_SOURCE: &str = include_str!("shaders/pbr_synth.wgsl");
 
 #[derive(Debug, thiserror::Error)]
 pub enum GpuError {
+    #[error("no hardware GPU adapter available: {0}")]
+    NoAdapter(String),
     #[error("model validation failed: {0}")]
     Model(#[source] mesh_model::ModelError),
     #[error("GPU unavailable or failed: {0}")]
@@ -85,9 +93,14 @@ impl GpuContext {
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions::default())
             .await
-            .map_err(|e| GpuError::Device(e.to_string()))?;
+            .map_err(|e| GpuError::NoAdapter(e.to_string()))?;
+        let adapter_limits = adapter.limits();
         let limits = wgpu::Limits {
             max_storage_buffers_per_shader_stage: 10,
+            max_storage_buffer_binding_size: adapter_limits
+                .max_storage_buffer_binding_size
+                .min(256 * 1024 * 1024),
+            max_buffer_size: adapter_limits.max_buffer_size.min(256 * 1024 * 1024),
             ..Default::default()
         };
         let timestamp_supported = adapter.features().contains(wgpu::Features::TIMESTAMP_QUERY);
@@ -199,6 +212,19 @@ impl GpuContext {
     }
     fn init(&self, data: &[u8], label: &str) -> wgpu::Buffer {
         let buffer = self.allocate((data.len() as u64).max(4), label);
+        if !data.is_empty() {
+            self.queue.write_buffer(&buffer, 0, data);
+        }
+        buffer
+    }
+    pub(crate) fn init_uniform(&self, data: &[u8], label: &str) -> wgpu::Buffer {
+        let size = (data.len() as u64).max(16);
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         if !data.is_empty() {
             self.queue.write_buffer(&buffer, 0, data);
         }
