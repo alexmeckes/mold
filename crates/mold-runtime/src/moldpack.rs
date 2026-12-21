@@ -6,6 +6,8 @@
 //! header protected by a deterministic FNV-1a64 payload checksum.
 
 use crate::error::{Result as RuntimeResult, RuntimeError, invalid};
+use crate::navmesh::NavMesh;
+use crate::trimesh_bvh::TrimeshBvh;
 use crate::types::{
     AlphaMode, BoneCapsule, ClearcoatSpec, Clip, Frame, JointLimit, Material, Pose, PoseKey,
     TextureReference, UvTransform,
@@ -25,9 +27,12 @@ pub const MOLDPAK_HEADER_BYTES: usize = 32;
 pub const MOLDPAK_FLAG_INDEXED: u32 = 1;
 pub const MOLDPAK_FLAG_EXTENDED_SKIN: u32 = 1 << 1;
 pub const MOLDPAK_FLAG_EXTENDED_MATERIALS: u32 = 1 << 2;
+pub const MOLDPAK_FLAG_WORLD_PHYSICS_NAV: u32 = 1 << 3;
 
-const MOLDPAK_KNOWN_FLAGS: u32 =
-    MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN | MOLDPAK_FLAG_EXTENDED_MATERIALS;
+const MOLDPAK_KNOWN_FLAGS: u32 = MOLDPAK_FLAG_INDEXED
+    | MOLDPAK_FLAG_EXTENDED_SKIN
+    | MOLDPAK_FLAG_EXTENDED_MATERIALS
+    | MOLDPAK_FLAG_WORLD_PHYSICS_NAV;
 
 const FNV1A64_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV1A64_PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -101,6 +106,11 @@ impl MoldPackIndex {
     /// Returns `true` when the pack header advertises [`MOLDPAK_FLAG_EXTENDED_MATERIALS`].
     pub fn extended_materials(&self) -> bool {
         (self.header.flags & MOLDPAK_FLAG_EXTENDED_MATERIALS) != 0
+    }
+
+    /// Returns `true` when the pack header advertises [`MOLDPAK_FLAG_WORLD_PHYSICS_NAV`].
+    pub fn world_physics_nav(&self) -> bool {
+        (self.header.flags & MOLDPAK_FLAG_WORLD_PHYSICS_NAV) != 0
     }
 
     /// Look up an asset directory entry by exact name.
@@ -489,6 +499,20 @@ pub struct PackScene {
 pub struct MoldPack {
     pub assets: Vec<PackAsset>,
     pub scenes: Vec<PackScene>,
+}
+
+/// Optional trailing world physics (`TrimeshBvh`) and navigation (`NavMesh`) records stored under
+/// [`MOLDPAK_FLAG_WORLD_PHYSICS_NAV`] without altering legacy `flags = 0..7` pack layouts.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct WorldPhysicsNav {
+    pub trimesh_bvhs: BTreeMap<String, TrimeshBvh>,
+    pub navmeshes: BTreeMap<String, NavMesh>,
+}
+
+impl WorldPhysicsNav {
+    pub fn is_empty(&self) -> bool {
+        self.trimesh_bvhs.is_empty() && self.navmeshes.is_empty()
+    }
 }
 
 #[inline]
@@ -2152,6 +2176,180 @@ impl MoldPack {
         )
     }
 
+    /// Encode this pack along with optional [`WorldPhysicsNav`] (`TrimeshBvh` & `NavMesh`) records.
+    /// When `world.is_empty()`, emits the exact legacy `flags = 0..7` binary layout identically.
+    pub fn to_bytes_with_world_data(
+        &self,
+        world: &WorldPhysicsNav,
+    ) -> std::result::Result<Vec<u8>, RuntimeError> {
+        if world.is_empty() {
+            return self.to_bytes();
+        }
+        let mut buf = self.to_bytes()?;
+        let section_offset = buf.len() as u64;
+        write_world_physics_nav(&mut buf, world)?;
+        write_u64(&mut buf, section_offset);
+        let cur_flags = u32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]);
+        let new_flags = cur_flags | MOLDPAK_FLAG_WORLD_PHYSICS_NAV;
+        buf[12..16].copy_from_slice(&new_flags.to_le_bytes());
+        let content_hash = fnv1a64(&buf[MOLDPAK_HEADER_BYTES..]);
+        buf[24..32].copy_from_slice(&content_hash.to_le_bytes());
+        Ok(buf)
+    }
+
+    /// Lazily stream ONLY the trailing [`WorldPhysicsNav`] section from a byte-range
+    /// [`PackSource`] using its 8-byte footer offset (reading zero asset/texture bytes).
+    pub fn load_world_data_from_source<S: PackSource + ?Sized>(
+        source: &mut S,
+    ) -> std::result::Result<WorldPhysicsNav, RuntimeError> {
+        let total_len = source.total_len();
+        if total_len < MOLDPAK_HEADER_BYTES as u64 {
+            return Err(invalid("MOLDPAK1 source too short for header"));
+        }
+        let header_bytes = source.read_range(0, MOLDPAK_HEADER_BYTES)?;
+        let header = Self::inspect_header(&header_bytes)?;
+        if header.flags & !MOLDPAK_KNOWN_FLAGS != 0 {
+            return Err(invalid(format!(
+                "unsupported MOLDPAK1 header flags: {:#x}",
+                header.flags
+            )));
+        }
+        if (header.flags & MOLDPAK_FLAG_WORLD_PHYSICS_NAV) == 0 {
+            return Ok(WorldPhysicsNav::default());
+        }
+        if total_len < MOLDPAK_HEADER_BYTES as u64 + 8 {
+            return Err(invalid("MOLDPAK1 world physics/nav footer truncated"));
+        }
+        let footer = source.read_range(total_len - 8, 8)?;
+        let section_offset = u64::from_le_bytes([
+            footer[0], footer[1], footer[2], footer[3], footer[4], footer[5], footer[6], footer[7],
+        ]);
+        if section_offset < MOLDPAK_HEADER_BYTES as u64 || section_offset > total_len - 8 {
+            return Err(invalid(format!(
+                "MOLDPAK1 world physics/nav section offset {section_offset} out of range"
+            )));
+        }
+        let section_len = usize::try_from((total_len - 8) - section_offset)
+            .map_err(|_| invalid("MOLDPAK1 world physics/nav section length exceeds usize"))?;
+        let section_bytes = source.read_range(section_offset, section_len)?;
+        read_world_physics_nav(&section_bytes)
+    }
+
+    /// Verify checksum and decode both the [`MoldPack`] and its optional [`WorldPhysicsNav`].
+    pub fn from_bytes_with_world_data(
+        bytes: &[u8],
+    ) -> std::result::Result<(Self, WorldPhysicsNav), RuntimeError> {
+        let header = Self::verify_checksum(bytes)?;
+        if header.flags & !MOLDPAK_KNOWN_FLAGS != 0 {
+            return Err(invalid(format!(
+                "unsupported MOLDPAK1 header flags: {:#x}",
+                header.flags
+            )));
+        }
+        let extended_skin = (header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
+        let extended_materials = (header.flags & MOLDPAK_FLAG_EXTENDED_MATERIALS) != 0;
+        let has_world_data = (header.flags & MOLDPAK_FLAG_WORLD_PHYSICS_NAV) != 0;
+
+        let mut reader = Reader::new(bytes, MOLDPAK_HEADER_BYTES);
+        let index = if header.flags & MOLDPAK_FLAG_INDEXED != 0 {
+            Some(reader.read_directory(header, bytes.len())?)
+        } else {
+            None
+        };
+
+        let asset_count = reader.check_count(
+            header.asset_count as usize,
+            MAX_ASSETS,
+            MIN_ASSET_BYTES,
+            "assets",
+        )?;
+        let mut assets = Vec::with_capacity(asset_count);
+        for i in 0..asset_count {
+            let start_pos = reader.pos as u64;
+            let asset = reader.read_asset(extended_skin, extended_materials)?;
+            if let Some(idx) = &index {
+                let entry = &idx.assets[i];
+                let expected_end = entry.byte_offset + entry.byte_len;
+                if start_pos != entry.byte_offset || reader.pos as u64 != expected_end {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 asset '{}' bounds mismatch: decoded {}..{}, index {}..{expected_end}",
+                        entry.name, start_pos, reader.pos, entry.byte_offset
+                    )));
+                }
+                if asset.name != entry.name {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 asset directory name '{}' does not match record name '{}'",
+                        entry.name, asset.name
+                    )));
+                }
+            }
+            assets.push(asset);
+        }
+
+        let scene_count = reader.check_count(
+            header.scene_count as usize,
+            MAX_SCENES,
+            MIN_SCENE_BYTES,
+            "scenes",
+        )?;
+        let mut scenes = Vec::with_capacity(scene_count);
+        for i in 0..scene_count {
+            let start_pos = reader.pos as u64;
+            let scene = reader.read_scene()?;
+            if let Some(idx) = &index {
+                let entry = &idx.scenes[i];
+                let expected_end = entry.byte_offset + entry.byte_len;
+                if start_pos != entry.byte_offset || reader.pos as u64 != expected_end {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 scene '{}' bounds mismatch: decoded {}..{}, index {}..{expected_end}",
+                        entry.name, start_pos, reader.pos, entry.byte_offset
+                    )));
+                }
+                if scene.name != entry.name {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 scene directory name '{}' does not match record name '{}'",
+                        entry.name, scene.name
+                    )));
+                }
+            }
+            scenes.push(scene);
+        }
+
+        let world = if has_world_data {
+            if reader.pos + 8 > bytes.len() {
+                return Err(invalid("MOLDPAK1 world physics/nav footer truncated"));
+            }
+            let section_start = reader.pos;
+            let footer_start = bytes.len() - 8;
+            let recorded_offset = u64::from_le_bytes([
+                bytes[footer_start],
+                bytes[footer_start + 1],
+                bytes[footer_start + 2],
+                bytes[footer_start + 3],
+                bytes[footer_start + 4],
+                bytes[footer_start + 5],
+                bytes[footer_start + 6],
+                bytes[footer_start + 7],
+            ]);
+            if recorded_offset != section_start as u64 {
+                return Err(invalid(format!(
+                    "MOLDPAK1 world physics/nav offset mismatch: footer={recorded_offset}, actual={section_start}"
+                )));
+            }
+            read_world_physics_nav(&bytes[section_start..footer_start])?
+        } else {
+            if reader.pos != bytes.len() {
+                return Err(invalid(format!(
+                    "trailing {} bytes after MOLDPAK1 payload",
+                    bytes.len() - reader.pos
+                )));
+            }
+            WorldPhysicsNav::default()
+        };
+
+        Ok((Self { assets, scenes }, world))
+    }
+
     /// Encode this pack in legacy unindexed v1 (`flags == 0`, or optional extended skin/material
     /// flag bits when ragdoll capsules, sockets, or extended PBR materials are present) format.
     pub fn to_bytes_unindexed(&self) -> std::result::Result<Vec<u8>, RuntimeError> {
@@ -2768,90 +2966,69 @@ impl MoldPack {
 
     /// Verify checksum and decode a `MOLDPAK1` binary buffer without allocating unbounded buffers.
     pub fn from_bytes(bytes: &[u8]) -> std::result::Result<Self, RuntimeError> {
-        let header = Self::verify_checksum(bytes)?;
-        if header.flags & !MOLDPAK_KNOWN_FLAGS != 0 {
-            return Err(invalid(format!(
-                "unsupported MOLDPAK1 header flags: {:#x}",
-                header.flags
-            )));
-        }
-        let extended_skin = (header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
-        let extended_materials = (header.flags & MOLDPAK_FLAG_EXTENDED_MATERIALS) != 0;
-
-        let mut reader = Reader::new(bytes, MOLDPAK_HEADER_BYTES);
-        let index = if header.flags & MOLDPAK_FLAG_INDEXED != 0 {
-            Some(reader.read_directory(header, bytes.len())?)
-        } else {
-            None
-        };
-
-        let asset_count = reader.check_count(
-            header.asset_count as usize,
-            MAX_ASSETS,
-            MIN_ASSET_BYTES,
-            "assets",
-        )?;
-        let mut assets = Vec::with_capacity(asset_count);
-        for i in 0..asset_count {
-            let start_pos = reader.pos as u64;
-            let asset = reader.read_asset(extended_skin, extended_materials)?;
-            if let Some(idx) = &index {
-                let entry = &idx.assets[i];
-                let expected_end = entry.byte_offset + entry.byte_len;
-                if start_pos != entry.byte_offset || reader.pos as u64 != expected_end {
-                    return Err(invalid(format!(
-                        "MOLDPAK1 asset '{}' bounds mismatch: decoded {}..{}, index {}..{expected_end}",
-                        entry.name, start_pos, reader.pos, entry.byte_offset
-                    )));
-                }
-                if asset.name != entry.name {
-                    return Err(invalid(format!(
-                        "MOLDPAK1 asset directory name '{}' does not match record name '{}'",
-                        entry.name, asset.name
-                    )));
-                }
-            }
-            assets.push(asset);
-        }
-
-        let scene_count = reader.check_count(
-            header.scene_count as usize,
-            MAX_SCENES,
-            MIN_SCENE_BYTES,
-            "scenes",
-        )?;
-        let mut scenes = Vec::with_capacity(scene_count);
-        for i in 0..scene_count {
-            let start_pos = reader.pos as u64;
-            let scene = reader.read_scene()?;
-            if let Some(idx) = &index {
-                let entry = &idx.scenes[i];
-                let expected_end = entry.byte_offset + entry.byte_len;
-                if start_pos != entry.byte_offset || reader.pos as u64 != expected_end {
-                    return Err(invalid(format!(
-                        "MOLDPAK1 scene '{}' bounds mismatch: decoded {}..{}, index {}..{expected_end}",
-                        entry.name, start_pos, reader.pos, entry.byte_offset
-                    )));
-                }
-                if scene.name != entry.name {
-                    return Err(invalid(format!(
-                        "MOLDPAK1 scene directory name '{}' does not match record name '{}'",
-                        entry.name, scene.name
-                    )));
-                }
-            }
-            scenes.push(scene);
-        }
-
-        if reader.pos != bytes.len() {
-            return Err(invalid(format!(
-                "trailing {} bytes after MOLDPAK1 payload",
-                bytes.len() - reader.pos
-            )));
-        }
-
-        Ok(Self { assets, scenes })
+        Self::from_bytes_with_world_data(bytes).map(|(pack, _)| pack)
     }
+}
+
+fn write_world_physics_nav(
+    out: &mut Vec<u8>,
+    world: &WorldPhysicsNav,
+) -> std::result::Result<(), RuntimeError> {
+    write_len(
+        out,
+        world.trimesh_bvhs.len(),
+        MAX_ASSETS,
+        "world trimesh_bvhs",
+    )?;
+    for (name, bvh) in &world.trimesh_bvhs {
+        write_str(out, name, "world trimesh_bvh name")?;
+        let raw = bvh.to_bytes()?;
+        write_u64(out, raw.len() as u64);
+        out.extend_from_slice(&raw);
+    }
+    write_len(out, world.navmeshes.len(), MAX_SCENES, "world navmeshes")?;
+    for (name, nav) in &world.navmeshes {
+        write_str(out, name, "world navmesh name")?;
+        let raw = nav.to_bytes()?;
+        write_u64(out, raw.len() as u64);
+        out.extend_from_slice(&raw);
+    }
+    Ok(())
+}
+
+fn read_world_physics_nav(bytes: &[u8]) -> std::result::Result<WorldPhysicsNav, RuntimeError> {
+    let mut reader = Reader::new(bytes, 0);
+    let bvh_count = reader.read_count(MAX_ASSETS, 12, "world trimesh_bvhs")?;
+    let mut trimesh_bvhs = BTreeMap::new();
+    for _ in 0..bvh_count {
+        let name = reader.read_str("world trimesh_bvh name")?;
+        let len_u64 = reader.read_u64()?;
+        let len = usize::try_from(len_u64)
+            .map_err(|_| invalid("MOLDPAK1 trimesh_bvh byte length exceeds usize"))?;
+        let raw = reader.read_bytes(len)?;
+        let bvh = TrimeshBvh::from_bytes(raw)?;
+        trimesh_bvhs.insert(name, bvh);
+    }
+    let nav_count = reader.read_count(MAX_SCENES, 12, "world navmeshes")?;
+    let mut navmeshes = BTreeMap::new();
+    for _ in 0..nav_count {
+        let name = reader.read_str("world navmesh name")?;
+        let len_u64 = reader.read_u64()?;
+        let len = usize::try_from(len_u64)
+            .map_err(|_| invalid("MOLDPAK1 navmesh byte length exceeds usize"))?;
+        let raw = reader.read_bytes(len)?;
+        let nav = NavMesh::from_bytes(raw)?;
+        navmeshes.insert(name, nav);
+    }
+    if reader.pos != bytes.len() {
+        return Err(invalid(
+            "MOLDPAK1 world physics/nav section has trailing bytes",
+        ));
+    }
+    Ok(WorldPhysicsNav {
+        trimesh_bvhs,
+        navmeshes,
+    })
 }
 
 /// Read, verify the FNV-1a64 payload checksum, and decode a `.moldpack` file from disk.

@@ -81,6 +81,105 @@ impl TerrainSampleRef<'_> {
     }
 }
 
+/// Six inward-facing normalized clip-space frustum planes (`a*x + b*y + c*z + d >= 0` inside).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct Frustum {
+    /// `[left, right, bottom, top, near, far]` normalized plane equations `[a, b, c, d]`.
+    pub planes: [[f32; 4]; 6],
+}
+
+impl Frustum {
+    /// Extract 6 normalized inward-facing frustum planes from a column-major 4×4 `view_proj`
+    /// matrix using Gribb–Hartmann extraction (`[-w, w]` clip space).
+    pub fn from_view_proj(m: [f32; 16]) -> Self {
+        let row = |r: usize| [m[r], m[4 + r], m[8 + r], m[12 + r]];
+        let r0 = row(0);
+        let r1 = row(1);
+        let r2 = row(2);
+        let r3 = row(3);
+        let normalize_plane = |p: [f32; 4]| -> [f32; 4] {
+            let len = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt();
+            if len.is_finite() && len > 1e-12 {
+                [p[0] / len, p[1] / len, p[2] / len, p[3] / len]
+            } else {
+                [0.0, 0.0, 0.0, 1.0]
+            }
+        };
+        let add4 = |a: [f32; 4], b: [f32; 4]| [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]];
+        let sub4 = |a: [f32; 4], b: [f32; 4]| [a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]];
+        Self {
+            planes: [
+                normalize_plane(add4(r3, r0)), // left
+                normalize_plane(sub4(r3, r0)), // right
+                normalize_plane(add4(r3, r1)), // bottom
+                normalize_plane(sub4(r3, r1)), // top
+                normalize_plane(add4(r3, r2)), // near
+                normalize_plane(sub4(r3, r2)), // far
+            ],
+        }
+    }
+
+    /// Extract 6 normalized frustum planes for `[0, w]` depth clip space (WebGPU / Vulkan / DX12).
+    pub fn from_view_proj_zero_to_one(m: [f32; 16]) -> Self {
+        let mut f = Self::from_view_proj(m);
+        let r2 = [m[2], m[6], m[10], m[14]];
+        let len = (r2[0] * r2[0] + r2[1] * r2[1] + r2[2] * r2[2]).sqrt();
+        if len.is_finite() && len > 1e-12 {
+            f.planes[4] = [r2[0] / len, r2[1] / len, r2[2] / len, r2[3] / len];
+        }
+        f
+    }
+
+    /// Zero-allocation sphere-vs-frustum intersection test.
+    #[inline]
+    pub fn intersects_sphere(&self, center: [f32; 3], radius: f32) -> bool {
+        if center.iter().any(|c| !c.is_finite()) || !radius.is_finite() || radius < 0.0 {
+            return false;
+        }
+        for p in &self.planes {
+            let signed_dist = p[0] * center[0] + p[1] * center[1] + p[2] * center[2] + p[3];
+            if signed_dist < -radius {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Zero-allocation AABB-vs-frustum intersection test (positive-vertex test).
+    #[inline]
+    pub fn intersects_aabb(&self, min: [f32; 3], max: [f32; 3]) -> bool {
+        for p in &self.planes {
+            let px = if p[0] >= 0.0 { max[0] } else { min[0] };
+            let py = if p[1] >= 0.0 { max[1] } else { min[1] };
+            let pz = if p[2] >= 0.0 { max[2] } else { min[2] };
+            if p[0] * px + p[1] * py + p[2] * pz + p[3] < 0.0 {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+/// Dirty-tracked GPU instanced draw batch grouped by `(asset_name, lod_index)`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct InstanceBatch {
+    pub asset_name: String,
+    pub lod_index: usize,
+    pub transforms: Vec<[f32; 16]>,
+    /// Monotonic generation incremented only when this batch's transform buffer changes.
+    pub generation: u64,
+    /// `true` iff this batch changed since the previous [`WorldStreamer::build_instance_batches`] call.
+    pub dirty: bool,
+}
+
+#[derive(Clone, Debug)]
+struct CachedBatch {
+    transforms: Vec<[f32; 16]>,
+    generation: u64,
+}
+
 /// Lightweight scene-placement metadata tracked for streaming and spatial queries.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StreamedInstance {
@@ -522,6 +621,9 @@ pub struct WorldStreamer {
     asset_bounds: BTreeMap<String, ([f32; 3], [f32; 3])>,
     explicit_terrain_assets: BTreeSet<String>,
     terrain_tiles: BTreeMap<String, TileHeightGrid>,
+    lod_thresholds: Vec<f32>,
+    batch_cache: BTreeMap<(String, usize), CachedBatch>,
+    batch_generation: u64,
 }
 
 impl fmt::Debug for WorldStreamer {
@@ -590,6 +692,9 @@ impl WorldStreamer {
             asset_bounds: BTreeMap::new(),
             explicit_terrain_assets: BTreeSet::new(),
             terrain_tiles: BTreeMap::new(),
+            lod_thresholds: vec![20.0, 50.0, 100.0],
+            batch_cache: BTreeMap::new(),
+            batch_generation: 0,
         })
     }
 
@@ -899,6 +1004,97 @@ impl WorldStreamer {
         hits.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.name.cmp(&b.1.name)));
         hits.into_iter().map(|(_, inst)| inst).collect()
     }
+
+    /// Configure ascending camera-distance LOD thresholds used by [`Self::build_instance_batches`].
+    pub fn set_lod_thresholds(&mut self, thresholds: Vec<f32>) {
+        self.lod_thresholds = thresholds;
+    }
+
+    /// Return all scene instances whose bounding sphere intersects `frustum`, ordered
+    /// deterministically by `(asset_name, name)`.
+    pub fn visible_instances(&self, frustum: &Frustum) -> Vec<&StreamedInstance> {
+        let mut out: Vec<&StreamedInstance> = self
+            .instances
+            .iter()
+            .filter(|inst| frustum.intersects_sphere(inst.bounds_center, inst.bounds_radius))
+            .collect();
+        out.sort_by(|a, b| {
+            a.asset_name
+                .cmp(&b.asset_name)
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        out
+    }
+
+    /// Frustum-cull instances, assign LOD levels from `camera_pos`, group into deterministic
+    /// `(asset_name, lod_index)` GPU instance batches, and track per-batch `dirty` / `generation`
+    /// flags so unchanged instance buffers avoid redundant GPU re-uploads.
+    pub fn build_instance_batches(
+        &mut self,
+        frustum: &Frustum,
+        camera_pos: [f32; 3],
+    ) -> Vec<InstanceBatch> {
+        type BatchKey = (String, usize);
+        type NamedTransform<'a> = (&'a str, [f32; 16]);
+        let mut grouped: BTreeMap<BatchKey, Vec<NamedTransform<'_>>> = BTreeMap::new();
+        for inst in &self.instances {
+            if !frustum.intersects_sphere(inst.bounds_center, inst.bounds_radius) {
+                continue;
+            }
+            let dist = dist_sq_f32(camera_pos, inst.bounds_center).sqrt();
+            let lod_index = self
+                .select_lod(&inst.asset_name, dist, &self.lod_thresholds)
+                .unwrap_or(0);
+            grouped
+                .entry((inst.asset_name.clone(), lod_index))
+                .or_default()
+                .push((inst.name.as_str(), inst.matrix));
+        }
+
+        let mut next_cache = BTreeMap::new();
+        let mut batches = Vec::with_capacity(grouped.len());
+
+        for ((asset_name, lod_index), mut entries) in grouped {
+            entries.sort_by(|a, b| a.0.cmp(b.0));
+            let transforms: Vec<[f32; 16]> = entries.into_iter().map(|(_, m)| m).collect();
+            let key = (asset_name.clone(), lod_index);
+            let (generation, dirty) = match self.batch_cache.get(&key) {
+                Some(prev) if transforms_bit_equal(&prev.transforms, &transforms) => {
+                    (prev.generation, false)
+                }
+                _ => {
+                    self.batch_generation = self.batch_generation.saturating_add(1);
+                    (self.batch_generation, true)
+                }
+            };
+            next_cache.insert(
+                key,
+                CachedBatch {
+                    transforms: transforms.clone(),
+                    generation,
+                },
+            );
+            batches.push(InstanceBatch {
+                asset_name,
+                lod_index,
+                transforms,
+                generation,
+                dirty,
+            });
+        }
+
+        self.batch_cache = next_cache;
+        batches
+    }
+}
+
+fn transforms_bit_equal(a: &[[f32; 16]], b: &[[f32; 16]]) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b.iter()).all(|(ma, mb)| {
+            ma.iter()
+                .zip(mb.iter())
+                .all(|(fa, fb)| fa.to_bits() == fb.to_bits())
+        })
 }
 
 fn streamed_instance_from_pack(inst: PackSceneInstance) -> StreamedInstance {
