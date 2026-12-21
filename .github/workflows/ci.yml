@@ -30,16 +30,18 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Run Clippy
-        run: cargo clippy --workspace --lib --bins -- -D warnings
+        run: cargo clippy --workspace --lib --bins --examples -- -D warnings
 
-      - name: Build mesh-cli (release)
+      - name: Build mold & mesh-cli (release)
         run: cargo build --release -p mesh-cli
 
-      - name: Upload mesh-cli binary
+      - name: Upload mold & mesh-cli binaries
         uses: actions/upload-artifact@v4
         with:
           name: mesh-cli-${{ matrix.os }}
           path: |
+            target/release/mold
+            target/release/mold.exe
             target/release/mesh-cli
             target/release/mesh-cli.exe
           if-no-files-found: error
@@ -55,8 +57,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Run core/reference/model/document tests
-        run: cargo test --release -p mesh-core -p mesh-reference -p mesh-model -p mesh-document
+      - name: Run core/reference/model/document/mold tests
+        run: cargo test --release -p mesh-core -p mesh-reference -p mesh-model -p mesh-document -p mold
 
       - name: Run mesh-cli MCP integration tests
         run: cargo test --release -p mesh-cli --test mcp

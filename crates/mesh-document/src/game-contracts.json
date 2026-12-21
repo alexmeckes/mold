@@ -150,6 +150,13 @@
       "faces"
     ]
   },
+  "smart_unwrap_pack": {
+    "category": "edit",
+    "constraints": "Automatic dihedral-angle chart segmentation (angle_limit_deg in 1..=89), deterministic planar chart projection, and skyline atlas packing into [0,1]^2 with margin in [0, 0.25) and optional uniform texel_density over texture_size (64..=16384); marks chart seams and rejects degenerate or overlapping UVs.",
+    "face_roles": [
+      "faces"
+    ]
+  },
   "trim_uv": {
     "category": "edit",
     "constraints": "Affinely maps selected UV bounding rectangle to explicit min_u,min_v,max_u,max_v; can change aspect ratio.",
@@ -160,6 +167,27 @@
   "set_colors": {
     "category": "edit",
     "constraints": "Assign linear RGBA 0..1 to selected face corners; unset corners export as white.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "sculpt_stroke": {
+    "category": "edit",
+    "constraints": "Deterministic stroke-based sculpting brush (grab, inflate, clay_buildup, crease, flatten, smooth, pinch) over selected faces; 1..=256 finite stroke points, finite positive radius, finite strength, optional falloff and symmetry plane; rejects self-intersections or collapsed faces.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "sculpt_noise": {
+    "category": "edit",
+    "constraints": "Deterministic procedural 3D sculpting displacement (fbm, ridged, rock_facet, bark, craters) along vertex normals over selected faces; finite amplitude, positive frequency, bounded octaves/lacunarity/gain, optional symmetry plane and spherical center/radius mask; rejects self-intersections or collapsed faces.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "subdivide_levels": {
+    "category": "edit",
+    "constraints": "Multi-level deterministic Catmull-Clark / Loop subdivision (levels in 1..=4) over selected faces, preserving sharp creases/seams and interpolating UVs and game attributes; enforces entity budget and full geometric validation.",
     "face_roles": [
       "faces"
     ]

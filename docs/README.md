@@ -256,9 +256,9 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Combined workflows
 
-- [Editable precise enclosure details](../artifacts/precise-solid-detailing/README.md): original combined wall/height/draft cycle with integrated openings, pads and chamfers, batched controls and bounded native recovery on CPU/Metal.
-- [Editable vent housing](../artifacts/edge-frame-primitives/README.md): edge offsets, rounded corners, a connected grille and ellipsoid shaping.
-- [Editable intake and cylindrical grille](../artifacts/loop-connections/README.md): pinned mouths, a curved duct and eight grille apertures.
+- [Editable precise enclosure details](precise-solid-detailing.md): original combined wall/height/draft cycle with integrated openings, pads and chamfers, batched controls and bounded native recovery on CPU/Metal.
+- [Editable vent housing](edge-offset.md): edge offsets, rounded corners, a connected grille and ellipsoid shaping.
+- [Editable intake and cylindrical grille](loop-connections.md): pinned mouths, a curved duct and eight grille apertures.
 - [Robot wrist housing](wrist-housing.md): editable combined topology-transition workflow.
 - [Robot shoulder housing](shoulder-housing.md): combined editable workflow and verification.
 - [Editable robot elbow housing](elbow-housing.md): all four spatial modeling tools, weighted shell, regeneration and native continuation.
@@ -290,7 +290,7 @@ full bundle. Add `--reference` for discovery without a GPU.
 
 ## Recorded verification
 
-- [Facial modeling workflow](../artifacts/facial-modeling-tools/verification.md): connected head, volume deformation, density remeshing and explicit subdivision limits.
+- [Facial modeling workflow](facial-modeling-plan.md): connected head, volume deformation, density remeshing and explicit subdivision limits.
 - [Blender comparison suite](blender-comparison.md): bounded native BMesh geometry/field comparisons, explicit policy differences and coverage limits.
 
 The [modeling verification history](verification-history.md) indexes retained workflow

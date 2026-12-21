@@ -618,7 +618,10 @@ fn topology_edge_and_corner_tables_keep_ordered_rejections() {
     }
     mesh.faces.get_mut(&face_id).unwrap().vertices = original;
     let err = validate_topology(&mesh).unwrap_err().to_string();
-    assert!(err.contains("edge table does not match polygon boundaries"), "{err}");
+    assert!(
+        err.contains("edge table does not match polygon boundaries"),
+        "{err}"
+    );
 
     let first = mesh.edges.first_key_value().unwrap().1.vertices;
     let last = *mesh.edges.last_key_value().unwrap().0;
