@@ -168,10 +168,23 @@ fn mcp_lifecycle_discovery_modeling_preview_history_and_export() {
     let ping = client.request("ping", json!({}));
     assert_eq!(ping["result"], json!({}));
 
-    // 2. tools/list — verify all 50 tools with valid inputSchema and readOnlyHint annotations.
+    // 2. tools/list — verify all 53 tools with valid inputSchema and readOnlyHint annotations.
     let tools_resp = client.request("tools/list", json!({}));
     let tools = tools_resp["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 50, "expected 50 MCP tools");
+    assert_eq!(tools.len(), 53, "expected 53 MCP tools");
+    let tool_names: std::collections::BTreeSet<&str> =
+        tools.iter().filter_map(|t| t["name"].as_str()).collect();
+    for split_tool in [
+        "character_sculpt",
+        "rig_and_skin",
+        "animate_character",
+        "morph_character",
+    ] {
+        assert!(
+            tool_names.contains(split_tool),
+            "expected split character tool {split_tool:?} in tools/list"
+        );
+    }
     for tool in tools {
         assert!(tool["name"].is_string());
         assert!(tool["description"].is_string());
@@ -593,7 +606,8 @@ fn mcp_annotated_preview_parallel_variants_precise_bridge_and_binary_checkpoint(
             "path": bin_path.to_str().unwrap()
         }),
     );
-    assert_eq!(saved_bin["encoding"], "binary_v1");
+    assert_eq!(saved_bin["encoding"], "binary_v3");
+    assert_eq!(saved_bin["format_version"], 3);
     assert!(saved_bin["bytes"].as_u64().unwrap() > 0);
     assert!(saved_bin["unique_meshes"].as_u64().unwrap() >= 1);
     assert!(std::fs::metadata(&bin_path).unwrap().len() > 0);
@@ -4169,7 +4183,7 @@ fn mcp_phase14_stl_3mf_fast_subdiv4_and_assemble_parts() {
                 "path": base_gbin.to_str().unwrap()
             }),
         );
-        assert_eq!(saved["encoding"], "binary_v1");
+        assert_eq!(saved["encoding"], "binary_v3");
 
         let parts = json!([
             {
@@ -4940,8 +4954,8 @@ fn mcp_phase17_build_scene_terrain_scatter_and_instanced_glb() {
         }),
     );
     assert_eq!(
-        saved["encoding"], "binary_v1",
-        "expected binary_v1 checkpoint encoding: {saved}"
+        saved["encoding"], "binary_v3",
+        "expected binary_v3 checkpoint encoding: {saved}"
     );
 
     // 2. Assemble an instanced biome scene with heightfield terrain, grounded cabin,
@@ -6945,7 +6959,7 @@ fn mcp_phase27_moldpack_export_and_pbr_vcolor_alpha_render_preview() {
     let tools = tools_resp["result"]["tools"]
         .as_array()
         .expect("tools/list array");
-    assert_eq!(tools.len(), 50, "expected exactly 50 MCP tools");
+    assert_eq!(tools.len(), 53, "expected exactly 53 MCP tools");
 
     // 1. Create rolling terrain, carve a river channel, and bake terrain_splat COLOR_0 vertex colors.
     client.call_tool_json(
@@ -7313,7 +7327,7 @@ fn mcp_phase28_cardinal_roles_scene_moldpack_scene_render_and_preview_cli() {
     let tools = tools_resp["result"]["tools"]
         .as_array()
         .expect("tools/list array");
-    assert_eq!(tools.len(), 50, "expected exactly 50 MCP tools");
+    assert_eq!(tools.len(), 53, "expected exactly 53 MCP tools");
 
     // 2. Auto-published primitive cardinal roles ($top on box, $side on cylinder) with ZERO select_geometry calls.
     let box_res = client.call_tool_json(
@@ -7739,7 +7753,7 @@ fn mcp_phase29_tiled_terrain_modular_kit_ragdoll_and_blend_clips() {
     let tools = tools_resp["result"]["tools"]
         .as_array()
         .expect("tools/list array");
-    assert_eq!(tools.len(), 50, "expected exactly 50 MCP tools");
+    assert_eq!(tools.len(), 53, "expected exactly 53 MCP tools");
 
     // 2. Seam-matched 2x2 river-carved tiled_heightfield -> indexed MOLDPAK1 + vcolor render_preview.
     let terrain_pack_path = out_dir.join("phase29_tiled_terrain.moldpack");
@@ -7995,7 +8009,7 @@ fn mcp_phase30_mirror_weld_hair_transfer_facial_morphs_audit_and_turnaround() {
     let tools = tools_resp["result"]["tools"]
         .as_array()
         .expect("tools/list array");
-    assert_eq!(tools.len(), 50, "expected exactly 50 MCP tools");
+    assert_eq!(tools.len(), 53, "expected exactly 53 MCP tools");
 
     // 2. Build a half-box on x in [0, 0.4] -> mirror_weld(axis='x') -> symmetric watertight solid.
     client.call_tool_json(
@@ -8290,8 +8304,8 @@ fn mcp_phase31_character_base_sdf_garment_expression_pose_sheets_and_skinned_mol
         .expect("tools array");
     assert_eq!(
         tools.len(),
-        50,
-        "Phase 31 must keep MCP tool count strictly at 50"
+        53,
+        "Phase 31+ keeps MCP tool count pinned at 53"
     );
 
     // 2. Test sdf_sculpt with smooth-blended mirrored primitives and face labels.
@@ -8595,8 +8609,8 @@ fn mcp_phase31_h2h6_friction_fixes() {
             .as_array()
             .expect("tools array")
             .len(),
-        50,
-        "MCP tool count must remain strictly 50"
+        53,
+        "MCP tool count must remain strictly 53"
     );
 
     // 1. Fix #5 + Fix #2: High-res (>4,096 faces) character base -> unwrap_and_pack_uvs(mode='smart').
@@ -8959,7 +8973,7 @@ fn mcp_phase32_character_paint_hero_biped_and_non_invalidating_edits() {
     let tools = tools_res["result"]["tools"]
         .as_array()
         .expect("tools array");
-    assert_eq!(tools.len(), 50, "MCP tool count must remain strictly 50");
+    assert_eq!(tools.len(), 53, "MCP tool count must remain strictly 53");
 
     // 2. Build heroic A-pose base with 22-bone hero_biped auto-rig and smooth organic default.
     let base_res = client.call_tool_json(
@@ -9246,7 +9260,7 @@ fn mcp_phase33_quad_retopo_compose_character_and_spring_chain_bake() {
     let tools = tools_res["result"]["tools"]
         .as_array()
         .expect("tools array");
-    assert_eq!(tools.len(), 50, "MCP tool count must remain strictly 50");
+    assert_eq!(tools.len(), 53, "MCP tool count must remain strictly 53");
 
     // 2. Build Heroic A-pose base with 22-bone hero_biped auto-rig.
     let base_res = client.call_tool_json(
@@ -9519,4 +9533,477 @@ fn mcp_phase33_quad_retopo_compose_character_and_spring_chain_bake() {
         "expected clean exit code 0; stderr={stderr_text}"
     );
     let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn mcp_transactional_game_assets_undo_discard_and_geombin_v3_roundtrip() {
+    let mut client = McpClient::spawn();
+    let _ = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "wave2-transactional-test", "version": "0.1.0" }
+        }),
+    );
+    client.send_notification("notifications/initialized", json!({}));
+
+    let out_dir = temp_dir("wave2_transactional_assets");
+    std::fs::create_dir_all(&out_dir).expect("create temp dir");
+
+    // 1. Build rigged character base via new character_sculpt tool.
+    let base = client.call_tool_json(
+        "character_sculpt",
+        json!({
+            "action": "build_character_base",
+            "archetype": "heroic",
+            "pose": "a_pose",
+            "resolution": 16,
+            "auto_rig": true
+        }),
+    );
+    assert_eq!(base["status"], json!("ok"), "{base}");
+
+    // 2. Populate all transactional game-asset sidecar state:
+    //    UVs, material, embedded procedural textures, LODs, collider, socket, ragdoll, clip, morph.
+    let uv = client.call_tool_json("unwrap_and_pack_uvs", json!({ "mode": "smart" }));
+    assert!(uv["current_revision"].is_u64(), "{uv}");
+
+    let mat = client.call_tool_json(
+        "assign_material",
+        json!({
+            "slot": 0,
+            "name": "hero_armor",
+            "base_color": [0.75, 0.25, 0.18, 1.0],
+            "metallic": 0.6,
+            "roughness": 0.35
+        }),
+    );
+    assert_eq!(mat["slot"], json!(0), "{mat}");
+
+    let synth = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "preset": "brushed_metal",
+            "slot": 0,
+            "resolution": 64,
+            "ao_samples": 4,
+            "embed_in_session": true
+        }),
+    );
+    assert_eq!(synth["status"], json!("ok"), "{synth}");
+
+    let lods = client.call_tool_json(
+        "generate_lods",
+        json!({
+            "ratios": [0.5]
+        }),
+    );
+    assert_eq!(lods["lods"].as_array().map(Vec::len), Some(1), "{lods}");
+
+    let coll = client.call_tool_json(
+        "build_collision_hull",
+        json!({
+            "mode": "convex_hull"
+        }),
+    );
+    assert!(coll["collider_count"].as_u64().unwrap_or(0) >= 1, "{coll}");
+
+    let sock1 = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_socket",
+            "socket_name": "weapon_r",
+            "bone_name": "forearm_r",
+            "world_position": [0.46, 0.02, 0.98]
+        }),
+    );
+    assert_eq!(sock1["status"], json!("ok"), "{sock1}");
+
+    let ragdoll = client.call_tool_json("rig_and_skin", json!({ "action": "fit_ragdoll" }));
+    assert_eq!(ragdoll["status"], json!("ok"), "{ragdoll}");
+    let expected_capsules = ragdoll["capsule_count"].as_u64().unwrap_or(0);
+    assert!(expected_capsules > 0, "{ragdoll}");
+
+    let clip = client.call_tool_json(
+        "animate_character",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.2
+        }),
+    );
+    assert_eq!(clip["status"], json!("ok"), "{clip}");
+
+    let morph = client.call_tool_json(
+        "morph_character",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "inflate_puff",
+            "morph_preset": "inflate",
+            "strength": 0.25
+        }),
+    );
+    assert_eq!(morph["status"], json!("ok"), "{morph}");
+
+    let before_inspect = client.call_tool_json("rig_and_skin", json!({ "action": "inspect_rig" }));
+    assert_eq!(before_inspect["has_rig"], json!(true), "{before_inspect}");
+    assert_eq!(
+        before_inspect["valid_for_current_revision"],
+        json!(true),
+        "{before_inspect}"
+    );
+    let base_socket_count = before_inspect["socket_count"].as_u64().unwrap_or(0);
+    assert!(
+        base_socket_count >= 1,
+        "expected weapon_r socket (plus any default sockets): {before_inspect}"
+    );
+    assert_eq!(
+        before_inspect["ragdoll_capsule_count"],
+        json!(expected_capsules),
+        "{before_inspect}"
+    );
+    assert_eq!(before_inspect["clip_count"], json!(1), "{before_inspect}");
+    assert_eq!(
+        before_inspect["morph_target_count"],
+        json!(1),
+        "{before_inspect}"
+    );
+
+    // 3. Undo/Redo must atomically revert and restore transactional sidecar edits!
+    let sock2 = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_socket",
+            "socket_name": "shield_l",
+            "bone_name": "forearm_l",
+            "world_position": [-0.46, 0.02, 0.98]
+        }),
+    );
+    assert_eq!(sock2["status"], json!("ok"), "{sock2}");
+    let after_sock2 = client.call_tool_json("rig_and_skin", json!({ "action": "inspect_rig" }));
+    assert_eq!(
+        after_sock2["socket_count"],
+        json!(base_socket_count + 1),
+        "{after_sock2}"
+    );
+
+    let _undone = client.call_tool_json("undo_redo", json!({ "action": "undo" }));
+    let after_undo = client.call_tool_json("rig_and_skin", json!({ "action": "inspect_rig" }));
+    assert_eq!(
+        after_undo["socket_count"],
+        json!(base_socket_count),
+        "undo must revert socket sidecar: {after_undo}"
+    );
+    assert_eq!(
+        after_undo["valid_for_current_revision"],
+        json!(true),
+        "character_skin must stay valid after undo: {after_undo}"
+    );
+
+    let _redone = client.call_tool_json("undo_redo", json!({ "action": "redo" }));
+    let after_redo = client.call_tool_json("rig_and_skin", json!({ "action": "inspect_rig" }));
+    assert_eq!(
+        after_redo["socket_count"],
+        json!(base_socket_count + 1),
+        "redo must restore socket sidecar: {after_redo}"
+    );
+    assert_eq!(
+        after_redo["valid_for_current_revision"],
+        json!(true),
+        "character_skin must stay valid after redo: {after_redo}"
+    );
+
+    // 4. prepare_edit + discard_edit must NOT leak sidecar mutations into published session!
+    let prep = client.call_tool_json(
+        "prepare_edit",
+        json!({
+            "commands": [
+                {
+                    "command": "set_game_assets",
+                    "state": {}
+                }
+            ]
+        }),
+    );
+    let token = prep["token"]
+        .as_str()
+        .expect("prepare_edit token")
+        .to_owned();
+    let _discarded = client.call_tool_json("discard_edit", json!({ "token": token }));
+    let after_discard = client.call_tool_json("rig_and_skin", json!({ "action": "inspect_rig" }));
+    assert_eq!(
+        after_discard["socket_count"],
+        json!(base_socket_count + 1),
+        "discard_edit must preserve published sockets: {after_discard}"
+    );
+    assert_eq!(
+        after_discard["ragdoll_capsule_count"],
+        json!(expected_capsules),
+        "discard_edit must preserve published ragdoll: {after_discard}"
+    );
+    assert_eq!(
+        after_discard["clip_count"],
+        json!(1),
+        "discard_edit must preserve published clips: {after_discard}"
+    );
+
+    // 5. GEOMBIN1 v3 save_binary -> session reset -> load_binary must preserve ALL 9 sidecar fields!
+    let gbin_path = out_dir.join("hero_full_v3.gbin");
+    let saved = client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "save_binary",
+            "path": gbin_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(saved["encoding"], json!("binary_v3"), "{saved}");
+    assert_eq!(saved["format_version"], json!(3), "{saved}");
+
+    let _cleared = client.call_tool_json("rig_and_skin", json!({ "action": "clear" }));
+    let empty_inspect = client.call_tool_json("rig_and_skin", json!({ "action": "inspect_rig" }));
+    assert_eq!(empty_inspect["has_rig"], json!(false), "{empty_inspect}");
+
+    // Also load in a brand-new MCP server process to prove zero residual in-memory state.
+    let mut cold_client = McpClient::spawn();
+    let _ = cold_client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "wave2-transactional-cold-load", "version": "0.1.0" }
+        }),
+    );
+    cold_client.send_notification("notifications/initialized", json!({}));
+
+    let loaded = cold_client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "load_binary",
+            "path": gbin_path.to_str().unwrap(),
+            "detail": "compact"
+        }),
+    );
+    assert!(loaded["revision"].is_u64(), "{loaded}");
+
+    let restored = cold_client.call_tool_json("rig_and_skin", json!({ "action": "inspect_rig" }));
+    assert_eq!(restored["has_rig"], json!(true), "{restored}");
+    assert_eq!(
+        restored["valid_for_current_revision"],
+        json!(true),
+        "reloaded GEOMBIN1 v3 rig must be valid for current revision: {restored}"
+    );
+    assert_eq!(
+        restored["bone_count"], before_inspect["bone_count"],
+        "{restored}"
+    );
+    assert_eq!(
+        restored["socket_count"],
+        json!(base_socket_count + 1),
+        "{restored}"
+    );
+    assert_eq!(
+        restored["ragdoll_capsule_count"],
+        json!(expected_capsules),
+        "{restored}"
+    );
+    assert_eq!(restored["clip_count"], json!(1), "{restored}");
+    assert_eq!(restored["morph_target_count"], json!(1), "{restored}");
+
+    // Verify LODs, colliders, materials, and embedded textures survived GEOMBIN1 v3 reload via GLB export.
+    let reloaded_glb = out_dir.join("reloaded_hero.glb");
+    let glb_res = cold_client.call_tool_json(
+        "export_mesh",
+        json!({
+            "action": "export_glb",
+            "path": reloaded_glb.to_str().unwrap(),
+            "include_lods": true,
+            "include_colliders": true
+        }),
+    );
+    assert!(reloaded_glb.exists(), "{glb_res}");
+    assert!(
+        glb_res["byte_length"].as_u64().unwrap_or(0) > 0,
+        "reloaded GLB must be non-empty: {glb_res}"
+    );
+    assert_eq!(glb_res["material_count"], json!(1), "{glb_res}");
+    assert_eq!(glb_res["embedded_textures"], json!(4), "{glb_res}");
+    assert_eq!(glb_res["lod_count"], json!(2), "{glb_res}");
+    assert_eq!(glb_res["collider_count"], json!(1), "{glb_res}");
+
+    let (cold_status, cold_stderr) = cold_client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        cold_status.code(),
+        Some(0),
+        "expected clean exit code 0 for cold client; stderr={cold_stderr}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+#[test]
+fn mcp_character_split_tools_and_legacy_rig_and_skin_compat() {
+    let mut client = McpClient::spawn();
+    let _ = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "wave2-split-tools-test", "version": "0.1.0" }
+        }),
+    );
+    client.send_notification("notifications/initialized", json!({}));
+
+    // 1. Verify all 4 focused character tools are advertised and rig_and_skin schema is compact.
+    let tools_resp = client.request("tools/list", json!({}));
+    let tools = tools_resp["result"]["tools"]
+        .as_array()
+        .expect("tools array");
+    assert_eq!(tools.len(), 53, "expected 53 MCP tools");
+
+    let mut by_name = std::collections::BTreeMap::new();
+    for tool in tools {
+        by_name.insert(tool["name"].as_str().unwrap().to_owned(), tool);
+    }
+    for name in [
+        "character_sculpt",
+        "rig_and_skin",
+        "animate_character",
+        "morph_character",
+    ] {
+        assert!(by_name.contains_key(name), "missing split tool {name}");
+    }
+    let rig_actions = by_name["rig_and_skin"]["inputSchema"]["properties"]["action"]["enum"]
+        .as_array()
+        .expect("rig_and_skin action enum");
+    assert_eq!(
+        rig_actions.len(),
+        11,
+        "rig_and_skin should advertise 11 focused rigging actions (not 26)"
+    );
+    let rig_schema_bytes = serde_json::to_string(by_name["rig_and_skin"])
+        .unwrap()
+        .len();
+    assert!(
+        rig_schema_bytes < 10_000,
+        "rig_and_skin tool definition should stay lean (<10 KB), got {rig_schema_bytes} bytes"
+    );
+
+    // 2. Drive the full character workflow through the 4 focused tools directly.
+    let sculpt = client.call_tool_json(
+        "character_sculpt",
+        json!({
+            "action": "build_character_base",
+            "archetype": "stylized",
+            "pose": "a_pose",
+            "resolution": 16,
+            "auto_rig": true
+        }),
+    );
+    assert_eq!(sculpt["status"], json!("ok"), "{sculpt}");
+
+    let inspect = client.call_tool_json("rig_and_skin", json!({ "action": "inspect_rig" }));
+    assert_eq!(inspect["has_rig"], json!(true), "{inspect}");
+
+    let anim = client.call_tool_json(
+        "animate_character",
+        json!({
+            "action": "add_procedural_clip",
+            "anim_preset": "walk_cycle",
+            "duration": 1.0
+        }),
+    );
+    assert_eq!(anim["status"], json!("ok"), "{anim}");
+
+    let pose = client.call_tool_json(
+        "animate_character",
+        json!({
+            "action": "test_pose",
+            "clip_name": "walk_cycle",
+            "time": 0.25
+        }),
+    );
+    assert_eq!(pose["status"], json!("ok"), "{pose}");
+
+    let morph_l = client.call_tool_json(
+        "morph_character",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "smile_l",
+            "morph_preset": "inflate",
+            "strength": 0.2
+        }),
+    );
+    assert_eq!(morph_l["status"], json!("ok"), "{morph_l}");
+
+    let morph_r = client.call_tool_json(
+        "morph_character",
+        json!({
+            "action": "mirror_morph",
+            "source_morph_name": "smile_l",
+            "morph_name": "smile_r"
+        }),
+    );
+    assert_eq!(morph_r["status"], json!("ok"), "{morph_r}");
+
+    let tested_morph = client.call_tool_json(
+        "morph_character",
+        json!({
+            "action": "test_morph",
+            "morph_weights": {
+                "smile_l": 0.5,
+                "smile_r": 0.5
+            }
+        }),
+    );
+    assert_eq!(tested_morph["status"], json!("ok"), "{tested_morph}");
+    assert_eq!(
+        tested_morph["action"],
+        json!("test_morph"),
+        "{tested_morph}"
+    );
+
+    // 3. Verify backward-compatible dispatch via legacy rig_and_skin tool name.
+    let legacy_clip = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_procedural_clip",
+            "clip_name": "legacy_idle",
+            "anim_preset": "idle_breathe",
+            "duration": 1.5
+        }),
+    );
+    assert_eq!(legacy_clip["status"], json!("ok"), "{legacy_clip}");
+
+    let legacy_morph = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "add_morph_target",
+            "morph_name": "legacy_puff",
+            "morph_preset": "inflate",
+            "strength": 0.15
+        }),
+    );
+    assert_eq!(legacy_morph["status"], json!("ok"), "{legacy_morph}");
+
+    let legacy_inspect = client.call_tool_json("rig_and_skin", json!({ "action": "inspect" }));
+    assert_eq!(legacy_inspect["clip_count"], json!(2), "{legacy_inspect}");
+    assert_eq!(
+        legacy_inspect["morph_target_count"],
+        json!(3),
+        "{legacy_inspect}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
 }

@@ -527,7 +527,7 @@ fn build_lods(session: &crate::Session) -> Result<Vec<Value>> {
     if session.session_mode() != "ordinary" {
         return Ok(Vec::new());
     }
-    let cur_rev = session.document.revision();
+    let cur_rev = session.active_content_revision();
     let mut lods = Vec::new();
     for lod in session
         .lods
@@ -562,7 +562,7 @@ fn build_colliders(session: &crate::Session) -> Vec<Value> {
     if session.session_mode() != "ordinary" {
         return Vec::new();
     }
-    let cur_rev = session.document.revision();
+    let cur_rev = session.active_content_revision();
     let mut colliders = Vec::new();
     for col in session
         .colliders
@@ -1003,7 +1003,7 @@ fn build_embedded_textures(embedded_textures: &BTreeMap<String, Vec<u8>>) -> Vec
 
 pub(crate) fn session_asset_counts(session: &crate::Session) -> SessionAssetCounts {
     let is_ordinary = session.session_mode() == "ordinary";
-    let cur_rev = session.document.revision();
+    let cur_rev = session.active_content_revision();
     let lod_count = if is_ordinary {
         session
             .lods

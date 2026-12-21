@@ -143,6 +143,13 @@
       "faces"
     ]
   },
+  "smart_unwrap_pack": {
+    "category": "edit",
+    "constraints": "Angle-segmented connected UV islands with LSCM/conformal unwrapping, seam edge tagging, and skyline atlas packing into [0,1]^2 on UV channel 0 or 1 with explicit padding.",
+    "face_roles": [
+      "faces"
+    ]
+  },
   "pack_uv": {
     "category": "edit",
     "constraints": "Preserves continuous islands linked across unmarked edges; common scale and translation into nonoverlapping cells. Existing intrachart overlaps are not repaired.",
@@ -160,6 +167,27 @@
   "set_colors": {
     "category": "edit",
     "constraints": "Assign linear RGBA 0..1 to selected face corners; unset corners export as white.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "sculpt_stroke": {
+    "category": "edit",
+    "constraints": "Brush-based vertex displacement along 3D stroke points with positive radius, falloff curve, and optional mirror symmetry; preserves topology and validates resulting geometry.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "sculpt_noise": {
+    "category": "edit",
+    "constraints": "Procedural multi-octave fBM/ridged/voronoi surface displacement along vertex normals with optional spherical masking and mirror symmetry.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "subdivide_levels": {
+    "category": "edit",
+    "constraints": "Catmull-Clark / midpoint mesh subdivision for 1..=3 levels within vertex and face budgets while preserving material slots, UVs, and vertex colors.",
     "face_roles": [
       "faces"
     ]

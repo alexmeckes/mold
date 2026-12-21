@@ -1,4 +1,4 @@
-//! 50-tool LLM-ergonomic MCP surface backed by the stateful geometry Session.
+//! Focused LLM-ergonomic MCP surface backed by the stateful geometry Session.
 use crate::{
     Result, Session,
     mcp::{
@@ -6,7 +6,7 @@ use crate::{
         render::{
             CameraView, DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, RenderOptions, RoleLabel, ShadingMode,
             render_character_turnaround_png, render_expression_sheet_png, render_png,
-            render_pose_sheet_png, view_materials_from_session,
+            render_pose_sheet_png,
         },
         variants::{DEFAULT_TILE_SIZE, MAX_TILE_SIZE, MIN_TILE_SIZE, tool_explore_variants},
     },
@@ -1942,7 +1942,6 @@ fn tool_undo_redo(session: &mut Session, args: &Map<String, Value>) -> Result<To
             session.precise = None;
             session.precise_pending.clear();
             session.pending.clear();
-            session.reset_game_asset_state();
             clear_session_compositions(session);
             let mut status = crate::compact_response::status(&session.document);
             if let Some(obj) = status.as_object_mut() {
@@ -2084,7 +2083,6 @@ fn tool_manage_asset_or_precise(
         session.precise = None;
         session.precise_pending.clear();
         session.pending.clear();
-        session.reset_game_asset_state();
         session.document = new_doc;
         return Ok(ToolSuccess::Json(json!({
             "session_mode": "ordinary",
@@ -2630,10 +2628,19 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
         _ => unreachable!(),
     };
 
+    let active_assets = if session.session_mode() == "ordinary"
+        && let Some(tok) = token.as_deref()
+        && let Some(pending) = session.pending.get(tok)
+    {
+        &pending.preview().game_assets
+    } else {
+        session.document.game_assets()
+    };
+
     let mut materials = if let Some(comp) = &composition {
         view_materials_from_pbr(&comp.pbr_materials)
-    } else if !session.materials.is_empty() {
-        view_materials_from_session(session)
+    } else if !active_assets.materials.is_empty() {
+        view_materials_from_pbr(&active_assets.materials)
     } else {
         BTreeMap::new()
     };
@@ -2891,8 +2898,8 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                     perspective,
                     section_plane,
                     materials: &materials,
-                    pbr_materials: &session.materials,
-                    embedded_textures: &session.embedded_textures,
+                    pbr_materials: &active_assets.materials,
+                    embedded_textures: &active_assets.embedded_textures,
                     role_labels: &role_labels,
                 };
                 let out = match view {
@@ -2908,7 +2915,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         )?;
                         mesh_model::character_skin::validate(
                             mesh.as_ref(),
-                            session.document.revision(),
+                            session.active_content_revision(),
                             skin,
                         )?;
                         posed = true;
@@ -2931,7 +2938,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         )?;
                         mesh_model::character_skin::validate(
                             mesh.as_ref(),
-                            session.document.revision(),
+                            session.active_content_revision(),
                             skin,
                         )?;
                         posed = true;
@@ -2951,7 +2958,7 @@ fn tool_render_preview(session: &mut Session, args: &Map<String, Value>) -> Resu
                         )?;
                         mesh_model::character_skin::validate(
                             mesh.as_ref(),
-                            session.document.revision(),
+                            session.active_content_revision(),
                             skin,
                         )?;
                         let deformed =
@@ -3144,7 +3151,7 @@ fn tool_export_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
             }
             let include_lods = optional_bool_opt(args, "include_lods")?;
             let include_colliders = optional_bool_opt(args, "include_colliders")?;
-            let cur_rev = session.document.revision();
+            let cur_rev = session.active_content_revision();
             let selected_lods: Vec<mesh_model::game::export::BundleLod<'_>> = match include_lods {
                 Some(false) => Vec::new(),
                 Some(true) => session

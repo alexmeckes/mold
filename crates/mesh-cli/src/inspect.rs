@@ -3,7 +3,7 @@ use mesh_document::Document;
 use mesh_model::{FaceId, PolyMesh};
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet},
     fmt::Write,
     path::Path,
 };
@@ -207,9 +207,14 @@ pub fn write_obj_with_options(
     if !m.game_attributes.is_empty() {
         return Err("OBJ cannot preserve UV1/colors; use export_glb or native save".into());
     }
+    if !triangulated && matches!(units, ObjUnits::Model) {
+        let text = mesh_model::obj::mesh_to_obj_string(m, &BTreeMap::new())?;
+        std::fs::write(path, text)?;
+        return Ok(());
+    }
     mesh_model::validate(m)?;
     let (triangulation, normals) = mesh_model::shading::triangulate_with_corner_normals(m)?;
-    let mut slots = HashMap::with_capacity(triangulation.vertex_ids.len());
+    let mut slots = BTreeMap::new();
     for (i, &id) in triangulation.vertex_ids.iter().enumerate() {
         slots.insert(id, i + 1);
     }
@@ -261,7 +266,7 @@ pub fn write_obj_with_options(
     let mut corner = 1usize;
     let mut triangle_offset = 0usize;
     let mut normal_slots: Vec<usize> = Vec::new();
-    let mut corner_lookup: HashMap<mesh_model::VertexId, usize> = HashMap::new();
+    let mut corner_lookup: BTreeMap<mesh_model::VertexId, usize> = BTreeMap::new();
     for (id, f) in &m.faces {
         writeln!(text, "# logical_face {}", id.0)?;
         writeln!(text, "usemtl material_{}", f.material)?;
@@ -279,7 +284,7 @@ pub fn write_obj_with_options(
                 corner_lookup.insert(vid, k);
             }
         }
-        let corner_index = |v_slot: u32, map: &HashMap<mesh_model::VertexId, usize>| -> usize {
+        let corner_index = |v_slot: u32, map: &BTreeMap<mesh_model::VertexId, usize>| -> usize {
             let vid = triangulation.vertex_ids[v_slot as usize];
             if use_map {
                 map[&vid]

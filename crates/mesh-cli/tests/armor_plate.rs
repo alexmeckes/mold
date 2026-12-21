@@ -226,8 +226,8 @@ fn check_preserved(source: &PolyMesh, mesh: &PolyMesh) {
                     && (f.corner_uvs[i][1] - p[1]).abs() < 1e-6
             );
             assert_eq!(mesh.game_attributes.colors[id][i], [0.25, 0.5, 0.75, 1.]);
-            for k in 0..2 {
-                assert!((mesh.game_attributes.uv1[id][i][k] - (0.25 * p[k] + 0.5)).abs() < 1e-6);
+            for (k, coord) in p.iter().enumerate().take(2) {
+                assert!((mesh.game_attributes.uv1[id][i][k] - (0.25 * coord + 0.5)).abs() < 1e-6);
             }
         }
     }

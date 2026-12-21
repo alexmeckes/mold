@@ -2272,15 +2272,9 @@ fn build_foliage_cards_with_origin(
     Ok(asset)
 }
 
-fn prune_unused_world_textures(session: &mut Session) {
-    let used_slots: BTreeSet<u32> = session
-        .document
-        .mesh()
-        .faces
-        .values()
-        .map(|face| face.material)
-        .collect();
-    let referenced_uris: BTreeSet<String> = session
+fn prune_unused_world_textures(mesh: &PolyMesh, assets: &mut mesh_document::GameAssetState) {
+    let used_slots: BTreeSet<u32> = mesh.faces.values().map(|face| face.material).collect();
+    let referenced_uris: BTreeSet<String> = assets
         .materials
         .iter()
         .filter(|(slot, _)| used_slots.contains(slot))
@@ -2295,7 +2289,7 @@ fn prune_unused_world_textures(session: &mut Session) {
         .flatten()
         .map(|tex| tex.uri.clone())
         .collect();
-    session
+    assets
         .embedded_textures
         .retain(|uri, _| referenced_uris.contains(uri));
 }
@@ -2338,12 +2332,16 @@ pub(super) fn call_build_foliage(
     let embedded_textures = asset.embedded_textures;
     let texture_uris: Vec<String> = embedded_textures.keys().cloned().collect();
 
+    let mat_name = mat
+        .name
+        .clone()
+        .unwrap_or_else(|| format!("foliage_{card_kind_str}"));
+    let mat_name_for_assets = mat_name.clone();
     let mut res = session
-        .execute(Request::Apply {
-            detail,
+        .apply_or_prepare_commands_with_assets(
             request_id,
             expected_revision,
-            commands: vec![DocumentCommand::Operation {
+            vec![DocumentCommand::Operation {
                 operation: Operation::Game(GameOperation::LoadMesh {
                     mesh: Box::new(asset.mesh),
                     replace,
@@ -2351,25 +2349,25 @@ pub(super) fn call_build_foliage(
                 }),
                 output_prefix,
             }],
-        })
+            false,
+            detail,
+            |new_mesh, _rev, assets| {
+                if replace {
+                    assets.clear();
+                } else {
+                    assets.lods.clear();
+                    assets.colliders.clear();
+                }
+                assets.materials.insert(material, mat);
+                assets.material_names.insert(mat_name_for_assets, material);
+                for (uri, bytes) in embedded_textures {
+                    assets.embedded_textures.insert(uri, bytes);
+                }
+                prune_unused_world_textures(new_mesh, assets);
+                Ok(())
+            },
+        )
         .map_err(crate::mcp::tools::sanitize_mcp_error)?;
-
-    if replace {
-        session.reset_game_asset_state();
-    } else {
-        session.lods.clear();
-        session.colliders.clear();
-    }
-    let mat_name = mat
-        .name
-        .clone()
-        .unwrap_or_else(|| format!("foliage_{card_kind_str}"));
-    session.materials.insert(material, mat);
-    session.material_names.insert(mat_name.clone(), material);
-    for (uri, bytes) in embedded_textures {
-        session.embedded_textures.insert(uri, bytes);
-    }
-    prune_unused_world_textures(session);
 
     if let Some(obj) = res.as_object_mut() {
         obj.entry("kind").or_insert_with(|| json!("foliage_cards"));
@@ -2690,12 +2688,18 @@ fn call_build_terrain(session: &mut Session, args: &Map<String, Value>) -> Resul
         None => None,
     };
 
+    let mat_name = output
+        .material
+        .name
+        .clone()
+        .unwrap_or_else(|| format!("{}_material", opts.scene_name));
+    let out_mat = output.material;
+    let out_tex = output.embedded_textures;
     let mut res = session
-        .execute(Request::Apply {
-            detail,
+        .apply_or_prepare_commands_with_assets(
             request_id,
             expected_revision,
-            commands: vec![DocumentCommand::Operation {
+            vec![DocumentCommand::Operation {
                 operation: Operation::Game(GameOperation::LoadMesh {
                     mesh: Box::new(output.combined_preview_mesh),
                     replace: true,
@@ -2703,18 +2707,17 @@ fn call_build_terrain(session: &mut Session, args: &Map<String, Value>) -> Resul
                 }),
                 output_prefix,
             }],
-        })
+            false,
+            detail,
+            |_mesh, _rev, assets| {
+                assets.clear();
+                assets.materials.insert(0, out_mat);
+                assets.material_names.insert(mat_name, 0);
+                assets.embedded_textures = out_tex;
+                Ok(())
+            },
+        )
         .map_err(crate::mcp::tools::sanitize_mcp_error)?;
-
-    session.reset_game_asset_state();
-    let mat_name = output
-        .material
-        .name
-        .clone()
-        .unwrap_or_else(|| format!("{}_material", opts.scene_name));
-    session.materials.insert(0, output.material);
-    session.material_names.insert(mat_name, 0);
-    session.embedded_textures = output.embedded_textures;
 
     if let Some(obj) = res.as_object_mut() {
         obj.insert("status".into(), json!("ok"));
@@ -2783,12 +2786,18 @@ fn call_build_architecture(
         None => None,
     };
 
+    let mat_name = output
+        .material
+        .name
+        .clone()
+        .unwrap_or_else(|| opts.material_name.clone());
+    let out_mat = output.material;
+    let out_tex = output.embedded_textures;
     let mut res = session
-        .execute(Request::Apply {
-            detail,
+        .apply_or_prepare_commands_with_assets(
             request_id,
             expected_revision,
-            commands: vec![DocumentCommand::Operation {
+            vec![DocumentCommand::Operation {
                 operation: Operation::Game(GameOperation::LoadMesh {
                     mesh: Box::new(output.showcase_mesh),
                     replace: true,
@@ -2796,18 +2805,17 @@ fn call_build_architecture(
                 }),
                 output_prefix,
             }],
-        })
+            false,
+            detail,
+            |_mesh, _rev, assets| {
+                assets.clear();
+                assets.materials.insert(0, out_mat);
+                assets.material_names.insert(mat_name, 0);
+                assets.embedded_textures = out_tex;
+                Ok(())
+            },
+        )
         .map_err(crate::mcp::tools::sanitize_mcp_error)?;
-
-    session.reset_game_asset_state();
-    let mat_name = output
-        .material
-        .name
-        .clone()
-        .unwrap_or_else(|| opts.material_name.clone());
-    session.materials.insert(0, output.material);
-    session.material_names.insert(mat_name, 0);
-    session.embedded_textures = output.embedded_textures;
 
     if let Some(obj) = res.as_object_mut() {
         obj.insert("status".into(), json!("ok"));

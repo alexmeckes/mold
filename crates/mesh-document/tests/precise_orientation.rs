@@ -75,6 +75,7 @@ fn fixture() -> Content {
         outputs: BTreeMap::new(),
         components: BTreeMap::new(),
         program: None,
+        game_assets: Default::default(),
     }
 }
 fn operation() -> SelectionOperation {

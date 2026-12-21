@@ -505,7 +505,6 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         }
     }
 
-    let before_rev = session.document.revision();
     let request_id = optional_str(args, "request_id")?
         .map(str::to_owned)
         .unwrap_or_else(|| session.next_mcp_request_id("import_mesh"));
@@ -517,71 +516,76 @@ fn call_import_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         }),
         output_prefix: Some(output_prefix),
     }];
-    let apply_res = session.execute(Request::Apply {
-        detail: ResponseDetail::Compact,
-        request_id,
-        expected_revision,
-        commands,
-    })?;
 
-    let after_rev = session.document.revision();
     let mut embedded_textures_imported = 0usize;
     let mut skin_imported = false;
     let mut skin_bones = 0usize;
     let mut skin_morph_targets = 0usize;
     let mut skin_clips = 0usize;
-    if replace {
-        session.reset_game_asset_state();
-        session.materials = report.materials;
-        session.material_names = report.material_names;
-        if !imported_textures.is_empty() {
-            embedded_textures_imported = imported_textures.len();
-            session.embedded_textures = imported_textures;
-        }
-        if let Some(skin) = imported_skin {
-            let rebound = character_skin::rebind(session.document.mesh(), after_rev, &skin)?;
-            skin_bones = rebound.bones.len();
-            skin_morph_targets = rebound.morph_targets.len();
-            skin_clips = rebound.clips.len();
-            skin_imported = true;
-            session.character_skin = Some(rebound);
-        }
-    } else {
-        if after_rev != before_rev {
-            session.lods.clear();
-            session.colliders.clear();
-        }
-        for (old_slot, mat) in report.materials {
-            let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
-            session.materials.entry(target_slot).or_insert(mat);
-        }
-        if !imported_textures.is_empty() {
-            embedded_textures_imported = imported_textures.len();
-            for (tex_name, bytes) in imported_textures {
-                session.embedded_textures.entry(tex_name).or_insert(bytes);
-            }
-        }
-        for (mat_name, old_slot) in report.material_names {
-            let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
-            let final_name = if session.material_names.contains_key(&mat_name) {
-                let mut suffix = 2u32;
-                let unique = loop {
-                    let candidate = format!("{mat_name}_{suffix}");
-                    if !session.material_names.contains_key(&candidate) {
-                        break candidate;
-                    }
-                    suffix += 1;
-                };
-                if let Some(m) = session.materials.get_mut(&target_slot) {
-                    m.name = Some(unique.clone());
+    let report_materials = report.materials;
+    let report_material_names = report.material_names;
+    let apply_res = session.apply_or_prepare_commands_with_assets(
+        request_id,
+        expected_revision,
+        commands,
+        false,
+        ResponseDetail::Compact,
+        |new_mesh, new_rev, assets| {
+            if replace {
+                assets.clear();
+                assets.materials = report_materials;
+                assets.material_names = report_material_names;
+                if !imported_textures.is_empty() {
+                    embedded_textures_imported = imported_textures.len();
+                    assets.embedded_textures = imported_textures;
                 }
-                unique
+                if let Some(skin) = imported_skin {
+                    let rebound = character_skin::rebind(new_mesh, new_rev, &skin)?;
+                    skin_bones = rebound.bones.len();
+                    skin_morph_targets = rebound.morph_targets.len();
+                    skin_clips = rebound.clips.len();
+                    skin_imported = true;
+                    assets.character_skin = Some(rebound);
+                }
             } else {
-                mat_name
-            };
-            session.material_names.insert(final_name, target_slot);
-        }
-    }
+                assets.lods.clear();
+                assets.colliders.clear();
+                for (old_slot, mat) in report_materials {
+                    let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
+                    assets.materials.entry(target_slot).or_insert(mat);
+                }
+                if !imported_textures.is_empty() {
+                    embedded_textures_imported = imported_textures.len();
+                    for (tex_name, bytes) in imported_textures {
+                        assets.embedded_textures.entry(tex_name).or_insert(bytes);
+                    }
+                }
+                for (mat_name, old_slot) in report_material_names {
+                    let target_slot = slot_remap.get(&old_slot).copied().unwrap_or(old_slot);
+                    let final_name = if assets.material_names.contains_key(&mat_name) {
+                        let mut suffix = 2u32;
+                        let unique = loop {
+                            let candidate = format!("{mat_name}_{suffix}");
+                            if !assets.material_names.contains_key(&candidate) {
+                                break candidate;
+                            }
+                            suffix += 1;
+                        };
+                        if let Some(m) = assets.materials.get_mut(&target_slot) {
+                            m.name = Some(unique.clone());
+                        }
+                        unique
+                    } else {
+                        mat_name
+                    };
+                    assets.material_names.insert(final_name, target_slot);
+                }
+            }
+            Ok(())
+        },
+    )?;
+
+    let after_rev = session.document.revision();
 
     let mesh = session.document.mesh();
     let roles = apply_res
@@ -654,7 +658,6 @@ fn call_repair_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         })));
     }
 
-    let before_rev = session.document.revision();
     let request_id = optional_str(args, "request_id")?
         .map(str::to_owned)
         .unwrap_or_else(|| session.next_mcp_request_id("repair_mesh"));
@@ -662,18 +665,20 @@ fn call_repair_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         operation: Operation::Game(GameOperation::RepairMesh { options }),
         output_prefix: Some(output_prefix),
     }];
-    let apply_res = session.execute(Request::Apply {
-        detail: ResponseDetail::Compact,
+    let apply_res = session.apply_or_prepare_commands_with_assets(
         request_id,
         expected_revision,
         commands,
-    })?;
+        false,
+        ResponseDetail::Compact,
+        |_mesh, _rev, assets| {
+            assets.lods.clear();
+            assets.colliders.clear();
+            Ok(())
+        },
+    )?;
 
     let after_rev = session.document.revision();
-    if after_rev != before_rev {
-        session.lods.clear();
-        session.colliders.clear();
-    }
 
     let mesh = session.document.mesh();
     let roles = apply_res
@@ -766,7 +771,6 @@ fn call_remesh_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
 
     let report = isotropic_remesh(session.document.mesh(), &options)?;
 
-    let before_rev = session.document.revision();
     let request_id = optional_str(args, "request_id")?
         .map(str::to_owned)
         .unwrap_or_else(|| session.next_mcp_request_id("remesh_mesh"));
@@ -778,19 +782,21 @@ fn call_remesh_mesh(session: &mut Session, args: &Map<String, Value>) -> Result<
         }),
         output_prefix: Some(output_prefix),
     }];
-    let apply_res = session.execute(Request::Apply {
-        detail: ResponseDetail::Compact,
+    let apply_res = session.apply_or_prepare_commands_with_assets(
         request_id,
         expected_revision,
         commands,
-    })?;
+        false,
+        ResponseDetail::Compact,
+        |_mesh, _rev, assets| {
+            assets.lods.clear();
+            assets.colliders.clear();
+            assets.character_skin = None;
+            Ok(())
+        },
+    )?;
 
     let after_rev = session.document.revision();
-    if after_rev != before_rev {
-        session.lods.clear();
-        session.colliders.clear();
-        session.character_skin = None;
-    }
 
     let mesh = session.document.mesh();
     let roles = apply_res

@@ -512,8 +512,7 @@ mod tests {
                 serde_json::to_vec(&json!({"ok":true,"result":result}))
                     .unwrap()
                     .len()
-                    + 1
-                    <= MAX_RESPONSE_BYTES
+                    < MAX_RESPONSE_BYTES
             );
         }
         for alias in ["Euler spiral", "rail easement", "spiral", "easement"] {
@@ -624,8 +623,7 @@ mod tests {
             serde_json::to_vec(&json!({"ok":true,"result":search("profile",8).unwrap()}))
                 .unwrap()
                 .len()
-                + 1
-                <= MAX_RESPONSE_BYTES
+                < MAX_RESPONSE_BYTES
         );
         for query in ["", "__", "é", "?", &"a".repeat(65)] {
             assert!(search(query, 6).is_err());

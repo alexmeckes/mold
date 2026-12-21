@@ -13,6 +13,7 @@ use std::{
 pub mod assembly;
 mod binary;
 pub mod components;
+pub mod game_assets;
 pub mod guards;
 pub mod local_parts;
 pub mod mesh_edit;
@@ -87,6 +88,7 @@ mod selection_ops;
 pub mod targets;
 mod types;
 pub use binary::BinaryCheckpointReport;
+pub use game_assets::{DocumentCollider, DocumentLod, GameAssetState};
 use native::capabilities;
 pub use native::{
     CurrentCheckpointReport, DIMENSION_TARGET_KINDS, MAX_DIMENSION_TARGET_BYTES,
@@ -137,6 +139,21 @@ impl PreparedTransaction {
     }
     pub fn provenance(&self) -> &[Provenance] {
         &self.provenance
+    }
+    pub fn game_assets(&self) -> &GameAssetState {
+        &self.candidate.game_assets
+    }
+    /// Attach an updated transactional [`GameAssetState`] to this staged candidate without
+    /// mutating the published document. Updates the staged command list so replay stays faithful.
+    pub fn set_game_assets(&mut self, state: GameAssetState) {
+        self.candidate.game_assets = state.clone();
+        if let Some(Command::SetGameAssets { state: existing }) = self.commands.last_mut() {
+            **existing = state;
+        } else {
+            self.commands.push(Command::SetGameAssets {
+                state: Box::new(state),
+            });
+        }
     }
 }
 fn new_document_id() -> Result<String> {
@@ -263,6 +280,22 @@ struct CandidateValidation {
     selections_outputs_validated: bool,
 }
 
+fn content_eq_ignoring_high_poly(a: &Content, b: &Content) -> bool {
+    a.components == b.components
+        && a.program == b.program
+        && a.mesh == b.mesh
+        && a.selections == b.selections
+        && a.outputs == b.outputs
+        && a.game_assets.materials == b.game_assets.materials
+        && a.game_assets.material_names == b.game_assets.material_names
+        && a.game_assets.lods == b.game_assets.lods
+        && a.game_assets.colliders == b.game_assets.colliders
+        && a.game_assets.embedded_textures == b.game_assets.embedded_textures
+        && a.game_assets.character_skin == b.game_assets.character_skin
+        && a.game_assets.character_ragdoll == b.game_assets.character_ragdoll
+        && a.game_assets.character_sockets == b.game_assets.character_sockets
+}
+
 fn check_content_with(c: &Content, check: ContentCheck) -> Result<()> {
     if let Some(p) = &c.program {
         if check.program_definition {
@@ -317,6 +350,7 @@ impl Document {
                     mesh,
                     selections: BTreeMap::new(),
                     outputs: BTreeMap::new(),
+                    game_assets: GameAssetState::default(),
                 },
                 history: vec![],
                 cursor: 0,
@@ -332,6 +366,48 @@ impl Document {
     }
     pub fn revision(&self) -> u64 {
         self.state.revision
+    }
+    /// Revision at which the currently active `Content` snapshot was originally committed.
+    /// Matches `revision()` on forward commits and points to the restored revision after `undo`/`redo`.
+    pub fn content_revision(&self) -> u64 {
+        if self.state.cursor > 0 {
+            self.state.history[self.state.cursor - 1].receipt.revision
+        } else if !self.state.history.is_empty() {
+            self.state.history_base_revision.unwrap_or(0)
+        } else {
+            self.state.revision
+        }
+    }
+    pub fn game_assets(&self) -> &GameAssetState {
+        &self.state.content.game_assets
+    }
+    /// Update the high-poly baking reference mesh on this document without consuming a history slot.
+    /// Preserved across `undo`/`redo` (for high-to-low baking workflows) and serialized in checkpoints.
+    pub fn set_high_poly_source(&mut self, mesh: Option<PolyMesh>) {
+        self.state.content.game_assets.high_poly_source = mesh;
+    }
+    pub fn prepare_game_assets(
+        &mut self,
+        request_id: impl Into<String>,
+        state: GameAssetState,
+        executor: &mut impl Executor,
+    ) -> Result<PreparedTransaction> {
+        self.prepare_commands(
+            request_id,
+            vec![Command::SetGameAssets {
+                state: Box::new(state),
+            }],
+            executor,
+        )
+    }
+    pub fn apply_game_assets(
+        &mut self,
+        request_id: impl Into<String>,
+        state: GameAssetState,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let prepared = self.prepare_game_assets(request_id, state, executor)?;
+        self.commit(prepared)
     }
     /// Read-only delivery metadata. A stamp older than revision() is stale data.
     pub fn dimension_target(&self) -> Option<&DimensionTarget> {
@@ -594,6 +670,10 @@ impl Document {
                 if candidate.program.take().is_none() {
                     return Err(program::failure(None, "no active program"));
                 }
+                return Ok(());
+            }
+            Command::SetGameAssets { state } => {
+                candidate.game_assets = (**state).clone();
                 return Ok(());
             }
             _ if candidate.program.is_some() => {
@@ -899,6 +979,7 @@ impl Document {
             | Command::SetParameters { .. }
             | Command::ReplaceProgram { .. }
             | Command::BakeProgram {}
+            | Command::SetGameAssets { .. }
             | Command::CheckGoals { .. } => unreachable!("handled before ordinary commands"),
             Command::ApplyToTarget { .. }
             | Command::SelectTarget { .. }
@@ -973,12 +1054,14 @@ impl Document {
     ) -> Result<()> {
         state.definition.validate()?;
         let (created, removed) = diff_mesh_entities(&candidate.mesh, &state.base);
+        let preserved_game_assets = candidate.game_assets.clone();
         *candidate = Content {
             components: BTreeMap::new(),
             program: None,
             mesh: state.base.clone(),
             selections: BTreeMap::new(),
             outputs: BTreeMap::new(),
+            game_assets: preserved_game_assets,
         };
         let mut regen_validation = CandidateValidation {
             mesh_validated: true,
@@ -1159,9 +1242,13 @@ impl Document {
             .revision
             .checked_add(1)
             .ok_or_else(|| DocumentError::Invalid("revision exhausted".into()))?;
+        let preserved_high_poly = self.state.content.game_assets.high_poly_source.clone();
         self.state.cursor -= 1;
         self.query_index.take();
         self.state.content = self.state.history[self.state.cursor].before.clone();
+        if self.state.content.game_assets.high_poly_source.is_none() {
+            self.state.content.game_assets.high_poly_source = preserved_high_poly;
+        }
         self.state.revision = revision;
         Ok(())
     }
@@ -1174,8 +1261,12 @@ impl Document {
             .revision
             .checked_add(1)
             .ok_or_else(|| DocumentError::Invalid("revision exhausted".into()))?;
+        let preserved_high_poly = self.state.content.game_assets.high_poly_source.clone();
         self.query_index.take();
         self.state.content = self.state.history[self.state.cursor].after.clone();
+        if self.state.content.game_assets.high_poly_source.is_none() {
+            self.state.content.game_assets.high_poly_source = preserved_high_poly;
+        }
         self.state.cursor += 1;
         self.state.revision = revision;
         Ok(())
@@ -1246,17 +1337,19 @@ impl Document {
                 ));
             }
             previous_revision = entry.receipt.revision;
-            let before_matches_previous = previous.is_some_and(|p| p == &entry.before);
-            let before_matches_current =
-                index == 0 && self.state.cursor == 0 && entry.before == self.state.content;
+            let before_matches_previous =
+                previous.is_some_and(|p| content_eq_ignoring_high_poly(p, &entry.before));
+            let before_matches_current = index == 0
+                && self.state.cursor == 0
+                && content_eq_ignoring_high_poly(&entry.before, &self.state.content);
             if before_matches_current {
                 cursor_matches_content = true;
             }
             if !before_matches_previous && !before_matches_current {
                 check_content_with(&entry.before, content_check)?;
             }
-            let after_matches_current =
-                index + 1 == self.state.cursor && entry.after == self.state.content;
+            let after_matches_current = index + 1 == self.state.cursor
+                && content_eq_ignoring_high_poly(&entry.after, &self.state.content);
             if after_matches_current {
                 cursor_matches_content = true;
             } else {

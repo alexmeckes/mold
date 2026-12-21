@@ -1084,15 +1084,9 @@ fn allocate_material_slot(
     }
 }
 
-fn prune_unused_embedded_textures(session: &mut Session) {
-    let used_slots: BTreeSet<u32> = session
-        .document
-        .mesh()
-        .faces
-        .values()
-        .map(|face| face.material)
-        .collect();
-    let referenced_uris: BTreeSet<String> = session
+fn prune_unused_embedded_textures(mesh: &PolyMesh, assets: &mut mesh_document::GameAssetState) {
+    let used_slots: BTreeSet<u32> = mesh.faces.values().map(|face| face.material).collect();
+    let referenced_uris: BTreeSet<String> = assets
         .materials
         .iter()
         .filter(|(slot, _)| used_slots.contains(slot))
@@ -1107,7 +1101,7 @@ fn prune_unused_embedded_textures(session: &mut Session) {
         .flatten()
         .map(|tex| tex.uri.clone())
         .collect();
-    session
+    assets
         .embedded_textures
         .retain(|uri, _| referenced_uris.contains(uri));
 }
@@ -1296,36 +1290,60 @@ fn call_synthesize_character_material(
                 .is_some_and(|face| face.material != slot)
         });
         assigned_faces = resolved_faces.len();
+        let mut material = painted.material;
+        material.name = Some(material_name.clone());
+        embedded_count = painted.embedded_textures.len();
+        let painted_textures = painted.embedded_textures;
         if needs_set_material {
             let mat_req_id = request_id_opt
                 .unwrap_or_else(|| session.next_mcp_request_id("synthesize_material"));
             let rev = session.document.revision();
-            session.execute(Request::Apply {
-                detail: ResponseDetail::Compact,
-                request_id: mat_req_id,
-                expected_revision: rev,
-                commands: vec![DocumentCommand::Operation {
+            session.apply_or_prepare_commands_with_assets(
+                mat_req_id,
+                rev,
+                vec![DocumentCommand::Operation {
                     operation: Operation::SetMaterial {
                         faces: resolved_faces,
                         material: slot,
                     },
                     output_prefix: None,
                 }],
+                false,
+                ResponseDetail::Compact,
+                |new_mesh, new_rev, assets| {
+                    if let Some(prev) = prev_mesh.as_ref() {
+                        Session::preserve_character_skin_in_assets(prev, new_mesh, new_rev, assets);
+                    }
+                    for (uri, png) in painted_textures {
+                        assets.embedded_textures.insert(uri, png);
+                    }
+                    assets
+                        .material_names
+                        .retain(|k, v| *v != slot || k == &material_name);
+                    assets.materials.insert(slot, material);
+                    assets.material_names.insert(material_name.clone(), slot);
+                    prune_unused_embedded_textures(new_mesh, assets);
+                    Ok(())
+                },
+            )?;
+        } else {
+            let cur_mesh = session.document.mesh().clone();
+            session.commit_game_assets_update(|assets, new_rev| {
+                if let Some(prev) = prev_mesh.as_ref() {
+                    Session::preserve_character_skin_in_assets(prev, &cur_mesh, new_rev, assets);
+                }
+                for (uri, png) in painted_textures {
+                    assets.embedded_textures.insert(uri, png);
+                }
+                assets
+                    .material_names
+                    .retain(|k, v| *v != slot || k == &material_name);
+                assets.materials.insert(slot, material);
+                assets.material_names.insert(material_name.clone(), slot);
+                prune_unused_embedded_textures(&cur_mesh, assets);
+                Ok(())
             })?;
         }
-
-        let mut material = painted.material;
-        material.name = Some(material_name.clone());
-        embedded_count = painted.embedded_textures.len();
-        for (uri, png) in painted.embedded_textures {
-            session.embedded_textures.insert(uri, png);
-        }
-        session
-            .material_names
-            .retain(|k, v| *v != slot || k == &material_name);
-        session.materials.insert(slot, material);
-        session.material_names.insert(material_name.clone(), slot);
-        prune_unused_embedded_textures(session);
 
         Some(slot)
     } else {
@@ -1566,32 +1584,10 @@ fn call_synthesize_material(
                 .is_some_and(|face| face.material != slot)
         });
         assigned_faces = resolved_faces.len();
-        if needs_set_material {
-            let mat_req_id = request_id_opt
-                .unwrap_or_else(|| session.next_mcp_request_id("synthesize_material"));
-            let rev = session.document.revision();
-            session.execute(Request::Apply {
-                detail: ResponseDetail::Compact,
-                request_id: mat_req_id,
-                expected_revision: rev,
-                commands: vec![DocumentCommand::Operation {
-                    operation: Operation::SetMaterial {
-                        faces: resolved_faces,
-                        material: slot,
-                    },
-                    output_prefix: None,
-                }],
-            })?;
-        }
-
         let mut material = session.materials.get(&slot).cloned().unwrap_or_default();
         material.name = Some(material_name.clone());
-        apply_synthesized_maps_to_material(
-            &mut material,
-            &prefix,
-            &maps,
-            &mut session.embedded_textures,
-        );
+        let mut new_embedded = session.embedded_textures.clone();
+        apply_synthesized_maps_to_material(&mut material, &prefix, &maps, &mut new_embedded);
         let albedo_uri = material
             .base_color_texture
             .as_ref()
@@ -1609,12 +1605,52 @@ fn call_synthesize_material(
             .as_ref()
             .map_or_else(|| format!("{prefix}_ao.png"), |t| t.uri.clone());
 
-        session
-            .material_names
-            .retain(|k, v| *v != slot || k == &material_name);
-        session.materials.insert(slot, material);
-        session.material_names.insert(material_name.clone(), slot);
-        prune_unused_embedded_textures(session);
+        if needs_set_material {
+            let mat_req_id = request_id_opt
+                .unwrap_or_else(|| session.next_mcp_request_id("synthesize_material"));
+            let rev = session.document.revision();
+            session.apply_or_prepare_commands_with_assets(
+                mat_req_id,
+                rev,
+                vec![DocumentCommand::Operation {
+                    operation: Operation::SetMaterial {
+                        faces: resolved_faces,
+                        material: slot,
+                    },
+                    output_prefix: None,
+                }],
+                false,
+                ResponseDetail::Compact,
+                |new_mesh, new_rev, assets| {
+                    if let Some(prev) = prev_mesh.as_ref() {
+                        Session::preserve_character_skin_in_assets(prev, new_mesh, new_rev, assets);
+                    }
+                    assets.embedded_textures = new_embedded;
+                    assets
+                        .material_names
+                        .retain(|k, v| *v != slot || k == &material_name);
+                    assets.materials.insert(slot, material);
+                    assets.material_names.insert(material_name.clone(), slot);
+                    prune_unused_embedded_textures(new_mesh, assets);
+                    Ok(())
+                },
+            )?;
+        } else {
+            let cur_mesh = session.document.mesh().clone();
+            session.commit_game_assets_update(|assets, new_rev| {
+                if let Some(prev) = prev_mesh.as_ref() {
+                    Session::preserve_character_skin_in_assets(prev, &cur_mesh, new_rev, assets);
+                }
+                assets.embedded_textures = new_embedded;
+                assets
+                    .material_names
+                    .retain(|k, v| *v != slot || k == &material_name);
+                assets.materials.insert(slot, material);
+                assets.material_names.insert(material_name.clone(), slot);
+                prune_unused_embedded_textures(&cur_mesh, assets);
+                Ok(())
+            })?;
+        }
 
         (Some(slot), albedo_uri, mr_uri, normal_uri, ao_uri)
     } else {

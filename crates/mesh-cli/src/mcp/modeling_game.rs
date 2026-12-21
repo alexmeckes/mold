@@ -1035,27 +1035,32 @@ fn call_assign_material(session: &mut Session, args: &Map<String, Value>) -> Res
         },
         output_prefix: None,
     }];
-    let req = Request::Apply {
-        detail,
-        request_id,
-        expected_revision,
-        commands,
-    };
-
-    // Execute document mutation FIRST; only register on session after it succeeds.
     let prev_mesh = session
         .character_skin
         .as_ref()
         .map(|_| session.document.mesh().clone());
-    let _apply_result = session.execute(req)?;
-    let rig_preserved = prev_mesh
-        .as_ref()
-        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
-    session
-        .material_names
-        .retain(|k, v| *v != slot || k == &parsed.name);
-    session.materials.insert(slot, parsed.material);
-    session.material_names.insert(parsed.name.clone(), slot);
+    let mut rig_preserved = false;
+    let parsed_name = parsed.name.clone();
+    let parsed_material = parsed.material;
+    let _apply_result = session.apply_or_prepare_commands_with_assets(
+        request_id,
+        expected_revision,
+        commands,
+        false,
+        detail,
+        |new_mesh, new_rev, assets| {
+            if let Some(prev) = prev_mesh.as_ref() {
+                rig_preserved =
+                    Session::preserve_character_skin_in_assets(prev, new_mesh, new_rev, assets);
+            }
+            assets
+                .material_names
+                .retain(|k, v| *v != slot || k == &parsed_name);
+            assets.materials.insert(slot, parsed_material);
+            assets.material_names.insert(parsed_name.clone(), slot);
+            Ok(())
+        },
+    )?;
 
     let rev = session.document.revision();
     let mut payload = json!({
@@ -1603,7 +1608,13 @@ fn call_generate_lods(session: &mut Session, args: &Map<String, Value>) -> Resul
         }));
     }
 
-    session.lods = stored_lods;
+    let source_revision = session.commit_game_assets_update(|assets, next_rev| {
+        for lod in &mut stored_lods {
+            lod.source_revision = next_rev;
+        }
+        assets.lods = stored_lods;
+        Ok(())
+    })?;
 
     Ok(ToolSuccess::Json(json!({
         "source_triangles": source_triangles,
@@ -1788,11 +1799,17 @@ fn call_build_collision_hull(
     }
 
     let fitted_count = new_colliders.len();
-    if append {
-        session.colliders.extend(new_colliders);
-    } else {
-        session.colliders = new_colliders;
-    }
+    let source_revision = session.commit_game_assets_update(|assets, next_rev| {
+        for col in &mut new_colliders {
+            col.source_revision = next_rev;
+        }
+        if append {
+            assets.colliders.extend(new_colliders);
+        } else {
+            assets.colliders = new_colliders;
+        }
+        Ok(())
+    })?;
 
     Ok(ToolSuccess::Json(json!({
         "mode": mode_str,
@@ -2268,7 +2285,8 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
             let faces = mesh.faces.len();
             let triangles = mesh_model::triangulate(mesh)?.mesh.triangles.len();
             let captured_revision = session.document.revision();
-            session.high_poly_source = Some(mesh.clone());
+            let captured_mesh = mesh.clone();
+            session.document.set_high_poly_source(Some(captured_mesh));
             return Ok(ToolSuccess::Json(json!({
                 "action": "capture_high_poly",
                 "vertices": vertices,
@@ -2278,7 +2296,7 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
             })));
         }
         "clear_high_poly" => {
-            session.high_poly_source = None;
+            session.document.set_high_poly_source(None);
             return Ok(ToolSuccess::Json(json!({
                 "action": "clear_high_poly",
                 "cleared": true,
@@ -2540,6 +2558,7 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
     let has_normal = maps.normal_png.is_some();
 
     let mut written_files: Vec<String> = Vec::new();
+    let mut baked_textures: Vec<(String, Vec<u8>)> = Vec::new();
     for (filename, png_opt) in [
         ("baked_ao.png", maps.ao_png),
         ("baked_curvature.png", maps.curvature_png),
@@ -2551,41 +2570,46 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
                 std::fs::write(&file_path, &png_bytes)?;
                 written_files.push(file_path.to_string_lossy().into_owned());
             }
-            session
-                .embedded_textures
-                .insert(filename.to_owned(), png_bytes);
+            baked_textures.push((filename.to_owned(), png_bytes));
         }
     }
 
-    let attached_materials = if attach_to_materials && (has_ao || has_normal) {
-        if session.materials.is_empty() {
-            let default_mat = Material {
-                name: Some("default_pbr".into()),
-                ..Material::default()
-            };
-            session.materials.insert(0, default_mat);
-            session.material_names.insert("default_pbr".into(), 0);
-        }
-        for mat in session.materials.values_mut() {
-            if has_ao {
-                mat.occlusion_texture = Some(TextureReference {
-                    uri: "baked_ao.png".into(),
-                    tex_coord: 0,
-                });
-                mat.occlusion_strength = Some(occlusion_strength);
+    let mut attached_materials = 0usize;
+    if !baked_textures.is_empty() || (attach_to_materials && (has_ao || has_normal)) {
+        session.commit_game_assets_update(|assets, _| {
+            for (filename, png_bytes) in baked_textures {
+                assets.embedded_textures.insert(filename, png_bytes);
             }
-            if has_normal {
-                mat.normal_texture = Some(TextureReference {
-                    uri: "baked_normal.png".into(),
-                    tex_coord: 0,
-                });
-                mat.normal_scale = Some(normal_scale);
+            if attach_to_materials && (has_ao || has_normal) {
+                if assets.materials.is_empty() {
+                    let default_mat = Material {
+                        name: Some("default_pbr".into()),
+                        ..Material::default()
+                    };
+                    assets.materials.insert(0, default_mat);
+                    assets.material_names.insert("default_pbr".into(), 0);
+                }
+                for mat in assets.materials.values_mut() {
+                    if has_ao {
+                        mat.occlusion_texture = Some(TextureReference {
+                            uri: "baked_ao.png".into(),
+                            tex_coord: 0,
+                        });
+                        mat.occlusion_strength = Some(occlusion_strength);
+                    }
+                    if has_normal {
+                        mat.normal_texture = Some(TextureReference {
+                            uri: "baked_normal.png".into(),
+                            tex_coord: 0,
+                        });
+                        mat.normal_scale = Some(normal_scale);
+                    }
+                }
+                attached_materials = assets.materials.len();
             }
-        }
-        session.materials.len()
-    } else {
-        0
-    };
+            Ok(())
+        })?;
+    }
 
     let vertex_colors_json = match vertex_color_cfg {
         Some((mode_str, vc_opts)) => Some(apply_vertex_color_bake(session, &vc_opts, mode_str)?),

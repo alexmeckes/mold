@@ -209,6 +209,9 @@ pub enum Command {
         name: String,
         role: String,
     },
+    SetGameAssets {
+        state: Box<crate::GameAssetState>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -246,6 +249,8 @@ pub struct Content {
     pub mesh: PolyMesh,
     pub selections: BTreeMap<String, Selection>,
     pub outputs: BTreeMap<String, Selection>,
+    #[serde(default, skip_serializing_if = "crate::GameAssetState::is_empty")]
+    pub game_assets: crate::GameAssetState,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
