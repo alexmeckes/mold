@@ -376,7 +376,7 @@ pub(super) fn definitions() -> Vec<Value> {
                     "minimum": 64,
                     "maximum": 4096,
                     "default": 256,
-                    "description": "Square output texture resolution in pixels (64..=1024 for presets, 64..=4096 for material_graph, default 256)."
+                    "description": "Square output texture resolution in pixels (64..=1024 for CPU presets, 64..=4096 for material_graph or use_gpu=true, default 256)."
                 },
                 "scale": {
                     "type": "number",
@@ -485,6 +485,11 @@ pub(super) fn definitions() -> Vec<Value> {
                 "output_dir": {
                     "type": "string",
                     "description": "Optional directory path to atomically write {prefix}_albedo.png, {prefix}_mr.png, {prefix}_normal.png, and {prefix}_ao.png."
+                },
+                "use_gpu": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "When true, dispatch WGSL compute shaders (mesh_gpu::GpuPbrSynthesizer + GpuAoBaker) on the hardware GPU (supports up to 4096x4096 for single-material presets). Returns an explicit error if no GPU adapter is available (never silently falls back to CPU)."
                 },
                 "expected_revision": { "type": "integer", "minimum": 0 },
                 "request_id": { "type": "string" }
@@ -1362,6 +1367,7 @@ fn call_synthesize_character_material(
 
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
+        "executor": "cpu",
         "character_preset": character_preset_str,
         "material_name": material_name,
         "material_id": material_id,
@@ -1660,6 +1666,7 @@ fn call_synthesize_material_graph(
 
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
+        "executor": "cpu",
         "mode": "material_graph",
         "node_count": node_count,
         "material_name": material_name,
@@ -1692,6 +1699,8 @@ fn call_synthesize_material(
         );
     }
 
+    let use_gpu = optional_bool(args, "use_gpu", false)?;
+
     let preset_opt = optional_str(args, "preset")?;
     let character_preset_opt = optional_str(args, "character_preset")?;
     let graph_opt = args.get("material_graph").filter(|v| !v.is_null());
@@ -1707,6 +1716,12 @@ fn call_synthesize_material(
     if mode_count == 0 {
         return Err(
             "synthesize_material requires one of 'preset', 'character_preset', or 'material_graph'"
+                .into(),
+        );
+    }
+    if use_gpu && (character_preset_opt.is_some() || graph_opt.is_some()) {
+        return Err(
+            "synthesize_material(use_gpu=true) currently supports single-material 'preset' synthesis; set use_gpu=false for 'character_preset' or 'material_graph'"
                 .into(),
         );
     }
@@ -1739,9 +1754,14 @@ fn call_synthesize_material(
         resolve_target_faces_for_synth(session.document.content(), target)?;
 
     let resolution = optional_u32(args, "resolution")?.unwrap_or(256);
-    if !(64..=1024).contains(&resolution) {
+    let max_resolution = if use_gpu {
+        mesh_gpu::pbr_compute::MAX_PBR_RESOLUTION
+    } else {
+        1024
+    };
+    if !(64..=max_resolution).contains(&resolution) {
         return Err(format!(
-            "synthesize_material 'resolution' must be in 64..=1024 (got {resolution})"
+            "synthesize_material 'resolution' must be in 64..={max_resolution} (got {resolution})"
         )
         .into());
     }
@@ -1846,7 +1866,12 @@ fn call_synthesize_material(
         auto_unwrapped = true;
     }
 
-    let maps = synthesize_pbr_material(session.document.mesh(), &options)?;
+    let maps = if use_gpu {
+        synthesize_pbr_material_gpu(session.document.mesh(), &options)?
+    } else {
+        synthesize_pbr_material(session.document.mesh(), &options)?
+    };
+    let executor = if use_gpu { "wgpu_compute" } else { "cpu" };
 
     let albedo_bytes = maps.albedo_png.len();
     let mr_bytes = maps.metallic_roughness_png.len();
@@ -1970,6 +1995,7 @@ fn call_synthesize_material(
 
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
+        "executor": executor,
         "preset": preset_str,
         "top_coat": top_coat_str,
         "decal_count": options.decals.len(),
@@ -1994,4 +2020,282 @@ fn call_synthesize_material(
             "ao": texture_entry(ao_uri, ao_bytes, ao_path),
         },
     })))
+}
+
+fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut out, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|e| format!("failed to write RGBA PNG header: {e}"))?;
+        writer
+            .write_image_data(rgba)
+            .map_err(|e| format!("failed to write RGBA PNG data: {e}"))?;
+    }
+    Ok(out)
+}
+
+fn encode_gray_png(width: u32, height: u32, gray: &[u8]) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut out, width, height);
+        encoder.set_color(png::ColorType::Grayscale);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|e| format!("failed to write Grayscale PNG header: {e}"))?;
+        writer
+            .write_image_data(gray)
+            .map_err(|e| format!("failed to write Grayscale PNG data: {e}"))?;
+    }
+    Ok(out)
+}
+
+fn dilate_pbr_output(
+    valid: &[bool],
+    out: &mut mesh_gpu::pbr_compute::PbrComputeOutput,
+    iterations: u32,
+) {
+    let width = out.width as usize;
+    let height = out.height as usize;
+    if iterations == 0 || width == 0 || height == 0 {
+        return;
+    }
+    let mut mask = valid.to_vec();
+    let mut next_mask = mask.clone();
+    let mut next_albedo = out.albedo_rgba.clone();
+    let mut next_mr = out.mr_rgba.clone();
+    let mut next_normal = out.normal_rgba.clone();
+    let mut next_ao = out.ao_gray.clone();
+    const OFFSETS: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+
+    for _ in 0..iterations {
+        let mut changed = false;
+        for y in 0..height {
+            for x in 0..width {
+                let idx = y * width + x;
+                if mask[idx] {
+                    continue;
+                }
+                let mut cnt = 0u32;
+                let mut sum_a = [0u32; 4];
+                let mut sum_m = [0u32; 4];
+                let mut sum_n = [0u32; 4];
+                let mut sum_o = 0u32;
+                for (dx, dy) in OFFSETS {
+                    let nx = x as isize + dx;
+                    let ny = y as isize + dy;
+                    if nx < 0 || ny < 0 || nx >= width as isize || ny >= height as isize {
+                        continue;
+                    }
+                    let nidx = (ny as usize) * width + (nx as usize);
+                    if mask[nidx] {
+                        cnt += 1;
+                        let o = nidx * 4;
+                        for c in 0..4 {
+                            sum_a[c] += u32::from(out.albedo_rgba[o + c]);
+                            sum_m[c] += u32::from(out.mr_rgba[o + c]);
+                            sum_n[c] += u32::from(out.normal_rgba[o + c]);
+                        }
+                        sum_o += u32::from(out.ao_gray[nidx]);
+                    }
+                }
+                if let Some(nz) = std::num::NonZeroU32::new(cnt) {
+                    changed = true;
+                    next_mask[idx] = true;
+                    let o = idx * 4;
+                    let d = nz.get();
+                    for c in 0..4 {
+                        next_albedo[o + c] = (sum_a[c] / d) as u8;
+                        next_mr[o + c] = (sum_m[c] / d) as u8;
+                        next_normal[o + c] = (sum_n[c] / d) as u8;
+                    }
+                    next_ao[idx] = (sum_o / d) as u8;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+        mask.copy_from_slice(&next_mask);
+        out.albedo_rgba.copy_from_slice(&next_albedo);
+        out.mr_rgba.copy_from_slice(&next_mr);
+        out.normal_rgba.copy_from_slice(&next_normal);
+        out.ao_gray.copy_from_slice(&next_ao);
+    }
+}
+
+fn mesh_ao_radius_default(mesh: &PolyMesh) -> f32 {
+    let mut bmin = [f64::INFINITY; 3];
+    let mut bmax = [f64::NEG_INFINITY; 3];
+    for p in mesh.vertices.values() {
+        for i in 0..3 {
+            bmin[i] = bmin[i].min(f64::from(p[i]));
+            bmax[i] = bmax[i].max(f64::from(p[i]));
+        }
+    }
+    let dx = (bmax[0] - bmin[0]).max(0.0);
+    let dy = (bmax[1] - bmin[1]).max(0.0);
+    let dz = (bmax[2] - bmin[2]).max(0.0);
+    let diag = (dx * dx + dy * dy + dz * dz).sqrt();
+    ((diag * 0.25) as f32).max(0.05)
+}
+
+fn synthesize_pbr_material_gpu(
+    mesh: &PolyMesh,
+    options: &MaterialSynthOptions,
+) -> Result<mesh_model::game::SynthesizedMaterialMaps> {
+    use mesh_gpu::GpuContext;
+    use mesh_gpu::ao_compute::{AoBakeOptions, GpuAoBaker, GpuAoTexel};
+    use mesh_gpu::pbr_compute::{GpuPbrSynthesizer, rasterize_mesh_uv_texels};
+
+    let ctx = GpuContext::new()
+        .map_err(|e| format!("synthesize_material(use_gpu=true) GPU unavailable: {e}"))?;
+    let res = options.resolution;
+    let texels = rasterize_mesh_uv_texels(mesh, res, res)
+        .map_err(|e| format!("synthesize_material(use_gpu=true) UV rasterization failed: {e}"))?;
+
+    let ao_texels: Vec<GpuAoTexel> = texels
+        .iter()
+        .enumerate()
+        .map(|(i, t)| GpuAoTexel {
+            position: t.world_pos,
+            valid: t.valid,
+            normal: t.normal,
+            seed: (i as u32).wrapping_mul(0x9E37_79B9) ^ options.seed,
+        })
+        .collect();
+    let ao_baker = GpuAoBaker::new(&ctx)
+        .map_err(|e| format!("synthesize_material(use_gpu=true) GPU AO pipeline error: {e}"))?;
+    let ao_opts = AoBakeOptions {
+        ao_samples: options.ao_samples,
+        max_distance: mesh_ao_radius_default(mesh),
+        bias: 1.0e-3,
+        seed: options.seed,
+    };
+    let ao_values = ao_baker
+        .bake_ao(&ctx, mesh, &ao_texels, &ao_opts)
+        .map_err(|e| format!("synthesize_material(use_gpu=true) GPU AO bake failed: {e}"))?;
+
+    let pbr_synth = GpuPbrSynthesizer::new(&ctx)
+        .map_err(|e| format!("synthesize_material(use_gpu=true) GPU PBR pipeline error: {e}"))?;
+    let mut out = pbr_synth
+        .synthesize(&ctx, res, res, &texels, Some(&ao_values), options)
+        .map_err(|e| format!("synthesize_material(use_gpu=true) GPU PBR dispatch failed: {e}"))?;
+
+    let valid_mask: Vec<bool> = texels.iter().map(|t| t.valid != 0).collect();
+    let mut rasterized_texels = 0usize;
+    let mut sum_ao = 0.0_f64;
+    let mut sum_roughness = 0.0_f64;
+    let mut sum_metallic = 0.0_f64;
+    for (i, &is_valid) in valid_mask.iter().enumerate() {
+        if is_valid {
+            rasterized_texels += 1;
+            sum_ao += f64::from(ao_values[i]);
+            sum_roughness += f64::from(out.mr_rgba[i * 4 + 1]) / 255.0;
+            sum_metallic += f64::from(out.mr_rgba[i * 4 + 2]) / 255.0;
+        }
+    }
+
+    dilate_pbr_output(&valid_mask, &mut out, options.dilation_px);
+
+    let total_texels = (res as usize) * (res as usize);
+    let coverage = if total_texels > 0 {
+        (rasterized_texels as f64 / total_texels as f64) as f32
+    } else {
+        0.0
+    };
+    let (mean_ao, mean_roughness, mean_metallic) = if rasterized_texels > 0 {
+        let denom = rasterized_texels as f64;
+        (
+            (sum_ao / denom) as f32,
+            (sum_roughness / denom) as f32,
+            (sum_metallic / denom) as f32,
+        )
+    } else {
+        (1.0, 0.5, 0.0)
+    };
+
+    Ok(mesh_model::game::SynthesizedMaterialMaps {
+        preset: options.preset,
+        resolution: res,
+        albedo_png: encode_rgba_png(res, res, &out.albedo_rgba)?,
+        metallic_roughness_png: encode_rgba_png(res, res, &out.mr_rgba)?,
+        normal_png: encode_rgba_png(res, res, &out.normal_rgba)?,
+        ao_png: encode_gray_png(res, res, &out.ao_gray)?,
+        coverage,
+        mean_ao,
+        mean_roughness,
+        mean_metallic,
+        rasterized_texels,
+    })
+}
+
+#[cfg(test)]
+mod gpu_mcp_tests {
+    use super::*;
+
+    fn session_with_box() -> Session {
+        let mut session = Session::new(true).expect("reference session");
+        let req_id = session.next_mcp_request_id("box");
+        let rev = session.document.revision();
+        session
+            .execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id: req_id,
+                expected_revision: rev,
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::Primitive(Primitive::Box {
+                        size: [1.0, 1.0, 1.0],
+                    }),
+                    output_prefix: None,
+                }],
+            })
+            .expect("create box");
+        session
+    }
+
+    #[test]
+    fn synthesize_material_gpu_dispatch_reports_wgpu_compute_and_never_falls_back_silently() {
+        let mut session = session_with_box();
+        let mut args = Map::new();
+        args.insert("preset".into(), json!("painted_metal"));
+        args.insert("resolution".into(), json!(128));
+        args.insert("ao_samples".into(), json!(8));
+        args.insert("use_gpu".into(), json!(true));
+
+        let has_adapter = mesh_gpu::GpuContext::new().is_ok();
+        let start = std::time::Instant::now();
+        let result = call_synthesize_material(&mut session, &args);
+        let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+
+        if has_adapter {
+            let ToolSuccess::Json(val) = result.expect("GPU synthesize_material should succeed")
+            else {
+                panic!("expected JSON ToolSuccess");
+            };
+            assert_eq!(val["executor"], json!("wgpu_compute"));
+            assert_eq!(val["resolution"], json!(128));
+            assert!(val["rasterized_texels"].as_u64().unwrap_or(0) > 0);
+            assert!(val["textures"]["albedo"]["bytes"].as_u64().unwrap_or(0) > 0);
+            println!(
+                "MCP synthesize_material(use_gpu=true, 128x128): executor={}, elapsed={elapsed_ms:.2}ms",
+                val["executor"]
+            );
+        } else {
+            let Err(err) = result else {
+                panic!("must return explicit error without GPU adapter");
+            };
+            assert!(err.to_string().contains("GPU"), "unexpected err: {err}");
+        }
+
+        // Unsupported mode with use_gpu=true must return explicit error (never silently fall back).
+        let mut bad = Map::new();
+        bad.insert("character_preset".into(), json!("frontier_ranger"));
+        bad.insert("use_gpu".into(), json!(true));
+        assert!(call_synthesize_material(&mut session, &bad).is_err());
+    }
 }

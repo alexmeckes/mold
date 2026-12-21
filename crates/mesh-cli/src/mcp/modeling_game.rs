@@ -627,6 +627,11 @@ fn bake_pbr_maps_schema() -> Value {
             "maximum": 1.0,
             "description": "Optional slope threshold in 0..=1 for rock splat weight in vertex_color_mode='terrain_splat'."
         },
+        "use_gpu": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, dispatch BVH2 ray-traced ambient occlusion via mesh_gpu::GpuAoBaker (WGSL compute). Returns an explicit error if no GPU adapter is available (never silently falls back to CPU)."
+        },
         "expected_revision": { "type": "integer", "minimum": 0 }
     });
     if let Value::Object(m) = part_a {
@@ -2738,6 +2743,7 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         None => None,
     };
 
+    let use_gpu = optional_bool(args, "use_gpu", false)?;
     let opts = BakeOptions {
         resolution,
         ao_samples,
@@ -2747,7 +2753,22 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
         bake_normal,
         dilation_px,
     };
-    let (maps, high_to_low) = if let Some(checkpoint_path) = &high_poly_checkpoint {
+    let executor = if use_gpu { "wgpu_compute" } else { "cpu" };
+    let (maps, high_to_low) = if use_gpu {
+        if high_poly_checkpoint.is_some() || use_high_poly || ssaa_2x2 {
+            return Err(
+                "bake_pbr_maps(use_gpu=true) currently supports single-mesh AO baking without high_poly_checkpoint, use_high_poly, or ssaa_2x2"
+                    .into(),
+            );
+        }
+        if !bake_ao {
+            return Err(
+                "bake_pbr_maps(use_gpu=true) requires bake_ao=true (only BVH2 AO runs on WGSL compute)"
+                    .into(),
+            );
+        }
+        (bake_pbr_maps_gpu(session.document.mesh(), &opts)?, false)
+    } else if let Some(checkpoint_path) = &high_poly_checkpoint {
         let bytes = std::fs::read(checkpoint_path).map_err(|e| {
             format!(
                 "bake_pbr_maps failed to read high_poly_checkpoint {:?}: {e}",
@@ -2982,6 +3003,7 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
     };
 
     let mut payload = json!({
+        "executor": executor,
         "high_to_low": high_to_low,
         "ssaa_2x2": ssaa_2x2,
         "resolution": maps.resolution,
@@ -3048,4 +3070,247 @@ fn apply_vertex_color_bake(
         obj.insert("rig_preserved".into(), json!(true));
     }
     Ok(out)
+}
+
+fn dilate_gray_buffer(
+    width: usize,
+    height: usize,
+    valid: &[bool],
+    buf: &mut [u8],
+    iterations: u32,
+) {
+    if iterations == 0 || width == 0 || height == 0 {
+        return;
+    }
+    let mut mask = valid.to_vec();
+    let mut next_mask = mask.clone();
+    let mut next_buf = buf.to_vec();
+    const OFFSETS: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+    for _ in 0..iterations {
+        let mut changed = false;
+        for y in 0..height {
+            for x in 0..width {
+                let idx = y * width + x;
+                if mask[idx] {
+                    continue;
+                }
+                let mut cnt = 0u32;
+                let mut sum = 0u32;
+                for (dx, dy) in OFFSETS {
+                    let nx = x as isize + dx;
+                    let ny = y as isize + dy;
+                    if nx < 0 || ny < 0 || nx >= width as isize || ny >= height as isize {
+                        continue;
+                    }
+                    let nidx = (ny as usize) * width + (nx as usize);
+                    if mask[nidx] {
+                        cnt += 1;
+                        sum += u32::from(buf[nidx]);
+                    }
+                }
+                if let Some(avg) = sum.checked_div(cnt) {
+                    changed = true;
+                    next_mask[idx] = true;
+                    next_buf[idx] = avg as u8;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+        mask.copy_from_slice(&next_mask);
+        buf.copy_from_slice(&next_buf);
+    }
+}
+
+fn bake_pbr_maps_gpu(mesh: &PolyMesh, opts: &BakeOptions) -> Result<mesh_model::game::BakedMaps> {
+    use mesh_gpu::GpuContext;
+    use mesh_gpu::ao_compute::{AoBakeOptions, GpuAoBaker, GpuAoTexel};
+    use mesh_gpu::pbr_compute::rasterize_mesh_uv_texels;
+
+    let ctx = GpuContext::new()
+        .map_err(|e| format!("bake_pbr_maps(use_gpu=true) GPU unavailable: {e}"))?;
+    let res = opts.resolution;
+    let texels = rasterize_mesh_uv_texels(mesh, res, res)
+        .map_err(|e| format!("bake_pbr_maps(use_gpu=true) UV rasterization failed: {e}"))?;
+
+    let mut bmin = [f64::INFINITY; 3];
+    let mut bmax = [f64::NEG_INFINITY; 3];
+    for p in mesh.vertices.values() {
+        for i in 0..3 {
+            bmin[i] = bmin[i].min(f64::from(p[i]));
+            bmax[i] = bmax[i].max(f64::from(p[i]));
+        }
+    }
+    let diag =
+        ((bmax[0] - bmin[0]).powi(2) + (bmax[1] - bmin[1]).powi(2) + (bmax[2] - bmin[2]).powi(2))
+            .sqrt();
+    let max_distance = opts
+        .ao_radius
+        .unwrap_or_else(|| ((diag * 0.25) as f32).max(0.05));
+
+    let ao_texels: Vec<GpuAoTexel> = texels
+        .iter()
+        .enumerate()
+        .map(|(i, t)| GpuAoTexel {
+            position: t.world_pos,
+            valid: t.valid,
+            normal: t.normal,
+            seed: (i as u32).wrapping_mul(0x9E37_79B9) ^ 42,
+        })
+        .collect();
+    let baker = GpuAoBaker::new(&ctx)
+        .map_err(|e| format!("bake_pbr_maps(use_gpu=true) GPU AO pipeline error: {e}"))?;
+    let ao_opts = AoBakeOptions {
+        ao_samples: opts.ao_samples,
+        max_distance,
+        bias: 1.0e-3,
+        seed: 42,
+    };
+    let ao_values = baker
+        .bake_ao(&ctx, mesh, &ao_texels, &ao_opts)
+        .map_err(|e| format!("bake_pbr_maps(use_gpu=true) GPU AO bake failed: {e}"))?;
+
+    let valid_mask: Vec<bool> = texels.iter().map(|t| t.valid != 0).collect();
+    let mut rasterized_texels = 0usize;
+    let mut sum_ao = 0.0_f64;
+    let mut ao_gray = vec![255u8; ao_values.len()];
+    for (i, &is_valid) in valid_mask.iter().enumerate() {
+        if is_valid {
+            rasterized_texels += 1;
+            let v = ao_values[i].clamp(0.0, 1.0);
+            sum_ao += f64::from(v);
+            ao_gray[i] = (v * 255.0).round() as u8;
+        }
+    }
+    dilate_gray_buffer(
+        res as usize,
+        res as usize,
+        &valid_mask,
+        &mut ao_gray,
+        opts.dilation_px,
+    );
+
+    let mut ao_png = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut ao_png, res, res);
+        encoder.set_color(png::ColorType::Grayscale);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|e| format!("failed to write GPU AO PNG header: {e}"))?;
+        writer
+            .write_image_data(&ao_gray)
+            .map_err(|e| format!("failed to write GPU AO PNG data: {e}"))?;
+    }
+
+    let total_texels = (res as usize) * (res as usize);
+    let coverage = if total_texels > 0 {
+        (rasterized_texels as f64 / total_texels as f64) as f32
+    } else {
+        0.0
+    };
+    let mean_ao = if rasterized_texels > 0 {
+        (sum_ao / rasterized_texels as f64) as f32
+    } else {
+        1.0
+    };
+
+    let (curvature_png, normal_png) = if opts.bake_curvature || opts.bake_normal {
+        let mut cpu_opts = opts.clone();
+        cpu_opts.bake_ao = false;
+        let other = bake_procedural_maps(mesh, &cpu_opts)?;
+        (other.curvature_png, other.normal_png)
+    } else {
+        (None, None)
+    };
+
+    Ok(mesh_model::game::BakedMaps {
+        resolution: res,
+        ao_png: Some(ao_png),
+        curvature_png,
+        normal_png,
+        coverage,
+        mean_ao,
+        rasterized_texels,
+    })
+}
+
+#[cfg(test)]
+mod gpu_bake_mcp_tests {
+    use super::*;
+
+    fn session_with_uv_box() -> Session {
+        let mut session = Session::new(true).expect("reference session");
+        let req_id = session.next_mcp_request_id("box");
+        let rev = session.document.revision();
+        session
+            .execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id: req_id,
+                expected_revision: rev,
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::Primitive(Primitive::Box {
+                        size: [1.0, 1.0, 1.0],
+                    }),
+                    output_prefix: None,
+                }],
+            })
+            .expect("create box");
+        let faces: Vec<FaceId> = session.document.mesh().faces.keys().copied().collect();
+        let req_id2 = session.next_mcp_request_id("uv");
+        let rev2 = session.document.revision();
+        session
+            .execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id: req_id2,
+                expected_revision: rev2,
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::Game(GameOperation::Edit {
+                        faces,
+                        edit: GameEdit::SmartUnwrapPack {
+                            angle_limit_deg: 45.0,
+                            margin: 0.02,
+                            texel_density: None,
+                            texture_size: 128,
+                        },
+                    }),
+                    output_prefix: None,
+                }],
+            })
+            .expect("unwrap uv");
+        session
+    }
+
+    #[test]
+    fn bake_pbr_maps_gpu_ao_reports_wgpu_compute() {
+        let mut session = session_with_uv_box();
+        let mut args = Map::new();
+        args.insert("resolution".into(), json!(128));
+        args.insert("ao_samples".into(), json!(16));
+        args.insert("bake_ao".into(), json!(true));
+        args.insert("bake_curvature".into(), json!(false));
+        args.insert("bake_normal".into(), json!(false));
+        args.insert("use_gpu".into(), json!(true));
+
+        let has_adapter = mesh_gpu::GpuContext::new().is_ok();
+        let start = std::time::Instant::now();
+        let result = call_bake_pbr_maps(&mut session, &args);
+        let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+
+        if has_adapter {
+            let ToolSuccess::Json(val) = result.expect("GPU bake_pbr_maps should succeed") else {
+                panic!("expected JSON ToolSuccess");
+            };
+            assert_eq!(val["executor"], json!("wgpu_compute"));
+            assert!(val["maps"]["ao_bytes"].as_u64().unwrap_or(0) > 0);
+            assert!(val["rasterized_texels"].as_u64().unwrap_or(0) > 0);
+            println!(
+                "MCP bake_pbr_maps(use_gpu=true, 128x128, 16 samples): executor={}, mean_ao={}, elapsed={elapsed_ms:.2}ms",
+                val["executor"], val["mean_ao"]
+            );
+        } else {
+            assert!(result.is_err());
+        }
+    }
 }

@@ -164,7 +164,8 @@ fn character_sculpt_schema() -> Value {
         "hip_width": { "type": "number", "minimum": 0.6, "maximum": 1.6 },
         "torso_taper": { "type": "number", "minimum": 0.6, "maximum": 1.5 },
         "limb_thickness": { "type": "number", "minimum": 0.6, "maximum": 1.6 },
-        "resolution": { "type": "integer", "minimum": 12, "maximum": 64, "description": "SDF grid resolution (build_character_base: 16..=48; sdf_sculpt: 12..=64)." },
+        "resolution": { "type": "integer", "minimum": 12, "maximum": 128, "description": "SDF grid resolution (build_character_base: 16..=48; sdf_sculpt: 12..=64 on CPU, 12..=128 with use_gpu=true)." },
+        "use_gpu": { "type": "boolean", "default": false, "description": "When true (for action='sdf_sculpt'), evaluate the 3D SDF scalar grid on the hardware GPU via mesh_gpu::GpuSdfEvaluator (WGSL compute, supporting up to resolution=128). Returns an explicit error if no GPU adapter is available (never silently falls back to CPU)." },
         "auto_rig": { "type": "boolean", "default": false },
         "auto_rig_preset": { "type": "string", "enum": ["biped", "hero_biped"], "default": "biped" },
         "auto_smooth_deg": { "type": "number", "minimum": 0.0, "maximum": 180.0, "default": 60.0 },
@@ -2738,6 +2739,13 @@ fn call_build_character_base(
 ) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "rig_and_skin")?;
 
+    let use_gpu = optional_bool(args, "use_gpu", false)?;
+    if use_gpu {
+        return Err(
+            "character_sculpt(action='build_character_base') does not support use_gpu=true directly; use action='sdf_sculpt' with use_gpu=true or set use_gpu=false"
+                .into(),
+        );
+    }
     let archetype =
         parse_character_archetype(optional_str(args, "archetype")?.unwrap_or("heroic"))?;
     let (pose, pose_str) = parse_character_pose(optional_str(args, "pose")?.unwrap_or("a_pose"))?;
@@ -2857,6 +2865,7 @@ fn call_build_character_base(
 
     let mut out = json!({
         "status": "ok",
+        "executor": "cpu",
         "action": "build_character_base",
         "archetype": res.archetype.as_str(),
         "pose": pose_str,
@@ -3213,11 +3222,13 @@ fn call_sdf_sculpt(session: &mut Session, args: &Map<String, Value>) -> Result<T
         .ok_or("rig_and_skin(action='sdf_sculpt') requires 'nodes'")?;
     let nodes = parse_sdf_nodes(raw_nodes)?;
 
+    let use_gpu = optional_bool(args, "use_gpu", false)?;
+    let max_res = if use_gpu { 128 } else { 64 };
     let mut opts = SdfBlendOptions::default();
     if let Some(r) = optional_u32(args, "resolution")? {
-        if !(12..=64).contains(&r) {
+        if !(12..=max_res).contains(&r) {
             return Err(format!(
-                "rig_and_skin(action='sdf_sculpt') 'resolution' must be in 12..=64 (got {r})"
+                "rig_and_skin(action='sdf_sculpt') 'resolution' must be in 12..={max_res} (got {r})"
             )
             .into());
         }
@@ -3239,7 +3250,12 @@ fn call_sdf_sculpt(session: &mut Session, args: &Map<String, Value>) -> Result<T
     opts.ground_z = optional_bool(args, "ground_z", opts.ground_z)?;
     let auto_smooth_deg = parse_auto_smooth_deg(args, "sdf_sculpt")?;
 
-    let mut res = build_sdf_blend_mesh(&nodes, &opts)?;
+    let mut res = if use_gpu {
+        build_sdf_blend_mesh_gpu(&nodes, &opts)?
+    } else {
+        build_sdf_blend_mesh(&nodes, &opts)?
+    };
+    let executor = if use_gpu { "wgpu_compute" } else { "cpu" };
     apply_auto_smooth_in_place(&mut res.mesh, auto_smooth_deg)?;
 
     let mut commands = Vec::with_capacity(1 + res.node_labels.len());
@@ -3280,6 +3296,7 @@ fn call_sdf_sculpt(session: &mut Session, args: &Map<String, Value>) -> Result<T
 
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
+        "executor": executor,
         "action": "sdf_sculpt",
         "vertex_count": res.vertex_count,
         "triangle_count": res.triangle_count,
@@ -3289,6 +3306,534 @@ fn call_sdf_sculpt(session: &mut Session, args: &Map<String, Value>) -> Result<T
         "auto_smooth_deg": auto_smooth_deg,
         "labels": Value::Object(labels_map),
     })))
+}
+
+fn sdf_node_aabb(node: &SdfNode) -> ([f64; 3], [f64; 3]) {
+    let (lo, hi) = match node.kind {
+        SdfPrimitiveKind::Sphere { center, radius } => (
+            [center[0] - radius, center[1] - radius, center[2] - radius],
+            [center[0] + radius, center[1] + radius, center[2] + radius],
+        ),
+        SdfPrimitiveKind::Capsule {
+            start,
+            end,
+            radius_start,
+            radius_end,
+        } => {
+            let r = radius_start.max(radius_end);
+            (
+                [
+                    start[0].min(end[0]) - r,
+                    start[1].min(end[1]) - r,
+                    start[2].min(end[2]) - r,
+                ],
+                [
+                    start[0].max(end[0]) + r,
+                    start[1].max(end[1]) + r,
+                    start[2].max(end[2]) + r,
+                ],
+            )
+        }
+        SdfPrimitiveKind::Ellipsoid { center, radii, .. } => {
+            let r = radii[0].max(radii[1]).max(radii[2]);
+            (
+                [center[0] - r, center[1] - r, center[2] - r],
+                [center[0] + r, center[1] + r, center[2] + r],
+            )
+        }
+        SdfPrimitiveKind::RoundedBox {
+            center,
+            half_extents,
+            ..
+        } => {
+            let r = (half_extents[0] * half_extents[0]
+                + half_extents[1] * half_extents[1]
+                + half_extents[2] * half_extents[2])
+                .sqrt();
+            (
+                [center[0] - r, center[1] - r, center[2] - r],
+                [center[0] + r, center[1] + r, center[2] + r],
+            )
+        }
+        SdfPrimitiveKind::Torus {
+            center,
+            major_radius,
+            minor_radius,
+            ..
+        } => {
+            let r = major_radius + minor_radius;
+            (
+                [center[0] - r, center[1] - r, center[2] - r],
+                [center[0] + r, center[1] + r, center[2] + r],
+            )
+        }
+    };
+    if node.mirror_x {
+        (
+            [lo[0].min(-hi[0]), lo[1], lo[2]],
+            [hi[0].max(-lo[0]), hi[1], hi[2]],
+        )
+    } else {
+        (lo, hi)
+    }
+}
+
+fn sdf_node_center(node: &SdfNode) -> [f64; 3] {
+    match node.kind {
+        SdfPrimitiveKind::Sphere { center, .. }
+        | SdfPrimitiveKind::Ellipsoid { center, .. }
+        | SdfPrimitiveKind::RoundedBox { center, .. }
+        | SdfPrimitiveKind::Torus { center, .. } => center,
+        SdfPrimitiveKind::Capsule { start, end, .. } => [
+            0.5 * (start[0] + end[0]),
+            0.5 * (start[1] + end[1]),
+            0.5 * (start[2] + end[2]),
+        ],
+    }
+}
+
+fn build_sdf_blend_mesh_gpu(
+    nodes: &[SdfNode],
+    opts: &SdfBlendOptions,
+) -> Result<mesh_model::game::sdf_blend::SdfBlendResult> {
+    use mesh_gpu::GpuContext;
+    use mesh_gpu::sdf_compute::GpuSdfEvaluator;
+    use mesh_model::{EdgeId, FaceId, FaceShading, PolyEdge, PolyFace, VertexId};
+
+    if nodes.is_empty() {
+        return Err("sdf_sculpt(use_gpu=true) requires at least 1 SDF node".into());
+    }
+    let ctx = GpuContext::new().map_err(|e| {
+        format!("character_sculpt(action='sdf_sculpt', use_gpu=true) GPU unavailable: {e}")
+    })?;
+
+    let mut aabb_min = [f64::INFINITY; 3];
+    let mut aabb_max = [f64::NEG_INFINITY; 3];
+    let mut max_blend = 0.0_f64;
+    for node in nodes {
+        max_blend = max_blend.max(node.blend_radius.max(0.0));
+        if node.op == SdfBoolOp::SmoothUnion {
+            let (lo, hi) = sdf_node_aabb(node);
+            for i in 0..3 {
+                aabb_min[i] = aabb_min[i].min(lo[i]);
+                aabb_max[i] = aabb_max[i].max(hi[i]);
+            }
+        }
+    }
+    if aabb_min.iter().any(|v| !v.is_finite()) || aabb_max.iter().any(|v| !v.is_finite()) {
+        return Err("sdf_sculpt(use_gpu=true) produced empty or non-finite AABB".into());
+    }
+
+    let margin = opts.padding.max(0.0) + max_blend * 0.5;
+    let lo = [
+        aabb_min[0] - margin,
+        aabb_min[1] - margin,
+        aabb_min[2] - margin,
+    ];
+    let hi = [
+        aabb_max[0] + margin,
+        aabb_max[1] + margin,
+        aabb_max[2] + margin,
+    ];
+    let extent = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+    let max_extent = extent[0].max(extent[1]).max(extent[2]);
+    if !max_extent.is_finite() || max_extent <= 1e-9 {
+        return Err("sdf_sculpt(use_gpu=true) bounding extent is degenerate".into());
+    }
+
+    let cell_size = max_extent / opts.resolution as f64;
+    const BOUNDARY_CELLS: usize = 2;
+    let cells_x = ((extent[0] / cell_size).ceil() as usize).max(1) + 2 * BOUNDARY_CELLS;
+    let cells_y = ((extent[1] / cell_size).ceil() as usize).max(1) + 2 * BOUNDARY_CELLS;
+    let cells_z = ((extent[2] / cell_size).ceil() as usize).max(1) + 2 * BOUNDARY_CELLS;
+    let nx = (cells_x + 1).min(mesh_gpu::sdf_compute::MAX_SDF_GRID_DIM as usize);
+    let ny = (cells_y + 1).min(mesh_gpu::sdf_compute::MAX_SDF_GRID_DIM as usize);
+    let nz = (cells_z + 1).min(mesh_gpu::sdf_compute::MAX_SDF_GRID_DIM as usize);
+    let origin = [
+        (0.5 * (lo[0] + hi[0]) - 0.5 * ((nx - 1) as f64 * cell_size)) as f32,
+        (0.5 * (lo[1] + hi[1]) - 0.5 * ((ny - 1) as f64 * cell_size)) as f32,
+        (0.5 * (lo[2] + hi[2]) - 0.5 * ((nz - 1) as f64 * cell_size)) as f32,
+    ];
+    let step = cell_size as f32;
+    let dims = [nx as u32, ny as u32, nz as u32];
+
+    let evaluator = GpuSdfEvaluator::new(&ctx)
+        .map_err(|e| format!("sdf_sculpt(use_gpu=true) GPU pipeline error: {e}"))?;
+    let mut grid = evaluator
+        .evaluate_nodes(&ctx, nodes, origin, step, dims)
+        .map_err(|e| format!("sdf_sculpt(use_gpu=true) GPU SDF evaluation failed: {e}"))?;
+
+    // Guarantee strictly positive exterior boundary so Marching Tetrahedra is closed & watertight.
+    let boundary_min = (step * 0.25).max(1.0e-4);
+    for z in 0..nz {
+        for y in 0..ny {
+            for x in 0..nx {
+                if x == 0 || x + 1 == nx || y == 0 || y + 1 == ny || z == 0 || z + 1 == nz {
+                    let idx = x + nx * (y + ny * z);
+                    if grid.values[idx] < boundary_min {
+                        grid.values[idx] = boundary_min;
+                    }
+                }
+            }
+        }
+    }
+
+    // Standard positively-oriented Kuhn 6-tetrahedron cube decomposition.
+    const KUHN_TETS: [[usize; 4]; 6] = [
+        [0, 1, 3, 7],
+        [0, 1, 7, 5],
+        [0, 2, 6, 7],
+        [0, 2, 7, 3],
+        [0, 4, 5, 7],
+        [0, 4, 7, 6],
+    ];
+    fn tet_tris(mask: u8) -> &'static [[(usize, usize); 3]] {
+        const EMPTY: &[[(usize, usize); 3]] = &[];
+        const C01: &[[(usize, usize); 3]] = &[[(0, 1), (0, 2), (0, 3)]];
+        const C02: &[[(usize, usize); 3]] = &[[(1, 0), (1, 3), (1, 2)]];
+        const C03: &[[(usize, usize); 3]] = &[[(0, 2), (0, 3), (1, 3)], [(0, 2), (1, 3), (1, 2)]];
+        const C04: &[[(usize, usize); 3]] = &[[(2, 0), (2, 1), (2, 3)]];
+        const C05: &[[(usize, usize); 3]] = &[[(0, 3), (0, 1), (2, 1)], [(0, 3), (2, 1), (2, 3)]];
+        const C06: &[[(usize, usize); 3]] = &[[(1, 0), (1, 3), (2, 3)], [(1, 0), (2, 3), (2, 0)]];
+        const C07: &[[(usize, usize); 3]] = &[[(3, 0), (3, 1), (3, 2)]];
+        const C08: &[[(usize, usize); 3]] = &[[(3, 0), (3, 2), (3, 1)]];
+        const C09: &[[(usize, usize); 3]] = &[[(0, 1), (0, 2), (3, 2)], [(0, 1), (3, 2), (3, 1)]];
+        const C10: &[[(usize, usize); 3]] = &[[(1, 2), (1, 0), (3, 0)], [(1, 2), (3, 0), (3, 2)]];
+        const C11: &[[(usize, usize); 3]] = &[[(2, 0), (2, 3), (2, 1)]];
+        const C12: &[[(usize, usize); 3]] = &[[(2, 0), (2, 1), (3, 1)], [(2, 0), (3, 1), (3, 0)]];
+        const C13: &[[(usize, usize); 3]] = &[[(1, 0), (1, 2), (1, 3)]];
+        const C14: &[[(usize, usize); 3]] = &[[(0, 1), (0, 3), (0, 2)]];
+        match mask {
+            1 => C01,
+            2 => C02,
+            3 => C03,
+            4 => C04,
+            5 => C05,
+            6 => C06,
+            7 => C07,
+            8 => C08,
+            9 => C09,
+            10 => C10,
+            11 => C11,
+            12 => C12,
+            13 => C13,
+            14 => C14,
+            _ => EMPTY,
+        }
+    }
+
+    let mut edge_to_vid: BTreeMap<(usize, usize), usize> = BTreeMap::new();
+    let mut positions: Vec<[f64; 3]> = Vec::new();
+    let mut tris: Vec<[usize; 3]> = Vec::new();
+
+    let grid_pos = |ix: usize, iy: usize, iz: usize| -> [f64; 3] {
+        [
+            f64::from(grid.origin[0]) + ix as f64 * f64::from(grid.step),
+            f64::from(grid.origin[1]) + iy as f64 * f64::from(grid.step),
+            f64::from(grid.origin[2]) + iz as f64 * f64::from(grid.step),
+        ]
+    };
+
+    for iz in 0..(nz - 1) {
+        for iy in 0..(ny - 1) {
+            for ix in 0..(nx - 1) {
+                let mut c_idx = [0usize; 8];
+                let mut c_val = [0.0_f64; 8];
+                let mut c_pos = [[0.0_f64; 3]; 8];
+                let mut has_neg = false;
+                let mut has_pos = false;
+                for c in 0..8 {
+                    let dx = c & 1;
+                    let dy = (c >> 1) & 1;
+                    let dz = (c >> 2) & 1;
+                    let gidx = (ix + dx) + nx * ((iy + dy) + ny * (iz + dz));
+                    let v = f64::from(grid.values[gidx]);
+                    c_idx[c] = gidx;
+                    c_val[c] = v;
+                    c_pos[c] = grid_pos(ix + dx, iy + dy, iz + dz);
+                    if v < 0.0 {
+                        has_neg = true;
+                    } else {
+                        has_pos = true;
+                    }
+                }
+                if !has_neg || !has_pos {
+                    continue;
+                }
+                for tet in KUHN_TETS {
+                    let mut mask = 0u8;
+                    for (k, &corner) in tet.iter().enumerate() {
+                        if c_val[corner] < 0.0 {
+                            mask |= 1u8 << k;
+                        }
+                    }
+                    if mask == 0 || mask == 15 {
+                        continue;
+                    }
+                    for &tri_edges in tet_tris(mask) {
+                        let mut tri = [0usize; 3];
+                        for (slot, &(ea, eb)) in tri_edges.iter().enumerate() {
+                            let ca = tet[ea];
+                            let cb = tet[eb];
+                            let ia = c_idx[ca];
+                            let ib = c_idx[cb];
+                            let key = if ia < ib { (ia, ib) } else { (ib, ia) };
+                            let vid = *edge_to_vid.entry(key).or_insert_with(|| {
+                                let (va, vb, pa, pb) = if ia < ib {
+                                    (c_val[ca], c_val[cb], c_pos[ca], c_pos[cb])
+                                } else {
+                                    (c_val[cb], c_val[ca], c_pos[cb], c_pos[ca])
+                                };
+                                let denom = vb - va;
+                                let t = if denom.abs() > 1e-12 {
+                                    (-va / denom).clamp(1e-4, 1.0 - 1e-4)
+                                } else {
+                                    0.5
+                                };
+                                let pos = [
+                                    pa[0] + t * (pb[0] - pa[0]),
+                                    pa[1] + t * (pb[1] - pa[1]),
+                                    pa[2] + t * (pb[2] - pa[2]),
+                                ];
+                                let id = positions.len();
+                                positions.push(pos);
+                                id
+                            });
+                            tri[slot] = vid;
+                        }
+                        if tri[0] != tri[1] && tri[1] != tri[2] && tri[2] != tri[0] {
+                            tris.push(tri);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if tris.is_empty() || positions.is_empty() {
+        return Err("sdf_sculpt(use_gpu=true) produced empty isosurface".into());
+    }
+
+    // Optional Taubin smoothing (lambda = 0.45, mu = -0.47).
+    if opts.smooth_iterations > 0 {
+        let mut adj: Vec<Vec<usize>> = vec![Vec::new(); positions.len()];
+        for &[a, b, c] in &tris {
+            adj[a].push(b);
+            adj[a].push(c);
+            adj[b].push(a);
+            adj[b].push(c);
+            adj[c].push(a);
+            adj[c].push(b);
+        }
+        for nbs in &mut adj {
+            nbs.sort_unstable();
+            nbs.dedup();
+        }
+        let backup = positions.clone();
+        let mut scratch = positions.clone();
+        for _ in 0..opts.smooth_iterations {
+            for factor in [0.45_f64, -0.47_f64] {
+                for (i, nbs) in adj.iter().enumerate() {
+                    if nbs.is_empty() {
+                        scratch[i] = positions[i];
+                        continue;
+                    }
+                    let mut avg = [0.0_f64; 3];
+                    for &nb in nbs {
+                        avg[0] += positions[nb][0];
+                        avg[1] += positions[nb][1];
+                        avg[2] += positions[nb][2];
+                    }
+                    let inv = 1.0 / nbs.len() as f64;
+                    scratch[i] = [
+                        positions[i][0] + factor * (avg[0] * inv - positions[i][0]),
+                        positions[i][1] + factor * (avg[1] * inv - positions[i][1]),
+                        positions[i][2] + factor * (avg[2] * inv - positions[i][2]),
+                    ];
+                }
+                positions.copy_from_slice(&scratch);
+            }
+        }
+        // Revert smoothing if any triangle became degenerate.
+        let has_degen = tris.iter().any(|&[a, b, c]| {
+            let ab = [
+                positions[b][0] - positions[a][0],
+                positions[b][1] - positions[a][1],
+                positions[b][2] - positions[a][2],
+            ];
+            let ac = [
+                positions[c][0] - positions[a][0],
+                positions[c][1] - positions[a][1],
+                positions[c][2] - positions[a][2],
+            ];
+            let cx = ab[1] * ac[2] - ab[2] * ac[1];
+            let cy = ab[2] * ac[0] - ab[0] * ac[2];
+            let cz = ab[0] * ac[1] - ab[1] * ac[0];
+            cx * cx + cy * cy + cz * cz <= 1e-18
+        });
+        if has_degen {
+            positions = backup;
+        }
+    }
+
+    if opts.ground_z {
+        let min_z = positions.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+        if min_z.is_finite() {
+            for p in &mut positions {
+                p[2] -= min_z;
+            }
+        }
+    }
+
+    // Ensure positive signed volume (outward orientation).
+    let signed_vol6: f64 = tris
+        .iter()
+        .map(|&[a, b, c]| {
+            let pa = positions[a];
+            let pb = positions[b];
+            let pc = positions[c];
+            pa[0] * (pb[1] * pc[2] - pb[2] * pc[1])
+                + pa[1] * (pb[2] * pc[0] - pb[0] * pc[2])
+                + pa[2] * (pb[0] * pc[1] - pb[1] * pc[0])
+        })
+        .sum();
+    if signed_vol6 < 0.0 {
+        for tri in &mut tris {
+            tri.swap(1, 2);
+        }
+    }
+
+    let mut pmin = [f64::INFINITY; 3];
+    let mut pmax = [f64::NEG_INFINITY; 3];
+    for p in &positions {
+        for k in 0..3 {
+            pmin[k] = pmin[k].min(p[k]);
+            pmax[k] = pmax[k].max(p[k]);
+        }
+    }
+    let span = [
+        (pmax[0] - pmin[0]).max(1e-6),
+        (pmax[1] - pmin[1]).max(1e-6),
+        (pmax[2] - pmin[2]).max(1e-6),
+    ];
+
+    let mut mesh = PolyMesh::default();
+    let mut next_id = 1u64;
+    let mut vids = Vec::with_capacity(positions.len());
+    for pos in &positions {
+        let vid = VertexId(next_id);
+        next_id += 1;
+        mesh.vertices
+            .insert(vid, [pos[0] as f32, pos[1] as f32, pos[2] as f32]);
+        vids.push(vid);
+    }
+    let labeled_nodes: Vec<(&str, [f64; 3], bool)> = nodes
+        .iter()
+        .filter_map(|n| {
+            n.label
+                .as_deref()
+                .map(|lbl| (lbl, sdf_node_center(n), n.mirror_x))
+        })
+        .collect();
+    let mut node_labels: BTreeMap<String, Vec<FaceId>> = BTreeMap::new();
+    let mut edge_set: BTreeSet<(VertexId, VertexId)> = BTreeSet::new();
+    for &[a, b, c] in &tris {
+        let pa = positions[a];
+        let pb = positions[b];
+        let pc = positions[c];
+        let ab = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
+        let ac = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
+        let ax = (ab[1] * ac[2] - ab[2] * ac[1]).abs();
+        let ay = (ab[2] * ac[0] - ab[0] * ac[2]).abs();
+        let az = (ab[0] * ac[1] - ab[1] * ac[0]).abs();
+        let project_uv = |p: [f64; 3]| -> [f32; 2] {
+            let (u, v) = if az >= ax && az >= ay {
+                ((p[0] - pmin[0]) / span[0], (p[1] - pmin[1]) / span[1])
+            } else if ay >= ax {
+                ((p[0] - pmin[0]) / span[0], (p[2] - pmin[2]) / span[2])
+            } else {
+                ((p[1] - pmin[1]) / span[1], (p[2] - pmin[2]) / span[2])
+            };
+            [u as f32, v as f32]
+        };
+        let va = vids[a];
+        let vb = vids[b];
+        let vc = vids[c];
+        for (u, v) in [(va, vb), (vb, vc), (vc, va)] {
+            edge_set.insert(if u < v { (u, v) } else { (v, u) });
+        }
+        let fid = FaceId(next_id);
+        next_id += 1;
+        mesh.faces.insert(
+            fid,
+            PolyFace {
+                quad_diagonal: None,
+                shading: FaceShading::Flat,
+                vertices: vec![va, vb, vc],
+                corner_uvs: vec![project_uv(pa), project_uv(pb), project_uv(pc)],
+                material: 0,
+                hole_starts: Vec::new(),
+                hole_names: Vec::new(),
+            },
+        );
+        if !labeled_nodes.is_empty() {
+            let centroid = [
+                (pa[0] + pb[0] + pc[0]) / 3.0,
+                (pa[1] + pb[1] + pc[1]) / 3.0,
+                (pa[2] + pb[2] + pc[2]) / 3.0,
+            ];
+            let mut best_lbl = labeled_nodes[0].0;
+            let mut best_d2 = f64::INFINITY;
+            for &(lbl, ctr, mir) in &labeled_nodes {
+                let d2 = (centroid[0] - ctr[0]).powi(2)
+                    + (centroid[1] - ctr[1]).powi(2)
+                    + (centroid[2] - ctr[2]).powi(2);
+                if d2 < best_d2 {
+                    best_d2 = d2;
+                    best_lbl = lbl;
+                }
+                if mir {
+                    let md2 = (centroid[0] + ctr[0]).powi(2)
+                        + (centroid[1] - ctr[1]).powi(2)
+                        + (centroid[2] - ctr[2]).powi(2);
+                    if md2 < best_d2 {
+                        best_d2 = md2;
+                        best_lbl = lbl;
+                    }
+                }
+            }
+            node_labels
+                .entry(best_lbl.to_owned())
+                .or_default()
+                .push(fid);
+        }
+    }
+    for (u, v) in edge_set {
+        let eid = EdgeId(next_id);
+        next_id += 1;
+        mesh.edges.insert(
+            eid,
+            PolyEdge {
+                vertices: [u, v],
+                seam: false,
+                crease: 0.0,
+            },
+        );
+    }
+    mesh.next_id = next_id;
+
+    mesh_model::validate(&mesh)
+        .map_err(|e| format!("sdf_sculpt(use_gpu=true) extracted mesh failed validation: {e}"))?;
+
+    Ok(mesh_model::game::sdf_blend::SdfBlendResult {
+        vertex_count: mesh.vertices.len(),
+        triangle_count: mesh.faces.len(),
+        mesh,
+        resolution: opts.resolution,
+        grid_dims: [nx, ny, nz],
+        primitive_count: nodes.len(),
+        node_labels,
+    })
 }
 
 fn call_add_socket(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
@@ -4451,5 +4996,62 @@ pub(super) fn call_rig_tool(
             .into()),
         },
         other => Err(format!("unknown rig modeling tool {other:?}").into()),
+    }
+}
+
+#[cfg(test)]
+mod gpu_sdf_mcp_tests {
+    use super::*;
+
+    #[test]
+    fn character_sculpt_sdf_gpu_reports_wgpu_compute_and_produces_valid_mesh() {
+        let mut session = Session::new(true).expect("reference session");
+        let mut args = Map::new();
+        args.insert("action".into(), json!("sdf_sculpt"));
+        args.insert("resolution".into(), json!(32));
+        args.insert("use_gpu".into(), json!(true));
+        args.insert(
+            "nodes".into(),
+            json!([
+                {
+                    "kind": "sphere",
+                    "center": [0.0, 0.0, 0.5],
+                    "radius": 0.45,
+                    "op": "smooth_union",
+                    "blend_radius": 0.08,
+                    "label": "torso"
+                },
+                {
+                    "kind": "capsule",
+                    "start": [0.0, 0.0, 0.85],
+                    "end": [0.0, 0.0, 1.25],
+                    "radius_start": 0.22,
+                    "radius_end": 0.26,
+                    "op": "smooth_union",
+                    "blend_radius": 0.08,
+                    "label": "head"
+                }
+            ]),
+        );
+
+        let has_adapter = mesh_gpu::GpuContext::new().is_ok();
+        let start = std::time::Instant::now();
+        let result = call_sdf_sculpt(&mut session, &args);
+        let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+
+        if has_adapter {
+            let ToolSuccess::Json(val) = result.expect("GPU sdf_sculpt should succeed") else {
+                panic!("expected JSON ToolSuccess");
+            };
+            assert_eq!(val["executor"], json!("wgpu_compute"));
+            assert!(val["vertex_count"].as_u64().unwrap_or(0) > 100);
+            assert!(val["triangle_count"].as_u64().unwrap_or(0) > 200);
+            println!(
+                "MCP character_sculpt(sdf_sculpt, use_gpu=true, res=32): executor={}, verts={}, tris={}, elapsed={elapsed_ms:.2}ms",
+                val["executor"], val["vertex_count"], val["triangle_count"]
+            );
+        } else {
+            assert!(result.is_err());
+        }
     }
 }

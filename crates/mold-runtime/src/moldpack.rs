@@ -28,11 +28,13 @@ pub const MOLDPAK_FLAG_INDEXED: u32 = 1;
 pub const MOLDPAK_FLAG_EXTENDED_SKIN: u32 = 1 << 1;
 pub const MOLDPAK_FLAG_EXTENDED_MATERIALS: u32 = 1 << 2;
 pub const MOLDPAK_FLAG_WORLD_PHYSICS_NAV: u32 = 1 << 3;
+pub const MOLDPAK_FLAG_COMPRESSED_TEXTURES: u32 = 1 << 4;
 
 const MOLDPAK_KNOWN_FLAGS: u32 = MOLDPAK_FLAG_INDEXED
     | MOLDPAK_FLAG_EXTENDED_SKIN
     | MOLDPAK_FLAG_EXTENDED_MATERIALS
-    | MOLDPAK_FLAG_WORLD_PHYSICS_NAV;
+    | MOLDPAK_FLAG_WORLD_PHYSICS_NAV
+    | MOLDPAK_FLAG_COMPRESSED_TEXTURES;
 
 const FNV1A64_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV1A64_PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -111,6 +113,11 @@ impl MoldPackIndex {
     /// Returns `true` when the pack header advertises [`MOLDPAK_FLAG_WORLD_PHYSICS_NAV`].
     pub fn world_physics_nav(&self) -> bool {
         (self.header.flags & MOLDPAK_FLAG_WORLD_PHYSICS_NAV) != 0
+    }
+
+    /// Returns `true` when the pack header advertises [`MOLDPAK_FLAG_COMPRESSED_TEXTURES`].
+    pub fn compressed_textures(&self) -> bool {
+        (self.header.flags & MOLDPAK_FLAG_COMPRESSED_TEXTURES) != 0
     }
 
     /// Look up an asset directory entry by exact name.
@@ -512,6 +519,90 @@ pub struct WorldPhysicsNav {
 impl WorldPhysicsNav {
     pub fn is_empty(&self) -> bool {
         self.trimesh_bvhs.is_empty() && self.navmeshes.is_empty()
+    }
+}
+
+/// Texture storage format tag for [`PackCompressedTexture`] records stored under
+/// [`MOLDPAK_FLAG_COMPRESSED_TEXTURES`].
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum PackTextureFormat {
+    Png = 0,
+    Ktx2Bc1 = 1,
+    Ktx2Bc4 = 2,
+    Ktx2Bc5 = 3,
+}
+
+impl PackTextureFormat {
+    /// Decode a serialized format byte.
+    pub fn from_u8(raw: u8) -> RuntimeResult<Self> {
+        match raw {
+            0 => Ok(Self::Png),
+            1 => Ok(Self::Ktx2Bc1),
+            2 => Ok(Self::Ktx2Bc4),
+            3 => Ok(Self::Ktx2Bc5),
+            other => Err(invalid(format!(
+                "unknown MOLDPAK1 PackTextureFormat tag {other}"
+            ))),
+        }
+    }
+
+    /// Bytes per 4x4 block for GPU block-compressed formats, or `None` for PNG.
+    pub fn bytes_per_block(self) -> Option<usize> {
+        match self {
+            Self::Png => None,
+            Self::Ktx2Bc1 | Self::Ktx2Bc4 => Some(8),
+            Self::Ktx2Bc5 => Some(16),
+        }
+    }
+}
+
+/// GPU block-compressed KTX2 texture payload stored in the optional
+/// [`MOLDPAK_FLAG_COMPRESSED_TEXTURES`] trailing section without altering legacy `flags = 0..15`
+/// pack layouts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackCompressedTexture {
+    pub asset_name: String,
+    pub uri: String,
+    pub format: PackTextureFormat,
+    pub width: u32,
+    pub height: u32,
+    pub mip_levels: u32,
+    pub ktx2_bytes: Vec<u8>,
+}
+
+impl PackCompressedTexture {
+    /// Uncompressed RGBA8 GPU VRAM footprint in bytes across all stored mipmap levels.
+    pub fn uncompressed_rgba8_vram_bytes(&self) -> u64 {
+        let mut total = 0u64;
+        let mut w = u64::from(self.width.max(1));
+        let mut h = u64::from(self.height.max(1));
+        let levels = self.mip_levels.max(1);
+        for _ in 0..levels {
+            total = total.saturating_add(w.saturating_mul(h).saturating_mul(4));
+            w = (w / 2).max(1);
+            h = (h / 2).max(1);
+        }
+        total
+    }
+
+    /// Block-compressed GPU VRAM footprint in bytes across all stored mipmap levels.
+    pub fn compressed_vram_bytes(&self) -> u64 {
+        let Some(bpb) = self.format.bytes_per_block() else {
+            return self.uncompressed_rgba8_vram_bytes();
+        };
+        let mut total = 0u64;
+        let mut w = u64::from(self.width.max(1));
+        let mut h = u64::from(self.height.max(1));
+        let levels = self.mip_levels.max(1);
+        for _ in 0..levels {
+            let bw = w.div_ceil(4);
+            let bh = h.div_ceil(4);
+            total = total.saturating_add(bw.saturating_mul(bh).saturating_mul(bpb as u64));
+            w = (w / 2).max(1);
+            h = (h / 2).max(1);
+        }
+        total
     }
 }
 
@@ -2176,25 +2267,94 @@ impl MoldPack {
         )
     }
 
+    /// Encode this pack along with optional [`WorldPhysicsNav`] (`TrimeshBvh` & `NavMesh`) and
+    /// GPU block-compressed [`PackCompressedTexture`] (KTX2 BC1/BC4/BC5) trailing sections.
+    /// When both extensions are empty, emits the exact legacy `flags = 0..7` binary layout.
+    pub fn to_bytes_with_extensions(
+        &self,
+        world: &WorldPhysicsNav,
+        compressed_textures: &[PackCompressedTexture],
+    ) -> std::result::Result<Vec<u8>, RuntimeError> {
+        if world.is_empty() && compressed_textures.is_empty() {
+            return self.to_bytes();
+        }
+        let mut buf = self.to_bytes()?;
+        let mut added_flags = 0u32;
+        if !world.is_empty() {
+            let section_offset = buf.len() as u64;
+            write_world_physics_nav(&mut buf, world)?;
+            write_u64(&mut buf, section_offset);
+            added_flags |= MOLDPAK_FLAG_WORLD_PHYSICS_NAV;
+        }
+        if !compressed_textures.is_empty() {
+            let section_offset = buf.len() as u64;
+            write_compressed_textures(&mut buf, compressed_textures)?;
+            write_u64(&mut buf, section_offset);
+            added_flags |= MOLDPAK_FLAG_COMPRESSED_TEXTURES;
+        }
+        let cur_flags = u32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]);
+        let new_flags = cur_flags | added_flags;
+        buf[12..16].copy_from_slice(&new_flags.to_le_bytes());
+        let content_hash = fnv1a64(&buf[MOLDPAK_HEADER_BYTES..]);
+        buf[24..32].copy_from_slice(&content_hash.to_le_bytes());
+        Ok(buf)
+    }
+
     /// Encode this pack along with optional [`WorldPhysicsNav`] (`TrimeshBvh` & `NavMesh`) records.
     /// When `world.is_empty()`, emits the exact legacy `flags = 0..7` binary layout identically.
     pub fn to_bytes_with_world_data(
         &self,
         world: &WorldPhysicsNav,
     ) -> std::result::Result<Vec<u8>, RuntimeError> {
-        if world.is_empty() {
-            return self.to_bytes();
+        self.to_bytes_with_extensions(world, &[])
+    }
+
+    /// Encode this pack along with optional GPU block-compressed [`PackCompressedTexture`]
+    /// (KTX2 BC1/BC4/BC5) records under [`MOLDPAK_FLAG_COMPRESSED_TEXTURES`].
+    /// When `compressed_textures.is_empty()`, emits the exact legacy binary layout identically.
+    pub fn to_bytes_with_compressed_textures(
+        &self,
+        compressed_textures: &[PackCompressedTexture],
+    ) -> std::result::Result<Vec<u8>, RuntimeError> {
+        self.to_bytes_with_extensions(&WorldPhysicsNav::default(), compressed_textures)
+    }
+
+    /// Lazily stream ONLY the trailing [`PackCompressedTexture`] section from a byte-range
+    /// [`PackSource`] using its 8-byte footer offset (reading zero asset/PNG/world bytes).
+    pub fn load_compressed_textures_from_source<S: PackSource + ?Sized>(
+        source: &mut S,
+    ) -> std::result::Result<Vec<PackCompressedTexture>, RuntimeError> {
+        let total_len = source.total_len();
+        if total_len < MOLDPAK_HEADER_BYTES as u64 {
+            return Err(invalid("MOLDPAK1 source too short for header"));
         }
-        let mut buf = self.to_bytes()?;
-        let section_offset = buf.len() as u64;
-        write_world_physics_nav(&mut buf, world)?;
-        write_u64(&mut buf, section_offset);
-        let cur_flags = u32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]);
-        let new_flags = cur_flags | MOLDPAK_FLAG_WORLD_PHYSICS_NAV;
-        buf[12..16].copy_from_slice(&new_flags.to_le_bytes());
-        let content_hash = fnv1a64(&buf[MOLDPAK_HEADER_BYTES..]);
-        buf[24..32].copy_from_slice(&content_hash.to_le_bytes());
-        Ok(buf)
+        let header_bytes = source.read_range(0, MOLDPAK_HEADER_BYTES)?;
+        let header = Self::inspect_header(&header_bytes)?;
+        if header.flags & !MOLDPAK_KNOWN_FLAGS != 0 {
+            return Err(invalid(format!(
+                "unsupported MOLDPAK1 header flags: {:#x}",
+                header.flags
+            )));
+        }
+        if (header.flags & MOLDPAK_FLAG_COMPRESSED_TEXTURES) == 0 {
+            return Ok(Vec::new());
+        }
+        if total_len < MOLDPAK_HEADER_BYTES as u64 + 8 {
+            return Err(invalid("MOLDPAK1 compressed textures footer truncated"));
+        }
+        let footer = source.read_range(total_len - 8, 8)?;
+        let section_offset = u64::from_le_bytes([
+            footer[0], footer[1], footer[2], footer[3], footer[4], footer[5], footer[6], footer[7],
+        ]);
+        if section_offset < MOLDPAK_HEADER_BYTES as u64 || section_offset > total_len - 8 {
+            return Err(invalid(format!(
+                "MOLDPAK1 compressed textures section offset {section_offset} out of range"
+            )));
+        }
+        let section_len = usize::try_from((total_len - 8) - section_offset)
+            .map_err(|_| invalid("MOLDPAK1 compressed textures section length exceeds usize"))?;
+        let section_bytes = source.read_range(section_offset, section_len)?;
+        read_compressed_textures(&section_bytes)
     }
 
     /// Lazily stream ONLY the trailing [`WorldPhysicsNav`] section from a byte-range
@@ -2217,28 +2377,53 @@ impl MoldPack {
         if (header.flags & MOLDPAK_FLAG_WORLD_PHYSICS_NAV) == 0 {
             return Ok(WorldPhysicsNav::default());
         }
-        if total_len < MOLDPAK_HEADER_BYTES as u64 + 8 {
+        let mut world_end = total_len;
+        if (header.flags & MOLDPAK_FLAG_COMPRESSED_TEXTURES) != 0 {
+            if world_end < MOLDPAK_HEADER_BYTES as u64 + 8 {
+                return Err(invalid("MOLDPAK1 compressed textures footer truncated"));
+            }
+            let ktx_footer = source.read_range(world_end - 8, 8)?;
+            let ktx_offset = u64::from_le_bytes([
+                ktx_footer[0],
+                ktx_footer[1],
+                ktx_footer[2],
+                ktx_footer[3],
+                ktx_footer[4],
+                ktx_footer[5],
+                ktx_footer[6],
+                ktx_footer[7],
+            ]);
+            if ktx_offset < MOLDPAK_HEADER_BYTES as u64 || ktx_offset > world_end - 8 {
+                return Err(invalid(format!(
+                    "MOLDPAK1 compressed textures section offset {ktx_offset} out of range"
+                )));
+            }
+            world_end = ktx_offset;
+        }
+        if world_end < MOLDPAK_HEADER_BYTES as u64 + 8 {
             return Err(invalid("MOLDPAK1 world physics/nav footer truncated"));
         }
-        let footer = source.read_range(total_len - 8, 8)?;
+        let footer = source.read_range(world_end - 8, 8)?;
         let section_offset = u64::from_le_bytes([
             footer[0], footer[1], footer[2], footer[3], footer[4], footer[5], footer[6], footer[7],
         ]);
-        if section_offset < MOLDPAK_HEADER_BYTES as u64 || section_offset > total_len - 8 {
+        if section_offset < MOLDPAK_HEADER_BYTES as u64 || section_offset > world_end - 8 {
             return Err(invalid(format!(
                 "MOLDPAK1 world physics/nav section offset {section_offset} out of range"
             )));
         }
-        let section_len = usize::try_from((total_len - 8) - section_offset)
+        let section_len = usize::try_from((world_end - 8) - section_offset)
             .map_err(|_| invalid("MOLDPAK1 world physics/nav section length exceeds usize"))?;
         let section_bytes = source.read_range(section_offset, section_len)?;
         read_world_physics_nav(&section_bytes)
     }
 
-    /// Verify checksum and decode both the [`MoldPack`] and its optional [`WorldPhysicsNav`].
-    pub fn from_bytes_with_world_data(
+    /// Verify checksum and decode the [`MoldPack`] together with its optional [`WorldPhysicsNav`]
+    /// and GPU block-compressed [`PackCompressedTexture`] trailing sections.
+    pub fn from_bytes_with_extensions(
         bytes: &[u8],
-    ) -> std::result::Result<(Self, WorldPhysicsNav), RuntimeError> {
+    ) -> std::result::Result<(Self, WorldPhysicsNav, Vec<PackCompressedTexture>), RuntimeError>
+    {
         let header = Self::verify_checksum(bytes)?;
         if header.flags & !MOLDPAK_KNOWN_FLAGS != 0 {
             return Err(invalid(format!(
@@ -2249,6 +2434,7 @@ impl MoldPack {
         let extended_skin = (header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
         let extended_materials = (header.flags & MOLDPAK_FLAG_EXTENDED_MATERIALS) != 0;
         let has_world_data = (header.flags & MOLDPAK_FLAG_WORLD_PHYSICS_NAV) != 0;
+        let has_compressed_textures = (header.flags & MOLDPAK_FLAG_COMPRESSED_TEXTURES) != 0;
 
         let mut reader = Reader::new(bytes, MOLDPAK_HEADER_BYTES);
         let index = if header.flags & MOLDPAK_FLAG_INDEXED != 0 {
@@ -2315,12 +2501,12 @@ impl MoldPack {
             scenes.push(scene);
         }
 
-        let world = if has_world_data {
-            if reader.pos + 8 > bytes.len() {
-                return Err(invalid("MOLDPAK1 world physics/nav footer truncated"));
+        let mut tail_end = bytes.len();
+        let compressed_textures = if has_compressed_textures {
+            if tail_end < reader.pos + 8 {
+                return Err(invalid("MOLDPAK1 compressed textures footer truncated"));
             }
-            let section_start = reader.pos;
-            let footer_start = bytes.len() - 8;
+            let footer_start = tail_end - 8;
             let recorded_offset = u64::from_le_bytes([
                 bytes[footer_start],
                 bytes[footer_start + 1],
@@ -2331,23 +2517,74 @@ impl MoldPack {
                 bytes[footer_start + 6],
                 bytes[footer_start + 7],
             ]);
-            if recorded_offset != section_start as u64 {
+            let section_start = usize::try_from(recorded_offset)
+                .map_err(|_| invalid("MOLDPAK1 compressed textures offset exceeds usize"))?;
+            if section_start < reader.pos || section_start > footer_start {
                 return Err(invalid(format!(
-                    "MOLDPAK1 world physics/nav offset mismatch: footer={recorded_offset}, actual={section_start}"
+                    "MOLDPAK1 compressed textures offset {recorded_offset} out of range ({}..={footer_start})",
+                    reader.pos
                 )));
             }
-            read_world_physics_nav(&bytes[section_start..footer_start])?
+            let decoded = read_compressed_textures(&bytes[section_start..footer_start])?;
+            tail_end = section_start;
+            decoded
         } else {
-            if reader.pos != bytes.len() {
+            Vec::new()
+        };
+
+        let world = if has_world_data {
+            if tail_end < reader.pos + 8 {
+                return Err(invalid("MOLDPAK1 world physics/nav footer truncated"));
+            }
+            let footer_start = tail_end - 8;
+            let recorded_offset = u64::from_le_bytes([
+                bytes[footer_start],
+                bytes[footer_start + 1],
+                bytes[footer_start + 2],
+                bytes[footer_start + 3],
+                bytes[footer_start + 4],
+                bytes[footer_start + 5],
+                bytes[footer_start + 6],
+                bytes[footer_start + 7],
+            ]);
+            let section_start = usize::try_from(recorded_offset)
+                .map_err(|_| invalid("MOLDPAK1 world physics/nav offset exceeds usize"))?;
+            if section_start != reader.pos || section_start > footer_start {
                 return Err(invalid(format!(
-                    "trailing {} bytes after MOLDPAK1 payload",
-                    bytes.len() - reader.pos
+                    "MOLDPAK1 world physics/nav offset mismatch: footer={recorded_offset}, actual={}",
+                    reader.pos
                 )));
             }
+            let decoded = read_world_physics_nav(&bytes[section_start..footer_start])?;
+            tail_end = section_start;
+            decoded
+        } else {
             WorldPhysicsNav::default()
         };
 
-        Ok((Self { assets, scenes }, world))
+        if reader.pos != tail_end {
+            return Err(invalid(format!(
+                "trailing {} bytes after MOLDPAK1 payload",
+                tail_end.saturating_sub(reader.pos)
+            )));
+        }
+
+        Ok((Self { assets, scenes }, world, compressed_textures))
+    }
+
+    /// Verify checksum and decode both the [`MoldPack`] and its optional [`WorldPhysicsNav`].
+    pub fn from_bytes_with_world_data(
+        bytes: &[u8],
+    ) -> std::result::Result<(Self, WorldPhysicsNav), RuntimeError> {
+        Self::from_bytes_with_extensions(bytes).map(|(pack, world, _)| (pack, world))
+    }
+
+    /// Verify checksum and decode both the [`MoldPack`] and its optional GPU block-compressed
+    /// [`PackCompressedTexture`] records.
+    pub fn from_bytes_with_compressed_textures(
+        bytes: &[u8],
+    ) -> std::result::Result<(Self, Vec<PackCompressedTexture>), RuntimeError> {
+        Self::from_bytes_with_extensions(bytes).map(|(pack, _, compressed)| (pack, compressed))
     }
 
     /// Encode this pack in legacy unindexed v1 (`flags == 0`, or optional extended skin/material
@@ -3029,6 +3266,75 @@ fn read_world_physics_nav(bytes: &[u8]) -> std::result::Result<WorldPhysicsNav, 
         trimesh_bvhs,
         navmeshes,
     })
+}
+
+fn write_compressed_textures(
+    out: &mut Vec<u8>,
+    textures: &[PackCompressedTexture],
+) -> std::result::Result<(), RuntimeError> {
+    write_len(out, textures.len(), MAX_TEXTURES, "compressed textures")?;
+    for tex in textures {
+        write_str(out, &tex.asset_name, "compressed texture asset_name")?;
+        write_str(out, &tex.uri, "compressed texture uri")?;
+        out.push(tex.format as u8);
+        write_u32(out, tex.width);
+        write_u32(out, tex.height);
+        write_u32(out, tex.mip_levels);
+        if tex.ktx2_bytes.len() > MAX_TEXTURE_BYTES {
+            return Err(invalid(format!(
+                "compressed texture '{}' exceeds {} byte limit",
+                tex.uri, MAX_TEXTURE_BYTES
+            )));
+        }
+        write_u64(out, tex.ktx2_bytes.len() as u64);
+        out.extend_from_slice(&tex.ktx2_bytes);
+    }
+    Ok(())
+}
+
+fn read_compressed_textures(
+    bytes: &[u8],
+) -> std::result::Result<Vec<PackCompressedTexture>, RuntimeError> {
+    const MIN_COMPRESSED_TEX_BYTES: usize = 29;
+    let mut reader = Reader::new(bytes, 0);
+    let count = reader.read_count(
+        MAX_TEXTURES,
+        MIN_COMPRESSED_TEX_BYTES,
+        "compressed textures",
+    )?;
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        let asset_name = reader.read_str("compressed texture asset_name")?;
+        let uri = reader.read_str("compressed texture uri")?;
+        let format = PackTextureFormat::from_u8(reader.read_u8()?)?;
+        let width = reader.read_u32()?;
+        let height = reader.read_u32()?;
+        let mip_levels = reader.read_u32()?;
+        let len_u64 = reader.read_u64()?;
+        let len = usize::try_from(len_u64)
+            .map_err(|_| invalid("MOLDPAK1 compressed texture byte length exceeds usize"))?;
+        if len > MAX_TEXTURE_BYTES {
+            return Err(invalid(format!(
+                "MOLDPAK1 compressed texture '{uri}' length {len} exceeds {MAX_TEXTURE_BYTES}"
+            )));
+        }
+        let ktx2_bytes = reader.read_bytes(len)?.to_vec();
+        out.push(PackCompressedTexture {
+            asset_name,
+            uri,
+            format,
+            width,
+            height,
+            mip_levels,
+            ktx2_bytes,
+        });
+    }
+    if reader.pos != bytes.len() {
+        return Err(invalid(
+            "MOLDPAK1 compressed textures section has trailing bytes",
+        ));
+    }
+    Ok(out)
 }
 
 /// Read, verify the FNV-1a64 payload checksum, and decode a `.moldpack` file from disk.

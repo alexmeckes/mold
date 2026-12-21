@@ -10,10 +10,12 @@ use crate::{FaceId, ModelError, PolyMesh, VertexId, invalid};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use mold_runtime::{
-    MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
-    MOLDPAK_VERSION, MoldPack, MoldPackHeader, MoldPackIndex, PackAsset, PackBone, PackCollider,
-    PackEntryRef, PackMesh, PackMorphTarget, PackRagdollCapsule, PackScene, PackSceneInstance,
-    PackSkin, PackSocket, PackSubMesh, PackTexture,
+    MOLDPAK_FLAG_COMPRESSED_TEXTURES, MOLDPAK_FLAG_EXTENDED_MATERIALS, MOLDPAK_FLAG_EXTENDED_SKIN,
+    MOLDPAK_FLAG_INDEXED, MOLDPAK_FLAG_WORLD_PHYSICS_NAV, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
+    MOLDPAK_VERSION, MemoryPackSource, MoldPack, MoldPackHeader, MoldPackIndex, PackAsset,
+    PackBone, PackCollider, PackCompressedTexture, PackEntryRef, PackMesh, PackMorphTarget,
+    PackRagdollCapsule, PackScene, PackSceneInstance, PackSkin, PackSocket, PackSource,
+    PackSubMesh, PackTexture, PackTextureFormat, WorldPhysicsNav,
 };
 
 fn validate_asset_name(name: &str) -> Result<(), ModelError> {
@@ -458,6 +460,339 @@ pub fn pack_asset_from_mesh(
         colliders: pack_colliders,
         skin: pack_skin,
     })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TextureChannelRole {
+    AlbedoSrgb,
+    LinearColor,
+    NormalTangent,
+    SingleChannelGray,
+}
+
+fn classify_texture_role(
+    asset: &PackAsset,
+    uri: &str,
+    is_grayscale_png: bool,
+) -> TextureChannelRole {
+    let mut is_normal = false;
+    let mut is_occlusion = false;
+    let mut is_albedo_or_emissive = false;
+    let mut is_metallic_roughness = false;
+    for mat in &asset.materials {
+        if mat.normal_texture.as_ref().is_some_and(|t| t.uri == uri) {
+            is_normal = true;
+        }
+        if mat.occlusion_texture.as_ref().is_some_and(|t| t.uri == uri) {
+            is_occlusion = true;
+        }
+        if mat
+            .base_color_texture
+            .as_ref()
+            .is_some_and(|t| t.uri == uri)
+            || mat.emissive_texture.as_ref().is_some_and(|t| t.uri == uri)
+        {
+            is_albedo_or_emissive = true;
+        }
+        if mat
+            .metallic_roughness_texture
+            .as_ref()
+            .is_some_and(|t| t.uri == uri)
+        {
+            is_metallic_roughness = true;
+        }
+    }
+
+    if is_normal {
+        return TextureChannelRole::NormalTangent;
+    }
+    if is_albedo_or_emissive {
+        return TextureChannelRole::AlbedoSrgb;
+    }
+    if is_occlusion && !is_metallic_roughness {
+        return TextureChannelRole::SingleChannelGray;
+    }
+    if is_metallic_roughness {
+        return TextureChannelRole::LinearColor;
+    }
+
+    let lower = uri.to_ascii_lowercase();
+    if lower.contains("normal") || lower.contains("_nrm") {
+        TextureChannelRole::NormalTangent
+    } else if is_grayscale_png
+        || lower.contains("ao")
+        || lower.contains("occlusion")
+        || lower.contains("roughness")
+        || lower.contains("curvature")
+        || lower.contains("height")
+    {
+        TextureChannelRole::SingleChannelGray
+    } else if lower.contains("_mr") || lower.contains("metallic") {
+        TextureChannelRole::LinearColor
+    } else {
+        TextureChannelRole::AlbedoSrgb
+    }
+}
+
+fn decode_png_8bit(png_bytes: &[u8]) -> Result<(u32, u32, png::ColorType, Vec<u8>), ModelError> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder
+        .read_info()
+        .map_err(|e| invalid(format!("failed to decode embedded PNG header: {e}")))?;
+    let buf_size = reader
+        .output_buffer_size()
+        .ok_or_else(|| invalid("embedded PNG dimensions overflow output buffer size"))?;
+    let mut buf = vec![0u8; buf_size];
+    let info = reader
+        .next_frame(&mut buf)
+        .map_err(|e| invalid(format!("failed to decode embedded PNG pixels: {e}")))?;
+    buf.truncate(info.buffer_size());
+    Ok((info.width, info.height, info.color_type, buf))
+}
+
+fn pixels_to_rgb(
+    color_type: png::ColorType,
+    data: &[u8],
+    pixel_count: usize,
+) -> Result<Vec<u8>, ModelError> {
+    let mut rgb = Vec::with_capacity(pixel_count * 3);
+    match color_type {
+        png::ColorType::Rgb => rgb.extend_from_slice(&data[..pixel_count * 3]),
+        png::ColorType::Rgba => {
+            for px in data[..pixel_count * 4].as_chunks::<4>().0 {
+                rgb.extend_from_slice(&px[..3]);
+            }
+        }
+        png::ColorType::Grayscale => {
+            for &g in &data[..pixel_count] {
+                rgb.extend_from_slice(&[g, g, g]);
+            }
+        }
+        png::ColorType::GrayscaleAlpha => {
+            for px in data[..pixel_count * 2].as_chunks::<2>().0 {
+                let g = px[0];
+                rgb.extend_from_slice(&[g, g, g]);
+            }
+        }
+        other => {
+            return Err(invalid(format!(
+                "unsupported decoded PNG color type {other:?}"
+            )));
+        }
+    }
+    Ok(rgb)
+}
+
+fn pixels_to_rg(
+    color_type: png::ColorType,
+    data: &[u8],
+    pixel_count: usize,
+) -> Result<Vec<u8>, ModelError> {
+    let mut rg = Vec::with_capacity(pixel_count * 2);
+    match color_type {
+        png::ColorType::Rgb => {
+            for px in data[..pixel_count * 3].as_chunks::<3>().0 {
+                rg.extend_from_slice(&[px[0], px[1]]);
+            }
+        }
+        png::ColorType::Rgba => {
+            for px in data[..pixel_count * 4].as_chunks::<4>().0 {
+                rg.extend_from_slice(&[px[0], px[1]]);
+            }
+        }
+        png::ColorType::Grayscale => {
+            for &g in &data[..pixel_count] {
+                rg.extend_from_slice(&[g, g]);
+            }
+        }
+        png::ColorType::GrayscaleAlpha => {
+            for px in data[..pixel_count * 2].as_chunks::<2>().0 {
+                rg.extend_from_slice(&[px[0], px[1]]);
+            }
+        }
+        other => {
+            return Err(invalid(format!(
+                "unsupported decoded PNG color type {other:?}"
+            )));
+        }
+    }
+    Ok(rg)
+}
+
+fn pixels_to_gray(
+    color_type: png::ColorType,
+    data: &[u8],
+    pixel_count: usize,
+) -> Result<Vec<u8>, ModelError> {
+    let mut gray = Vec::with_capacity(pixel_count);
+    match color_type {
+        png::ColorType::Grayscale => gray.extend_from_slice(&data[..pixel_count]),
+        png::ColorType::GrayscaleAlpha => {
+            for px in data[..pixel_count * 2].as_chunks::<2>().0 {
+                gray.push(px[0]);
+            }
+        }
+        png::ColorType::Rgb => {
+            for px in data[..pixel_count * 3].as_chunks::<3>().0 {
+                gray.push(px[0]);
+            }
+        }
+        png::ColorType::Rgba => {
+            for px in data[..pixel_count * 4].as_chunks::<4>().0 {
+                gray.push(px[0]);
+            }
+        }
+        other => {
+            return Err(invalid(format!(
+                "unsupported decoded PNG color type {other:?}"
+            )));
+        }
+    }
+    Ok(gray)
+}
+
+/// Block-compress all embedded PNG textures across `pack.assets` into GPU-ready KTX2 containers
+/// with full mipmap chains:
+/// - Albedo / emissive maps → `Ktx2Bc1` (sRGB `VK_FORMAT_BC1_RGB_SRGB_BLOCK`)
+/// - Linear metallic-roughness maps → `Ktx2Bc1` (linear `VK_FORMAT_BC1_RGB_UNORM_BLOCK`)
+/// - Tangent-space normal maps → `Ktx2Bc5` (`VK_FORMAT_BC5_UNORM_BLOCK`)
+/// - Ambient occlusion / roughness / single-channel maps → `Ktx2Bc4` (`VK_FORMAT_BC4_UNORM_BLOCK`)
+pub fn compress_pack_textures_ktx2(
+    pack: &MoldPack,
+) -> Result<Vec<PackCompressedTexture>, ModelError> {
+    use crate::game::texture_compress::{
+        inspect_ktx2, write_ktx2_bc1, write_ktx2_bc4, write_ktx2_bc5,
+    };
+
+    let mut out = Vec::new();
+    for asset in &pack.assets {
+        for tex in &asset.textures {
+            let (width, height, color_type, raw) = decode_png_8bit(&tex.png_bytes)?;
+            let pixel_count = (width as usize)
+                .checked_mul(height as usize)
+                .ok_or_else(|| invalid("PNG dimensions overflow pixel count"))?;
+            let is_gray = matches!(
+                color_type,
+                png::ColorType::Grayscale | png::ColorType::GrayscaleAlpha
+            );
+            let role = classify_texture_role(asset, &tex.uri, is_gray);
+            let (format, ktx2_bytes) = match role {
+                TextureChannelRole::AlbedoSrgb => {
+                    let rgb = pixels_to_rgb(color_type, &raw, pixel_count)?;
+                    (
+                        PackTextureFormat::Ktx2Bc1,
+                        write_ktx2_bc1(width, height, &rgb, true, true)?,
+                    )
+                }
+                TextureChannelRole::LinearColor => {
+                    let rgb = pixels_to_rgb(color_type, &raw, pixel_count)?;
+                    (
+                        PackTextureFormat::Ktx2Bc1,
+                        write_ktx2_bc1(width, height, &rgb, true, false)?,
+                    )
+                }
+                TextureChannelRole::NormalTangent => {
+                    let rg = pixels_to_rg(color_type, &raw, pixel_count)?;
+                    (
+                        PackTextureFormat::Ktx2Bc5,
+                        write_ktx2_bc5(width, height, &rg, true)?,
+                    )
+                }
+                TextureChannelRole::SingleChannelGray => {
+                    let gray = pixels_to_gray(color_type, &raw, pixel_count)?;
+                    (
+                        PackTextureFormat::Ktx2Bc4,
+                        write_ktx2_bc4(width, height, &gray, true)?,
+                    )
+                }
+            };
+            let summary = inspect_ktx2(&ktx2_bytes)?;
+            out.push(PackCompressedTexture {
+                asset_name: asset.name.clone(),
+                uri: tex.uri.clone(),
+                format,
+                width: summary.pixel_width,
+                height: summary.pixel_height,
+                mip_levels: summary.level_count,
+                ktx2_bytes,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Authoring builder for `MOLDPAK1` archives supporting optional [`WorldPhysicsNav`] and GPU
+/// block-compressed KTX2 (`BC1`/`BC4`/`BC5`) texture packing while preserving full backward
+/// compatibility with legacy PNG packs.
+#[derive(Clone, Debug, Default)]
+pub struct MoldPackBuilder {
+    pub pack: MoldPack,
+    pub world_data: WorldPhysicsNav,
+    pub compressed_textures: Vec<PackCompressedTexture>,
+}
+
+impl MoldPackBuilder {
+    /// Create an empty [`MoldPackBuilder`].
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Wrap an existing [`MoldPack`] for optional KTX2 compression or world physics/nav packing.
+    pub fn from_pack(pack: MoldPack) -> Self {
+        Self {
+            pack,
+            world_data: WorldPhysicsNav::default(),
+            compressed_textures: Vec::new(),
+        }
+    }
+
+    /// Append a [`PackAsset`] to the pack.
+    pub fn add_asset(&mut self, asset: PackAsset) -> &mut Self {
+        self.pack.assets.push(asset);
+        self
+    }
+
+    /// Append a [`PackScene`] to the pack.
+    pub fn add_scene(&mut self, scene: PackScene) -> &mut Self {
+        self.pack.scenes.push(scene);
+        self
+    }
+
+    /// Attach optional [`WorldPhysicsNav`] (`TrimeshBvh` & `NavMesh`) records.
+    pub fn with_world_data(&mut self, world: WorldPhysicsNav) -> &mut Self {
+        self.world_data = world;
+        self
+    }
+
+    /// Compress all embedded PNG textures across `self.pack.assets` into KTX2 (`BC1`/`BC4`/`BC5`)
+    /// with full mipmap chains, populating [`Self::compressed_textures`] and returning the count of
+    /// compressed textures generated. Legacy PNGs remain intact for backward compatibility unless
+    /// [`Self::strip_legacy_pngs`] is explicitly called.
+    pub fn compress_textures_ktx2(&mut self) -> Result<usize, ModelError> {
+        let compressed = compress_pack_textures_ktx2(&self.pack)?;
+        let count = compressed.len();
+        self.compressed_textures = compressed;
+        Ok(count)
+    }
+
+    /// Optionally remove legacy PNG blobs from `self.pack.assets` after KTX2 compression for
+    /// KTX2-only shipping archives.
+    pub fn strip_legacy_pngs(&mut self) -> &mut Self {
+        for asset in &mut self.pack.assets {
+            asset.textures.clear();
+        }
+        self
+    }
+
+    /// Serialize the pack into a deterministic `MOLDPAK1` binary buffer, setting
+    /// [`MOLDPAK_FLAG_WORLD_PHYSICS_NAV`] and/or [`MOLDPAK_FLAG_COMPRESSED_TEXTURES`] when their
+    /// respective sections are non-empty.
+    pub fn to_bytes(&self) -> Result<Vec<u8>, ModelError> {
+        self.pack
+            .to_bytes_with_extensions(&self.world_data, &self.compressed_textures)
+            .map_err(|e| invalid(format!("MOLDPAK1 encoding failed: {e}")))
+    }
 }
 
 #[cfg(test)]

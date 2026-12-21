@@ -29,11 +29,12 @@ pub use moldpack::{
     load_moldpack_scene, read_moldpack,
 };
 pub use moldpack::{
-    MOLDPAK_FLAG_EXTENDED_MATERIALS, MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED,
-    MOLDPAK_FLAG_WORLD_PHYSICS_NAV, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC, MOLDPAK_VERSION,
-    MemoryPackSource, MoldPack, MoldPackHeader, MoldPackIndex, PackAsset, PackBone, PackCollider,
-    PackEntryRef, PackMesh, PackMorphTarget, PackRagdollCapsule, PackScene, PackSceneInstance,
-    PackSkin, PackSocket, PackSource, PackSubMesh, PackTexture, WorldPhysicsNav,
+    MOLDPAK_FLAG_COMPRESSED_TEXTURES, MOLDPAK_FLAG_EXTENDED_MATERIALS, MOLDPAK_FLAG_EXTENDED_SKIN,
+    MOLDPAK_FLAG_INDEXED, MOLDPAK_FLAG_WORLD_PHYSICS_NAV, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
+    MOLDPAK_VERSION, MemoryPackSource, MoldPack, MoldPackHeader, MoldPackIndex, PackAsset,
+    PackBone, PackCollider, PackCompressedTexture, PackEntryRef, PackMesh, PackMorphTarget,
+    PackRagdollCapsule, PackScene, PackSceneInstance, PackSkin, PackSocket, PackSource,
+    PackSubMesh, PackTexture, PackTextureFormat, WorldPhysicsNav,
 };
 pub use navmesh::{
     NO_NEIGHBOR, NavMesh, NavPathScratch, NavPoly, NavPortal, OffMeshLink, stitch_navmesh_chunks,
