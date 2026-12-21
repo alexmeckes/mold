@@ -83,6 +83,7 @@ pub mod program_surface_resources;
 pub mod program_surface_topology;
 pub mod program_variable_shell;
 pub mod program_vegetation;
+pub mod scene_graph;
 pub mod schema;
 mod selection_ops;
 pub mod targets;
@@ -94,6 +95,7 @@ pub use native::{
     CurrentCheckpointReport, DIMENSION_TARGET_KINDS, MAX_DIMENSION_TARGET_BYTES,
     MAX_DIMENSION_TARGET_DEPTH, MAX_DIMENSION_TARGET_NODES,
 };
+pub use scene_graph::{MateConstraint, SceneGraph, SceneNode};
 const SCHEMA: u32 = 1;
 const OPERATION_VERSION: u32 = 1;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
@@ -152,6 +154,21 @@ impl PreparedTransaction {
         } else {
             self.commands.push(Command::SetGameAssets {
                 state: Box::new(state),
+            });
+        }
+    }
+    pub fn scene_graph(&self) -> &SceneGraph {
+        &self.candidate.scene_graph
+    }
+    /// Attach an updated transactional [`SceneGraph`] to this staged candidate without
+    /// mutating the published document.
+    pub fn set_scene_graph(&mut self, graph: SceneGraph) {
+        self.candidate.scene_graph = graph.clone();
+        if let Some(Command::SetSceneGraph { graph: existing }) = self.commands.last_mut() {
+            **existing = graph;
+        } else {
+            self.commands.push(Command::SetSceneGraph {
+                graph: Box::new(graph),
             });
         }
     }
@@ -310,6 +327,7 @@ fn content_eq_ignoring_high_poly(a: &Content, b: &Content) -> bool {
         && a.game_assets.character_skin == b.game_assets.character_skin
         && a.game_assets.character_ragdoll == b.game_assets.character_ragdoll
         && a.game_assets.character_sockets == b.game_assets.character_sockets
+        && a.scene_graph == b.scene_graph
 }
 
 fn check_content_with(c: &Content, check: ContentCheck) -> Result<()> {
@@ -339,6 +357,9 @@ fn check_content_with(c: &Content, check: ContentCheck) -> Result<()> {
             check_selection(&c.mesh, s)?;
         }
     }
+    if !c.scene_graph.is_empty() {
+        c.scene_graph.validate_with(check.mesh)?;
+    }
     components::check(c)?;
     Ok(())
 }
@@ -367,6 +388,7 @@ impl Document {
                     selections: BTreeMap::new(),
                     outputs: BTreeMap::new(),
                     game_assets: GameAssetState::default(),
+                    scene_graph: SceneGraph::default(),
                 },
                 history: vec![],
                 cursor: 0,
@@ -425,6 +447,135 @@ impl Document {
         let prepared = self.prepare_game_assets(request_id, state, executor)?;
         self.commit(prepared)
     }
+    pub fn scene_graph(&self) -> &SceneGraph {
+        &self.state.content.scene_graph
+    }
+    pub fn prepare_scene_graph(
+        &mut self,
+        request_id: impl Into<String>,
+        graph: SceneGraph,
+        executor: &mut impl Executor,
+    ) -> Result<PreparedTransaction> {
+        self.prepare_commands(
+            request_id,
+            vec![Command::SetSceneGraph {
+                graph: Box::new(graph),
+            }],
+            executor,
+        )
+    }
+    pub fn apply_scene_graph(
+        &mut self,
+        request_id: impl Into<String>,
+        graph: SceneGraph,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let prepared = self.prepare_scene_graph(request_id, graph, executor)?;
+        self.commit(prepared)
+    }
+    /// Transactionally inserts or replaces a named [`SceneNode`] inside the document's scene graph.
+    pub fn upsert_scene_node(
+        &mut self,
+        request_id: impl Into<String>,
+        node: SceneNode,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut graph = self.state.content.scene_graph.clone();
+        graph.nodes.insert(node.name.clone(), node);
+        self.apply_scene_graph(request_id, graph, executor)
+    }
+    /// Transactionally removes a named [`SceneNode`] (rejecting unknown names or parents with children).
+    pub fn remove_scene_node(
+        &mut self,
+        request_id: impl Into<String>,
+        name: &str,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut graph = self.state.content.scene_graph.clone();
+        if !graph.nodes.contains_key(name) {
+            return Err(DocumentError::Invalid(format!(
+                "unknown scene node '{name}'"
+            )));
+        }
+        if graph
+            .nodes
+            .values()
+            .any(|n| n.parent.as_deref() == Some(name))
+        {
+            return Err(DocumentError::Invalid(format!(
+                "cannot remove scene node '{name}' while child nodes reference it"
+            )));
+        }
+        graph.nodes.remove(name);
+        self.apply_scene_graph(request_id, graph, executor)
+    }
+    /// Transactionally updates one scene node's local rigid transform.
+    pub fn set_scene_node_transform(
+        &mut self,
+        request_id: impl Into<String>,
+        name: &str,
+        local_transform: mesh_model::assembly::Frame,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut graph = self.state.content.scene_graph.clone();
+        let node = graph
+            .nodes
+            .get_mut(name)
+            .ok_or_else(|| DocumentError::Invalid(format!("unknown scene node '{name}'")))?;
+        node.local_transform = local_transform;
+        self.apply_scene_graph(request_id, graph, executor)
+    }
+    /// Solves a geometric [`MateConstraint`] for `node_name`, updates its `local_transform` and
+    /// `mate`, and commits the updated scene graph atomically.
+    pub fn apply_mate_constraint(
+        &mut self,
+        request_id: impl Into<String>,
+        node_name: &str,
+        mate: MateConstraint,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut graph = self.state.content.scene_graph.clone();
+        let solved_local = graph.solve_mate_constraint(node_name, &mate)?;
+        let node = graph
+            .nodes
+            .get_mut(node_name)
+            .ok_or_else(|| DocumentError::Invalid(format!("unknown scene node '{node_name}'")))?;
+        node.local_transform = solved_local;
+        node.mate = Some(mate);
+        self.apply_scene_graph(request_id, graph, executor)
+    }
+    /// Resolves world-space transforms for every node in the published [`SceneGraph`].
+    pub fn resolve_world_transforms(
+        &self,
+    ) -> Result<BTreeMap<String, mesh_model::assembly::Frame>> {
+        self.state.content.scene_graph.resolve_world_transforms()
+    }
+    /// Appends a parametric step directly to an active [`program::Program`] without baking it,
+    /// regenerating and committing the updated document atomically.
+    pub fn append_program_step_live(
+        &mut self,
+        request_id: impl Into<String>,
+        step: program::Step,
+        executor: &mut impl Executor,
+    ) -> Result<CommitReceipt> {
+        let mut definition = self
+            .state
+            .content
+            .program
+            .as_ref()
+            .ok_or_else(|| program::failure(None, "no active program"))?
+            .definition
+            .clone();
+        definition.append_step_live(step)?;
+        let prepared = self.prepare_commands(
+            request_id,
+            vec![Command::ReplaceProgram {
+                program: definition,
+            }],
+            executor,
+        )?;
+        self.commit(prepared)
+    }
     /// Read-only delivery metadata. A stamp older than revision() is stale data.
     pub fn dimension_target(&self) -> Option<&DimensionTarget> {
         self.state.dimension_target.as_ref()
@@ -476,6 +627,9 @@ impl Document {
         mesh_model::spatial::remember_validated_mesh(&self.state.content.mesh);
         if let Some(program) = &self.state.content.program {
             mesh_model::spatial::remember_validated_mesh(&program.base);
+        }
+        for node in self.state.content.scene_graph.nodes.values() {
+            mesh_model::spatial::remember_validated_mesh(&node.mesh);
         }
     }
     fn with_published_mesh_reuse<T>(&self, f: impl FnOnce() -> T) -> T {
@@ -690,6 +844,11 @@ impl Document {
             }
             Command::SetGameAssets { state } => {
                 candidate.game_assets = (**state).clone();
+                return Ok(());
+            }
+            Command::SetSceneGraph { graph } => {
+                graph.validate()?;
+                candidate.scene_graph = (**graph).clone();
                 return Ok(());
             }
             _ if candidate.program.is_some() => {
@@ -996,6 +1155,7 @@ impl Document {
             | Command::ReplaceProgram { .. }
             | Command::BakeProgram {}
             | Command::SetGameAssets { .. }
+            | Command::SetSceneGraph { .. }
             | Command::CheckGoals { .. } => unreachable!("handled before ordinary commands"),
             Command::ApplyToTarget { .. }
             | Command::SelectTarget { .. }
@@ -1071,6 +1231,7 @@ impl Document {
         state.definition.validate()?;
         let (created, removed) = diff_mesh_entities(&candidate.mesh, &state.base);
         let preserved_game_assets = candidate.game_assets.clone();
+        let preserved_scene_graph = candidate.scene_graph.clone();
         *candidate = Content {
             components: BTreeMap::new(),
             program: None,
@@ -1078,6 +1239,7 @@ impl Document {
             selections: BTreeMap::new(),
             outputs: BTreeMap::new(),
             game_assets: preserved_game_assets,
+            scene_graph: preserved_scene_graph,
         };
         let mut regen_validation = CandidateValidation {
             mesh_validated: true,
