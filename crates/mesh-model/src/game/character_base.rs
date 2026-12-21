@@ -267,22 +267,26 @@ fn measure_symmetry_error(mesh: &PolyMesh) -> f64 {
     // Sort by Z for fast local-window mirror search (exact because Z is unchanged under X-mirror).
     let mut order: Vec<usize> = (0..pts.len()).collect();
     order.sort_by(|&a, &b| pts[a][2].total_cmp(&pts[b][2]));
-    let sorted_z: Vec<f64> = order.iter().map(|&i| pts[i][2]).collect();
+    let sorted_pts: Vec<[f64; 3]> = order.iter().map(|&i| pts[i]).collect();
 
     let eval_chunk = |chunk: &[[f64; 3]], out: &mut [f64]| {
         for (&p, dst) in chunk.iter().zip(out.iter_mut()) {
             let mirror = [-p[0], p[1], p[2]];
-            let pos = sorted_z.partition_point(|&z| z < p[2] - 1e-3);
+            let pos = sorted_pts.partition_point(|q| q[2] < p[2] - 1e-3);
             let mut best_sq = f64::INFINITY;
-            let mut idx = pos;
-            while idx < order.len() && sorted_z[idx] <= p[2] + 1e-3 {
-                let q = pts[order[idx]];
+            let z_hi = p[2] + 1e-3;
+            for &q in &sorted_pts[pos..] {
+                if q[2] > z_hi {
+                    break;
+                }
                 let d = sub3(q, mirror);
                 let d2 = dot3(d, d);
                 if d2 < best_sq {
                     best_sq = d2;
+                    if best_sq == 0.0 {
+                        break;
+                    }
                 }
-                idx += 1;
             }
             if !best_sq.is_finite() {
                 for &q in &pts {
@@ -290,6 +294,9 @@ fn measure_symmetry_error(mesh: &PolyMesh) -> f64 {
                     let d2 = dot3(d, d);
                     if d2 < best_sq {
                         best_sq = d2;
+                        if best_sq == 0.0 {
+                            break;
+                        }
                     }
                 }
             }
@@ -297,7 +304,7 @@ fn measure_symmetry_error(mesh: &PolyMesh) -> f64 {
         }
     };
 
-    let workers = if pts.len() >= 8192 {
+    let workers = if pts.len() >= 1024 {
         std::thread::available_parallelism()
             .map_or(1, usize::from)
             .min(8)
@@ -309,17 +316,21 @@ fn measure_symmetry_error(mesh: &PolyMesh) -> f64 {
         let mut total = 0.0_f64;
         for &p in &pts {
             let mirror = [-p[0], p[1], p[2]];
-            let pos = sorted_z.partition_point(|&z| z < p[2] - 1e-3);
+            let pos = sorted_pts.partition_point(|q| q[2] < p[2] - 1e-3);
             let mut best_sq = f64::INFINITY;
-            let mut idx = pos;
-            while idx < order.len() && sorted_z[idx] <= p[2] + 1e-3 {
-                let q = pts[order[idx]];
+            let z_hi = p[2] + 1e-3;
+            for &q in &sorted_pts[pos..] {
+                if q[2] > z_hi {
+                    break;
+                }
                 let d = sub3(q, mirror);
                 let d2 = dot3(d, d);
                 if d2 < best_sq {
                     best_sq = d2;
+                    if best_sq == 0.0 {
+                        break;
+                    }
                 }
-                idx += 1;
             }
             if !best_sq.is_finite() {
                 for &q in &pts {
@@ -327,6 +338,9 @@ fn measure_symmetry_error(mesh: &PolyMesh) -> f64 {
                     let d2 = dot3(d, d);
                     if d2 < best_sq {
                         best_sq = d2;
+                        if best_sq == 0.0 {
+                            break;
+                        }
                     }
                 }
             }
@@ -1516,7 +1530,9 @@ fn regularize_patch_triangles(mut tris: Vec<[VertexId; 3]>) -> Vec<[VertexId; 3]
         let mut drop_set: Vec<bool> = vec![false; tris.len()];
         let mut any_dropped = false;
 
-        // Drop any triangle touching a >2-way non-manifold edge.
+        // Drop any triangle touching a >2-way non-manifold edge and build O(1) edge-span lookup.
+        let mut edge_ranges: crate::fast_hash::FastHashMap<[VertexId; 2], (usize, usize)> =
+            crate::fast_hash::map_with_capacity(tris.len() * 2);
         let mut ep = 0usize;
         while ep < edge_entries.len() {
             let ek = edge_entries[ep].0;
@@ -1524,6 +1540,7 @@ fn regularize_patch_triangles(mut tris: Vec<[VertexId; 3]>) -> Vec<[VertexId; 3]
             while ep < edge_entries.len() && edge_entries[ep].0 == ek {
                 ep += 1;
             }
+            edge_ranges.insert(ek, (start, ep));
             if ep - start > 2 {
                 for &(_, ti) in &edge_entries[start + 2..ep] {
                     if !drop_set[ti] {
@@ -1535,12 +1552,11 @@ fn regularize_patch_triangles(mut tris: Vec<[VertexId; 3]>) -> Vec<[VertexId; 3]
         }
 
         let lookup_edge_tris = |ek: [VertexId; 2]| -> &[([VertexId; 2], usize)] {
-            let lo = edge_entries.partition_point(|e| e.0 < ek);
-            let mut hi = lo;
-            while hi < edge_entries.len() && edge_entries[hi].0 == ek {
-                hi += 1;
+            if let Some(&(lo, hi)) = edge_ranges.get(&ek) {
+                &edge_entries[lo..hi]
+            } else {
+                &[]
             }
-            &edge_entries[lo..hi]
         };
 
         // Check every vertex for disconnected fans (bowtie/pinch vertices).
@@ -1836,7 +1852,8 @@ pub fn extract_garment_shell(
 
     // Deduplicate and verify all faces exist in body.
     let mut unique_faces: Vec<FaceId> = Vec::with_capacity(faces.len());
-    let mut seen_faces: BTreeSet<FaceId> = BTreeSet::new();
+    let mut seen_faces: crate::fast_hash::FastHashSet<FaceId> =
+        crate::fast_hash::set_with_capacity(faces.len());
     for &fid in faces {
         if !body.faces.contains_key(&fid) {
             return Err(invalid(format!(
@@ -1850,12 +1867,19 @@ pub fn extract_garment_shell(
     }
     let source_face_count = unique_faces.len();
 
-    // Triangulate full body ONCE and build spatial index ONCE outside the retry loop.
-    let body_index = spatial::SpatialIndex::new(body)?;
-    let body_tri = triangulate(body)?;
+    // Triangulate full body and build spatial index in parallel ONCE outside the retry loop.
+    let (body_index, body_tri) = std::thread::scope(|scope| {
+        let tri_handle = scope.spawn(|| triangulate(body));
+        let idx_res = spatial::SpatialIndex::new(body);
+        let tri_res = tri_handle
+            .join()
+            .expect("extract_garment_shell body triangulate worker panicked");
+        Ok::<_, ModelError>((idx_res?, tri_res?))
+    })?;
 
     // Build fast face -> triangle-range lookup on body_tri (triangles are grouped per FaceId).
-    let mut face_tri_ranges: BTreeMap<FaceId, (usize, usize)> = BTreeMap::new();
+    let mut face_tri_ranges: crate::fast_hash::FastHashMap<FaceId, (usize, usize)> =
+        crate::fast_hash::map_with_capacity(body.faces.len());
     {
         let mut ti = 0usize;
         let tf = &body_tri.triangle_faces;
@@ -1911,42 +1935,35 @@ pub fn extract_garment_shell(
     patch_vids.sort_unstable();
     patch_vids.dedup();
     let v_count = patch_vids.len();
+    let mut patch_vid_to_local: crate::fast_hash::FastHashMap<VertexId, usize> =
+        crate::fast_hash::map_with_capacity(v_count);
+    for (local_idx, &vid) in patch_vids.iter().enumerate() {
+        patch_vid_to_local.insert(vid, local_idx);
+    }
     let local_tris: Vec<[usize; 3]> = clean_tris
         .iter()
         .map(|t| {
             [
-                patch_vids.binary_search(&t[0]).unwrap(),
-                patch_vids.binary_search(&t[1]).unwrap(),
-                patch_vids.binary_search(&t[2]).unwrap(),
+                patch_vid_to_local[&t[0]],
+                patch_vid_to_local[&t[1]],
+                patch_vid_to_local[&t[2]],
             ]
         })
         .collect();
 
     // Extract directed boundary half-edges (appearing in exactly 1 patch triangle).
-    let mut undirected_edges: Vec<(usize, usize)> = Vec::with_capacity(local_tris.len() * 3);
+    let mut edge_counts: crate::fast_hash::FastHashMap<(usize, usize), u32> =
+        crate::fast_hash::map_with_capacity(local_tris.len() * 2);
     let mut directed_edges: Vec<(usize, usize)> = Vec::with_capacity(local_tris.len() * 3);
     for &[a, b, c] in &local_tris {
         for (u, v) in [(a, b), (b, c), (c, a)] {
-            undirected_edges.push((u.min(v), u.max(v)));
+            *edge_counts.entry((u.min(v), u.max(v))).or_insert(0) += 1;
             directed_edges.push((u, v));
-        }
-    }
-    undirected_edges.sort_unstable();
-    let mut single_edges: Vec<(usize, usize)> = Vec::new();
-    let mut uep = 0usize;
-    while uep < undirected_edges.len() {
-        let ek = undirected_edges[uep];
-        let start = uep;
-        while uep < undirected_edges.len() && undirected_edges[uep] == ek {
-            uep += 1;
-        }
-        if uep - start == 1 {
-            single_edges.push(ek);
         }
     }
     let boundary_edges: Vec<(usize, usize)> = directed_edges
         .into_iter()
-        .filter(|&(u, v)| single_edges.binary_search(&(u.min(v), u.max(v))).is_ok())
+        .filter(|&(u, v)| edge_counts.get(&(u.min(v), u.max(v))) == Some(&1))
         .collect();
 
     // Compute smooth outward normals & triangle normals ONCE from body_tri.
@@ -1963,7 +1980,7 @@ pub fn extract_garment_shell(
 
     let mut body_tri_normals: Vec<[f64; 3]> = Vec::with_capacity(body_tri.mesh.triangles.len());
     let mut body_vert_normals_vec = vec![[0.0_f64; 3]; n_body_verts];
-    let mut full_vert_normals = vec![[0.0_f64; 3]; n_body_verts];
+    let mut full_vert_normals_diff: Option<Vec<[f64; 3]>> = None;
     for tri in &body_tri.mesh.triangles {
         let p = tri.map(|idx| body_tri.mesh.positions[idx as usize].map(f64::from));
         let e01 = sub3(p[1], p[0]);
@@ -1992,26 +2009,55 @@ pub fn extract_garment_shell(
             angle(dot3(e12, scale3(e01, -1.0)), l12, l01),
             angle(dot3(scale3(e02, -1.0), scale3(e12, -1.0)), l02, l12),
         ];
-        for (k, &vi) in tri.iter().enumerate() {
-            let dst = &mut body_vert_normals_vec[vi as usize];
-            dst[0] += angles[k] * tn[0];
-            dst[1] += angles[k] * tn[1];
-            dst[2] += angles[k] * tn[2];
-        }
-        if n_len > 1e-18 {
-            let un = if n_len > 1e-12 {
-                tn
-            } else {
-                scale3(n, 1.0 / n_len)
-            };
+        if let Some(full_acc) = full_vert_normals_diff.as_mut() {
             for (k, &vi) in tri.iter().enumerate() {
-                let dst = &mut full_vert_normals[vi as usize];
-                dst[0] += angles[k] * un[0];
-                dst[1] += angles[k] * un[1];
-                dst[2] += angles[k] * un[2];
+                let dst = &mut body_vert_normals_vec[vi as usize];
+                dst[0] += angles[k] * tn[0];
+                dst[1] += angles[k] * tn[1];
+                dst[2] += angles[k] * tn[2];
             }
+            if n_len > 1e-18 {
+                let un = if n_len > 1e-12 {
+                    tn
+                } else {
+                    scale3(n, 1.0 / n_len)
+                };
+                for (k, &vi) in tri.iter().enumerate() {
+                    let dst = &mut full_acc[vi as usize];
+                    dst[0] += angles[k] * un[0];
+                    dst[1] += angles[k] * un[1];
+                    dst[2] += angles[k] * un[2];
+                }
+            }
+        } else if n_len.is_finite() && n_len > 1e-12 {
+            for (k, &vi) in tri.iter().enumerate() {
+                let dst = &mut body_vert_normals_vec[vi as usize];
+                dst[0] += angles[k] * tn[0];
+                dst[1] += angles[k] * tn[1];
+                dst[2] += angles[k] * tn[2];
+            }
+        } else {
+            let mut full_acc = body_vert_normals_vec.clone();
+            for (k, &vi) in tri.iter().enumerate() {
+                let dst = &mut body_vert_normals_vec[vi as usize];
+                dst[0] += angles[k] * tn[0];
+                dst[1] += angles[k] * tn[1];
+                dst[2] += angles[k] * tn[2];
+            }
+            if n_len > 1e-18 {
+                let un = scale3(n, 1.0 / n_len);
+                for (k, &vi) in tri.iter().enumerate() {
+                    let dst = &mut full_acc[vi as usize];
+                    dst[0] += angles[k] * un[0];
+                    dst[1] += angles[k] * un[1];
+                    dst[2] += angles[k] * un[2];
+                }
+            }
+            full_vert_normals_diff = Some(full_acc);
         }
     }
+    let mut full_vert_normals =
+        full_vert_normals_diff.unwrap_or_else(|| body_vert_normals_vec.clone());
     for (vi, (vn, fn_out)) in body_vert_normals_vec
         .iter_mut()
         .zip(full_vert_normals.iter_mut())
@@ -2025,10 +2071,14 @@ pub fn extract_garment_shell(
         *fn_out = unit3(*fn_out, fallback);
     }
 
+    let body_vert_lookup = crate::fast_hash::VertexLookup::from_vertices(&body.vertices);
     let mut base_pos: Vec<[f64; 3]> = Vec::with_capacity(v_count);
     let mut base_normals: Vec<[f64; 3]> = Vec::with_capacity(v_count);
     for &vid in &patch_vids {
-        let bi = body_tri.vertex_ids.binary_search(&vid).unwrap();
+        let bi = body_vert_lookup.get(vid).map_or_else(
+            || body_tri.vertex_ids.binary_search(&vid).unwrap(),
+            |i| i as usize,
+        );
         base_pos.push(body_tri.mesh.positions[bi].map(f64::from));
         base_normals.push(full_vert_normals[bi]);
     }

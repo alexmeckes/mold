@@ -160,14 +160,23 @@ fn simple_triangle_corners(p: [[f32; 3]; 3]) -> Result<[usize; 3], ModelError> {
         return Err(invalid("degenerate polygon"));
     }
     normal = normal.map(|x| x / length);
-    let extent = dot(d1, d1).sqrt().max(dot(d2, d2).sqrt());
+    let extent = dot(d1, d1).max(dot(d2, d2)).sqrt();
     let limit = extent.max(1e-20) * 1e-5;
     if dot(d1, normal).abs() > limit || dot(d2, normal).abs() > limit {
         return Err(unsupported("nonplanar polygon"));
     }
-    let drop = (0..3)
-        .max_by(|&a, &b| normal[a].abs().total_cmp(&normal[b].abs()))
-        .unwrap();
+    let a0 = normal[0].abs();
+    let a1 = normal[1].abs();
+    let a2 = normal[2].abs();
+    let mut drop = 0usize;
+    let mut best = a0;
+    if a1.total_cmp(&best).is_ge() {
+        drop = 1;
+        best = a1;
+    }
+    if a2.total_cmp(&best).is_ge() {
+        drop = 2;
+    }
     let axes = match drop {
         0 => [1, 2],
         1 => [2, 0],
@@ -219,10 +228,7 @@ fn simple_quad_corners(p: [[f32; 3]; 4]) -> Result<[[usize; 3]; 2], ModelError> 
         return Err(invalid("degenerate polygon"));
     }
     normal = normal.map(|x| x / length);
-    let extent = dot(d1, d1)
-        .sqrt()
-        .max(dot(d2, d2).sqrt())
-        .max(dot(d3, d3).sqrt());
+    let extent = dot(d1, d1).max(dot(d2, d2)).max(dot(d3, d3)).sqrt();
     let limit = extent.max(1e-20) * 1e-5;
     if dot(d1, normal).abs() > limit
         || dot(d2, normal).abs() > limit
@@ -230,9 +236,18 @@ fn simple_quad_corners(p: [[f32; 3]; 4]) -> Result<[[usize; 3]; 2], ModelError> 
     {
         return Err(unsupported("nonplanar polygon"));
     }
-    let drop = (0..3)
-        .max_by(|&a, &b| normal[a].abs().total_cmp(&normal[b].abs()))
-        .unwrap();
+    let a0 = normal[0].abs();
+    let a1 = normal[1].abs();
+    let a2 = normal[2].abs();
+    let mut drop = 0usize;
+    let mut best = a0;
+    if a1.total_cmp(&best).is_ge() {
+        drop = 1;
+        best = a1;
+    }
+    if a2.total_cmp(&best).is_ge() {
+        drop = 2;
+    }
     let axes = match drop {
         0 => [1, 2],
         1 => [2, 0],
@@ -423,7 +438,12 @@ pub struct Triangulation {
 }
 
 pub fn triangulate(m: &PolyMesh) -> Result<Triangulation, ModelError> {
-    let vertex_ids = m.vertices.keys().copied().collect::<Vec<_>>();
+    let mut vertex_ids = Vec::with_capacity(m.vertices.len());
+    let mut positions = Vec::with_capacity(m.vertices.len());
+    for (&vid, &pos) in &m.vertices {
+        vertex_ids.push(vid);
+        positions.push(pos);
+    }
     let indices = VertexLookup::from_vertices(&m.vertices);
     let est_tris: usize = m
         .faces
@@ -432,7 +452,7 @@ pub fn triangulate(m: &PolyMesh) -> Result<Triangulation, ModelError> {
         .sum();
     let mut result = Triangulation {
         mesh: mesh_core::Mesh {
-            positions: m.vertices.values().copied().collect(),
+            positions,
             triangles: Vec::with_capacity(est_tris),
             corner_uvs: Vec::with_capacity(est_tris),
         },
@@ -550,7 +570,149 @@ pub(crate) fn validated_topology_triangulation(m: &PolyMesh) -> Result<Triangula
     }
     // Only membership matters for these edge tables. Diagnostics are produced
     // while visiting the original ordered faces and edges.
-    let mut wanted = fast_hash::set_with_capacity(m.edges.len());
+    if m.next_id <= u64::from(u32::MAX) {
+        validate_faces_and_edges_packed(m)?;
+    } else {
+        validate_faces_and_edges_wide(m)?;
+    }
+    let t = triangulate(m)?;
+    mesh_core::validate_mesh_with(&t.mesh, mesh_core::ValidationMode::Optimized)
+        .map_err(|e| invalid(e.to_string()))?;
+    Ok(t)
+}
+
+#[inline]
+fn pack_edge_u64(a: VertexId, b: VertexId) -> Option<u64> {
+    let x = a.0;
+    let y = b.0;
+    if (x | y) > u64::from(u32::MAX) {
+        return None;
+    }
+    Some(if x <= y { (x << 32) | y } else { (y << 32) | x })
+}
+
+fn validate_faces_and_edges_packed(m: &PolyMesh) -> Result<(), ModelError> {
+    let mut wanted: FastHashMap<u64, bool> = fast_hash::map_with_capacity(m.edges.len());
+    let mut overflow = false;
+    for f in m.faces.values() {
+        let corners = &f.vertices;
+        let n = corners.len();
+        if f.hole_starts.is_empty() && f.hole_names.is_empty() && (n == 3 || n == 4) {
+            if n == 3 {
+                let [v0, v1, v2] = [corners[0], corners[1], corners[2]];
+                if v0 == v1 || v1 == v2 || v2 == v0 {
+                    return Err(invalid("repeated polygon vertex"));
+                }
+                if f.corner_uvs
+                    .iter()
+                    .any(|uv| !uv[0].is_finite() || !uv[1].is_finite())
+                {
+                    return Err(invalid("nonfinite UV"));
+                }
+                if let (Some(k0), Some(k1), Some(k2)) = (
+                    pack_edge_u64(v0, v1),
+                    pack_edge_u64(v1, v2),
+                    pack_edge_u64(v2, v0),
+                ) {
+                    wanted.insert(k0, false);
+                    wanted.insert(k1, false);
+                    wanted.insert(k2, false);
+                } else {
+                    overflow = true;
+                    break;
+                }
+            } else {
+                let [v0, v1, v2, v3] = [corners[0], corners[1], corners[2], corners[3]];
+                if v0 == v1 || v0 == v2 || v0 == v3 || v1 == v2 || v1 == v3 || v2 == v3 {
+                    return Err(invalid("repeated polygon vertex"));
+                }
+                if f.corner_uvs
+                    .iter()
+                    .any(|uv| !uv[0].is_finite() || !uv[1].is_finite())
+                {
+                    return Err(invalid("nonfinite UV"));
+                }
+                if let (Some(k0), Some(k1), Some(k2), Some(k3)) = (
+                    pack_edge_u64(v0, v1),
+                    pack_edge_u64(v1, v2),
+                    pack_edge_u64(v2, v3),
+                    pack_edge_u64(v3, v0),
+                ) {
+                    wanted.insert(k0, false);
+                    wanted.insert(k1, false);
+                    wanted.insert(k2, false);
+                    wanted.insert(k3, false);
+                } else {
+                    overflow = true;
+                    break;
+                }
+            }
+            continue;
+        }
+        let repeated = if n <= 4 {
+            corners
+                .iter()
+                .enumerate()
+                .any(|(i, v)| corners[..i].contains(v))
+        } else {
+            corners.iter().collect::<BTreeSet<_>>().len() != n
+        };
+        if repeated {
+            return Err(invalid("repeated polygon vertex"));
+        }
+        if f.corner_uvs.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(invalid("nonfinite UV"));
+        }
+        f.for_each_boundary_edge(|e| {
+            if let Some(k) = pack_edge_u64(e[0], e[1]) {
+                wanted.insert(k, false);
+            } else {
+                overflow = true;
+            }
+        })?;
+        if overflow {
+            break;
+        }
+    }
+    if overflow {
+        return validate_faces_and_edges_wide(m);
+    }
+    let mut matched = 0usize;
+    let mut extra_edges: Vec<[VertexId; 2]> = Vec::new();
+    for e in m.edges.values() {
+        if e.vertices[0] == e.vertices[1]
+            || !e.crease.is_finite()
+            || !(0.0..=1.0).contains(&e.crease)
+        {
+            return Err(invalid("invalid edge metadata"));
+        }
+        if let Some(k) = pack_edge_u64(e.vertices[0], e.vertices[1])
+            && let Some(seen) = wanted.get_mut(&k)
+        {
+            if *seen {
+                return Err(invalid("invalid edge metadata"));
+            }
+            *seen = true;
+            matched += 1;
+        } else {
+            extra_edges.push(key(e.vertices));
+        }
+    }
+    if !extra_edges.is_empty() {
+        extra_edges.sort_unstable();
+        if extra_edges.windows(2).any(|w| w[0] == w[1]) {
+            return Err(invalid("invalid edge metadata"));
+        }
+        return Err(invalid("edge table does not match polygon boundaries"));
+    }
+    if matched != wanted.len() {
+        return Err(invalid("edge table does not match polygon boundaries"));
+    }
+    Ok(())
+}
+
+fn validate_faces_and_edges_wide(m: &PolyMesh) -> Result<(), ModelError> {
+    let mut wanted: FastHashMap<[VertexId; 2], bool> = fast_hash::map_with_capacity(m.edges.len());
     for f in m.faces.values() {
         let corners = &f.vertices;
         let repeated = if corners.len() <= 4 {
@@ -568,30 +730,49 @@ pub(crate) fn validated_topology_triangulation(m: &PolyMesh) -> Result<Triangula
             return Err(invalid("nonfinite UV"));
         }
         f.for_each_boundary_edge(|e| {
-            wanted.insert(key(e));
+            wanted.insert(key(e), false);
         })?;
     }
-    let mut found = fast_hash::set_with_capacity(m.edges.len());
+    let mut matched = 0usize;
+    let mut extra_edges: Vec<[VertexId; 2]> = Vec::new();
     for e in m.edges.values() {
         if e.vertices[0] == e.vertices[1]
             || !e.crease.is_finite()
             || !(0.0..=1.0).contains(&e.crease)
-            || !found.insert(key(e.vertices))
         {
             return Err(invalid("invalid edge metadata"));
         }
+        let k = key(e.vertices);
+        if let Some(seen) = wanted.get_mut(&k) {
+            if *seen {
+                return Err(invalid("invalid edge metadata"));
+            }
+            *seen = true;
+            matched += 1;
+        } else {
+            extra_edges.push(k);
+        }
     }
-    if wanted != found {
+    if !extra_edges.is_empty() {
+        extra_edges.sort_unstable();
+        if extra_edges.windows(2).any(|w| w[0] == w[1]) {
+            return Err(invalid("invalid edge metadata"));
+        }
         return Err(invalid("edge table does not match polygon boundaries"));
     }
-    let t = triangulate(m)?;
-    mesh_core::validate_mesh_with(&t.mesh, mesh_core::ValidationMode::Optimized)
-        .map_err(|e| invalid(e.to_string()))?;
-    Ok(t)
+    if matched != wanted.len() {
+        return Err(invalid("edge table does not match polygon boundaries"));
+    }
+    Ok(())
 }
 
 pub fn validate(m: &PolyMesh) -> Result<(), ModelError> {
     if spatial::audit_reuse::contains_mesh(m) {
+        return Ok(());
+    }
+    if spatial::audit_reuse::contains_geometry(m) {
+        validate_topology(m)?;
+        spatial::audit_reuse::remember_mesh(m);
         return Ok(());
     }
     // SpatialIndex checks its derived-triangle budget before structural

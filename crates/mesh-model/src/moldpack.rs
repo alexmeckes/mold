@@ -8,7 +8,7 @@
 use crate::assembly::Frame;
 use crate::character_skin::{self, Clip, Definition, Pose, PoseKey};
 use crate::game::export::{AlphaMode, Material, TextureReference};
-use crate::{FaceId, ModelError, PolyMesh, VertexId, invalid};
+use crate::{FaceId, ModelError, PolyMesh, invalid};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -290,11 +290,6 @@ fn write_u8(out: &mut Vec<u8>, value: u8) {
 }
 
 #[inline]
-fn write_u16(out: &mut Vec<u8>, value: u16) {
-    out.extend_from_slice(&value.to_le_bytes());
-}
-
-#[inline]
 fn write_u32(out: &mut Vec<u8>, value: u32) {
     out.extend_from_slice(&value.to_le_bytes());
 }
@@ -313,6 +308,46 @@ fn write_f32(out: &mut Vec<u8>, value: f32) {
 fn write_f32_array<const N: usize>(out: &mut Vec<u8>, values: &[f32; N]) {
     for &v in values {
         write_f32(out, v);
+    }
+}
+
+#[inline]
+fn write_f32_arrays<const N: usize>(out: &mut Vec<u8>, items: &[[f32; N]]) {
+    let start = out.len();
+    out.resize(start + items.len() * N * 4, 0);
+    let dst = &mut out[start..];
+    let mut off = 0;
+    for arr in items {
+        for &v in arr {
+            dst[off..off + 4].copy_from_slice(&v.to_bits().to_le_bytes());
+            off += 4;
+        }
+    }
+}
+
+#[inline]
+fn write_u32_slice(out: &mut Vec<u8>, items: &[u32]) {
+    let start = out.len();
+    out.resize(start + items.len() * 4, 0);
+    let dst = &mut out[start..];
+    let mut off = 0;
+    for &v in items {
+        dst[off..off + 4].copy_from_slice(&v.to_le_bytes());
+        off += 4;
+    }
+}
+
+#[inline]
+fn write_u16_arrays<const N: usize>(out: &mut Vec<u8>, items: &[[u16; N]]) {
+    let start = out.len();
+    out.resize(start + items.len() * N * 2, 0);
+    let dst = &mut out[start..];
+    let mut off = 0;
+    for arr in items {
+        for &v in arr {
+            dst[off..off + 2].copy_from_slice(&v.to_le_bytes());
+            off += 2;
+        }
     }
 }
 
@@ -426,34 +461,22 @@ fn write_mesh(out: &mut Vec<u8>, mesh: &PackMesh) -> Result<(), ModelError> {
     write_u32(out, mesh.lod_level);
 
     write_len(out, mesh.positions.len(), MAX_VERTICES, "mesh positions")?;
-    for p in &mesh.positions {
-        write_f32_array(out, p);
-    }
+    write_f32_arrays(out, &mesh.positions);
 
     write_len(out, mesh.normals.len(), MAX_VERTICES, "mesh normals")?;
-    for n in &mesh.normals {
-        write_f32_array(out, n);
-    }
+    write_f32_arrays(out, &mesh.normals);
 
     write_len(out, mesh.uvs.len(), MAX_VERTICES, "mesh uvs")?;
-    for uv in &mesh.uvs {
-        write_f32_array(out, uv);
-    }
+    write_f32_arrays(out, &mesh.uvs);
 
     write_len(out, mesh.tangents.len(), MAX_VERTICES, "mesh tangents")?;
-    for t in &mesh.tangents {
-        write_f32_array(out, t);
-    }
+    write_f32_arrays(out, &mesh.tangents);
 
     write_len(out, mesh.colors.len(), MAX_VERTICES, "mesh colors")?;
-    for c in &mesh.colors {
-        write_f32_array(out, c);
-    }
+    write_f32_arrays(out, &mesh.colors);
 
     write_len(out, mesh.indices.len(), MAX_INDICES, "mesh indices")?;
-    for &idx in &mesh.indices {
-        write_u32(out, idx);
-    }
+    write_u32_slice(out, &mesh.indices);
 
     write_len(out, mesh.submeshes.len(), MAX_SUBMESHES, "mesh submeshes")?;
     for sub in &mesh.submeshes {
@@ -479,9 +502,7 @@ fn write_collider(out: &mut Vec<u8>, collider: &PackCollider) -> Result<(), Mode
         MAX_VERTICES,
         "collider positions",
     )?;
-    for p in &collider.positions {
-        write_f32_array(out, p);
-    }
+    write_f32_arrays(out, &collider.positions);
 
     write_len(
         out,
@@ -489,14 +510,10 @@ fn write_collider(out: &mut Vec<u8>, collider: &PackCollider) -> Result<(), Mode
         MAX_VERTICES,
         "collider normals",
     )?;
-    for n in &collider.normals {
-        write_f32_array(out, n);
-    }
+    write_f32_arrays(out, &collider.normals);
 
     write_len(out, collider.indices.len(), MAX_INDICES, "collider indices")?;
-    for &idx in &collider.indices {
-        write_u32(out, idx);
-    }
+    write_u32_slice(out, &collider.indices);
 
     write_bounds(out, &collider.bounds);
     Ok(())
@@ -544,16 +561,10 @@ fn write_skin(out: &mut Vec<u8>, skin: &PackSkin, extended_skin: bool) -> Result
     }
 
     write_len(out, skin.joints.len(), MAX_VERTICES, "skin joints")?;
-    for joints in &skin.joints {
-        for &j in joints {
-            write_u16(out, j);
-        }
-    }
+    write_u16_arrays(out, &skin.joints);
 
     write_len(out, skin.weights.len(), MAX_VERTICES, "skin weights")?;
-    for w in &skin.weights {
-        write_f32_array(out, w);
-    }
+    write_f32_arrays(out, &skin.weights);
 
     write_len(
         out,
@@ -569,18 +580,14 @@ fn write_skin(out: &mut Vec<u8>, skin: &PackSkin, extended_skin: bool) -> Result
             MAX_VERTICES,
             "morph position_deltas",
         )?;
-        for d in &target.position_deltas {
-            write_f32_array(out, d);
-        }
+        write_f32_arrays(out, &target.position_deltas);
         write_len(
             out,
             target.normal_deltas.len(),
             MAX_VERTICES,
             "morph normal_deltas",
         )?;
-        for d in &target.normal_deltas {
-            write_f32_array(out, d);
-        }
+        write_f32_arrays(out, &target.normal_deltas);
     }
 
     write_len(out, skin.clips.len(), MAX_CLIPS, "skin clips")?;
@@ -2026,6 +2033,180 @@ fn validate_asset_name(name: &str) -> Result<(), ModelError> {
 type PackVertexKey = ([u32; 3], [u32; 3], [u32; 2], [u32; 4], [u32; 4]);
 type MorphSource = (Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>);
 
+fn evaluate_single_morph_corner_normals(
+    ctx: &character_skin::DeformContext,
+    def: &Definition,
+    rest_tri_normal_lens: &[f64],
+    target_name: &str,
+    snapshot: &mut Option<PolyMesh>,
+) -> Result<Vec<[[f32; 3]; 3]>, ModelError> {
+    let unit_pose = Pose {
+        morph_weights: BTreeMap::from([(target_name.to_owned(), 1.0)]),
+        ..Pose::default()
+    };
+    let (positions, _) = ctx.deform_positions_only(def, &unit_pose)?;
+    let triangles = &ctx.triangulation().mesh.triangles;
+    let any_collapsed = triangles
+        .iter()
+        .zip(rest_tri_normal_lens)
+        .any(|(tri, &rlen)| {
+            let p0 = positions[tri[0] as usize].map(f64::from);
+            let p1 = positions[tri[1] as usize].map(f64::from);
+            let p2 = positions[tri[2] as usize].map(f64::from);
+            let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+            let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+            let pn = crate::cross(e1, e2);
+            let plen = crate::dot(pn, pn).sqrt();
+            plen <= rlen * 1e-10
+        });
+    let scratch = snapshot.get_or_insert_with(|| ctx.clone_snapshot_template());
+    if !any_collapsed {
+        for ((_, dst), &pos) in scratch.vertices.iter_mut().zip(&positions) {
+            *dst = pos;
+        }
+        if let Ok(ns) = crate::shading::corner_normals(scratch) {
+            return Ok(ns);
+        }
+    }
+    let (_, ns, _, _) = ctx.evaluate_pose_core_with_scratch(def, &unit_pose, true, scratch)?;
+    Ok(ns)
+}
+
+#[allow(clippy::type_complexity)]
+fn evaluate_morph_normals_from_ctx(
+    ctx: &character_skin::DeformContext,
+    def: &Definition,
+) -> Result<Vec<Vec<[[f32; 3]; 3]>>, ModelError> {
+    let morph_count = def.morph_targets.len();
+    if morph_count == 0 {
+        return Ok(Vec::new());
+    }
+    let rest_positions = ctx.rest_positions_f64();
+    let rest_tri_normal_lens: Vec<f64> = ctx
+        .triangulation()
+        .mesh
+        .triangles
+        .iter()
+        .map(|tri| {
+            let p0 = rest_positions[tri[0] as usize];
+            let p1 = rest_positions[tri[1] as usize];
+            let p2 = rest_positions[tri[2] as usize];
+            let e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+            let e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+            let rn = crate::cross(e1, e2);
+            crate::dot(rn, rn).sqrt()
+        })
+        .collect();
+
+    let workers = crate::spatial::cached_parallelism().min(morph_count);
+    if workers <= 1 {
+        let mut snapshot = None;
+        let mut out = Vec::with_capacity(morph_count);
+        for target in &def.morph_targets {
+            out.push(evaluate_single_morph_corner_normals(
+                ctx,
+                def,
+                &rest_tri_normal_lens,
+                &target.name,
+                &mut snapshot,
+            )?);
+        }
+        return Ok(out);
+    }
+
+    let next_idx = std::sync::atomic::AtomicUsize::new(0);
+    let rest_lens_ref = &rest_tri_normal_lens;
+    let worker_results: Vec<Vec<(usize, Result<Vec<[[f32; 3]; 3]>, ModelError>)>> =
+        std::thread::scope(|scope| {
+            let next_ref = &next_idx;
+            let mut handles = Vec::with_capacity(workers - 1);
+            for _ in 1..workers {
+                handles.push(scope.spawn(move || {
+                    let mut local = Vec::new();
+                    let mut snapshot = None;
+                    loop {
+                        let m = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if m >= morph_count {
+                            break;
+                        }
+                        let res = evaluate_single_morph_corner_normals(
+                            ctx,
+                            def,
+                            rest_lens_ref,
+                            &def.morph_targets[m].name,
+                            &mut snapshot,
+                        );
+                        local.push((m, res));
+                    }
+                    local
+                }));
+            }
+            let mut main_local = Vec::new();
+            let mut snapshot = None;
+            loop {
+                let m = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if m >= morph_count {
+                    break;
+                }
+                let res = evaluate_single_morph_corner_normals(
+                    ctx,
+                    def,
+                    rest_lens_ref,
+                    &def.morph_targets[m].name,
+                    &mut snapshot,
+                );
+                main_local.push((m, res));
+            }
+            let mut all = Vec::with_capacity(workers);
+            all.push(main_local);
+            for h in handles {
+                all.push(h.join().expect("morph corner-normal worker panicked"));
+            }
+            all
+        });
+
+    let mut slots: Vec<Option<Result<Vec<[[f32; 3]; 3]>, ModelError>>> =
+        (0..morph_count).map(|_| None).collect();
+    for chunk in worker_results {
+        for (m, res) in chunk {
+            slots[m] = Some(res);
+        }
+    }
+    let mut out = Vec::with_capacity(morph_count);
+    for slot in slots {
+        out.push(slot.expect("missing morph normal slot")?);
+    }
+    Ok(out)
+}
+
+/// Internal cross-crate helper for `mold::rig::build_skinned_engine_asset`:
+/// computes triangulation + per-morph-target deformed corner normals in parallel
+/// using a single `DeformContext` and per-worker scratch snapshots.
+#[doc(hidden)]
+#[allow(clippy::type_complexity)]
+pub fn evaluate_morph_target_corner_normals(
+    mesh: &PolyMesh,
+    def: &Definition,
+) -> Result<
+    (
+        Vec<[u32; 3]>,
+        Vec<FaceId>,
+        Vec<[f32; 3]>,
+        Vec<Vec<[[f32; 3]; 3]>>,
+    ),
+    ModelError,
+> {
+    let ctx = character_skin::DeformContext::new(mesh, def.binding.source_revision, def)?;
+    let morph_normals = evaluate_morph_normals_from_ctx(&ctx, def)?;
+    let tri = ctx.triangulation();
+    Ok((
+        tri.mesh.triangles.clone(),
+        tri.triangle_faces.clone(),
+        tri.mesh.positions.clone(),
+        morph_normals,
+    ))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_pack_mesh_and_skin(
     name: String,
@@ -2040,31 +2221,15 @@ fn build_pack_mesh_and_skin(
         return Err(invalid("cannot build PackMesh from an empty mesh"));
     }
     crate::validate(mesh)?;
-    let (normals, face_tris) = crate::shading::corner_normals_with_face_triangles(mesh)?;
-    let tri_tangents = crate::game::export::tangents(mesh)?;
-    let triangle_count = face_tris.len();
 
-    let mut groups: BTreeMap<u32, Vec<(usize, FaceId, [usize; 3])>> = BTreeMap::new();
-    for (tri_idx, (face_id, corners)) in face_tris.into_iter().enumerate() {
-        let slot = mesh.faces[&face_id].material;
-        groups
-            .entry(slot)
-            .or_default()
-            .push((tri_idx, face_id, corners));
-    }
-
-    struct SkinBuilder {
+    struct SkinPrep {
         bones: Vec<PackBone>,
-        vertex_ordinals: BTreeMap<VertexId, usize>,
         packed_skin: Vec<([u16; 4], [f32; 4])>,
-        joints: Vec<[u16; 4]>,
-        weights: Vec<[f32; 4]>,
-        morph_sources: Vec<MorphSource>,
-        morph_targets: Vec<PackMorphTarget>,
+        dense_positions: Vec<Vec<[f32; 3]>>,
         clips: Vec<Clip>,
     }
 
-    let mut skin_builder = if let Some(def) = skin {
+    let skin_prep = if let Some(def) = skin {
         if def.weights.len() != mesh.vertices.len() {
             return Err(invalid(format!(
                 "skin weight count ({}) does not match mesh vertex count ({})",
@@ -2095,13 +2260,6 @@ fn build_pack_mesh_and_skin(
             });
         }
 
-        let vertex_ordinals: BTreeMap<VertexId, usize> = mesh
-            .vertices
-            .keys()
-            .enumerate()
-            .map(|(ordinal, &vid)| (vid, ordinal))
-            .collect();
-
         let mut packed_skin = Vec::with_capacity(def.weights.len());
         for (v_idx, influences) in def.weights.iter().enumerate() {
             if influences.is_empty() || influences.len() > 4 {
@@ -2124,58 +2282,141 @@ fn build_pack_mesh_and_skin(
             packed_skin.push((j, w));
         }
 
-        let mut morph_sources: Vec<MorphSource> = Vec::with_capacity(def.morph_targets.len());
-        let mut morph_targets: Vec<PackMorphTarget> = Vec::with_capacity(def.morph_targets.len());
-        if !def.morph_targets.is_empty() {
-            let v_count = mesh.vertices.len();
-            let ctx = character_skin::DeformContext::new(mesh, def.binding.source_revision, def)?;
-            for target in &def.morph_targets {
-                let mut dense_pos = vec![[0.0_f32; 3]; v_count];
-                for delta in &target.deltas {
-                    let idx = delta.vertex as usize;
-                    if idx >= v_count {
-                        return Err(invalid(format!(
-                            "morph target '{}' vertex index {idx} out of bounds ({v_count})",
-                            target.name
-                        )));
-                    }
-                    dense_pos[idx] = delta.offset;
-                }
-                let unit_pose = Pose {
-                    morph_weights: BTreeMap::from([(target.name.clone(), 1.0)]),
-                    ..Pose::default()
-                };
-                let deformed = ctx.deform_pose(mesh, def, &unit_pose)?;
-                if deformed.corner_normals.len() != normals.len() {
+        let v_count = mesh.vertices.len();
+        let mut dense_positions = Vec::with_capacity(def.morph_targets.len());
+        for target in &def.morph_targets {
+            let mut dense_pos = vec![[0.0_f32; 3]; v_count];
+            for delta in &target.deltas {
+                let idx = delta.vertex as usize;
+                if idx >= v_count {
                     return Err(invalid(format!(
-                        "morph target '{}' corner normal count ({}) does not match rest mesh ({})",
-                        target.name,
-                        deformed.corner_normals.len(),
-                        normals.len()
+                        "morph target '{}' vertex index {idx} out of bounds ({v_count})",
+                        target.name
                     )));
                 }
-                morph_sources.push((dense_pos, deformed.corner_normals));
-                morph_targets.push(PackMorphTarget {
-                    name: target.name.clone(),
-                    position_deltas: Vec::with_capacity(triangle_count * 2),
-                    normal_deltas: Vec::with_capacity(triangle_count * 2),
-                });
+                dense_pos[idx] = delta.offset;
             }
+            dense_positions.push(dense_pos);
         }
 
-        Some(SkinBuilder {
+        Some(SkinPrep {
             bones,
-            vertex_ordinals,
             packed_skin,
-            joints: Vec::with_capacity(triangle_count * 2),
-            weights: Vec::with_capacity(triangle_count * 2),
-            morph_sources,
-            morph_targets,
+            dense_positions,
             clips: def.clips.clone(),
         })
     } else {
         None
     };
+
+    let has_morphs = skin.is_some_and(|def| !def.morph_targets.is_empty());
+    let (normals, face_tris, tri_tangents, morph_normals_vec) = if has_morphs
+        && crate::spatial::cached_parallelism() > 1
+    {
+        let def = skin.expect("skin present when has_morphs");
+        let (nt_res, morph_res) = std::thread::scope(|scope| {
+            let nt_handle = scope.spawn(|| {
+                let (normals, face_tris) =
+                    crate::shading::corner_normals_with_face_triangles(mesh)?;
+                let tri_tangents =
+                    crate::game::export::tangents_with_normals(mesh, &normals, &face_tris)?;
+                Ok::<_, ModelError>((normals, face_tris, tri_tangents))
+            });
+            // Build DeformContext on the main thread so it hits thread-local `audit_reuse`.
+            let morph_res =
+                character_skin::DeformContext::new(mesh, def.binding.source_revision, def)
+                    .and_then(|ctx| evaluate_morph_normals_from_ctx(&ctx, def));
+            let nt_res = nt_handle
+                .join()
+                .expect("MOLDPAK1 normals/tangents worker panicked");
+            (nt_res, morph_res)
+        });
+        let (normals, face_tris, tri_tangents) = nt_res?;
+        let morph_normals = morph_res?;
+        (normals, face_tris, tri_tangents, morph_normals)
+    } else {
+        let (normals, face_tris) = crate::shading::corner_normals_with_face_triangles(mesh)?;
+        let tri_tangents = crate::game::export::tangents_with_normals(mesh, &normals, &face_tris)?;
+        let morph_normals = if let Some(def) = skin
+            && !def.morph_targets.is_empty()
+        {
+            let ctx = character_skin::DeformContext::new(mesh, def.binding.source_revision, def)?;
+            evaluate_morph_normals_from_ctx(&ctx, def)?
+        } else {
+            Vec::new()
+        };
+        (normals, face_tris, tri_tangents, morph_normals)
+    };
+
+    let triangle_count = face_tris.len();
+
+    let mut groups: BTreeMap<u32, Vec<(usize, FaceId, [usize; 3])>> = BTreeMap::new();
+    let mut cached_slot: Option<(FaceId, u32)> = None;
+    for (tri_idx, (face_id, corners)) in face_tris.into_iter().enumerate() {
+        let slot = match cached_slot {
+            Some((cid, s)) if cid == face_id => s,
+            _ => {
+                let s = mesh.faces[&face_id].material;
+                cached_slot = Some((face_id, s));
+                s
+            }
+        };
+        groups
+            .entry(slot)
+            .or_default()
+            .push((tri_idx, face_id, corners));
+    }
+
+    struct SkinBuilder {
+        bones: Vec<PackBone>,
+        packed_skin: Vec<([u16; 4], [f32; 4])>,
+        joints: Vec<[u16; 4]>,
+        weights: Vec<[f32; 4]>,
+        morph_sources: Vec<MorphSource>,
+        morph_targets: Vec<PackMorphTarget>,
+        clips: Vec<Clip>,
+    }
+
+    let mut skin_builder = if let (Some(def), Some(prep)) = (skin, skin_prep) {
+        let mut morph_sources: Vec<MorphSource> = Vec::with_capacity(def.morph_targets.len());
+        let mut morph_targets: Vec<PackMorphTarget> = Vec::with_capacity(def.morph_targets.len());
+        for ((target, dense_pos), morph_normals) in def
+            .morph_targets
+            .iter()
+            .zip(prep.dense_positions)
+            .zip(morph_normals_vec)
+        {
+            if morph_normals.len() != normals.len() {
+                return Err(invalid(format!(
+                    "morph target '{}' corner normal count ({}) does not match rest mesh ({})",
+                    target.name,
+                    morph_normals.len(),
+                    normals.len()
+                )));
+            }
+            morph_sources.push((dense_pos, morph_normals));
+            morph_targets.push(PackMorphTarget {
+                name: target.name.clone(),
+                position_deltas: Vec::with_capacity(triangle_count * 2),
+                normal_deltas: Vec::with_capacity(triangle_count * 2),
+            });
+        }
+
+        Some(SkinBuilder {
+            bones: prep.bones,
+            packed_skin: prep.packed_skin,
+            joints: Vec::with_capacity(triangle_count * 2),
+            weights: Vec::with_capacity(triangle_count * 2),
+            morph_sources,
+            morph_targets,
+            clips: prep.clips,
+        })
+    } else {
+        None
+    };
+
+    let v_lookup = crate::fast_hash::VertexLookup::from_vertices(&mesh.vertices);
+    let v_positions: Vec<[f32; 3]> = mesh.vertices.values().copied().collect();
 
     let has_colors = !mesh.game_attributes.colors.is_empty();
     let mut positions = Vec::with_capacity(triangle_count * 2);
@@ -2201,18 +2442,37 @@ fn build_pack_mesh_and_skin(
         })?;
         let index_offset =
             u32::try_from(indices.len()).map_err(|_| invalid("mesh index count exceeds u32"))?;
-        let mut vertex_map: BTreeMap<PackVertexKey, u32> = BTreeMap::new();
+        let mut vertex_map =
+            crate::fast_hash::map_with_capacity::<PackVertexKey, u32>(tris.len() * 2);
+        struct CachedPackFace<'a> {
+            id: FaceId,
+            face: &'a crate::PolyFace,
+            colors: Option<&'a [[f32; 4]]>,
+        }
+        let mut cached_face: Option<CachedPackFace<'_>> = None;
 
         for (tri_idx, face_id, corners) in tris {
-            let face = &mesh.faces[&face_id];
-            let face_colors = if has_colors {
-                mesh.game_attributes.colors.get(&face_id)
-            } else {
-                None
+            let (face, face_colors) = match cached_face {
+                Some(ref cf) if cf.id == face_id => (cf.face, cf.colors),
+                _ => {
+                    let face = &mesh.faces[&face_id];
+                    let colors = if has_colors {
+                        mesh.game_attributes.colors.get(&face_id).map(Vec::as_slice)
+                    } else {
+                        None
+                    };
+                    cached_face = Some(CachedPackFace {
+                        id: face_id,
+                        face,
+                        colors,
+                    });
+                    (face, colors)
+                }
             };
             for (k, corner) in corners.into_iter().enumerate() {
                 let vid = face.vertices[corner];
-                let pos = mesh.vertices[&vid];
+                let v_ord = v_lookup.get(vid).expect("validated face vertex") as usize;
+                let pos = v_positions[v_ord];
                 let norm = normals[tri_idx][k];
                 let uv = face.corner_uvs[corner];
                 let tan = tri_tangents[tri_idx][k];
@@ -2250,7 +2510,6 @@ fn build_pack_mesh_and_skin(
                         colors.push(color);
                     }
                     if let Some(sb) = &mut skin_builder {
-                        let v_ord = sb.vertex_ordinals[&vid];
                         let (j, w) = sb.packed_skin[v_ord];
                         sb.joints.push(j);
                         sb.weights.push(w);
@@ -2324,6 +2583,9 @@ fn build_pack_collider(
     let (normals, face_tris) = crate::shading::corner_normals_with_face_triangles(mesh)?;
     let tri_count = face_tris.len();
 
+    let v_lookup = crate::fast_hash::VertexLookup::from_vertices(&mesh.vertices);
+    let v_positions: Vec<[f32; 3]> = mesh.vertices.values().copied().collect();
+
     let mut positions = Vec::with_capacity(tri_count * 2);
     let mut out_normals = Vec::with_capacity(tri_count * 2);
     let mut indices = Vec::with_capacity(tri_count * 3);
@@ -2331,12 +2593,23 @@ fn build_pack_collider(
     let mut max_b = [f32::NEG_INFINITY; 3];
 
     type ColKey = ([u32; 3], [u32; 3]);
-    let mut vertex_map: BTreeMap<ColKey, u32> = BTreeMap::new();
+    let mut vertex_map = crate::fast_hash::map_with_capacity::<ColKey, u32>(tri_count * 2);
+    let mut cached_face: Option<(FaceId, &crate::PolyFace)> = None;
 
     for (tri_idx, (face_id, corners)) in face_tris.into_iter().enumerate() {
-        let face = &mesh.faces[&face_id];
+        let face = match cached_face {
+            Some((cid, cf)) if cid == face_id => cf,
+            _ => {
+                let cf = &mesh.faces[&face_id];
+                cached_face = Some((face_id, cf));
+                cf
+            }
+        };
         for (k, corner) in corners.into_iter().enumerate() {
-            let pos = mesh.vertices[&face.vertices[corner]];
+            let v_ord = v_lookup
+                .get(face.vertices[corner])
+                .expect("validated collider vertex") as usize;
+            let pos = v_positions[v_ord];
             let norm = normals[tri_idx][k];
             min_b = std::array::from_fn(|j| min_b[j].min(pos[j]));
             max_b = std::array::from_fn(|j| max_b[j].max(pos[j]));
@@ -2377,84 +2650,147 @@ pub fn pack_asset_from_mesh(
     embedded_textures: &crate::game::export::EmbeddedTextures,
     skin: Option<&crate::character_skin::Definition>,
 ) -> Result<PackAsset, ModelError> {
-    validate_asset_name(name)?;
-    if lod0.faces.is_empty() || lod0.vertices.is_empty() {
-        return Err(invalid("cannot pack an asset from an empty LOD0 mesh"));
-    }
+    crate::spatial::with_intersection_audit_reuse(|| {
+        validate_asset_name(name)?;
+        if lod0.faces.is_empty() || lod0.vertices.is_empty() {
+            return Err(invalid("cannot pack an asset from an empty LOD0 mesh"));
+        }
 
-    let mut used_slots = BTreeSet::<u32>::new();
-    for face in lod0.faces.values() {
-        used_slots.insert(face.material);
-    }
-    for (_, lod_mesh, _, _) in lods {
-        for face in lod_mesh.faces.values() {
+        let mut used_slots = BTreeSet::<u32>::new();
+        for face in lod0.faces.values() {
             used_slots.insert(face.material);
         }
-    }
+        for (_, lod_mesh, _, _) in lods {
+            for face in lod_mesh.faces.values() {
+                used_slots.insert(face.material);
+            }
+        }
 
-    let mut out_materials = Vec::with_capacity(used_slots.len());
-    let mut slot_to_index = BTreeMap::<u32, u32>::new();
-    for slot in used_slots {
-        let mat = materials.get(&slot).cloned().unwrap_or_else(|| Material {
-            name: Some(format!("material_{slot}")),
-            ..Default::default()
-        });
-        let index = u32::try_from(out_materials.len())
-            .map_err(|_| invalid("material count exceeds u32"))?;
-        out_materials.push(mat);
-        slot_to_index.insert(slot, index);
-    }
+        let mut out_materials = Vec::with_capacity(used_slots.len());
+        let mut slot_to_index = BTreeMap::<u32, u32>::new();
+        for slot in used_slots {
+            let mat = materials.get(&slot).cloned().unwrap_or_else(|| Material {
+                name: Some(format!("material_{slot}")),
+                ..Default::default()
+            });
+            let index = u32::try_from(out_materials.len())
+                .map_err(|_| invalid("material count exceeds u32"))?;
+            out_materials.push(mat);
+            slot_to_index.insert(slot, index);
+        }
 
-    let textures: Vec<PackTexture> = embedded_textures
-        .iter()
-        .map(|(uri, png_bytes)| PackTexture {
-            uri: uri.clone(),
-            png_bytes: png_bytes.clone(),
-        })
-        .collect();
+        let textures: Vec<PackTexture> = embedded_textures
+            .iter()
+            .map(|(uri, png_bytes)| PackTexture {
+                uri: uri.clone(),
+                png_bytes: png_bytes.clone(),
+            })
+            .collect();
 
-    let (lod0_pack, pack_skin) = build_pack_mesh_and_skin(
-        format!("{name}_LOD0"),
-        0,
-        lod0,
-        &slot_to_index,
-        0.0,
-        0.0,
-        skin,
-    )?;
-
-    let mut pack_lods = Vec::with_capacity(1 + lods.len());
-    pack_lods.push(lod0_pack);
-    for (level, lod_mesh, max_dist_err, max_norm_err) in lods {
-        let lod_level = u32::try_from(*level).map_err(|_| invalid("LOD level exceeds u32"))?;
-        let (pack_lod, _) = build_pack_mesh_and_skin(
-            format!("{name}_LOD{level}"),
-            lod_level,
-            lod_mesh,
+        let (lod0_pack, pack_skin) = build_pack_mesh_and_skin(
+            format!("{name}_LOD0"),
+            0,
+            lod0,
             &slot_to_index,
-            *max_dist_err,
-            *max_norm_err,
-            None,
+            0.0,
+            0.0,
+            skin,
         )?;
-        pack_lods.push(pack_lod);
-    }
 
-    let mut pack_colliders = Vec::with_capacity(colliders.len());
-    for (col_name, kind, col_mesh) in colliders {
-        pack_colliders.push(build_pack_collider(
-            col_name.clone(),
-            kind.clone(),
-            col_mesh,
-        )?);
-    }
+        let (extra_lods, pack_colliders) =
+            if lods.len() + colliders.len() >= 2 && crate::spatial::cached_parallelism() > 1 {
+                let slot_ref = &slot_to_index;
+                let (lod_results, col_results) = std::thread::scope(|scope| {
+                    let lod_handles: Vec<_> = lods
+                        .iter()
+                        .map(|(level, lod_mesh, max_dist_err, max_norm_err)| {
+                            let level = *level;
+                            let max_dist_err = *max_dist_err;
+                            let max_norm_err = *max_norm_err;
+                            let lod_name = format!("{name}_LOD{level}");
+                            scope.spawn(move || {
+                                let lod_level = u32::try_from(level)
+                                    .map_err(|_| invalid("LOD level exceeds u32"))?;
+                                let (pack_lod, _) = build_pack_mesh_and_skin(
+                                    lod_name,
+                                    lod_level,
+                                    lod_mesh,
+                                    slot_ref,
+                                    max_dist_err,
+                                    max_norm_err,
+                                    None,
+                                )?;
+                                Ok::<_, ModelError>(pack_lod)
+                            })
+                        })
+                        .collect();
+                    let col_handles: Vec<_> = colliders
+                        .iter()
+                        .map(|(col_name, kind, col_mesh)| {
+                            let col_name = col_name.clone();
+                            let kind = kind.clone();
+                            scope.spawn(move || build_pack_collider(col_name, kind, col_mesh))
+                        })
+                        .collect();
+                    let lod_results: Vec<_> = lod_handles
+                        .into_iter()
+                        .map(|h| h.join().expect("MOLDPAK1 LOD worker panicked"))
+                        .collect();
+                    let col_results: Vec<_> = col_handles
+                        .into_iter()
+                        .map(|h| h.join().expect("MOLDPAK1 collider worker panicked"))
+                        .collect();
+                    (lod_results, col_results)
+                });
+                let mut extra_lods = Vec::with_capacity(lods.len());
+                for res in lod_results {
+                    extra_lods.push(res?);
+                }
+                let mut pack_colliders = Vec::with_capacity(colliders.len());
+                for res in col_results {
+                    pack_colliders.push(res?);
+                }
+                (extra_lods, pack_colliders)
+            } else {
+                let mut extra_lods = Vec::with_capacity(lods.len());
+                for (level, lod_mesh, max_dist_err, max_norm_err) in lods {
+                    let lod_level =
+                        u32::try_from(*level).map_err(|_| invalid("LOD level exceeds u32"))?;
+                    let (pack_lod, _) = build_pack_mesh_and_skin(
+                        format!("{name}_LOD{level}"),
+                        lod_level,
+                        lod_mesh,
+                        &slot_to_index,
+                        *max_dist_err,
+                        *max_norm_err,
+                        None,
+                    )?;
+                    extra_lods.push(pack_lod);
+                }
 
-    Ok(PackAsset {
-        name: name.to_owned(),
-        materials: out_materials,
-        textures,
-        lods: pack_lods,
-        colliders: pack_colliders,
-        skin: pack_skin,
+                let mut pack_colliders = Vec::with_capacity(colliders.len());
+                for (col_name, kind, col_mesh) in colliders {
+                    pack_colliders.push(build_pack_collider(
+                        col_name.clone(),
+                        kind.clone(),
+                        col_mesh,
+                    )?);
+                }
+                (extra_lods, pack_colliders)
+            };
+
+        let mut pack_lods = Vec::with_capacity(1 + extra_lods.len());
+        pack_lods.push(lod0_pack);
+        pack_lods.extend(extra_lods);
+
+        Ok(PackAsset {
+            name: name.to_owned(),
+            materials: out_materials,
+            textures,
+            lods: pack_lods,
+            colliders: pack_colliders,
+            skin: pack_skin,
+        })
     })
 }
 
