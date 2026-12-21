@@ -2,11 +2,13 @@
 //! weight & morph mirroring, and quantitative character readiness auditing.
 use super::{
     Bone, Clip, Definition, DeformContext, Influence, MAX_INFLUENCES, MorphDelta, MorphTarget,
-    Pose, bind, closed, sub, valid_name, validate, world64,
+    Pose, bind, closed, deduplicate_poses, sub, valid_name, validate, validate_and_triangulate,
+    validate_definition_with_binding, world64,
 };
-use crate::{ModelError, PolyMesh, VertexId, cross, dot, invalid, spatial, triangulate};
+use crate::fast_hash::VertexLookup;
+use crate::{ModelError, PolyMesh, cross, dot, invalid, spatial, triangulate};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Sampling strategy for [`transfer_skin_weights`].
 #[derive(
@@ -254,10 +256,19 @@ impl PointBvh {
         let root = self.root?;
         let mut best_idx = usize::MAX;
         let mut best_d2 = f64::INFINITY;
-        let mut stack = Vec::with_capacity(64);
-        stack.push((root, self.nodes[root].dist_sq(query)));
+        let mut inline = [(0usize, 0.0f64); 64];
+        let mut inline_len = 1usize;
+        inline[0] = (root, self.nodes[root].dist_sq(query));
+        let mut overflow: Vec<(usize, f64)> = Vec::new();
 
-        while let Some((node_idx, box_d2)) = stack.pop() {
+        while let Some((node_idx, box_d2)) = if let Some(item) = overflow.pop() {
+            Some(item)
+        } else if inline_len > 0 {
+            inline_len -= 1;
+            Some(inline[inline_len])
+        } else {
+            None
+        } {
             if box_d2 > best_d2 {
                 continue;
             }
@@ -275,19 +286,27 @@ impl PointBvh {
                 PointNodeKind::Branch { left, right } => {
                     let ld = self.nodes[left].dist_sq(query);
                     let rd = self.nodes[right].dist_sq(query);
+                    let mut push = |item: (usize, f64)| {
+                        if inline_len < inline.len() {
+                            inline[inline_len] = item;
+                            inline_len += 1;
+                        } else {
+                            overflow.push(item);
+                        }
+                    };
                     if ld <= rd {
                         if rd <= best_d2 {
-                            stack.push((right, rd));
+                            push((right, rd));
                         }
                         if ld <= best_d2 {
-                            stack.push((left, ld));
+                            push((left, ld));
                         }
                     } else {
                         if ld <= best_d2 {
-                            stack.push((left, ld));
+                            push((left, ld));
                         }
                         if rd <= best_d2 {
-                            stack.push((right, rd));
+                            push((right, rd));
                         }
                     }
                 }
@@ -302,27 +321,35 @@ impl PointBvh {
 // Internal Weight & Geometry Helpers
 // ---------------------------------------------------------------------------
 
-fn prune_and_normalize(
-    merged: BTreeMap<u32, f64>,
+#[inline]
+fn add_bone_weight(accum: &mut Vec<(u32, f64)>, bone: u32, weight: f64) {
+    for entry in accum.iter_mut() {
+        if entry.0 == bone {
+            entry.1 += weight;
+            return;
+        }
+    }
+    accum.push((bone, weight));
+}
+
+fn prune_and_normalize_scratch(
+    accum: &mut Vec<(u32, f64)>,
     max_influences: usize,
     fallback_bone: u32,
 ) -> Vec<Influence> {
-    let mut ranked: Vec<(u32, f64)> = merged
-        .into_iter()
-        .filter(|&(_, w)| w.is_finite() && w > 0.0)
-        .collect();
-    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    ranked.truncate(max_influences.clamp(1, MAX_INFLUENCES));
+    accum.retain(|&(_, w)| w.is_finite() && w > 0.0);
+    accum.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    accum.truncate(max_influences.clamp(1, MAX_INFLUENCES));
 
-    let total: f64 = ranked.iter().map(|&(_, w)| w).sum();
-    if ranked.is_empty() || !total.is_finite() || total <= 0.0 {
+    let total: f64 = accum.iter().map(|&(_, w)| w).sum();
+    if accum.is_empty() || !total.is_finite() || total <= 0.0 {
         return vec![Influence {
             bone: fallback_bone,
             weight: 1.0,
         }];
     }
 
-    let mut out: Vec<Influence> = ranked
+    let mut out: Vec<Influence> = accum
         .iter()
         .filter_map(|&(bone, w)| {
             let wf = (w / total) as f32;
@@ -332,7 +359,7 @@ fn prune_and_normalize(
 
     if out.is_empty() {
         out.push(Influence {
-            bone: ranked[0].0,
+            bone: accum[0].0,
             weight: 1.0,
         });
     } else {
@@ -387,27 +414,23 @@ fn barycentric_weights(p: [[f64; 3]; 3], point: [f64; 3]) -> [f64; 3] {
 
 fn vertex_adjacency(mesh: &PolyMesh) -> Vec<Vec<usize>> {
     let v_count = mesh.vertices.len();
-    let vert_index: BTreeMap<VertexId, usize> = mesh
-        .vertices
-        .keys()
-        .enumerate()
-        .map(|(i, &vid)| (vid, i))
-        .collect();
-    let mut adj_sets = vec![BTreeSet::new(); v_count];
+    let vert_index = VertexLookup::from_vertices(&mesh.vertices);
+    let mut adj = vec![Vec::new(); v_count];
     for edge in mesh.edges.values() {
-        if let (Some(&a), Some(&b)) = (
-            vert_index.get(&edge.vertices[0]),
-            vert_index.get(&edge.vertices[1]),
+        if let (Some(a), Some(b)) = (
+            vert_index.get(edge.vertices[0]),
+            vert_index.get(edge.vertices[1]),
         ) && a != b
         {
-            adj_sets[a].insert(b);
-            adj_sets[b].insert(a);
+            adj[a as usize].push(b as usize);
+            adj[b as usize].push(a as usize);
         }
     }
-    adj_sets
-        .into_iter()
-        .map(|set| set.into_iter().collect())
-        .collect()
+    for list in &mut adj {
+        list.sort_unstable();
+        list.dedup();
+    }
+    adj
 }
 
 fn mesh_bounds_f64(mesh: &PolyMesh) -> Result<([f64; 3], [f64; 3]), ModelError> {
@@ -560,6 +583,24 @@ pub fn transfer_skin_weights(
     rest_revision: u64,
     options: &WeightTransferOptions,
 ) -> Result<(Definition, WeightTransferReport), ModelError> {
+    spatial::with_intersection_audit_reuse(|| {
+        transfer_skin_weights_inner(
+            source_mesh,
+            source_skin,
+            target_mesh,
+            rest_revision,
+            options,
+        )
+    })
+}
+
+fn transfer_skin_weights_inner(
+    source_mesh: &PolyMesh,
+    source_skin: &Definition,
+    target_mesh: &PolyMesh,
+    rest_revision: u64,
+    options: &WeightTransferOptions,
+) -> Result<(Definition, WeightTransferReport), ModelError> {
     if options.smooth_iterations > 16 {
         return Err(invalid(
             "transfer_skin_weights smooth_iterations must be in 0..=16",
@@ -576,7 +617,7 @@ pub fn transfer_skin_weights(
         ));
     }
 
-    validate(
+    let (_, source_tri) = validate_and_triangulate(
         source_mesh,
         source_skin.binding.source_revision,
         source_skin,
@@ -589,42 +630,70 @@ pub fn transfer_skin_weights(
         .map(|p| p.map(f64::from))
         .collect();
     let v_count = target_points.len();
-    let mut weights: Vec<Vec<Influence>> = Vec::with_capacity(v_count);
-    let mut max_dist = 0.0_f64;
-    let mut sum_dist = 0.0_f64;
+    let threads = spatial::cached_parallelism();
+    let max_influences = options.max_influences;
+    let mut weights: Vec<Vec<Influence>> = vec![Vec::new(); v_count];
+    let mut distances: Vec<f64> = vec![0.0_f64; v_count];
 
     match options.mode {
         WeightTransferMode::SmoothNearestSurface => {
             let index = spatial::SpatialIndex::new(source_mesh)?;
-            let source_tri = triangulate(source_mesh)?;
-            let hits = index.nearest_batch(&target_points)?;
-            for hit_opt in hits {
-                let hit =
-                    hit_opt.ok_or_else(|| invalid("transfer source mesh contains no triangles"))?;
-                max_dist = max_dist.max(hit.distance);
-                sum_dist += hit.distance;
+            let process_chunk = |pts: &[[f64; 3]],
+                                 out_w: &mut [Vec<Influence>],
+                                 out_d: &mut [f64]|
+             -> Result<(), ModelError> {
+                let mut accum: Vec<(u32, f64)> = Vec::with_capacity(12);
+                for ((&pt, w_dst), d_dst) in pts.iter().zip(out_w.iter_mut()).zip(out_d.iter_mut())
+                {
+                    let hit = index
+                        .nearest(pt)?
+                        .ok_or_else(|| invalid("transfer source mesh contains no triangles"))?;
+                    *d_dst = hit.distance;
 
-                let tri = source_tri.mesh.triangles[hit.triangle];
-                let corners = tri.map(|idx| source_tri.mesh.positions[idx as usize].map(f64::from));
-                let bary = barycentric_weights(corners, hit.point);
+                    let tri = source_tri.mesh.triangles[hit.triangle];
+                    let corners =
+                        tri.map(|idx| source_tri.mesh.positions[idx as usize].map(f64::from));
+                    let bary = barycentric_weights(corners, hit.point);
 
-                let mut merged = BTreeMap::<u32, f64>::new();
-                for (k, &bw) in bary.iter().enumerate() {
-                    if bw <= 0.0 {
-                        continue;
+                    accum.clear();
+                    for (k, &bw) in bary.iter().enumerate() {
+                        if bw <= 0.0 {
+                            continue;
+                        }
+                        for inf in &source_skin.weights[tri[k] as usize] {
+                            add_bone_weight(&mut accum, inf.bone, bw * f64::from(inf.weight));
+                        }
                     }
-                    for inf in &source_skin.weights[tri[k] as usize] {
-                        *merged.entry(inf.bone).or_default() += bw * f64::from(inf.weight);
-                    }
+                    let fallback = source_skin.weights[tri[0] as usize]
+                        .first()
+                        .map_or(0, |inf| inf.bone);
+                    *w_dst = prune_and_normalize_scratch(&mut accum, max_influences, fallback);
                 }
-                let fallback = source_skin.weights[tri[0] as usize]
-                    .first()
-                    .map_or(0, |inf| inf.bone);
-                weights.push(prune_and_normalize(
-                    merged,
-                    options.max_influences,
-                    fallback,
-                ));
+                Ok(())
+            };
+
+            if v_count < 64 || threads < 2 {
+                process_chunk(&target_points, &mut weights, &mut distances)?;
+            } else {
+                let worker_count = threads.min(v_count.div_ceil(32)).max(1);
+                let chunk_size = v_count.div_ceil(worker_count);
+                let results: Vec<Result<(), ModelError>> = std::thread::scope(|scope| {
+                    let mut handles = Vec::with_capacity(worker_count);
+                    for ((pts, out_w), out_d) in target_points
+                        .chunks(chunk_size)
+                        .zip(weights.chunks_mut(chunk_size))
+                        .zip(distances.chunks_mut(chunk_size))
+                    {
+                        handles.push(scope.spawn(move || process_chunk(pts, out_w, out_d)));
+                    }
+                    handles
+                        .into_iter()
+                        .map(|h| h.join().expect("transfer_skin_weights worker panicked"))
+                        .collect()
+                });
+                for res in results {
+                    res?;
+                }
             }
         }
         WeightTransferMode::NearestVertex => {
@@ -634,27 +703,61 @@ pub fn transfer_skin_weights(
                 .map(|p| p.map(f64::from))
                 .collect();
             let bvh = PointBvh::new(source_points);
-            for &pt in &target_points {
-                let (src_vi, dist) = bvh
-                    .nearest(pt)
-                    .ok_or_else(|| invalid("transfer source mesh contains no vertices"))?;
-                max_dist = max_dist.max(dist);
-                sum_dist += dist;
+            let process_chunk = |pts: &[[f64; 3]],
+                                 out_w: &mut [Vec<Influence>],
+                                 out_d: &mut [f64]|
+             -> Result<(), ModelError> {
+                let mut accum: Vec<(u32, f64)> = Vec::with_capacity(MAX_INFLUENCES);
+                for ((&pt, w_dst), d_dst) in pts.iter().zip(out_w.iter_mut()).zip(out_d.iter_mut())
+                {
+                    let (src_vi, dist) = bvh
+                        .nearest(pt)
+                        .ok_or_else(|| invalid("transfer source mesh contains no vertices"))?;
+                    *d_dst = dist;
 
-                let mut merged = BTreeMap::<u32, f64>::new();
-                for inf in &source_skin.weights[src_vi] {
-                    *merged.entry(inf.bone).or_default() += f64::from(inf.weight);
+                    accum.clear();
+                    for inf in &source_skin.weights[src_vi] {
+                        add_bone_weight(&mut accum, inf.bone, f64::from(inf.weight));
+                    }
+                    let fallback = source_skin.weights[src_vi]
+                        .first()
+                        .map_or(0, |inf| inf.bone);
+                    *w_dst = prune_and_normalize_scratch(&mut accum, max_influences, fallback);
                 }
-                let fallback = source_skin.weights[src_vi]
-                    .first()
-                    .map_or(0, |inf| inf.bone);
-                weights.push(prune_and_normalize(
-                    merged,
-                    options.max_influences,
-                    fallback,
-                ));
+                Ok(())
+            };
+
+            if v_count < 64 || threads < 2 {
+                process_chunk(&target_points, &mut weights, &mut distances)?;
+            } else {
+                let worker_count = threads.min(v_count.div_ceil(32)).max(1);
+                let chunk_size = v_count.div_ceil(worker_count);
+                let results: Vec<Result<(), ModelError>> = std::thread::scope(|scope| {
+                    let mut handles = Vec::with_capacity(worker_count);
+                    for ((pts, out_w), out_d) in target_points
+                        .chunks(chunk_size)
+                        .zip(weights.chunks_mut(chunk_size))
+                        .zip(distances.chunks_mut(chunk_size))
+                    {
+                        handles.push(scope.spawn(move || process_chunk(pts, out_w, out_d)));
+                    }
+                    handles
+                        .into_iter()
+                        .map(|h| h.join().expect("transfer_skin_weights worker panicked"))
+                        .collect()
+                });
+                for res in results {
+                    res?;
+                }
             }
         }
+    }
+
+    let mut max_dist = 0.0_f64;
+    let mut sum_dist = 0.0_f64;
+    for &dist in &distances {
+        max_dist = max_dist.max(dist);
+        sum_dist += dist;
     }
 
     if options.smooth_iterations > 0 && options.smooth_factor > 0.0 {
@@ -665,23 +768,74 @@ pub fn transfer_skin_weights(
         let mut next = vec![Vec::new(); v_count];
 
         for _ in 0..options.smooth_iterations {
-            for (v, dst) in next.iter_mut().enumerate() {
-                if neighbors[v].is_empty() {
-                    dst.clone_from(&cur[v]);
-                    continue;
-                }
-                let inv_deg = factor / (neighbors[v].len() as f64);
-                let mut merged = BTreeMap::<u32, f64>::new();
-                for inf in &cur[v] {
-                    *merged.entry(inf.bone).or_default() += keep * f64::from(inf.weight);
-                }
-                for &n in &neighbors[v] {
-                    for inf in &cur[n] {
-                        *merged.entry(inf.bone).or_default() += inv_deg * f64::from(inf.weight);
+            if v_count < 256 || threads < 2 {
+                let mut accum: Vec<(u32, f64)> = Vec::with_capacity(16);
+                for (v, dst) in next.iter_mut().enumerate() {
+                    if neighbors[v].is_empty() {
+                        dst.clone_from(&cur[v]);
+                        continue;
                     }
+                    let inv_deg = factor / (neighbors[v].len() as f64);
+                    accum.clear();
+                    for inf in &cur[v] {
+                        add_bone_weight(&mut accum, inf.bone, keep * f64::from(inf.weight));
+                    }
+                    for &n in &neighbors[v] {
+                        for inf in &cur[n] {
+                            add_bone_weight(&mut accum, inf.bone, inv_deg * f64::from(inf.weight));
+                        }
+                    }
+                    let fallback = cur[v].first().map_or(0, |inf| inf.bone);
+                    *dst = prune_and_normalize_scratch(&mut accum, max_influences, fallback);
                 }
-                let fallback = cur[v].first().map_or(0, |inf| inf.bone);
-                *dst = prune_and_normalize(merged, options.max_influences, fallback);
+            } else {
+                let worker_count = threads.min(v_count.div_ceil(128)).max(1);
+                let chunk_size = v_count.div_ceil(worker_count);
+                let cur_ref = &cur;
+                let neighbors_ref = &neighbors;
+                std::thread::scope(|scope| {
+                    let mut handles = Vec::with_capacity(worker_count);
+                    for (ci, next_chunk) in next.chunks_mut(chunk_size).enumerate() {
+                        let start_v = ci * chunk_size;
+                        handles.push(scope.spawn(move || {
+                            let mut accum: Vec<(u32, f64)> = Vec::with_capacity(16);
+                            for (offset, dst) in next_chunk.iter_mut().enumerate() {
+                                let v = start_v + offset;
+                                if neighbors_ref[v].is_empty() {
+                                    dst.clone_from(&cur_ref[v]);
+                                    continue;
+                                }
+                                let inv_deg = factor / (neighbors_ref[v].len() as f64);
+                                accum.clear();
+                                for inf in &cur_ref[v] {
+                                    add_bone_weight(
+                                        &mut accum,
+                                        inf.bone,
+                                        keep * f64::from(inf.weight),
+                                    );
+                                }
+                                for &n in &neighbors_ref[v] {
+                                    for inf in &cur_ref[n] {
+                                        add_bone_weight(
+                                            &mut accum,
+                                            inf.bone,
+                                            inv_deg * f64::from(inf.weight),
+                                        );
+                                    }
+                                }
+                                let fallback = cur_ref[v].first().map_or(0, |inf| inf.bone);
+                                *dst = prune_and_normalize_scratch(
+                                    &mut accum,
+                                    max_influences,
+                                    fallback,
+                                );
+                            }
+                        }));
+                    }
+                    for h in handles {
+                        h.join().expect("weight smoothing worker panicked");
+                    }
+                });
             }
             std::mem::swap(&mut cur, &mut next);
         }
@@ -708,7 +862,7 @@ pub fn transfer_skin_weights(
             })
             .collect();
         def.clips = copied_clips;
-        validate(target_mesh, rest_revision, &def)?;
+        validate_definition_with_binding(&def.binding, &def)?;
     }
 
     let mean_dist = if v_count > 0 {
@@ -892,20 +1046,21 @@ pub fn mirror_skin_weights(
     let mut mirrored_vertices = 0usize;
     let mut centerline_vertices = 0usize;
     let mut max_match_dist = 0.0_f64;
+    let mut accum: Vec<(u32, f64)> = Vec::with_capacity(MAX_INFLUENCES * 2);
 
     for (vi, &p) in points.iter().enumerate() {
         let fallback = skin.weights[vi].first().map_or(0, |inf| inf.bone);
         if p[0].abs() <= tol {
             centerline_vertices += 1;
-            let mut merged = BTreeMap::<u32, f64>::new();
+            accum.clear();
             for inf in &skin.weights[vi] {
                 let half = 0.5 * f64::from(inf.weight);
-                *merged.entry(inf.bone).or_default() += half;
+                add_bone_weight(&mut accum, inf.bone, half);
                 let partner = bone_pair[inf.bone as usize] as u32;
-                *merged.entry(partner).or_default() += half;
+                add_bone_weight(&mut accum, partner, half);
             }
-            new_weights.push(prune_and_normalize(
-                merged,
+            new_weights.push(prune_and_normalize_scratch(
+                &mut accum,
                 options.max_influences,
                 fallback,
             ));
@@ -918,12 +1073,12 @@ pub fn mirror_skin_weights(
             p[0] < -tol
         };
         if is_source {
-            let mut merged = BTreeMap::<u32, f64>::new();
+            accum.clear();
             for inf in &skin.weights[vi] {
-                *merged.entry(inf.bone).or_default() += f64::from(inf.weight);
+                add_bone_weight(&mut accum, inf.bone, f64::from(inf.weight));
             }
-            new_weights.push(prune_and_normalize(
-                merged,
+            new_weights.push(prune_and_normalize_scratch(
+                &mut accum,
                 options.max_influences,
                 fallback,
             ));
@@ -935,16 +1090,16 @@ pub fn mirror_skin_weights(
                 .ok_or_else(|| invalid("mirror_skin_weights requires a non-empty mesh"))?;
             max_match_dist = max_match_dist.max(dist);
 
-            let mut merged = BTreeMap::<u32, f64>::new();
+            accum.clear();
             for inf in &skin.weights[src_vi] {
                 let mapped = bone_pair[inf.bone as usize] as u32;
-                *merged.entry(mapped).or_default() += f64::from(inf.weight);
+                add_bone_weight(&mut accum, mapped, f64::from(inf.weight));
             }
             let src_fallback = bone_pair[skin.weights[src_vi]
                 .first()
                 .map_or(0, |inf| inf.bone as usize)] as u32;
-            new_weights.push(prune_and_normalize(
-                merged,
+            new_weights.push(prune_and_normalize_scratch(
+                &mut accum,
                 options.max_influences,
                 src_fallback,
             ));
@@ -953,7 +1108,7 @@ pub fn mirror_skin_weights(
 
     let mut out = skin.clone();
     out.weights = new_weights;
-    validate(mesh, skin.binding.source_revision, &out)?;
+    validate_definition_with_binding(&skin.binding, &out)?;
 
     Ok((
         out,
@@ -1052,6 +1207,17 @@ pub fn mirror_morph_target(
 /// manifold watertightness, skin weights, clip deformation stress, and optional garment
 /// poke-through against a `reference_body`.
 pub fn audit_character(
+    mesh: &PolyMesh,
+    skin: Option<&Definition>,
+    reference_body: Option<&PolyMesh>,
+    options: &CharacterAuditOptions,
+) -> Result<CharacterAuditReport, ModelError> {
+    spatial::with_intersection_audit_reuse(|| {
+        audit_character_inner(mesh, skin, reference_body, options)
+    })
+}
+
+fn audit_character_inner(
     mesh: &PolyMesh,
     skin: Option<&Definition>,
     reference_body: Option<&PolyMesh>,
@@ -1168,6 +1334,8 @@ pub fn audit_character(
                 let mut all_samples_valid = true;
 
                 if options.clip_sample_steps > 0 {
+                    let mut sample_meta: Vec<(&str, f32)> = Vec::new();
+                    let mut sample_poses: Vec<&Pose> = Vec::new();
                     for clip in &def.clips {
                         let duration = clip.keys.last().map_or(0.0_f32, |k| k.time);
                         for step in 0..options.clip_sample_steps {
@@ -1179,9 +1347,24 @@ pub fn audit_character(
                                 .rev()
                                 .find(|k| k.time <= time_sec)
                                 .unwrap_or(&clip.keys[0]);
+                            sample_meta.push((clip.name.as_str(), time_sec));
+                            sample_poses.push(&key.pose);
+                        }
+                    }
 
-                            match ctx.deform_pose_report_and_positions(def, &key.pose) {
-                                Ok((posed_positions, report)) => {
+                    struct StressEval {
+                        max_stretch: f64,
+                        min_comp: f64,
+                        collapsed_edge: bool,
+                        collapsed_triangles: usize,
+                        geometry_valid: bool,
+                    }
+
+                    let (unique_poses, pose_mapping) = deduplicate_poses(&sample_poses);
+                    let eval_unique =
+                        |pose: &Pose, snapshot: &mut PolyMesh| -> Result<StressEval, String> {
+                            match ctx.evaluate_pose_core_with_scratch(def, pose, false, snapshot) {
+                                Ok((posed_positions, _, report, _)) => {
                                     let mut max_stretch = 1.0_f64;
                                     let mut min_comp = 1.0_f64;
                                     let mut collapsed_edge = false;
@@ -1210,47 +1393,129 @@ pub fn audit_character(
                                         }
                                     }
 
-                                    let collapsed_triangles = report.collapsed_triangles.len();
-                                    let valid = report.geometry_valid
-                                        && !collapsed_edge
-                                        && collapsed_triangles == 0
-                                        && max_stretch <= max_stretch_limit
-                                        && min_comp >= min_comp_limit;
-                                    if !valid {
-                                        all_samples_valid = false;
-                                        warnings.push(format!(
-                                            "clip '{}' at t={time_sec:.3}s failed stress audit (stretch={max_stretch:.3}, comp={min_comp:.3}, collapsed={collapsed_triangles}, geom_valid={})",
-                                            clip.name, report.geometry_valid
-                                        ));
-                                    }
-                                    pose_stress_samples.push(PoseStressSample {
-                                        clip_name: clip.name.clone(),
-                                        time_sec,
-                                        max_edge_stretch_ratio: if collapsed_edge {
-                                            1e6
-                                        } else {
-                                            max_stretch as f32
-                                        },
-                                        min_edge_compression_ratio: min_comp as f32,
-                                        collapsed_triangles,
-                                        valid,
-                                    });
+                                    Ok(StressEval {
+                                        max_stretch,
+                                        min_comp,
+                                        collapsed_edge,
+                                        collapsed_triangles: report.collapsed_triangles.len(),
+                                        geometry_valid: report.geometry_valid,
+                                    })
                                 }
-                                Err(err) => {
+                                Err(err) => Err(err.to_string()),
+                            }
+                        };
+
+                    let threads = spatial::cached_parallelism();
+                    let worker_count = threads.min(unique_poses.len());
+                    let unique_results: Vec<Result<StressEval, String>> = if worker_count <= 1 {
+                        let mut snapshot = ctx.clone_snapshot_template();
+                        unique_poses
+                            .iter()
+                            .map(|pose| eval_unique(pose, &mut snapshot))
+                            .collect()
+                    } else {
+                        let next_idx = std::sync::atomic::AtomicUsize::new(0);
+                        let worker_chunks: Vec<Vec<(usize, Result<StressEval, String>)>> =
+                            std::thread::scope(|scope| {
+                                let next_ref = &next_idx;
+                                let unique_ref = &unique_poses;
+                                let eval_ref = &eval_unique;
+                                let ctx_ref = &ctx;
+                                let mut handles = Vec::with_capacity(worker_count - 1);
+                                for _ in 1..worker_count {
+                                    handles.push(scope.spawn(move || {
+                                        let mut local = Vec::new();
+                                        let mut snapshot: Option<PolyMesh> = None;
+                                        loop {
+                                            let u = next_ref
+                                                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                            if u >= unique_ref.len() {
+                                                break;
+                                            }
+                                            let scratch = snapshot.get_or_insert_with(|| {
+                                                ctx_ref.clone_snapshot_template()
+                                            });
+                                            local.push((u, eval_ref(unique_ref[u], scratch)));
+                                        }
+                                        local
+                                    }));
+                                }
+                                let mut main_local = Vec::new();
+                                let mut snapshot: Option<PolyMesh> = None;
+                                loop {
+                                    let u =
+                                        next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                    if u >= unique_ref.len() {
+                                        break;
+                                    }
+                                    let scratch = snapshot
+                                        .get_or_insert_with(|| ctx_ref.clone_snapshot_template());
+                                    main_local.push((u, eval_ref(unique_ref[u], scratch)));
+                                }
+                                let mut all = Vec::with_capacity(worker_count);
+                                all.push(main_local);
+                                for h in handles {
+                                    all.push(h.join().expect("audit_character worker panicked"));
+                                }
+                                all
+                            });
+                        let mut slots: Vec<Option<Result<StressEval, String>>> =
+                            (0..unique_poses.len()).map(|_| None).collect();
+                        for chunk in worker_chunks {
+                            for (u, res) in chunk {
+                                slots[u] = Some(res);
+                            }
+                        }
+                        slots
+                            .into_iter()
+                            .map(|s| s.expect("missing audit_character stress slot"))
+                            .collect()
+                    };
+
+                    for (&(clip_name, time_sec), &u) in sample_meta.iter().zip(&pose_mapping) {
+                        match &unique_results[u] {
+                            Ok(eval) => {
+                                let valid = eval.geometry_valid
+                                    && !eval.collapsed_edge
+                                    && eval.collapsed_triangles == 0
+                                    && eval.max_stretch <= max_stretch_limit
+                                    && eval.min_comp >= min_comp_limit;
+                                if !valid {
                                     all_samples_valid = false;
                                     warnings.push(format!(
-                                        "clip '{}' at t={time_sec:.3}s failed deformation: {err}",
-                                        clip.name
+                                        "clip '{clip_name}' at t={time_sec:.3}s failed stress audit (stretch={:.3}, comp={:.3}, collapsed={}, geom_valid={})",
+                                        eval.max_stretch,
+                                        eval.min_comp,
+                                        eval.collapsed_triangles,
+                                        eval.geometry_valid
                                     ));
-                                    pose_stress_samples.push(PoseStressSample {
-                                        clip_name: clip.name.clone(),
-                                        time_sec,
-                                        max_edge_stretch_ratio: 1e6,
-                                        min_edge_compression_ratio: 0.0,
-                                        collapsed_triangles: triangle_count,
-                                        valid: false,
-                                    });
                                 }
+                                pose_stress_samples.push(PoseStressSample {
+                                    clip_name: clip_name.to_owned(),
+                                    time_sec,
+                                    max_edge_stretch_ratio: if eval.collapsed_edge {
+                                        1e6
+                                    } else {
+                                        eval.max_stretch as f32
+                                    },
+                                    min_edge_compression_ratio: eval.min_comp as f32,
+                                    collapsed_triangles: eval.collapsed_triangles,
+                                    valid,
+                                });
+                            }
+                            Err(err) => {
+                                all_samples_valid = false;
+                                warnings.push(format!(
+                                    "clip '{clip_name}' at t={time_sec:.3}s failed deformation: {err}"
+                                ));
+                                pose_stress_samples.push(PoseStressSample {
+                                    clip_name: clip_name.to_owned(),
+                                    time_sec,
+                                    max_edge_stretch_ratio: 1e6,
+                                    min_edge_compression_ratio: 0.0,
+                                    collapsed_triangles: triangle_count,
+                                    valid: false,
+                                });
                             }
                         }
                     }

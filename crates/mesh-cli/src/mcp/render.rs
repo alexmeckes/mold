@@ -594,15 +594,79 @@ fn decode_referenced_textures(
             uris.insert(tex_ref.uri.as_str());
         }
     }
+    let to_decode: Vec<(&str, &[u8])> = uris
+        .into_iter()
+        .filter_map(|uri| {
+            embedded_textures
+                .get(uri)
+                .map(|bytes| (uri, bytes.as_slice()))
+        })
+        .collect();
+    if to_decode.len() <= 1 {
+        let mut decoded = BTreeMap::new();
+        for (uri, bytes) in to_decode {
+            if let Some(img) = decode_embedded_png(bytes) {
+                decoded.insert(uri.to_owned(), img);
+            }
+        }
+        return decoded;
+    }
+
+    let worker_count = to_decode.len().min(4);
+    let chunk_size = to_decode.len().div_ceil(worker_count);
+    let chunks: Vec<&[(&str, &[u8])]> = to_decode.chunks(chunk_size).collect();
+    let decoded_chunks: Vec<Vec<(String, DecodedPng)>> = std::thread::scope(|s| {
+        let mut handles = Vec::with_capacity(chunks.len().saturating_sub(1));
+        for chunk in &chunks[1..] {
+            handles.push(s.spawn(move || {
+                chunk
+                    .iter()
+                    .filter_map(|&(uri, bytes)| {
+                        decode_embedded_png(bytes).map(|img| (uri.to_owned(), img))
+                    })
+                    .collect::<Vec<_>>()
+            }));
+        }
+        let first: Vec<(String, DecodedPng)> = chunks[0]
+            .iter()
+            .filter_map(|&(uri, bytes)| decode_embedded_png(bytes).map(|img| (uri.to_owned(), img)))
+            .collect();
+        let mut out = Vec::with_capacity(chunks.len());
+        out.push(first);
+        for h in handles {
+            out.push(h.join().expect("texture decode thread panicked"));
+        }
+        out
+    });
+
     let mut decoded = BTreeMap::new();
-    for uri in uris {
-        if let Some(bytes) = embedded_textures.get(uri)
-            && let Some(img) = decode_embedded_png(bytes)
-        {
-            decoded.insert(uri.to_owned(), img);
+    for chunk in decoded_chunks {
+        for (uri, img) in chunk {
+            decoded.insert(uri, img);
         }
     }
     decoded
+}
+
+type TriangulatedMesh = (mesh_model::Triangulation, Vec<[[f32; 3]; 3]>);
+type MeshAndTextures = (TriangulatedMesh, BTreeMap<String, DecodedPng>);
+
+fn prepare_mesh_and_textures(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<MeshAndTextures> {
+    let need_textures = opts.shading == ShadingMode::Material
+        && !opts.pbr_materials.is_empty()
+        && !opts.embedded_textures.is_empty();
+    if !need_textures {
+        let tri = mesh_model::shading::triangulate_with_corner_normals(mesh)?;
+        return Ok((tri, BTreeMap::new()));
+    }
+    let (tri_res, decoded_textures) = std::thread::scope(|s| {
+        let tex_handle =
+            s.spawn(|| decode_referenced_textures(opts.pbr_materials, opts.embedded_textures));
+        let tri_res = mesh_model::shading::triangulate_with_corner_normals(mesh);
+        let decoded = tex_handle.join().expect("texture decode thread panicked");
+        (tri_res, decoded)
+    });
+    Ok((tri_res?, decoded_textures))
 }
 
 struct PreparedPbrMaterial<'a> {
@@ -3013,12 +3077,97 @@ struct ProjectedTri {
     flat_rgba: Option<[u8; 4]>,
 }
 
+#[derive(Clone, Copy)]
+struct PreparedTriMeta {
+    pbr_mat_idx: Option<usize>,
+    base_color: [f32; 3],
+    color: [[f32; 4]; 3],
+    has_vertex_colors: bool,
+    tangent: [f32; 3],
+    bitangent: [f32; 3],
+}
+
+fn prepare_tri_meta(
+    mesh: &PolyMesh,
+    triangulation: &mesh_model::Triangulation,
+    corner_normals: &[[[f32; 3]; 3]],
+    shading: ShadingMode,
+    materials: &BTreeMap<u32, ViewMaterial>,
+    pbr_table: &PreparedPbrTable<'_>,
+) -> Option<Vec<PreparedTriMeta>> {
+    if !matches!(shading, ShadingMode::Material | ShadingMode::VertexColor) {
+        return None;
+    }
+    let tri_count = triangulation.mesh.triangles.len();
+    let mut out = Vec::with_capacity(tri_count);
+    let mut last_face: Option<(mesh_model::FaceId, Option<usize>, [f32; 3])> = None;
+    for (tri_idx, tri) in triangulation.mesh.triangles.iter().enumerate() {
+        let (pbr_mat_idx, base_color) = if shading == ShadingMode::Material {
+            let face_id = triangulation.triangle_faces[tri_idx];
+            if let Some((prev_fid, prev_pbr, prev_base)) = last_face
+                && prev_fid == face_id
+            {
+                (prev_pbr, prev_base)
+            } else {
+                let mat_id = mesh.faces.get(&face_id).map_or(0, |f| f.material);
+                let pbr_idx = pbr_table.idx_for_slot(mat_id);
+                let base = material_color(mat_id, materials);
+                last_face = Some((face_id, pbr_idx, base));
+                (pbr_idx, base)
+            }
+        } else {
+            (None, [0.5, 0.5, 0.5])
+        };
+
+        let vcol_opt = triangle_corner_colors(mesh, triangulation, tri_idx);
+        let (color, has_vertex_colors) = match (shading, vcol_opt) {
+            (ShadingMode::VertexColor, Some(c)) => (c, true),
+            (ShadingMode::VertexColor, None) => ([FALLBACK_VERTEX_COLOR; 3], false),
+            (ShadingMode::Material, Some(c)) => (c, true),
+            _ => ([[1.0; 4]; 3], false),
+        };
+
+        let (tangent, bitangent) =
+            if pbr_mat_idx.is_some_and(|idx| pbr_table.materials[idx].normal_tex.is_some()) {
+                let [n0, n1, n2] = corner_normals[tri_idx];
+                let n_avg = [
+                    n0[0] + n1[0] + n2[0],
+                    n0[1] + n1[1] + n2[1],
+                    n0[2] + n1[2] + n2[2],
+                ];
+                let uv = triangulation.mesh.corner_uvs[tri_idx];
+                compute_triangle_tbn(
+                    triangulation.mesh.positions[tri[0] as usize],
+                    triangulation.mesh.positions[tri[1] as usize],
+                    triangulation.mesh.positions[tri[2] as usize],
+                    uv[0],
+                    uv[1],
+                    uv[2],
+                    n_avg,
+                )
+            } else {
+                ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+            };
+
+        out.push(PreparedTriMeta {
+            pbr_mat_idx,
+            base_color,
+            color,
+            has_vertex_colors,
+            tangent,
+            bitangent,
+        });
+    }
+    Some(out)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn rasterize_tile_buffer(
     dest_height: usize,
     mesh: &PolyMesh,
     triangulation: &mesh_model::Triangulation,
     corner_normals: &[[[f32; 3]; 3]],
+    tri_meta: Option<&[PreparedTriMeta]>,
     view: CameraView,
     vp: Viewport,
     wireframe: bool,
@@ -3037,6 +3186,7 @@ fn rasterize_tile_buffer(
         mesh,
         triangulation,
         corner_normals,
+        tri_meta,
         view_basis(view),
         &triangulation.mesh.positions,
         vp,
@@ -3059,6 +3209,7 @@ fn rasterize_tile_buffer_custom(
     mesh: &PolyMesh,
     triangulation: &mesh_model::Triangulation,
     corner_normals: &[[[f32; 3]; 3]],
+    tri_meta: Option<&[PreparedTriMeta]>,
     basis: Basis,
     fit_positions: &[[f32; 3]],
     vp: Viewport,
@@ -3130,6 +3281,7 @@ fn rasterize_tile_buffer_custom(
             .iter()
             .map(|&p| proj.project_xyzw(p))
             .collect();
+        let mut last_face: Option<(mesh_model::FaceId, Option<usize>, [f32; 3])> = None;
         for (tri_idx, tri) in triangulation.mesh.triangles.iter().enumerate() {
             let i0 = tri[0] as usize;
             let i1 = tri[1] as usize;
@@ -3157,50 +3309,74 @@ fn rasterize_tile_buffer_custom(
                 continue;
             }
 
-            let face_id = triangulation.triangle_faces[tri_idx];
-            let mat_id = if shading == ShadingMode::Material {
-                mesh.faces.get(&face_id).map_or(0, |f| f.material)
-            } else {
-                0
-            };
-            let pbr_mat_idx = if shading == ShadingMode::Material {
-                pbr_table.idx_for_slot(mat_id)
-            } else {
-                None
-            };
-            let base_color = match shading {
-                ShadingMode::Clay => CLAY_COLOR,
-                ShadingMode::Material => material_color(mat_id, materials),
-                ShadingMode::Normals | ShadingMode::VertexColor => [0.5, 0.5, 0.5],
-            };
-
             let uv = triangulation.mesh.corner_uvs[tri_idx];
-            let vcol_opt = if need_vcolors {
-                triangle_corner_colors(mesh, triangulation, tri_idx)
-            } else {
-                None
-            };
-            let (color, has_vertex_colors) = match (shading, vcol_opt) {
-                (ShadingMode::VertexColor, Some(c)) => (c, true),
-                (ShadingMode::VertexColor, None) => ([FALLBACK_VERTEX_COLOR; 3], false),
-                (ShadingMode::Material, Some(c)) => (c, true),
-                _ => ([[1.0; 4]; 3], false),
-            };
-
             let wpos0 = triangulation.mesh.positions[i0];
             let wpos1 = triangulation.mesh.positions[i1];
             let wpos2 = triangulation.mesh.positions[i2];
             let [n0, n1, n2] = corner_normals[tri_idx];
-            let (tangent, bitangent) = if pbr_mat_idx.is_some() {
-                let n_avg = [
-                    n0[0] + n1[0] + n2[0],
-                    n0[1] + n1[1] + n2[1],
-                    n0[2] + n1[2] + n2[2],
-                ];
-                compute_triangle_tbn(wpos0, wpos1, wpos2, uv[0], uv[1], uv[2], n_avg)
-            } else {
-                ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
-            };
+
+            let (pbr_mat_idx, base_color, color, has_vertex_colors, tangent, bitangent) =
+                if let Some(meta_slice) = tri_meta {
+                    let meta = meta_slice[tri_idx];
+                    (
+                        meta.pbr_mat_idx,
+                        meta.base_color,
+                        meta.color,
+                        meta.has_vertex_colors,
+                        meta.tangent,
+                        meta.bitangent,
+                    )
+                } else {
+                    let (pbr_mat_idx, base_color) = match shading {
+                        ShadingMode::Clay => (None, CLAY_COLOR),
+                        ShadingMode::Normals | ShadingMode::VertexColor => (None, [0.5, 0.5, 0.5]),
+                        ShadingMode::Material => {
+                            let face_id = triangulation.triangle_faces[tri_idx];
+                            if let Some((prev_fid, prev_pbr, prev_base)) = last_face
+                                && prev_fid == face_id
+                            {
+                                (prev_pbr, prev_base)
+                            } else {
+                                let mat_id = mesh.faces.get(&face_id).map_or(0, |f| f.material);
+                                let pbr_idx = pbr_table.idx_for_slot(mat_id);
+                                let base = material_color(mat_id, materials);
+                                last_face = Some((face_id, pbr_idx, base));
+                                (pbr_idx, base)
+                            }
+                        }
+                    };
+                    let vcol_opt = if need_vcolors {
+                        triangle_corner_colors(mesh, triangulation, tri_idx)
+                    } else {
+                        None
+                    };
+                    let (color, has_vertex_colors) = match (shading, vcol_opt) {
+                        (ShadingMode::VertexColor, Some(c)) => (c, true),
+                        (ShadingMode::VertexColor, None) => ([FALLBACK_VERTEX_COLOR; 3], false),
+                        (ShadingMode::Material, Some(c)) => (c, true),
+                        _ => ([[1.0; 4]; 3], false),
+                    };
+                    let (tangent, bitangent) = if pbr_mat_idx
+                        .is_some_and(|idx| pbr_table.materials[idx].normal_tex.is_some())
+                    {
+                        let n_avg = [
+                            n0[0] + n1[0] + n2[0],
+                            n0[1] + n1[1] + n2[1],
+                            n0[2] + n1[2] + n2[2],
+                        ];
+                        compute_triangle_tbn(wpos0, wpos1, wpos2, uv[0], uv[1], uv[2], n_avg)
+                    } else {
+                        ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                    };
+                    (
+                        pbr_mat_idx,
+                        base_color,
+                        color,
+                        has_vertex_colors,
+                        tangent,
+                        bitangent,
+                    )
+                };
 
             let is_flat = n0 == n1 && n1 == n2;
             let flat_rgba = match shading {
@@ -3259,19 +3435,25 @@ fn rasterize_tile_buffer_custom(
             });
         }
     } else {
+        let mut last_face: Option<(mesh_model::FaceId, Option<usize>, [f32; 3])> = None;
         for (tri_idx, tri) in triangulation.mesh.triangles.iter().enumerate() {
             let [n0_in, n1_in, n2_in] = corner_normals[tri_idx];
             let uv_in = triangulation.mesh.corner_uvs[tri_idx];
-            let vcol_opt = if need_vcolors {
-                triangle_corner_colors(mesh, triangulation, tri_idx)
+            let (color_in, has_vertex_colors) = if let Some(meta_slice) = tri_meta {
+                let meta = meta_slice[tri_idx];
+                (meta.color, meta.has_vertex_colors)
             } else {
-                None
-            };
-            let (color_in, has_vertex_colors) = match (shading, vcol_opt) {
-                (ShadingMode::VertexColor, Some(c)) => (c, true),
-                (ShadingMode::VertexColor, None) => ([FALLBACK_VERTEX_COLOR; 3], false),
-                (ShadingMode::Material, Some(c)) => (c, true),
-                _ => ([[1.0; 4]; 3], false),
+                let vcol_opt = if need_vcolors {
+                    triangle_corner_colors(mesh, triangulation, tri_idx)
+                } else {
+                    None
+                };
+                match (shading, vcol_opt) {
+                    (ShadingMode::VertexColor, Some(c)) => (c, true),
+                    (ShadingMode::VertexColor, None) => ([FALLBACK_VERTEX_COLOR; 3], false),
+                    (ShadingMode::Material, Some(c)) => (c, true),
+                    _ => ([[1.0; 4]; 3], false),
+                }
             };
             let src_tri = [
                 ClipVertex {
@@ -3308,40 +3490,56 @@ fn rasterize_tile_buffer_custom(
                 continue;
             }
 
-            let face_id = triangulation.triangle_faces[tri_idx];
-            let mat_id = if shading == ShadingMode::Material {
-                mesh.faces.get(&face_id).map_or(0, |f| f.material)
-            } else {
-                0
-            };
-            let pbr_mat_idx = if shading == ShadingMode::Material {
-                pbr_table.idx_for_slot(mat_id)
-            } else {
-                None
-            };
-            let base_color = match shading {
-                ShadingMode::Clay => CLAY_COLOR,
-                ShadingMode::Material => material_color(mat_id, materials),
-                ShadingMode::Normals | ShadingMode::VertexColor => [0.5, 0.5, 0.5],
-            };
-            let (tri_tangent, tri_bitangent) = if pbr_mat_idx.is_some() {
-                let n_avg = [
-                    n0_in[0] + n1_in[0] + n2_in[0],
-                    n0_in[1] + n1_in[1] + n2_in[1],
-                    n0_in[2] + n1_in[2] + n2_in[2],
-                ];
-                compute_triangle_tbn(
-                    src_tri[0].pos,
-                    src_tri[1].pos,
-                    src_tri[2].pos,
-                    uv_in[0],
-                    uv_in[1],
-                    uv_in[2],
-                    n_avg,
-                )
-            } else {
-                ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
-            };
+            let (pbr_mat_idx, base_color, tri_tangent, tri_bitangent) =
+                if let Some(meta_slice) = tri_meta {
+                    let meta = meta_slice[tri_idx];
+                    (
+                        meta.pbr_mat_idx,
+                        meta.base_color,
+                        meta.tangent,
+                        meta.bitangent,
+                    )
+                } else {
+                    let (pbr_mat_idx, base_color) = match shading {
+                        ShadingMode::Clay => (None, CLAY_COLOR),
+                        ShadingMode::Normals | ShadingMode::VertexColor => (None, [0.5, 0.5, 0.5]),
+                        ShadingMode::Material => {
+                            let face_id = triangulation.triangle_faces[tri_idx];
+                            if let Some((prev_fid, prev_pbr, prev_base)) = last_face
+                                && prev_fid == face_id
+                            {
+                                (prev_pbr, prev_base)
+                            } else {
+                                let mat_id = mesh.faces.get(&face_id).map_or(0, |f| f.material);
+                                let pbr_idx = pbr_table.idx_for_slot(mat_id);
+                                let base = material_color(mat_id, materials);
+                                last_face = Some((face_id, pbr_idx, base));
+                                (pbr_idx, base)
+                            }
+                        }
+                    };
+                    let (tri_tangent, tri_bitangent) = if pbr_mat_idx
+                        .is_some_and(|idx| pbr_table.materials[idx].normal_tex.is_some())
+                    {
+                        let n_avg = [
+                            n0_in[0] + n1_in[0] + n2_in[0],
+                            n0_in[1] + n1_in[1] + n2_in[1],
+                            n0_in[2] + n1_in[2] + n2_in[2],
+                        ];
+                        compute_triangle_tbn(
+                            src_tri[0].pos,
+                            src_tri[1].pos,
+                            src_tri[2].pos,
+                            uv_in[0],
+                            uv_in[1],
+                            uv_in[2],
+                            n_avg,
+                        )
+                    } else {
+                        ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                    };
+                    (pbr_mat_idx, base_color, tri_tangent, tri_bitangent)
+                };
 
             for sec_tri in &sec_tris[..sec_count] {
                 // Stage 2: Perspective near-plane clipping (prevents divide-by-zero / wraparound).
@@ -3910,6 +4108,7 @@ fn rasterize_tile(
         mesh,
         triangulation,
         corner_normals,
+        None,
         view,
         vp,
         wireframe,
@@ -4152,18 +4351,21 @@ pub(crate) fn render_character_turnaround_png(
         None => None,
     };
 
-    let (triangulation, corner_normals) =
-        mesh_model::shading::triangulate_with_corner_normals(mesh)?;
-    let decoded_textures = if opts.shading == ShadingMode::Material {
-        decode_referenced_textures(opts.pbr_materials, opts.embedded_textures)
-    } else {
-        BTreeMap::new()
-    };
+    let ((triangulation, corner_normals), decoded_textures) =
+        prepare_mesh_and_textures(mesh, opts)?;
     let pbr_table = if opts.shading == ShadingMode::Material {
         PreparedPbrTable::build(opts.pbr_materials, &decoded_textures)
     } else {
         PreparedPbrTable::empty()
     };
+    let tri_meta = prepare_tri_meta(
+        mesh,
+        &triangulation,
+        &corner_normals,
+        opts.shading,
+        opts.materials,
+        &pbr_table,
+    );
     let bounds = mesh_bounds(mesh);
     let dim_header = format_bounds_header(bounds);
 
@@ -4269,6 +4471,7 @@ pub(crate) fn render_character_turnaround_png(
 
     let tri_ref = &triangulation;
     let norm_ref = &corner_normals;
+    let tri_meta_ref = tri_meta.as_deref();
     let pbr_ref = &pbr_table;
     let clip_ref = clip_plane.as_ref();
     let head_corners_ref = head_corners.as_ref();
@@ -4293,6 +4496,7 @@ pub(crate) fn render_character_turnaround_png(
             mesh,
             tri_ref,
             norm_ref,
+            tri_meta_ref,
             panel.basis,
             fit_positions,
             panel.vp,
@@ -4527,15 +4731,23 @@ fn select_expression_morphs(
     selected
 }
 
+#[derive(Clone, Copy)]
+struct PreparedPanelMesh<'a> {
+    mesh: &'a PolyMesh,
+    triangulation: &'a mesh_model::Triangulation,
+    corner_normals: &'a [[[f32; 3]; 3]],
+}
+
 #[allow(clippy::too_many_arguments)]
-fn render_four_mesh_sheet_png(
+fn render_four_mesh_sheet_prepared_png(
     view: CameraView,
-    panel_meshes: [&PolyMesh; 4],
+    panels: [PreparedPanelMesh<'_>; 4],
     panel_badges: [&str; 4],
     panel_bases: [Basis; 4],
     unified_fit_corners: Option<[[f32; 3]; 8]>,
     neutral_bounds: Option<([f32; 3], [f32; 3])>,
     panel_margin: f32,
+    pbr_table: &PreparedPbrTable<'_>,
     opts: &RenderOptions<'_>,
 ) -> Result<RenderOutput> {
     if !(MIN_SIZE..=MAX_SIZE).contains(&opts.size) {
@@ -4544,17 +4756,6 @@ fn render_four_mesh_sheet_png(
     let clip_plane = match opts.section_plane {
         Some((origin, normal)) => Some(ClipPlane::new(origin, normal)?),
         None => None,
-    };
-
-    let decoded_textures = if opts.shading == ShadingMode::Material {
-        decode_referenced_textures(opts.pbr_materials, opts.embedded_textures)
-    } else {
-        BTreeMap::new()
-    };
-    let pbr_table = if opts.shading == ShadingMode::Material {
-        PreparedPbrTable::build(opts.pbr_materials, &decoded_textures)
-    } else {
-        PreparedPbrTable::empty()
     };
 
     let width = opts.size as usize;
@@ -4588,45 +4789,40 @@ fn render_four_mesh_sheet_png(
         },
     ];
 
-    let pbr_ref = &pbr_table;
     let clip_ref = clip_plane.as_ref();
     let fit_corners_ref = unified_fit_corners.as_ref();
 
     type RenderedTile = (Framebuffer, Projection, usize);
-    type SheetPanelResult = std::result::Result<(usize, Option<RenderedTile>), String>;
 
-    let render_one = |idx: usize| -> SheetPanelResult {
-        let m = panel_meshes[idx];
-        let (triangulation, corner_normals) =
-            mesh_model::shading::triangulate_with_corner_normals(m).map_err(|e| e.to_string())?;
-        let tri_count = triangulation.mesh.triangles.len();
+    let render_one = |idx: usize| -> Option<RenderedTile> {
+        let panel = panels[idx];
         let fit_positions: &[[f32; 3]] = match fit_corners_ref {
             Some(corners) => corners.as_slice(),
-            None => triangulation.mesh.positions.as_slice(),
+            None => panel.triangulation.mesh.positions.as_slice(),
         };
-        let rendered = rasterize_tile_buffer_custom(
+        rasterize_tile_buffer_custom(
             height,
-            m,
-            &triangulation,
-            &corner_normals,
+            panel.mesh,
+            panel.triangulation,
+            panel.corner_normals,
+            None,
             panel_bases[idx],
             fit_positions,
             viewports[idx],
             opts.wireframe,
             opts.shading,
             opts.materials,
-            pbr_ref,
+            pbr_table,
             panel_margin,
             opts.aa,
             opts.ao,
             opts.perspective,
             clip_ref,
             0,
-        );
-        Ok((tri_count, rendered))
+        )
     };
 
-    let rendered_panels: [SheetPanelResult; 4] = std::thread::scope(|s| {
+    let rendered_panels: [Option<RenderedTile>; 4] = std::thread::scope(|s| {
         let h1 = s.spawn(|| render_one(1));
         let h2 = s.spawn(|| render_one(2));
         let h3 = s.spawn(|| render_one(3));
@@ -4639,13 +4835,8 @@ fn render_four_mesh_sheet_png(
         ]
     });
 
-    let mut parsed_panels = Vec::with_capacity(4);
-    for res in rendered_panels {
-        parsed_panels.push(res?);
-    }
-
-    let triangle_count = parsed_panels[0].0;
-    let has_geometry = parsed_panels.iter().any(|(_, r)| r.is_some());
+    let triangle_count = panels[0].triangulation.mesh.triangles.len();
+    let has_geometry = rendered_panels.iter().any(Option::is_some);
     let mut fb = if has_geometry {
         Framebuffer::new_unfilled_canvas(width, height)
     } else {
@@ -4653,7 +4844,7 @@ fn render_four_mesh_sheet_png(
     };
     let dim_header = format_bounds_header(neutral_bounds);
 
-    for (idx, (_, rendered)) in parsed_panels.into_iter().enumerate() {
+    for (idx, rendered) in rendered_panels.into_iter().enumerate() {
         let vp = viewports[idx];
         if let Some((tile_fb, _proj_1x, ss)) = rendered {
             fb.blit_tile(&tile_fb, vp, ss);
@@ -4712,7 +4903,7 @@ fn render_four_mesh_sheet_png(
         height: opts.size,
         view: view.as_str(),
         triangle_count,
-        vertex_count: panel_meshes[0].vertices.len(),
+        vertex_count: panels[0].mesh.vertices.len(),
         bounds: neutral_bounds,
     })
 }
@@ -4726,20 +4917,44 @@ pub(crate) fn render_expression_sheet_png(
     opts: &RenderOptions<'_>,
 ) -> Result<RenderOutput> {
     let selected = select_expression_morphs(skin, morph_names);
-    let mut morphed_meshes = Vec::with_capacity(selected.len());
-    let mut morphed_badges = Vec::with_capacity(selected.len());
-    for morph_name in &selected {
-        let weights = BTreeMap::from([(morph_name.clone(), 1.0_f32)]);
-        let deformed = mesh_model::character_skin::evaluate_skinned_mesh_for_preview(
-            mesh, skin, None, None, &weights,
-        )?;
-        let badge = format!(
-            "{} 1.0",
-            truncate_ascii(&morph_name.to_ascii_uppercase(), 14)
-        );
-        morphed_meshes.push(deformed);
-        morphed_badges.push(badge);
+    type MorphPrep = std::result::Result<(PolyMesh, TriangulatedMesh, String), String>;
+    let (morphed_results, base_prep): (Vec<MorphPrep>, Result<MeshAndTextures>) =
+        std::thread::scope(|s| {
+            let mut handles = Vec::with_capacity(selected.len());
+            for morph_name in &selected {
+                handles.push(s.spawn(move || -> MorphPrep {
+                    let weights = BTreeMap::from([(morph_name.clone(), 1.0_f32)]);
+                    let deformed = mesh_model::character_skin::evaluate_skinned_mesh_for_preview(
+                        mesh, skin, None, None, &weights,
+                    )
+                    .map_err(|e| e.to_string())?;
+                    let tri = mesh_model::shading::triangulate_with_corner_normals(&deformed)
+                        .map_err(|e| e.to_string())?;
+                    let badge = format!(
+                        "{} 1.0",
+                        truncate_ascii(&morph_name.to_ascii_uppercase(), 14)
+                    );
+                    Ok((deformed, tri, badge))
+                }));
+            }
+            let base = prepare_mesh_and_textures(mesh, opts);
+            let mut results = Vec::with_capacity(handles.len());
+            for h in handles {
+                results.push(h.join().expect("expression_sheet eval thread panicked"));
+            }
+            (results, base)
+        });
+
+    let mut morphed_panels = Vec::with_capacity(morphed_results.len());
+    for res in morphed_results {
+        morphed_panels.push(res?);
     }
+    let ((base_tri, base_normals), decoded_textures) = base_prep?;
+    let pbr_table = if opts.shading == ShadingMode::Material {
+        PreparedPbrTable::build(opts.pbr_materials, &decoded_textures)
+    } else {
+        PreparedPbrTable::empty()
+    };
 
     let head_basis = head_three_quarter_basis();
     let fallback_views: [(&str, Basis); 3] = [
@@ -4751,7 +4966,13 @@ pub(crate) fn render_expression_sheet_png(
         ("FRONT", character_front_basis()),
     ];
 
+    let base_panel = PreparedPanelMesh {
+        mesh,
+        triangulation: &base_tri,
+        corner_normals: &base_normals,
+    };
     let mut panel_meshes = [mesh; 4];
+    let mut prepared_panels = [base_panel; 4];
     let mut panel_badges_owned = [
         "NEUTRAL".to_owned(),
         String::new(),
@@ -4762,14 +4983,21 @@ pub(crate) fn render_expression_sheet_png(
 
     let mut fallback_idx = 0usize;
     for slot in 0..3 {
-        if slot < morphed_meshes.len() {
-            panel_meshes[slot + 1] = &morphed_meshes[slot];
-            panel_badges_owned[slot + 1] = morphed_badges[slot].clone();
+        if slot < morphed_panels.len() {
+            let (ref m, (ref tri, ref norms), ref badge) = morphed_panels[slot];
+            panel_meshes[slot + 1] = m;
+            prepared_panels[slot + 1] = PreparedPanelMesh {
+                mesh: m,
+                triangulation: tri,
+                corner_normals: norms,
+            };
+            panel_badges_owned[slot + 1] = badge.clone();
             panel_bases[slot + 1] = head_basis;
         } else {
             let (label, basis) = fallback_views[fallback_idx];
             fallback_idx += 1;
             panel_meshes[slot + 1] = mesh;
+            prepared_panels[slot + 1] = base_panel;
             panel_badges_owned[slot + 1] = label.to_owned();
             panel_bases[slot + 1] = basis;
         }
@@ -4785,14 +5013,15 @@ pub(crate) fn render_expression_sheet_png(
         panel_badges_owned[3].as_str(),
     ];
 
-    render_four_mesh_sheet_png(
+    render_four_mesh_sheet_prepared_png(
         CameraView::ExpressionSheet,
-        panel_meshes,
+        prepared_panels,
         badge_refs,
         panel_bases,
         fit_corners,
         neutral_bounds,
         panel_margin,
+        &pbr_table,
         opts,
     )
 }
@@ -4825,56 +5054,126 @@ pub(crate) fn render_pose_sheet_png(
 
     let empty_morphs = BTreeMap::new();
     let sample_specs = [(0.25_f32, "25%"), (0.50_f32, "50%"), (0.75_f32, "75%")];
-    let mut posed_meshes = Vec::with_capacity(3);
-    let mut posed_badges = Vec::with_capacity(3);
-    for (frac, pct) in sample_specs {
-        let t = first_t + frac * dur;
-        let deformed = mesh_model::character_skin::evaluate_skinned_mesh_for_preview(
-            mesh,
-            skin,
-            Some(&clip.name),
-            Some(t),
-            &empty_morphs,
-        )?;
-        posed_meshes.push(deformed);
-        posed_badges.push(format!("{clip_short} {pct}"));
-    }
+    type PosePrep = std::result::Result<
+        (
+            PolyMesh,
+            TriangulatedMesh,
+            Option<([f32; 3], [f32; 3])>,
+            String,
+        ),
+        String,
+    >;
 
-    let panel_meshes = [mesh, &posed_meshes[0], &posed_meshes[1], &posed_meshes[2]];
+    let (posed_results, base_prep): ([PosePrep; 3], Result<MeshAndTextures>) =
+        std::thread::scope(|s| {
+            let empty_ref = &empty_morphs;
+            let clip_name_ref = clip.name.as_str();
+            let clip_short_ref = clip_short.as_str();
+            let spawn_sample = |frac: f32, pct: &'static str| {
+                s.spawn(move || -> PosePrep {
+                    let t = first_t + frac * dur;
+                    let deformed = mesh_model::character_skin::evaluate_skinned_mesh_for_preview(
+                        mesh,
+                        skin,
+                        Some(clip_name_ref),
+                        Some(t),
+                        empty_ref,
+                    )
+                    .map_err(|e| e.to_string())?;
+                    let bounds = mesh_bounds(&deformed);
+                    let tri = mesh_model::shading::triangulate_with_corner_normals(&deformed)
+                        .map_err(|e| e.to_string())?;
+                    Ok((deformed, tri, bounds, format!("{clip_short_ref} {pct}")))
+                })
+            };
+            let h0 = spawn_sample(sample_specs[0].0, sample_specs[0].1);
+            let h1 = spawn_sample(sample_specs[1].0, sample_specs[1].1);
+            let h2 = spawn_sample(sample_specs[2].0, sample_specs[2].1);
+            let base = prepare_mesh_and_textures(mesh, opts);
+            (
+                [
+                    h0.join().expect("pose_sheet eval thread panicked"),
+                    h1.join().expect("pose_sheet eval thread panicked"),
+                    h2.join().expect("pose_sheet eval thread panicked"),
+                ],
+                base,
+            )
+        });
+
+    let mut posed_panels = Vec::with_capacity(3);
+    for res in posed_results {
+        posed_panels.push(res?);
+    }
+    let ((base_tri, base_normals), decoded_textures) = base_prep?;
+    let pbr_table = if opts.shading == ShadingMode::Material {
+        PreparedPbrTable::build(opts.pbr_materials, &decoded_textures)
+    } else {
+        PreparedPbrTable::empty()
+    };
+
     let neutral_bounds = mesh_bounds(mesh);
     let unified_bounds = {
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
         let mut any = false;
-        for m in &panel_meshes {
-            if let Some((mlo, mhi)) = mesh_bounds(m) {
-                for k in 0..3 {
-                    lo[k] = lo[k].min(mlo[k]);
-                    hi[k] = hi[k].max(mhi[k]);
-                }
-                any = true;
+        for (mlo, mhi) in [
+            neutral_bounds,
+            posed_panels[0].2,
+            posed_panels[1].2,
+            posed_panels[2].2,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            for k in 0..3 {
+                lo[k] = lo[k].min(mlo[k]);
+                hi[k] = hi[k].max(mhi[k]);
             }
+            any = true;
         }
         any.then_some((lo, hi))
     };
     let fit_corners = unified_bounds.map(bounds_to_corners);
     let basis = view_basis(CameraView::ThreeQuarter);
     let panel_margin = if opts.annotate { 1.24 } else { 1.14 };
+    let prepared_panels = [
+        PreparedPanelMesh {
+            mesh,
+            triangulation: &base_tri,
+            corner_normals: &base_normals,
+        },
+        PreparedPanelMesh {
+            mesh: &posed_panels[0].0,
+            triangulation: &posed_panels[0].1.0,
+            corner_normals: &posed_panels[0].1.1,
+        },
+        PreparedPanelMesh {
+            mesh: &posed_panels[1].0,
+            triangulation: &posed_panels[1].1.0,
+            corner_normals: &posed_panels[1].1.1,
+        },
+        PreparedPanelMesh {
+            mesh: &posed_panels[2].0,
+            triangulation: &posed_panels[2].1.0,
+            corner_normals: &posed_panels[2].1.1,
+        },
+    ];
     let badge_refs = [
         "BIND",
-        posed_badges[0].as_str(),
-        posed_badges[1].as_str(),
-        posed_badges[2].as_str(),
+        posed_panels[0].3.as_str(),
+        posed_panels[1].3.as_str(),
+        posed_panels[2].3.as_str(),
     ];
 
-    render_four_mesh_sheet_png(
+    render_four_mesh_sheet_prepared_png(
         CameraView::PoseSheet,
-        panel_meshes,
+        prepared_panels,
         badge_refs,
         [basis; 4],
         fit_corners,
         neutral_bounds,
         panel_margin,
+        &pbr_table,
         opts,
     )
 }
@@ -4902,13 +5201,8 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
         None => None,
     };
 
-    let (triangulation, corner_normals) =
-        mesh_model::shading::triangulate_with_corner_normals(mesh)?;
-    let decoded_textures = if opts.shading == ShadingMode::Material {
-        decode_referenced_textures(opts.pbr_materials, opts.embedded_textures)
-    } else {
-        BTreeMap::new()
-    };
+    let ((triangulation, corner_normals), decoded_textures) =
+        prepare_mesh_and_textures(mesh, opts)?;
     let pbr_table = if opts.shading == ShadingMode::Material {
         PreparedPbrTable::build(opts.pbr_materials, &decoded_textures)
     } else {
@@ -4978,8 +5272,17 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
                 false,
             ),
         ];
+        let tri_meta = prepare_tri_meta(
+            mesh,
+            &triangulation,
+            &corner_normals,
+            opts.shading,
+            opts.materials,
+            &pbr_table,
+        );
         let tri_ref = &triangulation;
         let norm_ref = &corner_normals;
+        let tri_meta_ref = tri_meta.as_deref();
         let pbr_ref = &pbr_table;
         let clip_ref = clip_plane.as_ref();
         let render_one = |(sub_view, vp, _show_dims): (CameraView, Viewport, bool)| {
@@ -4990,6 +5293,7 @@ pub(crate) fn render_png(mesh: &PolyMesh, opts: &RenderOptions<'_>) -> Result<Re
                 mesh,
                 tri_ref,
                 norm_ref,
+                tri_meta_ref,
                 sub_view,
                 vp,
                 opts.wireframe,

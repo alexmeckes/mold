@@ -107,17 +107,25 @@ fn audit_encoded_pose_fast(
         for influence in &d.weights[i] {
             let bone = influence.bone as usize;
             let encoded = &inverse[bone];
-            let local = std::array::from_fn(|r| {
-                (0..3)
-                    .map(|c| f64::from(encoded[c * 4 + r]) * p[c])
-                    .sum::<f64>()
-                    + f64::from(encoded[12 + r])
-            });
+            let local = [
+                f64::from(encoded[0]) * p[0]
+                    + f64::from(encoded[4]) * p[1]
+                    + f64::from(encoded[8]) * p[2]
+                    + f64::from(encoded[12]),
+                f64::from(encoded[1]) * p[0]
+                    + f64::from(encoded[5]) * p[1]
+                    + f64::from(encoded[9]) * p[2]
+                    + f64::from(encoded[13]),
+                f64::from(encoded[2]) * p[0]
+                    + f64::from(encoded[6]) * p[1]
+                    + f64::from(encoded[10]) * p[2]
+                    + f64::from(encoded[14]),
+            ];
             let transformed = posed[bone].point(local);
             let w = f64::from(influence.weight);
-            for k in 0..3 {
-                actual[k] += w * transformed[k];
-            }
+            actual[0] += w * transformed[0];
+            actual[1] += w * transformed[1];
+            actual[2] += w * transformed[2];
         }
         if actual
             .iter()
@@ -167,6 +175,17 @@ pub fn glb(
 /// GLB binary buffer chunk (`bufferView` + `image/png`) instead of external URIs.
 /// An empty `textures` map preserves the external-URI behavior of [`glb`].
 pub fn glb_with_textures(
+    source: &PolyMesh,
+    revision: u64,
+    d: &Definition,
+    options: &game::export::Options,
+    textures: &game::export::EmbeddedTextures,
+) -> Result<Vec<u8>, ModelError> {
+    spatial::with_intersection_audit_reuse(|| {
+        glb_with_textures_inner(source, revision, d, options, textures)
+    })
+}
+fn glb_with_textures_inner(
     source: &PolyMesh,
     revision: u64,
     d: &Definition,
@@ -225,24 +244,28 @@ pub fn glb_with_textures(
         Vec::new()
     };
 
+    // Schedule heavier morph pose tasks (intersections + normals) first for better LPT load balance.
     let mut tasks = Vec::with_capacity(
         unique_clip_poses.len() + morph_poses.len() + usize::from(!morph_poses.is_empty()),
     );
-    for u in 0..unique_clip_poses.len() {
-        tasks.push(ExportTask::ClipPose(u));
-    }
     if morph_budget_ok && !d.morph_targets.is_empty() {
         for m in 0..morph_poses.len() {
             tasks.push(ExportTask::MorphPose(m));
         }
+    }
+    for u in 0..unique_clip_poses.len() {
+        tasks.push(ExportTask::ClipPose(u));
+    }
+    if morph_budget_ok && !d.morph_targets.is_empty() {
         tasks.push(ExportTask::BaseNormals);
     }
 
-    let run_task = |task: &ExportTask| -> TaskOutput {
+    let run_task = |task: &ExportTask, snapshot: &mut Option<PolyMesh>| -> TaskOutput {
         match *task {
             ExportTask::ClipPose(u) => {
                 let pose = unique_clip_poses[u];
-                let outcome = match ctx.evaluate_pose_core(d, pose, false) {
+                let scratch = snapshot.get_or_insert_with(|| ctx.clone_snapshot_template());
+                let outcome = match ctx.evaluate_pose_core_with_scratch(d, pose, false, scratch) {
                     Err(e) => ClipCheckOutcome::Err(e),
                     Ok((positions, _, report, posed)) => {
                         if !report.geometry_valid {
@@ -267,7 +290,8 @@ pub fn glb_with_textures(
             }
             ExportTask::MorphPose(m) => {
                 let pose = &morph_poses[m];
-                let res = match ctx.evaluate_pose_core(d, pose, true) {
+                let scratch = snapshot.get_or_insert_with(|| ctx.clone_snapshot_template());
+                let res = match ctx.evaluate_pose_core_with_scratch(d, pose, true, scratch) {
                     Err(e) => Err(e),
                     Ok((positions, normals, report, posed)) => {
                         if !report.geometry_valid {
@@ -300,7 +324,9 @@ pub fn glb_with_textures(
     let worker_count = threads.saturating_sub(1).min(tasks.len());
     let (base_glb_result, all_outputs): (Result<Vec<u8>, ModelError>, Vec<Vec<TaskOutput>>) =
         if worker_count == 0 {
-            let outputs: Vec<TaskOutput> = tasks.iter().map(&run_task).collect();
+            let mut snapshot = None;
+            let outputs: Vec<TaskOutput> =
+                tasks.iter().map(|t| run_task(t, &mut snapshot)).collect();
             let base_glb = game::export::glb_with_textures(source, options, textures);
             (base_glb, vec![outputs])
         } else {
@@ -313,12 +339,13 @@ pub fn glb_with_textures(
                 for _ in 0..worker_count {
                     handles.push(scope.spawn(move || {
                         let mut local = Vec::new();
+                        let mut snapshot = None;
                         loop {
                             let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                             if idx >= tasks_ref.len() {
                                 break;
                             }
-                            local.push(run_ref(&tasks_ref[idx]));
+                            local.push(run_ref(&tasks_ref[idx], &mut snapshot));
                         }
                         local
                     }));
@@ -327,12 +354,13 @@ pub fn glb_with_textures(
                 // then help drain any remaining verification tasks.
                 let base_glb = game::export::glb_with_textures(source, options, textures);
                 let mut main_local = Vec::new();
+                let mut snapshot = None;
                 loop {
                     let idx = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     if idx >= tasks_ref.len() {
                         break;
                     }
-                    main_local.push(run_ref(&tasks_ref[idx]));
+                    main_local.push(run_ref(&tasks_ref[idx], &mut snapshot));
                 }
                 let mut outputs = Vec::with_capacity(worker_count + 1);
                 outputs.push(main_local);
@@ -431,9 +459,18 @@ pub fn glb_with_textures(
             offsets
         })
         .collect();
+    let mut js_buf = Vec::new();
+    let mut ws_buf = Vec::new();
+    let mut pos_buf = Vec::new();
+    let mut norm_buf = Vec::new();
+    let total_corners = ctx.triangulation().mesh.triangles.len() * 3;
+    let extra_bytes = total_corners * (8 + 16 + d.morph_targets.len() * 24) + inverse.len() * 64;
+    data.reserve(extra_bytes);
     for (primitive, corners) in groups.into_values().enumerate() {
-        let mut js = Vec::with_capacity(corners.len());
-        let mut ws = Vec::with_capacity(corners.len());
+        js_buf.clear();
+        ws_buf.clear();
+        js_buf.reserve(corners.len());
+        ws_buf.reserve(corners.len());
         for &(v, _) in &corners {
             let mut j = [0u16; 4];
             let mut w = [0.0f32; 4];
@@ -441,31 +478,29 @@ pub fn glb_with_textures(
                 j[k] = influence.bone as u16;
                 w[k] = influence.weight;
             }
-            js.push(j);
-            ws.push(w);
+            js_buf.push(j);
+            ws_buf.push(w);
         }
-        let ja = joints(&mut root, &mut data, &js);
-        let wa = floats_fixed(&mut root, &mut data, &ws, "VEC4", false);
+        let ja = joints(&mut root, &mut data, &js_buf);
+        let wa = floats_fixed(&mut root, &mut data, &ws_buf, "VEC4", false);
         vertex_buffer(&mut root, wa);
         root["meshes"][0]["primitives"][primitive]["attributes"]["JOINTS_0"] = json!(ja);
         root["meshes"][0]["primitives"][primitive]["attributes"]["WEIGHTS_0"] = json!(wa);
         let mut targets = Vec::with_capacity(d.morph_targets.len());
         for (mi, offsets) in morph_dense_offsets.iter().enumerate() {
-            let positions: Vec<[f32; 3]> = corners.iter().map(|&(v, _)| offsets[v]).collect();
-            let normals: Vec<[f32; 3]> = corners
-                .iter()
-                .enumerate()
-                .map(|(i, &(_, ti))| {
-                    let c = i % 3;
-                    [
-                        morph_normals[mi][ti][c][0] - base_normals[ti][c][0],
-                        morph_normals[mi][ti][c][1] - base_normals[ti][c][1],
-                        morph_normals[mi][ti][c][2] - base_normals[ti][c][2],
-                    ]
-                })
-                .collect();
-            let pa = floats_fixed(&mut root, &mut data, &positions, "VEC3", true);
-            let na = floats_fixed(&mut root, &mut data, &normals, "VEC3", false);
+            pos_buf.clear();
+            norm_buf.clear();
+            pos_buf.reserve(corners.len());
+            norm_buf.reserve(corners.len());
+            for (i, &(v, ti)) in corners.iter().enumerate() {
+                pos_buf.push(offsets[v]);
+                let c = i % 3;
+                let mn = morph_normals[mi][ti][c];
+                let bn = base_normals[ti][c];
+                norm_buf.push([mn[0] - bn[0], mn[1] - bn[1], mn[2] - bn[2]]);
+            }
+            let pa = floats_fixed(&mut root, &mut data, &pos_buf, "VEC3", true);
+            let na = floats_fixed(&mut root, &mut data, &norm_buf, "VEC3", false);
             vertex_buffer(&mut root, pa);
             vertex_buffer(&mut root, na);
             targets.push(json!({"POSITION":pa,"NORMAL":na}));

@@ -117,6 +117,17 @@ fn canon_edge(a: usize, b: usize) -> [usize; 2] {
 }
 
 #[inline]
+fn pack_edge(a: usize, b: usize) -> u64 {
+    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+    ((lo as u64) << 32) | (hi as u64)
+}
+
+#[inline]
+fn unpack_edge(ek: u64) -> [usize; 2] {
+    [(ek >> 32) as usize, (ek & 0xffff_ffff) as usize]
+}
+
+#[inline]
 fn uv_close(a: [f32; 2], b: [f32; 2]) -> bool {
     (a[0] - b[0]).abs() <= 1e-4 && (a[1] - b[1]).abs() <= 1e-4
 }
@@ -131,12 +142,18 @@ fn rgba_close(a: [f32; 4], b: [f32; 4]) -> bool {
 /// and with interior angles in `[25 deg, 155 deg]`.
 fn evaluate_quad_geometry(p: [[f64; 3]; 4], max_dihedral_deg: f64) -> Option<(f64, f64, f64)> {
     // Shared diagonal is (0, 2): tri_a = (0, 1, 2), tri_b = (0, 2, 3).
-    let n_a_raw = cross(sub64(p[1], p[0]), sub64(p[2], p[0]));
-    let n_b_raw = cross(sub64(p[2], p[0]), sub64(p[3], p[0]));
+    let d01 = sub64(p[1], p[0]);
+    let d02 = sub64(p[2], p[0]);
+    let d03 = sub64(p[3], p[0]);
+    let n_a_raw = cross(d01, d02);
+    let n_b_raw = cross(d02, d03);
     let n_a = unit64(n_a_raw)?;
     let n_b = unit64(n_b_raw)?;
 
     let cos_dih = dot(n_a, n_b).clamp(-1.0, 1.0);
+    if cos_dih < max_dihedral_deg.to_radians().cos() - 1e-12 {
+        return None;
+    }
     let dihedral_deg = cos_dih.acos().to_degrees();
     if !dihedral_deg.is_finite() || dihedral_deg > max_dihedral_deg {
         return None;
@@ -144,21 +161,23 @@ fn evaluate_quad_geometry(p: [[f64; 3]; 4], max_dihedral_deg: f64) -> Option<(f6
 
     let n_avg = unit64(add64(n_a, n_b))?;
 
-    // Check strict convexity and interior angles in 3D / projected average plane.
-    let mut angles_deg = [0.0f64; 4];
+    // Precompute the 4 directed edges and lengths once (bit-exact with `sub64(prev, curr) = -e_prev`).
+    let edges = [d01, sub64(p[2], p[1]), sub64(p[3], p[2]), sub64(p[0], p[3])];
     let mut edge_lens = [0.0f64; 4];
     for k in 0..4 {
-        let prev = p[(k + 3) % 4];
-        let curr = p[k];
-        let next = p[(k + 1) % 4];
-        let e_prev = sub64(prev, curr);
-        let e_next = sub64(next, curr);
-        let l_prev = norm64(e_prev);
-        let l_next = norm64(e_next);
-        if !l_prev.is_finite() || !l_next.is_finite() || l_prev <= 1e-12 || l_next <= 1e-12 {
+        let len = norm64(edges[k]);
+        if !len.is_finite() || len <= 1e-12 {
             return None;
         }
-        edge_lens[k] = l_next;
+        edge_lens[k] = len;
+    }
+
+    // Check strict convexity and interior angles in 3D / projected average plane.
+    let mut angles_deg = [0.0f64; 4];
+    for k in 0..4 {
+        let prev_e = edges[(k + 3) % 4];
+        let e_prev = [-prev_e[0], -prev_e[1], -prev_e[2]];
+        let e_next = edges[k];
 
         // Project edges onto the plane orthogonal to `n_avg` for strict convexity & angle check.
         let u_prev = sub64(e_prev, scale64(n_avg, dot(e_prev, n_avg)));
@@ -188,7 +207,7 @@ fn evaluate_quad_geometry(p: [[f64; 3]; 4], max_dihedral_deg: f64) -> Option<(f6
     let avg_edge = 0.25 * edge_lens.iter().sum::<f64>();
 
     // Prefer dissolving longer diagonals (e.g. hypotenuse of right-triangle pairs in a grid).
-    let diag02 = norm64(sub64(p[2], p[0]));
+    let diag02 = norm64(d02);
     let diag13 = norm64(sub64(p[3], p[1]));
     let diag_balance = if diag02.max(diag13) > 1e-12 {
         (diag02.min(diag13) / diag02.max(diag13)).clamp(0.0, 1.0)
@@ -221,8 +240,36 @@ fn evaluate_quad_geometry(p: [[f64; 3]; 4], max_dihedral_deg: f64) -> Option<(f6
     Some((score, rectangularity, coplanarity))
 }
 
+#[inline]
+fn intersect_2d_with_orients(
+    a: [f32; 2],
+    b: [f32; 2],
+    c: [f32; 2],
+    d: [f32; 2],
+    [x, y, z, w]: [i8; 4],
+) -> bool {
+    if a[0].max(b[0]) < c[0].min(d[0])
+        || c[0].max(d[0]) < a[0].min(b[0])
+        || a[1].max(b[1]) < c[1].min(d[1])
+        || c[1].max(d[1]) < a[1].min(b[1])
+    {
+        return false;
+    }
+    let in_box = |p: [f32; 2], q: [f32; 2], r: [f32; 2]| {
+        r[0] >= p[0].min(q[0])
+            && r[0] <= p[0].max(q[0])
+            && r[1] >= p[1].min(q[1])
+            && r[1] <= p[1].max(q[1])
+    };
+    (x * y < 0 && z * w < 0)
+        || (x == 0 && in_box(a, b, c))
+        || (y == 0 && in_box(a, b, d))
+        || (z == 0 && in_box(c, d, a))
+        || (w == 0 && in_box(c, d, b))
+}
+
 /// Checks if a 4-vertex quad with `f32` positions passes `validation.rs`'s exact strict planar check
-/// (`quad_diagonal: None` -> `simple_quad_corners`).
+/// (`quad_diagonal: None` -> `simple_quad_corners`) with zero heap allocations.
 fn is_strictly_planar_quad(p: [[f32; 3]; 4]) -> bool {
     let origin = p[0];
     let d1 = sub(p[1], origin);
@@ -247,19 +294,83 @@ fn is_strictly_planar_quad(p: [[f32; 3]; 4]) -> bool {
     {
         return false;
     }
-    // Also verify projected 2D quad is non-crossing and non-degenerate.
-    let mut probe = PolyMesh::default();
-    let mut vids = Vec::with_capacity(4);
-    for pt in p {
-        let Ok(vid) = add_vertex(&mut probe, pt) else {
-            return false;
-        };
-        vids.push(vid);
-    }
-    let Ok(fid) = add_face(&mut probe, vids, vec![[0.0, 0.0]; 4], 0) else {
-        return false;
+    // Exact zero-allocation check matching `validation::simple_quad_corners`.
+    let drop = (0..3)
+        .max_by(|&a, &b| normal[a].abs().total_cmp(&normal[b].abs()))
+        .unwrap();
+    let axes = match drop {
+        0 => [1, 2],
+        1 => [2, 0],
+        _ => [0, 1],
     };
-    face_triangles(&probe, &probe.faces[&fid]).is_ok()
+    let q = [
+        [p[0][axes[0]], p[0][axes[1]]],
+        [p[1][axes[0]], p[1][axes[1]]],
+        [p[2][axes[0]], p[2][axes[1]]],
+        [p[3][axes[0]], p[3][axes[1]]],
+    ];
+    let o0 = f64::from(q[0][0]);
+    let o1 = f64::from(q[0][1]);
+    let area = ((f64::from(q[1][0]) - o0) * (f64::from(q[2][1]) - o1)
+        - (f64::from(q[1][1]) - o1) * (f64::from(q[2][0]) - o0))
+        + ((f64::from(q[2][0]) - o0) * (f64::from(q[3][1]) - o1)
+            - (f64::from(q[2][1]) - o1) * (f64::from(q[3][0]) - o0));
+    if area == 0.0 || q[0] == q[1] {
+        return false;
+    }
+    let o012 = crate::validation::orient(q[0], q[1], q[2]);
+    let o013 = crate::validation::orient(q[0], q[1], q[3]);
+    let o230 = crate::validation::orient(q[2], q[3], q[0]);
+    let o231 = crate::validation::orient(q[2], q[3], q[1]);
+    if intersect_2d_with_orients(q[0], q[1], q[2], q[3], [o012, o013, o230, o231]) {
+        return false;
+    }
+    if q[1] == q[2] {
+        return false;
+    }
+    if intersect_2d_with_orients(q[1], q[2], q[3], q[0], [o231, o012, o013, o230]) {
+        return false;
+    }
+    if q[2] == q[3] || q[3] == q[0] {
+        return false;
+    }
+    let ext = (0..4)
+        .min_by(|&a, &b| {
+            if q[a][0] == q[b][0] {
+                q[a][1].total_cmp(&q[b][1])
+            } else {
+                q[a][0].total_cmp(&q[b][0])
+            }
+        })
+        .unwrap();
+    let corner_sign = [o013, o012, o231, o230];
+    if corner_sign[ext] == 0 {
+        return false;
+    }
+    let (poly, s) = if area < 0.0 {
+        ([3usize, 2, 1, 0], -1i8)
+    } else {
+        ([0usize, 1, 2, 3], 1i8)
+    };
+    for k in 0..4 {
+        let a = poly[(k + 3) % 4];
+        let b = poly[k];
+        let c = poly[(k + 1) % 4];
+        let d = poly[(k + 2) % 4];
+        if s * corner_sign[b] <= 0 {
+            continue;
+        }
+        let contains = q[d] != q[a]
+            && q[d] != q[b]
+            && q[d] != q[c]
+            && s * corner_sign[a] >= 0
+            && s * corner_sign[c] >= 0
+            && -s * corner_sign[d] >= 0;
+        if !contains {
+            return s * corner_sign[d] > 0;
+        }
+    }
+    false
 }
 
 /// Checks if a 4-vertex quad with `f32` positions passes `quad::triangles_from_positions_array`
@@ -345,7 +456,7 @@ fn build_x_mirror_map(positions: &[[f64; 3]]) -> (Vec<Option<usize>>, f64) {
         ]
     };
 
-    let mut grid: BTreeMap<[i64; 3], Vec<usize>> = BTreeMap::new();
+    let mut grid = crate::fast_hash::map_with_capacity::<[i64; 3], Vec<usize>>(n);
     for (i, &p) in positions.iter().enumerate() {
         grid.entry(cell_key(p)).or_default().push(i);
     }
@@ -399,6 +510,7 @@ fn build_x_mirror_map(positions: &[[f64; 3]]) -> (Vec<Option<usize>>, f64) {
 }
 
 /// Checks whether moving `v` to `candidate_pos` keeps all incident triangles non-degenerate and unflipped.
+#[allow(clippy::too_many_arguments)]
 fn vertex_move_safe(
     v: usize,
     candidate_pos: [f64; 3],
@@ -406,12 +518,16 @@ fn vertex_move_safe(
     tris: &[TriRecord],
     orig_normals: &[[f64; 3]],
     orig_areas: &[f64],
-    v_to_tris: &[Vec<usize>],
+    vtri_offsets: &[u32],
+    vtri_data: &[u32],
 ) -> bool {
     if candidate_pos.iter().any(|x| !x.is_finite()) {
         return false;
     }
-    for &ti in &v_to_tris[v] {
+    let start = vtri_offsets[v] as usize;
+    let end = vtri_offsets[v + 1] as usize;
+    for &ti_u32 in &vtri_data[start..end] {
+        let ti = ti_u32 as usize;
         let tv = tris[ti].verts;
         let p = tv.map(|idx| {
             if idx == v {
@@ -444,10 +560,12 @@ fn apply_guarded_displacements(
     tris: &[TriRecord],
     orig_normals: &[[f64; 3]],
     orig_areas: &[f64],
-    v_to_tris: &[Vec<usize>],
+    vtri_offsets: &[u32],
+    vtri_data: &[u32],
+    visited: &mut [bool],
 ) {
     let n = positions.len();
-    let mut visited = vec![false; n];
+    visited.fill(false);
     for v in 0..n {
         if visited[v] || pinned[v] {
             continue;
@@ -468,7 +586,8 @@ fn apply_guarded_displacements(
                     tris,
                     orig_normals,
                     orig_areas,
-                    v_to_tris,
+                    vtri_offsets,
+                    vtri_data,
                 ) {
                     positions[v] = cand;
                 }
@@ -494,7 +613,8 @@ fn apply_guarded_displacements(
                     tris,
                     orig_normals,
                     orig_areas,
-                    v_to_tris,
+                    vtri_offsets,
+                    vtri_data,
                 ) && vertex_move_safe(
                     mv,
                     cand_mv,
@@ -502,7 +622,8 @@ fn apply_guarded_displacements(
                     tris,
                     orig_normals,
                     orig_areas,
-                    v_to_tris,
+                    vtri_offsets,
+                    vtri_data,
                 ) {
                     // Check sequentially after mutating `v` in case `v` and `mv` share a triangle.
                     let saved_v = positions[v];
@@ -514,7 +635,8 @@ fn apply_guarded_displacements(
                         tris,
                         orig_normals,
                         orig_areas,
-                        v_to_tris,
+                        vtri_offsets,
+                        vtri_data,
                     ) {
                         positions[mv] = cand_mv;
                     } else {
@@ -534,7 +656,8 @@ fn apply_guarded_displacements(
             tris,
             orig_normals,
             orig_areas,
-            v_to_tris,
+            vtri_offsets,
+            vtri_data,
         ) {
             positions[v] = cand;
         }
@@ -551,13 +674,14 @@ fn build_retopo_mesh(
     tris: &[TriRecord],
     quads: &[TentativeQuad],
     unpaired_tris: &[usize],
-    orig_edge_meta: &BTreeMap<[usize; 2], (f32, bool)>,
+    orig_edge_meta: &crate::fast_hash::FastHashMap<u64, (f32, bool)>,
     max_dihedral_deg: f64,
     preserve_symmetry_x: bool,
     mirror_v: &[Option<usize>],
 ) -> Result<(PolyMesh, usize, usize, f64), ModelError> {
     let mut mesh = PolyMesh::default();
     let mut new_vids = Vec::with_capacity(positions.len());
+    let mut positions_f32 = Vec::with_capacity(positions.len());
     for (vi, p) in positions.iter().enumerate() {
         let mut pf = [p[0] as f32, p[1] as f32, p[2] as f32];
         if preserve_symmetry_x && mirror_v[vi] == Some(vi) {
@@ -566,6 +690,7 @@ fn build_retopo_mesh(
         if pf.iter().any(|x| !x.is_finite()) {
             return Err(invalid("quad_retopo produced nonfinite vertex position"));
         }
+        positions_f32.push(pf);
         new_vids.push(add_vertex(&mut mesh, pf)?);
     }
 
@@ -592,21 +717,29 @@ fn build_retopo_mesh(
     };
 
     for q in quads {
-        let p_f32: [[f32; 3]; 4] = q.verts.map(|vi| mesh.vertices[&new_vids[vi]]);
+        let p_f32: [[f32; 3]; 4] = q.verts.map(|vi| positions_f32[vi]);
         let p_f64: [[f64; 3]; 4] = p_f32.map(|pt| pt.map(f64::from));
 
         let strictly_planar = is_strictly_planar_quad(p_f32);
-        let curved_valid = !strictly_planar
-            && evaluate_quad_geometry(p_f64, (max_dihedral_deg + 4.0).min(88.0)).is_some()
-            && quad_diagonal_valid(p_f32, QuadDiagonal::ZeroTwo);
+        let curved_eval = if strictly_planar {
+            None
+        } else {
+            evaluate_quad_geometry(p_f64, (max_dihedral_deg + 4.0).min(88.0))
+                .filter(|_| quad_diagonal_valid(p_f32, QuadDiagonal::ZeroTwo))
+        };
 
-        if strictly_planar || curved_valid {
+        if strictly_planar || curved_eval.is_some() {
             let diag = if strictly_planar {
                 None
             } else {
                 Some(QuadDiagonal::ZeroTwo)
             };
-            let fverts = q.verts.iter().map(|&vi| new_vids[vi]).collect();
+            let fverts = vec![
+                new_vids[q.verts[0]],
+                new_vids[q.verts[1]],
+                new_vids[q.verts[2]],
+                new_vids[q.verts[3]],
+            ];
             let fid = add_face(&mut mesh, fverts, q.uv0.to_vec(), q.material)?;
             let face = mesh.faces.get_mut(&fid).unwrap();
             face.shading = q.shading;
@@ -617,7 +750,12 @@ fn build_retopo_mesh(
             if let Some(colors) = q.colors {
                 mesh.game_attributes.colors.insert(fid, colors.to_vec());
             }
-            quality_sum += final_quad_quality(p_f64, diag);
+            quality_sum += match curved_eval {
+                Some((_, rectangularity, coplanarity)) => {
+                    (rectangularity * coplanarity).clamp(0.0, 1.0)
+                }
+                None => final_quad_quality(p_f64, diag),
+            };
             quad_count += 1;
         } else {
             emit_tri(&mut mesh, q.t0)?;
@@ -635,16 +773,13 @@ fn build_retopo_mesh(
 
     // Restore original crease/seam metadata on surviving edges.
     if !orig_edge_meta.is_empty() {
-        let vid_to_idx: BTreeMap<VertexId, usize> = new_vids
-            .iter()
-            .enumerate()
-            .map(|(idx, &vid)| (vid, idx))
-            .collect();
+        let vid_to_idx = crate::fast_hash::VertexLookup::from_vertices(&mesh.vertices);
         for edge in mesh.edges.values_mut() {
-            if let (Some(&a), Some(&b)) = (
-                vid_to_idx.get(&edge.vertices[0]),
-                vid_to_idx.get(&edge.vertices[1]),
-            ) && let Some(&(crease, seam)) = orig_edge_meta.get(&canon_edge(a, b))
+            if let (Some(a), Some(b)) = (
+                vid_to_idx.get(edge.vertices[0]),
+                vid_to_idx.get(edge.vertices[1]),
+            ) && let Some(&(crease, seam)) =
+                orig_edge_meta.get(&pack_edge(a as usize, b as usize))
             {
                 edge.crease = crease;
                 edge.seam = seam;
@@ -695,28 +830,25 @@ pub fn quad_retopo_mesh(
         .map(|p| p.map(f64::from))
         .collect();
 
-    let vid_to_ord: BTreeMap<VertexId, usize> = tri_data
-        .vertex_ids
-        .iter()
-        .enumerate()
-        .map(|(i, &vid)| (vid, i))
-        .collect();
+    let vid_to_ord = crate::fast_hash::VertexLookup::from_vertices(&source.vertices);
 
     // Preserve source edge crease/seam metadata.
-    let mut orig_edge_meta: BTreeMap<[usize; 2], (f32, bool)> = BTreeMap::new();
+    let mut orig_edge_meta =
+        crate::fast_hash::map_with_capacity::<u64, (f32, bool)>(source.edges.len());
     for edge in source.edges.values() {
-        if let (Some(&a), Some(&b)) = (
-            vid_to_ord.get(&edge.vertices[0]),
-            vid_to_ord.get(&edge.vertices[1]),
+        if let (Some(a), Some(b)) = (
+            vid_to_ord.get(edge.vertices[0]),
+            vid_to_ord.get(edge.vertices[1]),
         ) {
-            orig_edge_meta.insert(canon_edge(a, b), (edge.crease, edge.seam));
+            orig_edge_meta.insert(pack_edge(a as usize, b as usize), (edge.crease, edge.seam));
         }
     }
 
     // Extract triangulated faces with full per-corner attributes.
     let has_uv1 = !source.game_attributes.uv1.is_empty();
     let has_colors = !source.game_attributes.colors.is_empty();
-    let mut tris = Vec::with_capacity(tri_data.mesh.triangles.len());
+    let n_tris = tri_data.mesh.triangles.len();
+    let mut tris = Vec::with_capacity(n_tris);
     for (ti, (&face_id, &tri)) in tri_data
         .triangle_faces
         .iter()
@@ -758,12 +890,11 @@ pub fn quad_retopo_mesh(
         });
     }
 
-    // Build edge incidence table: canonical undirected edge -> list of `(tri_idx, directed_start, directed_end, opp_corner)`.
-    type EdgeIncidenceList = Vec<(usize, usize, usize, usize)>;
-    let mut edge_tris: BTreeMap<[usize; 2], EdgeIncidenceList> = BTreeMap::new();
-    let mut v_to_tris: Vec<Vec<usize>> = vec![Vec::new(); n_verts];
-    let mut orig_normals = Vec::with_capacity(tris.len());
-    let mut orig_areas = Vec::with_capacity(tris.len());
+    // Build flat CSR vertex->triangle table and sorted edge incidence array.
+    let mut vtri_deg = vec![0u32; n_verts];
+    let mut edge_entries: Vec<(u64, u32, u8)> = Vec::with_capacity(n_tris * 3);
+    let mut orig_normals = Vec::with_capacity(n_tris);
+    let mut orig_areas = Vec::with_capacity(n_tris);
 
     for (ti, t) in tris.iter().enumerate() {
         let p = t.verts.map(|vi| orig_positions[vi]);
@@ -779,123 +910,160 @@ pub fn quad_retopo_mesh(
         for k in 0..3 {
             let a = t.verts[k];
             let b = t.verts[(k + 1) % 3];
-            let opp = (k + 2) % 3;
-            v_to_tris[a].push(ti);
-            edge_tris
-                .entry(canon_edge(a, b))
-                .or_default()
-                .push((ti, k, (k + 1) % 3, opp));
+            vtri_deg[a] += 1;
+            edge_entries.push((pack_edge(a, b), ti as u32, k as u8));
+        }
+    }
+    let mut vtri_offsets = vec![0u32; n_verts + 1];
+    let mut vtri_total = 0u32;
+    for vi in 0..n_verts {
+        vtri_offsets[vi] = vtri_total;
+        vtri_total += vtri_deg[vi];
+    }
+    vtri_offsets[n_verts] = vtri_total;
+    let mut vtri_data = vec![0u32; vtri_total as usize];
+    let mut vtri_cursor = vtri_offsets[..n_verts].to_vec();
+    for (ti, t) in tris.iter().enumerate() {
+        for &a in &t.verts {
+            let pos = vtri_cursor[a] as usize;
+            vtri_data[pos] = ti as u32;
+            vtri_cursor[a] += 1;
         }
     }
 
-    // Identify pinned boundary/non-manifold/sharp-crease/sharp-feature vertices for safe relaxation.
+    // Sort edge entries by canonical edge key, then triangle index, then corner index.
+    edge_entries.sort_unstable();
+
+    // Identify pinned vertices, build flat CSR neighbor lists (sorted ascending per vertex),
+    // and score every valid interior manifold shared edge as a potential quad merge.
     let mut pinned = vec![false; n_verts];
-    let mut neighbors: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n_verts];
+    let mut nbr_deg = vec![0u32; n_verts];
+    let mut unique_edges: Vec<(u32, u32)> = Vec::with_capacity(edge_entries.len() / 2 + 1);
     let sharp_cos_limit = max_dihedral_deg.to_radians().cos();
-    for (&ek, inc) in &edge_tris {
-        neighbors[ek[0]].insert(ek[1]);
-        neighbors[ek[1]].insert(ek[0]);
-        if inc.len() != 2 {
-            pinned[ek[0]] = true;
-            pinned[ek[1]] = true;
-        } else if let Some(&(crease, _)) = orig_edge_meta.get(&ek)
-            && crease > 0.0
-        {
-            pinned[ek[0]] = true;
-            pinned[ek[1]] = true;
-        } else {
-            let n0 = orig_normals[inc[0].0];
-            let n1 = orig_normals[inc[1].0];
-            if dot(n0, n1) < sharp_cos_limit {
-                pinned[ek[0]] = true;
-                pinned[ek[1]] = true;
+
+    let mut candidates: Vec<QuadCandidate> = Vec::with_capacity(edge_entries.len() / 2 + 1);
+    let mut edge_to_cand =
+        crate::fast_hash::map_with_capacity::<u64, u32>(edge_entries.len() / 2 + 1);
+
+    {
+        let mut i = 0usize;
+        while i < edge_entries.len() {
+            let ek_u64 = edge_entries[i].0;
+            let start = i;
+            i += 1;
+            while i < edge_entries.len() && edge_entries[i].0 == ek_u64 {
+                i += 1;
             }
-        }
-    }
+            let ek = unpack_edge(ek_u64);
+            let a = ek[0];
+            let b = ek[1];
+            unique_edges.push((a as u32, b as u32));
+            nbr_deg[a] += 1;
+            nbr_deg[b] += 1;
 
-    let (mirror_v, _sym_tol) = if preserve_symmetry_x {
-        build_x_mirror_map(&orig_positions)
-    } else {
-        (vec![None; n_verts], 1e-4)
-    };
-
-    // Score every valid interior manifold shared edge as a potential quad merge.
-    let mut candidates_by_edge: BTreeMap<[usize; 2], QuadCandidate> = BTreeMap::new();
-    for (&ek, inc) in &edge_tris {
-        if inc.len() != 2 {
-            continue;
-        }
-        // Do not dissolve explicit hard creases or UV seams.
-        if let Some(&(crease, seam)) = orig_edge_meta.get(&ek)
-            && (crease > 0.0 || seam)
-        {
-            continue;
-        }
-
-        let (t0, c0_u, c0_v, c0_w) = inc[0];
-        let (t1, c1_a, c1_b, c1_w) = inc[1];
-        if t0 == t1 {
-            continue;
-        }
-        let rec0 = &tris[t0];
-        let rec1 = &tris[t1];
-        if rec0.material != rec1.material || rec0.shading != rec1.shading {
-            continue;
-        }
-        let u = rec0.verts[c0_u];
-        let v = rec0.verts[c0_v];
-        let w0 = rec0.verts[c0_w];
-        let w1 = rec1.verts[c1_w];
-
-        // Require opposite orientation on shared edge: t0 has u->v, t1 must have v->u.
-        if rec1.verts[c1_a] != v || rec1.verts[c1_b] != u {
-            continue;
-        }
-        // Distinct 4 corners.
-        if w0 == w1 || w0 == u || w0 == v || w1 == u || w1 == v {
-            continue;
-        }
-
-        // Verify attribute continuity across the dissolved diagonal (u, v).
-        if !uv_close(rec0.uv0[c0_u], rec1.uv0[c1_b]) || !uv_close(rec0.uv0[c0_v], rec1.uv0[c1_a]) {
-            continue;
-        }
-        let quad_uv1 = match (rec0.uv1, rec1.uv1) {
-            (Some(a), Some(b)) => {
-                if !uv_close(a[c0_u], b[c1_b]) || !uv_close(a[c0_v], b[c1_a]) {
-                    continue;
+            let inc_len = i - start;
+            let edge_meta = orig_edge_meta.get(&ek_u64).copied();
+            if inc_len != 2 {
+                pinned[a] = true;
+                pinned[b] = true;
+                continue;
+            }
+            if let Some((crease, _)) = edge_meta
+                && crease > 0.0
+            {
+                pinned[a] = true;
+                pinned[b] = true;
+            } else {
+                let n0 = orig_normals[edge_entries[start].1 as usize];
+                let n1 = orig_normals[edge_entries[start + 1].1 as usize];
+                if dot(n0, n1) < sharp_cos_limit {
+                    pinned[a] = true;
+                    pinned[b] = true;
                 }
-                Some([a[c0_u], b[c1_w], a[c0_v], a[c0_w]])
             }
-            (None, None) => None,
-            _ => continue,
-        };
-        let quad_colors = match (rec0.colors, rec1.colors) {
-            (Some(a), Some(b)) => {
-                if !rgba_close(a[c0_u], b[c1_b]) || !rgba_close(a[c0_v], b[c1_a]) {
-                    continue;
+
+            // Do not dissolve explicit hard creases or UV seams.
+            if let Some((crease, seam)) = edge_meta
+                && (crease > 0.0 || seam)
+            {
+                continue;
+            }
+
+            let (_, t0_u32, c0_u_u8) = edge_entries[start];
+            let (_, t1_u32, c1_a_u8) = edge_entries[start + 1];
+            let t0 = t0_u32 as usize;
+            let t1 = t1_u32 as usize;
+            if t0 == t1 {
+                continue;
+            }
+            let c0_u = c0_u_u8 as usize;
+            let c0_v = (c0_u + 1) % 3;
+            let c0_w = (c0_u + 2) % 3;
+            let c1_a = c1_a_u8 as usize;
+            let c1_b = (c1_a + 1) % 3;
+            let c1_w = (c1_a + 2) % 3;
+
+            let rec0 = &tris[t0];
+            let rec1 = &tris[t1];
+            if rec0.material != rec1.material || rec0.shading != rec1.shading {
+                continue;
+            }
+            let u = rec0.verts[c0_u];
+            let v = rec0.verts[c0_v];
+            let w0 = rec0.verts[c0_w];
+            let w1 = rec1.verts[c1_w];
+
+            // Require opposite orientation on shared edge: t0 has u->v, t1 must have v->u.
+            if rec1.verts[c1_a] != v || rec1.verts[c1_b] != u {
+                continue;
+            }
+            // Distinct 4 corners.
+            if w0 == w1 || w0 == u || w0 == v || w1 == u || w1 == v {
+                continue;
+            }
+
+            // Verify attribute continuity across the dissolved diagonal (u, v).
+            if !uv_close(rec0.uv0[c0_u], rec1.uv0[c1_b])
+                || !uv_close(rec0.uv0[c0_v], rec1.uv0[c1_a])
+            {
+                continue;
+            }
+            let quad_uv1 = match (rec0.uv1, rec1.uv1) {
+                (Some(ua), Some(ub)) => {
+                    if !uv_close(ua[c0_u], ub[c1_b]) || !uv_close(ua[c0_v], ub[c1_a]) {
+                        continue;
+                    }
+                    Some([ua[c0_u], ub[c1_w], ua[c0_v], ua[c0_w]])
                 }
-                Some([a[c0_u], b[c1_w], a[c0_v], a[c0_w]])
-            }
-            (None, None) => None,
-            _ => continue,
-        };
+                (None, None) => None,
+                _ => continue,
+            };
+            let quad_colors = match (rec0.colors, rec1.colors) {
+                (Some(ca), Some(cb)) => {
+                    if !rgba_close(ca[c0_u], cb[c1_b]) || !rgba_close(ca[c0_v], cb[c1_a]) {
+                        continue;
+                    }
+                    Some([ca[c0_u], cb[c1_w], ca[c0_v], ca[c0_w]])
+                }
+                (None, None) => None,
+                _ => continue,
+            };
 
-        let quad_verts = [u, w1, v, w0];
-        let quad_uv0 = [
-            rec0.uv0[c0_u],
-            rec1.uv0[c1_w],
-            rec0.uv0[c0_v],
-            rec0.uv0[c0_w],
-        ];
-        let p = quad_verts.map(|vi| orig_positions[vi]);
-        let Some((score, _, _)) = evaluate_quad_geometry(p, max_dihedral_deg) else {
-            continue;
-        };
+            let quad_verts = [u, w1, v, w0];
+            let quad_uv0 = [
+                rec0.uv0[c0_u],
+                rec1.uv0[c1_w],
+                rec0.uv0[c0_v],
+                rec0.uv0[c0_w],
+            ];
+            let p = quad_verts.map(|vi| orig_positions[vi]);
+            let Some((score, _, _)) = evaluate_quad_geometry(p, max_dihedral_deg) else {
+                continue;
+            };
 
-        candidates_by_edge.insert(
-            ek,
-            QuadCandidate {
+            let cand_idx = candidates.len() as u32;
+            edge_to_cand.insert(ek_u64, cand_idx);
+            candidates.push(QuadCandidate {
                 t0,
                 t1,
                 quad_verts,
@@ -905,46 +1073,92 @@ pub fn quad_retopo_mesh(
                 material: rec0.material,
                 shading: rec0.shading,
                 score,
-            },
-        );
+            });
+        }
     }
 
-    // Build deterministic priority list: `(-quantized_score, canonical_key, edge_key)`.
+    // Build flat CSR neighbors sorted in ascending vertex order (bit-exact with BTreeSet).
+    let mut nbr_offsets = vec![0u32; n_verts + 1];
+    let mut nbr_total = 0u32;
+    for vi in 0..n_verts {
+        nbr_offsets[vi] = nbr_total;
+        nbr_total += nbr_deg[vi];
+    }
+    nbr_offsets[n_verts] = nbr_total;
+    let mut nbr_data = vec![0u32; nbr_total as usize];
+    let mut nbr_cursor = nbr_offsets[..n_verts].to_vec();
+    for (a, b) in unique_edges {
+        let pa = nbr_cursor[a as usize] as usize;
+        nbr_data[pa] = b;
+        nbr_cursor[a as usize] += 1;
+        let pb = nbr_cursor[b as usize] as usize;
+        nbr_data[pb] = a;
+        nbr_cursor[b as usize] += 1;
+    }
+    let mut nbr_lens = vec![0u32; n_verts];
+    for vi in 0..n_verts {
+        let s = nbr_offsets[vi] as usize;
+        let e = nbr_offsets[vi + 1] as usize;
+        let slice = &mut nbr_data[s..e];
+        if slice.len() > 1 {
+            slice.sort_unstable();
+            let mut w = 1usize;
+            for r in 1..slice.len() {
+                if slice[r] != slice[w - 1] {
+                    slice[w] = slice[r];
+                    w += 1;
+                }
+            }
+            nbr_lens[vi] = w as u32;
+        } else {
+            nbr_lens[vi] = slice.len() as u32;
+        }
+    }
+
+    let (mirror_v, _sym_tol) = if preserve_symmetry_x {
+        build_x_mirror_map(&orig_positions)
+    } else {
+        (vec![None; n_verts], 1e-4)
+    };
+
+    // Build deterministic priority list: `(-quantized_score, canonical_key, edge_key, cand_idx, mirror_idx)`.
     // When `preserve_symmetry_x` is enabled and a mirror candidate exists, average their scores
     // and order by `min(ek, mirror_ek)` so (+X, -X) pairs are matched identically!
-    let mut ranked: Vec<(i64, [usize; 2], [usize; 2])> =
-        Vec::with_capacity(candidates_by_edge.len());
-    for (&ek, cand) in &candidates_by_edge {
+    type RankedCandidate = (i64, [usize; 2], [usize; 2], u32, u32);
+    let mut ranked: Vec<RankedCandidate> = Vec::with_capacity(candidates.len());
+    for (cand_idx, cand) in candidates.iter().enumerate() {
+        let ek = canon_edge(cand.quad_verts[0], cand.quad_verts[2]);
         let mut effective_score = cand.score;
         let mut group_key = ek;
+        let mut mirror_idx = u32::MAX;
         if preserve_symmetry_x && let (Some(ma), Some(mb)) = (mirror_v[ek[0]], mirror_v[ek[1]]) {
             let mek = canon_edge(ma, mb);
             if mek != ek
-                && let Some(mcand) = candidates_by_edge.get(&mek)
+                && let Some(&midx) = edge_to_cand.get(&pack_edge(mek[0], mek[1]))
             {
+                let mcand = &candidates[midx as usize];
                 effective_score = 0.5 * (cand.score + mcand.score);
                 group_key = ek.min(mek);
+                mirror_idx = midx;
             }
         }
         let q_score = (effective_score * 1_000_000.0).round() as i64;
-        ranked.push((-q_score, group_key, ek));
+        ranked.push((-q_score, group_key, ek, cand_idx as u32, mirror_idx));
     }
-    ranked.sort_unstable();
+    ranked.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
 
-    // Greedy disjoint matching (with symmetric pair coupling).
-    let mut used_tri = vec![false; tris.len()];
+    // Greedy disjoint matching (with symmetric pair coupling, zero map lookups).
+    let mut used_tri = vec![false; n_tris];
     let mut tentative_quads: Vec<TentativeQuad> = Vec::new();
-    for (_, _, ek) in ranked {
-        let cand = &candidates_by_edge[&ek];
+    for (_, _, _, cand_idx, mirror_idx) in ranked {
+        let cand = &candidates[cand_idx as usize];
         if used_tri[cand.t0] || used_tri[cand.t1] {
             continue;
         }
         // Check symmetric mirror partner when enabled.
-        if preserve_symmetry_x && let (Some(ma), Some(mb)) = (mirror_v[ek[0]], mirror_v[ek[1]]) {
-            let mek = canon_edge(ma, mb);
-            if mek != ek
-                && let Some(mcand) = candidates_by_edge.get(&mek)
-                && !used_tri[mcand.t0]
+        if mirror_idx != u32::MAX {
+            let mcand = &candidates[mirror_idx as usize];
+            if !used_tri[mcand.t0]
                 && !used_tri[mcand.t1]
                 && mcand.t0 != cand.t0
                 && mcand.t0 != cand.t1
@@ -985,12 +1199,18 @@ pub fn quad_retopo_mesh(
         });
     }
 
-    let unpaired_tris: Vec<usize> = (0..tris.len()).filter(|&ti| !used_tri[ti]).collect();
+    let unpaired_tris: Vec<usize> = (0..n_tris).filter(|&ti| !used_tri[ti]).collect();
 
     // Iterative local coplanarity projection + gentle Taubin smoothing.
     let mut positions = orig_positions.clone();
+    let mut disp = vec![[0.0f64; 3]; n_verts];
+    let mut visited = vec![false; n_verts];
 
-    let run_coplanarity_passes = |positions: &mut [[f64; 3]], passes: usize, strength: f64| {
+    let run_coplanarity_passes = |positions: &mut [[f64; 3]],
+                                  passes: usize,
+                                  strength: f64,
+                                  disp: &mut [[f64; 3]],
+                                  visited: &mut [bool]| {
         if passes == 0 || strength <= 0.0 || tentative_quads.is_empty() {
             return;
         }
@@ -1016,44 +1236,55 @@ pub fn quad_retopo_mesh(
                     counts[vi] += 1;
                 }
             }
-            let mut disp = vec![[0.0f64; 3]; n_verts];
             for vi in 0..n_verts {
-                if counts[vi] > 0 {
-                    disp[vi] = scale64(acc[vi], step / f64::from(counts[vi]));
-                }
+                disp[vi] = if counts[vi] > 0 {
+                    scale64(acc[vi], step / f64::from(counts[vi]))
+                } else {
+                    [0.0; 3]
+                };
             }
             apply_guarded_displacements(
                 positions,
-                &disp,
+                disp,
                 &pinned,
                 &mirror_v,
                 preserve_symmetry_x,
                 &tris,
                 &orig_normals,
                 &orig_areas,
-                &v_to_tris,
+                &vtri_offsets,
+                &vtri_data,
+                visited,
             );
         }
     };
 
     if planarity_flatten > 0.0 {
-        run_coplanarity_passes(&mut positions, 5, planarity_flatten);
+        run_coplanarity_passes(
+            &mut positions,
+            5,
+            planarity_flatten,
+            &mut disp,
+            &mut visited,
+        );
     }
 
     if smooth_iterations > 0 {
         // Gentle volume-preserving Taubin smoothing (lambda = 0.22, mu = -0.23).
         for _ in 0..smooth_iterations {
             for factor in [0.22_f64, -0.23_f64] {
-                let mut disp = vec![[0.0f64; 3]; n_verts];
                 for vi in 0..n_verts {
-                    if pinned[vi] || neighbors[vi].is_empty() {
+                    let len = nbr_lens[vi] as usize;
+                    if pinned[vi] || len == 0 {
+                        disp[vi] = [0.0; 3];
                         continue;
                     }
+                    let s = nbr_offsets[vi] as usize;
                     let mut avg = [0.0f64; 3];
-                    for &nb in &neighbors[vi] {
-                        avg = add64(avg, positions[nb]);
+                    for &nb in &nbr_data[s..s + len] {
+                        avg = add64(avg, positions[nb as usize]);
                     }
-                    let inv = 1.0 / neighbors[vi].len() as f64;
+                    let inv = 1.0 / len as f64;
                     let delta = sub64(scale64(avg, inv), positions[vi]);
                     disp[vi] = scale64(delta, factor);
                 }
@@ -1066,12 +1297,20 @@ pub fn quad_retopo_mesh(
                     &tris,
                     &orig_normals,
                     &orig_areas,
-                    &v_to_tris,
+                    &vtri_offsets,
+                    &vtri_data,
+                    &mut visited,
                 );
             }
         }
         if planarity_flatten > 0.0 {
-            run_coplanarity_passes(&mut positions, 2, planarity_flatten);
+            run_coplanarity_passes(
+                &mut positions,
+                2,
+                planarity_flatten,
+                &mut disp,
+                &mut visited,
+            );
         }
     }
 
@@ -1091,27 +1330,25 @@ pub fn quad_retopo_mesh(
             Ok(()) => attempt1,
             Err(ModelError::Intersection { diagnostics, .. }) => {
                 // Revert vertices of intersecting faces (+ their 1-ring + mirrors) to original positions.
-                let vid_to_idx: BTreeMap<VertexId, usize> = attempt1
-                    .0
-                    .vertices
-                    .keys()
-                    .enumerate()
-                    .map(|(i, &vid)| (vid, i))
-                    .collect();
+                let vid_to_idx =
+                    crate::fast_hash::VertexLookup::from_vertices(&attempt1.0.vertices);
                 let mut revert = vec![false; n_verts];
                 for diag in &diagnostics {
                     for fid in diag.faces {
                         if let Some(f) = attempt1.0.faces.get(&fid) {
                             for &vid in &f.vertices {
-                                if let Some(&idx) = vid_to_idx.get(&vid) {
+                                if let Some(idx_u32) = vid_to_idx.get(vid) {
+                                    let idx = idx_u32 as usize;
                                     revert[idx] = true;
-                                    for &nb in &neighbors[idx] {
-                                        revert[nb] = true;
+                                    let s = nbr_offsets[idx] as usize;
+                                    for &nb in &nbr_data[s..s + nbr_lens[idx] as usize] {
+                                        revert[nb as usize] = true;
                                     }
                                     if let Some(mv) = mirror_v[idx] {
                                         revert[mv] = true;
-                                        for &nb in &neighbors[mv] {
-                                            revert[nb] = true;
+                                        let ms = nbr_offsets[mv] as usize;
+                                        for &nb in &nbr_data[ms..ms + nbr_lens[mv] as usize] {
+                                            revert[nb as usize] = true;
                                         }
                                     }
                                 }
