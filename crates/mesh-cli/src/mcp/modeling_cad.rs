@@ -2,7 +2,12 @@
 use super::*;
 use mesh_model::{
     LoftSection, Profile, ProfileShape,
+    bishop_frame::{
+        BishopSweepOptions, MAX_BISHOP_STATIONS, bridge_unmatched_loops, sweep_bishop_3d,
+    },
     boolean::CutSide,
+    game::GameOperation,
+    nurbs::{NurbsCurve, NurbsSurface, coons_patch},
     quad_shell::QuadShellParams,
     shell_finish::{RimProfile, ShellParams},
     variable_shell::{ShellPlacement, VariableShellParams},
@@ -99,10 +104,16 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "loft_sections",
-            "Loft smoothly across 2..=32 ordered 2D cross-sections positioned by (origin, normal, rotation_deg), automatically resampling mismatched outer loop vertex counts (e.g. rectangle to circle) without twist.",
+            "Loft smoothly across 2..=32 ordered 2D cross-sections (mode='standard', default), OR build rational tensor-product NURBS surfaces (mode='nurbs_surface' with optional solid thickness), bilinear transfinite Coons patches (mode='coons_patch'), or arc-length minimum-twist unmatched-loop bridges (mode='bridge_unmatched').",
             json!({
                 "type": "object",
                 "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": ["standard", "nurbs_surface", "coons_patch", "bridge_unmatched"],
+                        "default": "standard",
+                        "description": "Surface lofting mode: 'standard' (2D sections), 'nurbs_surface' (rational B-spline surface), 'coons_patch' (4 boundary curves), or 'bridge_unmatched' (arbitrary 3D loops with differing vertex counts)."
+                    },
                     "sections": {
                         "type": "array",
                         "minItems": 2,
@@ -135,6 +146,78 @@ pub(super) fn definitions() -> Vec<Value> {
                             "additionalProperties": false
                         }
                     },
+                    "control_grid": {
+                        "type": "array",
+                        "minItems": 2,
+                        "description": "2D grid of 3D control points [[[x,y,z], ...], ...] for mode='nurbs_surface'.",
+                        "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+                        }
+                    },
+                    "boundary_curves": {
+                        "type": "object",
+                        "description": "Four boundary control-point curves { u0, u1, v0, v1 } for mode='coons_patch'.",
+                        "properties": {
+                            "u0": { "type": "array", "minItems": 2, "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 } },
+                            "u1": { "type": "array", "minItems": 2, "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 } },
+                            "v0": { "type": "array", "minItems": 2, "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 } },
+                            "v1": { "type": "array", "minItems": 2, "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 } }
+                        },
+                        "required": ["u0", "u1", "v0", "v1"],
+                        "additionalProperties": false
+                    },
+                    "loop_a": {
+                        "type": "array",
+                        "minItems": 3,
+                        "description": "First 3D closed vertex loop [[x,y,z], ...] for mode='bridge_unmatched'.",
+                        "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+                    },
+                    "loop_b": {
+                        "type": "array",
+                        "minItems": 3,
+                        "description": "Second 3D closed vertex loop [[x,y,z], ...] for mode='bridge_unmatched' (vertex count may differ from loop_a).",
+                        "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+                    },
+                    "segments": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 64,
+                        "default": 1,
+                        "description": "Axial bridge rings for mode='bridge_unmatched' (default 1)."
+                    },
+                    "u_steps": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 128,
+                        "default": 16,
+                        "description": "U tessellation subdivisions for mode='nurbs_surface' or 'coons_patch'."
+                    },
+                    "v_steps": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 128,
+                        "default": 16,
+                        "description": "V tessellation subdivisions for mode='nurbs_surface' or 'coons_patch'."
+                    },
+                    "degree_u": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 5,
+                        "description": "Optional U B-spline degree for mode='nurbs_surface' (defaults to min(3, nu - 1))."
+                    },
+                    "degree_v": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 5,
+                        "description": "Optional V B-spline degree for mode='nurbs_surface' (defaults to min(3, nv - 1))."
+                    },
+                    "thickness": {
+                        "type": "number",
+                        "exclusiveMinimum": 0.0,
+                        "description": "Optional solid shell thickness for mode='nurbs_surface' (tessellates as watertight solid patch)."
+                    },
                     "capped": {
                         "type": "boolean",
                         "default": true,
@@ -145,23 +228,28 @@ pub(super) fn definitions() -> Vec<Value> {
                     "expected_revision": { "type": "integer", "minimum": 0 },
                     "request_id": { "type": "string" }
                 },
-                "required": ["sections"],
                 "additionalProperties": false
             }),
             false,
         ),
         tool_def(
             "sweep_profile",
-            "Sweep a 2D cross-section profile along an open or closed 3D polyline path with automatic twist-free frame transport.",
+            "Sweep a 2D cross-section profile along an open or closed 3D polyline path with automatic twist-free frame transport (mode='standard' <= 64 stations, or mode='bishop_3d' exact Rotation-Minimizing Bishop frames up to 1024 stations with scale/twist curves and inner-bend miter clamping).",
             json!({
                 "type": "object",
                 "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": ["standard", "bishop_3d"],
+                        "default": "standard",
+                        "description": "Sweep solver: 'standard' kernel sweep (<= 64 points) or 'bishop_3d' Rotation-Minimizing 3D frame sweep (<= 1024 points)."
+                    },
                     "profile": shape_schema,
                     "path": {
                         "type": "array",
                         "minItems": 2,
-                        "maxItems": 64,
-                        "description": "Ordered 3D polyline points [[x, y, z], ...] (2..=64 for open, 3..=64 for closed).",
+                        "maxItems": MAX_BISHOP_STATIONS,
+                        "description": "Ordered 3D polyline points [[x, y, z], ...] (2..=64 for standard; 2..=1024 for mode='bishop_3d').",
                         "items": {
                             "type": "array",
                             "items": { "type": "number" },
@@ -178,6 +266,21 @@ pub(super) fn definitions() -> Vec<Value> {
                         "type": "boolean",
                         "default": true,
                         "description": "Keep start and end caps on open sweeps (ignored when closed=true)."
+                    },
+                    "scale_curve": {
+                        "type": "array",
+                        "items": { "type": "number", "exclusiveMinimum": 0.0 },
+                        "description": "Optional per-station positive profile scale multipliers for mode='bishop_3d'."
+                    },
+                    "twist_curve_rad": {
+                        "type": "array",
+                        "items": { "type": "number" },
+                        "description": "Optional per-station extra twist angles in radians for mode='bishop_3d'."
+                    },
+                    "miter_clamp": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Automatically clamp profile radius on tight inner bends in mode='bishop_3d'."
                     },
                     "output_prefix": { "type": "string" },
                     "prepare_only": { "type": "boolean", "default": false },
@@ -277,8 +380,8 @@ pub(super) fn compile_cad_verb(
 ) -> Result<CompiledVerb> {
     match verb {
         "revolve_profile" => compile_revolve_profile(args),
-        "loft_sections" => compile_loft_sections(args),
-        "sweep_profile" => compile_sweep_profile(args),
+        "loft_sections" => compile_loft_sections(content, args),
+        "sweep_profile" => compile_sweep_profile(content, args),
         "shell_solid" => compile_shell_solid(content, args),
         "plane_cut" => compile_plane_cut(args),
         other => Err(format!("unknown CAD modeling verb {other:?}").into()),
@@ -526,7 +629,153 @@ fn resample_ccw_loop(pts: &[[f64; 2]], target: usize) -> Result<Vec<[f32; 2]>> {
     Ok(out)
 }
 
-fn compile_loft_sections(args: &Map<String, Value>) -> Result<CompiledVerb> {
+fn compile_loft_sections(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    let mode = optional_str(args, "mode")?.unwrap_or("standard");
+    let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
+    let replace = content.mesh.faces.is_empty();
+
+    if mode != "standard" {
+        match mode {
+            "nurbs_surface" => {
+                let grid_val = args
+                    .get("control_grid")
+                    .ok_or("loft_sections(mode='nurbs_surface') requires 'control_grid'")?;
+                let control_grid: Vec<Vec<[f64; 3]>> = serde_json::from_value(grid_val.clone())
+                    .map_err(|e| format!("loft_sections 'control_grid' invalid: {e}"))?;
+                let nu = control_grid.len();
+                let nv = control_grid.first().map_or(0, Vec::len);
+                if nu < 2 || nv < 2 {
+                    return Err(
+                        "loft_sections(mode='nurbs_surface') control_grid must be at least 2x2"
+                            .into(),
+                    );
+                }
+                let degree_u = optional_u32(args, "degree_u")?
+                    .map(|d| d as usize)
+                    .unwrap_or_else(|| 3.min(nu - 1));
+                let degree_v = optional_u32(args, "degree_v")?
+                    .map(|d| d as usize)
+                    .unwrap_or_else(|| 3.min(nv - 1));
+                let u_steps = optional_u32(args, "u_steps")?.unwrap_or(16) as usize;
+                let v_steps = optional_u32(args, "v_steps")?.unwrap_or(16) as usize;
+                let surf = NurbsSurface::clamped_uniform(degree_u, degree_v, control_grid, None)?;
+                let mesh = if let Some(thick_f64) = optional_f64(args, "thickness")? {
+                    if thick_f64 <= 0.0 || !(thick_f64 as f32).is_finite() {
+                        return Err(
+                            "loft_sections(mode='nurbs_surface') 'thickness' must be positive"
+                                .into(),
+                        );
+                    }
+                    surf.tessellate_solid_patch(u_steps, v_steps, thick_f64 as f32)?
+                } else {
+                    surf.tessellate(u_steps, v_steps)?
+                };
+                let mut extra = Map::new();
+                extra.insert("mode".into(), json!("nurbs_surface"));
+                extra.insert("degree_u".into(), json!(degree_u));
+                extra.insert("degree_v".into(), json!(degree_v));
+                extra.insert("u_steps".into(), json!(u_steps));
+                extra.insert("v_steps".into(), json!(v_steps));
+                return Ok(CompiledVerb {
+                    commands: vec![DocumentCommand::Operation {
+                        operation: Operation::Game(GameOperation::LoadMesh {
+                            mesh: Box::new(mesh),
+                            replace,
+                            allow_self_intersections: false,
+                        }),
+                        output_prefix,
+                    }],
+                    extra_metadata: extra,
+                });
+            }
+            "coons_patch" => {
+                let bc = args
+                    .get("boundary_curves")
+                    .and_then(Value::as_object)
+                    .ok_or("loft_sections(mode='coons_patch') requires 'boundary_curves' ({ u0, u1, v0, v1 })")?;
+                let parse_curve = |key: &str| -> Result<NurbsCurve> {
+                    let pts: Vec<[f64; 3]> = serde_json::from_value(
+                        bc.get(key)
+                            .ok_or_else(|| format!("coons_patch missing boundary_curves.{key}"))?
+                            .clone(),
+                    )
+                    .map_err(|e| format!("coons_patch boundary_curves.{key} invalid: {e}"))?;
+                    if pts.len() < 2 {
+                        return Err(format!(
+                            "coons_patch boundary_curves.{key} requires >= 2 control points"
+                        )
+                        .into());
+                    }
+                    let deg = 3.min(pts.len() - 1);
+                    Ok(NurbsCurve::clamped_uniform(deg, pts, None)?)
+                };
+                let c_u0 = parse_curve("u0")?;
+                let c_u1 = parse_curve("u1")?;
+                let c_v0 = parse_curve("v0")?;
+                let c_v1 = parse_curve("v1")?;
+                let u_steps = optional_u32(args, "u_steps")?.unwrap_or(16) as usize;
+                let v_steps = optional_u32(args, "v_steps")?.unwrap_or(16) as usize;
+                let mesh = coons_patch(&c_u0, &c_u1, &c_v0, &c_v1, u_steps, v_steps)?;
+                let mut extra = Map::new();
+                extra.insert("mode".into(), json!("coons_patch"));
+                extra.insert("u_steps".into(), json!(u_steps));
+                extra.insert("v_steps".into(), json!(v_steps));
+                return Ok(CompiledVerb {
+                    commands: vec![DocumentCommand::Operation {
+                        operation: Operation::Game(GameOperation::LoadMesh {
+                            mesh: Box::new(mesh),
+                            replace,
+                            allow_self_intersections: false,
+                        }),
+                        output_prefix,
+                    }],
+                    extra_metadata: extra,
+                });
+            }
+            "bridge_unmatched" => {
+                let parse_loop = |key: &str| -> Result<Vec<[f32; 3]>> {
+                    let raw: Vec<[f64; 3]> = serde_json::from_value(
+                        args.get(key)
+                            .ok_or_else(|| {
+                                format!("loft_sections(mode='bridge_unmatched') requires '{key}'")
+                            })?
+                            .clone(),
+                    )
+                    .map_err(|e| format!("loft_sections '{key}' invalid: {e}"))?;
+                    raw.into_iter()
+                        .map(|p| to_f32_vec3(p, key))
+                        .collect::<Result<Vec<_>>>()
+                };
+                let loop_a = parse_loop("loop_a")?;
+                let loop_b = parse_loop("loop_b")?;
+                let segments = optional_u32(args, "segments")?.unwrap_or(1);
+                let mesh = bridge_unmatched_loops(&loop_a, &loop_b, segments)?;
+                let mut extra = Map::new();
+                extra.insert("mode".into(), json!("bridge_unmatched"));
+                extra.insert("loop_a_vertices".into(), json!(loop_a.len()));
+                extra.insert("loop_b_vertices".into(), json!(loop_b.len()));
+                extra.insert("segments".into(), json!(segments));
+                return Ok(CompiledVerb {
+                    commands: vec![DocumentCommand::Operation {
+                        operation: Operation::Game(GameOperation::LoadMesh {
+                            mesh: Box::new(mesh),
+                            replace,
+                            allow_self_intersections: false,
+                        }),
+                        output_prefix,
+                    }],
+                    extra_metadata: extra,
+                });
+            }
+            other => {
+                return Err(format!(
+                    "invalid loft_sections mode {other:?}; expected \"standard\", \"nurbs_surface\", \"coons_patch\", or \"bridge_unmatched\""
+                )
+                .into());
+            }
+        }
+    }
+
     let raw_sections = args
         .get("sections")
         .and_then(Value::as_array)
@@ -703,16 +952,13 @@ fn auto_sweep_initial_up(path: &[[f32; 3]], closed: bool) -> Result<[f32; 3]> {
     Ok([0.0, 0.0, 1.0])
 }
 
-fn compile_sweep_profile(args: &Map<String, Value>) -> Result<CompiledVerb> {
+fn compile_sweep_profile(content: &Content, args: &Map<String, Value>) -> Result<CompiledVerb> {
+    let mode = optional_str(args, "mode")?.unwrap_or("standard");
     let profile_obj = args
         .get("profile")
         .and_then(Value::as_object)
         .ok_or("sweep_profile requires a 'profile' object")?;
     let outer = parse_profile_shape(profile_obj)?;
-    let profile = Profile {
-        outer,
-        holes: Vec::new(),
-    };
 
     let path_val = args
         .get("path")
@@ -726,9 +972,19 @@ fn compile_sweep_profile(args: &Map<String, Value>) -> Result<CompiledVerb> {
         raw_path.pop();
     }
     let min_pts = if closed { 3 } else { 2 };
-    if !(min_pts..=64).contains(&raw_path.len()) {
+    let max_pts = match mode {
+        "standard" => 64,
+        "bishop_3d" => MAX_BISHOP_STATIONS,
+        other => {
+            return Err(format!(
+                "invalid sweep_profile mode {other:?}; expected \"standard\" or \"bishop_3d\""
+            )
+            .into());
+        }
+    };
+    if !(min_pts..=max_pts).contains(&raw_path.len()) {
         return Err(format!(
-            "sweep_profile requires {min_pts}..=64 path points for {} sweep (got {})",
+            "sweep_profile(mode='{mode}') requires {min_pts}..={max_pts} path points for {} sweep (got {})",
             if closed { "closed" } else { "open" },
             raw_path.len()
         )
@@ -741,10 +997,65 @@ fn compile_sweep_profile(args: &Map<String, Value>) -> Result<CompiledVerb> {
         }
         path_f32.push(to_f32_vec3(p, "sweep_profile path point")?);
     }
-
-    let initial_up = auto_sweep_initial_up(&path_f32, closed)?;
     let output_prefix = optional_str(args, "output_prefix")?.map(str::to_owned);
     let path_len = path_f32.len();
+
+    if mode == "bishop_3d" {
+        let loop_f64 = extract_shape_loop_f64(&outer)?;
+        let profile_2d: Vec<[f32; 2]> = loop_f64
+            .into_iter()
+            .map(|p| [p[0] as f32, p[1] as f32])
+            .collect();
+        let scale_curve: Vec<f32> =
+            if let Some(v) = args.get("scale_curve").filter(|v| !v.is_null()) {
+                serde_json::from_value(v.clone())
+                    .map_err(|e| format!("sweep_profile 'scale_curve' invalid: {e}"))?
+            } else {
+                Vec::new()
+            };
+        let twist_curve_rad: Vec<f32> =
+            if let Some(v) = args.get("twist_curve_rad").filter(|v| !v.is_null()) {
+                serde_json::from_value(v.clone())
+                    .map_err(|e| format!("sweep_profile 'twist_curve_rad' invalid: {e}"))?
+            } else {
+                Vec::new()
+            };
+        let miter_clamp = optional_bool(args, "miter_clamp", true)?;
+        let initial_up = auto_sweep_initial_up(&path_f32, closed).ok();
+        let opts = BishopSweepOptions {
+            closed_path: closed,
+            capped: !closed && capped,
+            initial_up,
+            scale_curve,
+            twist_curve_rad,
+            miter_clamp,
+            material: 0,
+        };
+        let swept = sweep_bishop_3d(&profile_2d, &path_f32, &opts)?;
+        let replace = content.mesh.faces.is_empty();
+        let mut extra = Map::new();
+        extra.insert("mode".into(), json!("bishop_3d"));
+        extra.insert("path_points".into(), json!(path_len));
+        extra.insert("closed".into(), json!(closed));
+        extra.insert("capped".into(), json!(!closed && capped));
+        return Ok(CompiledVerb {
+            commands: vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::LoadMesh {
+                    mesh: Box::new(swept),
+                    replace,
+                    allow_self_intersections: false,
+                }),
+                output_prefix,
+            }],
+            extra_metadata: extra,
+        });
+    }
+
+    let profile = Profile {
+        outer,
+        holes: Vec::new(),
+    };
+    let initial_up = auto_sweep_initial_up(&path_f32, closed)?;
 
     let commands = if closed {
         vec![DocumentCommand::Operation {

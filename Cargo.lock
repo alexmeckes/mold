@@ -461,6 +461,7 @@ dependencies = [
  "mesh-gpu",
  "mesh-model",
  "mesh-render",
+ "mold-runtime",
  "png",
  "schemars",
  "serde",

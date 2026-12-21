@@ -10488,3 +10488,362 @@ fn mcp_wave_a_voxel_heat_material_graph_and_skinned_lods() {
         "expected clean exit code 0; stderr={stderr_text}"
     );
 }
+
+#[test]
+fn mcp_transactional_scene_graph_navmesh_nurbs_and_variants() {
+    let mut client = McpClient::spawn();
+    let out_dir = temp_dir("scene-graph-navmesh-nurbs-variants");
+
+    // 0. MCP tool surface remains pinned at 53 curated tools.
+    let tools_resp = client.request("tools/list", json!({}));
+    let tools = tools_resp["result"]["tools"]
+        .as_array()
+        .expect("tools/list array");
+    assert_eq!(tools.len(), 53, "expected exactly 53 MCP tools");
+
+    // 1. Transactional SceneGraph on assemble_parts: upsert_node -> apply_mate -> render_preview
+    //    -> undo -> redo -> GEOMBIN1 save/reset/load roundtrip.
+    let base_node = client.call_tool_json(
+        "assemble_parts",
+        json!({
+            "action": "upsert_node",
+            "node_name": "base",
+            "source": "primitive",
+            "primitive": { "kind": "box", "size": [2.0, 2.0, 1.0] },
+            "translation": [0.0, 0.0, 0.0]
+        }),
+    );
+    assert_eq!(base_node["status"], json!("ok"), "{base_node}");
+    assert_eq!(base_node["node_count"].as_u64(), Some(1), "{base_node}");
+
+    let cap_node = client.call_tool_json(
+        "assemble_parts",
+        json!({
+            "action": "upsert_node",
+            "node_name": "cap",
+            "source": "primitive",
+            "primitive": { "kind": "box", "size": [1.0, 1.0, 0.4] },
+            "translation": [0.0, 0.0, 0.0]
+        }),
+    );
+    assert_eq!(cap_node["status"], json!("ok"), "{cap_node}");
+    assert_eq!(cap_node["node_count"].as_u64(), Some(2), "{cap_node}");
+
+    let mated = client.call_tool_json(
+        "assemble_parts",
+        json!({
+            "action": "apply_mate",
+            "node_name": "cap",
+            "mate": {
+                "kind": "face_to_face",
+                "target_node": "base",
+                "source_normal": [0.0, 0.0, -1.0],
+                "target_face_point": [0.0, 0.0, 0.5],
+                "target_face_normal": [0.0, 0.0, 1.0],
+                "gap": 0.1
+            }
+        }),
+    );
+    assert_eq!(mated["status"], json!("ok"), "{mated}");
+    let mated_z = mated["world_transform"]["translation"][2]
+        .as_f64()
+        .expect("mated cap world z");
+    assert!(
+        (mated_z - 0.8).abs() < 1e-3,
+        "expected cap world z ~= 0.8 after FaceToFace mate, got {mated_z}: {mated}"
+    );
+
+    let status = client.call_tool_json("inspect_scene", json!({ "view": "status" }));
+    assert_eq!(
+        status["game_assets"]["scene_nodes"].as_u64(),
+        Some(2),
+        "{status}"
+    );
+
+    // render_preview(source="assembly") falls back to transactional scene_graph when no cached assembly exists.
+    let sg_preview = client.call_tool(
+        "render_preview",
+        json!({
+            "source": "assembly",
+            "format": "png",
+            "view": "three_quarter",
+            "size": 128,
+            "annotate": false
+        }),
+    );
+    assert_ne!(
+        sg_preview["isError"], true,
+        "scene_graph assembly preview failed: {sg_preview}"
+    );
+
+    // Undo reverts the mate; redo restores it.
+    client.call_tool_json("undo_redo", json!({ "action": "undo" }));
+    let after_undo = client.call_tool_json("assemble_parts", json!({ "action": "list_nodes" }));
+    let undone_z = after_undo["world_transforms"]["cap"]["translation"][2]
+        .as_f64()
+        .expect("undone cap z");
+    assert!(
+        undone_z.abs() < 1e-3,
+        "expected undo to restore cap z ~= 0.0, got {undone_z}: {after_undo}"
+    );
+
+    client.call_tool_json("undo_redo", json!({ "action": "redo" }));
+    let after_redo = client.call_tool_json("assemble_parts", json!({ "action": "list_nodes" }));
+    let redone_z = after_redo["world_transforms"]["cap"]["translation"][2]
+        .as_f64()
+        .expect("redone cap z");
+    assert!(
+        (redone_z - 0.8).abs() < 1e-3,
+        "expected redo to restore cap z ~= 0.8, got {redone_z}: {after_redo}"
+    );
+
+    // GEOMBIN1 checkpoint roundtrip preserves SceneGraph nodes & solved mate.
+    let bin_path = out_dir.join("scene_graph_checkpoint.geombin");
+    client.call_tool_json(
+        "export_mesh",
+        json!({ "action": "save_binary", "path": bin_path.to_str().unwrap() }),
+    );
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let after_reset = client.call_tool_json("assemble_parts", json!({ "action": "list_nodes" }));
+    assert_eq!(after_reset["node_count"].as_u64(), Some(0), "{after_reset}");
+
+    client.call_tool_json(
+        "export_mesh",
+        json!({ "action": "load_binary", "path": bin_path.to_str().unwrap() }),
+    );
+    let after_load = client.call_tool_json("assemble_parts", json!({ "action": "list_nodes" }));
+    assert_eq!(after_load["node_count"].as_u64(), Some(2), "{after_load}");
+    let loaded_z = after_load["world_transforms"]["cap"]["translation"][2]
+        .as_f64()
+        .expect("loaded cap z");
+    assert!(
+        (loaded_z - 0.8).abs() < 1e-3,
+        "expected GEOMBIN1 roundtrip to preserve cap z ~= 0.8, got {loaded_z}: {after_load}"
+    );
+
+    // 2. build_scene world compiler: bake_navmesh + bake_trimesh_bvh + bake_chunk_hlod + MOLDPAK1!
+    let world_pack_path = out_dir.join("compiled_world.moldpack");
+    let world_scene = client.call_tool_json(
+        "build_scene",
+        json!({
+            "name": "arena",
+            "assets": [
+                {
+                    "name": "floor",
+                    "source": "primitive",
+                    "primitive": { "kind": "box", "size": [12.0, 12.0, 0.5] }
+                },
+                {
+                    "name": "pillar",
+                    "source": "primitive",
+                    "primitive": { "kind": "box", "size": [1.0, 1.0, 2.5] }
+                }
+            ],
+            "placements": [
+                { "name": "floor_0", "asset": "floor", "layer": "terrain", "translation": [0.0, 0.0, -0.25] },
+                { "name": "pillar_0", "asset": "pillar", "layer": "props", "translation": [3.0, 0.0, 1.25] },
+                { "name": "pillar_1", "asset": "pillar", "layer": "props", "translation": [-3.0, 0.0, 1.25] }
+            ],
+            "bake_navmesh": true,
+            "bake_trimesh_bvh": true,
+            "bake_chunk_hlod": true,
+            "navmesh_cell_size": 0.5,
+            "hlod_target_triangles": 32,
+            "export_moldpack_path": world_pack_path.to_str().unwrap()
+        }),
+    );
+    assert_eq!(world_scene["status"], json!("ok"), "{world_scene}");
+    assert!(
+        world_scene["world_compiler"]["trimesh_bvh"]["triangles"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0,
+        "expected non-empty trimesh_bvh: {world_scene}"
+    );
+    assert!(
+        world_scene["world_compiler"]["navmesh"]["polygons"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0,
+        "expected non-empty navmesh: {world_scene}"
+    );
+    assert!(
+        world_scene["world_compiler"]["chunk_hlod"]["triangles"]
+            .as_u64()
+            .unwrap_or(0)
+            > 0,
+        "expected non-empty chunk_hlod: {world_scene}"
+    );
+    assert_eq!(
+        world_scene["moldpack"]["has_world_physics_nav"],
+        json!(true),
+        "expected MOLDPAK_FLAG_WORLD_PHYSICS_NAV set: {world_scene}"
+    );
+
+    // 3. sweep_profile(mode="bishop_3d") along a 72-station 3D helix (> old 64-station cap).
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let helix_points: Vec<Value> = (0..72)
+        .map(|i| {
+            let t = (i as f64) / 71.0;
+            let angle = t * std::f64::consts::TAU * 2.0;
+            json!([angle.cos() * 1.2, angle.sin() * 1.2, t * 4.0])
+        })
+        .collect();
+    let scale_curve: Vec<f64> = (0..72).map(|i| 1.0 - 0.3 * (i as f64) / 71.0).collect();
+    let twist_curve_rad: Vec<f64> = (0..72).map(|i| 1.57 * (i as f64) / 71.0).collect();
+    let bishop = client.call_tool_json(
+        "sweep_profile",
+        json!({
+            "mode": "bishop_3d",
+            "profile": { "kind": "circle", "radius": 0.14, "segments": 10 },
+            "path": helix_points,
+            "capped": true,
+            "scale_curve": scale_curve,
+            "twist_curve_rad": twist_curve_rad
+        }),
+    );
+    assert_eq!(bishop["mode"], json!("bishop_3d"), "{bishop}");
+    assert_eq!(bishop["path_points"].as_u64(), Some(72), "{bishop}");
+
+    // 4. loft_sections: nurbs_surface, coons_patch, and bridge_unmatched.
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let nurbs = client.call_tool_json(
+        "loft_sections",
+        json!({
+            "mode": "nurbs_surface",
+            "control_grid": [
+                [[0.0, 0.0, 0.0], [0.0, 1.0, 0.2], [0.0, 2.0, 0.0]],
+                [[1.0, 0.0, 0.3], [1.0, 1.0, 0.8], [1.0, 2.0, 0.3]],
+                [[2.0, 0.0, 0.0], [2.0, 1.0, 0.2], [2.0, 2.0, 0.0]]
+            ],
+            "u_steps": 8,
+            "v_steps": 8,
+            "thickness": 0.15
+        }),
+    );
+    assert_eq!(nurbs["mode"], json!("nurbs_surface"), "{nurbs}");
+
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let coons = client.call_tool_json(
+        "loft_sections",
+        json!({
+            "mode": "coons_patch",
+            "boundary_curves": {
+                "u0": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.3], [2.0, 0.0, 0.0]],
+                "u1": [[0.0, 2.0, 0.0], [1.0, 2.0, 0.3], [2.0, 2.0, 0.0]],
+                "v0": [[0.0, 0.0, 0.0], [0.0, 1.0, 0.2], [0.0, 2.0, 0.0]],
+                "v1": [[2.0, 0.0, 0.0], [2.0, 1.0, 0.2], [2.0, 2.0, 0.0]]
+            },
+            "u_steps": 6,
+            "v_steps": 6
+        }),
+    );
+    assert_eq!(coons["mode"], json!("coons_patch"), "{coons}");
+
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let bridged = client.call_tool_json(
+        "loft_sections",
+        json!({
+            "mode": "bridge_unmatched",
+            "loop_a": [[-1.0, -1.0, 0.0], [1.0, -1.0, 0.0], [1.0, 1.0, 0.0], [-1.0, 1.0, 0.0]],
+            "loop_b": [
+                [0.8, 0.0, 1.5], [0.4, 0.69, 1.5], [-0.4, 0.69, 1.5],
+                [-0.8, 0.0, 1.5], [-0.4, -0.69, 1.5], [0.4, -0.69, 1.5]
+            ],
+            "segments": 2
+        }),
+    );
+    assert_eq!(bridged["mode"], json!("bridge_unmatched"), "{bridged}");
+
+    // 5. Expanded explore_variants: build_primitive + assign_material (full PBR) + remesh_mesh
+    //    + generate_lods + build_collision_hull + render_preview(token, shading="material").
+    client.call_tool_json("undo_redo", json!({ "action": "reset" }));
+    let explored_raw = client.call_tool(
+        "explore_variants",
+        json!({
+            "tile_size": 160,
+            "variants": [
+                {
+                    "name": "copper_crate",
+                    "steps": [
+                        { "op": "build_primitive", "kind": "box", "size": [1.4, 1.4, 1.4] },
+                        { "op": "remesh_mesh", "mode": "isotropic", "target_edge_length": 0.45, "iterations": 2 },
+                        {
+                            "op": "assign_material",
+                            "name": "aged_copper",
+                            "base_color": [0.85, 0.42, 0.24, 1.0],
+                            "metallic": 0.85,
+                            "roughness": 0.35
+                        },
+                        { "op": "generate_lods", "ratios": [0.5] },
+                        { "op": "build_collision_hull", "mode": "box" }
+                    ]
+                },
+                {
+                    "name": "cobalt_pillar",
+                    "steps": [
+                        { "op": "build_primitive", "kind": "cylinder", "radius": 0.6, "height": 2.0, "segments": 16 },
+                        {
+                            "op": "assign_material",
+                            "name": "cobalt_steel",
+                            "base_color": [0.18, 0.36, 0.78, 1.0],
+                            "metallic": 0.9,
+                            "roughness": 0.25
+                        },
+                        { "op": "generate_lods", "ratios": [0.5] },
+                        { "op": "build_collision_hull", "mode": "convex_hull" }
+                    ]
+                }
+            ]
+        }),
+    );
+    assert_ne!(
+        explored_raw["isError"], true,
+        "explore_variants failed: {explored_raw}"
+    );
+    let explored_content = explored_raw["content"]
+        .as_array()
+        .expect("explore_variants content array");
+    assert_eq!(explored_content[0]["type"], json!("image"));
+    let explored: Value = serde_json::from_str(
+        explored_content
+            .iter()
+            .find(|b| b["type"] == "text")
+            .and_then(|b| b["text"].as_str())
+            .expect("explore_variants text metadata"),
+    )
+    .expect("valid explore_variants JSON");
+    assert_eq!(explored["valid_count"].as_u64(), Some(2), "{explored}");
+    let v0 = &explored["variants"][0];
+    let v1 = &explored["variants"][1];
+    assert_eq!(v0["material_count"].as_u64(), Some(1), "{explored}");
+    assert_eq!(v0["lod_count"].as_u64(), Some(1), "{explored}");
+    assert_eq!(v0["collider_count"].as_u64(), Some(1), "{explored}");
+    assert_eq!(v1["material_count"].as_u64(), Some(1), "{explored}");
+    assert_eq!(v1["lod_count"].as_u64(), Some(1), "{explored}");
+    assert_eq!(v1["collider_count"].as_u64(), Some(1), "{explored}");
+
+    let tok0 = v0["token"].as_str().expect("variant 0 token");
+    let mat_preview = client.call_tool(
+        "render_preview",
+        json!({
+            "token": tok0,
+            "shading": "material",
+            "format": "png",
+            "size": 128,
+            "annotate": false
+        }),
+    );
+    assert_ne!(
+        mat_preview["isError"], true,
+        "variant material preview failed: {mat_preview}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+    let _ = std::fs::remove_dir_all(&out_dir);
+}
