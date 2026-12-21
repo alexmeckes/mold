@@ -102,12 +102,46 @@ pub use types::{
     EntityKind, EntityRef, ExecutionFailure, Executor, Provenance, Result, RevisionRef, Selection,
 };
 pub(crate) use types::{Checkpoint, Entry, FileEnvelope, Fnv1a64, HistoryEntry, Request, checksum};
+#[derive(Default)]
+struct DocumentQueryCache {
+    spatial: std::sync::OnceLock<Box<mesh_model::spatial::SpatialIndex>>,
+    mesh_intersection_audited: std::sync::atomic::AtomicBool,
+}
+impl DocumentQueryCache {
+    fn new_audited(audited: bool) -> Self {
+        Self {
+            spatial: std::sync::OnceLock::new(),
+            mesh_intersection_audited: std::sync::atomic::AtomicBool::new(audited),
+        }
+    }
+    fn get_spatial(&self) -> Option<&mesh_model::spatial::SpatialIndex> {
+        self.spatial.get().map(|index| &**index)
+    }
+    fn get_or_init_spatial(
+        &self,
+        f: impl FnOnce() -> Box<mesh_model::spatial::SpatialIndex>,
+    ) -> &mesh_model::spatial::SpatialIndex {
+        self.spatial.get_or_init(f)
+    }
+    fn is_audited(&self) -> bool {
+        self.mesh_intersection_audited.load(Ordering::Acquire)
+    }
+    fn set_audited(&self, audited: bool) {
+        self.mesh_intersection_audited
+            .store(audited, Ordering::Release);
+    }
+    fn reset(&mut self, audited: bool) {
+        self.spatial.take();
+        *self.mesh_intersection_audited.get_mut() = audited;
+    }
+}
+
 pub struct Document {
     identity: u64,
     state: Checkpoint,
     // Derived from published geometry only. Clones of persisted state and
     // private local-part forks never carry this potentially large index.
-    query_index: std::sync::OnceLock<Box<mesh_model::spatial::SpatialIndex>>,
+    query_index: DocumentQueryCache,
 }
 /// Unforgeable private candidate, tied to one live document identity and revision.
 /// Moving or cloning a mesh out of preview does not authorize publication.
@@ -121,6 +155,7 @@ pub struct PreparedTransaction {
     backend: String,
     provenance: Vec<Provenance>,
     replay: Option<CommitReceipt>,
+    mesh_intersection_audited: bool,
 }
 impl PreparedTransaction {
     pub fn replayed(&self) -> bool {
@@ -260,6 +295,7 @@ struct ContentCheck {
 #[derive(Clone, Copy)]
 struct CandidateValidation {
     mesh_validated: bool,
+    mesh_intersection_audited: bool,
     selections_outputs_validated: bool,
 }
 
@@ -304,7 +340,7 @@ impl Document {
         let next_id = mesh.next_id;
         Ok(Self {
             identity: NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed),
-            query_index: Default::default(),
+            query_index: DocumentQueryCache::new_audited(true),
             state: Checkpoint {
                 document_id: new_document_id()?,
                 schema: SCHEMA,
@@ -350,11 +386,11 @@ impl Document {
     pub fn spatial_index(
         &self,
     ) -> std::result::Result<&mesh_model::spatial::SpatialIndex, mesh_model::ModelError> {
-        if let Some(index) = self.query_index.get() {
+        if let Some(index) = self.query_index.get_spatial() {
             return Ok(index);
         }
         let index = mesh_model::spatial::SpatialIndex::new(self.mesh())?;
-        Ok(self.query_index.get_or_init(|| Box::new(index)))
+        Ok(self.query_index.get_or_init_spatial(|| Box::new(index)))
     }
     pub fn selection(&self, name: &str) -> Option<&Selection> {
         self.state.content.selections.get(name)
@@ -381,7 +417,9 @@ impl Document {
         )
     }
     fn remember_published_meshes(&self) {
-        mesh_model::spatial::remember_validated_mesh(&self.state.content.mesh);
+        if self.query_index.is_audited() {
+            mesh_model::spatial::remember_validated_mesh(&self.state.content.mesh);
+        }
         if let Some(program) = &self.state.content.program {
             mesh_model::spatial::remember_validated_mesh(&program.base);
         }
@@ -432,6 +470,7 @@ impl Document {
                 backend,
                 provenance: vec![],
                 replay: Some(receipt),
+                mesh_intersection_audited: self.query_index.is_audited(),
             });
         }
         let goals = commands
@@ -459,6 +498,7 @@ impl Document {
         let mut checked_by_regenerate = false;
         let mut validation = CandidateValidation {
             mesh_validated: true,
+            mesh_intersection_audited: self.query_index.is_audited(),
             selections_outputs_validated: true,
         };
         for (operation_index, command) in commands.iter().enumerate() {
@@ -519,6 +559,7 @@ impl Document {
             backend,
             provenance,
             replay: None,
+            mesh_intersection_audited: validation.mesh_intersection_audited,
         })
     }
     #[allow(clippy::too_many_arguments)]
@@ -554,6 +595,7 @@ impl Document {
                     executor,
                     provenance,
                     validation,
+                    validation.mesh_intersection_audited,
                 );
             }
             Command::SetParameters { values } => {
@@ -570,6 +612,7 @@ impl Document {
                     executor,
                     provenance,
                     validation,
+                    true,
                 );
             }
             Command::ReplaceProgram {
@@ -588,6 +631,7 @@ impl Document {
                     executor,
                     provenance,
                     validation,
+                    true,
                 );
             }
             Command::BakeProgram {} => {
@@ -670,7 +714,7 @@ impl Document {
                 if candidate.mesh.next_id != self.state.next_id {
                     let increased = self.state.next_id > candidate.mesh.next_id;
                     candidate.mesh.next_id = self.state.next_id;
-                    if increased {
+                    if increased && validation.mesh_intersection_audited {
                         mesh_model::spatial::remember_validated_mesh(&candidate.mesh);
                     }
                 }
@@ -722,14 +766,28 @@ impl Document {
                         });
                     }
                 };
-                let post_validate = if matches!(
+                let allows_self_intersections = matches!(
                     operation,
                     Operation::Game(mesh_model::game::GameOperation::LoadMesh {
                         allow_self_intersections: true,
                         ..
                     })
-                ) {
+                );
+                let geometry_unchanged = !allows_self_intersections
+                    && validation.mesh_intersection_audited
+                    && mesh_model::spatial::same_represented_geometry(&candidate.mesh, &output);
+                let post_validate = if allows_self_intersections {
                     mesh_model::validate_topology(&output)
+                } else if geometry_unchanged {
+                    if mesh_model::spatial::contains_validated_mesh(&output) {
+                        Ok(())
+                    } else {
+                        let r = mesh_model::validate_topology(&output);
+                        if r.is_ok() {
+                            mesh_model::spatial::remember_validated_mesh(&output);
+                        }
+                        r
+                    }
                 } else {
                     mesh_model::validate(&output)
                 };
@@ -829,6 +887,7 @@ impl Document {
                 }
                 candidate.mesh = output;
                 validation.mesh_validated = true;
+                validation.mesh_intersection_audited = !allows_self_intersections;
                 if remapped_named_entities {
                     validation.selections_outputs_validated = false;
                 }
@@ -970,6 +1029,7 @@ impl Document {
         executor: &mut impl Executor,
         provenance: &mut Vec<Provenance>,
         validation: &mut CandidateValidation,
+        base_intersection_audited: bool,
     ) -> Result<()> {
         state.definition.validate()?;
         let (created, removed) = diff_mesh_entities(&candidate.mesh, &state.base);
@@ -982,14 +1042,15 @@ impl Document {
         };
         let mut regen_validation = CandidateValidation {
             mesh_validated: true,
+            mesh_intersection_audited: base_intersection_audited,
             selections_outputs_validated: true,
         };
         if candidate.mesh.next_id != self.state.next_id {
             let increased = self.state.next_id > candidate.mesh.next_id;
             candidate.mesh.next_id = self.state.next_id;
-            if increased {
+            if increased && regen_validation.mesh_intersection_audited {
                 mesh_model::spatial::remember_validated_mesh(&candidate.mesh);
-            } else {
+            } else if !increased {
                 regen_validation.mesh_validated = false;
             }
         }
@@ -1071,8 +1132,14 @@ impl Document {
                 selections_and_outputs: !regen_validation.selections_outputs_validated,
             },
         )?;
+        let post_audited = regen_validation.mesh_intersection_audited
+            || !regen_validation.mesh_validated
+            || candidate.program.as_ref().is_some_and(|p| {
+                mesh_model::spatial::same_represented_geometry(&p.base, &candidate.mesh)
+            });
         *validation = CandidateValidation {
             mesh_validated: true,
+            mesh_intersection_audited: post_audited,
             selections_outputs_validated: true,
         };
         Ok(())
@@ -1121,7 +1188,7 @@ impl Document {
             .history
             .push(HistoryEntry(std::sync::Arc::new(entry)));
         self.state.cursor += 1;
-        self.query_index.take();
+        self.query_index.reset(prepared.mesh_intersection_audited);
         self.state.revision = revision;
         self.state.requests.insert(
             prepared.request_id,
@@ -1160,7 +1227,7 @@ impl Document {
             .checked_add(1)
             .ok_or_else(|| DocumentError::Invalid("revision exhausted".into()))?;
         self.state.cursor -= 1;
-        self.query_index.take();
+        self.query_index.reset(false);
         self.state.content = self.state.history[self.state.cursor].before.clone();
         self.state.revision = revision;
         Ok(())
@@ -1174,17 +1241,21 @@ impl Document {
             .revision
             .checked_add(1)
             .ok_or_else(|| DocumentError::Invalid("revision exhausted".into()))?;
-        self.query_index.take();
+        self.query_index.reset(false);
         self.state.content = self.state.history[self.state.cursor].after.clone();
         self.state.cursor += 1;
         self.state.revision = revision;
         Ok(())
     }
     fn check(&self) -> Result<()> {
-        self.check_inner(true)
+        self.check_inner(true)?;
+        self.query_index.set_audited(true);
+        Ok(())
     }
     pub(crate) fn check_with_validated_meshes(&self) -> Result<()> {
-        self.check_inner(false)
+        self.check_inner(false)?;
+        self.query_index.set_audited(true);
+        Ok(())
     }
     fn check_inner(&self, validate_meshes: bool) -> Result<()> {
         let content_check = ContentCheck {
@@ -3930,5 +4001,292 @@ mod typed_selection_tests {
             )
             .unwrap_err();
         assert!(matches!(err, DocumentError::Invalid(_)), "got {err:?}");
+    }
+
+    #[test]
+    fn geometry_unchanged_proof_reuse_enforces_attributes_geometry_changes_and_allow_self_intersections()
+     {
+        struct TamperExecutor {
+            tamper_nan_uv: bool,
+            tamper_vertex_ulp: bool,
+        }
+        impl Executor for TamperExecutor {
+            fn backend_name(&self) -> &str {
+                "test-tamper"
+            }
+            fn execute(&mut self, plan: &OperationPlan) -> std::result::Result<PolyMesh, String> {
+                mesh_model::evaluate_reference(plan).map_err(|e| e.to_string())
+            }
+            fn execute_detailed(
+                &mut self,
+                plan: &OperationPlan,
+            ) -> std::result::Result<PolyMesh, ExecutionFailure> {
+                let mut out =
+                    mesh_model::evaluate_reference(plan).map_err(ExecutionFailure::Model)?;
+                if self.tamper_nan_uv {
+                    out.faces.values_mut().next().unwrap().corner_uvs[0][0] = f32::NAN;
+                }
+                if self.tamper_vertex_ulp {
+                    let v = out.vertices.values_mut().next().unwrap();
+                    v[0] = f32::from_bits(v[0].to_bits() + 1);
+                }
+                Ok(out)
+            }
+        }
+
+        let mut exec = TamperExecutor {
+            tamper_nan_uv: false,
+            tamper_vertex_ulp: false,
+        };
+        let mut doc = Document::new(PolyMesh::default()).unwrap();
+        doc.apply(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut exec,
+        )
+        .unwrap();
+        let all_faces: Vec<FaceId> = doc.mesh().faces.keys().copied().collect();
+        let all_edges: Vec<EdgeId> = doc.mesh().edges.keys().copied().collect();
+
+        // 1. Attribute-only ops succeed and preserve audited state.
+        doc.apply(
+            "attrs",
+            vec![
+                Operation::SetMaterial {
+                    faces: all_faces.clone(),
+                    material: 2,
+                },
+                Operation::SetFaceShading {
+                    faces: all_faces.clone(),
+                    shading: FaceShading::Smooth,
+                },
+                Operation::SetEdgeAttributes {
+                    edges: all_edges.clone(),
+                    seam: false,
+                    crease: 0.5,
+                },
+                Operation::Game(mesh_model::game::GameOperation::Edit {
+                    faces: all_faces.clone(),
+                    edit: mesh_model::game::Edit::SmartUnwrapPack {
+                        angle_limit_deg: 66.0,
+                        margin: 0.02,
+                        texel_density: None,
+                        texture_size: 512,
+                    },
+                }),
+            ],
+            &mut exec,
+        )
+        .unwrap();
+        assert!(doc.query_index.is_audited());
+
+        // 2. Invalid attribute edits are still rejected (crease > 1.0, missing face, NaN UV).
+        assert!(
+            doc.apply(
+                "bad-crease",
+                vec![Operation::SetEdgeAttributes {
+                    edges: vec![all_edges[0]],
+                    seam: false,
+                    crease: 1.5,
+                }],
+                &mut exec,
+            )
+            .is_err()
+        );
+        assert!(
+            doc.apply(
+                "missing-face",
+                vec![Operation::SetMaterial {
+                    faces: vec![FaceId(999_999)],
+                    material: 1,
+                }],
+                &mut exec,
+            )
+            .is_err()
+        );
+        assert!(
+            doc.apply(
+                "nan-uv-op",
+                vec![Operation::SetCornerUvs {
+                    face: all_faces[0],
+                    uvs: vec![[f32::NAN, 0.0]; doc.mesh().faces[&all_faces[0]].vertices.len()],
+                }],
+                &mut exec,
+            )
+            .is_err()
+        );
+        // Executor returning a NaN UV on unchanged geometry must still be rejected by post_validate.
+        exec.tamper_nan_uv = true;
+        assert!(
+            doc.apply(
+                "tampered-nan-uv",
+                vec![Operation::SetMaterial {
+                    faces: vec![all_faces[0]],
+                    material: 3,
+                }],
+                &mut exec,
+            )
+            .is_err()
+        );
+        exec.tamper_nan_uv = false;
+
+        // 3. Quad diagonal flip causing self-intersection must NOT skip full validation.
+        let mut quad_mesh = mesh_model::obj::import_obj(
+            "v 0 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nv 0.875 0.875 0.125\nv 1.5 0.875 0.125\nv 0.875 1.5 0.125\nf 1 2 3 4\nf 5 6 7\n",
+            &mesh_model::obj::ImportOptions::default(),
+            1,
+        )
+        .unwrap()
+        .mesh;
+        let qf = *quad_mesh.faces.keys().next().unwrap();
+        let raised = quad_mesh.faces[&qf].vertices[2];
+        quad_mesh.vertices.get_mut(&raised).unwrap()[2] = 1.0;
+        quad_mesh.faces.get_mut(&qf).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+        let mut qdoc = Document::new(quad_mesh).unwrap();
+        assert!(qdoc.query_index.is_audited());
+        let diag_err = qdoc
+            .apply(
+                "flip-diag",
+                vec![Operation::SetQuadDiagonal {
+                    faces: vec![qf],
+                    diagonal: Some(QuadDiagonal::OneThree),
+                }],
+                &mut exec,
+            )
+            .unwrap_err();
+        assert!(
+            matches!(
+                diag_err,
+                DocumentError::Operation {
+                    source: mesh_model::ModelError::Intersection { .. },
+                    ..
+                }
+            ),
+            "expected intersection rejection on quad diagonal flip, got {diag_err:?}"
+        );
+
+        // 4. Moving a single vertex by 1 ULP into contact must NOT skip full validation.
+        let mut ulp_mesh = mesh_model::obj::import_obj(
+            "v 0 0 0\nv 2 0 0\nv 0 2 0\nv 0.5 0.5 1.0\nv 1.0 0.5 1.0\nv 0.5 1.0 1.0\nf 1 2 3\nf 4 5 6\n",
+            &mesh_model::obj::ImportOptions::default(),
+            1,
+        )
+        .unwrap()
+        .mesh;
+        let tip = ulp_mesh.faces.values().nth(1).unwrap().vertices[0];
+        let tiny_above = f32::from_bits(1u32);
+        ulp_mesh.vertices.get_mut(&tip).unwrap()[2] = tiny_above;
+        let mut udoc = Document::new(ulp_mesh).unwrap();
+        let ulp_err = udoc
+            .apply(
+                "ulp-touch",
+                vec![Operation::SetVertexPositions {
+                    updates: vec![mesh_model::VertexPositionUpdate {
+                        vertex: tip,
+                        position: [0.5, 0.5, 0.0],
+                    }],
+                    coordinate_bound: 100.0,
+                    max_rounding_error: 1e-6,
+                }],
+                &mut exec,
+            )
+            .unwrap_err();
+        assert!(
+            matches!(
+                ulp_err,
+                DocumentError::Operation {
+                    source: mesh_model::ModelError::Intersection { .. },
+                    ..
+                }
+            ),
+            "expected intersection rejection on 1-ULP vertex move, got {ulp_err:?}"
+        );
+
+        // 5. After LoadMesh { allow_self_intersections: true }, subsequent ops must NOT
+        // falsely inherit audited = true and MUST reject the self-intersecting mesh.
+        let mut crossing = PolyMesh {
+            next_id: 1,
+            ..PolyMesh::default()
+        };
+        let pts = [
+            [0.0f32, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [0.0, 2.0, 0.0],
+            [0.25, 0.25, -1.0],
+            [0.75, 0.25, 1.0],
+            [0.25, 0.75, 1.0],
+        ];
+        let mut vids = Vec::new();
+        for p in pts {
+            let v = VertexId(crossing.next_id);
+            crossing.next_id += 1;
+            crossing.vertices.insert(v, p);
+            vids.push(v);
+        }
+        for tri in [[0, 1, 2], [3, 4, 5]] {
+            let f = FaceId(crossing.next_id);
+            crossing.next_id += 1;
+            crossing.faces.insert(
+                f,
+                mesh_model::PolyFace {
+                    quad_diagonal: None,
+                    shading: FaceShading::Flat,
+                    vertices: vec![vids[tri[0]], vids[tri[1]], vids[tri[2]]],
+                    corner_uvs: vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+                    material: 0,
+                    hole_starts: vec![],
+                    hole_names: vec![],
+                },
+            );
+            for k in 0..3 {
+                let a = vids[tri[k]];
+                let b = vids[tri[(k + 1) % 3]];
+                let e = EdgeId(crossing.next_id);
+                crossing.next_id += 1;
+                crossing.edges.insert(
+                    e,
+                    mesh_model::PolyEdge {
+                        vertices: if a < b { [a, b] } else { [b, a] },
+                        seam: false,
+                        crease: 0.0,
+                    },
+                );
+            }
+        }
+        let mut ldoc = Document::new(PolyMesh::default()).unwrap();
+        ldoc.apply(
+            "load-crossing",
+            vec![Operation::Game(mesh_model::game::GameOperation::LoadMesh {
+                mesh: Box::new(crossing),
+                replace: true,
+                allow_self_intersections: true,
+            })],
+            &mut exec,
+        )
+        .unwrap();
+        assert!(!ldoc.query_index.is_audited());
+        let first_face = *ldoc.mesh().faces.keys().next().unwrap();
+        let after_load_err = ldoc
+            .apply(
+                "mat-after-crossing",
+                vec![Operation::SetMaterial {
+                    faces: vec![first_face],
+                    material: 1,
+                }],
+                &mut exec,
+            )
+            .unwrap_err();
+        assert!(
+            matches!(
+                after_load_err,
+                DocumentError::Operation {
+                    source: mesh_model::ModelError::Intersection { .. },
+                    ..
+                }
+            ),
+            "expected intersection rejection after allow_self_intersections LoadMesh, got {after_load_err:?}"
+        );
     }
 }

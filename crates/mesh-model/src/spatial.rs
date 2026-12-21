@@ -14,6 +14,16 @@ pub use audit_reuse::with_intersection_audit_reuse;
 pub fn remember_validated_mesh(mesh: &PolyMesh) {
     audit_reuse::remember_mesh(mesh);
 }
+pub fn contains_validated_mesh(mesh: &PolyMesh) -> bool {
+    audit_reuse::contains_mesh(mesh)
+}
+pub fn same_represented_geometry(a: &PolyMesh, b: &PolyMesh) -> bool {
+    audit_reuse::same_represented_geometry(a, b)
+}
+static ACTIVE_INTERSECTION_CALLERS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+static PARALLEL_INTERSECTIONS_IN_FLIGHT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 pub(crate) fn cached_parallelism() -> usize {
     static THREADS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *THREADS.get_or_init(|| {
@@ -57,28 +67,51 @@ struct Bounds {
     high: [f64; 3],
 }
 impl Bounds {
+    #[inline]
     fn triangle(p: [[f64; 3]; 3]) -> Self {
         Self {
-            low: std::array::from_fn(|k| p.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)),
-            high: std::array::from_fn(|k| p.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max)),
+            low: [
+                p[0][0].min(p[1][0]).min(p[2][0]),
+                p[0][1].min(p[1][1]).min(p[2][1]),
+                p[0][2].min(p[1][2]).min(p[2][2]),
+            ],
+            high: [
+                p[0][0].max(p[1][0]).max(p[2][0]),
+                p[0][1].max(p[1][1]).max(p[2][1]),
+                p[0][2].max(p[1][2]).max(p[2][2]),
+            ],
         }
     }
+    #[inline]
     fn merge(self, b: Self) -> Self {
         Self {
-            low: std::array::from_fn(|k| self.low[k].min(b.low[k])),
-            high: std::array::from_fn(|k| self.high[k].max(b.high[k])),
+            low: [
+                self.low[0].min(b.low[0]),
+                self.low[1].min(b.low[1]),
+                self.low[2].min(b.low[2]),
+            ],
+            high: [
+                self.high[0].max(b.high[0]),
+                self.high[1].max(b.high[1]),
+                self.high[2].max(b.high[2]),
+            ],
         }
     }
+    #[inline(always)]
     fn overlaps(self, b: Self) -> bool {
-        (0..3).all(|k| self.low[k] <= b.high[k] && b.low[k] <= self.high[k])
+        self.low[0] <= b.high[0]
+            && b.low[0] <= self.high[0]
+            && self.low[1] <= b.high[1]
+            && b.low[1] <= self.high[1]
+            && self.low[2] <= b.high[2]
+            && b.low[2] <= self.high[2]
     }
+    #[inline]
     fn distance2(self, p: [f64; 3]) -> f64 {
-        (0..3)
-            .map(|k| {
-                let d = (self.low[k] - p[k]).max(0.).max(p[k] - self.high[k]);
-                d * d
-            })
-            .sum()
+        let d0 = (self.low[0] - p[0]).max(0.).max(p[0] - self.high[0]);
+        let d1 = (self.low[1] - p[1]).max(0.).max(p[1] - self.high[1]);
+        let d2 = (self.low[2] - p[2]).max(0.).max(p[2] - self.high[2]);
+        d0 * d0 + d1 * d1 + d2 * d2
     }
     #[inline]
     fn ray_inv(self, o: [f64; 3], d: [f64; 3], inv_d: [f64; 3], limit: f64) -> Option<f64> {
@@ -167,12 +200,19 @@ impl Triangle {
 }
 #[derive(Clone, Copy)]
 enum NodeKind {
-    Leaf { start: usize, end: usize },
-    Branch { left: usize, right: usize },
+    Leaf { start: u32, end: u32 },
+    Branch { left: u32, right: u32 },
 }
 struct Node {
     bounds: Bounds,
     kind: NodeKind,
+}
+const _: () = assert!(std::mem::size_of::<Node>() <= 64);
+
+#[derive(Clone, Copy)]
+struct BuildItem {
+    index: u32,
+    center: [f64; 3],
 }
 /// Rebuild after a geometry/topology revision. No borrowed document state or
 /// mutable mesh can invalidate this owned index.
@@ -182,31 +222,39 @@ pub struct SpatialIndex {
     order: Vec<usize>,
     leaf_bounds: Vec<Bounds>,
     nodes: Vec<Node>,
-    root: Option<usize>,
+    root: Option<u32>,
     represented_exact: bool,
 }
 impl SpatialIndex {
     fn from_triangles(triangles: Vec<Triangle>, represented_exact: bool) -> Self {
-        let mut order = (0..triangles.len()).collect::<Vec<_>>();
-        let centers: Vec<[f64; 3]> = triangles
-            .iter()
-            .map(|t| {
-                [
+        let n = triangles.len();
+        let mut items = Vec::with_capacity(n);
+        for (i, t) in triangles.iter().enumerate() {
+            items.push(BuildItem {
+                index: i as u32,
+                center: [
                     (t.bounds.low[0] + t.bounds.high[0]) * 0.5,
                     (t.bounds.low[1] + t.bounds.high[1]) * 0.5,
                     (t.bounds.low[2] + t.bounds.high[2]) * 0.5,
-                ]
-            })
-            .collect();
-        let mut nodes = Vec::with_capacity(triangles.len());
-        let root = if order.is_empty() {
+                ],
+            });
+        }
+        let mut nodes = Vec::with_capacity(n);
+        let root = if n == 0 {
             None
         } else {
-            let end = order.len();
-            Some(build(&triangles, &centers, &mut order, &mut nodes, 0, end))
+            Some(build(&triangles, &mut items, &mut nodes, 0, n))
         };
-        let leaf_bounds = order.iter().map(|&i| triangles[i].bounds).collect();
-        let ordered_triangles = order.iter().map(|&i| triangles[i]).collect();
+        let mut order = Vec::with_capacity(n);
+        let mut leaf_bounds = Vec::with_capacity(n);
+        let mut ordered_triangles = Vec::with_capacity(n);
+        for item in &items {
+            let idx = item.index as usize;
+            let tri = triangles[idx];
+            order.push(idx);
+            leaf_bounds.push(tri.bounds);
+            ordered_triangles.push(tri);
+        }
         Self {
             triangles,
             ordered_triangles,
@@ -233,13 +281,41 @@ impl SpatialIndex {
         if audit_reuse::contains(self) {
             return Ok(Vec::new());
         }
+        struct CallerGuard(bool);
+        impl Drop for CallerGuard {
+            fn drop(&mut self) {
+                if self.0 {
+                    PARALLEL_INTERSECTIONS_IN_FLIGHT
+                        .store(false, std::sync::atomic::Ordering::Release);
+                }
+                ACTIVE_INTERSECTION_CALLERS.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+        let prev_callers =
+            ACTIVE_INTERSECTION_CALLERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let mut guard = CallerGuard(false);
         let threads = cached_parallelism();
-        let (diagnostics, _pairs) = if self.triangles.len() >= 16_384 && threads >= 2 {
-            let workers = (self.triangles.len() / 1024).clamp(1, threads.min(8));
+        let use_parallel = self.triangles.len() >= 1_024
+            && threads >= 2
+            && prev_callers == 0
+            && PARALLEL_INTERSECTIONS_IN_FLIGHT
+                .compare_exchange(
+                    false,
+                    true,
+                    std::sync::atomic::Ordering::Acquire,
+                    std::sync::atomic::Ordering::Relaxed,
+                )
+                .is_ok();
+        if use_parallel {
+            guard.0 = true;
+        }
+        let (diagnostics, _pairs) = if use_parallel {
+            let workers = (self.triangles.len() / 512).clamp(2, threads.min(8));
             self.intersections_parallel(workers)?
         } else {
             self.intersections_serial()?
         };
+        drop(guard);
         if diagnostics.is_empty() {
             audit_reuse::remember(self);
         }
@@ -251,26 +327,18 @@ impl SpatialIndex {
         };
         let mut diagnostics = Vec::new();
         let pairs = self.visit_ordered_pairs_from((root, root), |ia, ib, _| {
-            let x = self.order[ia];
-            let y = self.order[ib];
-            let (orig_a, orig_b, tri_a, tri_b) = if x < y {
-                (
-                    x,
-                    y,
-                    &self.ordered_triangles[ia],
-                    &self.ordered_triangles[ib],
-                )
-            } else {
-                (
-                    y,
-                    x,
-                    &self.ordered_triangles[ib],
-                    &self.ordered_triangles[ia],
-                )
-            };
+            let tri_a = &self.ordered_triangles[ia];
+            let tri_b = &self.ordered_triangles[ib];
             if let Some(kind) = illegal_pair_with_exact(tri_a, tri_b, self.represented_exact) {
+                let x = self.order[ia];
+                let y = self.order[ib];
+                let (orig_a, orig_b, face_a, face_b) = if x < y {
+                    (x, y, tri_a.face, tri_b.face)
+                } else {
+                    (y, x, tri_b.face, tri_a.face)
+                };
                 diagnostics.push(IntersectionDiagnostic {
-                    faces: [tri_a.face, tri_b.face],
+                    faces: [face_a, face_b],
                     triangles: [orig_a, orig_b],
                     kind,
                 });
@@ -280,14 +348,14 @@ impl SpatialIndex {
         diagnostics.sort_by_key(|d| d.triangles);
         Ok((diagnostics, pairs))
     }
-    fn expand_pair_frontier(&self, root: usize, target: usize) -> Vec<(usize, usize)> {
+    fn expand_pair_frontier(&self, root: u32, target: usize) -> Vec<(u32, u32)> {
         let mut frontier = vec![(root, root)];
         while frontier.len() < target {
             let mut next = Vec::with_capacity(frontier.len() * 2);
             let mut expanded_any = false;
             for (a, b) in frontier {
-                let na = &self.nodes[a];
-                let nb = &self.nodes[b];
+                let na = &self.nodes[a as usize];
+                let nb = &self.nodes[b as usize];
                 if !na.bounds.overlaps(nb.bounds) {
                     continue;
                 }
@@ -344,81 +412,70 @@ impl SpatialIndex {
         let next_task_ref = &next_task;
         let stop_after_ref = &stop_after;
 
-        let per_worker: Vec<Vec<(usize, TaskOutcome)>> = std::thread::scope(|scope| {
-            let handles: Vec<_> = (0..active_workers)
-                .map(|_| {
-                    scope.spawn(move || {
-                        let mut local = Vec::new();
-                        loop {
-                            let idx =
-                                next_task_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            if idx >= frontier_ref.len()
-                                || idx > stop_after_ref.load(std::sync::atomic::Ordering::Relaxed)
-                            {
-                                break;
-                            }
-                            let mut diagnostics = Vec::new();
-                            let visit_result = self.visit_ordered_pairs_from(
-                                frontier_ref[idx],
-                                |ia, ib, local_pairs| {
-                                    let x = self.order[ia];
-                                    let y = self.order[ib];
-                                    let (orig_a, orig_b, tri_a, tri_b) = if x < y {
-                                        (
-                                            x,
-                                            y,
-                                            &self.ordered_triangles[ia],
-                                            &self.ordered_triangles[ib],
-                                        )
-                                    } else {
-                                        (
-                                            y,
-                                            x,
-                                            &self.ordered_triangles[ib],
-                                            &self.ordered_triangles[ia],
-                                        )
-                                    };
-                                    if let Some(kind) = illegal_pair_with_exact(
-                                        tri_a,
-                                        tri_b,
-                                        self.represented_exact,
-                                    ) {
-                                        diagnostics.push((
-                                            local_pairs,
-                                            IntersectionDiagnostic {
-                                                faces: [tri_a.face, tri_b.face],
-                                                triangles: [orig_a, orig_b],
-                                                kind,
-                                            },
-                                        ));
-                                    }
-                                    diagnostics.len() >= MAX_DIAGNOSTICS
-                                },
-                            );
-                            let (pairs, error) = match visit_result {
-                                Ok(pairs) => (pairs, None),
-                                Err(err) => (MAX_PAIRS, Some(err)),
+        let run_worker = || -> Vec<(usize, TaskOutcome)> {
+            let mut local = Vec::new();
+            loop {
+                let idx = next_task_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if idx >= frontier_ref.len()
+                    || idx > stop_after_ref.load(std::sync::atomic::Ordering::Relaxed)
+                {
+                    break;
+                }
+                let mut diagnostics = Vec::new();
+                let visit_result =
+                    self.visit_ordered_pairs_from(frontier_ref[idx], |ia, ib, local_pairs| {
+                        let tri_a = &self.ordered_triangles[ia];
+                        let tri_b = &self.ordered_triangles[ib];
+                        if let Some(kind) =
+                            illegal_pair_with_exact(tri_a, tri_b, self.represented_exact)
+                        {
+                            let x = self.order[ia];
+                            let y = self.order[ib];
+                            let (orig_a, orig_b, face_a, face_b) = if x < y {
+                                (x, y, tri_a.face, tri_b.face)
+                            } else {
+                                (y, x, tri_b.face, tri_a.face)
                             };
-                            if error.is_some() || diagnostics.len() >= MAX_DIAGNOSTICS {
-                                stop_after_ref.fetch_min(idx, std::sync::atomic::Ordering::Relaxed);
-                            }
-                            local.push((
-                                idx,
-                                TaskOutcome {
-                                    pairs,
-                                    error,
-                                    diagnostics,
+                            diagnostics.push((
+                                local_pairs,
+                                IntersectionDiagnostic {
+                                    faces: [face_a, face_b],
+                                    triangles: [orig_a, orig_b],
+                                    kind,
                                 },
                             ));
                         }
-                        local
-                    })
-                })
+                        diagnostics.len() >= MAX_DIAGNOSTICS
+                    });
+                let (pairs, error) = match visit_result {
+                    Ok(pairs) => (pairs, None),
+                    Err(err) => (MAX_PAIRS, Some(err)),
+                };
+                if error.is_some() || diagnostics.len() >= MAX_DIAGNOSTICS {
+                    stop_after_ref.fetch_min(idx, std::sync::atomic::Ordering::Relaxed);
+                }
+                local.push((
+                    idx,
+                    TaskOutcome {
+                        pairs,
+                        error,
+                        diagnostics,
+                    },
+                ));
+            }
+            local
+        };
+
+        let per_worker: Vec<Vec<(usize, TaskOutcome)>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (1..active_workers)
+                .map(|_| scope.spawn(run_worker))
                 .collect();
-            handles
-                .into_iter()
-                .map(|h| h.join().expect("spatial intersection worker panicked"))
-                .collect()
+            let mut all = Vec::with_capacity(active_workers);
+            all.push(run_worker());
+            for h in handles {
+                all.push(h.join().expect("spatial intersection worker panicked"));
+            }
+            all
         });
 
         let mut ordered: Vec<Option<TaskOutcome>> = (0..frontier.len()).map(|_| None).collect();
@@ -484,19 +541,20 @@ impl SpatialIndex {
     }
     fn visit_ordered_pairs_from(
         &self,
-        initial: (usize, usize),
+        initial: (u32, u32),
         mut visit: impl FnMut(usize, usize, usize) -> bool,
     ) -> Result<usize, ModelError> {
         let mut stack = PairStack::new(initial);
         let mut pairs = 0usize;
         while let Some((a, b)) = stack.pop() {
-            let na = &self.nodes[a];
-            let nb = &self.nodes[b];
+            let na = &self.nodes[a as usize];
+            let nb = &self.nodes[b as usize];
             if !na.bounds.overlaps(nb.bounds) {
                 continue;
             }
             match (na.kind, nb.kind) {
                 (NodeKind::Leaf { start: sa, end: ea }, NodeKind::Leaf { start: sb, end: eb }) => {
+                    let (sa, ea, sb, eb) = (sa as usize, ea as usize, sb as usize, eb as usize);
                     for ia in sa..ea {
                         let ba = self.leaf_bounds[ia];
                         let start_b = if a == b { ia + 1 } else { sb };
@@ -553,13 +611,14 @@ impl SpatialIndex {
             return Ok(None);
         };
         let inv_dir = [1.0 / d[0], 1.0 / d[1], 1.0 / d[2]];
-        let Some(root_t) = self.nodes[root]
-            .bounds
-            .ray_inv(origin, d, inv_dir, f64::INFINITY)
+        let Some(root_t) =
+            self.nodes[root as usize]
+                .bounds
+                .ray_inv(origin, d, inv_dir, f64::INFINITY)
         else {
             return Ok(None);
         };
-        let mut stack = TraversalStack::new(root, root_t);
+        let mut stack = TraversalStack::new(root as usize, root_t);
         let mut best: Option<SurfaceHit> = None;
         let mut limit = f64::INFINITY;
         while let Some((node, entry)) = stack.pop() {
@@ -568,7 +627,7 @@ impl SpatialIndex {
             }
             match self.nodes[node].kind {
                 NodeKind::Leaf { start, end } => {
-                    for idx in start..end {
+                    for idx in start as usize..end as usize {
                         if self.leaf_bounds[idx]
                             .ray_inv(origin, d, inv_dir, limit)
                             .is_none()
@@ -593,6 +652,7 @@ impl SpatialIndex {
                     }
                 }
                 NodeKind::Branch { left, right } => {
+                    let (left, right) = (left as usize, right as usize);
                     let l = self.nodes[left].bounds.ray_inv(origin, d, inv_dir, limit);
                     let r = self.nodes[right].bounds.ray_inv(origin, d, inv_dir, limit);
                     push_ordered(&mut stack, left, right, l, r);
@@ -640,8 +700,8 @@ impl SpatialIndex {
         let Some(root) = self.root else {
             return Ok(None);
         };
-        let root_d2 = self.nodes[root].bounds.distance2(point);
-        let mut stack = TraversalStack::new(root, root_d2);
+        let root_d2 = self.nodes[root as usize].bounds.distance2(point);
+        let mut stack = TraversalStack::new(root as usize, root_d2);
         let mut best: Option<SurfaceHit> = None;
         let mut limit = f64::INFINITY;
         while let Some((node, dist2)) = stack.pop() {
@@ -650,7 +710,7 @@ impl SpatialIndex {
             }
             match self.nodes[node].kind {
                 NodeKind::Leaf { start, end } => {
-                    for idx in start..end {
+                    for idx in start as usize..end as usize {
                         if self.leaf_bounds[idx].distance2(point) > limit {
                             continue;
                         }
@@ -677,6 +737,7 @@ impl SpatialIndex {
                     }
                 }
                 NodeKind::Branch { left, right } => {
+                    let (left, right) = (left as usize, right as usize);
                     let ld = self.nodes[left].bounds.distance2(point);
                     let rd = self.nodes[right].bounds.distance2(point);
                     push_ordered(
@@ -747,22 +808,31 @@ fn validated_triangles_from_mesh(mesh: &PolyMesh) -> Result<Vec<Triangle>, Model
             "spatial derived-triangle budget exceeds 1000000".into(),
         ));
     }
-    Ok(derived
-        .mesh
-        .triangles
-        .iter()
-        .enumerate()
-        .map(|(i, t)| {
-            let raw = t.map(|v| derived.mesh.positions[v as usize]);
-            let p = raw.map(|p| p.map(f64::from));
-            Triangle::new(
-                p,
-                raw,
-                t.map(|v| derived.vertex_ids[v as usize]),
-                derived.triangle_faces[i],
-            )
-        })
-        .collect())
+    let mut triangles = Vec::with_capacity(derived.mesh.triangles.len());
+    let positions = &derived.mesh.positions;
+    let vertex_ids = &derived.vertex_ids;
+    let triangle_faces = &derived.triangle_faces;
+    for (i, &[v0, v1, v2]) in derived.mesh.triangles.iter().enumerate() {
+        let r0 = positions[v0 as usize];
+        let r1 = positions[v1 as usize];
+        let r2 = positions[v2 as usize];
+        let p = [
+            [f64::from(r0[0]), f64::from(r0[1]), f64::from(r0[2])],
+            [f64::from(r1[0]), f64::from(r1[1]), f64::from(r1[2])],
+            [f64::from(r2[0]), f64::from(r2[1]), f64::from(r2[2])],
+        ];
+        triangles.push(Triangle::new(
+            p,
+            [r0, r1, r2],
+            [
+                vertex_ids[v0 as usize],
+                vertex_ids[v1 as usize],
+                vertex_ids[v2 as usize],
+            ],
+            triangle_faces[i],
+        ));
+    }
+    Ok(triangles)
 }
 fn query_point(p: [f64; 3]) -> Result<(), ModelError> {
     if p.iter()
@@ -841,14 +911,14 @@ fn push_ordered(
     }
 }
 struct PairStack {
-    inline: [(usize, usize); 64],
+    inline: [(u32, u32); 64],
     inline_len: usize,
-    overflow: Vec<(usize, usize)>,
+    overflow: Vec<(u32, u32)>,
 }
 impl PairStack {
     #[inline]
-    fn new(initial: (usize, usize)) -> Self {
-        let mut inline = [(0usize, 0usize); 64];
+    fn new(initial: (u32, u32)) -> Self {
+        let mut inline = [(0u32, 0u32); 64];
         inline[0] = initial;
         Self {
             inline,
@@ -857,7 +927,7 @@ impl PairStack {
         }
     }
     #[inline]
-    fn push(&mut self, item: (usize, usize)) {
+    fn push(&mut self, item: (u32, u32)) {
         if self.inline_len < self.inline.len() {
             self.inline[self.inline_len] = item;
             self.inline_len += 1;
@@ -866,7 +936,7 @@ impl PairStack {
         }
     }
     #[inline]
-    fn pop(&mut self) -> Option<(usize, usize)> {
+    fn pop(&mut self) -> Option<(u32, u32)> {
         if let Some(item) = self.overflow.pop() {
             Some(item)
         } else if self.inline_len > 0 {
@@ -879,76 +949,95 @@ impl PairStack {
 }
 fn build(
     triangles: &[Triangle],
-    centers: &[[f64; 3]],
-    order: &mut [usize],
+    items: &mut [BuildItem],
     nodes: &mut Vec<Node>,
     start: usize,
     end: usize,
-) -> usize {
+) -> u32 {
     if end - start <= 4 {
-        let mut bounds = triangles[order[start]].bounds;
-        for &i in &order[start + 1..end] {
-            bounds = bounds.merge(triangles[i].bounds);
+        let mut bounds = triangles[items[start].index as usize].bounds;
+        for item in &items[start + 1..end] {
+            bounds = bounds.merge(triangles[item.index as usize].bounds);
         }
-        let node = nodes.len();
+        let node = nodes.len() as u32;
         nodes.push(Node {
             bounds,
-            kind: NodeKind::Leaf { start, end },
+            kind: NodeKind::Leaf {
+                start: start as u32,
+                end: end as u32,
+            },
         });
         return node;
     }
-    let mut c_low = centers[order[start]];
+    let mut c_low = items[start].center;
     let mut c_high = c_low;
-    for &i in &order[start + 1..end] {
-        let c = centers[i];
-        for k in 0..3 {
-            c_low[k] = c_low[k].min(c[k]);
-            c_high[k] = c_high[k].max(c[k]);
-        }
+    for item in &items[start + 1..end] {
+        let c = item.center;
+        c_low[0] = c_low[0].min(c[0]);
+        c_low[1] = c_low[1].min(c[1]);
+        c_low[2] = c_low[2].min(c[2]);
+        c_high[0] = c_high[0].max(c[0]);
+        c_high[1] = c_high[1].max(c[1]);
+        c_high[2] = c_high[2].max(c[2]);
     }
-    let axis = (0..3)
-        .max_by(|&a, &b| {
-            (c_high[a] - c_low[a])
-                .total_cmp(&(c_high[b] - c_low[b]))
-                .then_with(|| b.cmp(&a))
-        })
-        .unwrap();
+    let s0 = c_high[0] - c_low[0];
+    let s1 = c_high[1] - c_low[1];
+    let s2 = c_high[2] - c_low[2];
+    let mut axis = 0usize;
+    let mut best_span = s0;
+    if s1.total_cmp(&best_span).is_gt() {
+        axis = 1;
+        best_span = s1;
+    }
+    if s2.total_cmp(&best_span).is_gt() {
+        axis = 2;
+    }
     let mid_offset = (end - start) / 2;
-    order[start..end].select_nth_unstable_by(mid_offset, |&a, &b| {
-        centers[a][axis]
-            .total_cmp(&centers[b][axis])
-            .then(a.cmp(&b))
+    items[start..end].select_nth_unstable_by(mid_offset, |a, b| {
+        a.center[axis]
+            .total_cmp(&b.center[axis])
+            .then_with(|| a.index.cmp(&b.index))
     });
     let mid = start + mid_offset;
-    let node = nodes.len();
+    let node = nodes.len() as u32;
     nodes.push(Node {
         bounds: Bounds {
             low: [0.0; 3],
             high: [0.0; 3],
         },
-        kind: NodeKind::Leaf { start, end },
+        kind: NodeKind::Leaf {
+            start: start as u32,
+            end: end as u32,
+        },
     });
-    let left = build(triangles, centers, order, nodes, start, mid);
-    let right = build(triangles, centers, order, nodes, mid, end);
-    let bounds = nodes[left].bounds.merge(nodes[right].bounds);
-    nodes[node] = Node {
+    let left = build(triangles, items, nodes, start, mid);
+    let right = build(triangles, items, nodes, mid, end);
+    let bounds = nodes[left as usize]
+        .bounds
+        .merge(nodes[right as usize].bounds);
+    nodes[node as usize] = Node {
         bounds,
         kind: NodeKind::Branch { left, right },
     };
     node
 }
+#[inline(always)]
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    std::array::from_fn(|k| a[k] - b[k])
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
+#[inline(always)]
 fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    std::array::from_fn(|k| a[k] + b[k])
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
+#[inline(always)]
 fn mul(a: [f64; 3], b: f64) -> [f64; 3] {
-    a.map(|v| v * b)
+    [a[0] * b, a[1] * b, a[2] * b]
 }
+#[inline(always)]
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     (a[0] * b[0] + a[1] * b[1]) + a[2] * b[2]
 }
+#[inline(always)]
 fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [
         a[1] * b[2] - a[2] * b[1],
@@ -1768,20 +1857,55 @@ fn illegal_pair(a: &Triangle, b: &Triangle) -> Option<IntersectionKind> {
     illegal_pair_with_exact(a, b, false)
 }
 
-#[inline]
+#[inline(always)]
 fn shared_masks_exact(av: &[VertexId; 3], bv: &[VertexId; 3]) -> Option<(u8, u8, u8)> {
+    let a0 = av[0];
+    let a1 = av[1];
+    let a2 = av[2];
+    let b0 = bv[0];
+    let b1 = bv[1];
+    let b2 = bv[2];
     let mut a_mask = 0u8;
     let mut b_mask = 0u8;
     let mut count = 0u8;
-    for (i, &va) in av.iter().enumerate() {
-        for (j, &vb) in bv.iter().enumerate() {
-            if va == vb {
-                a_mask |= 1u8 << i;
-                b_mask |= 1u8 << j;
-                count += 1;
-                break;
-            }
-        }
+    if a0 == b0 {
+        a_mask |= 1;
+        b_mask |= 1;
+        count += 1;
+    } else if a0 == b1 {
+        a_mask |= 1;
+        b_mask |= 2;
+        count += 1;
+    } else if a0 == b2 {
+        a_mask |= 1;
+        b_mask |= 4;
+        count += 1;
+    }
+    if a1 == b0 {
+        a_mask |= 2;
+        b_mask |= 1;
+        count += 1;
+    } else if a1 == b1 {
+        a_mask |= 2;
+        b_mask |= 2;
+        count += 1;
+    } else if a1 == b2 {
+        a_mask |= 2;
+        b_mask |= 4;
+        count += 1;
+    }
+    if a2 == b0 {
+        a_mask |= 4;
+        b_mask |= 1;
+        count += 1;
+    } else if a2 == b1 {
+        a_mask |= 4;
+        b_mask |= 2;
+        count += 1;
+    } else if a2 == b2 {
+        a_mask |= 4;
+        b_mask |= 4;
+        count += 1;
     }
     (count < 3).then_some((a_mask, b_mask, count))
 }
@@ -1808,18 +1932,24 @@ fn illegal_pair_with_exact(
     represented_exact: bool,
 ) -> Option<IntersectionKind> {
     let shared = if represented_exact {
-        shared_masks_exact(&a.vertices, &b.vertices).map(|(am, bm, _)| {
-            (
+        if let Some((am, bm, count)) = shared_masks_exact(&a.vertices, &b.vertices) {
+            if projected_separation_masked(a, b, am, bm, count, true) {
+                return None;
+            }
+            Some((
                 [am & 1 != 0, am & 2 != 0, am & 4 != 0],
                 [bm & 1 != 0, bm & 2 != 0, bm & 4 != 0],
-            )
-        })
+            ))
+        } else {
+            None
+        }
     } else {
-        represented_shared_vertices(a, b)
+        let masks = represented_shared_vertices(a, b);
+        if masks.is_some_and(|m| projected_separation(a, b, m, false)) {
+            return None;
+        }
+        masks
     };
-    if shared.is_some_and(|masks| projected_separation(a, b, masks, represented_exact)) {
-        return None;
-    }
     let (unit_shift, max_shift) = contact_unit_and_max_shift(&a.raw, &b.raw);
     if max_shift <= 100
         && (represented_exact || a.raw.iter().chain(&b.raw).flatten().all(|v| v.is_finite()))
@@ -1840,6 +1970,207 @@ fn illegal_pair_with_exact(
     let ta = a.raw.map(coordinates);
     let tb = b.raw.map(coordinates);
     illegal_integer_pair_impl(&ta, &tb, &a.vertices, &b.vertices, shared)
+}
+
+#[inline(always)]
+fn touching_shared_vertex_fast(
+    a: &Triangle,
+    b: &Triangle,
+    ai: usize,
+    bj: usize,
+    known_nondegenerate: bool,
+) -> bool {
+    let a1 = a.p[(ai + 1) % 3];
+    let a2 = a.p[(ai + 2) % 3];
+    let b1 = b.p[(bj + 1) % 3];
+    let b2 = b.p[(bj + 2) % 3];
+    let ah = a.bounds.high;
+    let al = a.bounds.low;
+    let bh = b.bounds.high;
+    let bl = b.bounds.low;
+    let touching = (ah[0] == bl[0]
+        && ((a1[0] != ah[0] && a2[0] != ah[0]) || (b1[0] != bl[0] && b2[0] != bl[0])))
+        || (al[0] == bh[0]
+            && ((a1[0] != al[0] && a2[0] != al[0]) || (b1[0] != bh[0] && b2[0] != bh[0])))
+        || (ah[1] == bl[1]
+            && ((a1[1] != ah[1] && a2[1] != ah[1]) || (b1[1] != bl[1] && b2[1] != bl[1])))
+        || (al[1] == bh[1]
+            && ((a1[1] != al[1] && a2[1] != al[1]) || (b1[1] != bh[1] && b2[1] != bh[1])))
+        || (ah[2] == bl[2]
+            && ((a1[2] != ah[2] && a2[2] != ah[2]) || (b1[2] != bl[2] && b2[2] != bl[2])))
+        || (al[2] == bh[2]
+            && ((a1[2] != al[2] && a2[2] != al[2]) || (b1[2] != bh[2] && b2[2] != bh[2])));
+    touching
+        && (known_nondegenerate || (represented_nondegenerate(a) && represented_nondegenerate(b)))
+}
+
+#[inline(always)]
+fn separated_across_shared_edge_fast(a: &Triangle, b: &Triangle, am: u8, bm: u8) -> bool {
+    let i = (!am & 7).trailing_zeros() as usize;
+    let j = (!bm & 7).trailing_zeros() as usize;
+    let start = a.p[(i + 1) % 3];
+    let edge = sub(a.p[(i + 2) % 3], start);
+    let u = sub(a.p[i], start);
+    let v = sub(b.p[j], start);
+    let ax0 = a.dom_axis as usize;
+    if let (Some(l), Some(r)) = (
+        projected_orientation(edge, u, ax0),
+        projected_orientation(edge, v, ax0),
+    ) && l != r
+    {
+        return true;
+    }
+    let ax1 = (ax0 + 1) % 3;
+    if let (Some(l), Some(r)) = (
+        projected_orientation(edge, u, ax1),
+        projected_orientation(edge, v, ax1),
+    ) && l != r
+    {
+        return true;
+    }
+    let ax2 = (ax0 + 2) % 3;
+    matches!(
+        (
+            projected_orientation(edge, u, ax2),
+            projected_orientation(edge, v, ax2),
+        ),
+        (Some(l), Some(r)) if l != r
+    )
+}
+
+#[inline(always)]
+fn supported_by_plane_one(
+    face: &Triangle,
+    p: [f64; 3],
+    other: &Triangle,
+    known_nondegenerate: bool,
+) -> bool {
+    let o = sub(p, face.p[0]);
+    let d = dot(face.normal, o);
+    let bound = 64.
+        * f64::EPSILON
+        * ((face.normal_mag[0] * o[0].abs() + face.normal_mag[1] * o[1].abs())
+            + face.normal_mag[2] * o[2].abs());
+    d.abs() > bound && (known_nondegenerate || represented_nondegenerate(other))
+}
+
+#[inline(always)]
+fn supported_by_plane_two(
+    face: &Triangle,
+    p1: [f64; 3],
+    p2: [f64; 3],
+    other: &Triangle,
+    known_nondegenerate: bool,
+) -> bool {
+    let origin = face.p[0];
+    let n = face.normal;
+    let mag = face.normal_mag;
+    let o1 = sub(p1, origin);
+    let d1 = dot(n, o1);
+    let b1 =
+        64. * f64::EPSILON * ((mag[0] * o1[0].abs() + mag[1] * o1[1].abs()) + mag[2] * o1[2].abs());
+    if d1.abs() <= b1 {
+        return false;
+    }
+    let o2 = sub(p2, origin);
+    let d2 = dot(n, o2);
+    let b2 =
+        64. * f64::EPSILON * ((mag[0] * o2[0].abs() + mag[1] * o2[1].abs()) + mag[2] * o2[2].abs());
+    if d2.abs() <= b2 || d1.is_sign_positive() != d2.is_sign_positive() {
+        return false;
+    }
+    known_nondegenerate || represented_nondegenerate(other)
+}
+
+#[inline(always)]
+fn supported_by_plane_all(face: &Triangle, other: &Triangle, known_nondegenerate: bool) -> bool {
+    let origin = face.p[0];
+    let n = face.normal;
+    let mag = face.normal_mag;
+    let o0 = sub(other.p[0], origin);
+    let d0 = dot(n, o0);
+    let b0 =
+        64. * f64::EPSILON * ((mag[0] * o0[0].abs() + mag[1] * o0[1].abs()) + mag[2] * o0[2].abs());
+    if d0.abs() <= b0 {
+        return false;
+    }
+    let s = d0.is_sign_positive();
+    let o1 = sub(other.p[1], origin);
+    let d1 = dot(n, o1);
+    let b1 =
+        64. * f64::EPSILON * ((mag[0] * o1[0].abs() + mag[1] * o1[1].abs()) + mag[2] * o1[2].abs());
+    if d1.abs() <= b1 || d1.is_sign_positive() != s {
+        return false;
+    }
+    let o2 = sub(other.p[2], origin);
+    let d2 = dot(n, o2);
+    let b2 =
+        64. * f64::EPSILON * ((mag[0] * o2[0].abs() + mag[1] * o2[1].abs()) + mag[2] * o2[2].abs());
+    if d2.abs() <= b2 || d2.is_sign_positive() != s {
+        return false;
+    }
+    known_nondegenerate || represented_nondegenerate(other)
+}
+
+#[inline]
+fn projected_separation_masked(
+    a: &Triangle,
+    b: &Triangle,
+    am: u8,
+    bm: u8,
+    shared_count: u8,
+    known_nondegenerate: bool,
+) -> bool {
+    match shared_count {
+        2 => {
+            if separated_across_shared_edge_fast(a, b, am, bm) {
+                return true;
+            }
+            let left = [am & 1 != 0, am & 2 != 0, am & 4 != 0];
+            let right = [bm & 1 != 0, bm & 2 != 0, bm & 4 != 0];
+            if touching_shared_simplex(a, b, left, right, known_nondegenerate) {
+                return true;
+            }
+            let i = (!am & 7).trailing_zeros() as usize;
+            let j = (!bm & 7).trailing_zeros() as usize;
+            supported_by_plane_one(a, b.p[j], b, known_nondegenerate)
+                || supported_by_plane_one(b, a.p[i], a, known_nondegenerate)
+                || separated_projected_triangles(a, b)
+        }
+        1 => {
+            let ai = am.trailing_zeros() as usize;
+            let bj = bm.trailing_zeros() as usize;
+            if touching_shared_vertex_fast(a, b, ai, bj, known_nondegenerate) {
+                return true;
+            }
+            if supported_by_plane_two(
+                a,
+                b.p[(bj + 1) % 3],
+                b.p[(bj + 2) % 3],
+                b,
+                known_nondegenerate,
+            ) || supported_by_plane_two(
+                b,
+                a.p[(ai + 1) % 3],
+                a.p[(ai + 2) % 3],
+                a,
+                known_nondegenerate,
+            ) || separated_projected_triangles(a, b)
+            {
+                return true;
+            }
+            let left = [am & 1 != 0, am & 2 != 0, am & 4 != 0];
+            let right = [bm & 1 != 0, bm & 2 != 0, bm & 4 != 0];
+            separated_shared_vertex_2d(a, b, left, right, known_nondegenerate)
+                || separated_by_edge_cross_edge(a, b, left, right, known_nondegenerate)
+        }
+        _ => {
+            supported_by_plane_all(a, b, known_nondegenerate)
+                || supported_by_plane_all(b, a, known_nondegenerate)
+                || separated_projected_triangles(a, b)
+                || separated_by_edge_cross_edge(a, b, [false; 3], [false; 3], known_nondegenerate)
+        }
+    }
 }
 
 /// Certified 2D separating line through a single shared vertex `O`.
@@ -1891,28 +2222,37 @@ fn projected_separation(
     known_nondegenerate: bool,
 ) -> bool {
     let (left, right) = masks;
-    touching_shared_simplex(a, b, left, right, known_nondegenerate)
-        || separated_across_shared_edge(a, b, left, right)
-        || supported_by_plane(a, b, right, known_nondegenerate)
-        || supported_by_plane(b, a, left, known_nondegenerate)
-        || separated_projected_triangles(a, b)
-        || separated_shared_vertex_2d(a, b, left, right, known_nondegenerate)
-        || separated_by_edge_cross_edge(a, b, left, right, known_nondegenerate)
+    let am = u8::from(left[0]) | (u8::from(left[1]) << 1) | (u8::from(left[2]) << 2);
+    let bm = u8::from(right[0]) | (u8::from(right[1]) << 1) | (u8::from(right[2]) << 2);
+    let count = am.count_ones() as u8;
+    projected_separation_masked(a, b, am, bm, count, known_nondegenerate)
 }
 
-#[inline]
+#[inline(always)]
 fn cross_with_mag(u: [f64; 3], v: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-    let positive = [u[1] * v[2], u[2] * v[0], u[0] * v[1]];
-    let negative = [u[2] * v[1], u[0] * v[2], u[1] * v[0]];
-    let normal = std::array::from_fn(|i| positive[i] - negative[i]);
-    let magnitude = std::array::from_fn(|i| positive[i].abs() + negative[i].abs());
-    (normal, magnitude)
+    let p0 = u[1] * v[2];
+    let n0 = u[2] * v[1];
+    let p1 = u[2] * v[0];
+    let n1 = u[0] * v[2];
+    let p2 = u[0] * v[1];
+    let n2 = u[1] * v[0];
+    (
+        [p0 - n0, p1 - n1, p2 - n2],
+        [
+            p0.abs() + n0.abs(),
+            p1.abs() + n1.abs(),
+            p2.abs() + n2.abs(),
+        ],
+    )
 }
 
-#[inline]
+#[inline(always)]
 fn certified_dot_sign(normal: [f64; 3], magnitude: [f64; 3], offset: [f64; 3]) -> Option<bool> {
     let orientation = dot(normal, offset);
-    let bound = 64. * f64::EPSILON * dot(magnitude, offset.map(f64::abs));
+    let bound = 64.
+        * f64::EPSILON
+        * ((magnitude[0] * offset[0].abs() + magnitude[1] * offset[1].abs())
+            + magnitude[2] * offset[2].abs());
     (orientation.abs() > bound).then_some(orientation.is_sign_positive())
 }
 
@@ -2030,6 +2370,7 @@ fn separated_by_edge_cross_edge(
 /// cancellation residues and the error bound are all in the normal range
 /// when nonzero. 64*epsilon covers the three differences, products and sums
 /// in each signed term, plus rounding the sum of absolute terms.
+#[cfg(test)]
 fn supported_by_plane(
     face: &Triangle,
     other: &Triangle,
@@ -2112,9 +2453,13 @@ fn represented_nondegenerate(t: &Triangle) -> bool {
 /// points widened to f64, or binary64 points in the certified exponent range.
 /// The products cannot overflow or underflow. The
 /// error bound covers the input differences, products and final subtraction.
+#[inline(always)]
 fn projected_orientation(u: [f64; 3], v: [f64; 3], axis: usize) -> Option<bool> {
-    let x = (axis + 1) % 3;
-    let y = (axis + 2) % 3;
+    let (x, y) = match axis {
+        0 => (1, 2),
+        1 => (2, 0),
+        _ => (0, 1),
+    };
     let p = u[x] * v[y];
     let q = u[y] * v[x];
     let area = p - q;
@@ -2125,6 +2470,7 @@ fn projected_orientation(u: [f64; 3], v: [f64; 3], axis: usize) -> Option<bool> 
 /// through the common edge, the triangles can meet only on that edge.
 /// Projecting to a coordinate pair supplies three such planes. A small or
 /// indeterminate determinant simply leaves the exact witness path in charge.
+#[cfg(test)]
 fn separated_across_shared_edge(
     a: &Triangle,
     b: &Triangle,

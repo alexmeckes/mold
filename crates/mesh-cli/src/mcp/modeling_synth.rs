@@ -1122,6 +1122,24 @@ fn texture_entry(uri: String, byte_length: usize, path: Option<String>) -> Value
     Value::Object(obj)
 }
 
+fn preserve_rig_after_synth(session: &mut Session, prev_mesh: Option<&PolyMesh>) -> bool {
+    if let Some(prev) = prev_mesh {
+        return session.preserve_character_skin_if_geometry_unchanged(prev);
+    }
+    let Some(skin) = session.character_skin.as_ref() else {
+        return false;
+    };
+    let rev = session.document.revision();
+    if skin.binding.source_revision == rev {
+        return super::with_validated_session_mesh(session, || {
+            Ok(mesh_model::character_skin::validate(session.document.mesh(), rev, skin).is_ok())
+        })
+        .unwrap_or(false);
+    }
+    let prev = session.document.mesh().clone();
+    session.preserve_character_skin_if_geometry_unchanged(&prev)
+}
+
 pub(super) fn call_synth_tool(
     session: &mut Session,
     name: &str,
@@ -1193,13 +1211,13 @@ fn call_synthesize_character_material(
         None => None,
     };
 
-    let prev_mesh = session
-        .character_skin
-        .as_ref()
-        .map(|_| session.document.mesh().clone());
+    let mut prev_mesh: Option<PolyMesh> = None;
 
     let mut auto_unwrapped = false;
     if auto_unwrap && !has_non_zero_uvs(session.document.mesh()) {
+        if session.character_skin.is_some() {
+            prev_mesh = Some(session.document.mesh().clone());
+        }
         let all_faces: Vec<FaceId> = session.document.mesh().faces.keys().copied().collect();
         let unwrap_req_id = request_id_opt.as_ref().map_or_else(
             || session.next_mcp_request_id("synthesize_material_unwrap"),
@@ -1238,7 +1256,9 @@ fn call_synthesize_character_material(
         role_faces,
     };
 
-    let painted = synthesize_character_pbr(session.document.mesh(), &spec)?;
+    let painted = super::with_validated_session_mesh(session, || {
+        Ok(synthesize_character_pbr(session.document.mesh(), &spec)?)
+    })?;
 
     let albedo_uri = format!("{prefix}_albedo.png");
     let mr_uri = format!("{prefix}_mr.png");
@@ -1297,6 +1317,9 @@ fn call_synthesize_character_material(
         });
         assigned_faces = resolved_faces.len();
         if needs_set_material {
+            if prev_mesh.is_none() && session.character_skin.is_some() {
+                prev_mesh = Some(session.document.mesh().clone());
+            }
             let mat_req_id = request_id_opt
                 .unwrap_or_else(|| session.next_mcp_request_id("synthesize_material"));
             let rev = session.document.revision();
@@ -1332,9 +1355,7 @@ fn call_synthesize_character_material(
         session.material_names.get(&material_name).copied()
     };
 
-    let rig_preserved = prev_mesh
-        .as_ref()
-        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
+    let rig_preserved = preserve_rig_after_synth(session, prev_mesh.as_ref());
 
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
@@ -1495,13 +1516,13 @@ fn call_synthesize_material(
         decals,
     };
 
-    let prev_mesh = session
-        .character_skin
-        .as_ref()
-        .map(|_| session.document.mesh().clone());
+    let mut prev_mesh: Option<PolyMesh> = None;
 
     let mut auto_unwrapped = false;
     if auto_unwrap && !has_non_zero_uvs(session.document.mesh()) {
+        if session.character_skin.is_some() {
+            prev_mesh = Some(session.document.mesh().clone());
+        }
         let all_faces: Vec<FaceId> = session.document.mesh().faces.keys().copied().collect();
         let unwrap_req_id = request_id_opt.as_ref().map_or_else(
             || session.next_mcp_request_id("synthesize_material_unwrap"),
@@ -1528,7 +1549,9 @@ fn call_synthesize_material(
         auto_unwrapped = true;
     }
 
-    let maps = synthesize_pbr_material(session.document.mesh(), &options)?;
+    let maps = super::with_validated_session_mesh(session, || {
+        Ok(synthesize_pbr_material(session.document.mesh(), &options)?)
+    })?;
 
     let albedo_bytes = maps.albedo_png.len();
     let mr_bytes = maps.metallic_roughness_png.len();
@@ -1567,6 +1590,9 @@ fn call_synthesize_material(
         });
         assigned_faces = resolved_faces.len();
         if needs_set_material {
+            if prev_mesh.is_none() && session.character_skin.is_some() {
+                prev_mesh = Some(session.document.mesh().clone());
+            }
             let mat_req_id = request_id_opt
                 .unwrap_or_else(|| session.next_mcp_request_id("synthesize_material"));
             let rev = session.document.revision();
@@ -1628,9 +1654,7 @@ fn call_synthesize_material(
         )
     };
 
-    let rig_preserved = prev_mesh
-        .as_ref()
-        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
+    let rig_preserved = preserve_rig_after_synth(session, prev_mesh.as_ref());
 
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
