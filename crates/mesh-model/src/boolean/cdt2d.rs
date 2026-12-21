@@ -168,8 +168,13 @@ impl TriMesh2D {
         axes: [usize; 2],
         u: u32,
         v: u32,
+        locked: &mut BTreeSet<(u32, u32)>,
     ) -> Result<(), ModelError> {
-        if u == v || self.has_undirected_edge(u, v) {
+        if u == v {
+            return Ok(());
+        }
+        if self.has_undirected_edge(u, v) {
+            locked.insert((u.min(v), u.max(v)));
             return Ok(());
         }
 
@@ -186,12 +191,12 @@ impl TriMesh2D {
             let sb = arena.orient2d(u, b, v, axes);
             let sc = arena.orient2d(u, c, v, axes);
             if sb == 0 && point_strictly_between(arena, axes, u, v, b) {
-                self.enforce_segment(arena, axes, u, b)?;
-                return self.enforce_segment(arena, axes, b, v);
+                self.enforce_segment(arena, axes, u, b, locked)?;
+                return self.enforce_segment(arena, axes, b, v, locked);
             }
             if sc == 0 && point_strictly_between(arena, axes, u, v, c) {
-                self.enforce_segment(arena, axes, u, c)?;
-                return self.enforce_segment(arena, axes, c, v);
+                self.enforce_segment(arena, axes, u, c, locked)?;
+                return self.enforce_segment(arena, axes, c, v, locked);
             }
             if sb > 0 && sc < 0 {
                 start_tri = Some((ti, b, c)); // b is right of u->v, c is left of u->v!
@@ -227,8 +232,8 @@ impl TriMesh2D {
             let side = arena.orient2d(u, v, opp, axes);
             if side == 0 {
                 // Segment passes directly through an existing interior vertex `opp`; split and recurse!
-                self.enforce_segment(arena, axes, u, opp)?;
-                return self.enforce_segment(arena, axes, opp, v);
+                self.enforce_segment(arena, axes, u, opp, locked)?;
+                return self.enforce_segment(arena, axes, opp, v, locked);
             } else if side > 0 {
                 left_v = opp;
                 upper.push(opp);
@@ -262,6 +267,7 @@ impl TriMesh2D {
         for tri in ear_clip_ccw(arena, axes, lower_poly)? {
             self.add_tri(tri);
         }
+        locked.insert((u.min(v), u.max(v)));
         Ok(())
     }
 
@@ -454,8 +460,7 @@ pub(crate) fn triangulate_triangle_pslg(
         }
     }
     for &(u, v) in &unique_segs {
-        mesh.enforce_segment(arena, axes, u, v)?;
-        locked.insert((u, v));
+        mesh.enforce_segment(arena, axes, u, v, &mut locked)?;
     }
 
     mesh.lawson_flip_pass(arena, axes, &locked);
@@ -484,8 +489,8 @@ mod tests {
             [2.0, 0.0, 0.0], // midpoint on bottom edge
             [0.0, 2.0, 0.0], // midpoint on left edge
             [2.0, 2.0, 0.0], // midpoint on hypotenuse
-            [1.0, 1.0, 0.0], // interior point
-            [0.5, 2.5, 0.0], // interior point
+            [1.0, 1.0, 0.0], // midpoint on segment (3, 4)
+            [1.5, 1.5, 0.0], // interior point inside (3, 5, 4), non-crossing with (4, 5)
         ]);
         let segs = vec![(3, 4), (4, 5), (5, 3), (6, 7)];
         let tris =
@@ -508,8 +513,9 @@ mod tests {
             }
         }
         assert!((area2 - 16.0).abs() < 1e-10, "area2 = {area2}");
-        // Every constrained segment must appear in the final CDT.
-        for &(u, v) in &segs {
+        // Every constrained segment must appear in the final CDT (note vertex 6 = (1, 1) lies
+        // exactly on segment (3, 4) = (2, 0)-(0, 2), so (3, 4) splits cleanly into (3, 6) & (6, 4)).
+        for &(u, v) in &[(3, 6), (6, 4), (4, 5), (5, 3), (6, 7)] {
             assert!(
                 edge_set.contains(&(u.min(v), u.max(v))),
                 "missing constrained edge ({u}, {v})"
