@@ -13,10 +13,10 @@ use crate::{
 use std::{collections::BTreeMap, path::Path};
 
 pub use mold_runtime::{
-    MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
-    MOLDPAK_VERSION, MoldPack, MoldPackHeader, MoldPackIndex, PackAsset, PackBone, PackCollider,
-    PackEntryRef, PackMesh, PackMorphTarget, PackRagdollCapsule, PackScene, PackSceneInstance,
-    PackSkin, PackSocket, PackSubMesh, PackTexture,
+    FilePackSource, MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES,
+    MOLDPAK_MAGIC, MOLDPAK_VERSION, MemoryPackSource, MoldPack, MoldPackHeader, MoldPackIndex,
+    PackAsset, PackBone, PackCollider, PackEntryRef, PackMesh, PackMorphTarget, PackRagdollCapsule,
+    PackScene, PackSceneInstance, PackSkin, PackSocket, PackSource, PackSubMesh, PackTexture,
 };
 
 fn engine_mesh_to_pack(mesh: &EngineMesh) -> PackMesh {

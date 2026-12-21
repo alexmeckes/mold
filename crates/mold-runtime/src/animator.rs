@@ -8,6 +8,7 @@ use crate::types::{Clip, Frame, MAX_BONES, Pose, PoseKey, cross, dot, valid_name
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
+#[cfg(feature = "fs")]
 use std::path::Path;
 
 fn validate_frame(frame: &Frame) -> RuntimeResult<()> {
@@ -1772,14 +1773,21 @@ pub fn animator_from_moldpack_asset(
     CharacterAnimator::from_pack_skin(skin)
 }
 
-/// Read an indexed `.moldpack` file from disk, lazily decode ONLY `asset_name`, and construct a
-/// ready-to-tick [`CharacterAnimator`] from its [`PackSkin`].
+/// Lazily stream ONLY `asset_name` from an indexed `.moldpack` file on disk via seekable
+/// [`crate::moldpack::FilePackSource`] (without reading other assets or scenes into RAM) and
+/// construct a ready-to-tick [`CharacterAnimator`] from its [`PackSkin`].
+#[cfg(feature = "fs")]
 pub fn animator_from_moldpack_file(
     path: impl AsRef<Path>,
     asset_name: &str,
 ) -> RuntimeResult<CharacterAnimator> {
-    let bytes = std::fs::read(path.as_ref())?;
-    animator_from_moldpack_asset(&bytes, asset_name)
+    let asset = crate::moldpack::load_moldpack_asset(path, asset_name)?;
+    let skin = asset.skin.ok_or_else(|| {
+        invalid(format!(
+            "MOLDPAK1 asset '{asset_name}' does not contain skeletal skin data"
+        ))
+    })?;
+    CharacterAnimator::from_pack_skin(skin)
 }
 
 #[cfg(test)]

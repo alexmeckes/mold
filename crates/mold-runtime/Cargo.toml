@@ -6,7 +6,8 @@ license.workspace = true
 description = "Lightweight zero-unsafe runtime loader, world streamer, and zero-allocation character animator for MOLDPAK1 binary packs."
 
 [features]
-default = []
+default = ["fs"]
+fs = []
 schemars = ["dep:schemars"]
 
 [dependencies]

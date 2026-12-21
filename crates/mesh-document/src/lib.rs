@@ -156,12 +156,28 @@ impl PreparedTransaction {
         }
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn new_document_id() -> Result<String> {
     let mut entropy = [0u8; 16];
     getrandom::fill(&mut entropy).map_err(|e| {
         DocumentError::Invalid(format!("OS document identity entropy unavailable: {e}"))
     })?;
     Ok(entropy.iter().map(|v| format!("{v:02x}")).collect())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn new_document_id() -> Result<String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(1);
+    fn mix64(mut x: u64) -> u64 {
+        x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        x ^ (x >> 31)
+    }
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let hi = mix64(seq.wrapping_add(0x9e37_79b9_7f4a_7c15));
+    let lo = mix64(hi.wrapping_add(0x9e37_79b9_7f4a_7c15));
+    Ok(format!("{hi:016x}{lo:016x}"))
 }
 fn model<T>(r: std::result::Result<T, mesh_model::ModelError>) -> Result<T> {
     r.map_err(DocumentError::Model)

@@ -1,7 +1,9 @@
 //! Opt-in inclusive diagnostic stage timing. Set MESH_STAGE_TIMING=1 before
 //! process startup. Output goes to stderr; modeling responses are unchanged.
+#[cfg(not(target_arch = "wasm32"))]
 use std::{cell::Cell, io::Write, sync::OnceLock, time::Instant};
 
+#[cfg(not(target_arch = "wasm32"))]
 thread_local! {
     static DEPTH: Cell<usize> = const { Cell::new(0) };
 }
@@ -9,7 +11,7 @@ thread_local! {
 /// A disabled timer performs no clock read, allocation, or thread-local access.
 #[must_use]
 pub struct Stage(
-    Option<(&'static str, Instant, usize)>,
+    #[cfg(not(target_arch = "wasm32"))] Option<(&'static str, Instant, usize)>,
     // The guard must restore the depth on the thread where it started.
     std::marker::PhantomData<std::rc::Rc<()>>,
 );
@@ -20,6 +22,7 @@ impl Stage {
     pub fn new(name: &'static str) -> Self {
         Self::start(name, false)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     fn start(name: &'static str, root: bool) -> Self {
         static ENABLED: OnceLock<bool> = OnceLock::new();
         let enabled = *ENABLED.get_or_init(|| {
@@ -39,9 +42,14 @@ impl Stage {
             std::marker::PhantomData,
         )
     }
+    #[cfg(target_arch = "wasm32")]
+    fn start(_name: &'static str, _root: bool) -> Self {
+        Self(std::marker::PhantomData)
+    }
 }
 impl Drop for Stage {
     fn drop(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some((name, started, depth)) = self.0 {
             let elapsed = started.elapsed();
             DEPTH.with(|slot| slot.set(depth));

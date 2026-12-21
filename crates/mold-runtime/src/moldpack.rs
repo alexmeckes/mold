@@ -11,8 +11,11 @@ use crate::types::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+#[cfg(feature = "fs")]
 use std::fs::File;
-use std::io::Read;
+#[cfg(feature = "fs")]
+use std::io::{Read, Seek, SeekFrom};
+#[cfg(feature = "fs")]
 use std::path::Path;
 
 pub const MOLDPAK_MAGIC: &[u8; 8] = b"MOLDPAK1";
@@ -84,6 +87,219 @@ pub struct MoldPackIndex {
     pub header: MoldPackHeader,
     pub assets: Vec<PackEntryRef>,
     pub scenes: Vec<PackEntryRef>,
+}
+
+impl MoldPackIndex {
+    /// Returns `true` when the pack header advertises [`MOLDPAK_FLAG_EXTENDED_SKIN`].
+    pub fn extended_skin(&self) -> bool {
+        (self.header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0
+    }
+
+    /// Look up an asset directory entry by exact name.
+    pub fn find_asset(&self, name: &str) -> Option<&PackEntryRef> {
+        self.assets.iter().find(|entry| entry.name == name)
+    }
+
+    /// Look up a scene directory entry by exact name.
+    pub fn find_scene(&self, name: &str) -> Option<&PackEntryRef> {
+        self.scenes.iter().find(|entry| entry.name == name)
+    }
+}
+
+/// Byte-range reader abstraction for lazy `MOLDPAK1` streaming across in-memory buffers
+/// ([`MemoryPackSource`]), seekable disk files ([`FilePackSource`]), or web/network `HTTP Range`
+/// backends.
+pub trait PackSource {
+    /// Total byte length of the `MOLDPAK1` archive.
+    fn total_len(&self) -> u64;
+
+    /// Read exactly `len` bytes starting at byte `offset`.
+    fn read_range(&mut self, offset: u64, len: usize) -> RuntimeResult<Vec<u8>>;
+
+    /// Optional cumulative byte counter reported by instrumented sources (such as
+    /// [`FilePackSource`] and [`MemoryPackSource`]).
+    fn bytes_read(&self) -> Option<u64> {
+        None
+    }
+}
+
+impl<S: PackSource + ?Sized> PackSource for &mut S {
+    fn total_len(&self) -> u64 {
+        (**self).total_len()
+    }
+
+    fn read_range(&mut self, offset: u64, len: usize) -> RuntimeResult<Vec<u8>> {
+        (**self).read_range(offset, len)
+    }
+
+    fn bytes_read(&self) -> Option<u64> {
+        (**self).bytes_read()
+    }
+}
+
+impl<S: PackSource + ?Sized> PackSource for Box<S> {
+    fn total_len(&self) -> u64 {
+        (**self).total_len()
+    }
+
+    fn read_range(&mut self, offset: u64, len: usize) -> RuntimeResult<Vec<u8>> {
+        (**self).read_range(offset, len)
+    }
+
+    fn bytes_read(&self) -> Option<u64> {
+        (**self).bytes_read()
+    }
+}
+
+impl PackSource for &[u8] {
+    fn total_len(&self) -> u64 {
+        self.len() as u64
+    }
+
+    fn read_range(&mut self, offset: u64, len: usize) -> RuntimeResult<Vec<u8>> {
+        let start = usize::try_from(offset)
+            .map_err(|_| invalid("MOLDPAK1 read_range offset exceeds usize"))?;
+        let end = start
+            .checked_add(len)
+            .ok_or_else(|| invalid("MOLDPAK1 read_range length overflow"))?;
+        let slice = self.get(start..end).ok_or_else(|| {
+            invalid(format!(
+                "MOLDPAK1 read_range {start}..{end} out of bounds ({})",
+                self.len()
+            ))
+        })?;
+        Ok(slice.to_vec())
+    }
+}
+
+/// In-memory [`PackSource`] backed by an owned `Vec<u8>`, suitable for WASM / browser fetch
+/// buffers and deterministic unit testing.
+#[derive(Clone, Debug)]
+pub struct MemoryPackSource {
+    bytes: Vec<u8>,
+    bytes_read: u64,
+}
+
+impl MemoryPackSource {
+    /// Wrap an owned `MOLDPAK1` byte buffer.
+    pub fn new(bytes: Vec<u8>) -> Self {
+        Self {
+            bytes,
+            bytes_read: 0,
+        }
+    }
+
+    /// Construct a [`MemoryPackSource`] by copying a byte slice.
+    pub fn from_slice(bytes: &[u8]) -> Self {
+        Self::new(bytes.to_vec())
+    }
+
+    /// Borrow the underlying byte buffer.
+    pub fn as_slice(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    /// Consume this source and return the underlying byte buffer.
+    pub fn into_inner(self) -> Vec<u8> {
+        self.bytes
+    }
+
+    /// Cumulative number of bytes read through [`PackSource::read_range`].
+    pub fn bytes_read(&self) -> u64 {
+        self.bytes_read
+    }
+}
+
+impl PackSource for MemoryPackSource {
+    fn total_len(&self) -> u64 {
+        self.bytes.len() as u64
+    }
+
+    fn read_range(&mut self, offset: u64, len: usize) -> RuntimeResult<Vec<u8>> {
+        let start = usize::try_from(offset)
+            .map_err(|_| invalid("MOLDPAK1 read_range offset exceeds usize"))?;
+        let end = start
+            .checked_add(len)
+            .ok_or_else(|| invalid("MOLDPAK1 read_range length overflow"))?;
+        let slice = self.bytes.get(start..end).ok_or_else(|| {
+            invalid(format!(
+                "MOLDPAK1 read_range {start}..{end} out of bounds ({})",
+                self.bytes.len()
+            ))
+        })?;
+        self.bytes_read = self.bytes_read.saturating_add(len as u64);
+        Ok(slice.to_vec())
+    }
+
+    fn bytes_read(&self) -> Option<u64> {
+        Some(self.bytes_read)
+    }
+}
+
+/// Seekable disk-backed [`PackSource`] using `std::fs::File` (`Seek` + `read_exact`), reading
+/// only requested byte ranges without loading the entire `.moldpack` file into RAM.
+#[cfg(feature = "fs")]
+#[derive(Debug)]
+pub struct FilePackSource {
+    file: File,
+    total_len: u64,
+    bytes_read: u64,
+}
+
+#[cfg(feature = "fs")]
+impl FilePackSource {
+    /// Open an indexed `.moldpack` file on disk for lazy byte-range streaming.
+    pub fn open(path: impl AsRef<Path>) -> RuntimeResult<Self> {
+        let file = File::open(path.as_ref())?;
+        Self::from_file(file)
+    }
+
+    /// Wrap an already-opened [`std::fs::File`] as a seekable [`PackSource`].
+    pub fn from_file(file: File) -> RuntimeResult<Self> {
+        let total_len = file.metadata()?.len();
+        Ok(Self {
+            file,
+            total_len,
+            bytes_read: 0,
+        })
+    }
+
+    /// Cumulative number of bytes read from disk through [`PackSource::read_range`].
+    pub fn bytes_read(&self) -> u64 {
+        self.bytes_read
+    }
+}
+
+#[cfg(feature = "fs")]
+impl PackSource for FilePackSource {
+    fn total_len(&self) -> u64 {
+        self.total_len
+    }
+
+    fn read_range(&mut self, offset: u64, len: usize) -> RuntimeResult<Vec<u8>> {
+        let len_u64 = len as u64;
+        let end = offset
+            .checked_add(len_u64)
+            .ok_or_else(|| invalid("MOLDPAK1 file read_range overflow"))?;
+        if end > self.total_len {
+            return Err(invalid(format!(
+                "MOLDPAK1 file read_range {offset}..{end} exceeds file length {}",
+                self.total_len
+            )));
+        }
+        if len == 0 {
+            return Ok(Vec::new());
+        }
+        self.file.seek(SeekFrom::Start(offset))?;
+        let mut buf = vec![0u8; len];
+        self.file.read_exact(&mut buf)?;
+        self.bytes_read = self.bytes_read.saturating_add(len_u64);
+        Ok(buf)
+    }
+
+    fn bytes_read(&self) -> Option<u64> {
+        Some(self.bytes_read)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1576,33 +1792,40 @@ fn encode_assets_parallel(
     assets: &[PackAsset],
     extended_skin: bool,
 ) -> std::result::Result<Vec<Vec<u8>>, RuntimeError> {
-    let workers = std::thread::available_parallelism()
-        .map_or(1, usize::from)
-        .min(assets.len())
-        .min(8);
-    if assets.len() < 2 || workers <= 1 {
-        return encode_assets_sequential(assets, extended_skin);
+    #[cfg(target_arch = "wasm32")]
+    {
+        encode_assets_sequential(assets, extended_skin)
     }
-    let chunk_size = assets.len().div_ceil(workers);
-    let mut chunks = assets.chunks(chunk_size);
-    let first_chunk = chunks.next().unwrap_or(&[]);
-    let (first_res, rest_results) = std::thread::scope(|scope| {
-        let handles: Vec<_> = chunks
-            .map(|chunk| scope.spawn(move || encode_assets_sequential(chunk, extended_skin)))
-            .collect();
-        let first = encode_assets_sequential(first_chunk, extended_skin);
-        let rest: Vec<_> = handles
-            .into_iter()
-            .map(|h| h.join().expect("MOLDPAK1 asset encoder worker panicked"))
-            .collect();
-        (first, rest)
-    });
-    let mut out = Vec::with_capacity(assets.len());
-    out.extend(first_res?);
-    for res in rest_results {
-        out.extend(res?);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let workers = std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(assets.len())
+            .min(8);
+        if assets.len() < 2 || workers <= 1 {
+            return encode_assets_sequential(assets, extended_skin);
+        }
+        let chunk_size = assets.len().div_ceil(workers);
+        let mut chunks = assets.chunks(chunk_size);
+        let first_chunk = chunks.next().unwrap_or(&[]);
+        let (first_res, rest_results) = std::thread::scope(|scope| {
+            let handles: Vec<_> = chunks
+                .map(|chunk| scope.spawn(move || encode_assets_sequential(chunk, extended_skin)))
+                .collect();
+            let first = encode_assets_sequential(first_chunk, extended_skin);
+            let rest: Vec<_> = handles
+                .into_iter()
+                .map(|h| h.join().expect("MOLDPAK1 asset encoder worker panicked"))
+                .collect();
+            (first, rest)
+        });
+        let mut out = Vec::with_capacity(assets.len());
+        out.extend(first_res?);
+        for res in rest_results {
+            out.extend(res?);
+        }
+        Ok(out)
     }
-    Ok(out)
 }
 
 fn encode_scenes_preallocated(
@@ -1867,6 +2090,420 @@ impl MoldPack {
         reader.read_directory(header, bytes.len())
     }
 
+    /// Lazily read ONLY the 32-byte header and directory table from a byte-range [`PackSource`]
+    /// without reading any asset mesh, texture, skin, or scene payload bytes.
+    pub fn inspect_index_from_source<S: PackSource + ?Sized>(
+        source: &mut S,
+    ) -> std::result::Result<MoldPackIndex, RuntimeError> {
+        const MAX_DIR_PREFETCH: u64 = 4 * 1024 * 1024;
+        const DIR_CHUNK_BYTES: usize = 4096;
+
+        let total_len = source.total_len();
+        if total_len < MOLDPAK_HEADER_BYTES as u64 {
+            return Err(invalid(format!(
+                "MOLDPAK1 source too short for header ({total_len} < {MOLDPAK_HEADER_BYTES} bytes)"
+            )));
+        }
+
+        let header_bytes = source.read_range(0, MOLDPAK_HEADER_BYTES)?;
+        let header = Self::inspect_header(&header_bytes)?;
+        if header.flags & !MOLDPAK_KNOWN_FLAGS != 0 {
+            return Err(invalid(format!(
+                "unsupported MOLDPAK1 header flags: {:#x}",
+                header.flags
+            )));
+        }
+        if header.flags & MOLDPAK_FLAG_INDEXED == 0 {
+            return Err(invalid(
+                "MOLDPAK1 pack is unindexed (v1 flags=0); use MoldPack::from_bytes to decode",
+            ));
+        }
+        if header.asset_count as usize > MAX_ASSETS {
+            return Err(invalid(format!(
+                "MOLDPAK1 index assets count {} exceeds maximum {MAX_ASSETS}",
+                header.asset_count
+            )));
+        }
+        if header.scene_count as usize > MAX_SCENES {
+            return Err(invalid(format!(
+                "MOLDPAK1 index scenes count {} exceeds maximum {MAX_SCENES}",
+                header.scene_count
+            )));
+        }
+
+        // Incremental buffered reader over the directory section only; stops strictly at
+        // `data_start` without pulling asset or scene payload bytes.
+        struct DirStream<'a, S: PackSource + ?Sized> {
+            source: &'a mut S,
+            total_len: u64,
+            fetched_end: u64,
+            pos: u64,
+            buf: Vec<u8>,
+            known_dir_end: Option<u64>,
+        }
+
+        impl<'a, S: PackSource + ?Sized> DirStream<'a, S> {
+            fn remaining_total(&self) -> u64 {
+                self.total_len.saturating_sub(self.pos)
+            }
+
+            fn ensure(&mut self, needed: usize) -> RuntimeResult<()> {
+                let target_end = self
+                    .pos
+                    .checked_add(needed as u64)
+                    .ok_or_else(|| invalid("MOLDPAK1 directory read overflow"))?;
+                if target_end > self.total_len {
+                    return Err(invalid(format!(
+                        "unexpected EOF in MOLDPAK1 directory: needed {needed} bytes at offset {} (len={})",
+                        self.pos, self.total_len
+                    )));
+                }
+                if target_end <= self.fetched_end {
+                    return Ok(());
+                }
+                let fetch_end = if let Some(dir_end) = self.known_dir_end {
+                    if dir_end >= target_end && dir_end <= self.total_len {
+                        let capped = self
+                            .fetched_end
+                            .saturating_add(MAX_DIR_PREFETCH)
+                            .min(dir_end);
+                        capped.max(target_end)
+                    } else {
+                        target_end
+                            .max(self.fetched_end.saturating_add(DIR_CHUNK_BYTES as u64))
+                            .min(self.total_len)
+                    }
+                } else {
+                    target_end
+                };
+                let to_read = usize::try_from(fetch_end - self.fetched_end)
+                    .map_err(|_| invalid("MOLDPAK1 directory chunk size exceeds usize"))?;
+                let chunk = self.source.read_range(self.fetched_end, to_read)?;
+                if chunk.len() != to_read {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 source returned {} bytes, expected {to_read}",
+                        chunk.len()
+                    )));
+                }
+                self.buf.extend_from_slice(&chunk);
+                self.fetched_end = fetch_end;
+                Ok(())
+            }
+
+            fn read_exact_slice(&mut self, len: usize) -> RuntimeResult<&[u8]> {
+                self.ensure(len)?;
+                let start = (self.pos - MOLDPAK_HEADER_BYTES as u64) as usize;
+                let end = start + len;
+                self.pos += len as u64;
+                Ok(&self.buf[start..end])
+            }
+
+            fn read_u32(&mut self) -> RuntimeResult<u32> {
+                let b = self.read_exact_slice(4)?;
+                Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            }
+
+            fn read_u64(&mut self) -> RuntimeResult<u64> {
+                let b = self.read_exact_slice(8)?;
+                Ok(u64::from_le_bytes([
+                    b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+                ]))
+            }
+
+            fn read_str(&mut self, label: &str) -> RuntimeResult<String> {
+                let len = self.read_u32()? as usize;
+                if len > MAX_STRING_BYTES {
+                    return Err(invalid(format!(
+                        "MOLDPAK1 {label} length {len} exceeds maximum {MAX_STRING_BYTES}"
+                    )));
+                }
+                let bytes = self.read_exact_slice(len)?;
+                let s = std::str::from_utf8(bytes)
+                    .map_err(|_| invalid(format!("invalid UTF-8 in MOLDPAK1 {label}")))?;
+                Ok(s.to_owned())
+            }
+        }
+
+        let mut stream = DirStream {
+            source,
+            total_len,
+            fetched_end: MOLDPAK_HEADER_BYTES as u64,
+            pos: MOLDPAK_HEADER_BYTES as u64,
+            buf: Vec::new(),
+            known_dir_end: None,
+        };
+
+        let asset_dir_count = stream.read_u32()? as usize;
+        if asset_dir_count > MAX_ASSETS {
+            return Err(invalid(format!(
+                "MOLDPAK1 index assets count {asset_dir_count} exceeds maximum {MAX_ASSETS}"
+            )));
+        }
+        if asset_dir_count != header.asset_count as usize {
+            return Err(invalid(format!(
+                "MOLDPAK1 index asset count {asset_dir_count} does not match header asset_count {}",
+                header.asset_count
+            )));
+        }
+        let min_asset_dir_bytes = (asset_dir_count as u64)
+            .checked_mul(MIN_DIR_ENTRY_BYTES as u64)
+            .ok_or_else(|| invalid("MOLDPAK1 index assets byte size overflow"))?;
+        if min_asset_dir_bytes > stream.remaining_total() {
+            return Err(invalid(format!(
+                "MOLDPAK1 index assets count {asset_dir_count} exceeds remaining payload bytes ({})",
+                stream.remaining_total()
+            )));
+        }
+
+        let mut assets = Vec::with_capacity(asset_dir_count);
+        for i in 0..asset_dir_count {
+            let name = stream.read_str("index asset name")?;
+            let byte_offset = stream.read_u64()?;
+            let byte_len = stream.read_u64()?;
+            if i == 0 && byte_offset > stream.pos && byte_offset <= total_len {
+                // First asset offset equals `data_start`, letting us prefetch the exact
+                // remainder of the directory in one range read without touching payload bytes.
+                stream.known_dir_end = Some(byte_offset);
+            }
+            assets.push(PackEntryRef {
+                name,
+                index: i as u32,
+                byte_offset,
+                byte_len,
+            });
+        }
+
+        let scene_dir_count = stream.read_u32()? as usize;
+        if scene_dir_count > MAX_SCENES {
+            return Err(invalid(format!(
+                "MOLDPAK1 index scenes count {scene_dir_count} exceeds maximum {MAX_SCENES}"
+            )));
+        }
+        if scene_dir_count != header.scene_count as usize {
+            return Err(invalid(format!(
+                "MOLDPAK1 index scene count {scene_dir_count} does not match header scene_count {}",
+                header.scene_count
+            )));
+        }
+        let min_scene_dir_bytes = (scene_dir_count as u64)
+            .checked_mul(MIN_DIR_ENTRY_BYTES as u64)
+            .ok_or_else(|| invalid("MOLDPAK1 index scenes byte size overflow"))?;
+        if min_scene_dir_bytes > stream.remaining_total() {
+            return Err(invalid(format!(
+                "MOLDPAK1 index scenes count {scene_dir_count} exceeds remaining payload bytes ({})",
+                stream.remaining_total()
+            )));
+        }
+
+        let mut scenes = Vec::with_capacity(scene_dir_count);
+        for i in 0..scene_dir_count {
+            let name = stream.read_str("index scene name")?;
+            let byte_offset = stream.read_u64()?;
+            let byte_len = stream.read_u64()?;
+            if i == 0
+                && stream.known_dir_end.is_none()
+                && byte_offset > stream.pos
+                && byte_offset <= total_len
+            {
+                stream.known_dir_end = Some(byte_offset);
+            }
+            scenes.push(PackEntryRef {
+                name,
+                index: i as u32,
+                byte_offset,
+                byte_len,
+            });
+        }
+
+        let data_start = stream.pos;
+        let mut prev_end = data_start;
+
+        for entry in &assets {
+            if entry.byte_offset < data_start {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index asset '{}' byte_offset {} precedes payload start {data_start}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            if entry.byte_offset < prev_end {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index asset '{}' byte_offset {} overlaps previous entry end {prev_end}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            if entry.byte_len < MIN_ASSET_BYTES as u64 {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index asset '{}' byte_len {} is smaller than minimum record size {MIN_ASSET_BYTES}",
+                    entry.name, entry.byte_len
+                )));
+            }
+            let end = entry
+                .byte_offset
+                .checked_add(entry.byte_len)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "MOLDPAK1 index asset '{}' byte range overflow",
+                        entry.name
+                    ))
+                })?;
+            if end > total_len {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index asset '{}' range {}..{end} exceeds buffer length {total_len}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            prev_end = end;
+        }
+
+        for entry in &scenes {
+            if entry.byte_offset < data_start {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index scene '{}' byte_offset {} precedes payload start {data_start}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            if entry.byte_offset < prev_end {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index scene '{}' byte_offset {} overlaps previous entry end {prev_end}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            if entry.byte_len < MIN_SCENE_BYTES as u64 {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index scene '{}' byte_len {} is smaller than minimum record size {MIN_SCENE_BYTES}",
+                    entry.name, entry.byte_len
+                )));
+            }
+            let end = entry
+                .byte_offset
+                .checked_add(entry.byte_len)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "MOLDPAK1 index scene '{}' byte range overflow",
+                        entry.name
+                    ))
+                })?;
+            if end > total_len {
+                return Err(invalid(format!(
+                    "MOLDPAK1 index scene '{}' range {}..{end} exceeds buffer length {total_len}",
+                    entry.name, entry.byte_offset
+                )));
+            }
+            prev_end = end;
+        }
+
+        Ok(MoldPackIndex {
+            header,
+            assets,
+            scenes,
+        })
+    }
+
+    /// Lazily read and decode ONLY the single [`PackAsset`] described by `entry` from `source`,
+    /// reading strictly `[entry.byte_offset .. entry.byte_offset + entry.byte_len]`.
+    pub fn load_asset_by_ref<S: PackSource + ?Sized>(
+        source: &mut S,
+        entry: &PackEntryRef,
+        extended_skin: bool,
+    ) -> std::result::Result<PackAsset, RuntimeError> {
+        let len = usize::try_from(entry.byte_len).map_err(|_| {
+            invalid(format!(
+                "MOLDPAK1 asset '{}' byte_len exceeds usize",
+                entry.name
+            ))
+        })?;
+        let slice = source.read_range(entry.byte_offset, len)?;
+        if slice.len() != len {
+            return Err(invalid(format!(
+                "MOLDPAK1 asset '{}' source returned {} bytes, expected {len}",
+                entry.name,
+                slice.len()
+            )));
+        }
+        let mut reader = Reader::new(&slice, 0);
+        let asset = reader.read_asset(extended_skin)?;
+        if reader.pos != slice.len() {
+            return Err(invalid(format!(
+                "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
+                entry.name,
+                reader.pos,
+                slice.len()
+            )));
+        }
+        if asset.name != entry.name {
+            return Err(invalid(format!(
+                "MOLDPAK1 asset directory name '{}' does not match decoded record name '{}'",
+                entry.name, asset.name
+            )));
+        }
+        Ok(asset)
+    }
+
+    /// Lazily read and decode ONLY the single [`PackScene`] described by `entry` from `source`,
+    /// reading strictly `[entry.byte_offset .. entry.byte_offset + entry.byte_len]`.
+    pub fn load_scene_by_ref<S: PackSource + ?Sized>(
+        source: &mut S,
+        entry: &PackEntryRef,
+    ) -> std::result::Result<PackScene, RuntimeError> {
+        let len = usize::try_from(entry.byte_len).map_err(|_| {
+            invalid(format!(
+                "MOLDPAK1 scene '{}' byte_len exceeds usize",
+                entry.name
+            ))
+        })?;
+        let slice = source.read_range(entry.byte_offset, len)?;
+        if slice.len() != len {
+            return Err(invalid(format!(
+                "MOLDPAK1 scene '{}' source returned {} bytes, expected {len}",
+                entry.name,
+                slice.len()
+            )));
+        }
+        let mut reader = Reader::new(&slice, 0);
+        let scene = reader.read_scene()?;
+        if reader.pos != slice.len() {
+            return Err(invalid(format!(
+                "MOLDPAK1 scene '{}' decoded {} bytes, expected exact directory byte_len {}",
+                entry.name,
+                reader.pos,
+                slice.len()
+            )));
+        }
+        if scene.name != entry.name {
+            return Err(invalid(format!(
+                "MOLDPAK1 scene directory name '{}' does not match decoded record name '{}'",
+                entry.name, scene.name
+            )));
+        }
+        Ok(scene)
+    }
+
+    /// Convenience helper: look up `name` in an already-inspected [`MoldPackIndex`] and lazily
+    /// stream ONLY that asset from `source`.
+    pub fn load_asset_from_source<S: PackSource + ?Sized>(
+        source: &mut S,
+        index: &MoldPackIndex,
+        name: &str,
+    ) -> std::result::Result<PackAsset, RuntimeError> {
+        let entry = index
+            .find_asset(name)
+            .ok_or_else(|| invalid(format!("MOLDPAK1 asset '{name}' not found in index")))?;
+        Self::load_asset_by_ref(source, entry, index.extended_skin())
+    }
+
+    /// Convenience helper: look up `name` in an already-inspected [`MoldPackIndex`] and lazily
+    /// stream ONLY that scene from `source`.
+    pub fn load_scene_from_source<S: PackSource + ?Sized>(
+        source: &mut S,
+        index: &MoldPackIndex,
+        name: &str,
+    ) -> std::result::Result<PackScene, RuntimeError> {
+        let entry = index
+            .find_scene(name)
+            .ok_or_else(|| invalid(format!("MOLDPAK1 scene '{name}' not found in index")))?;
+        Self::load_scene_by_ref(source, entry)
+    }
+
     /// Decode ONLY the single [`PackAsset`] at `index` using the indexed directory.
     pub fn load_asset_by_index(
         bytes: &[u8],
@@ -2051,6 +2688,7 @@ impl MoldPack {
 }
 
 /// Read, verify the FNV-1a64 payload checksum, and decode a `.moldpack` file from disk.
+#[cfg(feature = "fs")]
 pub fn read_moldpack(path: impl AsRef<Path>) -> RuntimeResult<MoldPack> {
     let bytes = std::fs::read(path.as_ref())?;
     MoldPack::from_bytes(&bytes)
@@ -2058,6 +2696,7 @@ pub fn read_moldpack(path: impl AsRef<Path>) -> RuntimeResult<MoldPack> {
 
 /// Read and validate only the 32-byte `MOLDPAK1` header of a `.moldpack` file on disk without
 /// decoding the asset or scene payload.
+#[cfg(feature = "fs")]
 pub fn inspect_moldpack(path: impl AsRef<Path>) -> RuntimeResult<MoldPackHeader> {
     let mut file = File::open(path.as_ref())?;
     let mut header_buf = [0u8; MOLDPAK_HEADER_BYTES];
@@ -2073,24 +2712,30 @@ pub fn inspect_moldpack(path: impl AsRef<Path>) -> RuntimeResult<MoldPackHeader>
 }
 
 /// Read and decode only the `MOLDPAK1` header and streaming byte-offset directory table of a
-/// `.moldpack` file on disk without decoding any mesh buffers or PNG textures.
+/// `.moldpack` file on disk via seekable [`FilePackSource`] without reading asset or scene
+/// payloads into RAM.
+#[cfg(feature = "fs")]
 pub fn inspect_moldpack_index(path: impl AsRef<Path>) -> RuntimeResult<MoldPackIndex> {
-    let bytes = std::fs::read(path.as_ref())?;
-    MoldPack::inspect_index(&bytes)
+    let mut source = FilePackSource::open(path)?;
+    MoldPack::inspect_index_from_source(&mut source)
 }
 
-/// Lazily load a single named [`PackAsset`] from an indexed `.moldpack` file on disk using its
-/// streaming directory offset without decoding other assets or scenes.
+/// Lazily seek and stream ONLY the single named [`PackAsset`] from an indexed `.moldpack` file
+/// on disk via [`FilePackSource`] without reading other assets or scenes into RAM.
+#[cfg(feature = "fs")]
 pub fn load_moldpack_asset(path: impl AsRef<Path>, name: &str) -> RuntimeResult<PackAsset> {
-    let bytes = std::fs::read(path.as_ref())?;
-    MoldPack::load_asset_by_name(&bytes, name)
+    let mut source = FilePackSource::open(path)?;
+    let index = MoldPack::inspect_index_from_source(&mut source)?;
+    MoldPack::load_asset_from_source(&mut source, &index, name)
 }
 
-/// Lazily load a single named [`PackScene`] from an indexed `.moldpack` file on disk using its
-/// streaming directory offset without decoding asset geometry or PNG textures.
+/// Lazily seek and stream ONLY the single named [`PackScene`] from an indexed `.moldpack` file
+/// on disk via [`FilePackSource`] without reading asset geometry or PNG textures into RAM.
+#[cfg(feature = "fs")]
 pub fn load_moldpack_scene(path: impl AsRef<Path>, name: &str) -> RuntimeResult<PackScene> {
-    let bytes = std::fs::read(path.as_ref())?;
-    MoldPack::load_scene_by_name(&bytes, name)
+    let mut source = FilePackSource::open(path)?;
+    let index = MoldPack::inspect_index_from_source(&mut source)?;
+    MoldPack::load_scene_from_source(&mut source, &index, name)
 }
 
 #[cfg(test)]
