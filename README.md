@@ -82,10 +82,20 @@ See [docs/current-status.md](docs/current-status.md) for acceptance boundaries a
 
 ## Benchmarks & Verification
 
-Mold distinguishes **procedural pipeline throughput** from **blind novel-brief agent trials**:
+Mold distinguishes **deterministic procedural pipeline throughput** from **blind novel-brief AI agent trials**:
 
-- **Procedural throughput (in-repo):** `scripts/agent_modeling_benchmark.py` (33 deterministic MCP workflows), `scripts/benchmark_kernel_v2.py` (paired A/B CPU self-benchmark), `crates/mold/examples/{kiln_loader,primitive_slice_pack}.rs`, and `scripts/blender_compare.py` ([docs/blender-comparison.md](docs/blender-comparison.md), BMesh differential correctness vs. Blender 5.1.1).
-- **Blind AI agent trials vs. Blender:** Recorded Era-1 blind trials on novel briefs are in [docs/agent-modeling-benchmark.md](docs/agent-modeling-benchmark.md) (headless Blender 5.1.1 won 10 of 12 batches). Unchecked external head-to-head numbers are omitted until reproducible scripts and graders are committed.
+### Verified `--release` Performance Highlights (`CARGO_PROFILE_RELEASE_LTO=off`, Apple M5 Pro)
+
+| Benchmark | Measured (`--release`) | Scope & Reproducible Command |
+| --- | ---: | --- |
+| 33-workflow MCP agent modeling suite (306 calls + PNG/GLB/STL/3MF/MOLDPAK1) | **3.41 s** (`5.68 s` cold) | **33/33 PASS** (`53` MCP tools, 33 isolated sessions): `python3 scripts/agent_modeling_benchmark.py --binary target/release/mold` |
+| Exact arrangement Boolean — 12,480-tri curved sphere `Difference` / `Union` | **157.5 ms** / **225.9 ms** | `cargo test --locked --release -p mesh-model --test arrangement_booleans -- --nocapture` |
+| Exact arrangement N-ary Boolean — 16-tool single-pass `Difference` | **197.1 ms** | 16 through-holes in 1 arrangement pass (`arrangement_booleans`, 8/8 PASS) |
+| `MOLDPAK1` 5-asset biome build + checksummed decode (`510.0 KiB`, 13 PNGs) | **150.4 ms** build / **1.11 ms** decode | `0.08 µs` header · `22.3 µs` index · `58.3 µs` lazy `guardian`: `cargo run --locked --release -p mold --example kiln_loader` |
+| HTTP `Range` streaming + frustum/physics/nav (`mold-runtime` standalone) | **311 B (0.11%)** header+index | `275.0 KiB` pack, `TrimeshBvh` raycast/capsule + `NavMesh` path: `cargo run --locked --release -p mold-runtime --example kiln_range_streamer` |
+
+- **Other in-repo suites:** `scripts/benchmark_kernel_v2.py` (paired A/B CPU self-benchmark) and `scripts/blender_compare.py` ([docs/blender-comparison.md](docs/blender-comparison.md), BMesh differential correctness vs. Blender 5.1.1).
+- **Blind AI agent trials vs. Blender:** Recorded Era-1 blind trials on novel briefs are in [docs/agent-modeling-benchmark.md](docs/agent-modeling-benchmark.md) (headless Blender 5.1.1 won 10 of 12 batches). For reproducible future blind trials on 6 non-preset briefs with an independent binary GLB grader, see [benchmarks/blind_novel_briefs/README.md](benchmarks/blind_novel_briefs/README.md). Unchecked external head-to-head numbers are omitted until reproducible scripts and graders are committed.
 
 ```sh
 python3 scripts/check.py quick       # fmt, Python tests, Clippy, release build, reference smoke

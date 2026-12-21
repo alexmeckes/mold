@@ -48,6 +48,30 @@ jobs:
             target/release/mold.exe
           if-no-files-found: error
 
+  wasm32-check:
+    name: WebAssembly (wasm32-unknown-unknown) Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain and wasm32 target
+        run: |
+          rustup show
+          rustup target add wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasm32
+
+      - name: Check zero-std-file runtime & presets crates on wasm32
+        run: cargo check --locked --target wasm32-unknown-unknown --no-default-features -p mold-runtime -p mold-presets
+
+      - name: Check modeling kernel, document, and mold facade on wasm32
+        run: cargo check --locked --target wasm32-unknown-unknown -p mesh-model -p mesh-document -p mold
+
+      - name: Check mold-runtime examples on wasm32
+        run: cargo check --locked --target wasm32-unknown-unknown --no-default-features -p mold-runtime --examples
+
   rust-tests:
     name: Rust Tests (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -76,7 +100,7 @@ jobs:
         run: cargo test --locked --release -p mesh-cli -- --skip gpu --skip device_regeneration
 
   python-sdk-tests:
-    name: Python SDK & Script Tests (${{ matrix.os }})
+    name: Python SDK, Grader & Docs Tests (${{ matrix.os }})
     needs: rust-lint-and-build
     runs-on: ${{ matrix.os }}
     strategy:
@@ -102,6 +126,36 @@ jobs:
 
       - name: Install Python SDK (editable)
         run: python -m pip install -e sdk/python
+
+      - name: Run blind novel-brief GLB grader unit tests
+        run: python -m unittest benchmarks/blind_novel_briefs/test_grade_glb.py
+
+      - name: Verify zero broken markdown links in README and docs
+        run: |
+          python - <<'PY'
+          import re, sys
+          from pathlib import Path
+
+          root = Path(".").resolve()
+          link_re = re.compile(r'(!?)\[([^\]]+)\]\(([^)\s]+)\)')
+          files = [root / "README.md", root / "CHANGELOG.md", root / "CONSTITUTION.md"] + sorted((root / "docs").rglob("*.md"))
+          broken = []
+          for f in files:
+              if not f.exists():
+                  continue
+              txt = f.read_text(encoding="utf-8")
+              for m in link_re.finditer(txt):
+                  target = m.group(3).split("#", 1)[0]
+                  if not target or target.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  if not (f.parent / target).resolve().exists():
+                      broken.append((str(f.relative_to(root)), m.group(3)))
+          if broken:
+              for path, link in broken[:25]:
+                  print(f"BROKEN LINK: {path} -> {link}", file=sys.stderr)
+              sys.exit(f"Found {len(broken)} broken markdown link(s)")
+          print(f"OK: 0 broken links across {len(files)} markdown files")
+          PY
 
       - name: Run script unit tests (Unix — full suite)
         if: runner.os != 'Windows'
