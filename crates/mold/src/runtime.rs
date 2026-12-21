@@ -10,7 +10,7 @@ use std::path::Path;
 pub use mesh_model::character_skin::runtime::bake_spring_chain_to_clip;
 pub use mold_runtime::{
     CharacterAnimator, CrossfadeState, PlaybackState, SpringChainConfig, StreamedInstance,
-    StreamingDelta, TerrainSample, TwoBoneIkResult, WorldCapsule, WorldStreamer,
+    StreamingDelta, TerrainSample, TerrainSampleRef, TwoBoneIkResult, WorldCapsule, WorldStreamer,
     WorldStreamerConfig,
 };
 

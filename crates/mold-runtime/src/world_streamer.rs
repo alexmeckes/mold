@@ -1,10 +1,17 @@
-//! Kiln `WorldStreamer`: lazy `MOLDPAK1` streaming, distance-based LOD selection,
-//! and `< 1 µs` 2D uniform-grid terrain height/normal sampling.
+//! Kiln `WorldStreamer`: lazy byte-range `MOLDPAK1` streaming, distance-based LOD selection,
+//! and `< 1 µs` per-tile 2D uniform-grid terrain height/normal sampling.
 
 use crate::error::{Result as RuntimeResult, RuntimeError, invalid};
-use crate::moldpack::{MoldPack, MoldPackIndex, PackAsset, PackSceneInstance};
+#[cfg(feature = "fs")]
+use crate::moldpack::FilePackSource;
+use crate::moldpack::{
+    MemoryPackSource, MoldPack, MoldPackIndex, PackAsset, PackEntryRef, PackSceneInstance,
+    PackSource,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+#[cfg(feature = "fs")]
 use std::path::Path;
 
 /// Configuration for distance-based [`WorldStreamer`] camera streaming and hysteresis eviction.
@@ -52,6 +59,28 @@ pub struct TerrainSample {
     pub tile_name: String,
 }
 
+/// Zero-allocation barycentric terrain height and normal sample borrowing the tile name.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TerrainSampleRef<'a> {
+    /// Interpolated world-space Z elevation.
+    pub height: f32,
+    /// Unit upward-facing interpolated world-space surface normal.
+    pub normal: [f32; 3],
+    /// Name of the terrain tile asset that supplied this sample.
+    pub tile_name: &'a str,
+}
+
+impl TerrainSampleRef<'_> {
+    /// Convert into an owned [`TerrainSample`].
+    pub fn to_owned(self) -> TerrainSample {
+        TerrainSample {
+            height: self.height,
+            normal: self.normal,
+            tile_name: self.tile_name.to_owned(),
+        }
+    }
+}
+
 /// Lightweight scene-placement metadata tracked for streaming and spatial queries.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StreamedInstance {
@@ -80,12 +109,12 @@ struct TerrainTri {
     n1: [f32; 3],
     n2: [f32; 3],
     face_normal: [f32; 3],
-    tile_name_idx: u32,
 }
 
-#[derive(Clone, Debug, Default)]
-struct TerrainSpatialGrid {
-    tile_names: Vec<String>,
+/// Self-contained per-tile 2D CSR uniform grid for O(1) barycentric height queries without
+/// rebuilding unrelated tiles when streaming or evicting chunks.
+#[derive(Clone, Debug)]
+struct TileHeightGrid {
     tris: Vec<TerrainTri>,
     min_x: f32,
     min_y: f32,
@@ -99,22 +128,11 @@ struct TerrainSpatialGrid {
     cell_tris: Vec<u32>,
 }
 
-impl TerrainSpatialGrid {
-    fn rebuild(&mut self, asset_tris: &BTreeMap<String, Vec<TerrainTri>>) {
-        self.tile_names.clear();
-        self.tris.clear();
-        self.cell_offsets.clear();
-        self.cell_tris.clear();
-        self.nx = 0;
-        self.ny = 0;
-
-        let total_tris: usize = asset_tris.values().map(Vec::len).sum();
-        if total_tris == 0 {
-            return;
+impl TileHeightGrid {
+    fn from_triangles(tris: Vec<TerrainTri>) -> Option<Self> {
+        if tris.is_empty() {
+            return None;
         }
-
-        self.tile_names.reserve(asset_tris.len());
-        self.tris.reserve(total_tris);
 
         let mut min_x = f32::INFINITY;
         let mut min_y = f32::INFINITY;
@@ -122,46 +140,36 @@ impl TerrainSpatialGrid {
         let mut max_y = f32::NEG_INFINITY;
         let mut span_sum = 0.0_f64;
 
-        for (asset_name, list) in asset_tris {
-            if list.is_empty() {
-                continue;
-            }
-            let tile_idx = self.tile_names.len() as u32;
-            self.tile_names.push(asset_name.clone());
-            for tri in list {
-                let mut t = *tri;
-                t.tile_name_idx = tile_idx;
-                let tx_min = t.v0[0].min(t.v1[0]).min(t.v2[0]);
-                let tx_max = t.v0[0].max(t.v1[0]).max(t.v2[0]);
-                let ty_min = t.v0[1].min(t.v1[1]).min(t.v2[1]);
-                let ty_max = t.v0[1].max(t.v1[1]).max(t.v2[1]);
-                min_x = min_x.min(tx_min);
-                max_x = max_x.max(tx_max);
-                min_y = min_y.min(ty_min);
-                max_y = max_y.max(ty_max);
-                span_sum += f64::from((tx_max - tx_min).max(ty_max - ty_min));
-                self.tris.push(t);
-            }
+        for t in &tris {
+            let tx_min = t.v0[0].min(t.v1[0]).min(t.v2[0]);
+            let tx_max = t.v0[0].max(t.v1[0]).max(t.v2[0]);
+            let ty_min = t.v0[1].min(t.v1[1]).min(t.v2[1]);
+            let ty_max = t.v0[1].max(t.v1[1]).max(t.v2[1]);
+            min_x = min_x.min(tx_min);
+            max_x = max_x.max(tx_max);
+            min_y = min_y.min(ty_min);
+            max_y = max_y.max(ty_max);
+            span_sum += f64::from((tx_max - tx_min).max(ty_max - ty_min));
         }
 
-        if self.tris.is_empty() || !min_x.is_finite() || !min_y.is_finite() {
-            self.tris.clear();
-            return;
+        if !min_x.is_finite() || !min_y.is_finite() || !max_x.is_finite() || !max_y.is_finite() {
+            return None;
         }
 
+        const MAX_TILE_CELLS: usize = 64;
         let span_x = (max_x - min_x).max(1e-3);
         let span_y = (max_y - min_y).max(1e-3);
-        let avg_tri_span = (span_sum / self.tris.len() as f64) as f32;
-        let min_cell = span_x.max(span_y) / 256.0;
+        let avg_tri_span = (span_sum / tris.len() as f64) as f32;
+        let min_cell = span_x.max(span_y) / (MAX_TILE_CELLS as f32);
         let cell_size = (avg_tri_span * 1.25).max(min_cell).max(1e-3);
         let inv_cell_size = 1.0 / cell_size;
-        let nx = ((span_x * inv_cell_size).ceil() as usize).clamp(1, 256);
-        let ny = ((span_y * inv_cell_size).ceil() as usize).clamp(1, 256);
+        let nx = ((span_x * inv_cell_size).ceil() as usize).clamp(1, MAX_TILE_CELLS);
+        let ny = ((span_y * inv_cell_size).ceil() as usize).clamp(1, MAX_TILE_CELLS);
         let cell_count = nx * ny;
         let pad = cell_size * 1e-3;
 
         let mut counts = vec![0u32; cell_count];
-        for t in &self.tris {
+        for t in &tris {
             let (cx0, cx1, cy0, cy1) = tri_cell_range(t, min_x, min_y, inv_cell_size, nx, ny, pad);
             for cy in cy0..=cy1 {
                 let row = cy * nx;
@@ -171,17 +179,17 @@ impl TerrainSpatialGrid {
             }
         }
 
-        self.cell_offsets.resize(cell_count + 1, 0);
+        let mut cell_offsets = vec![0u32; cell_count + 1];
         let mut acc = 0u32;
         for (i, &c) in counts.iter().enumerate() {
-            self.cell_offsets[i] = acc;
+            cell_offsets[i] = acc;
             acc = acc.saturating_add(c);
         }
-        self.cell_offsets[cell_count] = acc;
+        cell_offsets[cell_count] = acc;
 
-        self.cell_tris.resize(acc as usize, 0);
-        let mut cursor = self.cell_offsets[..cell_count].to_vec();
-        for (tri_idx, t) in self.tris.iter().enumerate() {
+        let mut cell_tris = vec![0u32; acc as usize];
+        let mut cursor = cell_offsets[..cell_count].to_vec();
+        for (tri_idx, t) in tris.iter().enumerate() {
             let (cx0, cx1, cy0, cy1) = tri_cell_range(t, min_x, min_y, inv_cell_size, nx, ny, pad);
             let idx_u32 = tri_idx as u32;
             for cy in cy0..=cy1 {
@@ -189,33 +197,39 @@ impl TerrainSpatialGrid {
                 for cx in cx0..=cx1 {
                     let cell = row + cx;
                     let dst = cursor[cell] as usize;
-                    self.cell_tris[dst] = idx_u32;
+                    cell_tris[dst] = idx_u32;
                     cursor[cell] += 1;
                 }
             }
         }
 
-        self.min_x = min_x;
-        self.min_y = min_y;
-        self.max_x = max_x;
-        self.max_y = max_y;
-        self.cell_size = cell_size;
-        self.inv_cell_size = inv_cell_size;
-        self.nx = nx;
-        self.ny = ny;
+        Some(Self {
+            tris,
+            min_x,
+            min_y,
+            max_x,
+            max_y,
+            cell_size,
+            inv_cell_size,
+            nx,
+            ny,
+            cell_offsets,
+            cell_tris,
+        })
     }
 
     #[inline]
-    fn sample(&self, x: f32, y: f32) -> Option<TerrainSample> {
-        if self.tris.is_empty() || !x.is_finite() || !y.is_finite() {
-            return None;
-        }
+    fn contains_xy(&self, x: f32, y: f32) -> bool {
         let eps = self.cell_size * 1e-3;
-        if x < self.min_x - eps
-            || x > self.max_x + eps
-            || y < self.min_y - eps
-            || y > self.max_y + eps
-        {
+        x >= self.min_x - eps
+            && x <= self.max_x + eps
+            && y >= self.min_y - eps
+            && y <= self.max_y + eps
+    }
+
+    #[inline]
+    fn sample(&self, x: f32, y: f32) -> Option<(f32, [f32; 3])> {
+        if !self.contains_xy(x, y) {
             return None;
         }
         let cx = (((x - self.min_x) * self.inv_cell_size).floor() as isize)
@@ -227,7 +241,7 @@ impl TerrainSpatialGrid {
         let end = self.cell_offsets[cell + 1] as usize;
 
         const BARY_EPS: f32 = -1e-4;
-        let mut best: Option<(f32, [f32; 3], u32)> = None;
+        let mut best: Option<(f32, [f32; 3])> = None;
 
         for &tri_idx in &self.cell_tris[start..end] {
             let t = &self.tris[tri_idx as usize];
@@ -250,9 +264,7 @@ impl TerrainSpatialGrid {
 
             let better = match best {
                 None => true,
-                Some((best_z, _, best_tile)) => {
-                    z > best_z + 1e-6 || ((z - best_z).abs() <= 1e-6 && t.tile_name_idx < best_tile)
-                }
+                Some((best_z, _)) => z > best_z + 1e-6,
             };
             if better {
                 let raw_n = [
@@ -263,15 +275,11 @@ impl TerrainSpatialGrid {
                 let normal = normalize_f32(raw_n)
                     .filter(|n| n[2] > 0.05)
                     .unwrap_or(t.face_normal);
-                best = Some((z, normal, t.tile_name_idx));
+                best = Some((z, normal));
             }
         }
 
-        best.map(|(height, normal, tile_idx)| TerrainSample {
-            height,
-            normal,
-            tile_name: self.tile_names[tile_idx as usize].clone(),
-        })
+        best
     }
 }
 
@@ -318,43 +326,43 @@ fn normalize_f32(v: [f32; 3]) -> Option<[f32; 3]> {
 
 #[inline]
 fn transform_point_mat4(m: &[f32; 16], p: [f32; 3]) -> [f32; 3] {
-    let px = f64::from(p[0]);
-    let py = f64::from(p[1]);
-    let pz = f64::from(p[2]);
-    let x = f64::from(m[0]) * px + f64::from(m[4]) * py + f64::from(m[8]) * pz + f64::from(m[12]);
-    let y = f64::from(m[1]) * px + f64::from(m[5]) * py + f64::from(m[9]) * pz + f64::from(m[13]);
-    let z = f64::from(m[2]) * px + f64::from(m[6]) * py + f64::from(m[10]) * pz + f64::from(m[14]);
-    [x as f32, y as f32, z as f32]
+    [
+        m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+        m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+        m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+    ]
 }
 
 #[inline]
-fn normal_cofactor_columns(m: &[f32; 16]) -> ([[f64; 3]; 3], f64) {
+fn normal_cofactor_cols(m: &[f32; 16]) -> ([[f64; 3]; 3], f64) {
     let c0 = [f64::from(m[0]), f64::from(m[1]), f64::from(m[2])];
     let c1 = [f64::from(m[4]), f64::from(m[5]), f64::from(m[6])];
     let c2 = [f64::from(m[8]), f64::from(m[9]), f64::from(m[10])];
-    let cross_f64 = |a: [f64; 3], b: [f64; 3]| -> [f64; 3] {
+    let cross64 = |a: [f64; 3], b: [f64; 3]| -> [f64; 3] {
         [
             a[1] * b[2] - a[2] * b[1],
             a[2] * b[0] - a[0] * b[2],
             a[0] * b[1] - a[1] * b[0],
         ]
     };
-    let n0 = cross_f64(c1, c2);
-    let n1 = cross_f64(c2, c0);
-    let n2 = cross_f64(c0, c1);
-    let det = c0[0] * n0[0] + c0[1] * n0[1] + c0[2] * n0[2];
-    ([n0, n1, n2], det)
+    let cof0 = cross64(c1, c2);
+    let cof1 = cross64(c2, c0);
+    let cof2 = cross64(c0, c1);
+    let det = c0[0] * cof0[0] + c0[1] * cof0[1] + c0[2] * cof0[2];
+    ([cof0, cof1, cof2], det)
 }
 
 #[inline]
-fn transform_normal_cofactor(cols: &[[f64; 3]; 3], sign: f64, n: [f32; 3]) -> Option<[f32; 3]> {
+fn transform_normal_cofactor(cof: &[[f64; 3]; 3], sign: f64, n: [f32; 3]) -> Option<[f32; 3]> {
     let nx = f64::from(n[0]);
     let ny = f64::from(n[1]);
     let nz = f64::from(n[2]);
-    let rx = sign * (cols[0][0] * nx + cols[1][0] * ny + cols[2][0] * nz);
-    let ry = sign * (cols[0][1] * nx + cols[1][1] * ny + cols[2][1] * nz);
-    let rz = sign * (cols[0][2] * nx + cols[1][2] * ny + cols[2][2] * nz);
-    normalize_f32([rx as f32, ry as f32, rz as f32])
+    let out = [
+        ((cof[0][0] * nx + cof[1][0] * ny + cof[2][0] * nz) * sign) as f32,
+        ((cof[0][1] * nx + cof[1][1] * ny + cof[2][1] * nz) * sign) as f32,
+        ((cof[0][2] * nx + cof[1][2] * ny + cof[2][2] * nz) * sign) as f32,
+    ];
+    normalize_f32(out)
 }
 
 #[inline]
@@ -372,12 +380,9 @@ fn transformed_bounds_center_radius(
     let (lo, hi) = local_bounds;
     let mut w_min = [f32::INFINITY; 3];
     let mut w_max = [f32::NEG_INFINITY; 3];
-    for ix in 0..2 {
-        let x = if ix == 0 { lo[0] } else { hi[0] };
-        for iy in 0..2 {
-            let y = if iy == 0 { lo[1] } else { hi[1] };
-            for iz in 0..2 {
-                let z = if iz == 0 { lo[2] } else { hi[2] };
+    for &x in &[lo[0], hi[0]] {
+        for &y in &[lo[1], hi[1]] {
+            for &z in &[lo[2], hi[2]] {
                 let p = transform_point_mat4(matrix, [x, y, z]);
                 for k in 0..3 {
                     w_min[k] = w_min[k].min(p[k]);
@@ -391,23 +396,21 @@ fn transformed_bounds_center_radius(
         0.5 * (w_min[1] + w_max[1]),
         0.5 * (w_min[2] + w_max[2]),
     ];
-    let hx = 0.5 * (w_max[0] - w_min[0]);
-    let hy = 0.5 * (w_max[1] - w_min[1]);
-    let hz = 0.5 * (w_max[2] - w_min[2]);
-    let radius = (f64::from(hx) * f64::from(hx)
-        + f64::from(hy) * f64::from(hy)
-        + f64::from(hz) * f64::from(hz))
-    .sqrt() as f32;
+    let ex = 0.5 * (w_max[0] - w_min[0]);
+    let ey = 0.5 * (w_max[1] - w_min[1]);
+    let ez = 0.5 * (w_max[2] - w_min[2]);
+    let radius = (ex * ex + ey * ey + ez * ez).sqrt();
     (center, radius)
 }
 
 fn is_terrain_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    lower.starts_with("tile_") || lower.contains("terrain")
+    lower.starts_with("tile_") || lower.contains("terrain") || lower.contains("heightfield")
 }
 
 fn is_terrain_layer(layer: &str) -> bool {
-    layer.to_ascii_lowercase().contains("terrain")
+    let lower = layer.to_ascii_lowercase();
+    lower == "terrain" || lower.contains("terrain") || lower.contains("ground")
 }
 
 fn extract_terrain_triangles(asset: &PackAsset, matrices: &[[f32; 16]]) -> Vec<TerrainTri> {
@@ -418,11 +421,11 @@ fn extract_terrain_triangles(asset: &PackAsset, matrices: &[[f32; 16]]) -> Vec<T
         return Vec::new();
     }
     let has_normals = lod0.normals.len() == lod0.positions.len();
-    let tri_count_est = (lod0.indices.len() / 3) * matrices.len().max(1);
-    let mut out = Vec::with_capacity(tri_count_est);
+    let tri_count = lod0.indices.len() / 3;
+    let mut out = Vec::with_capacity(tri_count * matrices.len());
 
-    for mat in matrices {
-        let (cofactor_cols, det) = normal_cofactor_columns(mat);
+    for matrix in matrices {
+        let (cofactor_cols, det) = normal_cofactor_cols(matrix);
         let sign = if det < 0.0 { -1.0 } else { 1.0 };
 
         for tri in lod0.indices.as_chunks::<3>().0 {
@@ -435,9 +438,9 @@ fn extract_terrain_triangles(asset: &PackAsset, matrices: &[[f32; 16]]) -> Vec<T
             {
                 continue;
             }
-            let v0 = transform_point_mat4(mat, lod0.positions[i0]);
-            let v1 = transform_point_mat4(mat, lod0.positions[i1]);
-            let v2 = transform_point_mat4(mat, lod0.positions[i2]);
+            let v0 = transform_point_mat4(matrix, lod0.positions[i0]);
+            let v1 = transform_point_mat4(matrix, lod0.positions[i1]);
+            let v2 = transform_point_mat4(matrix, lod0.positions[i2]);
 
             let a = [
                 f64::from(v1[0] - v0[0]),
@@ -500,38 +503,60 @@ fn extract_terrain_triangles(asset: &PackAsset, matrices: &[[f32; 16]]) -> Vec<T
                 n1,
                 n2,
                 face_normal,
-                tile_name_idx: 0,
             });
         }
     }
     out
 }
 
-/// Lazy `MOLDPAK1` world streamer with deterministic radius-based streaming/eviction,
-/// distance LOD selection, and an O(1) `< 1 µs` 2D uniform-grid terrain height sampler.
-#[derive(Clone, Debug)]
+/// Lazy byte-range `MOLDPAK1` world streamer with deterministic radius-based streaming/eviction,
+/// distance LOD selection, O(log N) directory lookup, and per-tile O(1) `< 1 µs` terrain height
+/// sampling with zero global rebuilds.
 pub struct WorldStreamer {
-    bytes: Vec<u8>,
+    source: Box<dyn PackSource>,
     index: MoldPackIndex,
+    asset_index: BTreeMap<String, PackEntryRef>,
+    extended_skin: bool,
     instances: Vec<StreamedInstance>,
     loaded_assets: BTreeMap<String, PackAsset>,
+    asset_bounds: BTreeMap<String, ([f32; 3], [f32; 3])>,
     explicit_terrain_assets: BTreeSet<String>,
-    terrain_asset_tris: BTreeMap<String, Vec<TerrainTri>>,
-    terrain_grid: TerrainSpatialGrid,
+    terrain_tiles: BTreeMap<String, TileHeightGrid>,
+}
+
+impl fmt::Debug for WorldStreamer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WorldStreamer")
+            .field("source_total_len", &self.source.total_len())
+            .field("source_bytes_read", &self.source.bytes_read())
+            .field("asset_count", &self.index.assets.len())
+            .field("scene_count", &self.index.scenes.len())
+            .field("instance_count", &self.instances.len())
+            .field("loaded_asset_count", &self.loaded_assets.len())
+            .field("terrain_tile_count", &self.terrain_tiles.len())
+            .finish()
+    }
 }
 
 impl WorldStreamer {
-    /// Opens an indexed `MOLDPAK1` binary buffer by reading ONLY the lightweight directory
-    /// ([`MoldPack::inspect_index`]) and scene-placement records, keeping all heavy [`PackAsset`]
+    /// Opens an indexed `MOLDPAK1` archive from any byte-range [`PackSource`] (e.g.
+    /// [`FilePackSource`], [`MemoryPackSource`], or an HTTP range reader) by reading ONLY the
+    /// header, directory table, and scene placement records, keeping all heavy [`PackAsset`]
     /// meshes, textures, and skins unloaded until demanded.
-    pub fn from_moldpack_bytes(bytes: Vec<u8>) -> Result<Self, RuntimeError> {
-        let index = MoldPack::inspect_index(&bytes)?;
+    pub fn from_source<S: PackSource + 'static>(mut source: S) -> RuntimeResult<Self> {
+        let index = MoldPack::inspect_index_from_source(&mut source)?;
+        let extended_skin = index.extended_skin();
+
+        let mut asset_index = BTreeMap::new();
+        for entry in &index.assets {
+            asset_index.insert(entry.name.clone(), entry.clone());
+        }
 
         let mut instances = Vec::new();
         let mut placed_assets = BTreeSet::new();
 
         for scene_ref in &index.scenes {
-            let scene = MoldPack::load_scene_by_name(&bytes, &scene_ref.name)?;
+            let scene = MoldPack::load_scene_by_ref(&mut source, scene_ref)?;
             for inst in scene.instances {
                 placed_assets.insert(inst.prototype.clone());
                 instances.push(streamed_instance_from_pack(inst));
@@ -556,19 +581,56 @@ impl WorldStreamer {
         }
 
         Ok(Self {
-            bytes,
+            source: Box::new(source),
             index,
+            asset_index,
+            extended_skin,
             instances,
             loaded_assets: BTreeMap::new(),
+            asset_bounds: BTreeMap::new(),
             explicit_terrain_assets: BTreeSet::new(),
-            terrain_asset_tris: BTreeMap::new(),
-            terrain_grid: TerrainSpatialGrid::default(),
+            terrain_tiles: BTreeMap::new(),
         })
+    }
+
+    /// Opens an indexed `MOLDPAK1` binary buffer by wrapping it in [`MemoryPackSource`] and
+    /// reading ONLY the directory and scene placements until assets are demanded.
+    pub fn from_moldpack_bytes(bytes: Vec<u8>) -> RuntimeResult<Self> {
+        Self::from_source(MemoryPackSource::new(bytes))
+    }
+
+    /// Opens an indexed `.moldpack` file on disk using seekable [`FilePackSource`] without
+    /// reading the full file into RAM.
+    #[cfg(feature = "fs")]
+    pub fn from_moldpack_file(path: impl AsRef<Path>) -> RuntimeResult<Self> {
+        let source = FilePackSource::open(path)?;
+        Self::from_source(source)
     }
 
     /// Lightweight `MOLDPAK1` directory index inspected at startup.
     pub fn index(&self) -> &MoldPackIndex {
         &self.index
+    }
+
+    /// Total byte length of the backing `MOLDPAK1` source.
+    pub fn source_total_len(&self) -> u64 {
+        self.source.total_len()
+    }
+
+    /// Cumulative bytes read from the backing [`PackSource`], if the source tracks byte counts.
+    pub fn source_bytes_read(&self) -> Option<u64> {
+        self.source.bytes_read()
+    }
+
+    /// Cached local-space `(min, max)` AABB bounds for `asset_name`, populated on first load and
+    /// retained across evictions so subsequent distance checks stay accurate.
+    pub fn asset_bounds(&self, asset_name: &str) -> Option<([f32; 3], [f32; 3])> {
+        self.asset_bounds.get(asset_name).copied()
+    }
+
+    /// Number of currently indexed local per-tile terrain grids.
+    pub fn terrain_tile_count(&self) -> usize {
+        self.terrain_tiles.len()
     }
 
     fn is_terrain_asset(&self, asset_name: &str) -> bool {
@@ -584,6 +646,7 @@ impl WorldStreamer {
         let Some(lod0) = asset.lods.first() else {
             return;
         };
+        self.asset_bounds.insert(asset_name.to_owned(), lod0.bounds);
         for inst in &mut self.instances {
             if inst.asset_name == asset_name {
                 let (center, radius) = transformed_bounds_center_radius(lod0.bounds, &inst.matrix);
@@ -609,22 +672,26 @@ impl WorldStreamer {
             matrices.push(IDENTITY_MAT4);
         }
         let tris = extract_terrain_triangles(asset, &matrices);
-        if tris.is_empty() {
-            if self.terrain_asset_tris.remove(asset_name).is_some() {
-                self.terrain_grid.rebuild(&self.terrain_asset_tris);
-            }
+        if let Some(tile_grid) = TileHeightGrid::from_triangles(tris) {
+            self.terrain_tiles.insert(asset_name.to_owned(), tile_grid);
         } else {
-            self.terrain_asset_tris.insert(asset_name.to_owned(), tris);
-            self.terrain_grid.rebuild(&self.terrain_asset_tris);
+            self.terrain_tiles.remove(asset_name);
         }
     }
 
-    /// Loads `name` on demand from the indexed `MOLDPAK1` buffer if not already cached, caches it
-    /// in deterministic `BTreeMap` storage, refreshes instance bounds, and indexes its `LOD0`
-    /// upward-facing triangles into the 2D terrain heightfield grid if it is a terrain asset.
+    /// Lazily streams `name` on demand from the backing [`PackSource`] using the cached O(log N)
+    /// directory entry (reading ONLY that asset's byte range), caches it in deterministic
+    /// `BTreeMap` storage, refreshes instance bounds, and inserts its per-tile terrain grid if it
+    /// is a terrain asset.
     pub fn load_asset(&mut self, name: &str) -> Result<&PackAsset, RuntimeError> {
         if !self.loaded_assets.contains_key(name) {
-            let asset = MoldPack::load_asset_by_name(&self.bytes, name)?;
+            let entry = self
+                .asset_index
+                .get(name)
+                .ok_or_else(|| invalid(format!("MOLDPAK1 asset '{name}' not found in index")))?
+                .clone();
+            let asset =
+                MoldPack::load_asset_by_ref(self.source.as_mut(), &entry, self.extended_skin)?;
             self.update_instance_bounds_for_asset(name, &asset);
             self.loaded_assets.insert(name.to_owned(), asset);
             if self.is_terrain_asset(name) {
@@ -638,7 +705,7 @@ impl WorldStreamer {
     }
 
     /// Explicitly marks `asset_name` as a terrain surface, loads it if not yet cached, and indexes
-    /// its `LOD0` upward-facing triangles into the O(1) 2D terrain heightfield grid.
+    /// its `LOD0` upward-facing triangles into its per-tile 2D heightfield grid.
     pub fn register_terrain_asset(&mut self, asset_name: &str) -> Result<(), RuntimeError> {
         self.explicit_terrain_assets.insert(asset_name.to_owned());
         if !self.loaded_assets.contains_key(asset_name) {
@@ -651,7 +718,8 @@ impl WorldStreamer {
 
     /// Streams assets whose closest scene instance lies within `load_radius` of `camera_pos` and
     /// evicts cached assets whose closest instance exceeds `unload_radius` (hysteresis requires
-    /// `unload_radius >= load_radius`). Keeps the 2D terrain heightfield grid synchronized.
+    /// `unload_radius >= load_radius`). Inserts/evicts individual per-tile terrain grids with zero
+    /// global rebuilds.
     pub fn update_camera(
         &mut self,
         camera_pos: [f32; 3],
@@ -685,19 +753,12 @@ impl WorldStreamer {
         let load_r2 = load_radius * load_radius;
         let unload_r2 = unload_radius * unload_radius;
 
-        let indexed_names: BTreeSet<&str> = self
-            .index
-            .assets
-            .iter()
-            .map(|entry| entry.name.as_str())
-            .collect();
-
         let to_load: Vec<String> = min_dist_sq
             .iter()
             .filter(|(name, d2)| {
                 **d2 <= load_r2
                     && !self.loaded_assets.contains_key(name.as_str())
-                    && indexed_names.contains(name.as_str())
+                    && self.asset_index.contains_key(name.as_str())
             })
             .map(|(name, _)| name.clone())
             .collect();
@@ -714,26 +775,18 @@ impl WorldStreamer {
             .collect();
 
         let mut loaded = Vec::with_capacity(to_load.len());
-        let mut terrain_changed = false;
         for name in to_load {
-            let asset = MoldPack::load_asset_by_name(&self.bytes, &name)?;
+            let entry = self
+                .asset_index
+                .get(&name)
+                .expect("checked in to_load filter")
+                .clone();
+            let asset =
+                MoldPack::load_asset_by_ref(self.source.as_mut(), &entry, self.extended_skin)?;
             self.update_instance_bounds_for_asset(&name, &asset);
             self.loaded_assets.insert(name.clone(), asset);
             if self.is_terrain_asset(&name) {
-                let mut matrices: Vec<[f32; 16]> = self
-                    .instances
-                    .iter()
-                    .filter(|inst| inst.asset_name == name)
-                    .map(|inst| inst.matrix)
-                    .collect();
-                if matrices.is_empty() {
-                    matrices.push(IDENTITY_MAT4);
-                }
-                let tris = extract_terrain_triangles(&self.loaded_assets[&name], &matrices);
-                if !tris.is_empty() {
-                    self.terrain_asset_tris.insert(name.clone(), tris);
-                    terrain_changed = true;
-                }
+                self.index_terrain_asset_if_loaded(&name);
             }
             loaded.push(name);
         }
@@ -741,14 +794,8 @@ impl WorldStreamer {
         let mut unloaded = Vec::with_capacity(to_unload.len());
         for name in to_unload {
             self.loaded_assets.remove(&name);
-            if self.terrain_asset_tris.remove(&name).is_some() {
-                terrain_changed = true;
-            }
+            self.terrain_tiles.remove(&name);
             unloaded.push(name);
-        }
-
-        if terrain_changed {
-            self.terrain_grid.rebuild(&self.terrain_asset_tris);
         }
 
         Ok(StreamingDelta {
@@ -776,11 +823,46 @@ impl WorldStreamer {
         Some(lod.min(asset.lods.len() - 1))
     }
 
-    /// O(1) 2D uniform spatial grid lookup over all currently loaded terrain tiles, returning
-    /// exact barycentric interpolated elevation, unit upward normal, and source tile name in `< 1 µs`.
+    /// Zero-allocation O(1) per-tile 2D uniform spatial grid lookup over all currently loaded
+    /// terrain tiles, returning exact barycentric interpolated elevation, unit upward normal, and
+    /// borrowed `&str` source tile name.
+    #[inline]
+    pub fn sample_terrain_ref(&self, x: f32, y: f32) -> Option<TerrainSampleRef<'_>> {
+        if self.terrain_tiles.is_empty() || !x.is_finite() || !y.is_finite() {
+            return None;
+        }
+        let mut best: Option<TerrainSampleRef<'_>> = None;
+        for (tile_name, tile_grid) in &self.terrain_tiles {
+            if !tile_grid.contains_xy(x, y) {
+                continue;
+            }
+            if let Some((height, normal)) = tile_grid.sample(x, y) {
+                let better = match best {
+                    None => true,
+                    // `BTreeMap` iterates in deterministic ascending `tile_name` order, so strict
+                    // `height > cur.height + 1e-6` deterministically keeps the lowest tile name on
+                    // ties without needing an extra string comparison.
+                    Some(cur) => height > cur.height + 1e-6,
+                };
+                if better {
+                    best = Some(TerrainSampleRef {
+                        height,
+                        normal,
+                        tile_name: tile_name.as_str(),
+                    });
+                }
+            }
+        }
+        best
+    }
+
+    /// O(1) per-tile 2D uniform spatial grid lookup over all currently loaded terrain tiles,
+    /// returning an owned [`TerrainSample`]. Prefer [`Self::sample_terrain_ref`] in zero-allocation
+    /// hot loops.
     #[inline]
     pub fn sample_terrain_height(&self, x: f32, y: f32) -> Option<TerrainSample> {
-        self.terrain_grid.sample(x, y)
+        self.sample_terrain_ref(x, y)
+            .map(TerrainSampleRef::to_owned)
     }
 
     /// Returns a reference to a currently loaded [`PackAsset`], if cached.
@@ -840,29 +922,35 @@ fn streamed_instance_from_pack(inst: PackSceneInstance) -> StreamedInstance {
     }
 }
 
-/// Read an indexed `.moldpack` file from disk and construct a lazy [`WorldStreamer`] that
-/// inspects only the pack directory and scene placements until assets enter the camera radius.
+/// Open an indexed `.moldpack` file on disk via seekable [`FilePackSource`] and construct a lazy
+/// [`WorldStreamer`] that reads ONLY the header, directory, and scene placements until assets
+/// enter the camera radius.
+#[cfg(feature = "fs")]
 pub fn world_streamer_from_moldpack_file(path: impl AsRef<Path>) -> RuntimeResult<WorldStreamer> {
-    let bytes = std::fs::read(path.as_ref())?;
-    WorldStreamer::from_moldpack_bytes(bytes)
+    WorldStreamer::from_moldpack_file(path)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::moldpack::{PackMesh, PackScene, PackSubMesh};
+    use crate::moldpack::{PackMesh, PackScene, PackSubMesh, PackTexture};
     use crate::types::Material;
 
-    #[test]
-    fn standalone_world_streamer_streams_and_samples_height() {
+    fn make_tile_asset(
+        name: &str,
+        ox: f32,
+        oy: f32,
+        z_base: f32,
+        payload_bytes: usize,
+    ) -> PackAsset {
         let mesh = PackMesh {
-            name: "tile_0_0_lod0".to_owned(),
+            name: format!("{name}_lod0"),
             lod_level: 0,
             positions: vec![
-                [0.0, 0.0, 0.0],
-                [10.0, 0.0, 1.0],
-                [10.0, 10.0, 2.0],
-                [0.0, 10.0, 1.0],
+                [ox, oy, z_base],
+                [ox + 10.0, oy, z_base + 1.0],
+                [ox + 10.0, oy + 10.0, z_base + 2.0],
+                [ox, oy + 10.0, z_base + 1.0],
             ],
             normals: vec![[0.0, 0.0, 1.0]; 4],
             uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
@@ -875,19 +963,78 @@ mod tests {
                 index_offset: 0,
                 index_count: 6,
             }],
-            bounds: ([0.0, 0.0, 0.0], [10.0, 10.0, 2.0]),
+            bounds: ([ox, oy, z_base], [ox + 10.0, oy + 10.0, z_base + 2.0]),
             max_distance_error: 0.0,
             max_normal_error_deg: 0.0,
         };
-        let pack = MoldPack {
-            assets: vec![PackAsset {
-                name: "tile_0_0".to_owned(),
-                materials: vec![Material::default()],
-                textures: vec![],
-                lods: vec![mesh],
-                colliders: vec![],
-                skin: None,
+        let textures = if payload_bytes > 0 {
+            let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+            png.resize(payload_bytes.max(8), 0xAB);
+            vec![PackTexture {
+                uri: format!("{name}_albedo.png"),
+                png_bytes: png,
+            }]
+        } else {
+            vec![]
+        };
+        PackAsset {
+            name: name.to_owned(),
+            materials: vec![Material::default()],
+            textures,
+            lods: vec![mesh],
+            colliders: vec![],
+            skin: None,
+        }
+    }
+
+    fn make_multi_tile_pack(payload_per_asset: usize) -> MoldPack {
+        let coords = [
+            ("tile_0_0", 0.0_f32, 0.0_f32, 0.0_f32),
+            ("tile_1_0", 10.0, 0.0, 3.0),
+            ("tile_0_1", 0.0, 10.0, 6.0),
+            ("tile_1_1", 10.0, 10.0, 9.0),
+            ("prop_far_a", 100.0, 100.0, 0.0),
+            ("prop_far_b", 200.0, 200.0, 0.0),
+            ("prop_far_c", 300.0, 300.0, 0.0),
+            ("prop_far_d", 400.0, 400.0, 0.0),
+        ];
+        let mut assets = Vec::new();
+        let mut instances = Vec::new();
+        for &(name, ox, oy, zb) in &coords {
+            // Author mesh in local [0..10, 0..10] coordinates and place via world transform
+            // so unloaded instance centers reflect true world positions (matching tiled_terrain).
+            assets.push(make_tile_asset(name, 0.0, 0.0, zb, payload_per_asset));
+            let layer = if name.starts_with("tile_") {
+                "terrain"
+            } else {
+                "props"
+            };
+            instances.push(PackSceneInstance {
+                name: name.to_owned(),
+                prototype: name.to_owned(),
+                layer: layer.to_owned(),
+                translation: [ox, oy, 0.0],
+                rotation_quat: [0.0, 0.0, 0.0, 1.0],
+                scale: [1.0, 1.0, 1.0],
+                matrix: [
+                    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, ox, oy, 0.0, 1.0,
+                ],
+            });
+        }
+        MoldPack {
+            assets,
+            scenes: vec![PackScene {
+                name: "world".to_owned(),
+                bounds: ([0.0, 0.0, 0.0], [410.0, 410.0, 12.0]),
+                instances,
             }],
+        }
+    }
+
+    #[test]
+    fn standalone_world_streamer_streams_and_samples_height() {
+        let pack = MoldPack {
+            assets: vec![make_tile_asset("tile_0_0", 0.0, 0.0, 0.0, 0)],
             scenes: vec![PackScene {
                 name: "world".to_owned(),
                 bounds: ([0.0, 0.0, 0.0], [10.0, 10.0, 2.0]),
@@ -914,14 +1061,146 @@ mod tests {
             .update_camera([5.0, 5.0, 1.0], cfg.load_radius, cfg.unload_radius)
             .unwrap();
         assert_eq!(d.loaded, vec!["tile_0_0".to_owned()]);
+
+        let sample_ref = streamer.sample_terrain_ref(5.0, 5.0).unwrap();
+        assert!((sample_ref.height - 1.0).abs() < 1e-4);
+        assert_eq!(sample_ref.tile_name, "tile_0_0");
+
         let sample = streamer.sample_terrain_height(5.0, 5.0).unwrap();
-        assert!((sample.height - 1.0).abs() < 1e-4);
-        assert_eq!(sample.tile_name, "tile_0_0");
+        assert_eq!(sample, sample_ref.to_owned());
 
         let evict = streamer
             .update_camera([200.0, 200.0, 0.0], 10.0, 20.0)
             .unwrap();
         assert_eq!(evict.unloaded, vec!["tile_0_0".to_owned()]);
+        assert!(streamer.sample_terrain_ref(5.0, 5.0).is_none());
         assert!(streamer.sample_terrain_height(5.0, 5.0).is_none());
+        // Cached bounds survive eviction.
+        assert_eq!(
+            streamer.asset_bounds("tile_0_0"),
+            Some(([0.0, 0.0, 0.0], [10.0, 10.0, 2.0]))
+        );
+    }
+
+    #[test]
+    fn per_tile_terrain_grid_inserts_evicts_and_matches_zero_alloc_sample_ref() {
+        let pack = make_multi_tile_pack(128);
+        let bytes = pack.to_bytes().unwrap();
+        let mut streamer = WorldStreamer::from_source(MemoryPackSource::new(bytes)).unwrap();
+
+        // Load only two adjacent tiles individually.
+        streamer.load_asset("tile_0_0").unwrap();
+        streamer.load_asset("tile_1_1").unwrap();
+        assert_eq!(streamer.terrain_tile_count(), 2);
+
+        let s00 = streamer.sample_terrain_ref(5.0, 5.0).unwrap();
+        assert_eq!(s00.tile_name, "tile_0_0");
+        assert!((s00.height - 1.0).abs() < 1e-4);
+        assert_eq!(
+            streamer.sample_terrain_height(5.0, 5.0).unwrap(),
+            s00.to_owned()
+        );
+
+        let s11 = streamer.sample_terrain_ref(15.0, 15.0).unwrap();
+        assert_eq!(s11.tile_name, "tile_1_1");
+        assert!((s11.height - 10.0).abs() < 1e-4);
+        assert_eq!(
+            streamer.sample_terrain_height(15.0, 15.0).unwrap(),
+            s11.to_owned()
+        );
+
+        // Unloaded tile region returns None.
+        assert!(streamer.sample_terrain_ref(15.0, 5.0).is_none());
+
+        // Move camera near tile_0_0 so tile_1_1 evicts while tile_0_0 stays active.
+        let delta = streamer.update_camera([2.0, 2.0, 0.0], 8.0, 12.0).unwrap();
+        assert!(delta.unloaded.contains(&"tile_1_1".to_owned()));
+        assert!(!delta.unloaded.contains(&"tile_0_0".to_owned()));
+        assert_eq!(streamer.terrain_tile_count(), 1);
+        assert!(streamer.sample_terrain_ref(15.0, 15.0).is_none());
+        let s00_after = streamer.sample_terrain_ref(5.0, 5.0).unwrap();
+        assert_eq!(s00_after.tile_name, "tile_0_0");
+        assert!((s00_after.height - 1.0).abs() < 1e-4);
+    }
+
+    #[cfg(feature = "fs")]
+    #[test]
+    fn file_pack_source_streams_only_header_index_and_requested_asset_bytes() {
+        use crate::moldpack::{inspect_moldpack_index, load_moldpack_asset};
+
+        // 8 assets × 32 KiB fake PNG payload = ~260 KiB archive.
+        let pack = make_multi_tile_pack(32 * 1024);
+        let bytes = pack.to_bytes().unwrap();
+        let total_len = bytes.len() as u64;
+        assert!(total_len > 250_000);
+
+        let tmp_path = std::env::temp_dir().join(format!(
+            "mold_runtime_seek_stream_test_{}.moldpack",
+            std::process::id()
+        ));
+        std::fs::write(&tmp_path, &bytes).unwrap();
+
+        // 1. Inspect index alone reads ONLY header + directory (< 2% of archive).
+        let mut src = FilePackSource::open(&tmp_path).unwrap();
+        let idx = MoldPack::inspect_index_from_source(&mut src).unwrap();
+        let index_bytes_read = src.bytes_read();
+        let first_asset_offset = idx.assets[0].byte_offset;
+        assert_eq!(
+            index_bytes_read, first_asset_offset,
+            "inspect_index_from_source must read strictly header + directory ({first_asset_offset}B), read {index_bytes_read}B"
+        );
+        assert!(
+            index_bytes_read * 50 < total_len,
+            "index read ({index_bytes_read}B) should be <2% of file ({total_len}B)"
+        );
+
+        // 2. Loading 1 single asset reads ONLY that asset's exact byte_len.
+        let target_ref = idx.find_asset("tile_1_0").unwrap().clone();
+        let loaded_one =
+            MoldPack::load_asset_by_ref(&mut src, &target_ref, idx.extended_skin()).unwrap();
+        assert_eq!(loaded_one.name, "tile_1_0");
+        assert_eq!(
+            src.bytes_read(),
+            index_bytes_read + target_ref.byte_len,
+            "loading 1 asset must read strictly index + target asset bytes"
+        );
+        assert!(
+            src.bytes_read() * 4 < total_len,
+            "reading index + 1 of 8 assets ({}) must be <25% of total file ({total_len})",
+            src.bytes_read()
+        );
+
+        // 3. Top-level fs helpers match MemoryPackSource byte-for-byte.
+        let disk_idx = inspect_moldpack_index(&tmp_path).unwrap();
+        assert_eq!(disk_idx, idx);
+        let disk_asset = load_moldpack_asset(&tmp_path, "tile_1_0").unwrap();
+        assert_eq!(disk_asset, loaded_one);
+
+        // 4. WorldStreamer::from_moldpack_file matches MemoryPackSource identically while
+        //    reading only header + index + scene + streamed tile bytes from disk.
+        let mut file_streamer = world_streamer_from_moldpack_file(&tmp_path).unwrap();
+        let mut mem_streamer = WorldStreamer::from_source(MemoryPackSource::new(bytes)).unwrap();
+
+        let startup_disk_bytes = file_streamer.source_bytes_read().unwrap();
+        assert!(
+            startup_disk_bytes * 20 < total_len,
+            "WorldStreamer startup read ({startup_disk_bytes}B) must be <5% of file ({total_len}B)"
+        );
+
+        let file_asset = file_streamer.load_asset("tile_0_0").unwrap().clone();
+        let mem_asset = mem_streamer.load_asset("tile_0_0").unwrap().clone();
+        assert_eq!(file_asset, mem_asset);
+
+        let file_sample = file_streamer.sample_terrain_ref(5.0, 5.0).unwrap();
+        let mem_sample = mem_streamer.sample_terrain_ref(5.0, 5.0).unwrap();
+        assert_eq!(file_sample, mem_sample);
+
+        let after_one_tile_bytes = file_streamer.source_bytes_read().unwrap();
+        assert!(
+            after_one_tile_bytes * 4 < total_len,
+            "WorldStreamer after 1 tile ({after_one_tile_bytes}B) must be <25% of file ({total_len}B)"
+        );
+
+        let _ = std::fs::remove_file(&tmp_path);
     }
 }
