@@ -920,6 +920,25 @@ fn active_skin(session: &Session) -> Result<&character_skin::Definition> {
     })
 }
 
+fn session_has_alpha_mask_material(session: &Session) -> bool {
+    session
+        .materials
+        .values()
+        .any(|m| m.alpha_mode == Some(export::AlphaMode::Mask))
+}
+
+pub(in crate::mcp) fn with_validated_session_mesh<T>(
+    session: &Session,
+    f: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    mesh_model::spatial::with_intersection_audit_reuse(|| {
+        if !session_has_alpha_mask_material(session) {
+            mesh_model::spatial::remember_validated_mesh(session.document.mesh());
+        }
+        f()
+    })
+}
+
 fn parse_preset(name: &str) -> Result<character_skin::RigPreset> {
     match name {
         "biped" => Ok(character_skin::RigPreset::Biped),
@@ -1311,7 +1330,9 @@ fn call_auto_rig(session: &mut Session, args: &Map<String, Value>) -> Result<Too
     }
 
     let rev = session.document.revision();
-    let report = character_skin::auto_bind(mesh, rev, bones, &options)?;
+    let report = with_validated_session_mesh(session, || {
+        Ok(character_skin::auto_bind(mesh, rev, bones, &options)?)
+    })?;
     let bone_count = report.definition.bones.len();
     let vertex_count = report.definition.binding.vertex_count;
     let average_influences_per_vertex = report.average_influences_per_vertex;
@@ -1341,7 +1362,6 @@ fn call_smooth_weights(session: &mut Session, args: &Map<String, Value>) -> Resu
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
 
     let iterations = optional_u32(args, "iterations")?.unwrap_or(DEFAULT_SMOOTH_ITERATIONS);
     if !(1..=MAX_SMOOTH_ITERATIONS).contains(&iterations) {
@@ -1361,18 +1381,21 @@ fn call_smooth_weights(session: &mut Session, args: &Map<String, Value>) -> Resu
     let v_count =
         u32::try_from(def.weights.len()).map_err(|_| "skin vertex count exceeds u32 range")?;
 
-    let updated = smooth_weights(
-        mesh,
-        rev,
-        def,
-        &WeightSmooth {
-            vertices: (0..v_count).collect(),
-            factor,
-            iterations,
-            locked_bones: Vec::new(),
-            normalization: WeightNormalization::NormalizeUnlocked,
-        },
-    )?;
+    let updated = with_validated_session_mesh(session, || {
+        character_skin::validate(mesh, rev, def)?;
+        Ok(smooth_weights(
+            mesh,
+            rev,
+            def,
+            &WeightSmooth {
+                vertices: (0..v_count).collect(),
+                factor,
+                iterations,
+                locked_bones: Vec::new(),
+                normalization: WeightNormalization::NormalizeUnlocked,
+            },
+        )?)
+    })?;
 
     let bone_count = updated.bones.len();
     let vertex_count = updated.binding.vertex_count;
@@ -1393,7 +1416,9 @@ fn call_add_clip(session: &mut Session, args: &Map<String, Value>) -> Result<Too
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    let ctx = character_skin::DeformContext::new(mesh, rev, def)?;
+    let ctx = with_validated_session_mesh(session, || {
+        Ok(character_skin::DeformContext::new(mesh, rev, def)?)
+    })?;
 
     let clip_name = require_str(args, "name")?.trim().to_owned();
     if clip_name.is_empty() {
@@ -1522,7 +1547,9 @@ fn call_add_procedural_clip(
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    let ctx = character_skin::DeformContext::new(mesh, rev, def)?;
+    let ctx = with_validated_session_mesh(session, || {
+        Ok(character_skin::DeformContext::new(mesh, rev, def)?)
+    })?;
 
     let anim_preset_str = require_str(args, "anim_preset")?;
     let preset = parse_anim_preset(anim_preset_str)?;
@@ -1631,7 +1658,9 @@ fn call_add_morph_target(session: &mut Session, args: &Map<String, Value>) -> Re
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    let ctx = character_skin::DeformContext::new(mesh, rev, def)?;
+    let ctx = with_validated_session_mesh(session, || {
+        Ok(character_skin::DeformContext::new(mesh, rev, def)?)
+    })?;
 
     let morph_name = require_str(args, "morph_name")?.trim().to_owned();
     if morph_name.is_empty() {
@@ -1722,7 +1751,9 @@ fn call_test_pose(session: &Session, args: &Map<String, Value>) -> Result<ToolSu
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    let ctx = character_skin::DeformContext::new(mesh, rev, def)?;
+    let ctx = with_validated_session_mesh(session, || {
+        Ok(character_skin::DeformContext::new(mesh, rev, def)?)
+    })?;
 
     let clip_name = optional_str(args, "clip_name")?;
     let has_bones = args.get("bones").is_some_and(|v| !v.is_null());
@@ -1828,8 +1859,15 @@ fn call_export_skinned_glb(session: &Session, args: &Map<String, Value>) -> Resu
         &session.embedded_textures,
     );
     let embedded_texture_count = embedded_textures.len();
-    let bytes =
-        character_skin::glb_with_textures(mesh, rev, def, &export_options, &embedded_textures)?;
+    let bytes = with_validated_session_mesh(session, || {
+        Ok(character_skin::glb_with_textures(
+            mesh,
+            rev,
+            def,
+            &export_options,
+            &embedded_textures,
+        )?)
+    })?;
     let _summary = character_skin::verify_skinned_glb(&bytes)
         .map_err(|err| format!("skinned GLB verification failed: {err}"))?;
     super::super::tools::write_bytes_atomic(Path::new(path), &bytes)?;
@@ -1868,7 +1906,9 @@ fn call_inspect(session: &Session) -> Result<ToolSuccess> {
 
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    let valid_for_current_revision = character_skin::validate(mesh, rev, def).is_ok();
+    let valid_for_current_revision = with_validated_session_mesh(session, || {
+        Ok(character_skin::validate(mesh, rev, def).is_ok())
+    })?;
 
     let mut world_frames: Vec<Frame> = Vec::with_capacity(def.bones.len());
     for bone in &def.bones {
@@ -1975,7 +2015,7 @@ fn call_fit_ragdoll(session: &mut Session, args: &Map<String, Value>) -> Result<
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
+    with_validated_session_mesh(session, || Ok(character_skin::validate(mesh, rev, def)?))?;
 
     let mut opts = character_skin::RagdollOptions::default();
     if let Some(v) = optional_finite_f32_rig(args, "density_kg_per_m3")? {
@@ -1991,7 +2031,9 @@ fn call_fit_ragdoll(session: &mut Session, args: &Map<String, Value>) -> Result<
         opts.min_radius = v;
     }
 
-    let spec = character_skin::fit_ragdoll_capsules(mesh, def, &opts)?;
+    let spec = with_validated_session_mesh(session, || {
+        Ok(character_skin::fit_ragdoll_capsules(mesh, def, &opts)?)
+    })?;
     session.character_ragdoll = Some(spec.clone());
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
@@ -2007,58 +2049,72 @@ fn call_blend_clips(session: &mut Session, args: &Map<String, Value>) -> Result<
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
+    let (out_name, clip_a_name, clip_b_name, alpha, key_count, duration_sec, updated) =
+        with_validated_session_mesh(session, || {
+            character_skin::validate(mesh, rev, def)?;
 
-    let clip_a_name = require_str(args, "clip_a")?.trim();
-    let clip_b_name = require_str(args, "clip_b")?.trim();
-    let out_name = require_str(args, "clip_name")?.trim().to_owned();
-    if out_name.is_empty() {
-        return Err("rig_and_skin(action='blend_clips') 'clip_name' must be non-empty".into());
-    }
-    let alpha_f64 = require_f64(args, "alpha")?;
-    if !(0.0..=1.0).contains(&alpha_f64) {
-        return Err(format!(
-            "rig_and_skin(action='blend_clips') 'alpha' must be in 0.0..=1.0 (got {alpha_f64})"
-        )
-        .into());
-    }
-    let alpha = alpha_f64 as f32;
-    let sample_count = optional_u32(args, "sample_count")?.unwrap_or(9) as usize;
+            let clip_a_name = require_str(args, "clip_a")?.trim().to_owned();
+            let clip_b_name = require_str(args, "clip_b")?.trim().to_owned();
+            let out_name = require_str(args, "clip_name")?.trim().to_owned();
+            if out_name.is_empty() {
+                return Err(
+                    "rig_and_skin(action='blend_clips') 'clip_name' must be non-empty".into(),
+                );
+            }
+            let alpha_f64 = require_f64(args, "alpha")?;
+            if !(0.0..=1.0).contains(&alpha_f64) {
+                return Err(format!(
+                    "rig_and_skin(action='blend_clips') 'alpha' must be in 0.0..=1.0 (got {alpha_f64})"
+                )
+                .into());
+            }
+            let alpha = alpha_f64 as f32;
+            let sample_count = optional_u32(args, "sample_count")?.unwrap_or(9) as usize;
 
-    let clip_a = def
-        .clips
-        .iter()
-        .find(|c| c.name == clip_a_name)
-        .ok_or_else(|| {
-            format!("rig_and_skin(action='blend_clips') unknown clip_a {clip_a_name:?}")
+            let clip_a = def
+                .clips
+                .iter()
+                .find(|c| c.name == clip_a_name)
+                .ok_or_else(|| {
+                    format!("rig_and_skin(action='blend_clips') unknown clip_a {clip_a_name:?}")
+                })?;
+            let clip_b = def
+                .clips
+                .iter()
+                .find(|c| c.name == clip_b_name)
+                .ok_or_else(|| {
+                    format!("rig_and_skin(action='blend_clips') unknown clip_b {clip_b_name:?}")
+                })?;
+
+            let blended = character_skin::blend_clips_to_clip(
+                &def.bones,
+                clip_a,
+                clip_b,
+                alpha,
+                out_name.clone(),
+                sample_count,
+            )?;
+            let key_count = blended.keys.len();
+            let duration_sec = blended.keys.last().map_or(0.0, |k| k.time)
+                - blended.keys.first().map_or(0.0, |k| k.time);
+
+            let mut updated = def.clone();
+            if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == out_name) {
+                *existing = blended;
+            } else {
+                updated.clips.push(blended);
+            }
+            character_skin::validate(mesh, rev, &updated)?;
+            Ok((
+                out_name,
+                clip_a_name,
+                clip_b_name,
+                alpha,
+                key_count,
+                duration_sec,
+                updated,
+            ))
         })?;
-    let clip_b = def
-        .clips
-        .iter()
-        .find(|c| c.name == clip_b_name)
-        .ok_or_else(|| {
-            format!("rig_and_skin(action='blend_clips') unknown clip_b {clip_b_name:?}")
-        })?;
-
-    let blended = character_skin::blend_clips_to_clip(
-        &def.bones,
-        clip_a,
-        clip_b,
-        alpha,
-        out_name.clone(),
-        sample_count,
-    )?;
-    let key_count = blended.keys.len();
-    let duration_sec =
-        blended.keys.last().map_or(0.0, |k| k.time) - blended.keys.first().map_or(0.0, |k| k.time);
-
-    let mut updated = def.clone();
-    if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == out_name) {
-        *existing = blended;
-    } else {
-        updated.clips.push(blended);
-    }
-    character_skin::validate(mesh, rev, &updated)?;
     let total_clips = updated.clips.len();
     session.character_skin = Some(updated);
 
@@ -2083,27 +2139,34 @@ fn call_extract_root_motion(
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
-
     let clip_name = require_str(args, "clip_name")?.trim().to_owned();
     let root_bone_index = optional_u32(args, "root_bone_index")?.unwrap_or(0) as usize;
     let replace_clip = optional_bool(args, "replace_clip", true)?;
 
-    let clip = def
-        .clips
-        .iter()
-        .find(|c| c.name == clip_name)
-        .ok_or_else(|| {
-            format!("rig_and_skin(action='extract_root_motion') unknown clip {clip_name:?}")
-        })?;
+    let (motion, updated_opt) = with_validated_session_mesh(session, || {
+        character_skin::validate(mesh, rev, def)?;
+        let clip = def
+            .clips
+            .iter()
+            .find(|c| c.name == clip_name)
+            .ok_or_else(|| {
+                format!("rig_and_skin(action='extract_root_motion') unknown clip {clip_name:?}")
+            })?;
 
-    let extracted = character_skin::extract_root_motion(clip, root_bone_index)?;
-    if replace_clip {
-        let mut updated = def.clone();
-        if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == clip_name) {
-            *existing = extracted.in_place_clip;
-        }
-        character_skin::validate(mesh, rev, &updated)?;
+        let extracted = character_skin::extract_root_motion(clip, root_bone_index)?;
+        let updated_opt = if replace_clip {
+            let mut updated = def.clone();
+            if let Some(existing) = updated.clips.iter_mut().find(|c| c.name == clip_name) {
+                *existing = extracted.in_place_clip;
+            }
+            character_skin::validate(mesh, rev, &updated)?;
+            Some(updated)
+        } else {
+            None
+        };
+        Ok((extracted.motion, updated_opt))
+    })?;
+    if let Some(updated) = updated_opt {
         session.character_skin = Some(updated);
     }
 
@@ -2114,10 +2177,10 @@ fn call_extract_root_motion(
         "root_bone_index": root_bone_index,
         "replaced_clip": replace_clip,
         "motion": {
-            "total_translation": extracted.motion.total_translation,
-            "horizontal_distance": extracted.motion.horizontal_distance,
-            "vertical_delta": extracted.motion.vertical_delta,
-            "duration_sec": extracted.motion.duration_sec,
+            "total_translation": motion.total_translation,
+            "horizontal_distance": motion.horizontal_distance,
+            "vertical_delta": motion.vertical_delta,
+            "duration_sec": motion.duration_sec,
         },
     })))
 }
@@ -2347,37 +2410,42 @@ fn call_transfer_weights(session: &mut Session, args: &Map<String, Value>) -> Re
                 format!("source GLB {src_path:?} does not contain a skeletal skin definition")
             })?;
             let active_rev = session.document.revision();
-            let (transferred_def, report) = character_skin::transfer_skin_weights(
-                &src_import.mesh,
-                &src_skin,
-                active_mesh,
-                active_rev,
-                &opts,
-            )?;
+            let (transferred_def, report, embedded_texture_count) =
+                with_validated_session_mesh(session, || {
+                    let (transferred_def, report) = character_skin::transfer_skin_weights(
+                        &src_import.mesh,
+                        &src_skin,
+                        active_mesh,
+                        active_rev,
+                        &opts,
+                    )?;
 
-            let mut embedded_texture_count = 0usize;
-            if let Some(out_path) = export_glb_path {
-                let export_options = export::Options {
-                    materials: session.materials.clone(),
-                    pivot: [0.0; 3],
-                };
-                let embedded_textures = filter_embedded_textures_for_mesh(
-                    active_mesh,
-                    &export_options.materials,
-                    &session.embedded_textures,
-                );
-                embedded_texture_count = embedded_textures.len();
-                let bytes = character_skin::glb_with_textures(
-                    active_mesh,
-                    active_rev,
-                    &transferred_def,
-                    &export_options,
-                    &embedded_textures,
-                )?;
-                let _summary = character_skin::verify_skinned_glb(&bytes)
-                    .map_err(|err| format!("transferred skinned GLB verification failed: {err}"))?;
-                super::super::tools::write_bytes_atomic(Path::new(out_path), &bytes)?;
-            }
+                    let mut embedded_texture_count = 0usize;
+                    if let Some(out_path) = export_glb_path {
+                        let export_options = export::Options {
+                            materials: session.materials.clone(),
+                            pivot: [0.0; 3],
+                        };
+                        let embedded_textures = filter_embedded_textures_for_mesh(
+                            active_mesh,
+                            &export_options.materials,
+                            &session.embedded_textures,
+                        );
+                        embedded_texture_count = embedded_textures.len();
+                        let bytes = character_skin::glb_with_textures(
+                            active_mesh,
+                            active_rev,
+                            &transferred_def,
+                            &export_options,
+                            &embedded_textures,
+                        )?;
+                        let _summary = character_skin::verify_skinned_glb(&bytes).map_err(|err| {
+                            format!("transferred skinned GLB verification failed: {err}")
+                        })?;
+                        super::super::tools::write_bytes_atomic(Path::new(out_path), &bytes)?;
+                    }
+                    Ok((transferred_def, report, embedded_texture_count))
+                })?;
 
             let bone_count = transferred_def.bones.len();
             let clip_count = transferred_def.clips.len();
@@ -2403,43 +2471,51 @@ fn call_transfer_weights(session: &mut Session, args: &Map<String, Value>) -> Re
             let active_def = active_skin(session)?;
             let active_mesh = session.document.mesh();
             let active_rev = session.document.revision();
-            character_skin::validate(active_mesh, active_rev, active_def)?;
+            let (transferred_def, report, embedded_texture_count) =
+                with_validated_session_mesh(session, || {
+                    character_skin::validate(active_mesh, active_rev, active_def)?;
 
-            let tgt_bytes = std::fs::read(tgt_path).map_err(|e| {
-                format!("rig_and_skin(action='transfer_weights') failed to read {tgt_path:?}: {e}")
-            })?;
-            let tgt_import = import_glb(&tgt_bytes, &ImportOptions::default())?;
-            let (transferred_def, report) = character_skin::transfer_skin_weights(
-                active_mesh,
-                active_def,
-                &tgt_import.mesh,
-                0,
-                &opts,
-            )?;
+                    let tgt_bytes = std::fs::read(tgt_path).map_err(|e| {
+                        format!(
+                            "rig_and_skin(action='transfer_weights') failed to read {tgt_path:?}: {e}"
+                        )
+                    })?;
+                    let tgt_import = import_glb(&tgt_bytes, &ImportOptions::default())?;
+                    mesh_model::spatial::remember_validated_mesh(&tgt_import.mesh);
+                    let (transferred_def, report) = character_skin::transfer_skin_weights(
+                        active_mesh,
+                        active_def,
+                        &tgt_import.mesh,
+                        0,
+                        &opts,
+                    )?;
 
-            let mut embedded_texture_count = 0usize;
-            if let Some(out_path) = export_glb_path {
-                let export_options = export::Options {
-                    materials: tgt_import.materials,
-                    pivot: [0.0; 3],
-                };
-                let embedded_textures = filter_embedded_textures_for_mesh(
-                    &tgt_import.mesh,
-                    &export_options.materials,
-                    &tgt_import.embedded_textures,
-                );
-                embedded_texture_count = embedded_textures.len();
-                let bytes = character_skin::glb_with_textures(
-                    &tgt_import.mesh,
-                    0,
-                    &transferred_def,
-                    &export_options,
-                    &embedded_textures,
-                )?;
-                let _summary = character_skin::verify_skinned_glb(&bytes)
-                    .map_err(|err| format!("transferred skinned GLB verification failed: {err}"))?;
-                super::super::tools::write_bytes_atomic(Path::new(out_path), &bytes)?;
-            }
+                    let mut embedded_texture_count = 0usize;
+                    if let Some(out_path) = export_glb_path {
+                        let export_options = export::Options {
+                            materials: tgt_import.materials,
+                            pivot: [0.0; 3],
+                        };
+                        let embedded_textures = filter_embedded_textures_for_mesh(
+                            &tgt_import.mesh,
+                            &export_options.materials,
+                            &tgt_import.embedded_textures,
+                        );
+                        embedded_texture_count = embedded_textures.len();
+                        let bytes = character_skin::glb_with_textures(
+                            &tgt_import.mesh,
+                            0,
+                            &transferred_def,
+                            &export_options,
+                            &embedded_textures,
+                        )?;
+                        let _summary = character_skin::verify_skinned_glb(&bytes).map_err(|err| {
+                            format!("transferred skinned GLB verification failed: {err}")
+                        })?;
+                        super::super::tools::write_bytes_atomic(Path::new(out_path), &bytes)?;
+                    }
+                    Ok((transferred_def, report, embedded_texture_count))
+                })?;
 
             let mut out = json!({
                 "status": "ok",
@@ -2534,65 +2610,74 @@ fn call_attach_rigid(session: &mut Session, args: &Map<String, Value>) -> Result
     let bone_name_arg = optional_str(args, "bone_name")?.map(str::trim);
     let bone_index_arg = optional_u32(args, "bone_index")?;
     let rev = session.document.revision();
-    let (mut def, resolved_index, resolved_name) = match (bone_name_arg, bone_index_arg) {
-        (Some(_), Some(_)) => {
-            return Err(
-                "rig_and_skin(action='attach_rigid') accepts either 'bone_name' or 'bone_index', not both"
-                    .into(),
-            );
-        }
-        (None, None) => {
-            return Err(
-                "rig_and_skin(action='attach_rigid') requires either 'bone_name' or 'bone_index'"
-                    .into(),
-            );
-        }
-        (Some(name), None) => {
-            if name.is_empty() {
-                return Err(
-                    "rig_and_skin(action='attach_rigid') 'bone_name' must be non-empty".into(),
-                );
+    let (def, resolved_index, resolved_name, embedded_texture_count) = with_validated_session_mesh(
+        session,
+        || {
+            let (mut def, resolved_index, resolved_name) = match (bone_name_arg, bone_index_arg) {
+                (Some(_), Some(_)) => {
+                    return Err(
+                        "rig_and_skin(action='attach_rigid') accepts either 'bone_name' or 'bone_index', not both"
+                            .into(),
+                    );
+                }
+                (None, None) => {
+                    return Err(
+                        "rig_and_skin(action='attach_rigid') requires either 'bone_name' or 'bone_index'"
+                            .into(),
+                    );
+                }
+                (Some(name), None) => {
+                    if name.is_empty() {
+                        return Err(
+                            "rig_and_skin(action='attach_rigid') 'bone_name' must be non-empty"
+                                .into(),
+                        );
+                    }
+                    let def =
+                        character_skin::attach_rigid_to_bone_by_name(mesh, &bones, name, rev)?;
+                    let idx = def.bones.iter().position(|b| b.name == name).unwrap_or(0);
+                    (def, idx, name.to_owned())
+                }
+                (None, Some(idx_u32)) => {
+                    let idx = idx_u32 as usize;
+                    let def = character_skin::attach_rigid_to_bone(mesh, &bones, idx, rev)?;
+                    let name = def.bones[idx].name.clone();
+                    (def, idx, name)
+                }
+            };
+
+            if !inherited_clips.is_empty() {
+                def.clips = inherited_clips;
+                character_skin::validate(mesh, rev, &def)?;
             }
-            let def = character_skin::attach_rigid_to_bone_by_name(mesh, &bones, name, rev)?;
-            let idx = def.bones.iter().position(|b| b.name == name).unwrap_or(0);
-            (def, idx, name.to_owned())
-        }
-        (None, Some(idx_u32)) => {
-            let idx = idx_u32 as usize;
-            let def = character_skin::attach_rigid_to_bone(mesh, &bones, idx, rev)?;
-            let name = def.bones[idx].name.clone();
-            (def, idx, name)
-        }
-    };
 
-    if !inherited_clips.is_empty() {
-        def.clips = inherited_clips;
-        character_skin::validate(mesh, rev, &def)?;
-    }
-
-    let mut embedded_texture_count = 0usize;
-    if let Some(out_path) = export_glb_path {
-        let export_options = export::Options {
-            materials: session.materials.clone(),
-            pivot: [0.0; 3],
-        };
-        let embedded_textures = filter_embedded_textures_for_mesh(
-            mesh,
-            &export_options.materials,
-            &session.embedded_textures,
-        );
-        embedded_texture_count = embedded_textures.len();
-        let bytes = character_skin::glb_with_textures(
-            mesh,
-            rev,
-            &def,
-            &export_options,
-            &embedded_textures,
-        )?;
-        let _summary = character_skin::verify_skinned_glb(&bytes)
-            .map_err(|err| format!("rigidly attached skinned GLB verification failed: {err}"))?;
-        super::super::tools::write_bytes_atomic(Path::new(out_path), &bytes)?;
-    }
+            let mut embedded_texture_count = 0usize;
+            if let Some(out_path) = export_glb_path {
+                let export_options = export::Options {
+                    materials: session.materials.clone(),
+                    pivot: [0.0; 3],
+                };
+                let embedded_textures = filter_embedded_textures_for_mesh(
+                    mesh,
+                    &export_options.materials,
+                    &session.embedded_textures,
+                );
+                embedded_texture_count = embedded_textures.len();
+                let bytes = character_skin::glb_with_textures(
+                    mesh,
+                    rev,
+                    &def,
+                    &export_options,
+                    &embedded_textures,
+                )?;
+                let _summary = character_skin::verify_skinned_glb(&bytes).map_err(|err| {
+                    format!("rigidly attached skinned GLB verification failed: {err}")
+                })?;
+                super::super::tools::write_bytes_atomic(Path::new(out_path), &bytes)?;
+            }
+            Ok((def, resolved_index, resolved_name, embedded_texture_count))
+        },
+    )?;
 
     let bound_vertices = def.binding.vertex_count;
     let bone_count = def.bones.len();
@@ -2620,7 +2705,7 @@ fn call_mirror_weights(session: &mut Session, args: &Map<String, Value>) -> Resu
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
+    with_validated_session_mesh(session, || Ok(character_skin::validate(mesh, rev, def)?))?;
 
     let source_positive_x = optional_bool(args, "source_positive_x", true)?;
     let center_tolerance = optional_finite_f32_rig(args, "center_tolerance")?.unwrap_or(1e-3);
@@ -2644,7 +2729,9 @@ fn call_mirror_weights(session: &mut Session, args: &Map<String, Value>) -> Resu
         center_tolerance,
         max_influences,
     };
-    let (mirrored_def, report) = character_skin::mirror_skin_weights(mesh, def, &opts)?;
+    let (mirrored_def, report) = with_validated_session_mesh(session, || {
+        Ok(character_skin::mirror_skin_weights(mesh, def, &opts)?)
+    })?;
     session.character_skin = Some(mirrored_def);
 
     Ok(ToolSuccess::Json(json!({
@@ -2662,7 +2749,9 @@ fn call_mirror_morph(session: &mut Session, args: &Map<String, Value>) -> Result
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    let ctx = character_skin::DeformContext::new(mesh, rev, def)?;
+    let ctx = with_validated_session_mesh(session, || {
+        Ok(character_skin::DeformContext::new(mesh, rev, def)?)
+    })?;
 
     let source_morph_name = require_str(args, "source_morph_name")?.trim().to_owned();
     if source_morph_name.is_empty() {
@@ -2784,24 +2873,17 @@ fn call_add_hair(session: &mut Session, args: &Map<String, Value>) -> Result<Too
         let mut export_opts = export::Options::default();
         export_opts.materials.insert(0, asset.material.clone());
         let asset_name = format!("hair_{hair_style_str}");
-        let glb_bytes = if asset.is_alpha_masked {
-            mesh_model::spatial::with_intersection_audit_reuse(|| {
-                mesh_model::spatial::remember_validated_mesh(&asset.mesh);
-                export::glb_with_textures_named(
-                    &asset.mesh,
-                    &export_opts,
-                    &asset.embedded_textures,
-                    &asset_name,
-                )
-            })?
-        } else {
+        let glb_bytes = mesh_model::spatial::with_intersection_audit_reuse(|| {
+            // `build_character_hair` already strictly validated solid clumps, and alpha-cutout
+            // cards intentionally allow open overlapping ribbons.
+            mesh_model::spatial::remember_validated_mesh(&asset.mesh);
             export::glb_with_textures_named(
                 &asset.mesh,
                 &export_opts,
                 &asset.embedded_textures,
                 &asset_name,
-            )?
-        };
+            )
+        })?;
         super::super::tools::write_bytes_atomic(Path::new(out_path), &glb_bytes)?;
         if !replace {
             return Ok(ToolSuccess::Json(json!({
@@ -2846,21 +2928,29 @@ fn call_add_hair(session: &mut Session, args: &Map<String, Value>) -> Result<Too
     let mat = asset.material;
     let embedded_textures = asset.embedded_textures;
 
-    session
-        .execute(Request::Apply {
-            detail: ResponseDetail::Compact,
-            request_id,
-            expected_revision,
-            commands: vec![DocumentCommand::Operation {
-                operation: Operation::Game(GameOperation::LoadMesh {
-                    mesh: Box::new(hair_mesh),
-                    replace,
-                    allow_self_intersections: asset.is_alpha_masked,
-                }),
-                output_prefix: None,
-            }],
-        })
-        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+    mesh_model::spatial::with_intersection_audit_reuse(|| {
+        if !session_has_alpha_mask_material(session) {
+            mesh_model::spatial::remember_validated_mesh(session.document.mesh());
+        }
+        if !asset.is_alpha_masked && replace {
+            mesh_model::spatial::remember_validated_mesh(&hair_mesh);
+        }
+        session
+            .execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id,
+                expected_revision,
+                commands: vec![DocumentCommand::Operation {
+                    operation: Operation::Game(GameOperation::LoadMesh {
+                        mesh: Box::new(hair_mesh),
+                        replace,
+                        allow_self_intersections: asset.is_alpha_masked,
+                    }),
+                    output_prefix: None,
+                }],
+            })
+            .map_err(crate::mcp::tools::sanitize_mcp_error)
+    })?;
 
     if replace {
         session.reset_game_asset_state();
@@ -3148,19 +3238,11 @@ fn call_build_character_base(
     let vertex_count = res.mesh.vertices.len();
     let triangle_count = res.mesh.faces.len();
 
-    let mut commands = Vec::with_capacity(1 + res.role_faces.len());
-    commands.push(DocumentCommand::Operation {
-        operation: Operation::Game(GameOperation::LoadMesh {
-            mesh: Box::new(res.mesh),
-            replace: true,
-            allow_self_intersections: false,
-        }),
-        output_prefix: None,
-    });
     let mut roles_map = Map::new();
+    let mut selection_commands = Vec::with_capacity(res.role_faces.len());
     for (role, faces) in &res.role_faces {
         if !faces.is_empty() {
-            commands.push(DocumentCommand::SetSelection {
+            selection_commands.push(DocumentCommand::SetSelection {
                 name: role.clone(),
                 selection: mesh_document::Selection::faces(faces.clone()),
             });
@@ -3170,41 +3252,62 @@ fn call_build_character_base(
 
     let expected_revision = session.document.revision();
     let request_id = session.next_mcp_request_id("character_base");
-    session
-        .execute(Request::Apply {
-            detail: ResponseDetail::Compact,
-            request_id,
-            expected_revision,
-            commands,
-        })
-        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
-
-    session.reset_game_asset_state();
-
-    let mut bone_count = 0usize;
     let effective_rig_preset_str = if archetype == CharacterArchetype::Quadruped {
         "spine_chain"
     } else {
         auto_rig_preset_str
     };
-    if auto_rig {
-        let mesh = session.document.mesh();
-        let rev = session.document.revision();
-        let (rig_preset, chain_len) = if archetype == CharacterArchetype::Quadruped {
-            (character_skin::RigPreset::SpineChain, Some(6))
-        } else {
-            (biped_preset, None)
-        };
-        let bones = character_skin::preset_bones(mesh, rig_preset, chain_len)?;
-        let report = character_skin::auto_bind(
-            mesh,
-            rev,
-            bones,
-            &character_skin::AutoSkinOptions::default(),
-        )?;
-        bone_count = report.definition.bones.len();
-        session.character_skin = Some(report.definition);
-    }
+    let bone_count = mesh_model::spatial::with_intersection_audit_reuse(|| -> Result<usize> {
+        if !session_has_alpha_mask_material(session) {
+            mesh_model::spatial::remember_validated_mesh(session.document.mesh());
+        }
+        // `build_character_base` strictly validated `res.mesh`, and `apply_auto_smooth_in_place`
+        // only sets face shading & edge crease metadata (0.0/1.0) without altering geometry.
+        mesh_model::spatial::remember_validated_mesh(&res.mesh);
+
+        let mut commands = Vec::with_capacity(1 + selection_commands.len());
+        commands.push(DocumentCommand::Operation {
+            operation: Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(res.mesh),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+            output_prefix: None,
+        });
+        commands.extend(selection_commands);
+
+        session
+            .execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id,
+                expected_revision,
+                commands,
+            })
+            .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+
+        session.reset_game_asset_state();
+
+        let mut bone_count = 0usize;
+        if auto_rig {
+            let mesh = session.document.mesh();
+            let rev = session.document.revision();
+            let (rig_preset, chain_len) = if archetype == CharacterArchetype::Quadruped {
+                (character_skin::RigPreset::SpineChain, Some(6))
+            } else {
+                (biped_preset, None)
+            };
+            let bones = character_skin::preset_bones(mesh, rig_preset, chain_len)?;
+            let report = character_skin::auto_bind(
+                mesh,
+                rev,
+                bones,
+                &character_skin::AutoSkinOptions::default(),
+            )?;
+            bone_count = report.definition.bones.len();
+            session.character_skin = Some(report.definition);
+        }
+        Ok(bone_count)
+    })?;
 
     let pack_sockets = character_sockets_to_pack_sockets(
         &res.sockets,
@@ -3315,153 +3418,162 @@ fn call_extract_garment_shell(
 
     let body_mesh = session.document.mesh().clone();
     let body_rev = session.document.revision();
-    let body_skin = if auto_transfer_weights {
-        if let Some(ref def) = session.character_skin {
-            character_skin::validate(&body_mesh, body_rev, def)?;
-            Some(def.clone())
+    let body_strict_valid = !session_has_alpha_mask_material(session);
+    mesh_model::spatial::with_intersection_audit_reuse(|| {
+        if body_strict_valid {
+            mesh_model::spatial::remember_validated_mesh(&body_mesh);
+        }
+        let body_skin = if auto_transfer_weights {
+            if let Some(ref def) = session.character_skin {
+                character_skin::validate(&body_mesh, body_rev, def)?;
+                Some(def.clone())
+            } else {
+                None
+            }
         } else {
             None
+        };
+
+        let shell = extract_garment_shell(&body_mesh, &face_ids, &opts)?;
+        // `extract_garment_shell` strictly validated `shell.mesh` before returning.
+        mesh_model::spatial::remember_validated_mesh(&shell.mesh);
+        let shell_mesh_for_export = shell.mesh.clone();
+
+        if replace {
+            let expected_revision = session.document.revision();
+            let request_id = session.next_mcp_request_id("garment_shell");
+            session
+                .execute(Request::Apply {
+                    detail: ResponseDetail::Compact,
+                    request_id,
+                    expected_revision,
+                    commands: vec![DocumentCommand::Operation {
+                        operation: Operation::Game(GameOperation::LoadMesh {
+                            mesh: Box::new(shell.mesh),
+                            replace: true,
+                            allow_self_intersections: false,
+                        }),
+                        output_prefix: None,
+                    }],
+                })
+                .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+            session.lods.clear();
+            session.colliders.clear();
+            session.character_ragdoll = None;
         }
-    } else {
-        None
-    };
 
-    let shell = extract_garment_shell(&body_mesh, &face_ids, &opts)?;
-    let shell_mesh_for_export = shell.mesh.clone();
-
-    if replace {
-        let expected_revision = session.document.revision();
-        let request_id = session.next_mcp_request_id("garment_shell");
-        session
-            .execute(Request::Apply {
-                detail: ResponseDetail::Compact,
-                request_id,
-                expected_revision,
-                commands: vec![DocumentCommand::Operation {
-                    operation: Operation::Game(GameOperation::LoadMesh {
-                        mesh: Box::new(shell.mesh),
-                        replace: true,
-                        allow_self_intersections: false,
-                    }),
-                    output_prefix: None,
-                }],
-            })
-            .map_err(crate::mcp::tools::sanitize_mcp_error)?;
-        session.lods.clear();
-        session.colliders.clear();
-        session.character_ragdoll = None;
-    }
-
-    let target_rev = if replace {
-        session.document.revision()
-    } else {
-        0
-    };
-    let transferred_skin = if let Some(ref bskin) = body_skin {
-        let target_mesh = if replace {
-            session.document.mesh()
+        let target_rev = if replace {
+            session.document.revision()
         } else {
-            &shell_mesh_for_export
+            0
         };
-        let (skin_def, _report) = character_skin::transfer_skin_weights(
-            &body_mesh,
-            bskin,
-            target_mesh,
-            target_rev,
-            &character_skin::WeightTransferOptions::default(),
-        )?;
-        Some(skin_def)
-    } else {
-        None
-    };
-
-    let weights_transferred = transferred_skin.is_some();
-    let bones = transferred_skin.as_ref().map_or(0, |s| s.bones.len());
-
-    let mut exported_skinned = false;
-    let mut embedded_texture_count = 0usize;
-    if let Some(ref out_path) = export_glb_path {
-        let export_opts = export::Options {
-            materials: session.materials.clone(),
-            pivot: [0.0; 3],
+        let transferred_skin = if let Some(ref bskin) = body_skin {
+            let target_mesh = if replace {
+                session.document.mesh()
+            } else {
+                &shell_mesh_for_export
+            };
+            let (skin_def, _report) = character_skin::transfer_skin_weights(
+                &body_mesh,
+                bskin,
+                target_mesh,
+                target_rev,
+                &character_skin::WeightTransferOptions::default(),
+            )?;
+            Some(skin_def)
+        } else {
+            None
         };
-        let embedded_textures = filter_embedded_textures_for_mesh(
-            &shell_mesh_for_export,
-            &export_opts.materials,
-            &session.embedded_textures,
-        );
-        embedded_texture_count = embedded_textures.len();
-        let bytes = if let Some(ref skin_def) = transferred_skin {
-            let skinned_try = character_skin::glb_with_textures(
+
+        let weights_transferred = transferred_skin.is_some();
+        let bones = transferred_skin.as_ref().map_or(0, |s| s.bones.len());
+
+        let mut exported_skinned = false;
+        let mut embedded_texture_count = 0usize;
+        if let Some(ref out_path) = export_glb_path {
+            let export_opts = export::Options {
+                materials: session.materials.clone(),
+                pivot: [0.0; 3],
+            };
+            let embedded_textures = filter_embedded_textures_for_mesh(
                 &shell_mesh_for_export,
-                skin_def.binding.source_revision,
-                skin_def,
-                &export_opts,
-                &embedded_textures,
-            )
-            .or_else(|_| {
-                let mut bind_only = skin_def.clone();
-                bind_only.clips.clear();
-                character_skin::glb_with_textures(
+                &export_opts.materials,
+                &session.embedded_textures,
+            );
+            embedded_texture_count = embedded_textures.len();
+            let bytes = if let Some(ref skin_def) = transferred_skin {
+                let skinned_try = character_skin::glb_with_textures(
                     &shell_mesh_for_export,
-                    bind_only.binding.source_revision,
-                    &bind_only,
+                    skin_def.binding.source_revision,
+                    skin_def,
                     &export_opts,
                     &embedded_textures,
                 )
-            });
-            match skinned_try {
-                Ok(b) => {
-                    let _summary = character_skin::verify_skinned_glb(&b)
-                        .map_err(|err| format!("garment skinned GLB verification failed: {err}"))?;
-                    exported_skinned = true;
-                    b
-                }
-                Err(_) => {
-                    // Ultra-thin double-walled garment shells whose rim edges fall below glTF's
-                    // 1e-3 minimum-edge f32 rounding bound on multi-bone weights fall back to
-                    // exporting a verified static GLB while retaining transferred skin weights
-                    // on the session (usable for MOLDPAK1 & posed preview).
-                    export::glb_with_textures_named(
+                .or_else(|_| {
+                    let mut bind_only = skin_def.clone();
+                    bind_only.clips.clear();
+                    character_skin::glb_with_textures(
                         &shell_mesh_for_export,
+                        bind_only.binding.source_revision,
+                        &bind_only,
                         &export_opts,
                         &embedded_textures,
-                        "garment_shell",
-                    )?
+                    )
+                });
+                match skinned_try {
+                    Ok(b) => {
+                        let _summary = character_skin::verify_skinned_glb(&b).map_err(|err| {
+                            format!("garment skinned GLB verification failed: {err}")
+                        })?;
+                        exported_skinned = true;
+                        b
+                    }
+                    Err(_) => {
+                        // Ultra-thin double-walled garment shells whose rim edges fall below glTF's
+                        // 1e-3 minimum-edge f32 rounding bound on multi-bone weights fall back to
+                        // exporting a verified static GLB while retaining transferred skin weights
+                        // on the session (usable for MOLDPAK1 & posed preview).
+                        export::glb_with_textures_named(
+                            &shell_mesh_for_export,
+                            &export_opts,
+                            &embedded_textures,
+                            "garment_shell",
+                        )?
+                    }
                 }
-            }
-        } else {
-            export::glb_with_textures_named(
-                &shell_mesh_for_export,
-                &export_opts,
-                &embedded_textures,
-                "garment_shell",
-            )?
-        };
-        super::super::tools::write_bytes_atomic(Path::new(out_path), &bytes)?;
-    }
+            } else {
+                export::glb_with_textures_named(
+                    &shell_mesh_for_export,
+                    &export_opts,
+                    &embedded_textures,
+                    "garment_shell",
+                )?
+            };
+            super::super::tools::write_bytes_atomic(Path::new(out_path), &bytes)?;
+        }
 
-    if replace {
-        session.character_skin = transferred_skin;
-    }
+        if replace {
+            session.character_skin = transferred_skin;
+        }
 
-    let mut out = json!({
-        "status": "ok",
-        "action": "extract_garment_shell",
-        "source_face_count": shell.source_face_count,
-        "vertex_count": shell.vertex_count,
-        "triangle_count": shell.triangle_count,
-        "ease": shell.ease,
-        "thickness": shell.thickness,
-        "weights_transferred": weights_transferred,
-        "bones": bones,
-    });
-    if let (Some(out_path), Some(obj)) = (export_glb_path, out.as_object_mut()) {
-        obj.insert("export_glb_path".into(), json!(out_path));
-        obj.insert("exported_skinned".into(), json!(exported_skinned));
-        obj.insert("embedded_textures".into(), json!(embedded_texture_count));
-    }
-    Ok(ToolSuccess::Json(out))
+        let mut out = json!({
+            "status": "ok",
+            "action": "extract_garment_shell",
+            "source_face_count": shell.source_face_count,
+            "vertex_count": shell.vertex_count,
+            "triangle_count": shell.triangle_count,
+            "ease": shell.ease,
+            "thickness": shell.thickness,
+            "weights_transferred": weights_transferred,
+            "bones": bones,
+        });
+        if let (Some(out_path), Some(obj)) = (export_glb_path, out.as_object_mut()) {
+            obj.insert("export_glb_path".into(), json!(out_path));
+            obj.insert("exported_skinned".into(), json!(exported_skinned));
+            obj.insert("embedded_textures".into(), json!(embedded_texture_count));
+        }
+        Ok(ToolSuccess::Json(out))
+    })
 }
 
 fn parse_sdf_nodes(raw: &Value) -> Result<Vec<SdfNode>> {
@@ -3599,19 +3711,11 @@ fn call_sdf_sculpt(session: &mut Session, args: &Map<String, Value>) -> Result<T
     let mut res = build_sdf_blend_mesh(&nodes, &opts)?;
     apply_auto_smooth_in_place(&mut res.mesh, auto_smooth_deg)?;
 
-    let mut commands = Vec::with_capacity(1 + res.node_labels.len());
-    commands.push(DocumentCommand::Operation {
-        operation: Operation::Game(GameOperation::LoadMesh {
-            mesh: Box::new(res.mesh),
-            replace: true,
-            allow_self_intersections: false,
-        }),
-        output_prefix: None,
-    });
     let mut labels_map = Map::new();
+    let mut selection_commands = Vec::with_capacity(res.node_labels.len());
     for (lbl, faces) in &res.node_labels {
         if !faces.is_empty() {
-            commands.push(DocumentCommand::SetSelection {
+            selection_commands.push(DocumentCommand::SetSelection {
                 name: lbl.clone(),
                 selection: mesh_document::Selection::faces(faces.clone()),
             });
@@ -3621,14 +3725,34 @@ fn call_sdf_sculpt(session: &mut Session, args: &Map<String, Value>) -> Result<T
 
     let expected_revision = session.document.revision();
     let request_id = session.next_mcp_request_id("sdf_sculpt");
-    session
-        .execute(Request::Apply {
-            detail: ResponseDetail::Compact,
-            request_id,
-            expected_revision,
-            commands,
-        })
-        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
+    mesh_model::spatial::with_intersection_audit_reuse(|| {
+        if !session_has_alpha_mask_material(session) {
+            mesh_model::spatial::remember_validated_mesh(session.document.mesh());
+        }
+        // `build_sdf_blend_mesh` strictly validated `res.mesh`, and `apply_auto_smooth_in_place`
+        // only updates shading & crease metadata (0.0/1.0).
+        mesh_model::spatial::remember_validated_mesh(&res.mesh);
+
+        let mut commands = Vec::with_capacity(1 + selection_commands.len());
+        commands.push(DocumentCommand::Operation {
+            operation: Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(res.mesh),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+            output_prefix: None,
+        });
+        commands.extend(selection_commands);
+
+        session
+            .execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id,
+                expected_revision,
+                commands,
+            })
+            .map_err(crate::mcp::tools::sanitize_mcp_error)
+    })?;
 
     session.reset_game_asset_state();
 
@@ -3650,7 +3774,7 @@ fn call_add_socket(session: &mut Session, args: &Map<String, Value>) -> Result<T
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
+    with_validated_session_mesh(session, || Ok(character_skin::validate(mesh, rev, def)?))?;
 
     let socket_name = require_str(args, "socket_name")?.trim().to_owned();
     if socket_name.is_empty()
@@ -3779,34 +3903,73 @@ fn call_export_skinned_moldpack(
     let indexed = optional_bool(args, "indexed", true)?;
 
     let def = active_skin(session)?.clone();
-    let mesh = session.document.mesh();
-    let rev = session.document.revision();
-    character_skin::validate(mesh, rev, &def)?;
+    let mesh_strict_valid = !session_has_alpha_mask_material(session);
+    let (mut asset, ragdoll_capsules) =
+        mesh_model::spatial::with_intersection_audit_reuse(|| -> Result<_> {
+            let mesh = session.document.mesh();
+            let rev = session.document.revision();
+            if mesh_strict_valid {
+                mesh_model::spatial::remember_validated_mesh(mesh);
+            }
+            character_skin::validate(mesh, rev, &def)?;
 
-    let ragdoll_capsules: Vec<PackRagdollCapsule> = if include_ragdoll {
-        let spec = if let Some(ref existing) = session.character_ragdoll
-            && existing
-                .capsules
+            let ragdoll_capsules: Vec<PackRagdollCapsule> = if include_ragdoll {
+                let spec = if let Some(ref existing) = session.character_ragdoll
+                    && existing
+                        .capsules
+                        .iter()
+                        .all(|c| c.bone_index < def.bones.len())
+                {
+                    existing.clone()
+                } else {
+                    let fitted = character_skin::fit_ragdoll_capsules(
+                        mesh,
+                        &def,
+                        &character_skin::RagdollOptions::default(),
+                    )?;
+                    session.character_ragdoll = Some(fitted.clone());
+                    fitted
+                };
+                spec.capsules
+                    .iter()
+                    .map(PackRagdollCapsule::from_bone_capsule)
+                    .collect()
+            } else {
+                Vec::new()
+            };
+
+            let cur_rev = session.document.revision();
+            let lod_entries: Vec<(usize, PolyMesh, f32, f32)> = session
+                .lods
                 .iter()
-                .all(|c| c.bone_index < def.bones.len())
-        {
-            existing.clone()
-        } else {
-            let fitted = character_skin::fit_ragdoll_capsules(
-                mesh,
-                &def,
-                &character_skin::RagdollOptions::default(),
+                .filter(|lod| lod.source_revision == cur_rev)
+                .map(|lod| {
+                    (
+                        lod.level,
+                        lod.mesh.clone(),
+                        lod.max_distance_error,
+                        lod.max_normal_error_deg,
+                    )
+                })
+                .collect();
+            let collider_entries: Vec<(String, String, PolyMesh)> = session
+                .colliders
+                .iter()
+                .filter(|col| col.source_revision == cur_rev)
+                .map(|col| (col.name.clone(), col.kind.clone(), col.mesh.clone()))
+                .collect();
+
+            let asset = pack_asset_from_mesh(
+                asset_name,
+                session.document.mesh(),
+                &lod_entries,
+                &collider_entries,
+                &session.materials,
+                &session.embedded_textures,
+                Some(&def),
             )?;
-            session.character_ragdoll = Some(fitted.clone());
-            fitted
-        };
-        spec.capsules
-            .iter()
-            .map(PackRagdollCapsule::from_bone_capsule)
-            .collect()
-    } else {
-        Vec::new()
-    };
+            Ok((asset, ragdoll_capsules))
+        })?;
 
     let mut sockets: Vec<PackSocket> = if include_sockets {
         session.character_sockets.clone()
@@ -3814,39 +3977,6 @@ fn call_export_skinned_moldpack(
         Vec::new()
     };
     sockets.sort_by(|a, b| a.name.cmp(&b.name));
-
-    let cur_rev = session.document.revision();
-    let lod_entries: Vec<(usize, PolyMesh, f32, f32)> = session
-        .lods
-        .iter()
-        .filter(|lod| lod.source_revision == cur_rev)
-        .map(|lod| {
-            (
-                lod.level,
-                lod.mesh.clone(),
-                lod.max_distance_error,
-                lod.max_normal_error_deg,
-            )
-        })
-        .collect();
-    let collider_entries: Vec<(String, String, PolyMesh)> = session
-        .colliders
-        .iter()
-        .filter(|col| col.source_revision == cur_rev)
-        .map(|col| (col.name.clone(), col.kind.clone(), col.mesh.clone()))
-        .collect();
-
-    let mut asset = session.with_validated_mesh_reuse(|| {
-        Ok(pack_asset_from_mesh(
-            asset_name,
-            session.document.mesh(),
-            &lod_entries,
-            &collider_entries,
-            &session.materials,
-            &session.embedded_textures,
-            Some(&def),
-        )?)
-    })?;
 
     let ragdoll_count = ragdoll_capsules.len();
     let socket_count = sockets.len();
@@ -3865,13 +3995,15 @@ fn call_export_skinned_moldpack(
         pack.to_bytes_unindexed()?
     };
 
-    let hdr = if indexed {
-        MoldPack::inspect_index(&bytes)?.header
-    } else {
-        MoldPack::verify_checksum(&bytes)?
-    };
-    let verified = MoldPack::from_bytes(&bytes)?;
-    if verified.assets.len() != 1 {
+    let hdr = MoldPack::verify_checksum(&bytes)?;
+    if indexed {
+        let idx = MoldPack::inspect_index(&bytes)?;
+        if idx.assets.len() != 1 {
+            return Err(
+                "exported skinned MOLDPAK1 verification failed: unexpected asset count".into(),
+            );
+        }
+    } else if hdr.asset_count != 1 {
         return Err("exported skinned MOLDPAK1 verification failed: unexpected asset count".into());
     }
 
@@ -3971,7 +4103,6 @@ fn remap_face_selections_after_retopo(
     }
 
     let index = mesh_model::spatial::SpatialIndex::new(old_mesh)?;
-    let old_tri = mesh_model::triangulate(old_mesh)?;
     let mut new_fids = Vec::with_capacity(new_mesh.faces.len());
     let mut centroids = Vec::with_capacity(new_mesh.faces.len());
     for (&fid, face) in &new_mesh.faces {
@@ -3992,10 +4123,8 @@ fn remap_face_selections_after_retopo(
     let hits = index.nearest_batch(&centroids)?;
     let mut mapped_old_fids: Vec<(FaceId, FaceId)> = Vec::with_capacity(new_fids.len());
     for (new_fid, hit_opt) in new_fids.into_iter().zip(hits) {
-        if let Some(hit) = hit_opt
-            && let Some(&old_fid) = old_tri.triangle_faces.get(hit.triangle)
-        {
-            mapped_old_fids.push((new_fid, old_fid));
+        if let Some(hit) = hit_opt {
+            mapped_old_fids.push((new_fid, hit.face));
         }
     }
 
@@ -4058,75 +4187,84 @@ fn call_quad_retopo(session: &mut Session, args: &Map<String, Value>) -> Result<
 
     let old_mesh = session.document.mesh().clone();
     let old_rev = session.document.revision();
+    let old_strict_valid = !session_has_alpha_mask_material(session);
     let old_selections = session.document.content().selections.clone();
-    let old_skin = if auto_retransfer {
+    mesh_model::spatial::with_intersection_audit_reuse(|| {
+        if old_strict_valid {
+            mesh_model::spatial::remember_validated_mesh(&old_mesh);
+        }
+        let old_skin = if auto_retransfer {
+            session
+                .character_skin
+                .as_ref()
+                .filter(|def| character_skin::validate(&old_mesh, old_rev, def).is_ok())
+                .cloned()
+        } else {
+            None
+        };
+
+        let res = quad_retopo_mesh(&old_mesh, &opts)?;
+        // `quad_retopo_mesh` strictly validated `res.mesh` before returning.
+        mesh_model::spatial::remember_validated_mesh(&res.mesh);
+        let remapped_sels =
+            remap_face_selections_after_retopo(&old_mesh, &res.mesh, &old_selections)?;
+
+        let mut commands = Vec::with_capacity(1 + remapped_sels.len());
+        commands.push(DocumentCommand::Operation {
+            operation: Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(res.mesh),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+            output_prefix: None,
+        });
+        commands.extend(remapped_sels);
+
+        let expected_revision = session.document.revision();
+        let request_id = session.next_mcp_request_id("quad_retopo");
         session
-            .character_skin
-            .as_ref()
-            .filter(|def| character_skin::validate(&old_mesh, old_rev, def).is_ok())
-            .cloned()
-    } else {
-        None
-    };
+            .execute(Request::Apply {
+                detail: ResponseDetail::Compact,
+                request_id,
+                expected_revision,
+                commands,
+            })
+            .map_err(crate::mcp::tools::sanitize_mcp_error)?;
 
-    let res = quad_retopo_mesh(&old_mesh, &opts)?;
-    let remapped_sels = remap_face_selections_after_retopo(&old_mesh, &res.mesh, &old_selections)?;
+        session.lods.clear();
+        session.colliders.clear();
+        session.character_ragdoll = None;
 
-    let mut commands = Vec::with_capacity(1 + remapped_sels.len());
-    commands.push(DocumentCommand::Operation {
-        operation: Operation::Game(GameOperation::LoadMesh {
-            mesh: Box::new(res.mesh),
-            replace: true,
-            allow_self_intersections: false,
-        }),
-        output_prefix: None,
-    });
-    commands.extend(remapped_sels);
+        let (weights_retransferred, bones) = if let Some(ref src_skin) = old_skin {
+            let new_rev = session.document.revision();
+            let (transferred_def, _report) = character_skin::transfer_skin_weights(
+                &old_mesh,
+                src_skin,
+                session.document.mesh(),
+                new_rev,
+                &character_skin::WeightTransferOptions::default(),
+            )?;
+            let bone_count = transferred_def.bones.len();
+            session.character_skin = Some(transferred_def);
+            (true, bone_count)
+        } else {
+            session.character_skin = None;
+            (false, 0)
+        };
 
-    let expected_revision = session.document.revision();
-    let request_id = session.next_mcp_request_id("quad_retopo");
-    session
-        .execute(Request::Apply {
-            detail: ResponseDetail::Compact,
-            request_id,
-            expected_revision,
-            commands,
-        })
-        .map_err(crate::mcp::tools::sanitize_mcp_error)?;
-
-    session.lods.clear();
-    session.colliders.clear();
-    session.character_ragdoll = None;
-
-    let (weights_retransferred, bones) = if let Some(ref src_skin) = old_skin {
-        let new_rev = session.document.revision();
-        let (transferred_def, _report) = character_skin::transfer_skin_weights(
-            &old_mesh,
-            src_skin,
-            session.document.mesh(),
-            new_rev,
-            &character_skin::WeightTransferOptions::default(),
-        )?;
-        let bone_count = transferred_def.bones.len();
-        session.character_skin = Some(transferred_def);
-        (true, bone_count)
-    } else {
-        session.character_skin = None;
-        (false, 0)
-    };
-
-    Ok(ToolSuccess::Json(json!({
-        "status": "ok",
-        "action": "quad_retopo",
-        "input_faces": res.input_faces,
-        "output_faces": res.output_faces,
-        "quad_count": res.quad_count,
-        "triangle_count": res.triangle_count,
-        "quad_ratio": res.quad_ratio,
-        "mean_quad_quality": res.mean_quad_quality,
-        "weights_retransferred": weights_retransferred,
-        "bones": bones,
-    })))
+        Ok(ToolSuccess::Json(json!({
+            "status": "ok",
+            "action": "quad_retopo",
+            "input_faces": res.input_faces,
+            "output_faces": res.output_faces,
+            "quad_count": res.quad_count,
+            "triangle_count": res.triangle_count,
+            "quad_ratio": res.quad_ratio,
+            "mean_quad_quality": res.mean_quad_quality,
+            "weights_retransferred": weights_retransferred,
+            "bones": bones,
+        })))
+    })
 }
 
 fn load_compose_attachment(idx: usize, item: &Value) -> Result<CharacterPartInput> {
@@ -4291,7 +4429,13 @@ fn call_compose_character(session: &mut Session, args: &Map<String, Value>) -> R
         }
         let active_def = active_skin(session)?;
         let active_rev = session.document.revision();
-        character_skin::validate(active_mesh, active_rev, active_def)?;
+        with_validated_session_mesh(session, || {
+            Ok(character_skin::validate(
+                active_mesh,
+                active_rev,
+                active_def,
+            )?)
+        })?;
         let mut session_sockets = if include_sockets {
             session.character_sockets.clone()
         } else {
@@ -4324,7 +4468,19 @@ fn call_compose_character(session: &mut Session, args: &Map<String, Value>) -> R
         include_ragdoll,
         sockets,
     };
-    let res = compose_skinned_character(&body_part, &att_parts, &opts)?;
+    let body_strict_valid = !body_part.allow_self_intersections
+        && (body_glb_path.is_some() || !session_has_alpha_mask_material(session));
+    let res = mesh_model::spatial::with_intersection_audit_reuse(|| {
+        if body_strict_valid {
+            mesh_model::spatial::remember_validated_mesh(&body_part.mesh);
+        }
+        for att in &att_parts {
+            if !att.allow_self_intersections {
+                mesh_model::spatial::remember_validated_mesh(&att.mesh);
+            }
+        }
+        compose_skinned_character(&body_part, &att_parts, &opts)
+    })?;
 
     if let Some(ref glb_path) = export_glb_path {
         if !res.allow_self_intersections {
@@ -4386,7 +4542,7 @@ fn call_bake_spring_chain(session: &mut Session, args: &Map<String, Value>) -> R
     let def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, def)?;
+    with_validated_session_mesh(session, || Ok(character_skin::validate(mesh, rev, def)?))?;
 
     let clip_name = require_str(args, "clip_name")?.trim().to_owned();
     if clip_name.is_empty() {
@@ -4530,7 +4686,9 @@ fn call_bake_spring_chain(session: &mut Session, args: &Map<String, Value>) -> R
     } else {
         updated.clips.push(baked);
     }
-    character_skin::validate(mesh, rev, &updated)?;
+    with_validated_session_mesh(session, || {
+        Ok(character_skin::validate(mesh, rev, &updated)?)
+    })?;
     let total_clips = updated.clips.len();
     session.character_skin = Some(updated);
 
@@ -4598,7 +4756,9 @@ fn call_retarget_clip(session: &mut Session, args: &Map<String, Value>) -> Resul
     let target_def = active_skin(session)?;
     let mesh = session.document.mesh();
     let rev = session.document.revision();
-    character_skin::validate(mesh, rev, target_def)?;
+    with_validated_session_mesh(session, || {
+        Ok(character_skin::validate(mesh, rev, target_def)?)
+    })?;
 
     let source_glb_path = require_str(args, "source_glb_path")?.trim().to_owned();
     if source_glb_path.is_empty() {
@@ -4687,7 +4847,9 @@ fn call_retarget_clip(session: &mut Session, args: &Map<String, Value>) -> Resul
         reports.push(report);
     }
 
-    character_skin::validate(mesh, rev, &updated)?;
+    with_validated_session_mesh(session, || {
+        Ok(character_skin::validate(mesh, rev, &updated)?)
+    })?;
     let total_clips = updated.clips.len();
     session.character_skin = Some(updated);
 

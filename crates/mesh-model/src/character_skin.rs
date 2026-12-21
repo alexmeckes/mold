@@ -131,20 +131,108 @@ impl Fnv1a64 {
         }
         self.0 = h;
     }
+    #[inline]
+    fn write_u8(&mut self, v: u8) {
+        self.0 = (self.0 ^ u64::from(v)).wrapping_mul(0x100000001b3);
+    }
+    #[inline]
+    fn write_u32(&mut self, v: u32) {
+        self.write_bytes(&v.to_le_bytes());
+    }
+    #[inline]
+    fn write_u64(&mut self, v: u64) {
+        self.write_bytes(&v.to_le_bytes());
+    }
+    #[inline]
+    fn write_f32(&mut self, v: f32) {
+        self.write_u32(v.to_bits());
+    }
     fn finish(self) -> String {
         format!("fnv1a64:{:016x}", self.0)
     }
 }
-impl std::io::Write for Fnv1a64 {
-    #[inline]
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.write_bytes(buf);
-        Ok(buf.len())
+/// Direct deterministic binary content fingerprint of all `PolyMesh` fields in
+/// canonical `BTreeMap` order. Zero heap allocations beyond the final digest string.
+pub(crate) fn rest_content_fingerprint(source: &PolyMesh) -> String {
+    let mut content = Fnv1a64::new();
+    content.write_bytes(b"PolyMeshBinV1");
+    content.write_u64(source.next_id);
+
+    content.write_u64(source.vertices.len() as u64);
+    for (&vid, &p) in &source.vertices {
+        content.write_u64(vid.0);
+        content.write_f32(p[0]);
+        content.write_f32(p[1]);
+        content.write_f32(p[2]);
     }
-    #[inline]
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
+
+    content.write_u64(source.faces.len() as u64);
+    for (&fid, f) in &source.faces {
+        content.write_u64(fid.0);
+        let diag = match f.quad_diagonal {
+            None => 0u8,
+            Some(QuadDiagonal::ZeroTwo) => 1u8,
+            Some(QuadDiagonal::OneThree) => 2u8,
+        };
+        let shading = match f.shading {
+            FaceShading::Flat => 0u8,
+            FaceShading::Smooth => 1u8,
+        };
+        content.write_u8(diag);
+        content.write_u8(shading);
+        content.write_u32(f.material);
+        content.write_u64(f.vertices.len() as u64);
+        for &v in &f.vertices {
+            content.write_u64(v.0);
+        }
+        content.write_u64(f.corner_uvs.len() as u64);
+        for &uv in &f.corner_uvs {
+            content.write_f32(uv[0]);
+            content.write_f32(uv[1]);
+        }
+        content.write_u64(f.hole_starts.len() as u64);
+        for &s in &f.hole_starts {
+            content.write_u32(s);
+        }
+        content.write_u64(f.hole_names.len() as u64);
+        for name in &f.hole_names {
+            content.write_u64(name.len() as u64);
+            content.write_bytes(name.as_bytes());
+        }
     }
+
+    content.write_u64(source.edges.len() as u64);
+    for (&eid, e) in &source.edges {
+        content.write_u64(eid.0);
+        content.write_u64(e.vertices[0].0);
+        content.write_u64(e.vertices[1].0);
+        content.write_u8(u8::from(e.seam));
+        content.write_f32(e.crease);
+    }
+
+    content.write_u64(source.game_attributes.colors.len() as u64);
+    for (&fid, vals) in &source.game_attributes.colors {
+        content.write_u64(fid.0);
+        content.write_u64(vals.len() as u64);
+        for &rgba in vals {
+            content.write_f32(rgba[0]);
+            content.write_f32(rgba[1]);
+            content.write_f32(rgba[2]);
+            content.write_f32(rgba[3]);
+        }
+    }
+
+    content.write_u64(source.game_attributes.uv1.len() as u64);
+    for (&fid, vals) in &source.game_attributes.uv1 {
+        content.write_u64(fid.0);
+        content.write_u64(vals.len() as u64);
+        for &uv in vals {
+            content.write_f32(uv[0]);
+            content.write_f32(uv[1]);
+        }
+    }
+
+    content.finish()
 }
 fn binding(source: &PolyMesh, revision: u64) -> Result<Binding, ModelError> {
     binding_with_triangulation(source, revision).map(|(b, _)| b)
@@ -163,10 +251,17 @@ fn binding_with_triangulation(
     {
         return Err(unsupported("character source entity/attribute budget"));
     }
+    let vert_lookup = fast_hash::VertexLookup::from_vertices(&source.vertices);
     let mut corners = 0usize;
     let mut triangles = 0usize;
     for f in source.faces.values() {
-        f.ring_ranges()?;
+        if f.hole_starts.is_empty() && f.hole_names.is_empty() {
+            if !(3..=64).contains(&f.vertices.len()) {
+                return Err(unsupported("each profile boundary requires 3..64 corners"));
+            }
+        } else {
+            f.ring_ranges()?;
+        }
         corners = corners
             .checked_add(f.vertices.len())
             .ok_or_else(|| unsupported("character corner budget overflow"))?;
@@ -179,7 +274,7 @@ fn binding_with_triangulation(
             ));
         }
         if f.corner_uvs.len() != f.vertices.len()
-            || f.vertices.iter().any(|v| !source.vertices.contains_key(v))
+            || f.vertices.iter().any(|&v| vert_lookup.get(v).is_none())
         {
             return Err(invalid(
                 "character source requires live face vertices and matching corner UVs",
@@ -202,38 +297,37 @@ fn binding_with_triangulation(
         ));
     }
     crate::validate(source)?;
+    spatial::remember_validated_mesh(source);
     let t = triangulate(source)?;
     if t.mesh.triangles.len() > 200_000 {
         return Err(unsupported("character triangle budget 200000"));
     }
     let mut topo = Fnv1a64::new();
     for v in source.vertices.keys() {
-        topo.write_bytes(&v.0.to_le_bytes());
+        topo.write_u64(v.0);
     }
     for (id, f) in &source.faces {
-        topo.write_bytes(&id.0.to_le_bytes());
-        topo.write_bytes(&(f.vertices.len() as u64).to_le_bytes());
+        topo.write_u64(id.0);
+        topo.write_u64(f.vertices.len() as u64);
         for v in &f.vertices {
-            topo.write_bytes(&v.0.to_le_bytes());
+            topo.write_u64(v.0);
         }
-        topo.write_bytes(&(f.hole_starts.len() as u64).to_le_bytes());
-        for s in &f.hole_starts {
-            topo.write_bytes(&s.to_le_bytes());
+        topo.write_u64(f.hole_starts.len() as u64);
+        for &s in &f.hole_starts {
+            topo.write_u32(s);
         }
     }
     for tri in &t.mesh.triangles {
-        for v in tri {
-            topo.write_bytes(&v.to_le_bytes());
+        for &v in tri {
+            topo.write_u32(v);
         }
     }
     let topology_fingerprint = topo.finish();
-    let mut content = Fnv1a64::new();
-    serde_json::to_writer(&mut content, source).map_err(|e| invalid(e.to_string()))?;
     let b = Binding {
         source_revision: revision,
         vertex_count: source.vertices.len(),
         topology_fingerprint,
-        rest_fingerprint: content.finish(),
+        rest_fingerprint: rest_content_fingerprint(source),
     };
     Ok((b, t))
 }
@@ -341,7 +435,7 @@ pub(crate) fn validate_and_triangulate(
     validate_definition_with_binding(&computed_binding, d)?;
     Ok((computed_binding, t))
 }
-fn validate_definition_with_binding(
+pub(crate) fn validate_definition_with_binding(
     computed_binding: &Binding,
     d: &Definition,
 ) -> Result<(), ModelError> {
@@ -363,7 +457,7 @@ fn validate_definition_with_binding(
     {
         return Err(invalid("character bone/weight/morph/clip budget or count"));
     }
-    let mut names = BTreeSet::new();
+    let mut names = fast_hash::set_with_capacity(d.bones.len());
     for (i, b) in d.bones.iter().enumerate() {
         valid_name(&b.name)?;
         validate_frame(&b.rest_local)?;
@@ -466,14 +560,16 @@ pub fn edit_weights(
         return Err(invalid("weight edits require 1..vertex_count entries"));
     }
     let mut out = d.clone();
-    let mut seen = BTreeSet::new();
+    let mut seen = vec![false; d.weights.len()];
     for e in edits {
-        if e.vertex as usize >= d.weights.len() || !seen.insert(e.vertex) {
+        let vi = e.vertex as usize;
+        if vi >= d.weights.len() || seen[vi] {
             return Err(invalid(
                 "weight edits require unique live ordered-vertex indices",
             ));
         }
-        out.weights[e.vertex as usize] = normalize(&e.influences, d.bones.len())?;
+        seen[vi] = true;
+        out.weights[vi] = normalize(&e.influences, d.bones.len())?;
     }
     validate_definition_with_binding(&computed_binding, &out)?;
     Ok(out)
@@ -700,14 +796,19 @@ fn triangle_mesh_from_triangulation(
         }
     }
     rebuild_edges(&mut m)?;
-    let mut source_edges = fast_hash::map_with_capacity(source.edges.len());
-    for e in source.edges.values() {
-        source_edges.insert(key(e.vertices), (e.crease, e.seam));
-    }
-    for edge in m.edges.values_mut() {
-        if let Some(&(crease, seam)) = source_edges.get(&key(edge.vertices)) {
-            edge.crease = crease;
-            edge.seam = seam;
+    let has_edge_meta = source.edges.values().any(|e| e.crease != 0.0 || e.seam);
+    if has_edge_meta {
+        let mut source_edges = fast_hash::map_with_capacity(source.edges.len());
+        for e in source.edges.values() {
+            if e.crease != 0.0 || e.seam {
+                source_edges.insert(key(e.vertices), (e.crease, e.seam));
+            }
+        }
+        for edge in m.edges.values_mut() {
+            if let Some(&(crease, seam)) = source_edges.get(&key(edge.vertices)) {
+                edge.crease = crease;
+                edge.seam = seam;
+            }
         }
     }
     Ok(m)
@@ -715,15 +816,6 @@ fn triangle_mesh_from_triangulation(
 #[inline]
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|k| a[k] - b[k])
-}
-fn volume(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> f64 {
-    triangles
-        .iter()
-        .map(|t| {
-            let p = t.map(|i| positions[i as usize].map(f64::from));
-            dot(p[0], cross(p[1], p[2])) / 6.
-        })
-        .sum()
 }
 fn closed(triangles: &[[u32; 3]]) -> bool {
     let mut edges = fast_hash::map_with_capacity::<[u32; 2], (u8, u8)>(triangles.len() * 3 / 2 + 1);
@@ -1062,12 +1154,26 @@ impl DeformContext {
         let positions = self.compute_positions(d, p, &frames)?;
         Ok((positions, posed))
     }
+    pub(crate) fn clone_snapshot_template(&self) -> PolyMesh {
+        self.snapshot_template.clone()
+    }
     #[allow(clippy::type_complexity)]
     pub(crate) fn evaluate_pose_core(
         &self,
         d: &Definition,
         p: &Pose,
         need_normals: bool,
+    ) -> Result<(Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>, PoseReport, Vec<DFrame>), ModelError> {
+        let mut snapshot = self.snapshot_template.clone();
+        self.evaluate_pose_core_with_scratch(d, p, need_normals, &mut snapshot)
+    }
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn evaluate_pose_core_with_scratch(
+        &self,
+        d: &Definition,
+        p: &Pose,
+        need_normals: bool,
+        snapshot: &mut PolyMesh,
     ) -> Result<(Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>, PoseReport, Vec<DFrame>), ModelError> {
         validate_pose(d, p)?;
         let posed = self.world64_for_pose(d, p);
@@ -1076,15 +1182,14 @@ impl DeformContext {
         let (mut report, mut corner_normals) =
             self.evaluate_triangles(d, &frames, &positions, need_normals);
         if report.collapsed_triangles.is_empty() {
-            let mut snapshot = self.snapshot_template.clone();
             for ((_, dst), &pos) in snapshot.vertices.iter_mut().zip(&positions) {
                 *dst = pos;
             }
-            match spatial::check_intersections(&snapshot) {
+            match spatial::check_intersections(snapshot) {
                 Ok(v) => report.intersections = v,
                 Err(e) => report.intersection_check_error = Some(e.to_string()),
             }
-            if need_normals && let Ok(ns) = shading::corner_normals(&snapshot) {
+            if need_normals && let Ok(ns) = shading::corner_normals(snapshot) {
                 corner_normals = ns;
             }
         } else {
@@ -1114,7 +1219,7 @@ impl DeformContext {
             max_edge_stretch: Some(1.),
             closed_oriented_topology: self.closed_oriented_topology,
             rest_signed_volume: self.rest_signed_volume,
-            posed_signed_volume: volume(positions, &self.triangulation.mesh.triangles),
+            posed_signed_volume: 0.0,
             intersections: vec![],
             intersection_check_error: None,
             geometry_valid: false,
@@ -1124,8 +1229,10 @@ impl DeformContext {
         } else {
             Vec::new()
         };
+        let mut posed_signed_volume = 0.0f64;
         for (ti, tri) in self.triangulation.mesh.triangles.iter().enumerate() {
             let pos = tri.map(|i| positions[i as usize].map(f64::from));
+            posed_signed_volume += dot(pos[0], cross(pos[1], pos[2])) / 6.;
             let rn = self.rest_tri_normals[ti];
             let rlen = self.rest_tri_normal_lens[ti];
             let rest_edges = self.rest_tri_edge_lens[ti];
@@ -1137,7 +1244,8 @@ impl DeformContext {
                     let r = &frames[w.bone as usize].rotation;
                     let weight = f64::from(w.weight);
                     for k in 0..3 {
-                        expected[k] += weight * (0..3).map(|j| r[k][j] * rn[j]).sum::<f64>() / 3.;
+                        expected[k] +=
+                            weight * (r[k][0] * rn[0] + r[k][1] * rn[1] + r[k][2] * rn[2]) / 3.;
                     }
                 }
             }
@@ -1168,6 +1276,7 @@ impl DeformContext {
                 }
             }
         }
+        report.posed_signed_volume = posed_signed_volume;
         (report, corner_normals)
     }
     #[allow(clippy::type_complexity)]
@@ -1315,9 +1424,13 @@ impl DeformContext {
         let threads = spatial::cached_parallelism();
         let worker_count = threads.min(unique_poses.len());
         let unique_reports: Vec<PoseReport> = if worker_count <= 1 {
+            let mut snapshot = self.clone_snapshot_template();
             unique_poses
                 .iter()
-                .map(|pose| self.deform_pose_report(d, pose))
+                .map(|pose| {
+                    self.evaluate_pose_core_with_scratch(d, pose, false, &mut snapshot)
+                        .map(|(_, _, report, _)| report)
+                })
                 .collect::<Result<Vec<_>, _>>()?
         } else {
             let next_idx = std::sync::atomic::AtomicUsize::new(0);
@@ -1329,23 +1442,40 @@ impl DeformContext {
                     for _ in 1..worker_count {
                         handles.push(scope.spawn(move || {
                             let mut local = Vec::new();
+                            let mut snapshot: Option<PolyMesh> = None;
                             loop {
                                 let u = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                                 if u >= unique_ref.len() {
                                     break;
                                 }
-                                local.push((u, self.deform_pose_report(d, unique_ref[u])));
+                                let scratch =
+                                    snapshot.get_or_insert_with(|| self.clone_snapshot_template());
+                                let res = self
+                                    .evaluate_pose_core_with_scratch(
+                                        d,
+                                        unique_ref[u],
+                                        false,
+                                        scratch,
+                                    )
+                                    .map(|(_, _, report, _)| report);
+                                local.push((u, res));
                             }
                             local
                         }));
                     }
                     let mut main_local = Vec::new();
+                    let mut snapshot: Option<PolyMesh> = None;
                     loop {
                         let u = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         if u >= unique_ref.len() {
                             break;
                         }
-                        main_local.push((u, self.deform_pose_report(d, unique_ref[u])));
+                        let scratch =
+                            snapshot.get_or_insert_with(|| self.clone_snapshot_template());
+                        let res = self
+                            .evaluate_pose_core_with_scratch(d, unique_ref[u], false, scratch)
+                            .map(|(_, _, report, _)| report);
+                        main_local.push((u, res));
                     }
                     let mut all = Vec::with_capacity(worker_count);
                     all.push(main_local);
@@ -1457,10 +1587,12 @@ pub fn deform(
     d: &Definition,
     p: &Pose,
 ) -> Result<Deformed, ModelError> {
-    let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
-    validate_pose(d, p)?;
-    let ctx = DeformContext::from_validated(source, computed_binding, triangulation, d)?;
-    ctx.deform_pose_owned(source, d, p)
+    spatial::with_intersection_audit_reuse(|| {
+        let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
+        validate_pose(d, p)?;
+        let ctx = DeformContext::from_validated(source, computed_binding, triangulation, d)?;
+        ctx.deform_pose_owned(source, d, p)
+    })
 }
 /// STEP sampling, clamped to the first/last key. Samples the same full poses
 /// exported as glTF animation keys; no interpolation-time contact guarantee.
@@ -1471,24 +1603,26 @@ pub fn sample_clip(
     name: &str,
     time: f32,
 ) -> Result<Deformed, ModelError> {
-    let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
-    if !time.is_finite() {
-        return Err(invalid("clip time must be finite"));
-    }
-    let c = d
-        .clips
-        .iter()
-        .find(|c| c.name == name)
-        .ok_or_else(|| invalid("unknown character clip"))?;
-    let key = c
-        .keys
-        .iter()
-        .rev()
-        .find(|k| k.time <= time)
-        .unwrap_or(&c.keys[0]);
-    validate_pose(d, &key.pose)?;
-    let ctx = DeformContext::from_validated(source, computed_binding, triangulation, d)?;
-    ctx.deform_pose_owned(source, d, &key.pose)
+    spatial::with_intersection_audit_reuse(|| {
+        let (computed_binding, triangulation) = validate_and_triangulate(source, revision, d)?;
+        if !time.is_finite() {
+            return Err(invalid("clip time must be finite"));
+        }
+        let c = d
+            .clips
+            .iter()
+            .find(|c| c.name == name)
+            .ok_or_else(|| invalid("unknown character clip"))?;
+        let key = c
+            .keys
+            .iter()
+            .rev()
+            .find(|k| k.time <= time)
+            .unwrap_or(&c.keys[0]);
+        validate_pose(d, &key.pose)?;
+        let ctx = DeformContext::from_validated(source, computed_binding, triangulation, d)?;
+        ctx.deform_pose_owned(source, d, &key.pose)
+    })
 }
 /// Nearest represented source-triangle interpolation, not nearest vertex or
 /// infinite plane interpolation. Rejects out-of-distance and >4-bone blends.
@@ -1500,60 +1634,71 @@ pub fn transfer_weights(
     target_revision: u64,
     max_distance: f64,
 ) -> Result<Definition, ModelError> {
-    validate(source, source_revision, d)?;
-    binding(target, target_revision)?;
-    if !max_distance.is_finite() || max_distance < 0. {
-        return Err(invalid("transfer max_distance must be finite nonnegative"));
-    }
-    let index = spatial::SpatialIndex::new(source)?;
-    let t = triangulate(source)?;
-    let mut weights = vec![];
-    for position in target.vertices.values() {
-        let hit = index
-            .nearest(position.map(f64::from))?
-            .ok_or_else(|| invalid("transfer source has no triangles"))?;
-        if hit.distance > max_distance {
-            return Err(invalid("weight transfer exceeds max_distance"));
+    spatial::with_intersection_audit_reuse(|| {
+        let (_, t) = validate_and_triangulate(source, source_revision, d)?;
+        let target_binding = binding(target, target_revision)?;
+        if !max_distance.is_finite() || max_distance < 0. {
+            return Err(invalid("transfer max_distance must be finite nonnegative"));
         }
-        let tri = t.mesh.triangles[hit.triangle];
-        let p = tri.map(|i| t.mesh.positions[i as usize].map(f64::from));
-        let a = sub(p[1], p[0]);
-        let b = sub(p[2], p[0]);
-        let q = sub(hit.point, p[0]);
-        let aa = dot(a, a);
-        let ab = dot(a, b);
-        let bb = dot(b, b);
-        let den = aa * bb - ab * ab;
-        if den <= 0. || !den.is_finite() {
-            return Err(unsupported("ill-conditioned barycentric weight transfer"));
-        }
-        let v = (bb * dot(q, a) - ab * dot(q, b)) / den;
-        let w = (aa * dot(q, b) - ab * dot(q, a)) / den;
-        let bary = [1. - v - w, v, w];
-        if bary
-            .iter()
-            .any(|x| !x.is_finite() || *x < -1e-7 || *x > 1. + 1e-7)
-        {
-            return Err(unsupported("nearest-triangle barycentric precision bound"));
-        }
-        let mut merged = BTreeMap::<u32, f64>::new();
-        for k in 0..3 {
-            for influence in &d.weights[tri[k] as usize] {
-                *merged.entry(influence.bone).or_default() +=
-                    bary[k].clamp(0., 1.) * f64::from(influence.weight);
+        let index = spatial::SpatialIndex::new(source)?;
+        let target_points: Vec<[f64; 3]> =
+            target.vertices.values().map(|p| p.map(f64::from)).collect();
+        let hits = index.nearest_batch(&target_points)?;
+        let mut weights = Vec::with_capacity(hits.len());
+        for hit_opt in hits {
+            let hit = hit_opt.ok_or_else(|| invalid("transfer source has no triangles"))?;
+            if hit.distance > max_distance {
+                return Err(invalid("weight transfer exceeds max_distance"));
             }
+            let tri = t.mesh.triangles[hit.triangle];
+            let p = tri.map(|i| t.mesh.positions[i as usize].map(f64::from));
+            let a = sub(p[1], p[0]);
+            let b = sub(p[2], p[0]);
+            let q = sub(hit.point, p[0]);
+            let aa = dot(a, a);
+            let ab = dot(a, b);
+            let bb = dot(b, b);
+            let den = aa * bb - ab * ab;
+            if den <= 0. || !den.is_finite() {
+                return Err(unsupported("ill-conditioned barycentric weight transfer"));
+            }
+            let v = (bb * dot(q, a) - ab * dot(q, b)) / den;
+            let w = (aa * dot(q, b) - ab * dot(q, a)) / den;
+            let bary = [1. - v - w, v, w];
+            if bary
+                .iter()
+                .any(|x| !x.is_finite() || *x < -1e-7 || *x > 1. + 1e-7)
+            {
+                return Err(unsupported("nearest-triangle barycentric precision bound"));
+            }
+            let mut merged = BTreeMap::<u32, f64>::new();
+            for k in 0..3 {
+                for influence in &d.weights[tri[k] as usize] {
+                    *merged.entry(influence.bone).or_default() +=
+                        bary[k].clamp(0., 1.) * f64::from(influence.weight);
+                }
+            }
+            let values = merged
+                .into_iter()
+                .filter(|(_, w)| *w > 0.)
+                .map(|(bone, weight)| Influence {
+                    bone,
+                    weight: weight as f32,
+                })
+                .collect::<Vec<_>>();
+            weights.push(normalize(&values, d.bones.len())?);
         }
-        let values = merged
-            .into_iter()
-            .filter(|(_, w)| *w > 0.)
-            .map(|(bone, weight)| Influence {
-                bone,
-                weight: weight as f32,
-            })
-            .collect::<Vec<_>>();
-        weights.push(normalize(&values, d.bones.len())?);
-    }
-    bind(target, target_revision, d.bones.clone(), weights)
+        let out = Definition {
+            version: 1,
+            binding: target_binding.clone(),
+            bones: d.bones.clone(),
+            weights,
+            morph_targets: vec![],
+            clips: vec![],
+        };
+        validate_definition_with_binding(&target_binding, &out)?;
+        Ok(out)
+    })
 }
 mod auto_rig;
 pub use auto_rig::*;

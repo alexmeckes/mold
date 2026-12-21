@@ -287,12 +287,14 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        Ok(character_skin::fit_ragdoll_capsules(
-            self.mesh(),
-            def,
-            &options,
-        )?)
+        self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            Ok(character_skin::fit_ragdoll_capsules(
+                self.mesh(),
+                def,
+                &options,
+            )?)
+        })
     }
 
     /// Resample and blend two named animation clips (`clip_a` and `clip_b`) at uniform blend factor
@@ -312,29 +314,36 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        let a = def.clips.iter().find(|c| c.name == clip_a).ok_or_else(|| {
-            MoldError::InvalidArgument(format!("blend_clips could not find source clip '{clip_a}'"))
+        let next_def = self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            let a = def.clips.iter().find(|c| c.name == clip_a).ok_or_else(|| {
+                MoldError::InvalidArgument(format!(
+                    "blend_clips could not find source clip '{clip_a}'"
+                ))
+            })?;
+            let b = def.clips.iter().find(|c| c.name == clip_b).ok_or_else(|| {
+                MoldError::InvalidArgument(format!(
+                    "blend_clips could not find source clip '{clip_b}'"
+                ))
+            })?;
+            let out_name = out_name.into();
+            let blended = character_skin::blend_clips_to_clip(
+                &def.bones,
+                a,
+                b,
+                alpha,
+                out_name.clone(),
+                sample_count,
+            )?;
+            let mut next_def = def.clone();
+            if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == out_name) {
+                *existing = blended;
+            } else {
+                next_def.clips.push(blended);
+            }
+            character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+            Ok(next_def)
         })?;
-        let b = def.clips.iter().find(|c| c.name == clip_b).ok_or_else(|| {
-            MoldError::InvalidArgument(format!("blend_clips could not find source clip '{clip_b}'"))
-        })?;
-        let out_name = out_name.into();
-        let blended = character_skin::blend_clips_to_clip(
-            &def.bones,
-            a,
-            b,
-            alpha,
-            out_name.clone(),
-            sample_count,
-        )?;
-        let mut next_def = def.clone();
-        if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == out_name) {
-            *existing = blended;
-        } else {
-            next_def.clips.push(blended);
-        }
-        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
         self.skin = Some(next_def);
         Ok(self)
     }
@@ -352,24 +361,27 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        let clip = def
-            .clips
-            .iter()
-            .find(|c| c.name == clip_name)
-            .ok_or_else(|| {
-                MoldError::InvalidArgument(format!(
-                    "extract_root_motion could not find clip '{clip_name}'"
-                ))
-            })?;
-        let extracted = character_skin::extract_root_motion(clip, root_bone_index)?;
-        let mut next_def = def.clone();
-        if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == clip_name) {
-            *existing = extracted.in_place_clip;
-        }
-        character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+        let (next_def, motion) = self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            let clip = def
+                .clips
+                .iter()
+                .find(|c| c.name == clip_name)
+                .ok_or_else(|| {
+                    MoldError::InvalidArgument(format!(
+                        "extract_root_motion could not find clip '{clip_name}'"
+                    ))
+                })?;
+            let extracted = character_skin::extract_root_motion(clip, root_bone_index)?;
+            let mut next_def = def.clone();
+            if let Some(existing) = next_def.clips.iter_mut().find(|c| c.name == clip_name) {
+                *existing = extracted.in_place_clip;
+            }
+            character_skin::validate(self.mesh(), self.revision(), &next_def)?;
+            Ok((next_def, extracted.motion))
+        })?;
         self.skin = Some(next_def);
-        Ok(extracted.motion)
+        Ok(motion)
     }
 
     /// Transfer normalized skin weights (and optionally animation clips) from a rigged
@@ -385,13 +397,21 @@ impl Model {
                     .into(),
             )
         })?;
-        let (def, report) = character_skin::transfer_skin_weights(
-            source_body.mesh(),
-            source_skin,
-            self.mesh(),
-            self.revision(),
-            &options,
-        )?;
+        let (def, report) = mesh_model::spatial::with_intersection_audit_reuse(|| {
+            if !source_body.has_alpha_mask_material() {
+                mesh_model::spatial::remember_validated_mesh(source_body.mesh());
+            }
+            if !self.has_alpha_mask_material() {
+                mesh_model::spatial::remember_validated_mesh(self.mesh());
+            }
+            Ok::<_, MoldError>(character_skin::transfer_skin_weights(
+                source_body.mesh(),
+                source_skin,
+                self.mesh(),
+                self.revision(),
+                &options,
+            )?)
+        })?;
         self.skin = Some(def);
         Ok(report)
     }
@@ -399,12 +419,14 @@ impl Model {
     /// Rigidly bind 100% of this model's vertices (`weight = 1.0`) to the named bone in `bones`
     /// for rigid armor, helmets, pauldrons, or held props.
     pub fn attach_rigid_to_bone(&mut self, bones: &[Bone], bone_name: &str) -> Result<&mut Self> {
-        let def = character_skin::attach_rigid_to_bone_by_name(
-            self.mesh(),
-            bones,
-            bone_name,
-            self.revision(),
-        )?;
+        let def = self.with_validated_mesh(|| {
+            Ok(character_skin::attach_rigid_to_bone_by_name(
+                self.mesh(),
+                bones,
+                bone_name,
+                self.revision(),
+            )?)
+        })?;
         self.skin = Some(def);
         Ok(self)
     }
@@ -421,8 +443,14 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        let (mirrored, report) = character_skin::mirror_skin_weights(self.mesh(), def, &options)?;
+        let (mirrored, report) = self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            Ok(character_skin::mirror_skin_weights(
+                self.mesh(),
+                def,
+                &options,
+            )?)
+        })?;
         self.skin = Some(mirrored);
         Ok(report)
     }
@@ -441,29 +469,32 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        let source_target = def
-            .morph_targets
-            .iter()
-            .find(|m| m.name == source_name)
-            .ok_or_else(|| {
-                MoldError::InvalidArgument(format!(
-                    "mirror_morph_target could not find morph target '{source_name}'"
-                ))
-            })?;
-        let mirrored = character_skin::mirror_morph_target(
-            self.mesh(),
-            source_target,
-            out_name,
-            center_tolerance,
-        )?;
-        let mut next_def = def.clone();
-        character_skin::add_or_replace_morph_target(
-            self.mesh(),
-            self.revision(),
-            &mut next_def,
-            mirrored,
-        )?;
+        let next_def = self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            let source_target = def
+                .morph_targets
+                .iter()
+                .find(|m| m.name == source_name)
+                .ok_or_else(|| {
+                    MoldError::InvalidArgument(format!(
+                        "mirror_morph_target could not find morph target '{source_name}'"
+                    ))
+                })?;
+            let mirrored = character_skin::mirror_morph_target(
+                self.mesh(),
+                source_target,
+                out_name,
+                center_tolerance,
+            )?;
+            let mut next_def = def.clone();
+            character_skin::add_or_replace_morph_target(
+                self.mesh(),
+                self.revision(),
+                &mut next_def,
+                mirrored,
+            )?;
+            Ok(next_def)
+        })?;
         self.skin = Some(next_def);
         Ok(self)
     }
@@ -476,12 +507,19 @@ impl Model {
         reference_body: Option<&Model>,
         options: CharacterAuditOptions,
     ) -> Result<CharacterAuditReport> {
-        Ok(character_skin::audit_character(
-            self.mesh(),
-            self.skin.as_ref(),
-            reference_body.map(Model::mesh),
-            &options,
-        )?)
+        self.with_validated_mesh(|| {
+            if let Some(ref_body) = reference_body
+                && !ref_body.has_alpha_mask_material()
+            {
+                mesh_model::spatial::remember_validated_mesh(ref_body.mesh());
+            }
+            Ok(character_skin::audit_character(
+                self.mesh(),
+                self.skin.as_ref(),
+                reference_body.map(Model::mesh),
+                &options,
+            )?)
+        })
     }
 
     /// Evaluate bind-space morph targets and 4-bone linear-blend skinning for visual preview
@@ -499,14 +537,16 @@ impl Model {
                     .into(),
             )
         })?;
-        character_skin::validate(self.mesh(), self.revision(), def)?;
-        Ok(character_skin::evaluate_skinned_mesh_for_preview(
-            self.mesh(),
-            def,
-            clip_name,
-            clip_time,
-            morph_weights,
-        )?)
+        self.with_validated_mesh(|| {
+            character_skin::validate(self.mesh(), self.revision(), def)?;
+            Ok(character_skin::evaluate_skinned_mesh_for_preview(
+                self.mesh(),
+                def,
+                clip_name,
+                clip_time,
+                morph_weights,
+            )?)
+        })
     }
 }
 

@@ -148,13 +148,11 @@ fn compute_binding_from_triangulation(
         }
     }
     let topology_fingerprint = topo.finish();
-    let mut content = Fnv1a64::new();
-    serde_json::to_writer(&mut content, mesh).map_err(|e| invalid(e.to_string()))?;
     Ok(Binding {
         source_revision: revision,
         vertex_count: mesh.vertices.len(),
         topology_fingerprint,
-        rest_fingerprint: content.finish(),
+        rest_fingerprint: crate::character_skin::rest_content_fingerprint(mesh),
     })
 }
 
@@ -249,6 +247,16 @@ fn linear_to_u8(x: f64) -> u8 {
     (x.clamp(0.0, 1.0) * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
+const U8_TO_F64: [f64; 256] = {
+    let mut t = [0.0_f64; 256];
+    let mut i = 0usize;
+    while i < 256 {
+        t[i] = (i as f64) / 255.0;
+        i += 1;
+    }
+    t
+};
+
 struct DecodedRgba {
     width: usize,
     height: usize,
@@ -256,36 +264,53 @@ struct DecodedRgba {
 }
 
 impl DecodedRgba {
-    fn sample_bilinear(&self, u: f64, v: f64) -> [f64; 4] {
+    #[inline]
+    fn precompute_x_samples(&self, inner_px: usize) -> Vec<(usize, usize, f64)> {
         let w = self.width as f64;
-        let h = self.height as f64;
-        let fx = (u.clamp(0.0, 1.0) * w - 0.5).clamp(0.0, (w - 1.0).max(0.0));
-        let fy = (v.clamp(0.0, 1.0) * h - 0.5).clamp(0.0, (h - 1.0).max(0.0));
-        let x0 = fx.floor() as usize;
-        let y0 = fy.floor() as usize;
-        let x1 = (x0 + 1).min(self.width - 1);
-        let y1 = (y0 + 1).min(self.height - 1);
-        let tx = fx - x0 as f64;
-        let ty = fy - y0 as f64;
+        let max_x = (w - 1.0).max(0.0);
+        let max_xi = self.width - 1;
+        let inner_f = inner_px as f64;
+        let mut xs = Vec::with_capacity(inner_px);
+        for ix in 0..inner_px {
+            let lu = (ix as f64 + 0.5) / inner_f;
+            let fx = (lu.clamp(0.0, 1.0) * w - 0.5).clamp(0.0, max_x);
+            let x0 = fx.floor() as usize;
+            let x1 = (x0 + 1).min(max_xi);
+            let tx = fx - x0 as f64;
+            xs.push((x0 * 4, x1 * 4, tx));
+        }
+        xs
+    }
 
-        let fetch = |x: usize, y: usize| -> [f64; 4] {
-            let off = (y * self.width + x) * 4;
-            [
-                f64::from(self.pixels[off]) / 255.0,
-                f64::from(self.pixels[off + 1]) / 255.0,
-                f64::from(self.pixels[off + 2]) / 255.0,
-                f64::from(self.pixels[off + 3]) / 255.0,
-            ]
-        };
-        let p00 = fetch(x0, y0);
-        let p10 = fetch(x1, y0);
-        let p01 = fetch(x0, y1);
-        let p11 = fetch(x1, y1);
-        std::array::from_fn(|c| {
-            let top = p00[c] + (p10[c] - p00[c]) * tx;
-            let bot = p01[c] + (p11[c] - p01[c]) * tx;
-            top + (bot - top) * ty
-        })
+    #[inline]
+    fn row_sample_params(&self, lv: f64) -> (usize, usize, f64) {
+        let h = self.height as f64;
+        let fy = (lv.clamp(0.0, 1.0) * h - 0.5).clamp(0.0, (h - 1.0).max(0.0));
+        let y0 = fy.floor() as usize;
+        let y1 = (y0 + 1).min(self.height - 1);
+        let ty = fy - y0 as f64;
+        (y0 * self.width * 4, y1 * self.width * 4, ty)
+    }
+
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    fn sample_channel(
+        &self,
+        row0: usize,
+        row1: usize,
+        x0_4: usize,
+        x1_4: usize,
+        tx: f64,
+        ty: f64,
+        c: usize,
+    ) -> f64 {
+        let p00 = U8_TO_F64[self.pixels[row0 + x0_4 + c] as usize];
+        let p10 = U8_TO_F64[self.pixels[row0 + x1_4 + c] as usize];
+        let p01 = U8_TO_F64[self.pixels[row1 + x0_4 + c] as usize];
+        let p11 = U8_TO_F64[self.pixels[row1 + x1_4 + c] as usize];
+        let top = p00 + (p10 - p00) * tx;
+        let bot = p01 + (p11 - p01) * tx;
+        top + (bot - top) * ty
     }
 }
 
@@ -418,6 +443,62 @@ fn normalize_influences(
     raw: &[Influence],
     bone_count: usize,
 ) -> Result<Vec<Influence>, ModelError> {
+    if raw.len() <= MAX_INFLUENCES {
+        let mut entries = [(0u32, 0.0_f64); MAX_INFLUENCES];
+        let mut len = 0usize;
+        for inf in raw {
+            if inf.bone as usize >= bone_count || !inf.weight.is_finite() || inf.weight < 0.0 {
+                return Err(invalid(
+                    "composed vertex influence has invalid bone index or weight",
+                ));
+            }
+            let w = f64::from(inf.weight);
+            if let Some(slot) = entries[..len].iter_mut().find(|(b, _)| *b == inf.bone) {
+                slot.1 += w;
+            } else {
+                entries[len] = (inf.bone, w);
+                len += 1;
+            }
+        }
+        // Keep only positive weights and sort by ascending bone index (bit-exact with BTreeMap).
+        let mut write = 0usize;
+        for read in 0..len {
+            if entries[read].1 > 0.0 {
+                entries[write] = entries[read];
+                write += 1;
+            }
+        }
+        len = write;
+        if len == 0 {
+            return Err(invalid("composed vertex has zero positive skin weight"));
+        }
+        // Insertion sort for <= 4 elements.
+        for i in 1..len {
+            let key = entries[i];
+            let mut j = i;
+            while j > 0 && entries[j - 1].0 > key.0 {
+                entries[j] = entries[j - 1];
+                j -= 1;
+            }
+            entries[j] = key;
+        }
+        let mut total = 0.0_f64;
+        for &(_, w) in &entries[..len] {
+            total += w;
+        }
+        if !total.is_finite() || total <= 0.0 {
+            return Err(invalid("composed vertex skin weight sum is nonpositive"));
+        }
+        let mut out = Vec::with_capacity(len);
+        for &(bone, w) in &entries[..len] {
+            out.push(Influence {
+                bone,
+                weight: (w / total) as f32,
+            });
+        }
+        return Ok(out);
+    }
+
     let mut merged: BTreeMap<u32, f64> = BTreeMap::new();
     for inf in raw {
         if inf.bone as usize >= bone_count || !inf.weight.is_finite() || inf.weight < 0.0 {
@@ -480,16 +561,19 @@ fn fallback_tangent_frame(normal: [f32; 3]) -> [f32; 4] {
 
 fn compute_composed_tangents(
     mesh: &PolyMesh,
-    normals: &[[[f32; 3]; 3]],
+    v_lookup: &crate::fast_hash::VertexLookup,
+    v_positions: &[[f32; 3]],
+    rest_normals: &[[[f32; 3]; 3]],
     triangles: &[(FaceId, [usize; 3], usize)],
 ) -> (Vec<[[f32; 4]; 3]>, bool) {
-    struct Geometry {
+    struct Geometry<'a> {
         positions: Vec<[[f32; 3]; 3]>,
-        normals: Vec<[[f32; 3]; 3]>,
         uvs: Vec<[[f32; 2]; 3]>,
+        rest_normals: &'a [[[f32; 3]; 3]],
+        triangles: &'a [(FaceId, [usize; 3], usize)],
         output: Vec<[[f32; 4]; 3]>,
     }
-    impl mikktspace::Geometry for Geometry {
+    impl mikktspace::Geometry for Geometry<'_> {
         fn num_faces(&self) -> usize {
             self.positions.len()
         }
@@ -500,7 +584,7 @@ fn compute_composed_tangents(
             self.positions[f][v]
         }
         fn normal(&self, f: usize, v: usize) -> [f32; 3] {
-            self.normals[f][v]
+            self.rest_normals[self.triangles[f].2][v]
         }
         fn tex_coord(&self, f: usize, v: usize) -> [f32; 2] {
             self.uvs[f][v]
@@ -511,23 +595,24 @@ fn compute_composed_tangents(
     }
 
     let count = triangles.len();
-    let mut g = Geometry {
-        positions: Vec::with_capacity(count),
-        normals: Vec::with_capacity(count),
-        uvs: Vec::with_capacity(count),
-        output: Vec::with_capacity(count),
-    };
-    for &(fid, corners, ti) in triangles {
+    let mut positions = Vec::with_capacity(count);
+    let mut uvs = Vec::with_capacity(count);
+    for &(fid, corners, _) in triangles {
         let f = &mesh.faces[&fid];
-        g.normals.push(normals[ti]);
-        g.positions
-            .push(corners.map(|c| mesh.vertices[&f.vertices[c]]));
-        g.uvs.push(corners.map(|c| f.corner_uvs[c]));
-        g.output.push([[f32::NAN; 4]; 3]);
+        positions.push(corners.map(|c| v_positions[v_lookup.get(f.vertices[c]).unwrap() as usize]));
+        uvs.push(corners.map(|c| f.corner_uvs[c]));
     }
+    let mut g = Geometry {
+        positions,
+        uvs,
+        rest_normals,
+        triangles,
+        output: vec![[[f32::NAN; 4]; 3]; count],
+    };
     let _ = mikktspace::generate_tangents(&mut g);
     let mut all_mikk = true;
-    for (tri_out, tri_ns) in g.output.iter_mut().zip(&g.normals) {
+    for (tri_out, &(_, _, global_ti)) in g.output.iter_mut().zip(triangles) {
+        let tri_ns = &rest_normals[global_ti];
         for (frame, &normal) in tri_out.iter_mut().zip(tri_ns) {
             let n_raw = normal.map(f64::from);
             let n_len = dot(n_raw, n_raw).sqrt();
@@ -577,6 +662,63 @@ struct OpaqueAtlasSource<'a> {
     textures: &'a EmbeddedTextures,
 }
 
+#[derive(Clone, Copy)]
+struct AtlasTileGeom {
+    tile_x0: usize,
+    tile_y0: usize,
+    inner_x0: usize,
+    inner_y0: usize,
+    inner_x1: usize,
+    inner_y1: usize,
+}
+
+fn fill_solid_tile(buf: &mut [u8], res: usize, g: AtlasTileGeom, tile_px: usize, rgb: [u8; 3]) {
+    for py in g.tile_y0..(g.tile_y0 + tile_px) {
+        let start = (py * res + g.tile_x0) * 3;
+        let end = start + tile_px * 3;
+        for px in buf[start..end].as_chunks_mut::<3>().0 {
+            *px = rgb;
+        }
+    }
+}
+
+fn copy_tile_gutters(buf: &mut [u8], res: usize, g: AtlasTileGeom, tile_px: usize) {
+    let row_bytes = tile_px * 3;
+    let first_inner_off = (g.inner_y0 * res + g.tile_x0) * 3;
+    let first_row_copy: Vec<u8> = buf[first_inner_off..first_inner_off + row_bytes].to_vec();
+    for py in g.tile_y0..g.inner_y0 {
+        let dst = (py * res + g.tile_x0) * 3;
+        buf[dst..dst + row_bytes].copy_from_slice(&first_row_copy);
+    }
+    let last_inner_off = ((g.inner_y1 - 1) * res + g.tile_x0) * 3;
+    let last_row_copy: Vec<u8> = buf[last_inner_off..last_inner_off + row_bytes].to_vec();
+    for py in g.inner_y1..(g.tile_y0 + tile_px) {
+        let dst = (py * res + g.tile_x0) * 3;
+        buf[dst..dst + row_bytes].copy_from_slice(&last_row_copy);
+    }
+}
+
+#[inline]
+fn fill_row_lr_gutters(buf: &mut [u8], row_off: usize, g: AtlasTileGeom, tile_px: usize) {
+    let first_px_off = (row_off + g.inner_x0) * 3;
+    let first_rgb = [
+        buf[first_px_off],
+        buf[first_px_off + 1],
+        buf[first_px_off + 2],
+    ];
+    let left_start = (row_off + g.tile_x0) * 3;
+    for px in buf[left_start..first_px_off].as_chunks_mut::<3>().0 {
+        *px = first_rgb;
+    }
+    let last_px_off = (row_off + g.inner_x1 - 1) * 3;
+    let last_rgb = [buf[last_px_off], buf[last_px_off + 1], buf[last_px_off + 2]];
+    let right_start = (row_off + g.inner_x1) * 3;
+    let right_end = (row_off + g.tile_x0 + tile_px) * 3;
+    for px in buf[right_start..right_end].as_chunks_mut::<3>().0 {
+        *px = last_rgb;
+    }
+}
+
 #[allow(clippy::type_complexity)]
 fn bake_opaque_pbr_atlas(
     prefix: &str,
@@ -601,29 +743,16 @@ fn bake_opaque_pbr_atlas(
     }
     let pad_px = (tile_px / 32).clamp(2, 8);
     let inner_px = tile_px - 2 * pad_px;
+    let inner_f = inner_px as f64;
+    let res_f = res as f32;
 
     let mut tile_rects: BTreeMap<(usize, u32), UvTileRect> = BTreeMap::new();
-    let mut albedo_buf = vec![128u8; res * res * 3];
-    let mut mr_buf = vec![0u8; res * res * 3];
-    let mut normal_buf = vec![0u8; res * res * 3];
-    let mut ao_buf = vec![255u8; res * res * 3];
-
-    // Fill clean neutral defaults across the whole atlas.
-    for px in mr_buf.as_chunks_mut::<3>().0 {
-        px[0] = 255;
-        px[1] = 204;
-        px[2] = 0;
-    }
-    for px in normal_buf.as_chunks_mut::<3>().0 {
-        px[0] = 128;
-        px[1] = 128;
-        px[2] = 255;
-    }
-
+    let mut tile_geoms: Vec<AtlasTileGeom> = Vec::with_capacity(n);
     let mut any_double_sided = false;
-    let mut any_normal = false;
-    let mut any_ao = false;
 
+    // Collect all PNG decode jobs across all opaque sources and channels.
+    // Channel index: 0 = albedo, 1 = mr, 2 = normal, 3 = ao.
+    let mut decode_jobs: Vec<(usize, usize, &[u8])> = Vec::with_capacity(n * 4);
     for (idx, src) in sources.iter().enumerate() {
         let col = idx % grid;
         let row = idx / grid;
@@ -634,7 +763,14 @@ fn bake_opaque_pbr_atlas(
         let inner_x1 = inner_x0 + inner_px;
         let inner_y1 = inner_y0 + inner_px;
 
-        let res_f = res as f32;
+        tile_geoms.push(AtlasTileGeom {
+            tile_x0,
+            tile_y0,
+            inner_x0,
+            inner_y0,
+            inner_x1,
+            inner_y1,
+        });
         tile_rects.insert(
             (src.part_idx, src.local_slot),
             UvTileRect {
@@ -648,123 +784,232 @@ fn bake_opaque_pbr_atlas(
         let mat = &src.material;
         any_double_sided |= mat.double_sided;
 
-        let decode_opt =
-            |tex_ref: Option<&TextureReference>| -> Result<Option<DecodedRgba>, ModelError> {
-                let Some(tr) = tex_ref else {
-                    return Ok(None);
-                };
-                let Some(bytes) = src.textures.get(&tr.uri) else {
-                    return Ok(None);
-                };
-                decode_png_to_rgba(bytes).map(Some)
-            };
-
-        let albedo_tex = decode_opt(mat.base_color_texture.as_ref())?;
-        let mr_tex = decode_opt(mat.metallic_roughness_texture.as_ref())?;
-        let normal_tex = decode_opt(mat.normal_texture.as_ref())?;
-        let ao_tex = decode_opt(mat.occlusion_texture.as_ref())?;
-
-        if normal_tex.is_some() {
-            any_normal = true;
-        }
-        if ao_tex.is_some() {
-            any_ao = true;
-        }
-
-        let solid_albedo = [
-            linear_to_srgb_u8(f64::from(mat.base_color[0])),
-            linear_to_srgb_u8(f64::from(mat.base_color[1])),
-            linear_to_srgb_u8(f64::from(mat.base_color[2])),
+        let refs = [
+            mat.base_color_texture.as_ref(),
+            mat.metallic_roughness_texture.as_ref(),
+            mat.normal_texture.as_ref(),
+            mat.occlusion_texture.as_ref(),
         ];
-        let solid_mr = [
-            255u8,
-            linear_to_u8(f64::from(mat.roughness)),
-            linear_to_u8(f64::from(mat.metallic)),
-        ];
-        let factor_is_unit = (mat.base_color[0] - 1.0).abs() <= 1e-4
-            && (mat.base_color[1] - 1.0).abs() <= 1e-4
-            && (mat.base_color[2] - 1.0).abs() <= 1e-4;
-        let mr_factor_is_unit =
-            (mat.roughness - 1.0).abs() <= 1e-4 && (mat.metallic - 1.0).abs() <= 1e-4;
-
-        // Fill inner region + clamp-edge padding gutter in one pass over the full tile box.
-        let inner_f = inner_px as f64;
-        for py in tile_y0..(tile_y0 + tile_px) {
-            let clamped_y = py.clamp(inner_y0, inner_y1 - 1);
-            let lv = ((clamped_y - inner_y0) as f64 + 0.5) / inner_f;
-            let row_off = py * res;
-            for px in tile_x0..(tile_x0 + tile_px) {
-                let clamped_x = px.clamp(inner_x0, inner_x1 - 1);
-                let lu = ((clamped_x - inner_x0) as f64 + 0.5) / inner_f;
-                let off = (row_off + px) * 3;
-
-                // Albedo
-                let a_rgb = if let Some(tex) = &albedo_tex {
-                    let s = tex.sample_bilinear(lu, lv);
-                    if factor_is_unit {
-                        [linear_to_u8(s[0]), linear_to_u8(s[1]), linear_to_u8(s[2])]
-                    } else {
-                        [
-                            linear_to_srgb_u8(srgb_to_linear(s[0]) * f64::from(mat.base_color[0])),
-                            linear_to_srgb_u8(srgb_to_linear(s[1]) * f64::from(mat.base_color[1])),
-                            linear_to_srgb_u8(srgb_to_linear(s[2]) * f64::from(mat.base_color[2])),
-                        ]
-                    }
-                } else {
-                    solid_albedo
-                };
-                albedo_buf[off..off + 3].copy_from_slice(&a_rgb);
-
-                // Metallic-Roughness (G=roughness, B=metallic)
-                let mr_rgb = if let Some(tex) = &mr_tex {
-                    let s = tex.sample_bilinear(lu, lv);
-                    if mr_factor_is_unit {
-                        [255, linear_to_u8(s[1]), linear_to_u8(s[2])]
-                    } else {
-                        [
-                            255,
-                            linear_to_u8(s[1] * f64::from(mat.roughness)),
-                            linear_to_u8(s[2] * f64::from(mat.metallic)),
-                        ]
-                    }
-                } else {
-                    solid_mr
-                };
-                mr_buf[off..off + 3].copy_from_slice(&mr_rgb);
-
-                // Normal
-                let n_rgb = if let Some(tex) = &normal_tex {
-                    let s = tex.sample_bilinear(lu, lv);
-                    [linear_to_u8(s[0]), linear_to_u8(s[1]), linear_to_u8(s[2])]
-                } else {
-                    [128, 128, 255]
-                };
-                normal_buf[off..off + 3].copy_from_slice(&n_rgb);
-
-                // AO
-                let ao_rgb = if let Some(tex) = &ao_tex {
-                    let s = tex.sample_bilinear(lu, lv);
-                    let v = linear_to_u8(s[0]);
-                    [v, v, v]
-                } else {
-                    [255, 255, 255]
-                };
-                ao_buf[off..off + 3].copy_from_slice(&ao_rgb);
+        for (ch, tex_ref) in refs.into_iter().enumerate() {
+            if let Some(tr) = tex_ref
+                && let Some(bytes) = src.textures.get(&tr.uri)
+            {
+                decode_jobs.push((idx, ch, bytes.as_slice()));
             }
         }
     }
 
-    // Encode all 4 RGB PNG maps in parallel.
+    // Parallel PNG decoding across all source textures via std::thread::scope.
+    let decoded_results: Vec<Result<DecodedRgba, ModelError>> = if decode_jobs.len() > 1 {
+        std::thread::scope(|scope| {
+            let mut handles = Vec::with_capacity(decode_jobs.len() - 1);
+            for &(_, _, bytes) in &decode_jobs[1..] {
+                handles.push(scope.spawn(move || decode_png_to_rgba(bytes)));
+            }
+            let first = decode_png_to_rgba(decode_jobs[0].2);
+            let mut out = Vec::with_capacity(decode_jobs.len());
+            out.push(first);
+            for h in handles {
+                out.push(h.join().expect("atlas PNG decode worker panicked"));
+            }
+            out
+        })
+    } else if decode_jobs.len() == 1 {
+        vec![decode_png_to_rgba(decode_jobs[0].2)]
+    } else {
+        Vec::new()
+    };
+
+    let mut decoded_per_src: Vec<[Option<DecodedRgba>; 4]> =
+        (0..n).map(|_| [None, None, None, None]).collect();
+    for ((src_idx, ch, _), res_img) in decode_jobs.into_iter().zip(decoded_results) {
+        decoded_per_src[src_idx][ch] = Some(res_img?);
+    }
+
+    let any_normal = decoded_per_src.iter().any(|d| d[2].is_some());
+    let any_ao = decoded_per_src.iter().any(|d| d[3].is_some());
+
+    // Composite and encode all active atlas channels (albedo, mr, optional normal, optional ao)
+    // completely in parallel via std::thread::scope!
+    let tile_geoms_ref = tile_geoms.as_slice();
+    let decoded_ref = decoded_per_src.as_slice();
+
+    let build_albedo_png = || -> Result<Vec<u8>, ModelError> {
+        let mut buf = vec![128u8; res * res * 3];
+        for (idx, src) in sources.iter().enumerate() {
+            let g = tile_geoms_ref[idx];
+            let mat = &src.material;
+            if let Some(tex) = &decoded_ref[idx][0] {
+                let factor_is_unit = (mat.base_color[0] - 1.0).abs() <= 1e-4
+                    && (mat.base_color[1] - 1.0).abs() <= 1e-4
+                    && (mat.base_color[2] - 1.0).abs() <= 1e-4;
+                let xs = tex.precompute_x_samples(inner_px);
+                let bc0 = f64::from(mat.base_color[0]);
+                let bc1 = f64::from(mat.base_color[1]);
+                let bc2 = f64::from(mat.base_color[2]);
+                for py in g.inner_y0..g.inner_y1 {
+                    let lv = ((py - g.inner_y0) as f64 + 0.5) / inner_f;
+                    let (row0, row1, ty) = tex.row_sample_params(lv);
+                    let row_off = py * res;
+                    let mut off = (row_off + g.inner_x0) * 3;
+                    if factor_is_unit {
+                        for &(x0_4, x1_4, tx) in &xs {
+                            let s0 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 0);
+                            let s1 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 1);
+                            let s2 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 2);
+                            buf[off] = linear_to_u8(s0);
+                            buf[off + 1] = linear_to_u8(s1);
+                            buf[off + 2] = linear_to_u8(s2);
+                            off += 3;
+                        }
+                    } else {
+                        for &(x0_4, x1_4, tx) in &xs {
+                            let s0 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 0);
+                            let s1 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 1);
+                            let s2 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 2);
+                            buf[off] = linear_to_srgb_u8(srgb_to_linear(s0) * bc0);
+                            buf[off + 1] = linear_to_srgb_u8(srgb_to_linear(s1) * bc1);
+                            buf[off + 2] = linear_to_srgb_u8(srgb_to_linear(s2) * bc2);
+                            off += 3;
+                        }
+                    }
+                    fill_row_lr_gutters(&mut buf, row_off, g, tile_px);
+                }
+                copy_tile_gutters(&mut buf, res, g, tile_px);
+            } else {
+                let solid = [
+                    linear_to_srgb_u8(f64::from(mat.base_color[0])),
+                    linear_to_srgb_u8(f64::from(mat.base_color[1])),
+                    linear_to_srgb_u8(f64::from(mat.base_color[2])),
+                ];
+                fill_solid_tile(&mut buf, res, g, tile_px, solid);
+            }
+        }
+        encode_rgb_png(resolution, &buf)
+    };
+
+    let build_mr_png = || -> Result<Vec<u8>, ModelError> {
+        let mut buf = vec![0u8; res * res * 3];
+        for px in buf.as_chunks_mut::<3>().0 {
+            px[0] = 255;
+            px[1] = 204;
+            px[2] = 0;
+        }
+        for (idx, src) in sources.iter().enumerate() {
+            let g = tile_geoms_ref[idx];
+            let mat = &src.material;
+            if let Some(tex) = &decoded_ref[idx][1] {
+                let mr_factor_is_unit =
+                    (mat.roughness - 1.0).abs() <= 1e-4 && (mat.metallic - 1.0).abs() <= 1e-4;
+                let xs = tex.precompute_x_samples(inner_px);
+                let rough = f64::from(mat.roughness);
+                let metal = f64::from(mat.metallic);
+                for py in g.inner_y0..g.inner_y1 {
+                    let lv = ((py - g.inner_y0) as f64 + 0.5) / inner_f;
+                    let (row0, row1, ty) = tex.row_sample_params(lv);
+                    let row_off = py * res;
+                    let mut off = (row_off + g.inner_x0) * 3;
+                    if mr_factor_is_unit {
+                        for &(x0_4, x1_4, tx) in &xs {
+                            let s1 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 1);
+                            let s2 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 2);
+                            buf[off] = 255;
+                            buf[off + 1] = linear_to_u8(s1);
+                            buf[off + 2] = linear_to_u8(s2);
+                            off += 3;
+                        }
+                    } else {
+                        for &(x0_4, x1_4, tx) in &xs {
+                            let s1 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 1);
+                            let s2 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 2);
+                            buf[off] = 255;
+                            buf[off + 1] = linear_to_u8(s1 * rough);
+                            buf[off + 2] = linear_to_u8(s2 * metal);
+                            off += 3;
+                        }
+                    }
+                    fill_row_lr_gutters(&mut buf, row_off, g, tile_px);
+                }
+                copy_tile_gutters(&mut buf, res, g, tile_px);
+            } else {
+                let solid = [
+                    255u8,
+                    linear_to_u8(f64::from(mat.roughness)),
+                    linear_to_u8(f64::from(mat.metallic)),
+                ];
+                fill_solid_tile(&mut buf, res, g, tile_px, solid);
+            }
+        }
+        encode_rgb_png(resolution, &buf)
+    };
+
+    let build_normal_png = || -> Result<Vec<u8>, ModelError> {
+        let mut buf = vec![0u8; res * res * 3];
+        for px in buf.as_chunks_mut::<3>().0 {
+            px[0] = 128;
+            px[1] = 128;
+            px[2] = 255;
+        }
+        for (idx, g) in tile_geoms_ref.iter().copied().enumerate() {
+            if let Some(tex) = &decoded_ref[idx][2] {
+                let xs = tex.precompute_x_samples(inner_px);
+                for py in g.inner_y0..g.inner_y1 {
+                    let lv = ((py - g.inner_y0) as f64 + 0.5) / inner_f;
+                    let (row0, row1, ty) = tex.row_sample_params(lv);
+                    let row_off = py * res;
+                    let mut off = (row_off + g.inner_x0) * 3;
+                    for &(x0_4, x1_4, tx) in &xs {
+                        let s0 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 0);
+                        let s1 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 1);
+                        let s2 = tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 2);
+                        buf[off] = linear_to_u8(s0);
+                        buf[off + 1] = linear_to_u8(s1);
+                        buf[off + 2] = linear_to_u8(s2);
+                        off += 3;
+                    }
+                    fill_row_lr_gutters(&mut buf, row_off, g, tile_px);
+                }
+                copy_tile_gutters(&mut buf, res, g, tile_px);
+            }
+        }
+        encode_rgb_png(resolution, &buf)
+    };
+
+    let build_ao_png = || -> Result<Vec<u8>, ModelError> {
+        let mut buf = vec![255u8; res * res * 3];
+        for (idx, g) in tile_geoms_ref.iter().copied().enumerate() {
+            if let Some(tex) = &decoded_ref[idx][3] {
+                let xs = tex.precompute_x_samples(inner_px);
+                for py in g.inner_y0..g.inner_y1 {
+                    let lv = ((py - g.inner_y0) as f64 + 0.5) / inner_f;
+                    let (row0, row1, ty) = tex.row_sample_params(lv);
+                    let row_off = py * res;
+                    let mut off = (row_off + g.inner_x0) * 3;
+                    for &(x0_4, x1_4, tx) in &xs {
+                        let v = linear_to_u8(tex.sample_channel(row0, row1, x0_4, x1_4, tx, ty, 0));
+                        buf[off] = v;
+                        buf[off + 1] = v;
+                        buf[off + 2] = v;
+                        off += 3;
+                    }
+                    fill_row_lr_gutters(&mut buf, row_off, g, tile_px);
+                }
+                copy_tile_gutters(&mut buf, res, g, tile_px);
+            }
+        }
+        encode_rgb_png(resolution, &buf)
+    };
+
     let (albedo_png, mr_png, normal_png, ao_png) = std::thread::scope(|scope| {
-        let h_a = scope.spawn(|| encode_rgb_png(resolution, &albedo_buf));
-        let h_m = scope.spawn(|| encode_rgb_png(resolution, &mr_buf));
-        let h_n = scope.spawn(|| encode_rgb_png(resolution, &normal_buf));
-        let h_o = encode_rgb_png(resolution, &ao_buf);
+        let h_m = scope.spawn(build_mr_png);
+        let h_n = any_normal.then(|| scope.spawn(build_normal_png));
+        let h_o = any_ao.then(|| scope.spawn(build_ao_png));
+        let albedo_res = build_albedo_png();
         (
-            h_a.join().expect("albedo PNG encode panicked"),
-            h_m.join().expect("MR PNG encode panicked"),
-            h_n.join().expect("normal PNG encode panicked"),
-            h_o,
+            albedo_res,
+            h_m.join().expect("MR atlas worker panicked"),
+            h_n.map(|h| h.join().expect("normal atlas worker panicked")),
+            h_o.map(|h| h.join().expect("AO atlas worker panicked")),
         )
     });
 
@@ -776,11 +1021,11 @@ fn bake_opaque_pbr_atlas(
     let mut embedded = EmbeddedTextures::new();
     embedded.insert(albedo_uri.clone(), albedo_png?);
     embedded.insert(mr_uri.clone(), mr_png?);
-    if any_normal {
-        embedded.insert(normal_uri.clone(), normal_png?);
+    if let Some(n_png) = normal_png {
+        embedded.insert(normal_uri.clone(), n_png?);
     }
-    if any_ao {
-        embedded.insert(ao_uri.clone(), ao_png?);
+    if let Some(o_png) = ao_png {
+        embedded.insert(ao_uri.clone(), o_png?);
     }
 
     let atlas_mat = Material {
@@ -907,7 +1152,7 @@ fn push_u16_vec4_accessor(
     acc_idx
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn build_composed_glb_and_pack_asset(
     asset_name: &str,
     mesh: &PolyMesh,
@@ -916,16 +1161,15 @@ fn build_composed_glb_and_pack_asset(
     embedded_textures: &EmbeddedTextures,
     ragdoll_capsules: Vec<PackRagdollCapsule>,
     sockets: Vec<PackSocket>,
+    rest_normals: Vec<[[f32; 3]; 3]>,
+    face_tris: Vec<(FaceId, [usize; 3])>,
+    morph_dense_offsets: Vec<Vec<[f32; 3]>>,
+    morph_corner_normals: Vec<Vec<[[f32; 3]; 3]>>,
 ) -> Result<(Vec<u8>, PackAsset, usize), ModelError> {
-    let (rest_normals, face_tris) = shading::corner_normals_with_face_triangles(mesh)?;
     let total_triangles = face_tris.len();
-    let vertex_ordinals: BTreeMap<VertexId, usize> = mesh
-        .vertices
-        .keys()
-        .enumerate()
-        .map(|(ord, &vid)| (vid, ord))
-        .collect();
-    let v_count = mesh.vertices.len();
+    let v_lookup = crate::fast_hash::VertexLookup::from_vertices(&mesh.vertices);
+    let v_positions: Vec<[f32; 3]> = mesh.vertices.values().copied().collect();
+    let v_count = v_positions.len();
 
     // Pack per-vertex GPU skin weights (1..=4 influences -> [u16; 4], [f32; 4]).
     let mut packed_skin: Vec<([u16; 4], [f32; 4])> = Vec::with_capacity(v_count);
@@ -940,54 +1184,57 @@ fn build_composed_glb_and_pack_asset(
         packed_skin.push((j, w));
     }
 
-    // Compute per-morph dense position offsets and morphed corner normals (without
-    // rejecting open / intersecting alpha-card hair!).
-    let mut morph_dense_offsets: Vec<Vec<[f32; 3]>> = Vec::with_capacity(skin.morph_targets.len());
-    let mut morph_corner_normals: Vec<Vec<[[f32; 3]; 3]>> =
-        Vec::with_capacity(skin.morph_targets.len());
-    for target in &skin.morph_targets {
-        let mut dense = vec![[0.0f32; 3]; v_count];
-        for d in &target.deltas {
-            let vi = d.vertex as usize;
-            if vi >= v_count {
-                return Err(invalid(format!(
-                    "morph target '{}' vertex index {vi} out of bounds ({v_count})",
-                    target.name
-                )));
-            }
-            dense[vi] = d.offset;
-        }
-        let mut morphed_mesh = mesh.clone();
-        for ((_, dst), delta) in morphed_mesh.vertices.iter_mut().zip(&dense) {
-            dst[0] += delta[0];
-            dst[1] += delta[1];
-            dst[2] += delta[2];
-        }
-        let m_normals = shading::corner_normals(&morphed_mesh)?;
-        if m_normals.len() != rest_normals.len() {
-            return Err(invalid(format!(
-                "morph target '{}' normal count mismatch",
-                target.name
-            )));
-        }
-        morph_dense_offsets.push(dense);
-        morph_corner_normals.push(m_normals);
-    }
-
     // Group triangles deterministically by ascending material slot.
-    let mut groups: BTreeMap<u32, Vec<(FaceId, [usize; 3], usize)>> = BTreeMap::new();
+    let mut groups_map: BTreeMap<u32, Vec<(FaceId, [usize; 3], usize)>> = BTreeMap::new();
     for (ti, (fid, corners)) in face_tris.into_iter().enumerate() {
-        groups
+        groups_map
             .entry(mesh.faces[&fid].material)
             .or_default()
             .push((fid, corners, ti));
     }
+    let groups: Vec<(u32, Vec<(FaceId, [usize; 3], usize)>)> = groups_map.into_iter().collect();
+
+    // Compute tangent frames for all primitives in parallel when there are multiple draw calls.
+    let group_tangents: Vec<(Vec<[[f32; 4]; 3]>, bool)> = if groups.len() > 1 {
+        let v_lookup_ref = &v_lookup;
+        let v_pos_ref = v_positions.as_slice();
+        let rest_ref = rest_normals.as_slice();
+        std::thread::scope(|scope| {
+            let mut handles = Vec::with_capacity(groups.len() - 1);
+            for (_, tris) in &groups[1..] {
+                let tris_ref = tris.as_slice();
+                handles.push(scope.spawn(move || {
+                    compute_composed_tangents(mesh, v_lookup_ref, v_pos_ref, rest_ref, tris_ref)
+                }));
+            }
+            let first =
+                compute_composed_tangents(mesh, v_lookup_ref, v_pos_ref, rest_ref, &groups[0].1);
+            let mut out = Vec::with_capacity(groups.len());
+            out.push(first);
+            for h in handles {
+                out.push(h.join().expect("tangent worker panicked"));
+            }
+            out
+        })
+    } else if groups.len() == 1 {
+        vec![compute_composed_tangents(
+            mesh,
+            &v_lookup,
+            &v_positions,
+            &rest_normals,
+            &groups[0].1,
+        )]
+    } else {
+        Vec::new()
+    };
 
     let has_uv1 = !mesh.game_attributes.uv1.is_empty();
     let has_colors = !mesh.game_attributes.colors.is_empty();
 
-    // GLB binary accumulators.
-    let mut data: Vec<u8> = Vec::new();
+    // GLB binary accumulators (pre-sized to avoid repeated multi-MB reallocations).
+    let tex_bytes_est: usize = embedded_textures.values().map(Vec::len).sum();
+    let total_corners_est = total_triangles * 3;
+    let mut data: Vec<u8> = Vec::with_capacity(tex_bytes_est + total_corners_est * 72);
     let mut views: Vec<Value> = Vec::new();
     let mut accessors: Vec<Value> = Vec::new();
     let mut primitives: Vec<Value> = Vec::new();
@@ -998,22 +1245,26 @@ fn build_composed_glb_and_pack_asset(
 
     // MOLDPAK1 accumulators.
     let mut pack_materials: Vec<Material> = Vec::with_capacity(groups.len());
-    let mut pack_positions: Vec<[f32; 3]> = Vec::new();
-    let mut pack_normals: Vec<[f32; 3]> = Vec::new();
-    let mut pack_uvs: Vec<[f32; 2]> = Vec::new();
-    let mut pack_tangents: Vec<[f32; 4]> = Vec::new();
-    let mut pack_colors: Vec<[f32; 4]> = Vec::new();
-    let mut pack_indices: Vec<u32> = Vec::new();
+    let mut pack_positions: Vec<[f32; 3]> = Vec::with_capacity(v_count);
+    let mut pack_normals: Vec<[f32; 3]> = Vec::with_capacity(v_count);
+    let mut pack_uvs: Vec<[f32; 2]> = Vec::with_capacity(v_count);
+    let mut pack_tangents: Vec<[f32; 4]> = Vec::with_capacity(v_count);
+    let mut pack_colors: Vec<[f32; 4]> = if has_colors {
+        Vec::with_capacity(v_count)
+    } else {
+        Vec::new()
+    };
+    let mut pack_indices: Vec<u32> = Vec::with_capacity(total_corners_est);
     let mut pack_submeshes: Vec<PackSubMesh> = Vec::with_capacity(groups.len());
-    let mut pack_joints: Vec<[u16; 4]> = Vec::new();
-    let mut pack_weights: Vec<[f32; 4]> = Vec::new();
+    let mut pack_joints: Vec<[u16; 4]> = Vec::with_capacity(v_count);
+    let mut pack_weights: Vec<[f32; 4]> = Vec::with_capacity(v_count);
     let mut pack_morph_targets: Vec<PackMorphTarget> = skin
         .morph_targets
         .iter()
         .map(|m| PackMorphTarget {
             name: m.name.clone(),
-            position_deltas: Vec::new(),
-            normal_deltas: Vec::new(),
+            position_deltas: Vec::with_capacity(v_count),
+            normal_deltas: Vec::with_capacity(v_count),
         })
         .collect();
     let mut min_b = [f32::INFINITY; 3];
@@ -1029,7 +1280,7 @@ fn build_composed_glb_and_pack_asset(
         [u32; 4],
     );
 
-    for (mat_slot, tris) in groups {
+    for ((mat_slot, tris), (tangents, mikk_ok)) in groups.into_iter().zip(group_tangents) {
         let mat = materials_map
             .get(&mat_slot)
             .cloned()
@@ -1124,8 +1375,6 @@ fn build_composed_glb_and_pack_asset(
         }
         glb_materials.push(mat_json);
 
-        // Compute tangent frames for this primitive.
-        let (tangents, mikk_ok) = compute_composed_tangents(mesh, &rest_normals, &tris);
         let corner_count = tris.len() * 3;
 
         let mut prim_pos: Vec<[f32; 3]> = Vec::with_capacity(corner_count);
@@ -1148,7 +1397,8 @@ fn build_composed_glb_and_pack_asset(
 
         let sub_index_offset = u32::try_from(pack_indices.len())
             .map_err(|_| invalid("composed PackMesh index count exceeds u32"))?;
-        let mut pack_vmap: BTreeMap<ComposedPackKey, u32> = BTreeMap::new();
+        let mut pack_vmap =
+            crate::fast_hash::map_with_capacity::<ComposedPackKey, u32>(corner_count / 2 + 1);
 
         for (local_ti, &(fid, corners, global_ti)) in tris.iter().enumerate() {
             let face = &mesh.faces[&fid];
@@ -1164,8 +1414,8 @@ fn build_composed_glb_and_pack_asset(
             };
             for (k, &corner) in corners.iter().enumerate() {
                 let vid = face.vertices[corner];
-                let v_ord = vertex_ordinals[&vid];
-                let pos = mesh.vertices[&vid];
+                let v_ord = v_lookup.get(vid).unwrap() as usize;
+                let pos = v_positions[v_ord];
                 let norm = rest_normals[global_ti][k];
                 let uv0 = face.corner_uvs[corner];
                 let tan = tangents[local_ti][k];
@@ -1739,26 +1989,58 @@ pub fn compose_skinned_character(
         std::iter::once(body).chain(attachments.iter()).collect();
     let allow_self_intersections = all_parts.iter().any(|p| p.allow_self_intersections);
 
-    // Validate each part's geometry and resolve its bone-binding strategy.
+    // Validate each part's geometry in parallel (reporting first error in deterministic part order)
+    // and resolve its bone-binding strategy.
     enum PartBinding {
         BaseBody,
         RemappedSkin(Vec<u32>),
         RigidBone(u32),
     }
 
-    let mut part_bindings: Vec<PartBinding> = Vec::with_capacity(all_parts.len());
-    for (part_idx, part) in all_parts.iter().enumerate() {
+    for part in &all_parts {
         if part.mesh.vertices.is_empty() || part.mesh.faces.is_empty() {
             return Err(invalid(format!(
                 "character part '{}' mesh must be non-empty",
                 part.name
             )));
         }
-        if part.allow_self_intersections {
-            validate_topology(&part.mesh)?;
+    }
+
+    let validation_results: Vec<Result<(), ModelError>> = if all_parts.len() > 1 {
+        std::thread::scope(|scope| {
+            let mut handles = Vec::with_capacity(all_parts.len() - 1);
+            for &part in &all_parts[1..] {
+                handles.push(scope.spawn(move || {
+                    if part.allow_self_intersections {
+                        validate_topology(&part.mesh)
+                    } else {
+                        validate(&part.mesh)
+                    }
+                }));
+            }
+            let first = if all_parts[0].allow_self_intersections {
+                validate_topology(&all_parts[0].mesh)
+            } else {
+                validate(&all_parts[0].mesh)
+            };
+            let mut out = Vec::with_capacity(all_parts.len());
+            out.push(first);
+            for h in handles {
+                out.push(h.join().expect("part validation worker panicked"));
+            }
+            out
+        })
+    } else {
+        vec![if all_parts[0].allow_self_intersections {
+            validate_topology(&all_parts[0].mesh)
         } else {
-            validate(&part.mesh)?;
-        }
+            validate(&all_parts[0].mesh)
+        }]
+    };
+
+    let mut part_bindings: Vec<PartBinding> = Vec::with_capacity(all_parts.len());
+    for (part_idx, (part, val_res)) in all_parts.iter().zip(validation_results).enumerate() {
+        val_res?;
 
         if part_idx == 0 {
             part_bindings.push(PartBinding::BaseBody);
@@ -1898,9 +2180,42 @@ pub fn compose_skinned_character(
             slot_remap.insert((part_idx, local_slot), assigned);
         };
 
-    let opaque_slots = if should_atlas_opaque {
-        let (atlas_mat, atlas_textures, tile_rects) =
-            bake_opaque_pbr_atlas(&prefix, options.atlas_resolution, &opaque_sources)?;
+    // Overlap opaque PBR atlas baking with independent ragdoll capsule fitting.
+    let (atlas_res, ragdoll_res) = std::thread::scope(|scope| {
+        let h_ragdoll = options.include_ragdoll.then(|| {
+            scope.spawn(|| {
+                let ragdoll = character_skin::fit_ragdoll_capsules(
+                    &body.mesh,
+                    base_skin,
+                    &character_skin::RagdollOptions::default(),
+                )?;
+                Ok::<Vec<PackRagdollCapsule>, ModelError>(
+                    ragdoll
+                        .capsules
+                        .iter()
+                        .map(PackRagdollCapsule::from_bone_capsule)
+                        .collect(),
+                )
+            })
+        });
+        let atlas = if should_atlas_opaque {
+            Some(bake_opaque_pbr_atlas(
+                &prefix,
+                options.atlas_resolution,
+                &opaque_sources,
+            ))
+        } else {
+            None
+        };
+        let ragdoll = match h_ragdoll {
+            Some(h) => h.join().expect("ragdoll worker panicked"),
+            None => Ok(Vec::new()),
+        };
+        (atlas, ragdoll)
+    });
+
+    let opaque_slots = if let Some(atlas) = atlas_res {
+        let (atlas_mat, atlas_textures, tile_rects) = atlas?;
         let slot_id = next_slot;
         next_slot += 1;
         unified_materials.insert(slot_id, atlas_mat);
@@ -1957,17 +2272,20 @@ pub fn compose_skinned_character(
 
     // Merge geometry, UVs, attributes, edge metadata, and unified skin weights.
     let mut combined_mesh = PolyMesh::default();
-    let mut combined_weights: Vec<Vec<Influence>> = Vec::new();
-    let mut combined_edge_meta: BTreeMap<[VertexId; 2], (f32, bool)> = BTreeMap::new();
+    let total_v_est: usize = all_parts.iter().map(|p| p.mesh.vertices.len()).sum();
+    let mut combined_weights: Vec<Vec<Influence>> = Vec::with_capacity(total_v_est);
+    let mut combined_edge_meta =
+        crate::fast_hash::map_with_capacity::<[VertexId; 2], (f32, bool)>(total_v_est);
     let mut body_vertex_remap: Vec<u32> = Vec::with_capacity(body.mesh.vertices.len());
     let bone_count = base_skin.bones.len();
 
     for (part_idx, (part, binding_mode)) in all_parts.iter().zip(&part_bindings).enumerate() {
-        let mut vid_map: BTreeMap<VertexId, VertexId> = BTreeMap::new();
-        for (local_ord, (&old_vid, &pos)) in part.mesh.vertices.iter().enumerate() {
+        let part_v_lookup = crate::fast_hash::VertexLookup::from_vertices(&part.mesh.vertices);
+        let mut new_vids_by_ord: Vec<VertexId> = Vec::with_capacity(part.mesh.vertices.len());
+        for (local_ord, &pos) in part.mesh.vertices.values().enumerate() {
             let new_ord = combined_weights.len();
             let new_vid = add_vertex(&mut combined_mesh, pos)?;
-            vid_map.insert(old_vid, new_vid);
+            new_vids_by_ord.push(new_vid);
             if part_idx == 0 {
                 body_vertex_remap.push(new_ord as u32);
             }
@@ -1998,7 +2316,11 @@ pub fn compose_skinned_character(
         }
 
         for (&old_fid, face) in &part.mesh.faces {
-            let new_verts: Vec<VertexId> = face.vertices.iter().map(|v| vid_map[v]).collect();
+            let new_verts: Vec<VertexId> = face
+                .vertices
+                .iter()
+                .map(|&v| new_vids_by_ord[part_v_lookup.get(v).unwrap() as usize])
+                .collect();
             let new_uvs: Vec<[f32; 2]> =
                 if let Some(&rect) = uv_remap.get(&(part_idx, face.material)) {
                     face.corner_uvs.iter().map(|&uv| rect.remap(uv)).collect()
@@ -2028,12 +2350,16 @@ pub fn compose_skinned_character(
         }
 
         for edge in part.mesh.edges.values() {
-            if let (Some(&a), Some(&b)) = (
-                vid_map.get(&edge.vertices[0]),
-                vid_map.get(&edge.vertices[1]),
-            ) && (edge.crease > 0.0 || edge.seam)
+            if (edge.crease > 0.0 || edge.seam)
+                && let (Some(oa), Some(ob)) = (
+                    part_v_lookup.get(edge.vertices[0]),
+                    part_v_lookup.get(edge.vertices[1]),
+                )
             {
-                combined_edge_meta.insert(key([a, b]), (edge.crease, edge.seam));
+                combined_edge_meta.insert(
+                    key([new_vids_by_ord[oa as usize], new_vids_by_ord[ob as usize]]),
+                    (edge.crease, edge.seam),
+                );
             }
         }
     }
@@ -2050,8 +2376,7 @@ pub fn compose_skinned_character(
 
     // Validate merged topology (and full geometric non-intersection when disallowed).
     let triangulation = if allow_self_intersections {
-        validate_topology(&combined_mesh)?;
-        triangulate(&combined_mesh)?
+        crate::validation::validated_topology_triangulation(&combined_mesh)?
     } else {
         validate(&combined_mesh)?;
         triangulate(&combined_mesh)?
@@ -2074,7 +2399,80 @@ pub fn compose_skinned_character(
         })
         .collect();
 
-    let combined_binding = compute_binding_from_triangulation(&combined_mesh, 1, &triangulation)?;
+    let export_opts = export::Options {
+        materials: unified_materials.clone(),
+        pivot: [0.0, 0.0, 0.0],
+    };
+
+    // Compute binding fingerprint, export validation, rest corner normals, and per-morph
+    // dense offsets + corner normals in parallel via std::thread::scope!
+    let v_count = combined_mesh.vertices.len();
+    let (binding_res, export_val_res, rest_res, morph_results) = std::thread::scope(|scope| {
+        let h_bind =
+            scope.spawn(|| compute_binding_from_triangulation(&combined_mesh, 1, &triangulation));
+        let h_val = scope.spawn(|| {
+            export::validate_options(&combined_mesh, &export_opts)?;
+            export::validate_embedded_textures(&combined_mesh, &export_opts, &unified_textures)
+        });
+        type MorphNormalData = (Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>);
+        let morph_handles: Vec<_> = combined_morph_targets
+            .iter()
+            .map(|target| {
+                let mesh_ref = &combined_mesh;
+                scope.spawn(move || -> Result<MorphNormalData, ModelError> {
+                    let mut dense = vec![[0.0f32; 3]; v_count];
+                    for d in &target.deltas {
+                        let vi = d.vertex as usize;
+                        if vi >= v_count {
+                            return Err(invalid(format!(
+                                "morph target '{}' vertex index {vi} out of bounds ({v_count})",
+                                target.name
+                            )));
+                        }
+                        dense[vi] = d.offset;
+                    }
+                    let mut morphed_mesh = mesh_ref.clone();
+                    for ((_, dst), delta) in morphed_mesh.vertices.iter_mut().zip(&dense) {
+                        dst[0] += delta[0];
+                        dst[1] += delta[1];
+                        dst[2] += delta[2];
+                    }
+                    let m_normals = shading::corner_normals(&morphed_mesh)?;
+                    Ok((dense, m_normals))
+                })
+            })
+            .collect();
+        let rest_res = shading::corner_normals_with_face_triangles(&combined_mesh);
+        let binding_res = h_bind.join().expect("binding fingerprint worker panicked");
+        let export_val_res = h_val.join().expect("export validation worker panicked");
+        let morph_results: Vec<_> = morph_handles
+            .into_iter()
+            .map(|h| h.join().expect("morph normal worker panicked"))
+            .collect();
+        (binding_res, export_val_res, rest_res, morph_results)
+    });
+
+    let combined_binding = binding_res?;
+    export_val_res?;
+    let ragdoll_capsules = ragdoll_res?;
+    let (rest_normals, face_tris) = rest_res?;
+
+    let mut morph_dense_offsets: Vec<Vec<[f32; 3]>> =
+        Vec::with_capacity(combined_morph_targets.len());
+    let mut morph_corner_normals: Vec<Vec<[[f32; 3]; 3]>> =
+        Vec::with_capacity(combined_morph_targets.len());
+    for (target, m_res) in combined_morph_targets.iter().zip(morph_results) {
+        let (dense, m_normals) = m_res?;
+        if m_normals.len() != rest_normals.len() {
+            return Err(invalid(format!(
+                "morph target '{}' normal count mismatch",
+                target.name
+            )));
+        }
+        morph_dense_offsets.push(dense);
+        morph_corner_normals.push(m_normals);
+    }
+
     let combined_skin = Definition {
         version: 1,
         binding: combined_binding,
@@ -2082,30 +2480,6 @@ pub fn compose_skinned_character(
         weights: combined_weights,
         morph_targets: combined_morph_targets,
         clips: base_skin.clips.clone(),
-    };
-
-    // Validate option/texture integrity against export rules.
-    let export_opts = export::Options {
-        materials: unified_materials.clone(),
-        pivot: [0.0, 0.0, 0.0],
-    };
-    export::validate_options(&combined_mesh, &export_opts)?;
-    export::validate_embedded_textures(&combined_mesh, &export_opts, &unified_textures)?;
-
-    // Fit ragdoll capsules from the base body mesh + skeleton when requested.
-    let ragdoll_capsules = if options.include_ragdoll {
-        let ragdoll = character_skin::fit_ragdoll_capsules(
-            &body.mesh,
-            base_skin,
-            &character_skin::RagdollOptions::default(),
-        )?;
-        ragdoll
-            .capsules
-            .iter()
-            .map(PackRagdollCapsule::from_bone_capsule)
-            .collect()
-    } else {
-        Vec::new()
     };
 
     let (glb_bytes, pack_asset, total_triangles) = build_composed_glb_and_pack_asset(
@@ -2116,6 +2490,10 @@ pub fn compose_skinned_character(
         &unified_textures,
         ragdoll_capsules,
         options.sockets.clone(),
+        rest_normals,
+        face_tris,
+        morph_dense_offsets,
+        morph_corner_normals,
     )?;
 
     let draw_calls = unified_materials.len();
