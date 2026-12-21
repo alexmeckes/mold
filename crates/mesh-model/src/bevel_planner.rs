@@ -136,6 +136,167 @@ fn face_edge_neighbor(face: &PolyFace, v: VertexId, other: VertexId) -> Option<V
     None
 }
 
+/// Compute a deterministic geometric upper bound on bevel width for `edges` on `mesh`.
+///
+/// Inspects every edge incident to the beveled endpoints as well as adjacent face heights,
+/// triangle altitudes, and hole-ring clearances so beveled rails cannot overshoot opposite
+/// edges or holes (applying a conservative `0.45` / `0.42` safety margin).
+pub fn compute_safe_bevel_width(mesh: &PolyMesh, edges: &[EdgeId], requested_width: f32) -> f32 {
+    if !requested_width.is_finite() || requested_width <= 0.0 || edges.is_empty() {
+        return 0.0;
+    }
+
+    let mut affected_verts: BTreeSet<VertexId> = BTreeSet::new();
+    let mut selected_pairs: BTreeSet<[VertexId; 2]> = BTreeSet::new();
+    for eid in edges {
+        if let Some(edge) = mesh.edges.get(eid) {
+            affected_verts.insert(edge.vertices[0]);
+            affected_verts.insert(edge.vertices[1]);
+            selected_pairs.insert(edge_key(edge.vertices));
+        }
+    }
+    if selected_pairs.is_empty() {
+        return 0.0;
+    }
+
+    let mut max_w = f64::from(requested_width);
+
+    // 1. Incident edge length bound: prevent opposing bevel fronts from crossing along any
+    //    shared rail edge or beveled chain segment.
+    for edge in mesh.edges.values() {
+        let ek = edge_key(edge.vertices);
+        let touches_a = affected_verts.contains(&edge.vertices[0]);
+        let touches_b = affected_verts.contains(&edge.vertices[1]);
+        if !touches_a && !touches_b {
+            continue;
+        }
+        let (Some(&pa), Some(&pb)) = (
+            mesh.vertices.get(&edge.vertices[0]),
+            mesh.vertices.get(&edge.vertices[1]),
+        ) else {
+            continue;
+        };
+        let d = [
+            f64::from(pb[0]) - f64::from(pa[0]),
+            f64::from(pb[1]) - f64::from(pa[1]),
+            f64::from(pb[2]) - f64::from(pa[2]),
+        ];
+        let len = dot(d, d).sqrt();
+        if len.is_finite() && len > 1e-12 {
+            let is_only_edge = selected_pairs.len() == 1 && selected_pairs.contains(&ek);
+            if !is_only_edge {
+                max_w = max_w.min(0.45 * len);
+            }
+        }
+    }
+
+    // 2. Adjacent face inradius / opposite-edge & hole-ring clearance bound.
+    for (&fid, face) in &mesh.faces {
+        if !face.vertices.iter().any(|v| affected_verts.contains(v)) {
+            continue;
+        }
+        let Some(normal) = face_normal_f64(mesh, fid) else {
+            continue;
+        };
+        let Ok(pairs) = face.boundary_corner_pairs() else {
+            continue;
+        };
+        // Precompute inward unit normal and endpoints for every boundary edge of this face so we
+        // can measure both face altitude (`max_proj`) and true opposing-wall / hole clearances
+        // without falsely clamping on nearly-collinear vertices along a curved rim.
+        let mut edge_geoms = Vec::with_capacity(pairs.len());
+        for &(i, j) in &pairs {
+            let va = face.vertices[i];
+            let vb = face.vertices[j];
+            let (Some(&pa_f), Some(&pb_f)) = (mesh.vertices.get(&va), mesh.vertices.get(&vb))
+            else {
+                continue;
+            };
+            let pa = pa_f.map(f64::from);
+            let pb = pb_f.map(f64::from);
+            let edge_vec = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
+            let len = dot(edge_vec, edge_vec).sqrt();
+            let Some(edge_dir) = normalize_f64(edge_vec) else {
+                continue;
+            };
+            let Some(inward) = normalize_f64(cross(normal, edge_dir)) else {
+                continue;
+            };
+            edge_geoms.push((va, vb, pa, pb, len, edge_dir, inward));
+        }
+
+        for &(va, vb, pa, _pb, edge_len, edge_dir, inward) in &edge_geoms {
+            if !selected_pairs.contains(&edge_key([va, vb])) {
+                continue;
+            }
+            // Altitude of the face perpendicular to `(va, vb)` in the inward direction.
+            let mut max_proj = 0.0f64;
+            for &vc in &face.vertices {
+                if vc == va || vc == vb {
+                    continue;
+                }
+                let Some(&pc_f) = mesh.vertices.get(&vc) else {
+                    continue;
+                };
+                let rel = [
+                    f64::from(pc_f[0]) - pa[0],
+                    f64::from(pc_f[1]) - pa[1],
+                    f64::from(pc_f[2]) - pa[2],
+                ];
+                let proj = dot(rel, inward);
+                if proj.is_finite() && proj > max_proj {
+                    max_proj = proj;
+                }
+            }
+            let mut face_span = if max_proj > 1e-9 {
+                max_proj
+            } else {
+                f64::INFINITY
+            };
+
+            // Clearance to genuine opposing walls or hole edges facing back toward `(va, vb)`
+            // (`dot(other_inward, inward) < -0.25`) whose projection overlaps the edge slab.
+            for &(oa, ob, opa, opb, _olen, _odir, oinward) in &edge_geoms {
+                if oa == va || oa == vb || ob == va || ob == vb {
+                    continue;
+                }
+                if dot(oinward, inward) >= -0.25 {
+                    continue;
+                }
+                for pt in [
+                    opa,
+                    opb,
+                    [
+                        0.5 * (opa[0] + opb[0]),
+                        0.5 * (opa[1] + opb[1]),
+                        0.5 * (opa[2] + opb[2]),
+                    ],
+                ] {
+                    let rel = [pt[0] - pa[0], pt[1] - pa[1], pt[2] - pa[2]];
+                    let along = dot(rel, edge_dir);
+                    if along < -0.25 * edge_len || along > 1.25 * edge_len {
+                        continue;
+                    }
+                    let proj = dot(rel, inward);
+                    if proj.is_finite() && proj > 1e-6 {
+                        face_span = face_span.min(proj);
+                    }
+                }
+            }
+
+            if face_span.is_finite() && face_span > 1e-9 {
+                max_w = max_w.min(0.42 * face_span);
+            }
+        }
+    }
+
+    if !max_w.is_finite() || max_w <= 0.0 {
+        0.0
+    } else {
+        (max_w as f32).min(requested_width)
+    }
+}
+
 /// Attempts to plan a single bevel kernel operation (`ConnectedBevel`, `BevelEdges`,
 /// `ChamferNetwork`, `RoundedBevel`, or `LocalBevel`) for a connected edge component after
 /// running an O(|F| + |E|) topological precondition filter.

@@ -210,6 +210,7 @@ pub mod feature_pattern;
 mod fillet;
 pub mod fitted_panel;
 pub mod game;
+pub mod general_bevel;
 pub mod integrated_panel;
 mod lattice;
 mod local_bevel;
