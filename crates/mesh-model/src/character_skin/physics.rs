@@ -4,7 +4,7 @@ use super::{
     Bone, Clip, Definition, MAX_BONES, MAX_KEYS, Pose, PoseKey, skin_frames, sub, valid_name,
     validate_frame, world64,
 };
-use crate::{ModelError, PolyMesh, assembly::Frame, dot, invalid};
+use crate::{ModelError, PolyMesh, assembly::Frame, cross, dot, invalid};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
@@ -971,6 +971,356 @@ pub fn solve_two_bone_ik(
     Ok(mold_runtime::solve_two_bone_ik(
         root, mid, end, target, pole_dir,
     )?)
+}
+
+fn validate_joint_limit(lim: &JointLimit) -> Result<(), ModelError> {
+    if !lim.swing_x_rad.is_finite()
+        || lim.swing_x_rad < 0.0
+        || !lim.swing_y_rad.is_finite()
+        || lim.swing_y_rad < 0.0
+        || !lim.twist_min_rad.is_finite()
+        || !lim.twist_max_rad.is_finite()
+        || lim.twist_min_rad > lim.twist_max_rad
+        || !lim.damping.is_finite()
+        || lim.damping < 0.0
+    {
+        return Err(invalid(
+            "JointLimit requires finite nonnegative swing/damping and twist_min_rad <= twist_max_rad",
+        ));
+    }
+    Ok(())
+}
+
+fn orthogonal_unit_vec_f64(v: [f64; 3]) -> [f64; 3] {
+    let ref_axis = if v[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let c = cross(v, ref_axis);
+    let len = norm_f64(c);
+    if len > 1e-15 {
+        scale_f64(c, 1.0 / len)
+    } else {
+        [0.0, 0.0, 1.0]
+    }
+}
+
+fn quat_mul_f64(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    quat_normalize_f64([
+        a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+        a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+        a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+    ])
+}
+
+fn quat_conj_f64(q: [f64; 4]) -> [f64; 4] {
+    [-q[0], -q[1], -q[2], q[3]]
+}
+
+fn quat_from_axis_angle_f64(axis: [f64; 3], angle: f64) -> [f64; 4] {
+    let half = 0.5 * angle;
+    let (s, c) = half.sin_cos();
+    quat_normalize_f64([axis[0] * s, axis[1] * s, axis[2] * s, c])
+}
+
+fn quat_rotate_vec_f64(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
+    let m = mat3_from_quat_f64(q);
+    std::array::from_fn(|i| m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2])
+}
+
+fn quat_from_two_unit_vectors_f64(from: [f64; 3], to: [f64; 3]) -> [f64; 4] {
+    let c = dot(from, to).clamp(-1.0, 1.0);
+    if c > 1.0 - 1e-12 {
+        return [0.0, 0.0, 0.0, 1.0];
+    }
+    if c < -1.0 + 1e-12 {
+        let axis = orthogonal_unit_vec_f64(from);
+        return [axis[0], axis[1], axis[2], 0.0];
+    }
+    let v = cross(from, to);
+    quat_normalize_f64([v[0], v[1], v[2], 1.0 + c])
+}
+
+/// Clamps rotation `q` against elliptical swing cone `(swing_x_rad, swing_y_rad)` in local
+/// orthonormal frame `(hinge_x, bend_y, bone_axis)` and twist interval `[twist_min, twist_max]`
+/// around `bone_axis`. Returns `(clamped_quat, was_clamped)`.
+fn clamp_quat_to_joint_limit(
+    q: [f64; 4],
+    bone_axis: [f64; 3],
+    hinge_x: [f64; 3],
+    bend_y: [f64; 3],
+    limit: &JointLimit,
+) -> ([f64; 4], bool) {
+    let mut qn = quat_normalize_f64(q);
+    if qn[3] < 0.0 {
+        qn = [-qn[0], -qn[1], -qn[2], -qn[3]];
+    }
+
+    // Swing-twist decomposition: q = q_swing * q_twist where q_twist rotates about `bone_axis`.
+    let qv = [qn[0], qn[1], qn[2]];
+    let proj = dot(qv, bone_axis);
+    let twist_raw = [
+        bone_axis[0] * proj,
+        bone_axis[1] * proj,
+        bone_axis[2] * proj,
+        qn[3],
+    ];
+    let twist_len = (twist_raw[0] * twist_raw[0]
+        + twist_raw[1] * twist_raw[1]
+        + twist_raw[2] * twist_raw[2]
+        + twist_raw[3] * twist_raw[3])
+        .sqrt();
+    let q_twist = if twist_len > 1e-12 {
+        [
+            twist_raw[0] / twist_len,
+            twist_raw[1] / twist_len,
+            twist_raw[2] / twist_len,
+            twist_raw[3] / twist_len,
+        ]
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    };
+    let mut q_swing = quat_mul_f64(qn, quat_conj_f64(q_twist));
+    if q_swing[3] < 0.0 {
+        q_swing = [-q_swing[0], -q_swing[1], -q_swing[2], -q_swing[3]];
+    }
+
+    // Clamp twist angle around bone_axis.
+    let twist_sin = dot([q_twist[0], q_twist[1], q_twist[2]], bone_axis);
+    let twist_angle = 2.0 * twist_sin.atan2(q_twist[3]);
+    let t_min = f64::from(limit.twist_min_rad);
+    let t_max = f64::from(limit.twist_max_rad);
+    let clamped_twist = twist_angle.clamp(t_min, t_max);
+    let twist_clamped = (clamped_twist - twist_angle).abs() > 1e-9;
+
+    // Extract swing rotation vector in (hinge_x, bend_y) plane.
+    let sv = [q_swing[0], q_swing[1], q_swing[2]];
+    let sv_len = norm_f64(sv);
+    let (mut sx, mut sy) = if sv_len > 1e-12 {
+        let angle = 2.0 * sv_len.atan2(q_swing[3]);
+        let axis = scale_f64(sv, 1.0 / sv_len);
+        (angle * dot(axis, hinge_x), angle * dot(axis, bend_y))
+    } else {
+        (0.0, 0.0)
+    };
+
+    let lim_x = f64::from(limit.swing_x_rad);
+    let lim_y = f64::from(limit.swing_y_rad);
+    let mut swing_clamped = false;
+
+    if lim_x <= 1e-12 && lim_y <= 1e-12 {
+        if sx.abs() > 1e-9 || sy.abs() > 1e-9 {
+            sx = 0.0;
+            sy = 0.0;
+            swing_clamped = true;
+        }
+    } else if lim_x <= 1e-12 {
+        if sx.abs() > 1e-9 {
+            sx = 0.0;
+            swing_clamped = true;
+        }
+        let cy = sy.clamp(-lim_y, lim_y);
+        if (cy - sy).abs() > 1e-9 {
+            sy = cy;
+            swing_clamped = true;
+        }
+    } else if lim_y <= 1e-12 {
+        if sy.abs() > 1e-9 {
+            sy = 0.0;
+            swing_clamped = true;
+        }
+        let cx = sx.clamp(-lim_x, lim_x);
+        if (cx - sx).abs() > 1e-9 {
+            sx = cx;
+            swing_clamped = true;
+        }
+    } else {
+        let ellipse = (sx / lim_x).hypot(sy / lim_y);
+        if ellipse > 1.0 + 1e-9 {
+            sx /= ellipse;
+            sy /= ellipse;
+            swing_clamped = true;
+        }
+    }
+
+    if !swing_clamped && !twist_clamped {
+        return (qn, false);
+    }
+
+    let swing_vec = add_f64(scale_f64(hinge_x, sx), scale_f64(bend_y, sy));
+    let swing_angle = norm_f64(swing_vec);
+    let q_swing_clamped = if swing_angle > 1e-12 {
+        quat_from_axis_angle_f64(scale_f64(swing_vec, 1.0 / swing_angle), swing_angle)
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    };
+    let q_twist_clamped = quat_from_axis_angle_f64(bone_axis, clamped_twist);
+    (quat_mul_f64(q_swing_clamped, q_twist_clamped), true)
+}
+
+/// Solves an exact analytic two-bone IK chain `(root -> mid -> end)` toward `target` with bend
+/// direction guided by `pole_dir`, optionally clamping upper-joint (`joint_limits[0]`) and
+/// mid-joint (`joint_limits[1]`) rotations within their [`JointLimit`] swing/twist bounds.
+///
+/// Passing `None` or an empty slice produces results identical to [`solve_two_bone_ik`].
+pub fn solve_two_bone_ik_constrained(
+    root: [f32; 3],
+    mid: [f32; 3],
+    end: [f32; 3],
+    target: [f32; 3],
+    pole_dir: [f32; 3],
+    joint_limits: Option<&[JointLimit]>,
+) -> Result<TwoBoneIkResult, ModelError> {
+    let limits = match joint_limits {
+        None => return solve_two_bone_ik(root, mid, end, target, pole_dir),
+        Some(slice) => {
+            if slice.len() > 2 {
+                return Err(invalid(
+                    "solve_two_bone_ik_constrained accepts at most 2 joint limits (upper, mid)",
+                ));
+            }
+            for lim in slice {
+                validate_joint_limit(lim)?;
+            }
+            slice
+        }
+    };
+
+    let base = solve_two_bone_ik(root, mid, end, target, pole_dir)?;
+    if limits.is_empty() {
+        return Ok(base);
+    }
+
+    let r = root.map(f64::from);
+    let m = mid.map(f64::from);
+    let e = end.map(f64::from);
+    let t = target.map(f64::from);
+    let pole = pole_dir.map(f64::from);
+
+    let u_rest = sub(m, r);
+    let l_rest = sub(e, m);
+    let l1 = norm_f64(u_rest);
+    let l2 = norm_f64(l_rest);
+    let u_rest_dir = scale_f64(u_rest, 1.0 / l1);
+    let l_rest_dir = scale_f64(l_rest, 1.0 / l2);
+
+    // Deterministic bend plane basis (hinge_x = cross(bone_axis, bend_y), bend_y in pole plane).
+    let bend_y = {
+        let proj = sub(pole, scale_f64(u_rest_dir, dot(pole, u_rest_dir)));
+        let plen = norm_f64(proj);
+        if plen > 1e-9 {
+            scale_f64(proj, 1.0 / plen)
+        } else {
+            let l_proj = sub(
+                l_rest_dir,
+                scale_f64(u_rest_dir, dot(l_rest_dir, u_rest_dir)),
+            );
+            let llen = norm_f64(l_proj);
+            if llen > 1e-9 {
+                scale_f64(l_proj, 1.0 / llen)
+            } else {
+                orthogonal_unit_vec_f64(u_rest_dir)
+            }
+        }
+    };
+    let hinge_x = {
+        let c = cross(u_rest_dir, bend_y);
+        let len = norm_f64(c);
+        if len > 1e-12 {
+            scale_f64(c, 1.0 / len)
+        } else {
+            orthogonal_unit_vec_f64(u_rest_dir)
+        }
+    };
+
+    // 1. Clamp upper joint rotation against joint_limits[0].
+    let upper_raw = base.upper_rotation.map(f64::from);
+    let (upper_q, upper_clamped) =
+        clamp_quat_to_joint_limit(upper_raw, u_rest_dir, hinge_x, bend_y, &limits[0]);
+    let u_solved_dir = quat_rotate_vec_f64(upper_q, u_rest_dir);
+    let solved_mid_f64 = add_f64(r, scale_f64(u_solved_dir, l1));
+
+    // 2. Determine desired lower bone direction from solved_mid.
+    let l_rest_after_upper = quat_rotate_vec_f64(upper_q, l_rest_dir);
+    let l_desired_dir = if upper_clamped {
+        let to_t = sub(t, solved_mid_f64);
+        let len = norm_f64(to_t);
+        if len > 1e-9 {
+            scale_f64(to_t, 1.0 / len)
+        } else {
+            l_rest_after_upper
+        }
+    } else {
+        let l_base = sub(
+            base.solved_end.map(f64::from),
+            base.solved_mid.map(f64::from),
+        );
+        let len = norm_f64(l_base);
+        if len > 1e-12 {
+            scale_f64(l_base, 1.0 / len)
+        } else {
+            l_rest_after_upper
+        }
+    };
+
+    // 3. Optionally clamp mid joint relative rotation against joint_limits[1].
+    let mid_rel_raw = quat_from_two_unit_vectors_f64(l_rest_after_upper, l_desired_dir);
+    let (mid_rel_q, mid_clamped) = if let Some(mid_limit) = limits.get(1) {
+        let carried_bend = quat_rotate_vec_f64(upper_q, bend_y);
+        let mid_bend_proj = sub(
+            carried_bend,
+            scale_f64(l_rest_after_upper, dot(carried_bend, l_rest_after_upper)),
+        );
+        let mid_bend_y = {
+            let len = norm_f64(mid_bend_proj);
+            if len > 1e-9 {
+                scale_f64(mid_bend_proj, 1.0 / len)
+            } else {
+                orthogonal_unit_vec_f64(l_rest_after_upper)
+            }
+        };
+        let mid_hinge_x = {
+            let c = cross(l_rest_after_upper, mid_bend_y);
+            let len = norm_f64(c);
+            if len > 1e-12 {
+                scale_f64(c, 1.0 / len)
+            } else {
+                orthogonal_unit_vec_f64(l_rest_after_upper)
+            }
+        };
+        clamp_quat_to_joint_limit(
+            mid_rel_raw,
+            l_rest_after_upper,
+            mid_hinge_x,
+            mid_bend_y,
+            mid_limit,
+        )
+    } else {
+        (mid_rel_raw, false)
+    };
+
+    if !upper_clamped && !mid_clamped {
+        return Ok(base);
+    }
+
+    let l_solved_dir = quat_rotate_vec_f64(mid_rel_q, l_rest_after_upper);
+    let solved_end_f64 = add_f64(solved_mid_f64, scale_f64(l_solved_dir, l2));
+    let lower_q = quat_mul_f64(mid_rel_q, upper_q);
+
+    let solved_mid = solved_mid_f64.map(|v| v as f32);
+    let solved_end = solved_end_f64.map(|v| v as f32);
+    let reach_error = norm_f64(sub(solved_end.map(f64::from), t)) as f32;
+
+    Ok(TwoBoneIkResult {
+        upper_rotation: upper_q.map(|v| v as f32),
+        lower_rotation: lower_q.map(|v| v as f32),
+        solved_mid,
+        solved_end,
+        reach_error,
+        clamped: true,
+    })
 }
 
 /// Evaluates bind-space morph targets and 4-bone linear-blend skinning on `mesh` using the exact

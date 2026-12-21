@@ -7,7 +7,8 @@
 
 use crate::error::{Result as RuntimeResult, RuntimeError, invalid};
 use crate::types::{
-    AlphaMode, BoneCapsule, Clip, Frame, JointLimit, Material, Pose, PoseKey, TextureReference,
+    AlphaMode, BoneCapsule, ClearcoatSpec, Clip, Frame, JointLimit, Material, Pose, PoseKey,
+    TextureReference, UvTransform,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -23,8 +24,10 @@ pub const MOLDPAK_VERSION: u32 = 1;
 pub const MOLDPAK_HEADER_BYTES: usize = 32;
 pub const MOLDPAK_FLAG_INDEXED: u32 = 1;
 pub const MOLDPAK_FLAG_EXTENDED_SKIN: u32 = 1 << 1;
+pub const MOLDPAK_FLAG_EXTENDED_MATERIALS: u32 = 1 << 2;
 
-const MOLDPAK_KNOWN_FLAGS: u32 = MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN;
+const MOLDPAK_KNOWN_FLAGS: u32 =
+    MOLDPAK_FLAG_INDEXED | MOLDPAK_FLAG_EXTENDED_SKIN | MOLDPAK_FLAG_EXTENDED_MATERIALS;
 
 const FNV1A64_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV1A64_PRIME: u64 = 0x0000_0100_0000_01b3;
@@ -93,6 +96,11 @@ impl MoldPackIndex {
     /// Returns `true` when the pack header advertises [`MOLDPAK_FLAG_EXTENDED_SKIN`].
     pub fn extended_skin(&self) -> bool {
         (self.header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0
+    }
+
+    /// Returns `true` when the pack header advertises [`MOLDPAK_FLAG_EXTENDED_MATERIALS`].
+    pub fn extended_materials(&self) -> bool {
+        (self.header.flags & MOLDPAK_FLAG_EXTENDED_MATERIALS) != 0
     }
 
     /// Look up an asset directory entry by exact name.
@@ -616,7 +624,11 @@ fn write_opt_tex_ref(
     Ok(())
 }
 
-fn write_material(out: &mut Vec<u8>, mat: &Material) -> std::result::Result<(), RuntimeError> {
+fn write_material(
+    out: &mut Vec<u8>,
+    mat: &Material,
+    extended_materials: bool,
+) -> std::result::Result<(), RuntimeError> {
     write_opt_str(out, mat.name.as_deref(), "material name")?;
     write_f32_array(out, &mat.base_color);
     write_f32(out, mat.metallic);
@@ -645,6 +657,29 @@ fn write_material(out: &mut Vec<u8>, mat: &Material) -> std::result::Result<(), 
     )?;
     write_opt_tex_ref(out, mat.normal_texture.as_ref(), "normal_texture uri")?;
     write_opt_tex_ref(out, mat.occlusion_texture.as_ref(), "occlusion_texture uri")?;
+    if extended_materials {
+        write_opt_tex_ref(out, mat.emissive_texture.as_ref(), "emissive_texture uri")?;
+        write_opt_f32(out, mat.emissive_strength);
+        match mat.uv_transform {
+            None => write_u8(out, 0),
+            Some(tf) => {
+                write_u8(out, 1);
+                write_f32_array(out, &tf.offset);
+                write_f32(out, tf.rotation);
+                write_f32_array(out, &tf.scale);
+            }
+        }
+        match mat.clearcoat {
+            None => write_u8(out, 0),
+            Some(cc) => {
+                write_u8(out, 1);
+                write_f32(out, cc.factor);
+                write_f32(out, cc.roughness);
+            }
+        }
+        write_opt_f32(out, mat.transmission_factor);
+        write_opt_f32(out, mat.ior);
+    }
     Ok(())
 }
 
@@ -861,12 +896,13 @@ fn write_asset(
     out: &mut Vec<u8>,
     asset: &PackAsset,
     extended_skin: bool,
+    extended_materials: bool,
 ) -> std::result::Result<(), RuntimeError> {
     write_str(out, &asset.name, "asset name")?;
 
     write_len(out, asset.materials.len(), MAX_MATERIALS, "asset materials")?;
     for mat in &asset.materials {
-        write_material(out, mat)?;
+        write_material(out, mat, extended_materials)?;
     }
 
     write_len(out, asset.textures.len(), MAX_TEXTURES, "asset textures")?;
@@ -1090,7 +1126,10 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn read_material(&mut self) -> std::result::Result<Material, RuntimeError> {
+    fn read_material(
+        &mut self,
+        extended_materials: bool,
+    ) -> std::result::Result<Material, RuntimeError> {
         let name = self.read_opt_str("material name")?;
         let base_color = self.read_f32_array::<4>()?;
         let metallic = self.read_f32()?;
@@ -1116,6 +1155,49 @@ impl<'a> Reader<'a> {
         let normal_texture = self.read_opt_tex_ref("normal_texture")?;
         let occlusion_texture = self.read_opt_tex_ref("occlusion_texture")?;
 
+        let (
+            emissive_texture,
+            emissive_strength,
+            uv_transform,
+            clearcoat,
+            transmission_factor,
+            ior,
+        ) = if extended_materials {
+            let emissive_texture = self.read_opt_tex_ref("emissive_texture")?;
+            let emissive_strength = self.read_opt_f32("material emissive_strength")?;
+            let uv_transform = if self.read_bool("material uv_transform")? {
+                let offset = self.read_f32_array::<2>()?;
+                let rotation = self.read_f32()?;
+                let scale = self.read_f32_array::<2>()?;
+                Some(UvTransform {
+                    offset,
+                    rotation,
+                    scale,
+                })
+            } else {
+                None
+            };
+            let clearcoat = if self.read_bool("material clearcoat")? {
+                let factor = self.read_f32()?;
+                let roughness = self.read_f32()?;
+                Some(ClearcoatSpec { factor, roughness })
+            } else {
+                None
+            };
+            let transmission_factor = self.read_opt_f32("material transmission_factor")?;
+            let ior = self.read_opt_f32("material ior")?;
+            (
+                emissive_texture,
+                emissive_strength,
+                uv_transform,
+                clearcoat,
+                transmission_factor,
+                ior,
+            )
+        } else {
+            (None, None, None, None, None, None)
+        };
+
         Ok(Material {
             base_color,
             metallic,
@@ -1131,6 +1213,12 @@ impl<'a> Reader<'a> {
             normal_scale,
             occlusion_texture,
             occlusion_strength,
+            emissive_texture,
+            emissive_strength,
+            uv_transform,
+            clearcoat,
+            transmission_factor,
+            ior,
         })
     }
 
@@ -1388,13 +1476,17 @@ impl<'a> Reader<'a> {
         })
     }
 
-    fn read_asset(&mut self, extended_skin: bool) -> std::result::Result<PackAsset, RuntimeError> {
+    fn read_asset(
+        &mut self,
+        extended_skin: bool,
+        extended_materials: bool,
+    ) -> std::result::Result<PackAsset, RuntimeError> {
         let name = self.read_str("asset name")?;
 
         let mat_count = self.read_count(MAX_MATERIALS, MIN_MATERIAL_BYTES, "asset materials")?;
         let mut materials = Vec::with_capacity(mat_count);
         for _ in 0..mat_count {
-            materials.push(self.read_material()?);
+            materials.push(self.read_material(extended_materials)?);
         }
 
         let tex_count = self.read_count(MAX_TEXTURES, MIN_TEXTURE_BYTES, "asset textures")?;
@@ -1645,7 +1737,7 @@ fn estimate_opt_tex_ref_bytes(tex: Option<&TextureReference>) -> usize {
     }
 }
 
-fn estimate_material_bytes(mat: &Material) -> usize {
+fn estimate_material_bytes(mat: &Material, extended_materials: bool) -> usize {
     let mut size = estimate_opt_str_bytes(mat.name.as_deref());
     size = size.saturating_add(42);
     size = size.saturating_add(if mat.normal_scale.is_some() { 5 } else { 1 });
@@ -1660,6 +1752,22 @@ fn estimate_material_bytes(mat: &Material) -> usize {
     ));
     size = size.saturating_add(estimate_opt_tex_ref_bytes(mat.normal_texture.as_ref()));
     size = size.saturating_add(estimate_opt_tex_ref_bytes(mat.occlusion_texture.as_ref()));
+    if extended_materials {
+        size = size.saturating_add(estimate_opt_tex_ref_bytes(mat.emissive_texture.as_ref()));
+        size = size.saturating_add(if mat.emissive_strength.is_some() {
+            5
+        } else {
+            1
+        });
+        size = size.saturating_add(if mat.uv_transform.is_some() { 21 } else { 1 });
+        size = size.saturating_add(if mat.clearcoat.is_some() { 9 } else { 1 });
+        size = size.saturating_add(if mat.transmission_factor.is_some() {
+            5
+        } else {
+            1
+        });
+        size = size.saturating_add(if mat.ior.is_some() { 5 } else { 1 });
+    }
     size
 }
 
@@ -1733,11 +1841,15 @@ fn estimate_skin_bytes(skin: &PackSkin, extended_skin: bool) -> usize {
     size
 }
 
-fn estimate_asset_encoded_bytes(asset: &PackAsset, extended_skin: bool) -> usize {
+fn estimate_asset_encoded_bytes(
+    asset: &PackAsset,
+    extended_skin: bool,
+    extended_materials: bool,
+) -> usize {
     let mut size = 4usize.saturating_add(asset.name.len());
     size = size.saturating_add(4);
     for mat in &asset.materials {
-        size = size.saturating_add(estimate_material_bytes(mat));
+        size = size.saturating_add(estimate_material_bytes(mat, extended_materials));
     }
     size = size.saturating_add(4);
     for tex in &asset.textures {
@@ -1778,11 +1890,16 @@ fn estimate_scene_encoded_bytes(scene: &PackScene) -> usize {
 fn encode_assets_sequential(
     assets: &[PackAsset],
     extended_skin: bool,
+    extended_materials: bool,
 ) -> std::result::Result<Vec<Vec<u8>>, RuntimeError> {
     let mut encoded = Vec::with_capacity(assets.len());
     for asset in assets {
-        let mut entry_buf = Vec::with_capacity(estimate_asset_encoded_bytes(asset, extended_skin));
-        write_asset(&mut entry_buf, asset, extended_skin)?;
+        let mut entry_buf = Vec::with_capacity(estimate_asset_encoded_bytes(
+            asset,
+            extended_skin,
+            extended_materials,
+        ));
+        write_asset(&mut entry_buf, asset, extended_skin, extended_materials)?;
         encoded.push(entry_buf);
     }
     Ok(encoded)
@@ -1791,10 +1908,11 @@ fn encode_assets_sequential(
 fn encode_assets_parallel(
     assets: &[PackAsset],
     extended_skin: bool,
+    extended_materials: bool,
 ) -> std::result::Result<Vec<Vec<u8>>, RuntimeError> {
     #[cfg(target_arch = "wasm32")]
     {
-        encode_assets_sequential(assets, extended_skin)
+        encode_assets_sequential(assets, extended_skin, extended_materials)
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -1803,16 +1921,20 @@ fn encode_assets_parallel(
             .min(assets.len())
             .min(8);
         if assets.len() < 2 || workers <= 1 {
-            return encode_assets_sequential(assets, extended_skin);
+            return encode_assets_sequential(assets, extended_skin, extended_materials);
         }
         let chunk_size = assets.len().div_ceil(workers);
         let mut chunks = assets.chunks(chunk_size);
         let first_chunk = chunks.next().unwrap_or(&[]);
         let (first_res, rest_results) = std::thread::scope(|scope| {
             let handles: Vec<_> = chunks
-                .map(|chunk| scope.spawn(move || encode_assets_sequential(chunk, extended_skin)))
+                .map(|chunk| {
+                    scope.spawn(move || {
+                        encode_assets_sequential(chunk, extended_skin, extended_materials)
+                    })
+                })
                 .collect();
-            let first = encode_assets_sequential(first_chunk, extended_skin);
+            let first = encode_assets_sequential(first_chunk, extended_skin, extended_materials);
             let rest: Vec<_> = handles
                 .into_iter()
                 .map(|h| h.join().expect("MOLDPAK1 asset encoder worker panicked"))
@@ -1853,11 +1975,19 @@ impl MoldPack {
         })
     }
 
+    fn has_extended_materials(&self) -> bool {
+        self.assets
+            .iter()
+            .any(|a| a.materials.iter().any(Material::has_extensions))
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn assemble_indexed_bytes(
         &self,
         asset_count: u32,
         scene_count: u32,
         extended_skin: bool,
+        extended_materials: bool,
         encoded_assets: Vec<Vec<u8>>,
         encoded_scenes: Vec<Vec<u8>>,
         total_scene_bytes: usize,
@@ -1899,6 +2029,11 @@ impl MoldPack {
         let flags = MOLDPAK_FLAG_INDEXED
             | if extended_skin {
                 MOLDPAK_FLAG_EXTENDED_SKIN
+            } else {
+                0
+            }
+            | if extended_materials {
+                MOLDPAK_FLAG_EXTENDED_MATERIALS
             } else {
                 0
             };
@@ -1949,6 +2084,7 @@ impl MoldPack {
         asset_count: u32,
         scene_count: u32,
         extended_skin: bool,
+        extended_materials: bool,
         encoded_assets: Vec<Vec<u8>>,
         encoded_scenes: Vec<Vec<u8>>,
         total_scene_bytes: usize,
@@ -1964,11 +2100,15 @@ impl MoldPack {
             .and_then(|v| v.checked_add(total_scene_bytes))
             .ok_or_else(|| invalid("MOLDPAK1 total buffer size overflow"))?;
 
-        let flags = if extended_skin {
+        let flags = (if extended_skin {
             MOLDPAK_FLAG_EXTENDED_SKIN
         } else {
             0
-        };
+        }) | (if extended_materials {
+            MOLDPAK_FLAG_EXTENDED_MATERIALS
+        } else {
+            0
+        });
         let mut buf = Vec::with_capacity(total_size);
         buf.extend_from_slice(MOLDPAK_MAGIC);
         write_u32(&mut buf, MOLDPAK_VERSION);
@@ -1997,30 +2137,36 @@ impl MoldPack {
         let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
         let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
         let extended_skin = self.has_extended_skin();
-        let encoded_assets = encode_assets_parallel(&self.assets, extended_skin)?;
+        let extended_materials = self.has_extended_materials();
+        let encoded_assets =
+            encode_assets_parallel(&self.assets, extended_skin, extended_materials)?;
         let (encoded_scenes, total_scene_bytes) = encode_scenes_preallocated(&self.scenes)?;
         self.assemble_indexed_bytes(
             asset_count,
             scene_count,
             extended_skin,
+            extended_materials,
             encoded_assets,
             encoded_scenes,
             total_scene_bytes,
         )
     }
 
-    /// Encode this pack in legacy unindexed v1 (`flags == 0`, or `MOLDPAK_FLAG_EXTENDED_SKIN`
-    /// when ragdoll capsules or sockets are present) format.
+    /// Encode this pack in legacy unindexed v1 (`flags == 0`, or optional extended skin/material
+    /// flag bits when ragdoll capsules, sockets, or extended PBR materials are present) format.
     pub fn to_bytes_unindexed(&self) -> std::result::Result<Vec<u8>, RuntimeError> {
         let asset_count = check_len(self.assets.len(), MAX_ASSETS, "assets")?;
         let scene_count = check_len(self.scenes.len(), MAX_SCENES, "scenes")?;
         let extended_skin = self.has_extended_skin();
-        let encoded_assets = encode_assets_parallel(&self.assets, extended_skin)?;
+        let extended_materials = self.has_extended_materials();
+        let encoded_assets =
+            encode_assets_parallel(&self.assets, extended_skin, extended_materials)?;
         let (encoded_scenes, total_scene_bytes) = encode_scenes_preallocated(&self.scenes)?;
         Self::assemble_unindexed_bytes(
             asset_count,
             scene_count,
             extended_skin,
+            extended_materials,
             encoded_assets,
             encoded_scenes,
             total_scene_bytes,
@@ -2406,6 +2552,24 @@ impl MoldPack {
         entry: &PackEntryRef,
         extended_skin: bool,
     ) -> std::result::Result<PackAsset, RuntimeError> {
+        let flags = if extended_skin {
+            MOLDPAK_FLAG_EXTENDED_SKIN
+        } else {
+            0
+        };
+        Self::load_asset_by_ref_with_flags(source, entry, flags)
+    }
+
+    /// Lazily read and decode ONLY the single [`PackAsset`] described by `entry` from `source`
+    /// using the pack header `flags` (supporting [`MOLDPAK_FLAG_EXTENDED_SKIN`] and
+    /// [`MOLDPAK_FLAG_EXTENDED_MATERIALS`]).
+    pub fn load_asset_by_ref_with_flags<S: PackSource + ?Sized>(
+        source: &mut S,
+        entry: &PackEntryRef,
+        header_flags: u32,
+    ) -> std::result::Result<PackAsset, RuntimeError> {
+        let extended_skin = (header_flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
+        let extended_materials = (header_flags & MOLDPAK_FLAG_EXTENDED_MATERIALS) != 0;
         let len = usize::try_from(entry.byte_len).map_err(|_| {
             invalid(format!(
                 "MOLDPAK1 asset '{}' byte_len exceeds usize",
@@ -2421,7 +2585,7 @@ impl MoldPack {
             )));
         }
         let mut reader = Reader::new(&slice, 0);
-        let asset = reader.read_asset(extended_skin)?;
+        let asset = reader.read_asset(extended_skin, extended_materials)?;
         if reader.pos != slice.len() {
             return Err(invalid(format!(
                 "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
@@ -2488,7 +2652,7 @@ impl MoldPack {
         let entry = index
             .find_asset(name)
             .ok_or_else(|| invalid(format!("MOLDPAK1 asset '{name}' not found in index")))?;
-        Self::load_asset_by_ref(source, entry, index.extended_skin())
+        Self::load_asset_by_ref_with_flags(source, entry, index.header.flags)
     }
 
     /// Convenience helper: look up `name` in an already-inspected [`MoldPackIndex`] and lazily
@@ -2510,7 +2674,8 @@ impl MoldPack {
         index: usize,
     ) -> std::result::Result<PackAsset, RuntimeError> {
         let idx = Self::inspect_index(bytes)?;
-        let extended_skin = (idx.header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
+        let extended_skin = idx.extended_skin();
+        let extended_materials = idx.extended_materials();
         let entry = idx.assets.get(index).ok_or_else(|| {
             invalid(format!(
                 "MOLDPAK1 asset index {index} out of bounds (asset_count={})",
@@ -2519,7 +2684,7 @@ impl MoldPack {
         })?;
         let slice = entry_slice(bytes, entry, "asset")?;
         let mut reader = Reader::new(slice, 0);
-        let asset = reader.read_asset(extended_skin)?;
+        let asset = reader.read_asset(extended_skin, extended_materials)?;
         if reader.pos != slice.len() {
             return Err(invalid(format!(
                 "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
@@ -2543,7 +2708,8 @@ impl MoldPack {
         name: &str,
     ) -> std::result::Result<PackAsset, RuntimeError> {
         let idx = Self::inspect_index(bytes)?;
-        let extended_skin = (idx.header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
+        let extended_skin = idx.extended_skin();
+        let extended_materials = idx.extended_materials();
         let entry = idx
             .assets
             .iter()
@@ -2551,7 +2717,7 @@ impl MoldPack {
             .ok_or_else(|| invalid(format!("MOLDPAK1 asset '{name}' not found in index")))?;
         let slice = entry_slice(bytes, entry, "asset")?;
         let mut reader = Reader::new(slice, 0);
-        let asset = reader.read_asset(extended_skin)?;
+        let asset = reader.read_asset(extended_skin, extended_materials)?;
         if reader.pos != slice.len() {
             return Err(invalid(format!(
                 "MOLDPAK1 asset '{}' decoded {} bytes, expected exact directory byte_len {}",
@@ -2610,6 +2776,7 @@ impl MoldPack {
             )));
         }
         let extended_skin = (header.flags & MOLDPAK_FLAG_EXTENDED_SKIN) != 0;
+        let extended_materials = (header.flags & MOLDPAK_FLAG_EXTENDED_MATERIALS) != 0;
 
         let mut reader = Reader::new(bytes, MOLDPAK_HEADER_BYTES);
         let index = if header.flags & MOLDPAK_FLAG_INDEXED != 0 {
@@ -2627,7 +2794,7 @@ impl MoldPack {
         let mut assets = Vec::with_capacity(asset_count);
         for i in 0..asset_count {
             let start_pos = reader.pos as u64;
-            let asset = reader.read_asset(extended_skin)?;
+            let asset = reader.read_asset(extended_skin, extended_materials)?;
             if let Some(idx) = &index {
                 let entry = &idx.assets[i];
                 let expected_end = entry.byte_offset + entry.byte_len;

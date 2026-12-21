@@ -27,14 +27,15 @@ pub use moldpack::{
     load_moldpack_scene, read_moldpack,
 };
 pub use moldpack::{
-    MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED, MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC,
-    MOLDPAK_VERSION, MemoryPackSource, MoldPack, MoldPackHeader, MoldPackIndex, PackAsset,
-    PackBone, PackCollider, PackEntryRef, PackMesh, PackMorphTarget, PackRagdollCapsule, PackScene,
-    PackSceneInstance, PackSkin, PackSocket, PackSource, PackSubMesh, PackTexture,
+    MOLDPAK_FLAG_EXTENDED_MATERIALS, MOLDPAK_FLAG_EXTENDED_SKIN, MOLDPAK_FLAG_INDEXED,
+    MOLDPAK_HEADER_BYTES, MOLDPAK_MAGIC, MOLDPAK_VERSION, MemoryPackSource, MoldPack,
+    MoldPackHeader, MoldPackIndex, PackAsset, PackBone, PackCollider, PackEntryRef, PackMesh,
+    PackMorphTarget, PackRagdollCapsule, PackScene, PackSceneInstance, PackSkin, PackSocket,
+    PackSource, PackSubMesh, PackTexture,
 };
 pub use types::{
-    AlphaMode, BoneCapsule, Clip, Frame, JointLimit, MAX_BONES, Material, PackClip, PackMaterial,
-    Pose, PoseKey, TextureReference,
+    AlphaMode, BoneCapsule, ClearcoatSpec, Clip, Frame, JointLimit, MAX_BONES, Material, PackClip,
+    PackMaterial, Pose, PoseKey, TextureReference, UvTransform,
 };
 #[cfg(feature = "fs")]
 pub use world_streamer::world_streamer_from_moldpack_file;

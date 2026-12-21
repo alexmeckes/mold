@@ -759,6 +759,47 @@ fn validate_material(mat: &Material) -> Result<(), ModelError> {
     {
         return Err(invalid("material emissive_factor must be finite in 0..=1"));
     }
+    if mat
+        .emissive_strength
+        .is_some_and(|s| !s.is_finite() || s < 0.0)
+    {
+        return Err(invalid(
+            "material emissive_strength must be finite and >= 0",
+        ));
+    }
+    if let Some(tf) = mat.uv_transform
+        && (!tf.offset[0].is_finite()
+            || !tf.offset[1].is_finite()
+            || !tf.rotation.is_finite()
+            || !tf.scale[0].is_finite()
+            || !tf.scale[1].is_finite())
+    {
+        return Err(invalid("material uv_transform values must be finite"));
+    }
+    if let Some(cc) = mat.clearcoat
+        && (!cc.factor.is_finite()
+            || !(0.0..=1.0).contains(&cc.factor)
+            || !cc.roughness.is_finite()
+            || !(0.0..=1.0).contains(&cc.roughness))
+    {
+        return Err(invalid(
+            "material clearcoat factor and roughness must be finite in 0..=1",
+        ));
+    }
+    if mat
+        .transmission_factor
+        .is_some_and(|t| !t.is_finite() || !(0.0..=1.0).contains(&t))
+    {
+        return Err(invalid(
+            "material transmission_factor must be finite in 0..=1",
+        ));
+    }
+    if mat
+        .ior
+        .is_some_and(|ior| !ior.is_finite() || (ior != 0.0 && ior < 1.0))
+    {
+        return Err(invalid("material ior must be finite and >= 1.0 (or 0.0)"));
+    }
     if let Some(name) = &mat.name {
         validate_label(name, "material name", false)?;
     }
@@ -775,6 +816,10 @@ struct MaterialKey {
     alpha_mode: u8,
     alpha_cutoff: u32,
     emissive_factor: [u32; 3],
+    emissive_strength: Option<u32>,
+    clearcoat: Option<[u32; 2]>,
+    transmission_factor: Option<u32>,
+    ior: Option<u32>,
 }
 
 #[derive(Default)]
@@ -785,6 +830,7 @@ struct SceneGlbBuilder {
     materials: Vec<Value>,
     material_cache: BTreeMap<MaterialKey, usize>,
     meshes: Vec<Value>,
+    extensions_used: BTreeSet<&'static str>,
 }
 
 impl SceneGlbBuilder {
@@ -818,6 +864,15 @@ impl SceneGlbBuilder {
                 0
             },
             emissive_factor: mat.emissive_factor.map(canonical_f32_bits),
+            emissive_strength: mat.emissive_strength.map(canonical_f32_bits),
+            clearcoat: mat.clearcoat.map(|cc| {
+                [
+                    canonical_f32_bits(cc.factor),
+                    canonical_f32_bits(cc.roughness),
+                ]
+            }),
+            transmission_factor: mat.transmission_factor.map(canonical_f32_bits),
+            ior: mat.ior.map(canonical_f32_bits),
         };
         if let Some(&existing) = self.material_cache.get(&key) {
             return existing;
@@ -839,11 +894,138 @@ impl SceneGlbBuilder {
         if mat.emissive_factor.iter().any(|&c| c > 0.0) {
             value["emissiveFactor"] = json!(mat.emissive_factor);
         }
+        let mut mat_extensions = serde_json::Map::new();
+        if let Some(strength) = mat.emissive_strength {
+            self.extensions_used
+                .insert("KHR_materials_emissive_strength");
+            mat_extensions.insert(
+                "KHR_materials_emissive_strength".to_owned(),
+                json!({ "emissiveStrength": strength }),
+            );
+        }
+        if let Some(cc) = mat.clearcoat {
+            self.extensions_used.insert("KHR_materials_clearcoat");
+            mat_extensions.insert(
+                "KHR_materials_clearcoat".to_owned(),
+                json!({
+                    "clearcoatFactor": cc.factor,
+                    "clearcoatRoughnessFactor": cc.roughness
+                }),
+            );
+        }
+        if let Some(tf) = mat.transmission_factor {
+            self.extensions_used.insert("KHR_materials_transmission");
+            mat_extensions.insert(
+                "KHR_materials_transmission".to_owned(),
+                json!({ "transmissionFactor": tf }),
+            );
+        }
+        if let Some(ior) = mat.ior {
+            self.extensions_used.insert("KHR_materials_ior");
+            mat_extensions.insert("KHR_materials_ior".to_owned(), json!({ "ior": ior }));
+        }
+        if !mat_extensions.is_empty() {
+            value["extensions"] = Value::Object(mat_extensions);
+        }
 
         let idx = self.materials.len();
         self.materials.push(value);
         self.material_cache.insert(key, idx);
         idx
+    }
+
+    fn push_instance_accessor(
+        &mut self,
+        byte_offset: usize,
+        byte_length: usize,
+        count: usize,
+        kind: &str,
+        bounds: Option<([f32; 3], [f32; 3])>,
+    ) -> usize {
+        let view = self.views.len();
+        self.views.push(json!({
+            "buffer": 0,
+            "byteOffset": byte_offset,
+            "byteLength": byte_length
+        }));
+        let id = self.accessors.len();
+        let mut accessor = json!({
+            "bufferView": view,
+            "componentType": 5126,
+            "count": count,
+            "type": kind
+        });
+        if let Some((lo, hi)) = bounds {
+            accessor["min"] = json!(lo);
+            accessor["max"] = json!(hi);
+        }
+        self.accessors.push(accessor);
+        id
+    }
+
+    fn write_gpu_instancing_attributes(
+        &mut self,
+        instances: &[(&SceneInstance, [f64; 4])],
+    ) -> Value {
+        while !self.data.len().is_multiple_of(4) {
+            self.data.push(0);
+        }
+        let count = instances.len();
+        let trans_len = count * 12;
+        let rot_len = count * 16;
+        let scale_len = count * 12;
+        let base_offset = self.data.len();
+        self.data
+            .resize(base_offset + trans_len + rot_len + scale_len, 0);
+        let (trans_bytes, rest) = self.data[base_offset..].split_at_mut(trans_len);
+        let (rot_bytes, scale_bytes) = rest.split_at_mut(rot_len);
+
+        let mut t_min = [f32::INFINITY; 3];
+        let mut t_max = [f32::NEG_INFINITY; 3];
+        for (i, (inst, unit_q)) in instances.iter().enumerate() {
+            for j in 0..3 {
+                t_min[j] = t_min[j].min(inst.translation[j]);
+                t_max[j] = t_max[j].max(inst.translation[j]);
+            }
+            let o12 = i * 12;
+            trans_bytes[o12..o12 + 4].copy_from_slice(&inst.translation[0].to_le_bytes());
+            trans_bytes[o12 + 4..o12 + 8].copy_from_slice(&inst.translation[1].to_le_bytes());
+            trans_bytes[o12 + 8..o12 + 12].copy_from_slice(&inst.translation[2].to_le_bytes());
+
+            let q = unit_q.map(|c| c as f32);
+            let o16 = i * 16;
+            rot_bytes[o16..o16 + 4].copy_from_slice(&q[0].to_le_bytes());
+            rot_bytes[o16 + 4..o16 + 8].copy_from_slice(&q[1].to_le_bytes());
+            rot_bytes[o16 + 8..o16 + 12].copy_from_slice(&q[2].to_le_bytes());
+            rot_bytes[o16 + 12..o16 + 16].copy_from_slice(&q[3].to_le_bytes());
+
+            scale_bytes[o12..o12 + 4].copy_from_slice(&inst.scale[0].to_le_bytes());
+            scale_bytes[o12 + 4..o12 + 8].copy_from_slice(&inst.scale[1].to_le_bytes());
+            scale_bytes[o12 + 8..o12 + 12].copy_from_slice(&inst.scale[2].to_le_bytes());
+        }
+
+        let trans_acc = self.push_instance_accessor(
+            base_offset,
+            trans_len,
+            count,
+            "VEC3",
+            Some((t_min, t_max)),
+        );
+        let rot_acc =
+            self.push_instance_accessor(base_offset + trans_len, rot_len, count, "VEC4", None);
+        let scale_acc = self.push_instance_accessor(
+            base_offset + trans_len + rot_len,
+            scale_len,
+            count,
+            "VEC3",
+            None,
+        );
+        self.extensions_used.insert("EXT_mesh_gpu_instancing");
+        json!({
+            "TRANSLATION": trans_acc,
+            "ROTATION": rot_acc,
+            "SCALE": scale_acc
+        })
     }
 
     fn push_accessor(
@@ -1032,9 +1214,39 @@ fn pack_glb_container(root: &Value, mut data: Vec<u8>) -> Result<Vec<u8>, ModelE
     Ok(out)
 }
 
+/// Options for scene GLB export ([`export_scene_glb_with_options`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneGlbOptions {
+    /// When `true`, prototypes with 2 or more instances are collapsed into a single glTF node
+    /// carrying the `EXT_mesh_gpu_instancing` extension (`TRANSLATION`, `ROTATION`, `SCALE`
+    /// accessors) instead of one node per instance.
+    #[serde(default)]
+    pub gpu_instancing: bool,
+}
+
 /// Export an instanced `SceneGraph` to glTF 2.0 `.glb` bytes with deduplicated prototype meshes
 /// and PBR materials under a Z-up → Y-up root node (`Rx(-90°)`).
 pub fn export_scene_glb(graph: &SceneGraph) -> Result<Vec<u8>, ModelError> {
+    export_scene_glb_with_options(graph, &SceneGlbOptions::default())
+}
+
+/// Export an instanced `SceneGraph` to glTF 2.0 `.glb` bytes using `EXT_mesh_gpu_instancing`
+/// (`TRANSLATION`, `ROTATION`, `SCALE` accessors) for repeated prototypes (2+ instances).
+pub fn export_scene_glb_instanced(graph: &SceneGraph) -> Result<Vec<u8>, ModelError> {
+    export_scene_glb_with_options(
+        graph,
+        &SceneGlbOptions {
+            gpu_instancing: true,
+        },
+    )
+}
+
+/// Export an instanced `SceneGraph` to glTF 2.0 `.glb` bytes with configurable options.
+pub fn export_scene_glb_with_options(
+    graph: &SceneGraph,
+    options: &SceneGlbOptions,
+) -> Result<Vec<u8>, ModelError> {
     validate_label(&graph.name, "scene name", true)?;
     if graph.assets.is_empty() || graph.assets.len() > MAX_SCENE_ASSETS {
         return Err(invalid(format!(
@@ -1078,18 +1290,76 @@ pub fn export_scene_glb(graph: &SceneGraph) -> Result<Vec<u8>, ModelError> {
         asset_mesh_index.insert(asset_name, mesh_index);
     }
 
-    while !builder.data.len().is_multiple_of(4) {
-        builder.data.push(0);
-    }
-
     let root_name = if graph.name.is_empty() {
         "scene"
     } else {
         graph.name.as_str()
     };
-    let children: Vec<usize> = (1..=graph.instances.len()).collect();
-    let mut nodes = Vec::with_capacity(1 + graph.instances.len());
-    nodes.push(json!({
+    let mut nodes = vec![Value::Null];
+
+    if options.gpu_instancing {
+        let mut by_asset: BTreeMap<&str, Vec<(&SceneInstance, [f64; 4])>> = BTreeMap::new();
+        for (inst, unit_q) in graph.instances.iter().zip(normalized_quats) {
+            by_asset
+                .entry(inst.asset.as_str())
+                .or_default()
+                .push((inst, unit_q));
+        }
+        for (asset_name, group) in by_asset {
+            let mesh_index = asset_mesh_index[asset_name];
+            if group.len() == 1 {
+                let (inst, unit_q) = group[0];
+                nodes.push(json!({
+                    "name": inst.name,
+                    "mesh": mesh_index,
+                    "translation": inst.translation,
+                    "rotation": unit_q,
+                    "scale": inst.scale,
+                    "extras": {
+                        "mold_asset": inst.asset,
+                        "mold_layer": inst.layer
+                    }
+                }));
+            } else {
+                let attributes = builder.write_gpu_instancing_attributes(&group);
+                nodes.push(json!({
+                    "name": format!("{asset_name}_instances"),
+                    "mesh": mesh_index,
+                    "extensions": {
+                        "EXT_mesh_gpu_instancing": {
+                            "attributes": attributes
+                        }
+                    },
+                    "extras": {
+                        "mold_asset": asset_name,
+                        "mold_instance_count": group.len()
+                    }
+                }));
+            }
+        }
+    } else {
+        for (inst, unit_q) in graph.instances.iter().zip(normalized_quats) {
+            let mesh_index = asset_mesh_index[inst.asset.as_str()];
+            nodes.push(json!({
+                "name": inst.name,
+                "mesh": mesh_index,
+                "translation": inst.translation,
+                "rotation": unit_q,
+                "scale": inst.scale,
+                "extras": {
+                    "mold_asset": inst.asset,
+                    "mold_layer": inst.layer
+                }
+            }));
+        }
+    }
+
+    while !builder.data.len().is_multiple_of(4) {
+        builder.data.push(0);
+    }
+
+    let children: Vec<usize> = (1..nodes.len()).collect();
+    nodes[0] = json!({
         "name": root_name,
         "rotation": [
             -std::f64::consts::FRAC_1_SQRT_2,
@@ -1098,24 +1368,9 @@ pub fn export_scene_glb(graph: &SceneGraph) -> Result<Vec<u8>, ModelError> {
             std::f64::consts::FRAC_1_SQRT_2
         ],
         "children": children
-    }));
+    });
 
-    for (inst, unit_q) in graph.instances.iter().zip(normalized_quats) {
-        let mesh_index = asset_mesh_index[inst.asset.as_str()];
-        nodes.push(json!({
-            "name": inst.name,
-            "mesh": mesh_index,
-            "translation": inst.translation,
-            "rotation": unit_q,
-            "scale": inst.scale,
-            "extras": {
-                "mold_asset": inst.asset,
-                "mold_layer": inst.layer
-            }
-        }));
-    }
-
-    let root = json!({
+    let mut root = json!({
         "asset": {
             "version": "2.0",
             "generator": "mold"
@@ -1129,6 +1384,9 @@ pub fn export_scene_glb(graph: &SceneGraph) -> Result<Vec<u8>, ModelError> {
         "bufferViews": builder.views,
         "accessors": builder.accessors
     });
+    if !builder.extensions_used.is_empty() {
+        root["extensionsUsed"] = json!(builder.extensions_used.into_iter().collect::<Vec<_>>());
+    }
 
     pack_glb_container(&root, builder.data)
 }
@@ -1229,6 +1487,12 @@ pub fn verify_scene_glb(bytes: &[u8]) -> Result<SceneGlbSummary, ModelError> {
         return Err(invalid("GLB must contain at least one node"));
     }
 
+    let accessors = doc
+        .get("accessors")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+
     let mut instance_node_count = 0usize;
     for node in nodes {
         if let Some(mesh_val) = node.get("mesh") {
@@ -1239,7 +1503,55 @@ pub fn verify_scene_glb(bytes: &[u8]) -> Result<SceneGlbSummary, ModelError> {
             if mesh_idx >= meshes.len() {
                 return Err(invalid("node mesh index out of bounds"));
             }
-            instance_node_count += 1;
+            if let Some(gpu_inst) = node
+                .get("extensions")
+                .and_then(|e| e.get("EXT_mesh_gpu_instancing"))
+            {
+                let attrs = gpu_inst
+                    .get("attributes")
+                    .and_then(Value::as_object)
+                    .ok_or_else(|| invalid("EXT_mesh_gpu_instancing missing attributes object"))?;
+                let mut count_opt: Option<usize> = None;
+                for attr_name in ["TRANSLATION", "ROTATION", "SCALE"] {
+                    if let Some(acc_val) = attrs.get(attr_name) {
+                        let acc_idx = acc_val
+                            .as_u64()
+                            .and_then(|v| usize::try_from(v).ok())
+                            .ok_or_else(|| {
+                                invalid("EXT_mesh_gpu_instancing attribute index must be unsigned integer")
+                            })?;
+                        let acc = accessors.get(acc_idx).ok_or_else(|| {
+                            invalid("EXT_mesh_gpu_instancing accessor index out of bounds")
+                        })?;
+                        let acc_count = acc
+                            .get("count")
+                            .and_then(Value::as_u64)
+                            .and_then(|v| usize::try_from(v).ok())
+                            .ok_or_else(|| {
+                                invalid("EXT_mesh_gpu_instancing accessor missing valid count")
+                            })?;
+                        if let Some(prev) = count_opt
+                            && prev != acc_count
+                        {
+                            return Err(invalid(
+                                "EXT_mesh_gpu_instancing attribute accessor counts mismatch",
+                            ));
+                        }
+                        count_opt = Some(acc_count);
+                    }
+                }
+                let inst_count = count_opt.ok_or_else(|| {
+                    invalid("EXT_mesh_gpu_instancing requires at least one TRS attribute accessor")
+                })?;
+                if inst_count == 0 {
+                    return Err(invalid(
+                        "EXT_mesh_gpu_instancing instance count must be > 0",
+                    ));
+                }
+                instance_node_count += inst_count;
+            } else {
+                instance_node_count += 1;
+            }
         }
         if let Some(children) = node.get("children") {
             let arr = children
