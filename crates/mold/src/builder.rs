@@ -13,12 +13,14 @@ use mesh_model::{
     BooleanKind, EdgeId, FaceId, FaceShading, Operation, OperationPlan, PolyFace, PolyMesh,
     Primitive, Profile, ProfileHole as NamedHole, ProfileShape, RegionAttributePolicy, VertexId,
     arap_deform::{Handle as ArapHandle, Params as ArapParams, VolumeParams as ArapVolumeParams},
+    bishop_frame::{BishopSweepOptions, sweep_bishop_3d as kernel_sweep_bishop_3d},
     boolean::CutSide,
     branch_graph::BranchGraphParams,
     branch_network::BranchNetworkParams,
     building_roof::BuildingRoofParams,
     character_skin::{
         self, AnimationPreset, AutoSkinOptions, Clip, MorphPreset, PoseKey, RigPreset,
+        VoxelHeatBindOptions,
     },
     character_weights::{self, WeightNormalization, WeightSmooth},
     collision::{AutoCollisionMode, VhacdOptions, decompose_convex_vhacd, fit_collision},
@@ -26,17 +28,21 @@ use mesh_model::{
     frond::FrondParams,
     game::{
         BakeOptions, BakedMaps, CatenaryCableOptions, CharacterBaseOptions, CharacterBaseResult,
-        CharacterPaintResult, CharacterPaintSpec, Edit as GameEdit, FoliageCardOptions,
-        GameOperation, GarmentShellOptions, GarmentShellResult, HairOptions, HeightfieldDiagonal,
-        HighToLowBakeOptions, MirrorWeldOptions, MirrorWeldReport, QuadRetopoOptions,
-        QuadRetopoResult, SculptBrushKind, SculptFalloff, SculptNoiseKind, SculptSymmetry,
-        SdfBlendOptions, SdfBlendResult, SdfNode, SmartUvOptions, SmartUvReport, Surface,
-        VoxelRemeshOptions, VoxelRemeshResult, bake_high_to_low, bake_procedural_maps,
+        CharacterPaintResult, CharacterPaintSpec, Edit as GameEdit, ExtendedBakeOptions,
+        ExtendedBakedMaps, FoliageCardOptions, GameOperation, GarmentShellOptions,
+        GarmentShellResult, HairOptions, HeightfieldDiagonal, HighPolySource, HighToLowBakeOptions,
+        MaterialGraph, MaterialGraphMaps, MaterialGraphOptions, MirrorWeldOptions,
+        MirrorWeldReport, QuadRetopoOptions, QuadRetopoResult, SculptBrushKind, SculptFalloff,
+        SculptNoiseKind, SculptSymmetry, SdfBlendOptions, SdfBlendResult, SdfNode, SmartUvOptions,
+        SmartUvReport, Surface, VoxelRemeshOptions, VoxelRemeshResult,
+        bake_extended_maps as kernel_bake_extended_maps, bake_high_to_low, bake_procedural_maps,
         build_catenary_cable, build_character_base, build_character_hair, build_foliage_cards,
         build_sdf_blend_mesh,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
+            simplify_skinned_mesh,
         },
+        evaluate_material_graph as kernel_evaluate_material_graph,
         export::{
             AlphaMode, EmbeddedTextures, Material, Options as ExportOptions, TextureReference,
         },
@@ -75,6 +81,10 @@ use mesh_model::{
         carve_heightfield_path,
     },
     wall_path::WallPathParams,
+    world_compiler::{
+        NavMeshBakeOptions, bake_navmesh as kernel_bake_navmesh,
+        bake_trimesh_bvh as kernel_bake_trimesh_bvh,
+    },
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -474,6 +484,26 @@ impl Model {
         let mut model = Self::new();
         model.commit_operation(
             "catenary_cable",
+            Operation::Game(GameOperation::LoadMesh {
+                mesh: Box::new(mesh),
+                replace: true,
+                allow_self_intersections: false,
+            }),
+        )?;
+        Ok(model)
+    }
+
+    /// Sweep a closed 2D profile along an arbitrary 3D path using Rotation-Minimizing (Bishop)
+    /// frames (`<= 1024` stations), with optional scale/twist curves, miter clamping, and end-caps.
+    pub fn sweep_bishop_3d(
+        profile_2d: &[[f32; 2]],
+        path_3d: &[[f32; 3]],
+        options: &BishopSweepOptions,
+    ) -> Result<Self> {
+        let mesh = kernel_sweep_bishop_3d(profile_2d, path_3d, options)?;
+        let mut model = Self::new();
+        model.commit_operation(
+            "sweep_bishop_3d",
             Operation::Game(GameOperation::LoadMesh {
                 mesh: Box::new(mesh),
                 replace: true,
@@ -1876,6 +1906,63 @@ impl Model {
         Ok(self)
     }
 
+    /// Evaluate a composable procedural [`MaterialGraph`] DAG onto this model's UV0 space,
+    /// returning both PNG-encoded and raw RGB/grayscale buffers ready for glTF 2.0 or KTX2.
+    pub fn evaluate_material_graph(
+        &self,
+        graph: &MaterialGraph,
+        options: &MaterialGraphOptions,
+    ) -> Result<MaterialGraphMaps> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "evaluate_material_graph requires a non-empty mesh".into(),
+            ));
+        }
+        Ok(kernel_evaluate_material_graph(self.mesh(), graph, options)?)
+    }
+
+    /// Studio-grade high-poly to low-poly texture baker supporting up to 4K (`4096px`), 2×2 SSAA,
+    /// dirty/non-manifold high-poly soups, and full map sets (normal, AO, curvature, height,
+    /// thickness/SSS, bent normal, color-ID, and high→low PBR transfer).
+    pub fn bake_extended_maps(
+        &self,
+        high_poly: HighPolySource<'_>,
+        high_poly_materials: Option<&BTreeMap<u32, Material>>,
+        options: &ExtendedBakeOptions,
+    ) -> Result<ExtendedBakedMaps> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "bake_extended_maps requires a non-empty low-poly mesh".into(),
+            ));
+        }
+        Ok(kernel_bake_extended_maps(
+            self.mesh(),
+            high_poly,
+            high_poly_materials,
+            options,
+        )?)
+    }
+
+    /// Bake this model into a flat SAH-built static [`mold_runtime::TrimeshBvh`] physics collider.
+    pub fn bake_trimesh_bvh(&self) -> Result<mold_runtime::TrimeshBvh> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "bake_trimesh_bvh requires a non-empty mesh".into(),
+            ));
+        }
+        Ok(kernel_bake_trimesh_bvh(self.mesh())?)
+    }
+
+    /// Bake this Z-up model into a Recast-style convex-polygon runtime [`mold_runtime::NavMesh`].
+    pub fn bake_navmesh(&self, options: &NavMeshBakeOptions) -> Result<mold_runtime::NavMesh> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "bake_navmesh requires a non-empty mesh".into(),
+            ));
+        }
+        Ok(kernel_bake_navmesh(self.mesh(), options)?)
+    }
+
     /// Synthesize a complete procedural PBR texture set (albedo, metallic-roughness, tangent-space
     /// normal, and ambient occlusion) from a [`crate::MaterialPreset`], attach the generated maps
     /// to the named material slot, and embed the PNGs for automatic GLB export.
@@ -2394,6 +2481,68 @@ impl Model {
         }
         let bones = character_skin::preset_bones(self.mesh(), preset, chain_bones)?;
         self.auto_rig(bones, options)
+    }
+
+    /// Bind skinning weights to `bones` via volumetric geodesic voxel heat-diffusion
+    /// ([`character_skin::auto_bind_voxel_heat`]) so exterior air gaps act as zero-flux barriers
+    /// preventing cross-limb weight bleed.
+    pub fn auto_bind_voxel_heat(
+        mut self,
+        bones: Vec<character_skin::Bone>,
+        options: VoxelHeatBindOptions,
+    ) -> Result<Self> {
+        if self.mesh().faces.is_empty() || self.mesh().vertices.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "auto_bind_voxel_heat requires a non-empty mesh".into(),
+            ));
+        }
+        let rev = self.revision();
+        let skeleton = character_skin::Definition {
+            version: 1,
+            binding: character_skin::Binding {
+                source_revision: rev,
+                vertex_count: self.mesh().vertices.len(),
+                topology_fingerprint: String::new(),
+                rest_fingerprint: String::new(),
+            },
+            bones,
+            weights: Vec::new(),
+            morph_targets: Vec::new(),
+            clips: Vec::new(),
+        };
+        let skin = character_skin::auto_bind_voxel_heat(self.mesh(), &skeleton, &options)?;
+        self.skin = Some(skin);
+        Ok(self)
+    }
+
+    /// Generate skin-preserving simplified QEM LOD pairs `(PolyMesh, CharacterSkin)` for a rigged
+    /// model at each requested triangle count in `target_triangles`.
+    pub fn simplify_skinned_lods(
+        &self,
+        target_triangles: &[usize],
+        preserve_uv_seams: bool,
+    ) -> Result<Vec<(PolyMesh, character_skin::CharacterSkin)>> {
+        let skin = self.skin.as_ref().ok_or_else(|| {
+            MoldError::InvalidArgument(
+                "simplify_skinned_lods requires a rigged model; call auto_rig or auto_bind_voxel_heat first"
+                    .into(),
+            )
+        })?;
+        if target_triangles.is_empty() {
+            return Err(MoldError::InvalidArgument(
+                "simplify_skinned_lods requires at least one target triangle count".into(),
+            ));
+        }
+        let mut out = Vec::with_capacity(target_triangles.len());
+        for &target in target_triangles {
+            out.push(simplify_skinned_mesh(
+                self.mesh(),
+                skin,
+                target,
+                preserve_uv_seams,
+            )?);
+        }
+        Ok(out)
     }
 
     /// Smooth existing skinning weights across all mesh vertices using Laplacian weight diffusion

@@ -257,6 +257,26 @@ fn rig_and_skin_schema() -> Value {
             "description": "Ordered custom world-space bone definitions for action=auto_rig."
         },
         "falloff": { "type": "number", "exclusiveMinimum": 0.0, "default": DEFAULT_FALLOFF },
+        "binding": {
+            "type": "string",
+            "enum": ["euclidean", "voxel_heat"],
+            "default": "euclidean",
+            "description": "Weight binding method for action='auto_rig': 'euclidean' (default) or volumetric geodesic 'voxel_heat' (zero cross-limb bleed across air gaps)."
+        },
+        "voxel_resolution": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 128,
+            "default": 48,
+            "description": "Longest-axis voxel grid resolution for binding='voxel_heat' (12..=128, default 48)."
+        },
+        "diffusion_iterations": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000,
+            "default": 64,
+            "description": "Interior Gauss-Seidel heat-diffusion iterations for binding='voxel_heat' (1..=2000, default 64)."
+        },
         "smooth_iterations": { "type": "integer", "minimum": 0, "maximum": MAX_SMOOTH_ITERATIONS, "default": DEFAULT_AUTO_SMOOTH_ITERATIONS },
         "smooth_factor": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": DEFAULT_AUTO_SMOOTH_FACTOR },
         "max_influences": { "type": "integer", "minimum": 1, "maximum": character_skin::MAX_INFLUENCES, "default": DEFAULT_MAX_INFLUENCES },
@@ -302,56 +322,97 @@ fn rig_and_skin_schema() -> Value {
 }
 
 fn animate_character_schema() -> Value {
+    let mut props = Map::new();
+    let part_a = json!({
+        "action": {
+            "type": "string",
+            "enum": [
+                "test_pose",
+                "add_clip",
+                "add_procedural_clip",
+                "blend_clips",
+                "extract_root_motion",
+                "solve_two_bone_ik",
+                "solve_fabrik_ik",
+                "retarget_clip",
+                "bake_spring_chain"
+            ],
+            "description": "Skeletal posing, clip authoring/blending/retargeting, root-motion extraction, 2-bone or multi-bone FABRIK IK, or spring-chain baking action."
+        },
+        "bones": {
+            "type": "object",
+            "additionalProperties": pose_bone_delta_schema(),
+            "description": "Map of bone name -> { translation?, rotation_deg? } pose deltas for action=test_pose."
+        },
+        "morph_weights": { "type": "object", "additionalProperties": { "type": "number" } },
+        "name": { "type": "string", "description": "Clip name for action=add_clip." },
+        "keys": { "type": "array", "minItems": 1, "maxItems": character_skin::MAX_KEYS, "items": clip_key_schema() },
+        "anim_preset": { "type": "string", "enum": ["idle_breathe", "walk_cycle", "wind_sway", "hinge_swing", "attack_swing"] },
+        "duration": { "type": "number", "exclusiveMinimum": 0.0, "default": DEFAULT_PROCEDURAL_DURATION },
+        "amplitude": { "type": "number", "exclusiveMinimum": 0.0, "maximum": MAX_PROCEDURAL_AMPLITUDE, "default": DEFAULT_PROCEDURAL_AMPLITUDE },
+        "clip_name": { "type": "string", "description": "Clip name for test_pose, extract_root_motion, bake_spring_chain, retarget_clip, blend_clips output, or add_procedural_clip." },
+        "time": { "type": "number", "description": "Sample timestamp in seconds for test_pose." },
+        "clip_a": { "type": "string" },
+        "clip_b": { "type": "string" },
+        "alpha": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "sample_count": { "type": "integer", "minimum": 2, "maximum": character_skin::MAX_KEYS, "default": 9 },
+        "root_bone_index": { "type": "integer", "minimum": 0, "default": 0 },
+        "replace_clip": { "type": "boolean", "default": true }
+    });
+    let part_b = json!({
+        "root": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+        "mid": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+        "end": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+        "target": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+        "pole_dir": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+        "positions": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "description": "Ordered joint world positions [root, ..., end_effector] for action='solve_fabrik_ik'."
+        },
+        "joint_limits": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "swing_x_rad": { "type": "number", "minimum": 0.0 },
+                    "swing_y_rad": { "type": "number", "minimum": 0.0 },
+                    "twist_min_rad": { "type": "number" },
+                    "twist_max_rad": { "type": "number" },
+                    "damping": { "type": "number", "minimum": 0.0, "default": 0.0 }
+                },
+                "required": ["swing_x_rad", "swing_y_rad", "twist_min_rad", "twist_max_rad"],
+                "additionalProperties": false
+            },
+            "description": "Optional per-joint swing/twist limits for action='solve_fabrik_ik'."
+        },
+        "max_iters": { "type": "integer", "minimum": 1, "maximum": 256, "default": 32 },
+        "tolerance": { "type": "number", "minimum": 0.0, "default": 0.001 },
+        "source_glb_path": { "type": "string", "description": "Optional source rigged GLB path for action='retarget_clip'." },
+        "bone_map": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Optional source_bone -> destination_bone map for action='retarget_clip' (empty matches identical names)."
+        },
+        "bone_names": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "spring_name": { "type": "string", "default": "spring_chain" },
+        "output_clip_name": { "type": "string" },
+        "stiffness": { "type": "number", "exclusiveMinimum": 0.0, "default": 18.0 },
+        "damping": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.18 },
+        "gravity": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.0, 0.0, -9.81] },
+        "wind": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.0, 0.0, 0.0] },
+        "max_angle_rad": { "type": "number", "minimum": 0.0, "maximum": std::f64::consts::PI, "default": 0.65 },
+        "warmup_cycles": { "type": "integer", "minimum": 1, "maximum": 8, "default": 2 }
+    });
+    for part in [part_a, part_b] {
+        if let Value::Object(m) = part {
+            props.extend(m);
+        }
+    }
     json!({
         "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": [
-                    "test_pose",
-                    "add_clip",
-                    "add_procedural_clip",
-                    "blend_clips",
-                    "extract_root_motion",
-                    "solve_two_bone_ik",
-                    "bake_spring_chain"
-                ],
-                "description": "Skeletal posing, clip authoring/blending, root-motion extraction, 2-bone IK, or spring-chain baking action."
-            },
-            "bones": {
-                "type": "object",
-                "additionalProperties": pose_bone_delta_schema(),
-                "description": "Map of bone name -> { translation?, rotation_deg? } pose deltas for action=test_pose."
-            },
-            "morph_weights": { "type": "object", "additionalProperties": { "type": "number" } },
-            "name": { "type": "string", "description": "Clip name for action=add_clip." },
-            "keys": { "type": "array", "minItems": 1, "maxItems": character_skin::MAX_KEYS, "items": clip_key_schema() },
-            "anim_preset": { "type": "string", "enum": ["idle_breathe", "walk_cycle", "wind_sway", "hinge_swing", "attack_swing"] },
-            "duration": { "type": "number", "exclusiveMinimum": 0.0, "default": DEFAULT_PROCEDURAL_DURATION },
-            "amplitude": { "type": "number", "exclusiveMinimum": 0.0, "maximum": MAX_PROCEDURAL_AMPLITUDE, "default": DEFAULT_PROCEDURAL_AMPLITUDE },
-            "clip_name": { "type": "string", "description": "Clip name for test_pose, extract_root_motion, bake_spring_chain, blend_clips output, or add_procedural_clip." },
-            "time": { "type": "number", "description": "Sample timestamp in seconds for test_pose." },
-            "clip_a": { "type": "string" },
-            "clip_b": { "type": "string" },
-            "alpha": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
-            "sample_count": { "type": "integer", "minimum": 2, "maximum": character_skin::MAX_KEYS, "default": 9 },
-            "root_bone_index": { "type": "integer", "minimum": 0, "default": 0 },
-            "replace_clip": { "type": "boolean", "default": true },
-            "root": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
-            "mid": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
-            "end": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
-            "target": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
-            "pole_dir": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
-            "bone_names": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-            "spring_name": { "type": "string", "default": "spring_chain" },
-            "output_clip_name": { "type": "string" },
-            "stiffness": { "type": "number", "exclusiveMinimum": 0.0, "default": 18.0 },
-            "damping": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.18 },
-            "gravity": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.0, 0.0, -9.81] },
-            "wind": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.0, 0.0, 0.0] },
-            "max_angle_rad": { "type": "number", "minimum": 0.0, "maximum": std::f64::consts::PI, "default": 0.65 },
-            "warmup_cycles": { "type": "integer", "minimum": 1, "maximum": 8, "default": 2 }
-        },
+        "properties": Value::Object(props),
         "required": ["action"],
         "additionalProperties": false
     })
@@ -402,7 +463,7 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool_def(
             "animate_character",
-            "Animate and pose rigged characters: evaluate pose/clip deformation diagnostics (test_pose), author custom STEP (add_clip) or procedural (add_procedural_clip) clips, SLERP-blend clips (blend_clips), extract root motion (extract_root_motion), solve analytic 2-bone IK (solve_two_bone_ik), and bake secondary spring-bone chain physics (bake_spring_chain).",
+            "Animate and pose rigged characters: evaluate pose/clip deformation diagnostics (test_pose), author custom STEP (add_clip) or procedural (add_procedural_clip) clips, SLERP-blend clips (blend_clips), retarget clips across skeletons (retarget_clip), extract root motion (extract_root_motion), solve analytic 2-bone IK (solve_two_bone_ik) or multi-bone joint-limited FABRIK IK (solve_fabrik_ik), and bake secondary spring-bone chain physics (bake_spring_chain).",
             animate_character_schema(),
             false,
         ),
@@ -819,14 +880,104 @@ fn call_auto_rig(session: &mut Session, args: &Map<String, Value>) -> Result<Too
         options.min_weight = min_weight;
     }
 
+    let binding_mode = optional_str(args, "binding")?.unwrap_or("euclidean");
     let rev = session.document.revision() + 1;
-    let report = character_skin::auto_bind(mesh, rev, bones, &options)?;
-    let bone_count = report.definition.bones.len();
-    let vertex_count = report.definition.binding.vertex_count;
-    let average_influences_per_vertex = report.average_influences_per_vertex;
-    let bone_summaries = report.bone_summaries;
+    let (def, bone_summaries, average_influences_per_vertex) = match binding_mode {
+        "euclidean" => {
+            let report = character_skin::auto_bind(mesh, rev, bones, &options)?;
+            (
+                report.definition,
+                report.bone_summaries,
+                report.average_influences_per_vertex,
+            )
+        }
+        "voxel_heat" => {
+            let resolution = optional_u32(args, "voxel_resolution")?.unwrap_or(48);
+            if !(12..=128).contains(&resolution) {
+                return Err(format!(
+                    "rig_and_skin 'voxel_resolution' must be in 12..=128 (got {resolution})"
+                )
+                .into());
+            }
+            let diffusion_iterations = optional_u32(args, "diffusion_iterations")?.unwrap_or(64);
+            if !(1..=2000).contains(&diffusion_iterations) {
+                return Err(format!(
+                    "rig_and_skin 'diffusion_iterations' must be in 1..=2000 (got {diffusion_iterations})"
+                )
+                .into());
+            }
+            let vh_opts = character_skin::VoxelHeatBindOptions {
+                resolution,
+                diffusion_iterations,
+                max_influences: options.max_influences,
+            };
+            let skeleton = character_skin::Definition {
+                version: 1,
+                binding: character_skin::Binding {
+                    source_revision: rev,
+                    vertex_count: mesh.vertices.len(),
+                    topology_fingerprint: String::new(),
+                    rest_fingerprint: String::new(),
+                },
+                bones,
+                weights: Vec::new(),
+                morph_targets: Vec::new(),
+                clips: Vec::new(),
+            };
+            let def = character_skin::auto_bind_voxel_heat(mesh, &skeleton, &vh_opts)?;
+            let mut world_frames: Vec<Frame> = Vec::with_capacity(def.bones.len());
+            for bone in &def.bones {
+                let wf = match bone.parent {
+                    Some(p) => world_frames[p as usize].compose(&bone.rest_local),
+                    None => bone.rest_local.clone(),
+                };
+                world_frames.push(wf);
+            }
+            let mut influenced_counts = vec![0usize; def.bones.len()];
+            let mut max_weights = vec![0.0_f32; def.bones.len()];
+            let mut total_influences = 0usize;
+            for vw in &def.weights {
+                total_influences += vw.len();
+                for inf in vw {
+                    let b = inf.bone as usize;
+                    if inf.weight > 0.01 {
+                        influenced_counts[b] += 1;
+                    }
+                    if inf.weight > max_weights[b] {
+                        max_weights[b] = inf.weight;
+                    }
+                }
+            }
+            let summaries: Vec<character_skin::BoneSummary> = def
+                .bones
+                .iter()
+                .enumerate()
+                .map(|(i, bone)| character_skin::BoneSummary {
+                    index: i as u32,
+                    name: bone.name.clone(),
+                    parent: bone.parent,
+                    world_position: world_frames[i].translation,
+                    influenced_vertices: influenced_counts[i],
+                    max_weight: max_weights[i],
+                })
+                .collect();
+            let avg_inf = if def.weights.is_empty() {
+                0.0
+            } else {
+                (total_influences as f64 / def.weights.len() as f64) as f32
+            };
+            (def, summaries, avg_inf)
+        }
+        other => {
+            return Err(format!(
+                "invalid rig_and_skin 'binding' {other:?}; expected \"euclidean\" or \"voxel_heat\""
+            )
+            .into());
+        }
+    };
+    let bone_count = def.bones.len();
+    let vertex_count = def.binding.vertex_count;
     let had_prev_skin = session.character_skin.is_some();
-    let def = report.definition;
     let committed_rev = session.commit_game_assets_update(|assets, next_rev| {
         reconcile_sockets_for_skin(&mut assets.character_sockets, &def.bones, !had_prev_skin)?;
         let mut stored = def;
@@ -839,6 +990,7 @@ fn call_auto_rig(session: &mut Session, args: &Map<String, Value>) -> Result<Too
     Ok(ToolSuccess::Json(json!({
         "status": "ok",
         "action": "auto_rig",
+        "binding": binding_mode,
         "revision": committed_rev,
         "bone_count": bone_count,
         "vertex_count": vertex_count,
@@ -4047,6 +4199,155 @@ fn call_bake_spring_chain(session: &mut Session, args: &Map<String, Value>) -> R
     })))
 }
 
+fn call_solve_fabrik_ik(args: &Map<String, Value>) -> Result<ToolSuccess> {
+    let raw_positions = args.get("positions").and_then(Value::as_array).ok_or(
+        "animate_character(action='solve_fabrik_ik') requires 'positions' array (>= 2 points)",
+    )?;
+    if raw_positions.len() < 2 {
+        return Err(
+            "animate_character(action='solve_fabrik_ik') requires at least 2 joint positions"
+                .into(),
+        );
+    }
+    let mut positions = Vec::with_capacity(raw_positions.len());
+    for (idx, item) in raw_positions.iter().enumerate() {
+        let arr = item
+            .as_array()
+            .filter(|a| a.len() == 3)
+            .ok_or_else(|| format!("solve_fabrik_ik positions[{idx}] must be [x, y, z]"))?;
+        let mut p = [0.0_f32; 3];
+        for (k, val) in arr.iter().enumerate() {
+            let n = val
+                .as_f64()
+                .ok_or_else(|| format!("solve_fabrik_ik positions[{idx}][{k}] must be a number"))?;
+            let f = n as f32;
+            if !f.is_finite() {
+                return Err(format!("solve_fabrik_ik positions[{idx}][{k}] must be finite").into());
+            }
+            p[k] = f;
+        }
+        positions.push(p);
+    }
+
+    let target_f64 = optional_vec3_f64(args, "target")?
+        .ok_or("animate_character(action='solve_fabrik_ik') requires 'target' [x, y, z]")?;
+    let target = to_f32_vec3(target_f64, "solve_fabrik_ik target")?;
+
+    let joint_limits: Option<Vec<character_skin::JointLimit>> = if let Some(raw_limits) =
+        args.get("joint_limits").filter(|v| !v.is_null())
+    {
+        let parsed: Vec<character_skin::JointLimit> = serde_json::from_value(raw_limits.clone())
+            .map_err(|e| format!("solve_fabrik_ik invalid 'joint_limits': {e}"))?;
+        Some(parsed)
+    } else {
+        None
+    };
+
+    let max_iters = optional_u32(args, "max_iters")?.unwrap_or(32) as usize;
+    if !(1..=256).contains(&max_iters) {
+        return Err(
+            format!("solve_fabrik_ik 'max_iters' must be in 1..=256 (got {max_iters})").into(),
+        );
+    }
+    let tol_f64 = optional_f64(args, "tolerance")?.unwrap_or(1e-3);
+    if tol_f64 < 0.0 || !(tol_f64 as f32).is_finite() {
+        return Err("solve_fabrik_ik 'tolerance' must be finite and >= 0".into());
+    }
+
+    let res = character_skin::solve_fabrik_ik(
+        &positions,
+        target,
+        joint_limits.as_deref(),
+        max_iters,
+        tol_f64 as f32,
+    )?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "solve_fabrik_ik",
+        "positions": res.positions,
+        "iterations": res.iterations,
+        "reach_error": res.reach_error,
+        "reached": res.reached,
+        "clamped": res.clamped,
+    })))
+}
+
+fn call_retarget_clip(session: &mut Session, args: &Map<String, Value>) -> Result<ToolSuccess> {
+    require_ordinary_mode(session, "animate_character")?;
+    let dst_skin = active_skin(session)?.clone();
+    let mesh = session.document.mesh();
+    let rev = session.active_content_revision();
+    character_skin::validate(mesh, rev, &dst_skin)?;
+
+    let clip_name = require_str(args, "clip_name")?.trim().to_owned();
+    if clip_name.is_empty() {
+        return Err(
+            "animate_character(action='retarget_clip') 'clip_name' must be non-empty".into(),
+        );
+    }
+    let output_clip_name = optional_str(args, "output_clip_name")?
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&clip_name)
+        .to_owned();
+
+    let bone_map: BTreeMap<String, String> =
+        if let Some(raw_map) = args.get("bone_map").filter(|v| !v.is_null()) {
+            serde_json::from_value(raw_map.clone())
+                .map_err(|e| format!("retarget_clip invalid 'bone_map': {e}"))?
+        } else {
+            BTreeMap::new()
+        };
+
+    let src_skin = if let Some(src_path) = optional_str(args, "source_glb_path")? {
+        let bytes = std::fs::read(src_path).map_err(|e| {
+            format!("retarget_clip failed to read source_glb_path {src_path:?}: {e}")
+        })?;
+        let imported = import_glb(&bytes, &ImportOptions::default()).map_err(|e| {
+            format!("retarget_clip failed to import source_glb_path {src_path:?}: {e}")
+        })?;
+        imported.skin.ok_or_else(|| {
+            format!("retarget_clip source_glb_path {src_path:?} contains no character skin")
+        })?
+    } else {
+        dst_skin.clone()
+    };
+
+    let src_clip = src_skin
+        .clips
+        .iter()
+        .find(|c| c.name == clip_name)
+        .ok_or_else(|| format!("retarget_clip unknown source clip {clip_name:?}"))?;
+
+    let mut retargeted = character_skin::retarget_clip(&src_skin, &dst_skin, src_clip, &bone_map)?;
+    retargeted.name = output_clip_name.clone();
+    let keyframes = retargeted.keys.len();
+
+    let mut updated = dst_skin;
+    if let Some(existing) = updated
+        .clips
+        .iter_mut()
+        .find(|c| c.name == output_clip_name)
+    {
+        *existing = retargeted;
+    } else {
+        updated.clips.push(retargeted);
+    }
+    character_skin::validate(mesh, rev, &updated)?;
+    let total_clips = updated.clips.len();
+    commit_updated_skin(session, updated)?;
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "action": "retarget_clip",
+        "clip_name": output_clip_name,
+        "source_clip_name": clip_name,
+        "keyframes": keyframes,
+        "total_clips": total_clips,
+    })))
+}
+
 fn call_clear(session: &mut Session) -> Result<ToolSuccess> {
     require_ordinary_mode(session, "rig_and_skin")?;
     session.commit_game_assets_update(|assets, _| {
@@ -4096,9 +4397,11 @@ pub(super) fn call_rig_tool(
             "blend_clips" => call_blend_clips(session, args),
             "extract_root_motion" => call_extract_root_motion(session, args),
             "solve_two_bone_ik" => call_solve_two_bone_ik(args),
+            "solve_fabrik_ik" => call_solve_fabrik_ik(args),
+            "retarget_clip" => call_retarget_clip(session, args),
             "bake_spring_chain" => call_bake_spring_chain(session, args),
             other => Err(format!(
-                "invalid animate_character action {other:?}; expected \"test_pose\", \"add_clip\", \"add_procedural_clip\", \"blend_clips\", \"extract_root_motion\", \"solve_two_bone_ik\", or \"bake_spring_chain\""
+                "invalid animate_character action {other:?}; expected \"test_pose\", \"add_clip\", \"add_procedural_clip\", \"blend_clips\", \"extract_root_motion\", \"solve_two_bone_ik\", \"solve_fabrik_ik\", \"retarget_clip\", or \"bake_spring_chain\""
             )
             .into()),
         },
@@ -4132,6 +4435,8 @@ pub(super) fn call_rig_tool(
             "blend_clips" => call_blend_clips(session, args),
             "extract_root_motion" => call_extract_root_motion(session, args),
             "solve_two_bone_ik" => call_solve_two_bone_ik(args),
+            "solve_fabrik_ik" => call_solve_fabrik_ik(args),
+            "retarget_clip" => call_retarget_clip(session, args),
             "mirror_morph" => call_mirror_morph(session, args),
             "add_hair" => call_add_hair(session, args),
             "build_character_base" => call_build_character_base(session, args),

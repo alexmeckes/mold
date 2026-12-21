@@ -20,6 +20,7 @@ For a task in progress, jump to [construction](#construction-and-solid-operation
 
 - [Mold Constitution](../CONSTITUTION.md): mission, hard engineering invariants, crate layering, and evidence standards.
 - [Changelog](../CHANGELOG.md): Phase 1–33 capability history and workspace refactoring log.
+- [Kiln, Bevy & WASM Runtime Integration Guide](kiln-wasm-integration.md): embed `mold-runtime` (`wasm32-unknown-unknown` & native) with HTTP `Range` streaming, frustum/instance batching, `TrimeshBvh`, `NavMesh`, and `CharacterAnimator`.
 - [MCP Daily-Driver Setup Guide](mcp-setup.md): connect `mold mcp` + `Mold • Studio 3.0` (`--live-port`) to Antigravity, Claude Desktop, Cursor, VS Code, or Python.
 - [Agent and client guide](agent-guide.md): choose an API layer, discover one operation, make semantic selections and recover transactions.
 - [Agent workflow](agent-workflow.md): ordinary-session count-checked targets, preflight diagnostics, goal-checked previews, candidate overlays and Python client.

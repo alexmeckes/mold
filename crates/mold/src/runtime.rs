@@ -9,9 +9,11 @@ use std::path::Path;
 
 pub use mesh_model::character_skin::runtime::bake_spring_chain_to_clip;
 pub use mold_runtime::{
-    CharacterAnimator, CrossfadeState, PlaybackState, SpringChainConfig, StreamedInstance,
-    StreamingDelta, TerrainSample, TerrainSampleRef, TwoBoneIkResult, WorldCapsule, WorldStreamer,
-    WorldStreamerConfig,
+    BvhNode, CapsuleSweepHit, CharacterAnimator, CrossfadeState, Frustum, InstanceBatch, NavMesh,
+    NavPathScratch, NavPoly, NavPortal, OffMeshLink, PlaybackState, RayHit, SphereCastHit,
+    SpringChainConfig, StreamedInstance, StreamingDelta, TerrainSample, TerrainSampleRef,
+    TrimeshBvh, TwoBoneIkResult, WorldCapsule, WorldStreamer, WorldStreamerConfig,
+    stitch_navmesh_chunks,
 };
 
 /// Lazily stream ONLY `asset_name` from an indexed `MOLDPAK1` byte slice (without decoding any

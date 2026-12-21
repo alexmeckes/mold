@@ -6,11 +6,13 @@ use mesh_model::{
     collision::{AutoCollisionMode, VhacdOptions, decompose_convex_vhacd, fit_collision},
     deform::{Deformation, LatticeOutside},
     game::{
-        Edit as GameEdit, GameOperation, HighToLowBakeOptions, Projection as UvProjection,
-        bake::{BakeOptions, bake_procedural_maps},
+        Edit as GameEdit, ExtendedBakeOptions, GameOperation, HighPolySource, HighToLowBakeOptions,
+        MAX_BAKE_SIZE, Projection as UvProjection,
+        bake::{BakeOptions, bake_extended_maps, bake_procedural_maps},
         bake_high_to_low,
         derived::{
             LodAssessmentOptions, LodMethod, LodOptions, assess_lods, lod_chain_with_options,
+            simplify_skinned_mesh,
         },
         export::{AlphaMode, Material, TextureReference},
         uv::{SmartUvOptions, inspect_smart_uv_report, smart_unwrap_and_pack},
@@ -261,6 +263,10 @@ pub(super) fn definitions() -> Vec<Value> {
                         "type": "boolean",
                         "default": true,
                         "description": "Weight attribute preservation across material/UV boundaries during QEM reduction."
+                    },
+                    "preserve_skin": {
+                        "type": "boolean",
+                        "description": "When the session has an active character rig, simplify using skin-preserving QEM (simplify_skinned_mesh) so normalized 4-bone weights stay valid across LODs (default true when rigged)."
                     },
                     "max_error": {
                         "type": "number",
@@ -527,9 +533,14 @@ fn bake_pbr_maps_schema() -> Value {
         "resolution": {
             "type": "integer",
             "minimum": 64,
-            "maximum": 1024,
+            "maximum": 4096,
             "default": 256,
-            "description": "Square texture map resolution in pixels (64..=1024, default 256)."
+            "description": "Square texture map resolution in pixels (64..=4096, default 256)."
+        },
+        "ssaa_2x2": {
+            "type": "boolean",
+            "default": false,
+            "description": "Enable 2x2 supersampling antialiasing (4 sub-texel samples averaged per texel) via the extended studio baker."
         },
         "ao_samples": {
             "type": "integer",
@@ -1605,11 +1616,76 @@ fn call_generate_lods(session: &mut Session, args: &Map<String, Value>) -> Resul
 
     let preserve_seams = optional_bool(args, "preserve_seams", true)?;
     let preserve_material_boundaries = optional_bool(args, "preserve_material_boundaries", true)?;
+    let preserve_skin = optional_bool(args, "preserve_skin", session.character_skin.is_some())?;
     let max_error_opt = optional_f64(args, "max_error")?;
     if let Some(me) = max_error_opt
         && me <= 0.0
     {
         return Err("generate_lods 'max_error' must be positive".into());
+    }
+
+    if preserve_skin && let Some(active_skin) = session.character_skin.as_ref() {
+        let mut stored_lods = Vec::with_capacity(targets.len());
+        let mut rows = Vec::with_capacity(targets.len());
+        for (idx, &target_triangles) in targets.iter().enumerate() {
+            let level = idx + 1;
+            let (mut lod_mesh, lod_skin) =
+                simplify_skinned_mesh(source, active_skin, target_triangles, preserve_seams)?;
+            let mut reunwrapped = false;
+            if has_degenerate_uv0(&lod_mesh) {
+                ensure_valid_lod_uvs(&mut lod_mesh);
+                reunwrapped = true;
+            }
+            let actual_triangles = mesh_model::triangulate(&lod_mesh)?.mesh.triangles.len();
+            let target_reached = actual_triangles <= target_triangles;
+            let vertices = lod_mesh.vertices.len();
+            let faces = lod_mesh.faces.len();
+            let boundary_edges = count_boundary_edges(&lod_mesh);
+            let reduction_ratio = (actual_triangles as f64) / (source_triangles as f64);
+
+            stored_lods.push(crate::SessionLod {
+                level,
+                target_triangles,
+                actual_triangles,
+                mesh: lod_mesh,
+                max_distance_error: 0.0,
+                max_normal_error_deg: 0.0,
+                source_revision,
+            });
+            rows.push(json!({
+                "level": level,
+                "target_triangles": target_triangles,
+                "actual_triangles": actual_triangles,
+                "target_reached": target_reached,
+                "termination": if target_reached { "target_reached" } else { "exhausted" },
+                "uv_reunwrapped": reunwrapped,
+                "skinned": true,
+                "skin_vertices": lod_skin.weights.len(),
+                "skin_bones": lod_skin.bones.len(),
+                "reduction_ratio": reduction_ratio,
+                "vertices": vertices,
+                "faces": faces,
+                "boundary_edges": boundary_edges,
+                "max_distance_error": 0.0,
+                "max_normal_error_deg": 0.0,
+            }));
+        }
+        let source_revision = session.commit_game_assets_update(|assets, next_rev| {
+            for lod in &mut stored_lods {
+                lod.source_revision = next_rev;
+            }
+            assets.lods = stored_lods;
+            Ok(())
+        })?;
+        return Ok(ToolSuccess::Json(json!({
+            "source_triangles": source_triangles,
+            "source_revision": source_revision,
+            "method": "skinned_qem",
+            "preserve_seams": preserve_seams,
+            "preserve_material_boundaries": preserve_material_boundaries,
+            "skin_preserved": true,
+            "lods": rows,
+        })));
     }
 
     let default_diag = mesh_aabb(source).map_or(1.0, |(lo, hi)| {
@@ -2559,11 +2635,13 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
     }
 
     let resolution = optional_u32(args, "resolution")?.unwrap_or(256);
-    if !(64..=1024).contains(&resolution) {
-        return Err(
-            format!("bake_pbr_maps 'resolution' must be in 64..=1024 (got {resolution})").into(),
-        );
+    if !(64..=MAX_BAKE_SIZE).contains(&resolution) {
+        return Err(format!(
+            "bake_pbr_maps 'resolution' must be in 64..={MAX_BAKE_SIZE} (got {resolution})"
+        )
+        .into());
     }
+    let ssaa_2x2 = optional_bool(args, "ssaa_2x2", false)?;
 
     let ao_radius = match optional_f64(args, "ao_radius")? {
         Some(r) => {
@@ -2690,27 +2768,145 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
             )
             .into());
         }
-        let h2l_opts = HighToLowBakeOptions {
-            bake: opts,
-            cage_distance,
-            max_ray_distance,
-        };
-        (
-            bake_high_to_low(session.document.mesh(), high_poly, &h2l_opts)?,
-            true,
-        )
+        if ssaa_2x2 {
+            let ext = bake_extended_maps(
+                session.document.mesh(),
+                HighPolySource::Mesh(high_poly),
+                None,
+                &ExtendedBakeOptions {
+                    resolution,
+                    ssaa_2x2: true,
+                    ao_samples,
+                    ao_radius,
+                    cage_distance,
+                    max_ray_distance,
+                    dilation_px,
+                    bake_normal,
+                    bake_ao,
+                    bake_curvature,
+                    bake_height: false,
+                    bake_thickness: false,
+                    bake_bent_normal: false,
+                    bake_color_id: false,
+                    transfer_albedo: false,
+                    transfer_metallic_roughness: false,
+                    transfer_emissive: false,
+                    ..ExtendedBakeOptions::default()
+                },
+            )?;
+            (
+                mesh_model::game::BakedMaps {
+                    resolution: ext.resolution,
+                    ao_png: ext.ao_png,
+                    curvature_png: ext.curvature_png,
+                    normal_png: ext.normal_png,
+                    coverage: ext.coverage,
+                    mean_ao: ext.mean_ao,
+                    rasterized_texels: ext.rasterized_texels,
+                },
+                true,
+            )
+        } else {
+            let h2l_opts = HighToLowBakeOptions {
+                bake: opts,
+                cage_distance,
+                max_ray_distance,
+            };
+            (
+                bake_high_to_low(session.document.mesh(), high_poly, &h2l_opts)?,
+                true,
+            )
+        }
     } else if use_high_poly {
         let high_poly = session.high_poly_source.as_ref().ok_or(
             "bake_pbr_maps(use_high_poly=true) requires a captured high-poly mesh; call bake_pbr_maps(action='capture_high_poly') while on the high-poly mesh first (or pass 'high_poly_checkpoint')",
         )?;
-        let h2l_opts = HighToLowBakeOptions {
-            bake: opts,
-            cage_distance,
-            max_ray_distance,
-        };
+        if ssaa_2x2 {
+            let ext = bake_extended_maps(
+                session.document.mesh(),
+                HighPolySource::Mesh(high_poly),
+                None,
+                &ExtendedBakeOptions {
+                    resolution,
+                    ssaa_2x2: true,
+                    ao_samples,
+                    ao_radius,
+                    cage_distance,
+                    max_ray_distance,
+                    dilation_px,
+                    bake_normal,
+                    bake_ao,
+                    bake_curvature,
+                    bake_height: false,
+                    bake_thickness: false,
+                    bake_bent_normal: false,
+                    bake_color_id: false,
+                    transfer_albedo: false,
+                    transfer_metallic_roughness: false,
+                    transfer_emissive: false,
+                    ..ExtendedBakeOptions::default()
+                },
+            )?;
+            (
+                mesh_model::game::BakedMaps {
+                    resolution: ext.resolution,
+                    ao_png: ext.ao_png,
+                    curvature_png: ext.curvature_png,
+                    normal_png: ext.normal_png,
+                    coverage: ext.coverage,
+                    mean_ao: ext.mean_ao,
+                    rasterized_texels: ext.rasterized_texels,
+                },
+                true,
+            )
+        } else {
+            let h2l_opts = HighToLowBakeOptions {
+                bake: opts,
+                cage_distance,
+                max_ray_distance,
+            };
+            (
+                bake_high_to_low(session.document.mesh(), high_poly, &h2l_opts)?,
+                true,
+            )
+        }
+    } else if ssaa_2x2 {
+        let ext = bake_extended_maps(
+            session.document.mesh(),
+            HighPolySource::Mesh(session.document.mesh()),
+            None,
+            &ExtendedBakeOptions {
+                resolution,
+                ssaa_2x2: true,
+                ao_samples,
+                ao_radius,
+                cage_distance,
+                max_ray_distance,
+                dilation_px,
+                bake_normal,
+                bake_ao,
+                bake_curvature,
+                bake_height: false,
+                bake_thickness: false,
+                bake_bent_normal: false,
+                bake_color_id: false,
+                transfer_albedo: false,
+                transfer_metallic_roughness: false,
+                transfer_emissive: false,
+                ..ExtendedBakeOptions::default()
+            },
+        )?;
         (
-            bake_high_to_low(session.document.mesh(), high_poly, &h2l_opts)?,
-            true,
+            mesh_model::game::BakedMaps {
+                resolution: ext.resolution,
+                ao_png: ext.ao_png,
+                curvature_png: ext.curvature_png,
+                normal_png: ext.normal_png,
+                coverage: ext.coverage,
+                mean_ao: ext.mean_ao,
+                rasterized_texels: ext.rasterized_texels,
+            },
+            false,
         )
     } else {
         (bake_procedural_maps(session.document.mesh(), &opts)?, false)
@@ -2787,6 +2983,7 @@ fn call_bake_pbr_maps(session: &mut Session, args: &Map<String, Value>) -> Resul
 
     let mut payload = json!({
         "high_to_low": high_to_low,
+        "ssaa_2x2": ssaa_2x2,
         "resolution": maps.resolution,
         "coverage": maps.coverage,
         "mean_ao": maps.mean_ao,

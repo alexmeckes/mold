@@ -10351,3 +10351,140 @@ fn mcp_tier12_voxel_remesh_vhacd_auto_clamp_bevel_and_lscm_uv1() {
         "expected clean exit code 0; stderr={stderr_text}"
     );
 }
+
+#[test]
+fn mcp_wave_a_voxel_heat_material_graph_and_skinned_lods() {
+    let mut client = McpClient::spawn();
+    let init = client.request(
+        "initialize",
+        json!({
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": { "name": "wave-a-wireup", "version": "0.1.0" }
+        }),
+    );
+    assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
+    client.send_notification("notifications/initialized", json!({}));
+
+    // 0. Tool surface stays cleanly pinned at 53 curated tools.
+    let listed = client.request("tools/list", json!({}));
+    let tools = listed["result"]["tools"]
+        .as_array()
+        .expect("tools/list array");
+    assert_eq!(tools.len(), 53, "expected 53 MCP tools");
+
+    // 1. Build a watertight stylized humanoid base and bind with volumetric geodesic voxel_heat!
+    let base = client.call_tool_json(
+        "character_sculpt",
+        json!({
+            "action": "build_character_base",
+            "archetype": "stylized",
+            "pose": "a_pose",
+            "resolution": 16,
+            "auto_rig": false
+        }),
+    );
+    assert_eq!(base["status"], json!("ok"), "{base}");
+
+    let rigged = client.call_tool_json(
+        "rig_and_skin",
+        json!({
+            "action": "auto_rig",
+            "preset": "biped",
+            "binding": "voxel_heat",
+            "voxel_resolution": 20,
+            "diffusion_iterations": 24
+        }),
+    );
+    assert_eq!(rigged["status"], json!("ok"), "{rigged}");
+    assert_eq!(rigged["binding"], json!("voxel_heat"), "{rigged}");
+    assert_eq!(rigged["bone_count"], json!(13), "{rigged}");
+
+    // 2. Verify FABRIK multi-bone IK on animate_character.
+    let fabrik = client.call_tool_json(
+        "animate_character",
+        json!({
+            "action": "solve_fabrik_ik",
+            "positions": [
+                [0.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0],
+                [0.0, 0.0, 2.0],
+                [0.0, 0.0, 3.0]
+            ],
+            "target": [1.5, 0.5, 1.8],
+            "max_iters": 32,
+            "tolerance": 0.005
+        }),
+    );
+    assert_eq!(fabrik["status"], json!("ok"), "{fabrik}");
+    assert_eq!(fabrik["reached"], json!(true), "{fabrik}");
+
+    // 3. Evaluate a composable MaterialGraph DAG via synthesize_material while preserving the rig!
+    let graph = mesh_model::game::worn_painted_armor_graph();
+    let synth = client.call_tool_json(
+        "synthesize_material",
+        json!({
+            "material_graph": serde_json::to_value(&graph).unwrap(),
+            "material_name": "graph_armor",
+            "resolution": 64,
+            "ao_samples": 4,
+            "dilation_px": 2
+        }),
+    );
+    assert_eq!(synth["status"], json!("ok"), "{synth}");
+    assert_eq!(synth["mode"], json!("material_graph"), "{synth}");
+    assert_eq!(synth["embedded_in_session"], json!(true), "{synth}");
+    assert_eq!(synth["rig_preserved"], json!(true), "{synth}");
+    assert!(
+        synth["textures"]["albedo"]["byte_length"]
+            .as_u64()
+            .unwrap_or(0)
+            > 100,
+        "expected non-empty synthesized albedo PNG: {synth}"
+    );
+
+    // 4. Generate LODs on the rigged character — automatically preserves normalized skin weights!
+    let lods = client.call_tool_json(
+        "generate_lods",
+        json!({
+            "ratios": [0.6],
+            "preserve_seams": false
+        }),
+    );
+    assert_eq!(lods["skin_preserved"], json!(true), "{lods}");
+    assert_eq!(lods["method"], json!("skinned_qem"), "{lods}");
+    let src_tris = lods["source_triangles"].as_u64().unwrap();
+    let lod1 = &lods["lods"][0];
+    assert_eq!(lod1["skinned"], json!(true), "{lods}");
+    assert!(
+        lod1["actual_triangles"].as_u64().unwrap() < src_tris,
+        "expected skinned LOD1 to reduce triangles below {src_tris}: {lods}"
+    );
+    assert!(
+        lod1["skin_vertices"].as_u64().unwrap_or(0) > 0,
+        "expected valid skin weights on LOD1: {lods}"
+    );
+
+    // 5. Verify bake_pbr_maps with ssaa_2x2=true!
+    let baked = client.call_tool_json(
+        "bake_pbr_maps",
+        json!({
+            "resolution": 64,
+            "ssaa_2x2": true,
+            "ao_samples": 4,
+            "dilation_px": 2
+        }),
+    );
+    assert_eq!(baked["ssaa_2x2"], json!(true), "{baked}");
+    assert!(
+        baked["maps"]["normal_bytes"].as_u64().unwrap_or(0) > 100,
+        "expected non-empty SSAA normal PNG: {baked}"
+    );
+
+    let (exit_status, stderr_text) = client.close_and_wait(std::time::Duration::from_secs(5));
+    assert_eq!(
+        exit_status.code(),
+        Some(0),
+        "expected clean exit code 0; stderr={stderr_text}"
+    );
+}

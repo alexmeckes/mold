@@ -3,6 +3,8 @@ use super::*;
 use mesh_model::game::{
     BeltPaintSpec, CharacterPaintPreset, CharacterPaintSpec, CharacterZoneMaterial,
     CharacterZoneRule, CharacterZoneTarget, Edit as GameEdit, FacialPaintSpec, GameOperation,
+    MAX_BAKE_SIZE, MaterialGraph, MaterialGraphOptions, evaluate_material_graph,
+    export::TextureReference,
     synth::{
         DecalSpec, MaterialPreset, MaterialSynthOptions, TopCoatKind,
         apply_synthesized_maps_to_material, synthesize_pbr_material,
@@ -306,7 +308,7 @@ fn belt_paint_schema() -> Value {
 pub(super) fn definitions() -> Vec<Value> {
     vec![tool_def(
         "synthesize_material",
-        "Synthesize a complete procedural PBR texture set (albedo, metallic-roughness, tangent-space normal, and ambient occlusion PNGs) onto UV0 from single-material presets (painted_metal, brushed_metal, weathered_stone, wood_grain, concrete, scifi_panel) OR multi-zone character_preset painting (frontier_ranger, armored_knight, stylized_hero, timber_wolf, custom with named face roles, zone overrides, facial features, and waist belt), auto-unwrapping missing UVs, preserving active character rigs, binding and embedding textures on the target material slot for clean GLB export, and optionally writing PNG files to output_dir.",
+        "Synthesize a complete procedural PBR texture set (albedo, metallic-roughness, tangent-space normal, ambient occlusion, and optional emissive PNGs) onto UV0 from single-material presets (painted_metal, brushed_metal, weathered_stone, wood_grain, concrete, scifi_panel), multi-zone character_preset painting (frontier_ranger, armored_knight, stylized_hero, timber_wolf, custom), OR a custom composable procedural material_graph DAG ({ nodes, output }), auto-unwrapping missing UVs, preserving active character rigs, binding and embedding textures on the target material slot for clean GLB export, and optionally writing PNG files to output_dir.",
         json!({
             "type": "object",
             "properties": {
@@ -320,7 +322,7 @@ pub(super) fn definitions() -> Vec<Value> {
                         "concrete",
                         "scifi_panel"
                     ],
-                    "description": "Single-material procedural PBR preset to synthesize (mutually exclusive with 'character_preset')."
+                    "description": "Single-material procedural PBR preset to synthesize (mutually exclusive with 'character_preset' and 'material_graph')."
                 },
                 "character_preset": {
                     "type": "string",
@@ -331,7 +333,11 @@ pub(super) fn definitions() -> Vec<Value> {
                         "timber_wolf",
                         "custom"
                     ],
-                    "description": "Multi-zone character PBR painting preset (mutually exclusive with 'preset')."
+                    "description": "Multi-zone character PBR painting preset (mutually exclusive with 'preset' and 'material_graph')."
+                },
+                "material_graph": {
+                    "type": "object",
+                    "description": "Composable procedural MaterialGraph DAG ({ nodes: { name: MatNode }, output: OutputPbrPins }) evaluated onto UV0 (mutually exclusive with 'preset' and 'character_preset')."
                 },
                 "use_named_roles": {
                     "type": "boolean",
@@ -368,9 +374,9 @@ pub(super) fn definitions() -> Vec<Value> {
                 "resolution": {
                     "type": "integer",
                     "minimum": 64,
-                    "maximum": 1024,
+                    "maximum": 4096,
                     "default": 256,
-                    "description": "Square output texture resolution in pixels (64..=1024, default 256)."
+                    "description": "Square output texture resolution in pixels (64..=1024 for presets, 64..=4096 for material_graph, default 256)."
                 },
                 "scale": {
                     "type": "number",
@@ -1382,6 +1388,295 @@ fn call_synthesize_character_material(
     })))
 }
 
+fn call_synthesize_material_graph(
+    session: &mut Session,
+    args: &Map<String, Value>,
+    graph_val: &Value,
+) -> Result<ToolSuccess> {
+    let graph: MaterialGraph = serde_json::from_value(graph_val.clone())
+        .map_err(|e| format!("synthesize_material invalid 'material_graph': {e}"))?;
+    graph.validate()?;
+    let node_count = graph.nodes.len();
+
+    let raw_material_name = optional_str(args, "material_name")?
+        .unwrap_or("material_graph")
+        .trim();
+    if raw_material_name.is_empty()
+        || raw_material_name.len() > 128
+        || raw_material_name.chars().any(char::is_control)
+    {
+        return Err(
+            "synthesize_material 'material_name' must be 1..=128 non-control characters".into(),
+        );
+    }
+    let material_name = raw_material_name.to_owned();
+    let prefix = sanitize_prefix(&material_name);
+
+    let target = optional_str(args, "target")?;
+    let (resolved_faces, targeting_all) =
+        resolve_target_faces_for_synth(session.document.content(), target)?;
+
+    let resolution = optional_u32(args, "resolution")?.unwrap_or(256);
+    if !(64..=MAX_BAKE_SIZE).contains(&resolution) {
+        return Err(format!(
+            "synthesize_material(material_graph) 'resolution' must be in 64..={MAX_BAKE_SIZE} (got {resolution})"
+        )
+        .into());
+    }
+    let ao_samples = optional_u32(args, "ao_samples")?.unwrap_or(12);
+    if !(4..=64).contains(&ao_samples) {
+        return Err(format!(
+            "synthesize_material 'ao_samples' must be in 4..=64 (got {ao_samples})"
+        )
+        .into());
+    }
+    let dilation_px = optional_u32(args, "dilation_px")?.unwrap_or(4);
+    if dilation_px > 16 {
+        return Err(format!(
+            "synthesize_material 'dilation_px' must be in 0..=16 (got {dilation_px})"
+        )
+        .into());
+    }
+    let height_normal_strength = parse_range_f32(args, "bump_strength", 0.0, 8.0, 2.0)?;
+    let auto_unwrap = optional_bool(args, "auto_unwrap", true)?;
+    let embed_in_session = optional_bool(args, "embed_in_session", true)?;
+    let request_id_opt = optional_str(args, "request_id")?.map(str::to_owned);
+    let output_dir = match optional_str(args, "output_dir")? {
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Err(
+                    "synthesize_material 'output_dir' must be non-empty when provided".into(),
+                );
+            }
+            Some(PathBuf::from(trimmed))
+        }
+        None => None,
+    };
+
+    let prev_mesh = session
+        .character_skin
+        .as_ref()
+        .map(|_| session.document.mesh().clone());
+
+    let mut auto_unwrapped = false;
+    if auto_unwrap && !has_non_zero_uvs(session.document.mesh()) {
+        let all_faces: Vec<FaceId> = session.document.mesh().faces.keys().copied().collect();
+        let unwrap_req_id = request_id_opt.as_ref().map_or_else(
+            || session.next_mcp_request_id("synthesize_material_unwrap"),
+            |r| format!("{r}:unwrap"),
+        );
+        let rev = session.document.revision();
+        session.execute(Request::Apply {
+            detail: ResponseDetail::Compact,
+            request_id: unwrap_req_id,
+            expected_revision: rev,
+            commands: vec![DocumentCommand::Operation {
+                operation: Operation::Game(GameOperation::Edit {
+                    faces: all_faces,
+                    edit: GameEdit::SmartUnwrapPack {
+                        angle_limit_deg: 45.0,
+                        margin: 0.02,
+                        texel_density: None,
+                        texture_size: resolution.min(4096),
+                    },
+                }),
+                output_prefix: None,
+            }],
+        })?;
+        auto_unwrapped = true;
+    }
+
+    let mg_opts = MaterialGraphOptions {
+        resolution,
+        ao_samples,
+        dilation_px,
+        height_normal_strength,
+        ..MaterialGraphOptions::default()
+    };
+    let maps = evaluate_material_graph(session.document.mesh(), &graph, &mg_opts)?;
+
+    let albedo_uri = format!("{prefix}_albedo.png");
+    let mr_uri = format!("{prefix}_mr.png");
+    let normal_uri = format!("{prefix}_normal.png");
+    let ao_uri = format!("{prefix}_ao.png");
+    let emissive_uri = maps
+        .emissive_png
+        .as_ref()
+        .map(|_| format!("{prefix}_emissive.png"));
+
+    let albedo_bytes = maps.albedo_png.len();
+    let mr_bytes = maps.metallic_roughness_png.len();
+    let normal_bytes = maps.normal_png.len();
+    let ao_bytes = maps.ao_png.len();
+    let emissive_bytes = maps.emissive_png.as_ref().map(Vec::len);
+
+    let (albedo_path, mr_path, normal_path, ao_path, emissive_path) = if let Some(dir) = &output_dir
+    {
+        let p_albedo = dir.join(&albedo_uri);
+        let p_mr = dir.join(&mr_uri);
+        let p_normal = dir.join(&normal_uri);
+        let p_ao = dir.join(&ao_uri);
+        super::super::tools::write_bytes_atomic(&p_albedo, &maps.albedo_png)?;
+        super::super::tools::write_bytes_atomic(&p_mr, &maps.metallic_roughness_png)?;
+        super::super::tools::write_bytes_atomic(&p_normal, &maps.normal_png)?;
+        super::super::tools::write_bytes_atomic(&p_ao, &maps.ao_png)?;
+        let p_em = if let (Some(uri), Some(bytes)) = (&emissive_uri, &maps.emissive_png) {
+            let p = dir.join(uri);
+            super::super::tools::write_bytes_atomic(&p, bytes)?;
+            Some(p.to_string_lossy().into_owned())
+        } else {
+            None
+        };
+        (
+            Some(p_albedo.to_string_lossy().into_owned()),
+            Some(p_mr.to_string_lossy().into_owned()),
+            Some(p_normal.to_string_lossy().into_owned()),
+            Some(p_ao.to_string_lossy().into_owned()),
+            p_em,
+        )
+    } else {
+        (None, None, None, None, None)
+    };
+
+    let mut assigned_faces = 0usize;
+    let material_id = if embed_in_session {
+        let slot = allocate_material_slot(session, &material_name, targeting_all)?;
+        let needs_set_material = resolved_faces.iter().any(|fid| {
+            session
+                .document
+                .mesh()
+                .faces
+                .get(fid)
+                .is_some_and(|face| face.material != slot)
+        });
+        assigned_faces = resolved_faces.len();
+        let mut material = session.materials.get(&slot).cloned().unwrap_or_default();
+        material.name = Some(material_name.clone());
+        material.base_color = [1.0, 1.0, 1.0, 1.0];
+        material.metallic = 1.0;
+        material.roughness = 1.0;
+        material.base_color_texture = Some(TextureReference {
+            uri: albedo_uri.clone(),
+            tex_coord: 0,
+        });
+        material.metallic_roughness_texture = Some(TextureReference {
+            uri: mr_uri.clone(),
+            tex_coord: 0,
+        });
+        material.normal_texture = Some(TextureReference {
+            uri: normal_uri.clone(),
+            tex_coord: 0,
+        });
+        material.normal_scale = Some(1.0);
+        material.occlusion_texture = Some(TextureReference {
+            uri: ao_uri.clone(),
+            tex_coord: 0,
+        });
+        material.occlusion_strength = Some(1.0);
+        if let Some(ref em_u) = emissive_uri {
+            material.emissive_factor = [1.0, 1.0, 1.0];
+            material.emissive_texture = Some(TextureReference {
+                uri: em_u.clone(),
+                tex_coord: 0,
+            });
+        }
+
+        let mut new_embedded = session.embedded_textures.clone();
+        new_embedded.insert(albedo_uri.clone(), maps.albedo_png);
+        new_embedded.insert(mr_uri.clone(), maps.metallic_roughness_png);
+        new_embedded.insert(normal_uri.clone(), maps.normal_png);
+        new_embedded.insert(ao_uri.clone(), maps.ao_png);
+        if let (Some(em_u), Some(em_png)) = (emissive_uri.clone(), maps.emissive_png) {
+            new_embedded.insert(em_u, em_png);
+        }
+
+        if needs_set_material {
+            let mat_req_id = request_id_opt
+                .unwrap_or_else(|| session.next_mcp_request_id("synthesize_material"));
+            let rev = session.document.revision();
+            session.apply_or_prepare_commands_with_assets(
+                mat_req_id,
+                rev,
+                vec![DocumentCommand::Operation {
+                    operation: Operation::SetMaterial {
+                        faces: resolved_faces,
+                        material: slot,
+                    },
+                    output_prefix: None,
+                }],
+                false,
+                ResponseDetail::Compact,
+                |new_mesh, new_rev, assets| {
+                    if let Some(prev) = prev_mesh.as_ref() {
+                        Session::preserve_character_skin_in_assets(prev, new_mesh, new_rev, assets);
+                    }
+                    assets.embedded_textures = new_embedded;
+                    assets
+                        .material_names
+                        .retain(|k, v| *v != slot || k == &material_name);
+                    assets.materials.insert(slot, material);
+                    assets.material_names.insert(material_name.clone(), slot);
+                    prune_unused_embedded_textures(new_mesh, assets);
+                    Ok(())
+                },
+            )?;
+        } else {
+            let cur_mesh = session.document.mesh().clone();
+            session.commit_game_assets_update(|assets, new_rev| {
+                if let Some(prev) = prev_mesh.as_ref() {
+                    Session::preserve_character_skin_in_assets(prev, &cur_mesh, new_rev, assets);
+                }
+                assets.embedded_textures = new_embedded;
+                assets
+                    .material_names
+                    .retain(|k, v| *v != slot || k == &material_name);
+                assets.materials.insert(slot, material);
+                assets.material_names.insert(material_name.clone(), slot);
+                prune_unused_embedded_textures(&cur_mesh, assets);
+                Ok(())
+            })?;
+        }
+        Some(slot)
+    } else {
+        session.material_names.get(&material_name).copied()
+    };
+
+    let rig_preserved = prev_mesh
+        .as_ref()
+        .is_some_and(|prev| session.preserve_character_skin_if_geometry_unchanged(prev));
+
+    let mut textures = json!({
+        "albedo": texture_entry(albedo_uri, albedo_bytes, albedo_path),
+        "metallic_roughness": texture_entry(mr_uri, mr_bytes, mr_path),
+        "normal": texture_entry(normal_uri, normal_bytes, normal_path),
+        "ao": texture_entry(ao_uri, ao_bytes, ao_path),
+    });
+    if let (Some(em_u), Some(em_b), Some(obj)) =
+        (emissive_uri, emissive_bytes, textures.as_object_mut())
+    {
+        obj.insert("emissive".into(), texture_entry(em_u, em_b, emissive_path));
+    }
+
+    Ok(ToolSuccess::Json(json!({
+        "status": "ok",
+        "mode": "material_graph",
+        "node_count": node_count,
+        "material_name": material_name,
+        "material_id": material_id,
+        "resolution": maps.resolution,
+        "coverage": maps.coverage,
+        "rasterized_texels": maps.rasterized_texels,
+        "embedded_in_session": embed_in_session,
+        "auto_unwrapped": auto_unwrapped,
+        "assigned_faces": assigned_faces,
+        "rig_preserved": rig_preserved,
+        "revision": session.document.revision(),
+        "document_id": session.document.id(),
+        "textures": textures,
+    })))
+}
+
 fn call_synthesize_material(
     session: &mut Session,
     args: &Map<String, Value>,
@@ -1399,22 +1694,27 @@ fn call_synthesize_material(
 
     let preset_opt = optional_str(args, "preset")?;
     let character_preset_opt = optional_str(args, "character_preset")?;
-    match (preset_opt, character_preset_opt) {
-        (Some(_), Some(_)) => {
-            return Err(
-                "synthesize_material accepts either 'preset' or 'character_preset', not both"
-                    .into(),
-            );
-        }
-        (None, None) => {
-            return Err(
-                "synthesize_material requires either 'preset' or 'character_preset'".into(),
-            );
-        }
-        (None, Some(char_preset_str)) => {
-            return call_synthesize_character_material(session, args, char_preset_str);
-        }
-        (Some(_), None) => {}
+    let graph_opt = args.get("material_graph").filter(|v| !v.is_null());
+    let mode_count = usize::from(preset_opt.is_some())
+        + usize::from(character_preset_opt.is_some())
+        + usize::from(graph_opt.is_some());
+    if mode_count > 1 {
+        return Err(
+            "synthesize_material accepts exactly one of 'preset', 'character_preset', or 'material_graph'"
+                .into(),
+        );
+    }
+    if mode_count == 0 {
+        return Err(
+            "synthesize_material requires one of 'preset', 'character_preset', or 'material_graph'"
+                .into(),
+        );
+    }
+    if let Some(char_preset_str) = character_preset_opt {
+        return call_synthesize_character_material(session, args, char_preset_str);
+    }
+    if let Some(graph_val) = graph_opt {
+        return call_synthesize_material_graph(session, args, graph_val);
     }
 
     let preset_str = preset_opt.expect("validated above");
