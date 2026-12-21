@@ -252,7 +252,11 @@ pub mod subdivision_surface;
 pub mod surface_attach;
 pub mod surface_path;
 pub mod surface_region;
-pub use boolean::BooleanKind;
+pub use boolean::{
+    ArrangementBooleanKind, ArrangementOptions, ArrangementReport, BooleanKind, BooleanMode,
+    boolean_arrangement, boolean_arrangement_nary, boolean_solid_arrangement,
+    generalized_winding_number,
+};
 pub use loft::LoftSection;
 pub mod constructors;
 pub mod quad;
