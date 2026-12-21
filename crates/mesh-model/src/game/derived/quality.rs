@@ -1847,3 +1847,469 @@ fn check_link(m: &PolyMesh, a: VertexId, b: VertexId) -> Result<(), Rejection> {
     }
     Ok(())
 }
+
+fn skin_weight_diff_sq(
+    wa: &[crate::character_skin::Influence],
+    wb: &[crate::character_skin::Influence],
+) -> f64 {
+    let mut diff_map = BTreeMap::<u32, f64>::new();
+    for inf in wa {
+        *diff_map.entry(inf.bone).or_default() += f64::from(inf.weight);
+    }
+    for inf in wb {
+        *diff_map.entry(inf.bone).or_default() -= f64::from(inf.weight);
+    }
+    diff_map.values().map(|d| d * d).sum()
+}
+
+fn blend_skin_influences(
+    wa: &[crate::character_skin::Influence],
+    wb: &[crate::character_skin::Influence],
+    t: f64,
+) -> Vec<crate::character_skin::Influence> {
+    let omt = (1.0 - t).clamp(0.0, 1.0);
+    let tt = t.clamp(0.0, 1.0);
+    let mut merged = BTreeMap::<u32, f64>::new();
+    for inf in wa {
+        *merged.entry(inf.bone).or_default() += omt * f64::from(inf.weight);
+    }
+    for inf in wb {
+        *merged.entry(inf.bone).or_default() += tt * f64::from(inf.weight);
+    }
+    let mut ranked: Vec<(u32, f64)> = merged
+        .into_iter()
+        .filter(|&(_, w)| w > 1e-7 && w.is_finite())
+        .collect();
+    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    ranked.truncate(crate::character_skin::MAX_INFLUENCES);
+    if ranked.is_empty() {
+        let fallback_bone = wa.first().or_else(|| wb.first()).map_or(0, |inf| inf.bone);
+        return vec![crate::character_skin::Influence {
+            bone: fallback_bone,
+            weight: 1.0,
+        }];
+    }
+    let total: f64 = ranked.iter().map(|&(_, w)| w).sum();
+    let mut out: Vec<crate::character_skin::Influence> = ranked
+        .into_iter()
+        .filter_map(|(bone, w)| {
+            let nw = (w / total) as f32;
+            (nw > 0.0).then_some(crate::character_skin::Influence { bone, weight: nw })
+        })
+        .collect();
+    if out.is_empty() {
+        out.push(crate::character_skin::Influence {
+            bone: wa.first().map_or(0, |inf| inf.bone),
+            weight: 1.0,
+        });
+    }
+    out.sort_by_key(|inf| inf.bone);
+    out
+}
+
+/// Simplifies a rigged character mesh down to `target_triangles` using Garland–Heckbert QEM edge
+/// collapses while preserving normalized 4-bone skin weights across every collapse, penalizing
+/// collapses across bone-weight boundaries, and optionally pinning UV seams.
+///
+/// Guarantees both `validate(&out_mesh)` and `character_skin::validate(&out_mesh, rev, &out_skin)`.
+pub fn simplify_skinned_mesh(
+    mesh: &PolyMesh,
+    skin: &crate::character_skin::CharacterSkin,
+    target_triangles: usize,
+    preserve_uv_seams: bool,
+) -> Result<(PolyMesh, crate::character_skin::CharacterSkin), ModelError> {
+    if target_triangles == 0 {
+        return Err(invalid(
+            "simplify_skinned_mesh requires target_triangles > 0",
+        ));
+    }
+    let revision = skin.binding.source_revision;
+    crate::character_skin::validate(mesh, revision, skin)?;
+
+    let mut m = triangulated_copy(mesh)?;
+    validate(&m)?;
+    if m.faces.len() <= target_triangles {
+        let mut out_skin =
+            crate::character_skin::bind(&m, revision, skin.bones.clone(), skin.weights.clone())?;
+        if !skin.clips.is_empty() {
+            out_skin.clips = skin.clips.clone();
+        }
+        crate::character_skin::validate(&m, revision, &out_skin)?;
+        return Ok((m, out_skin));
+    }
+
+    // Map each ascending live `VertexId` to its normalized skin weight list.
+    let mut vert_weights: BTreeMap<VertexId, Vec<crate::character_skin::Influence>> = m
+        .vertices
+        .keys()
+        .copied()
+        .zip(skin.weights.iter().cloned())
+        .collect();
+
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    for p in m.vertices.values() {
+        for k in 0..3 {
+            lo[k] = lo[k].min(f64::from(p[k]));
+            hi[k] = hi[k].max(f64::from(p[k]));
+        }
+    }
+    let diag = dot(
+        [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]],
+        [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]],
+    )
+    .sqrt()
+    .max(1e-6);
+    let skin_penalty_scale = 0.08 * diag * diag;
+
+    let options = LodOptions {
+        method: LodMethod::Qem,
+        attribute_weight: if preserve_uv_seams { 0.5 } else { 0.1 },
+        ..LodOptions::default()
+    };
+    let mut quadrics_map = quadrics::source_quadrics(&m, &options)?;
+    let mut incident = fidelity::incident_faces(&m);
+    let mut local_surface = local_contact::LocalSurface::from_mesh(&m)?;
+    let mut edge_counts = local_contact::FastHashMap::with_capacity_and_hasher(
+        m.edges.len(),
+        local_contact::FastBuildHasher::default(),
+    );
+    edge_counts.extend(counts(&m)?);
+    let mut edge_key_to_id = local_contact::FastHashMap::with_capacity_and_hasher(
+        m.edges.len(),
+        local_contact::FastBuildHasher::default(),
+    );
+    for (&eid, e) in &m.edges {
+        edge_key_to_id.insert(key(e.vertices), eid);
+    }
+
+    // Collect corner attributes & pinned vertices (honoring `preserve_uv_seams`).
+    let mut attrs = local_contact::FastHashMap::with_capacity_and_hasher(
+        m.vertices.len(),
+        local_contact::FastBuildHasher::default(),
+    );
+    let mut pins = local_contact::FastHashSet::with_capacity_and_hasher(
+        64,
+        local_contact::FastBuildHasher::default(),
+    );
+    let recompute_vertex =
+        |v: VertexId,
+         m: &PolyMesh,
+         incident: &fidelity::IncidentFaces,
+         edge_counts: &local_contact::FastHashMap<[VertexId; 2], usize>,
+         edge_key_to_id: &local_contact::FastHashMap<[VertexId; 2], EdgeId>,
+         attrs: &mut local_contact::FastHashMap<VertexId, Corner>,
+         pins: &mut local_contact::FastHashSet<VertexId>| {
+            let mut corner: Option<Corner> = None;
+            let mut is_pinned = false;
+            if let Some(faces) = incident.get(&v) {
+                for &fid in faces {
+                    let f = &m.faces[&fid];
+                    let i = f.vertices.iter().position(|&x| x == v).unwrap();
+                    let value = (
+                        f.corner_uvs[i],
+                        m.game_attributes.uv1.get(&fid).map(|u| u[i]),
+                        m.game_attributes.colors.get(&fid).map(|c| c[i]),
+                        f.material,
+                        f.shading,
+                    );
+                    if let Some(old) = corner {
+                        let mat_or_shade_diff = old.3 != value.3 || old.4 != value.4;
+                        let uv_or_attr_diff =
+                            old.0 != value.0 || old.1 != value.1 || old.2 != value.2;
+                        if mat_or_shade_diff || (preserve_uv_seams && uv_or_attr_diff) {
+                            is_pinned = true;
+                        }
+                    }
+                    corner = Some(value);
+                    if !is_pinned {
+                        let flen = f.vertices.len();
+                        for nb in [
+                            f.vertices[(i + flen - 1) % flen],
+                            f.vertices[(i + 1) % flen],
+                        ] {
+                            let ek = key([v, nb]);
+                            if edge_counts.get(&ek).copied().unwrap_or(0) != 2 {
+                                is_pinned = true;
+                                break;
+                            }
+                            if let Some(&eid) = edge_key_to_id.get(&ek) {
+                                let e = &m.edges[&eid];
+                                if e.crease > 0.0 || (preserve_uv_seams && e.seam) {
+                                    is_pinned = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(c) = corner {
+                attrs.insert(v, c);
+            } else {
+                attrs.remove(&v);
+            }
+            if is_pinned {
+                pins.insert(v);
+            } else {
+                pins.remove(&v);
+            }
+        };
+
+    let init_verts: Vec<VertexId> = m.vertices.keys().copied().collect();
+    for v in init_verts {
+        recompute_vertex(
+            v,
+            &m,
+            &incident,
+            &edge_counts,
+            &edge_key_to_id,
+            &mut attrs,
+            &mut pins,
+        );
+    }
+
+    let mut edge_version = local_contact::FastHashMap::with_capacity_and_hasher(
+        m.edges.len(),
+        local_contact::FastBuildHasher::default(),
+    );
+    let mut heap = BinaryHeap::<HeapEntry>::new();
+
+    let push_edge = |eid: EdgeId,
+                     m: &PolyMesh,
+                     pins: &local_contact::FastHashSet<VertexId>,
+                     attrs: &local_contact::FastHashMap<VertexId, Corner>,
+                     quadrics_map: &BTreeMap<VertexId, quadrics::Quadric>,
+                     vert_weights: &BTreeMap<VertexId, Vec<crate::character_skin::Influence>>,
+                     edge_version: &mut local_contact::FastHashMap<EdgeId, u32>,
+                     heap: &mut BinaryHeap<HeapEntry>| {
+        let Some(edge) = m.edges.get(&eid) else {
+            return;
+        };
+        let [a, b] = edge.vertices;
+        if pins.contains(&a)
+            || pins.contains(&b)
+            || attrs[&a].1.is_some() != attrs[&b].1.is_some()
+            || attrs[&a].2.is_some() != attrs[&b].2.is_some()
+            || attrs[&a].3 != attrs[&b].3
+            || attrs[&a].4 != attrs[&b].4
+        {
+            return;
+        }
+        let ver = edge_version.entry(eid).or_insert(0);
+        *ver = ver.wrapping_add(1);
+        let current_ver = *ver;
+
+        let q = quadrics_map[&a].plus(quadrics_map[&b]);
+        let pa = m.vertices[&a];
+        let pb = m.vertices[&b];
+        let direction = sub(pb, pa);
+        let length2 = dot(direction, direction).max(1e-18);
+        let w_diff = skin_weight_diff_sq(&vert_weights[&a], &vert_weights[&b]);
+        let skin_cost = skin_penalty_scale * w_diff;
+
+        let placements = q.placements_inline(pa, pb);
+        for (idx, &position) in placements.as_slice().iter().enumerate() {
+            let t = (dot(sub(position, pa), direction) / length2).clamp(0.0, 1.0);
+            let cost = q.energy(position) + skin_cost;
+            if cost.is_finite() {
+                heap.push(HeapEntry {
+                    candidate: Candidate {
+                        edge: eid,
+                        ends: [a, b],
+                        position,
+                        t,
+                        cost,
+                    },
+                    placement_idx: idx as u8,
+                    version: current_ver,
+                });
+            }
+        }
+    };
+
+    let all_eids: Vec<EdgeId> = m.edges.keys().copied().collect();
+    for eid in all_eids {
+        push_edge(
+            eid,
+            &m,
+            &pins,
+            &attrs,
+            &quadrics_map,
+            &vert_weights,
+            &mut edge_version,
+            &mut heap,
+        );
+    }
+
+    let mut link_cache = local_contact::FastHashMap::with_capacity_and_hasher(
+        64,
+        local_contact::FastBuildHasher::default(),
+    );
+    let mut plan_scratch = local_contact::CollapsePlan::empty();
+    let mut removed_edge_scratch = Vec::new();
+    let mut created_edge_scratch = Vec::new();
+    let mut tris = m.faces.len();
+    let max_attempts = (m.faces.len() * 12).max(4096);
+    let mut attempts = 0usize;
+
+    while tris > target_triangles && attempts < max_attempts {
+        let Some(entry) = heap.pop() else {
+            break;
+        };
+        if edge_version.get(&entry.candidate.edge) != Some(&entry.version) {
+            continue;
+        }
+        attempts += 1;
+        let c = entry.candidate;
+        let [a, b] = c.ends;
+        if !m.vertices.contains_key(&a) || !m.vertices.contains_key(&b) {
+            continue;
+        }
+        if pins.contains(&a) || pins.contains(&b) {
+            continue;
+        }
+        let value = blended(attrs[&a], attrs[&b], c.t);
+        if local_contact::evaluate_collapse(
+            &m,
+            &c,
+            value,
+            &incident,
+            &edge_counts,
+            &mut local_surface,
+            &mut link_cache,
+            &mut plan_scratch,
+        )
+        .is_err()
+        {
+            continue;
+        }
+        if plan_scratch.new_triangle_count >= tris || plan_scratch.new_triangle_count < 4 {
+            continue;
+        }
+
+        let mut one_ring = Vec::new();
+        one_ring.push(a);
+        for &fid in &plan_scratch.affected_faces {
+            for &v in &m.faces[&fid].vertices {
+                if v != b {
+                    one_ring.push(v);
+                }
+            }
+        }
+        one_ring.sort_unstable();
+        one_ring.dedup();
+
+        // Update incident lists before applying collapse to `m`.
+        for &fid in &plan_scratch.removed_faces {
+            for &v in &m.faces[&fid].vertices {
+                if v != b
+                    && let Some(list) = incident.get_mut(&v)
+                    && let Ok(pos) = list.binary_search(&fid)
+                {
+                    list.remove(pos);
+                }
+            }
+        }
+        incident.remove(&b);
+        if let Some(list_a) = incident.get_mut(&a) {
+            for mf in &plan_scratch.modified_faces {
+                if let Err(pos) = list_a.binary_search(&mf.face) {
+                    list_a.insert(pos, mf.face);
+                }
+            }
+        }
+
+        if local_contact::apply_plan_to_mesh(
+            &mut m,
+            &plan_scratch,
+            &mut edge_counts,
+            &mut edge_key_to_id,
+            &mut removed_edge_scratch,
+            &mut created_edge_scratch,
+        )
+        .is_err()
+        {
+            break;
+        }
+        local_surface.apply_plan(&plan_scratch);
+
+        // Merge QEM quadrics and blend normalized skin weights `(1 - t) * w_a + t * w_b`.
+        let q = quadrics_map
+            .remove(&a)
+            .unwrap()
+            .plus(quadrics_map.remove(&b).unwrap());
+        quadrics_map.insert(a, q);
+        let wa = vert_weights.remove(&a).unwrap();
+        let wb = vert_weights.remove(&b).unwrap();
+        let merged_w = blend_skin_influences(&wa, &wb, c.t);
+        vert_weights.insert(a, merged_w);
+
+        tris = plan_scratch.new_triangle_count;
+        attrs.remove(&b);
+        pins.remove(&b);
+        for &eid in &removed_edge_scratch {
+            edge_version.remove(&eid);
+        }
+
+        for &v in &one_ring {
+            recompute_vertex(
+                v,
+                &m,
+                &incident,
+                &edge_counts,
+                &edge_key_to_id,
+                &mut attrs,
+                &mut pins,
+            );
+        }
+        let mut dirty_edges = created_edge_scratch.clone();
+        for &v in &one_ring {
+            if let Some(faces) = incident.get(&v) {
+                for &fid in faces {
+                    let f = &m.faces[&fid];
+                    let flen = f.vertices.len();
+                    if let Some(i) = f.vertices.iter().position(|&x| x == v) {
+                        for nb in [
+                            f.vertices[(i + flen - 1) % flen],
+                            f.vertices[(i + 1) % flen],
+                        ] {
+                            if let Some(&eid) = edge_key_to_id.get(&key([v, nb])) {
+                                dirty_edges.push(eid);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        dirty_edges.sort_unstable();
+        dirty_edges.dedup();
+        for eid in dirty_edges {
+            push_edge(
+                eid,
+                &m,
+                &pins,
+                &attrs,
+                &quadrics_map,
+                &vert_weights,
+                &mut edge_version,
+                &mut heap,
+            );
+        }
+        link_cache.clear();
+    }
+
+    validate(&m)?;
+    let final_weights: Vec<Vec<crate::character_skin::Influence>> = m
+        .vertices
+        .keys()
+        .map(|vid| vert_weights[vid].clone())
+        .collect();
+    let mut out_skin =
+        crate::character_skin::bind(&m, revision, skin.bones.clone(), final_weights)?;
+    if !skin.clips.is_empty() {
+        out_skin.clips = skin.clips.clone();
+    }
+    crate::character_skin::validate(&m, revision, &out_skin)?;
+    Ok((m, out_skin))
+}

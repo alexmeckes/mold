@@ -55,6 +55,8 @@ pub struct Definition {
     #[serde(default)]
     pub clips: Vec<Clip>,
 }
+/// Convenience alias matching game-pipeline terminology for a bound skinned character definition.
+pub type CharacterSkin = Definition;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct WeightEdit {
@@ -1442,6 +1444,241 @@ pub fn deform(
     validate_pose(d, p)?;
     let ctx = DeformContext::from_validated(source, computed_binding, triangulation, d)?;
     ctx.deform_pose_owned(source, d, p)
+}
+
+#[inline]
+fn dqs_quat_dot(a: [f64; 4], b: [f64; 4]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+}
+
+#[inline]
+fn dqs_quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    [
+        a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+        a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+        a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+    ]
+}
+
+fn dqs_quat_from_mat3(r: [[f64; 3]; 3]) -> [f64; 4] {
+    let trace = r[0][0] + r[1][1] + r[2][2];
+    let q = if trace > 0.0 {
+        let s = (trace + 1.0).sqrt() * 2.0;
+        [
+            (r[2][1] - r[1][2]) / s,
+            (r[0][2] - r[2][0]) / s,
+            (r[1][0] - r[0][1]) / s,
+            0.25 * s,
+        ]
+    } else if r[0][0] > r[1][1] && r[0][0] > r[2][2] {
+        let s = (1.0 + r[0][0] - r[1][1] - r[2][2]).max(0.0).sqrt() * 2.0;
+        [
+            0.25 * s,
+            (r[0][1] + r[1][0]) / s,
+            (r[0][2] + r[2][0]) / s,
+            (r[2][1] - r[1][2]) / s,
+        ]
+    } else if r[1][1] > r[2][2] {
+        let s = (1.0 + r[1][1] - r[0][0] - r[2][2]).max(0.0).sqrt() * 2.0;
+        [
+            (r[0][1] + r[1][0]) / s,
+            0.25 * s,
+            (r[1][2] + r[2][1]) / s,
+            (r[0][2] - r[2][0]) / s,
+        ]
+    } else {
+        let s = (1.0 + r[2][2] - r[0][0] - r[1][1]).max(0.0).sqrt() * 2.0;
+        [
+            (r[0][2] + r[2][0]) / s,
+            (r[1][2] + r[2][1]) / s,
+            0.25 * s,
+            (r[1][0] - r[0][1]) / s,
+        ]
+    };
+    let len = dqs_quat_dot(q, q).sqrt();
+    if len > 1e-15 && len.is_finite() {
+        [q[0] / len, q[1] / len, q[2] / len, q[3] / len]
+    } else {
+        [0.0, 0.0, 0.0, 1.0]
+    }
+}
+
+fn dqs_mat3_from_quat(q: [f64; 4]) -> [[f64; 3]; 3] {
+    let [x, y, z, w] = q;
+    [
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y - z * w),
+            2.0 * (x * z + y * w),
+        ],
+        [
+            2.0 * (x * y + z * w),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z - x * w),
+        ],
+        [
+            2.0 * (x * z - y * w),
+            2.0 * (y * z + x * w),
+            1.0 - 2.0 * (x * x + y * y),
+        ],
+    ]
+}
+
+/// Morph in bind space, then deform using **Dual-Quaternion Skinning (DQS)** (Kavan et al. 2008)
+/// with antipodal shortest-path hemisphere alignment.
+///
+/// Unlike linear-blend skinning (LBS), blended dual quaternions remain pure rigid transforms
+/// (`det(R) = +1`), preserving joint cross-sectional volume under large 120°–180° limb twists
+/// without candy-wrapper collapse.
+pub fn deform_mesh_dqs(
+    source: &PolyMesh,
+    skin: &CharacterSkin,
+    pose: &Pose,
+) -> Result<Deformed, ModelError> {
+    let revision = skin.binding.source_revision;
+    let (computed_binding, triangulation) = validate_and_triangulate(source, revision, skin)?;
+    validate_pose(skin, pose)?;
+    let mut ctx = DeformContext::from_validated(source, computed_binding, triangulation, skin)?;
+    let posed = ctx.world64_for_pose(skin, pose);
+    let frames = ctx.skin_frames_from_posed(&posed);
+
+    // Convert every bone's rigid skinning frame `(R, t)` to unit dual quaternion `(q_r, q_d)`.
+    let dual_quats: Vec<([f64; 4], [f64; 4])> = frames
+        .iter()
+        .map(|f| {
+            let qr = dqs_quat_from_mat3(f.rotation);
+            let tq = [f.translation[0], f.translation[1], f.translation[2], 0.0];
+            let qd_raw = dqs_quat_mul(tq, qr);
+            let qd = [
+                0.5 * qd_raw[0],
+                0.5 * qd_raw[1],
+                0.5 * qd_raw[2],
+                0.5 * qd_raw[3],
+            ];
+            (qr, qd)
+        })
+        .collect();
+
+    // Apply bind-space morph target displacements first.
+    let v_count = ctx.rest_positions_f64.len();
+    let mut morph_displacements = vec![[0.0f64; 3]; v_count];
+    if !pose.morph_weights.is_empty() && !skin.morph_targets.is_empty() {
+        for m in &skin.morph_targets {
+            let weight = f64::from(pose.morph_weights.get(&m.name).copied().unwrap_or(0.0));
+            if weight == 0.0 {
+                continue;
+            }
+            for delta in &m.deltas {
+                let dst = &mut morph_displacements[delta.vertex as usize];
+                dst[0] += f64::from(delta.offset[0]) * weight;
+                dst[1] += f64::from(delta.offset[1]) * weight;
+                dst[2] += f64::from(delta.offset[2]) * weight;
+            }
+        }
+    }
+
+    let mut positions = Vec::with_capacity(v_count);
+    for (i, &rest_p) in ctx.rest_positions_f64.iter().enumerate() {
+        let disp = morph_displacements[i];
+        let point = [
+            rest_p[0] + disp[0],
+            rest_p[1] + disp[1],
+            rest_p[2] + disp[2],
+        ];
+        let influences = &skin.weights[i];
+        // Pick highest-weight influence as pivot for antipodal hemisphere alignment.
+        let pivot_bone = influences
+            .iter()
+            .max_by(|a, b| {
+                a.weight
+                    .total_cmp(&b.weight)
+                    .then_with(|| b.bone.cmp(&a.bone))
+            })
+            .map(|inf| inf.bone as usize)
+            .unwrap_or(0);
+        let q_pivot = dual_quats[pivot_bone].0;
+
+        let mut br = [0.0f64; 4];
+        let mut bd = [0.0f64; 4];
+        for inf in influences {
+            let (qr, qd) = dual_quats[inf.bone as usize];
+            let sign = if dqs_quat_dot(qr, q_pivot) < 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            let w = sign * f64::from(inf.weight);
+            for k in 0..4 {
+                br[k] += w * qr[k];
+                bd[k] += w * qd[k];
+            }
+        }
+
+        let norm_r = dqs_quat_dot(br, br).sqrt();
+        let transformed = if norm_r > 1e-12 && norm_r.is_finite() {
+            let inv_r = 1.0 / norm_r;
+            let qr = [br[0] * inv_r, br[1] * inv_r, br[2] * inv_r, br[3] * inv_r];
+            // Enforce exact Plücker dual-quaternion orthogonality `dot(qr, qd) = 0`.
+            let rd_proj = dqs_quat_dot(br, bd) * inv_r;
+            let qd = [
+                (bd[0] - qr[0] * rd_proj) * inv_r,
+                (bd[1] - qr[1] * rd_proj) * inv_r,
+                (bd[2] - qr[2] * rd_proj) * inv_r,
+                (bd[3] - qr[3] * rd_proj) * inv_r,
+            ];
+            let rot = dqs_mat3_from_quat(qr);
+            let qr_conj = [-qr[0], -qr[1], -qr[2], qr[3]];
+            let tq = dqs_quat_mul(qd, qr_conj);
+            let t = [2.0 * tq[0], 2.0 * tq[1], 2.0 * tq[2]];
+            std::array::from_fn(|r| {
+                rot[r][0] * point[0] + rot[r][1] * point[1] + rot[r][2] * point[2] + t[r]
+            })
+        } else {
+            point
+        };
+
+        let position = transformed.map(|x| x as f32);
+        if position.iter().any(|x| !x.is_finite() || x.abs() > 1e6) {
+            return Err(unsupported(
+                "DQS posed character coordinates exceed finite 1e6 bound",
+            ));
+        }
+        positions.push(position);
+    }
+
+    let (mut report, mut corner_normals) = ctx.evaluate_triangles(skin, &frames, &positions, true);
+    if report.collapsed_triangles.is_empty() {
+        for ((_, dst), &pos) in ctx.snapshot_template.vertices.iter_mut().zip(&positions) {
+            *dst = pos;
+        }
+        match spatial::check_intersections(&ctx.snapshot_template) {
+            Ok(v) => report.intersections = v,
+            Err(e) => report.intersection_check_error = Some(e.to_string()),
+        }
+        if let Ok(ns) = shading::corner_normals(&ctx.snapshot_template) {
+            corner_normals = ns;
+        }
+    } else {
+        report.intersection_check_error =
+            Some("intersection audit unavailable for collapsed triangles".into());
+    }
+    report.geometry_valid = report.collapsed_triangles.is_empty()
+        && report.reversed_triangles.is_empty()
+        && report.undefined_orientation_triangles.is_empty()
+        && report.intersections.is_empty()
+        && report.intersection_check_error.is_none();
+    let (corner_uv1, corner_colors, materials) = ctx.collect_corner_attributes(source);
+    Ok(Deformed {
+        positions,
+        triangles: ctx.triangulation.mesh.triangles,
+        corner_normals,
+        corner_uvs: ctx.triangulation.mesh.corner_uvs,
+        corner_uv1,
+        corner_colors,
+        materials,
+        report,
+    })
 }
 /// STEP sampling, clamped to the first/last key. Samples the same full poses
 /// exported as glTF animation keys; no interpolation-time contact guarantee.
